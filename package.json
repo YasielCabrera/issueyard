@@ -149,6 +149,7 @@
     "rolldown": "$rolldown",
     "vite": "$vite"
   },
+  "packageManager": "pnpm@12.8.1",
   "trustedDependencies": [
     "@apollo/protobufjs",
     "@datadog/pprof",

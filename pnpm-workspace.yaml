@@ -1,3 +1,5 @@
+packages:
+  - "packages/*"
 allowBuilds:
   "@apollo/protobufjs": true
   "@datadog/pprof": true
