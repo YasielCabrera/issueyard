@@ -31,6 +31,8 @@ const phCli = path.join(projectRoot, "node_modules", ".bin", "ph-cli");
 
 export type StackOptions = {
   switchboardPort: number;
+  /** A host shaped like `desktop`, for a spike that changes one setting. Defaults to `desktop`. */
+  host?: string;
   connectPort: number;
   /** Defaults to a fresh folder from `freshDataDir`, removed at `stop`. */
   dataDir?: string;
@@ -260,7 +262,7 @@ export async function startDesktopStack(
   const host = await startPhRun({
     ...options,
     args: [
-      "desktop",
+      options.host ?? "desktop",
       "--switchboard-port",
       String(options.switchboardPort),
       "--connect-port",
