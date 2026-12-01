@@ -1,0 +1,2021 @@
+{
+  "question": "Q38",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T19:28:29.601Z",
+  "featureFlags": {
+    "documentDecisions": true,
+    "authEnforcement": true,
+    "authGroups": true,
+    "authConditions": true
+  },
+  "identities": {
+    "q38-operator": "0x01d9868d12e7efa561d3f788e3d12547b1f9e6a3",
+    "q38-olivia": "0x6594b88b6f618ef2535697234887c3cdd6d865b9",
+    "q38-adam": "0x63c3dd57bbe0812c5e5e5b2a912deaf49eb9344a",
+    "q38-mia": "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+    "q38-gus": "0xa6d1e67d79dde2ea917c79f3082dcf53b3ca4fe1",
+    "q38-rita": "0x6fd33258b97e3591dc79012b5ec821e146ea1612",
+    "q38-rex": "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5",
+    "q38-nina": "0x270997b6190fc116f97382c45327d850ce79f61c",
+    "q38-otto": "0x8c79b378a81b597040e8b0fb45bb61bb2a90b323",
+    "q38-solo": "0x53be08ca503b3832a08fc9928b24eed435458af3",
+    "q38-friend": "0x79809de659c69dec786d026647ec8d4a7ec1e2dc"
+  },
+  "recipe": {
+    "settings": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": ["the operator"],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": false,
+      "requireAuthenticatedCaller": true
+    },
+    "bot": "0x181a8e565044692130084dcf58f6c15a2b3b87d2",
+    "creation": {
+      "steps": [
+        {
+          "step": "protect the drive's id before it exists",
+          "outcome": "done",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions"
+        },
+        {
+          "step": "create the drive with its policy in its initial state",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "add the owners roster with its policy",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "add the admins roster with its policy",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "add the members roster with its policy",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "add the guests roster with its policy",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "add the bots roster with its policy",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "owners roster",
+          "outcome": "applied"
+        },
+        {
+          "step": "admins roster",
+          "outcome": "applied"
+        },
+        {
+          "step": "members roster",
+          "outcome": "applied"
+        },
+        {
+          "step": "guests roster",
+          "outcome": "applied"
+        },
+        {
+          "step": "bots roster",
+          "outcome": "applied"
+        },
+        {
+          "step": "add the workspace document with its policy",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "add ticket T1 (created by the bot)",
+          "outcome": "applied",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        },
+        {
+          "step": "adopt the drive, the workspace document and T1 (send their group grants again)",
+          "outcome": "applied, applied, applied"
+        },
+        {
+          "step": "admit the roster addresses in the tables (WRITE on the drive)",
+          "outcome": "done",
+          "outsiderReadsDrive": "refused: Forbidden: insufficient permissions to read this document"
+        }
+      ],
+      "authHistory": {
+        "drive": {
+          "policyInTheCreatingUpgrade": true,
+          "authScopeOperations": [
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT"
+          ],
+          "policyNow": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 7,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 13,
+            "creator": null
+          }
+        },
+        "owners": {
+          "policyInTheCreatingUpgrade": true,
+          "authScopeOperations": [],
+          "policyNow": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "members": ["0x6594b88b6f618ef2535697234887c3cdd6d865b9"],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          }
+        },
+        "members": {
+          "policyInTheCreatingUpgrade": true,
+          "authScopeOperations": [],
+          "policyNow": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+              "0x6fd33258b97e3591dc79012b5ec821e146ea1612",
+              "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          }
+        },
+        "bots": {
+          "policyInTheCreatingUpgrade": true,
+          "authScopeOperations": [],
+          "policyNow": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "members": ["0x181a8e565044692130084dcf58f6c15a2b3b87d2"],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          }
+        },
+        "workspace": {
+          "policyInTheCreatingUpgrade": true,
+          "authScopeOperations": [
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT"
+          ],
+          "policyNow": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "T1": {
+          "policyInTheCreatingUpgrade": true,
+          "authScopeOperations": [
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT",
+            "SET_GRANT"
+          ],
+          "policyNow": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        }
+      },
+      "outsiderReadsOrphanWithPolicy": "allowed: scopes auth, document; global null",
+      "outsiderReadsOrphanWithoutPolicy": "allowed: scopes auth, document, global, local; global {\"seen\":[],\"text\":\"\",\"items\":[],\"botNote\":null,\"counter\":0,\"botAddress\":null,\"te"
+    },
+    "firstSync": {
+      "attached": {
+        "olivia": "attached",
+        "adam": "attached",
+        "mia": "attached",
+        "gus": "attached",
+        "rita-flags-off": "attached",
+        "rex": "attached",
+        "otto": "refused: Forbidden: insufficient permissions to read this document"
+      },
+      "settled": true,
+      "holdings": {
+        "T1": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "workspace": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "members": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+              "0x6fd33258b97e3591dc79012b5ec821e146ea1612",
+              "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+              "0x6fd33258b97e3591dc79012b5ec821e146ea1612",
+              "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+              "0x6fd33258b97e3591dc79012b5ec821e146ea1612",
+              "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+              "0x6fd33258b97e3591dc79012b5ec821e146ea1612",
+              "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          }
+        }
+      },
+      "outsiderGraphqlReads": {
+        "drive": "refused: Forbidden: insufficient permissions to read this document",
+        "T1": "refused: Forbidden: insufficient permissions to read this document"
+      }
+    },
+    "memberCreates": {
+      "online": {
+        "id": "r-YE6IJ_lYjOzh4ClXupz9nD0KA2occneZ0cQk8s_-Y",
+        "create": "applied",
+        "edit": "applied",
+        "mia": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        }
+      },
+      "offline": {
+        "id": "jVBnm5T_59-mIJ9DDxcRV7h8KMM6Dkg2vd9PmT1ZwpQ",
+        "create": "applied",
+        "edit": "applied",
+        "switchboardBeforeReconnect": {
+          "present": false
+        },
+        "mia": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        }
+      },
+      "settled": true,
+      "holdings": {
+        "M1": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1105,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 12,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1105,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 12,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1105,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 12,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1105,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 12,
+            "creator": null
+          }
+        },
+        "M2": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 7,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 7,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 7,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 7,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        }
+      },
+      "tableProtection": {
+        "outsiderReadsM1": "refused: Forbidden: insufficient permissions to read this document",
+        "memberReadsM1": "allowed: scopes auth, document, global, local; global {\"seen\":[{\"appKey\":\"did:key:zDnaentRAoTjzh9dcjBec77U7Rt83JWM5Coi6pLKpVkbTB5MB\",\""
+      },
+      "unadopted": {
+        "bot SET_GRANT (an unrelated read grant)": "applied",
+        "bot INCREMENT 100 after it": "applied",
+        "mia INCREMENT 10000 after it": "applied",
+        "holdings": {
+          "U1": {
+            "switchboard": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": ["INCREMENT {\"by\":10000}"],
+              "counter": 100,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "olivia": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": ["INCREMENT {\"by\":100}", "INCREMENT {\"by\":10000}"],
+              "counter": 0,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "mia": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": ["INCREMENT {\"by\":100}"],
+              "counter": 10000,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "gus": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": ["INCREMENT {\"by\":100}", "INCREMENT {\"by\":10000}"],
+              "counter": 0,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            }
+          }
+        },
+        "syncStatus": {
+          "mia": {
+            "syncStatus": "SYNCED",
+            "deadLetters": []
+          },
+          "olivia": {
+            "syncStatus": "SYNCED",
+            "deadLetters": []
+          }
+        }
+      },
+      "initializedByOperation": {
+        "bot INITIALIZE_AUTH": "applied",
+        "bot SET_GRANT (an unrelated read grant)": "applied",
+        "bot INCREMENT 100 after it": "applied",
+        "mia INCREMENT 10000 after it": "applied",
+        "holdings": {
+          "I1": {
+            "switchboard": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": [],
+              "counter": 10100,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "olivia": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": [],
+              "counter": 10100,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "mia": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": [],
+              "counter": 10100,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "gus": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 2,
+              "reapplied": 0,
+              "denied": [],
+              "counter": 10100,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            }
+          }
+        }
+      },
+      "adoption": {
+        "M1": "applied",
+        "M2": "applied"
+      },
+      "policyWriters": {
+        "mia": "refused: Authorization denied: 0xf14d327f2dcc55ac43d91b6a5aebb13873965962 may not execute SET_GRANT in scope \"auth\" of document r-YE6IJ_lYjOzh4ClXupz9nD0KA2occneZ0cQk8s_-Y",
+        "adam": "refused: Authorization denied: 0x63c3dd57bbe0812c5e5e5b2a912deaf49eb9344a may not execute SET_GRANT in scope \"auth\" of document r-YE6IJ_lYjOzh4ClXupz9nD0KA2occneZ0cQk8s_-Y",
+        "bot": "applied"
+      },
+      "botWrites": {
+        "increment": "applied",
+        "setBotAddress": "applied",
+        "botStamp": "applied"
+      },
+      "memberEditsAfterTheBot": "applied",
+      "chosenPolicy": {
+        "create": "applied",
+        "writes": {
+          "gusFieldEdit": "applied",
+          "gusAdminOnly": "applied",
+          "botIncrement": "applied",
+          "miaRewritesPolicyLater": "applied",
+          "adamRewritesPolicy": "refused: Authorization denied: 0x63c3dd57bbe0812c5e5e5b2a912deaf49eb9344a may not execute SET_GRANT in scope \"auth\" of document WdYV0FUSDh1zM7oq52g77vODUiBotYaqAtX0cb6JXBA"
+        },
+        "holdings": {
+          "M3": {
+            "switchboard": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 5,
+              "reapplied": 1,
+              "denied": [],
+              "counter": 4,
+              "items": ["x:renamed by a guest"],
+              "policyVersion": 1,
+              "policyGrants": 3,
+              "creator": "did:key:zDnaentRAoTjzh9dcjBec77U7Rt83JWM5Coi6pLKpVkbTB5MB"
+            },
+            "olivia": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 5,
+              "reapplied": 1,
+              "denied": [],
+              "counter": 4,
+              "items": ["x:renamed by a guest"],
+              "policyVersion": 1,
+              "policyGrants": 3,
+              "creator": "did:key:zDnaentRAoTjzh9dcjBec77U7Rt83JWM5Coi6pLKpVkbTB5MB"
+            },
+            "gus": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 4,
+              "reapplied": 0,
+              "denied": [],
+              "counter": 4,
+              "items": ["x:renamed by a guest"],
+              "policyVersion": 1,
+              "policyGrants": 3,
+              "creator": "did:key:zDnaentRAoTjzh9dcjBec77U7Rt83JWM5Coi6pLKpVkbTB5MB"
+            }
+          }
+        }
+      },
+      "guestCreates": {
+        "create": "refused: Authorization denied: 0xa6d1e67d79dde2ea917c79f3082dcf53b3ca4fe1 may not execute ADD_RELATIONSHIP in scope \"document\" of document J_LCSwc5-O8Lozz7PSdqzaEDxhifsqw-FsZ6fCiIMdU",
+        "onSwitchboard": {
+          "present": false
+        },
+        "driveFileOnSwitchboard": "not listed: Error: Node 0gy-ImpZWV1xIAPDY2E6H-o1oRlYpVWSfmrmimJwsew not found in drive J_LCSwc5-O8Lozz7PSdqzaEDxhifsqw-FsZ6fCiIMdU",
+        "gus": {
+          "syncStatus": null,
+          "deadLetters": []
+        }
+      }
+    },
+    "roles": {
+      "outcomes": {
+        "member field edit (INCREMENT 1)": "applied",
+        "guest comment (ADD_ITEM c1)": "applied",
+        "guest field edit (INCREMENT 10)": "refused: Authorization denied: 0xa6d1e67d79dde2ea917c79f3082dcf53b3ca4fe1 may not execute INCREMENT in scope \"global\" of document jT7IWyOa6WHGT0gci7StSlOqyclMVpULdMhcLdcr4R4",
+        "admin-only (RENAME_ITEM c1) by the admin": "applied",
+        "admin-only (RENAME_ITEM c1) by a member": "refused: Authorization denied: 0xf14d327f2dcc55ac43d91b6a5aebb13873965962 may not execute RENAME_ITEM in scope \"global\" of document jT7IWyOa6WHGT0gci7StSlOqyclMVpULdMhcLdcr4R4",
+        "bot-only (BOT_STAMP) by a member": "refused: Authorization denied: 0xf14d327f2dcc55ac43d91b6a5aebb13873965962 may not execute BOT_STAMP in scope \"global\" of document jT7IWyOa6WHGT0gci7StSlOqyclMVpULdMhcLdcr4R4",
+        "bot-only (BOT_STAMP) by the bot": "applied",
+        "member on a flags-off reactor, field edit (INCREMENT 1000)": "refused: Authorization denied: 0x6fd33258b97e3591dc79012b5ec821e146ea1612 may not execute INCREMENT in scope \"global\" of document jT7IWyOa6WHGT0gci7StSlOqyclMVpULdMhcLdcr4R4",
+        "forged signer (rita's key claiming adam) RENAME_ITEM c1": "applied"
+      },
+      "forgerSide": {
+        "syncStatus": "SYNCED",
+        "deadLetters": [],
+        "holds": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 6,
+          "reapplied": 0,
+          "denied": [],
+          "counter": 1,
+          "items": ["c1:forged as the admin"],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        }
+      },
+      "rawGraphqlExecute": {
+        "guest executes RENAME_ITEM over /graphql/r execute": "accepted",
+        "guest executes BOT_STAMP over /graphql/r execute": "accepted",
+        "outsider executes INCREMENT over /graphql/r execute": "refused: Forbidden: insufficient permissions to execute operation \"INCREMENT\" on this document"
+      },
+      "signersOnSwitchboard": {
+        "RENAME_ITEM": [
+          {
+            "input": {
+              "id": "c1",
+              "label": "redacted by the admin"
+            },
+            "address": "0x63c3dd57bbe0812c5e5e5b2a912deaf49eb9344a",
+            "app": "ticket-landia-user",
+            "deniedReason": null,
+            "error": null
+          },
+          {
+            "input": {
+              "id": "c1",
+              "label": "renamed through execute by a guest"
+            },
+            "address": "0x181a8e565044692130084dcf58f6c15a2b3b87d2",
+            "app": "switchboard",
+            "deniedReason": null,
+            "error": null
+          }
+        ],
+        "BOT_STAMP": [
+          {
+            "input": {
+              "note": "bot"
+            },
+            "address": "0x181a8e565044692130084dcf58f6c15a2b3b87d2",
+            "app": "switchboard",
+            "deniedReason": null,
+            "error": null
+          },
+          {
+            "input": {
+              "note": "bot"
+            },
+            "address": "0x181a8e565044692130084dcf58f6c15a2b3b87d2",
+            "app": "switchboard",
+            "deniedReason": null,
+            "error": null
+          },
+          {
+            "input": {
+              "note": "stamped through execute by a guest"
+            },
+            "address": "0x181a8e565044692130084dcf58f6c15a2b3b87d2",
+            "app": "switchboard",
+            "deniedReason": null,
+            "error": null
+          }
+        ],
+        "INCREMENT": [
+          {
+            "input": {
+              "by": 1
+            },
+            "address": "0xf14d327f2dcc55ac43d91b6a5aebb13873965962",
+            "app": "ticket-landia-user",
+            "deniedReason": null,
+            "error": null
+          }
+        ]
+      },
+      "predictions": {
+        "q38-gus": {
+          "evaluateActions": {
+            "evaluations": [
+              {
+                "decision": "ALLOW",
+                "reason": null
+              },
+              {
+                "decision": "DENY",
+                "reason": "no grant permits this operation"
+              },
+              {
+                "decision": "DENY",
+                "reason": "no grant permits this operation"
+              }
+            ]
+          }
+        },
+        "q38-mia": {
+          "evaluateActions": {
+            "evaluations": [
+              {
+                "decision": "ALLOW",
+                "reason": null
+              },
+              {
+                "decision": "ALLOW",
+                "reason": null
+              },
+              {
+                "decision": "DENY",
+                "reason": "no grant permits this operation"
+              }
+            ]
+          }
+        }
+      },
+      "holdings": {
+        "T1": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 11,
+            "reapplied": 3,
+            "denied": [],
+            "counter": 1,
+            "items": ["c1:renamed through execute by a guest"],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 9,
+            "reapplied": 2,
+            "denied": [],
+            "counter": 1,
+            "items": ["c1:renamed through execute by a guest"],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 11,
+            "reapplied": 3,
+            "denied": [],
+            "counter": 1,
+            "items": ["c1:renamed through execute by a guest"],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 11,
+            "reapplied": 3,
+            "denied": [],
+            "counter": 1,
+            "items": ["c1:renamed through execute by a guest"],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "rita-flags-off": {
+            "present": true,
+            "globalScopeServed": false,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "workspace": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "olivia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "rita-flags-off": {
+            "present": true,
+            "globalScopeServed": false,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        }
+      },
+      "syncStatus": {
+        "rita": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        },
+        "mia": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        }
+      }
+    },
+    "membership": {
+      "addNina": {
+        "roster": "applied",
+        "table": "granted",
+        "attach": "attached"
+      },
+      "ninaHolds": {
+        "T1": {
+          "nina": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 7,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1,
+            "items": ["c1:renamed through execute by a guest"],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 11,
+            "reapplied": 3,
+            "denied": [],
+            "counter": 1,
+            "items": ["c1:renamed through execute by a guest"],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "M1": {
+          "nina": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1105,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 12,
+            "creator": null
+          },
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1105,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 12,
+            "creator": null
+          }
+        },
+        "M2": {
+          "nina": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 7,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 7,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        }
+      },
+      "ninaEdits": "applied",
+      "rexToGuest": {
+        "roster": "applied",
+        "guests": "applied"
+      },
+      "rexAsGuest": {
+        "fieldEdit": "refused: Authorization denied: 0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5 may not execute INCREMENT in scope \"global\" of document jT7IWyOa6WHGT0gci7StSlOqyclMVpULdMhcLdcr4R4",
+        "comment": "applied"
+      },
+      "removeRexFromRoster": "applied",
+      "rexCommentsOffline": "applied",
+      "afterRexReconnects": {
+        "switchboard": [
+          {
+            "input": {
+              "id": "rex-1",
+              "label": "rex as a guest"
+            },
+            "address": "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5",
+            "app": "ticket-landia-user",
+            "deniedReason": null,
+            "error": null
+          },
+          {
+            "input": {
+              "id": "rex-2",
+              "label": "rex offline, after removal"
+            },
+            "address": "0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5",
+            "app": "ticket-landia-user",
+            "deniedReason": "no grant permits this operation",
+            "error": null
+          }
+        ],
+        "rex": [],
+        "rexSync": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        }
+      },
+      "revokeTable": "revoked",
+      "miaEditsAfterRevoke": "applied",
+      "rexAfterRevoke": {
+        "commentAttempt": "refused: Authorization denied: 0x9c38d4d1e8f3511011b5446ff1e40b801e0a5dc5 may not execute ADD_ITEM in scope \"global\" of document jT7IWyOa6WHGT0gci7StSlOqyclMVpULdMhcLdcr4R4",
+        "graphqlRead": "refused: Forbidden: insufficient permissions to read this document",
+        "reattach": "refused: Remote with name 'rex-J_LCSwc5-O8Lozz7PSdqzaEDxhifsqw-FsZ6fCiIMdU' already exists",
+        "stillHolds": {
+          "T1": {
+            "rex": {
+              "present": true,
+              "globalScopeServed": false,
+              "globalOperations": 0,
+              "reapplied": 0,
+              "denied": [],
+              "policyVersion": 1,
+              "policyGrants": 11,
+              "creator": null
+            },
+            "switchboard": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 15,
+              "reapplied": 3,
+              "denied": [
+                "ADD_ITEM {\"id\":\"rex-2\",\"label\":\"rex offline, after removal\"}"
+              ],
+              "counter": 1003,
+              "items": [
+                "c1:renamed through execute by a guest",
+                "rex-1:rex as a guest"
+              ],
+              "policyVersion": 1,
+              "policyGrants": 11,
+              "creator": null
+            }
+          },
+          "M1": {
+            "rex": {
+              "present": true,
+              "globalScopeServed": false,
+              "globalOperations": 0,
+              "reapplied": 0,
+              "denied": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            },
+            "switchboard": {
+              "present": true,
+              "globalScopeServed": true,
+              "globalOperations": 5,
+              "reapplied": 0,
+              "denied": [],
+              "counter": 1105,
+              "items": [],
+              "policyVersion": 1,
+              "policyGrants": 12,
+              "creator": null
+            }
+          }
+        },
+        "rexDeviceReadAsAnotherSubject": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 13,
+          "reapplied": 3,
+          "denied": [
+            "ADD_ITEM {\"id\":\"rex-2\",\"label\":\"rex offline, after removal\"}"
+          ],
+          "counter": 3,
+          "items": [
+            "c1:renamed through execute by a guest",
+            "rex-1:rex as a guest"
+          ],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        },
+        "sync": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        }
+      },
+      "removeNinaWhileOffline": {
+        "roster": "applied",
+        "table": "revoked",
+        "ninaEditsOffline": "applied"
+      },
+      "ninaAfterReconnect": {
+        "nina": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 12,
+          "reapplied": 0,
+          "denied": [
+            "ADD_ITEM {\"id\":\"rex-2\",\"label\":\"rex offline, after removal\"}"
+          ],
+          "counter": 51003,
+          "items": [
+            "c1:renamed through execute by a guest",
+            "rex-1:rex as a guest"
+          ],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        },
+        "switchboard": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 15,
+          "reapplied": 3,
+          "denied": [
+            "ADD_ITEM {\"id\":\"rex-2\",\"label\":\"rex offline, after removal\"}"
+          ],
+          "counter": 1003,
+          "items": [
+            "c1:renamed through execute by a guest",
+            "rex-1:rex as a guest"
+          ],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        },
+        "sync": {
+          "syncStatus": "ERROR",
+          "deadLetters": [
+            "Forbidden: insufficient permissions to execute operation \"INCREMENT\" on this document"
+          ]
+        }
+      }
+    },
+    "restricted": {
+      "adamAttaches": "attached",
+      "miaAttaches": "refused: Forbidden: insufficient permissions to read this document",
+      "adamEdits": "applied",
+      "adamAdminOnly": "applied",
+      "holdings": {
+        "projectDoc": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 4,
+            "items": ["p1:renamed by the admin"],
+            "policyVersion": 1,
+            "policyGrants": 6,
+            "creator": null
+          },
+          "adam": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 3,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 4,
+            "items": ["p1:renamed by the admin"],
+            "policyVersion": 1,
+            "policyGrants": 6,
+            "creator": null
+          },
+          "mia": {
+            "present": false
+          }
+        },
+        "projectRoster": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0x6594b88b6f618ef2535697234887c3cdd6d865b9",
+              "0x63c3dd57bbe0812c5e5e5b2a912deaf49eb9344a"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          },
+          "adam": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0x6594b88b6f618ef2535697234887c3cdd6d865b9",
+              "0x63c3dd57bbe0812c5e5e5b2a912deaf49eb9344a"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 2,
+            "creator": null
+          },
+          "mia": {
+            "present": false
+          }
+        }
+      },
+      "miaGraphqlReads": {
+        "drive": "refused: Forbidden: insufficient permissions to read this document",
+        "doc": "refused: Forbidden: insufficient permissions to read this document"
+      },
+      "miaSync": {
+        "syncStatus": null,
+        "deadLetters": []
+      }
+    },
+    "guestAddsOwnerOverGraphql": {
+      "outcome": "accepted",
+      "ownersBefore": ["0x6594b88b6f618ef2535697234887c3cdd6d865b9"],
+      "ownersAfter": [
+        "0x6594b88b6f618ef2535697234887c3cdd6d865b9",
+        "0x8c79b378a81b597040e8b0fb45bb61bb2a90b323"
+      ],
+      "signedBy": [
+        "switchboard: {\"address\":\"0x6594b88b6f618ef2535697234887c3cdd6d865b9\"}",
+        "switchboard: {\"address\":\"0x8c79b378a81b597040e8b0fb45bb61bb2a90b323\"}"
+      ]
+    },
+    "guestDeletesOverGraphql": {
+      "outcome": "accepted: {\"deleteDocument\":true}",
+      "deleteSignedBy": ["switchboard"],
+      "oliviaStillHasM2": true
+    }
+  },
+  "alternative": {
+    "settings": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": ["the operator"],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true
+    },
+    "creationSteps": [
+      "create the drive with its policy in its initial state: applied",
+      "add the owners roster with its policy: applied",
+      "add the admins roster with its policy: applied",
+      "add the members roster with its policy: applied",
+      "add the guests roster with its policy: applied",
+      "add the bots roster with its policy: applied",
+      "owners roster: applied",
+      "admins roster: nothing to add",
+      "members roster: applied",
+      "guests roster: applied",
+      "bots roster: applied",
+      "add the workspace document with its policy: applied",
+      "add ticket T1 (created by the bot): applied",
+      "adopt the drive, the workspace document and T1 (send their group grants again): applied, applied, applied",
+      "admit the roster addresses in the tables (WRITE on the drive): done"
+    ],
+    "contentReachesMembers": {
+      "T1": {
+        "switchboard": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 1,
+          "reapplied": 0,
+          "denied": [],
+          "counter": 3,
+          "items": [],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        },
+        "mia": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 1,
+          "reapplied": 0,
+          "denied": [],
+          "counter": 3,
+          "items": [],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        },
+        "gus": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 1,
+          "reapplied": 0,
+          "denied": [],
+          "counter": 3,
+          "items": [],
+          "policyVersion": 1,
+          "policyGrants": 11,
+          "creator": null
+        }
+      },
+      "members": {
+        "switchboard": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 1,
+          "reapplied": 0,
+          "denied": [],
+          "members": ["0xf14d327f2dcc55ac43d91b6a5aebb13873965962"],
+          "policyVersion": 1,
+          "policyGrants": 2,
+          "creator": null
+        },
+        "mia": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 1,
+          "reapplied": 0,
+          "denied": [],
+          "members": ["0xf14d327f2dcc55ac43d91b6a5aebb13873965962"],
+          "policyVersion": 1,
+          "policyGrants": 2,
+          "creator": null
+        },
+        "gus": {
+          "present": true,
+          "globalScopeServed": true,
+          "globalOperations": 1,
+          "reapplied": 0,
+          "denied": [],
+          "members": ["0xf14d327f2dcc55ac43d91b6a5aebb13873965962"],
+          "policyVersion": 1,
+          "policyGrants": 2,
+          "creator": null
+        }
+      }
+    },
+    "memberConnectCreates": {
+      "local": "applied",
+      "onSwitchboard": false,
+      "mia": {
+        "syncStatus": "ERROR",
+        "deadLetters": [
+          "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        ]
+      }
+    },
+    "botMutationCreates": {
+      "mutation": "stored",
+      "memberEdits": "applied",
+      "memberEditsT1": "applied",
+      "holdings": {
+        "created": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 6,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "T1": {
+          "switchboard": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 5,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "mia": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 5,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "gus": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 5,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        }
+      },
+      "miaSync": {
+        "created": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        },
+        "T1": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        },
+        "refusedDocument": {
+          "syncStatus": "ERROR",
+          "deadLetters": [
+            "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+          ]
+        }
+      },
+      "guestCallsMutation": "refused: Only members create documents",
+      "whileOffline": "offline: fetch failed: test link is offline"
+    },
+    "rawGraphqlExecute": {
+      "guest executes RENAME_ITEM over /graphql/r execute": "accepted",
+      "signers": [
+        {
+          "input": {
+            "id": "none",
+            "label": "x"
+          },
+          "address": "0x181a8e565044692130084dcf58f6c15a2b3b87d2",
+          "app": "switchboard",
+          "deniedReason": null,
+          "error": "No item none."
+        }
+      ]
+    }
+  },
+  "solo": {
+    "desktopSettings": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": ["the solo user"],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true
+    },
+    "desktopBotAddressIsTheUser": true,
+    "soloCreates": {
+      "S1": "applied",
+      "C1": "applied",
+      "adoption": ["applied", "applied"],
+      "desktop": {
+        "present": true,
+        "globalScopeServed": true,
+        "globalOperations": 1,
+        "reapplied": 0,
+        "denied": [],
+        "counter": 1,
+        "items": [],
+        "policyVersion": 1,
+        "policyGrants": 11,
+        "creator": null
+      }
+    },
+    "shareOnDesktop": {
+      "roster": "applied",
+      "table": "granted",
+      "attach": "attached",
+      "friendHolds": {
+        "S1": {
+          "friend": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "T1": {
+          "friend": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "C1": {
+          "friend": {
+            "present": true,
+            "globalScopeServed": false,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          }
+        }
+      },
+      "friendEdits": "applied",
+      "friendCreates": {
+        "local": "applied",
+        "onDesktop": false,
+        "friend": {
+          "syncStatus": "ERROR",
+          "deadLetters": [
+            "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+          ]
+        }
+      }
+    },
+    "move": {
+      "hostedSettings": {
+        "enabled": true,
+        "resolveIdentity": true,
+        "admins": ["the operator"],
+        "documentPermissions": {
+          "enabled": true
+        },
+        "defaultProtection": false,
+        "requireAuthenticatedCaller": true
+      },
+      "botsRoster": "applied",
+      "rosterPolicies": {
+        "owners": "applied",
+        "admins": "applied",
+        "members": "applied",
+        "guests": "applied",
+        "bots": "applied"
+      },
+      "bridge": "added",
+      "hostedHolds": {
+        "drive": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 9,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 13,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 9,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 13,
+            "creator": null
+          }
+        },
+        "S1": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "T1": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "members": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "members": ["0x79809de659c69dec786d026647ec8d4a7ec1e2dc"],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 1,
+            "reapplied": 0,
+            "denied": [],
+            "members": ["0x79809de659c69dec786d026647ec8d4a7ec1e2dc"],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          }
+        },
+        "C1": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": false,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          }
+        }
+      },
+      "hostedBotWrites": {
+        "S1 INCREMENT": "applied",
+        "S1 SET_BOT_ADDRESS + BOT_STAMP": "applied",
+        "C1 INCREMENT (bot named by address only)": "refused: Authorization denied: 0x33b3D3788e5eF389297A9a428Ec51EEfB5b081e2 may not execute INCREMENT in scope \"global\" of document 0tcpBAx7QRih25koaTV7e27O6vu8OlSEpLS7Ce5Rdqo",
+        "members roster ADD_MEMBER of a new address": "applied"
+      },
+      "friendAttaches": "attached",
+      "friendEdits": "applied",
+      "friendCreates": {
+        "outcome": "applied",
+        "adoption": "applied"
+      },
+      "afterSharing": {
+        "S1": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1101,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1101,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "solo": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1101,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "friend": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 5,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 1101,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "friendsDocument": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "solo": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          },
+          "friend": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 0,
+            "reapplied": 0,
+            "denied": [],
+            "counter": 0,
+            "items": [],
+            "policyVersion": 1,
+            "policyGrants": 11,
+            "creator": null
+          }
+        },
+        "members": {
+          "hosted": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0x79809de659c69dec786d026647ec8d4a7ec1e2dc",
+              "0x0000000000000000000000000000000000000001"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          },
+          "desktop": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0x79809de659c69dec786d026647ec8d4a7ec1e2dc",
+              "0x0000000000000000000000000000000000000001"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          },
+          "solo": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0x79809de659c69dec786d026647ec8d4a7ec1e2dc",
+              "0x0000000000000000000000000000000000000001"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          },
+          "friend": {
+            "present": true,
+            "globalScopeServed": true,
+            "globalOperations": 2,
+            "reapplied": 0,
+            "denied": [],
+            "members": [
+              "0x79809de659c69dec786d026647ec8d4a7ec1e2dc",
+              "0x0000000000000000000000000000000000000001"
+            ],
+            "policyVersion": 1,
+            "policyGrants": 3,
+            "creator": null
+          }
+        }
+      },
+      "soloSync": {
+        "desktop": {
+          "syncStatus": "SYNCED",
+          "deadLetters": []
+        }
+      }
+    }
+  }
+}
