@@ -1,0 +1,514 @@
+{
+  "question": "Q29",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T18:52:58.452Z",
+  "enforced": {
+    "switchboardAuth": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": ["0x91bc5c6b884260fa2dd2a6554c9c3002bb10f5f0"],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true
+    },
+    "callers": {
+      "operator": "0x91bc5c6b884260fa2dd2a6554c9c3002bb10f5f0 (in ADMINS)",
+      "alice": "0xebe837e160b682a96cb05626414ccf0753b0990e (signed in, not in ADMINS, no grant)"
+    },
+    "created": {
+      "operator": {
+        "write.drives.create": {
+          "status": 200,
+          "body": {
+            "data": {
+              "q29CreateDrive": {
+                "id": "a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg",
+                "documentType": "powerhouse/document-drive",
+                "slug": "a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg",
+                "name": "",
+                "preferredEditor": "q29-drive-app"
+              }
+            }
+          },
+          "errors": null
+        },
+        "newDocument + write.create": {
+          "status": 200,
+          "body": {
+            "data": {
+              "q29CreateReactorDrive": {
+                "id": "xUR6NzzsMk-uktXRNCgv7dTFw46B_XjvvhWLmaWWb3k",
+                "documentType": "powerhouse/reactor-drive",
+                "slug": "q29-reactor",
+                "name": "Q29 reactor",
+                "preferredEditor": "q29-drive-app"
+              }
+            }
+          },
+          "errors": null
+        }
+      },
+      "alice": {
+        "write.drives.create": {
+          "status": 200,
+          "body": {
+            "data": {
+              "q29CreateDrive": {
+                "id": "Nj5beQzRzgFGjO80gEAMLd8SdlJdhto8-TeNsMwkjmI",
+                "documentType": "powerhouse/document-drive",
+                "slug": "Nj5beQzRzgFGjO80gEAMLd8SdlJdhto8-TeNsMwkjmI",
+                "name": "",
+                "preferredEditor": "q29-drive-app"
+              }
+            }
+          },
+          "errors": null
+        },
+        "newDocument + write.create": {
+          "status": 200,
+          "body": {
+            "data": {
+              "q29CreateReactorDrive": {
+                "id": "nzMr5m2b2SSw04rfOLk6ym1jgygAXGPtV7CKP69Pwpk",
+                "documentType": "powerhouse/reactor-drive",
+                "slug": "alice-reactor",
+                "name": "Alice reactor",
+                "preferredEditor": "q29-drive-app"
+              }
+            }
+          },
+          "errors": null
+        }
+      },
+      "anonymous": {
+        "write.drives.create": {
+          "status": 401,
+          "body": {
+            "error": "Authentication required"
+          },
+          "errors": null
+        }
+      }
+    },
+    "addFileFromMutation": {
+      "default": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q29AddFile": {
+              "documentId": "n77LZNCbvop5fwE3xW1Q-Ylvho6YjbLWlayQoZCo74I",
+              "nodeIds": ["n77LZNCbvop5fwE3xW1Q-Ylvho6YjbLWlayQoZCo74I"]
+            }
+          }
+        },
+        "errors": null
+      },
+      "reactor": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q29AddFile": {
+              "documentId": "kcbb4UR34Mx6Ik52uknARRB9ZY9PPQC54XJa_63X21E",
+              "nodeIds": ["kcbb4UR34Mx6Ik52uknARRB9ZY9PPQC54XJa_63X21E"]
+            }
+          }
+        },
+        "errors": null
+      }
+    },
+    "addFileFromConnectStylePeer": {
+      "default": {
+        "documentId": "43mXWTD9evR9CNpQYzCoGv_LiUw4rp-v-u2CDjhaWMY",
+        "peerNodes": ["43mXWTD9evR9CNpQYzCoGv_LiUw4rp-v-u2CDjhaWMY"],
+        "onSwitchboard": true,
+        "peerDocumentTypeOfDrive": "powerhouse/document-drive"
+      },
+      "reactor": {
+        "documentId": "LOH_2VN4h_AuEWLLUiC_sXNfAixNQyyQg5-C4eutfqw",
+        "peerNodes": "listNodes failed: allNodes is not iterable",
+        "onSwitchboard": true,
+        "peerDocumentTypeOfDrive": "powerhouse/reactor-drive"
+      }
+    },
+    "beforeRestart": {
+      "default": {
+        "present": true,
+        "documentType": "powerhouse/document-drive",
+        "slug": "a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg",
+        "nodes": [
+          "n77LZNCbvop5fwE3xW1Q-Ylvho6YjbLWlayQoZCo74I",
+          "43mXWTD9evR9CNpQYzCoGv_LiUw4rp-v-u2CDjhaWMY"
+        ],
+        "driveInfo": {
+          "status": 200,
+          "body": "{\"id\":\"a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg\",\"slug\":\"a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Q29 default\",\"graphqlEndpoint\":\"http://127.0.0.1:43145/graphql/r\"}"
+        }
+      },
+      "reactor": {
+        "present": true,
+        "documentType": "powerhouse/reactor-drive",
+        "slug": "q29-reactor",
+        "nodes": [
+          "kcbb4UR34Mx6Ik52uknARRB9ZY9PPQC54XJa_63X21E",
+          "LOH_2VN4h_AuEWLLUiC_sXNfAixNQyyQg5-C4eutfqw"
+        ],
+        "driveInfo": {
+          "status": 200,
+          "body": "{\"id\":\"xUR6NzzsMk-uktXRNCgv7dTFw46B_XjvvhWLmaWWb3k\",\"slug\":\"q29-reactor\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Q29 reactor\",\"graphqlEndpoint\":\"http://127.0.0.1:43145/graphql/r\"}"
+        }
+      }
+    },
+    "afterRestart": {
+      "default": {
+        "present": true,
+        "documentType": "powerhouse/document-drive",
+        "slug": "a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg",
+        "nodes": [
+          "n77LZNCbvop5fwE3xW1Q-Ylvho6YjbLWlayQoZCo74I",
+          "43mXWTD9evR9CNpQYzCoGv_LiUw4rp-v-u2CDjhaWMY"
+        ],
+        "driveInfo": {
+          "status": 200,
+          "body": "{\"id\":\"a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg\",\"slug\":\"a8HT3aBNBye5l4T0dez62HMVkSOCHbKdPWIoTRKCdtg\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Q29 default\",\"graphqlEndpoint\":\"http://127.0.0.1:45629/graphql/r\"}"
+        }
+      },
+      "reactor": {
+        "present": true,
+        "documentType": "powerhouse/reactor-drive",
+        "slug": "q29-reactor",
+        "nodes": [
+          "kcbb4UR34Mx6Ik52uknARRB9ZY9PPQC54XJa_63X21E",
+          "LOH_2VN4h_AuEWLLUiC_sXNfAixNQyyQg5-C4eutfqw"
+        ],
+        "driveInfo": {
+          "status": 200,
+          "body": "{\"id\":\"xUR6NzzsMk-uktXRNCgv7dTFw46B_XjvvhWLmaWWb3k\",\"slug\":\"q29-reactor\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Q29 reactor\",\"graphqlEndpoint\":\"http://127.0.0.1:45629/graphql/r\"}"
+        }
+      }
+    },
+    "reactorDrivesFoundByType": [
+      "xUR6NzzsMk-uktXRNCgv7dTFw46B_XjvvhWLmaWWb3k",
+      "nzMr5m2b2SSw04rfOLk6ym1jgygAXGPtV7CKP69Pwpk"
+    ]
+  },
+  "connectWorker": {
+    "backend": "worker",
+    "switchboardAuth": "auth.enabled false (OPEN policy); four flags on",
+    "mutationCaller": "anonymous (the OPEN policy lets every caller create)",
+    "connectUser": "0x05fda92a59b71cc878595ff48d88c7dfab1c2da3, signed in on the page",
+    "error": "Error: Connect (worker) never got a reactor client.\nPage: Settings\nSomething went wrong\n\nreactorWorker is enabled but this deployment serves no reactor worker bundle (__reactor_worker__/); rebuild with ph connect build or open with ?reactorWorker=false\n\nShow details\nTry again\nConsole: Failed to load resource: the server responded with a status of 503 (Service Unavailable)\n%o\n\n%s\n\n%s\n Error: reactorWorker is enabled but this deployment serves no reactor worker bundle (__reactor_worker__/); rebuild with ph connect build or open with ?reactorWorker=false\n    at localReactor (http://127.0.0.1:37291/node_modules/.vite-q29-spike-connect/deps/reactor-CkOnGMFG-yua8CHIo.js?v=b42a536e:3228:10)\n    at async createAppReactorClient (http://127.0.0.1:37291/node_modules/.vite-q29\n[13:54:29.35] [Connect] Error: reactorWorker is enabled but this deployment serves no reactor worker bundle (__reactor_worker__/); rebuild with ph connect build or open with ?reactorWorker=false {\"componentStack\":\"\\n    at Lazy (<anonymous>)\\n    at Suspense (<anonymous>)\\n    at ErrorBoundary (http://127.0.0.1:37291/node_modules/.vite-q29-spike-connect/deps/error-boundary-BsUBww61-CFLdpWsG.js?v=b\nFailed to load resource: the server responded with a status of 404 (Not Found)\nFailed to load resource: the server responded with a status of 503 (Service Unavailable)\nFailed to load resource: the server responded with a status of 503 (Service Unavailable)\n%o\n\n%s\n\n%s\n Error: reactorWorker is enabled but this deployment serves no reactor worker bundle (__reactor_worker__/); rebuild with ph connect build or open with ?reactorWorker=false\n    at localReactor (http://127.0.0.1:37291/node_modules/.vite-q29-spike-connect/deps/reactor-CkOnGMFG-yua8CHIo.js?v=b42a536e:3228:10)\n    at async createAppReactorClient (http://127.0.0.1:37291/node_modules/.vite-q29\n[13:55:29.42] [Connect] Error: reactorWorker is enabled but this deployment serves no reactor worker bundle (__reactor_worker__/); rebuild with ph connect build or open with ?reactorWorker=false {\"componentStack\":\"\\n    at Lazy (<anonymous>)\\n    at Suspense (<anonymous>)\\n    at ErrorBoundary (http://127.0.0.1:37291/node_modules/.vite-q29-spike-connect/deps/error-boundary-BsUBww61-CFLdpWsG.js?v=b\n    at startSpikeConnect (file:///home/yasiel/.vetra-code/worktrees/ticket-landia/vetra-33c0b672-97327349dddf01cb/spikes/q29/connect/start.ts:118:13)\n    at async connectPart (file:///home/yasiel/.vetra-code/worktrees/ticket-landia/vetra-33c0b672-97327349dddf01cb/spikes/q29/run.ts:292:15)\n    at async file:///home/yasiel/.vetra-code/worktrees/ticket-landia/vetra-33c0b672-97327349dddf01cb/spikes/q29/run.ts:418:28"
+  },
+  "connectInProcessOpen": {
+    "backend": "in-process",
+    "switchboardAuth": "auth.enabled false (OPEN policy); four flags on",
+    "mutationCaller": "anonymous (the OPEN policy lets every caller create)",
+    "connectUser": "0x05fda92a59b71cc878595ff48d88c7dfab1c2da3, signed in on the page",
+    "connectBooted": true,
+    "signIn": {
+      "ok": true,
+      "address": "0x05FDA92a59B71CC878595ff48D88c7dFab1c2dA3"
+    },
+    "drives": {
+      "default": {
+        "drive": {
+          "id": "gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ",
+          "documentType": "powerhouse/document-drive",
+          "slug": "gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ",
+          "name": "",
+          "preferredEditor": "q29-drive-app"
+        },
+        "attach": {
+          "ok": true,
+          "id": "gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ",
+          "documentType": "powerhouse/document-drive"
+        },
+        "addDocument": {
+          "ok": true,
+          "node": {
+            "id": "zPMXTJzRN-4Y2ekDxKN6lWKlEyMrBWRqntLcyt--VcU",
+            "name": "from Connect",
+            "documentType": "ticket-landia/spike",
+            "parentFolder": null,
+            "kind": "file"
+          }
+        },
+        "connectSync": {
+          "ok": true,
+          "status": {
+            "gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ": "OUTGOING",
+            "zPMXTJzRN-4Y2ekDxKN6lWKlEyMrBWRqntLcyt--VcU": "OUTGOING"
+          },
+          "remotes": [
+            {
+              "name": "9bdf7f4e-99ce-4297-bd2d-74a3eefb25d7",
+              "collection": "drive.main.gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ",
+              "outbox": 3,
+              "inbox": 0,
+              "deadLetters": []
+            }
+          ],
+          "user": null,
+          "signer": null
+        },
+        "connectNodes": {
+          "ok": true,
+          "nodes": ["zPMXTJzRN-4Y2ekDxKN6lWKlEyMrBWRqntLcyt--VcU"]
+        },
+        "documentAndNodeOnSwitchboard": true,
+        "switchboard": {
+          "present": true,
+          "documentType": "powerhouse/document-drive",
+          "slug": "gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ",
+          "nodes": ["zPMXTJzRN-4Y2ekDxKN6lWKlEyMrBWRqntLcyt--VcU"],
+          "driveInfo": {
+            "status": 200,
+            "body": "{\"id\":\"gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ\",\"slug\":\"gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Connect default\",\"graphqlEndpoint\":\"http://127.0.0.1:42981/graphql/r\"}"
+          }
+        }
+      },
+      "reactor": {
+        "drive": {
+          "id": "YKaXPZeGgBFvI7j5cjlV1mxotAb4r0ACkJt1HvRpZ58",
+          "documentType": "powerhouse/reactor-drive",
+          "slug": "connect-reactor",
+          "name": "Connect reactor",
+          "preferredEditor": "q29-drive-app"
+        },
+        "attach": {
+          "ok": true,
+          "id": "YKaXPZeGgBFvI7j5cjlV1mxotAb4r0ACkJt1HvRpZ58",
+          "documentType": "powerhouse/reactor-drive"
+        },
+        "addDocument": {
+          "ok": true,
+          "node": {
+            "id": "fJm-ybBwz8er90Th3f_9v0xUI270aySLVSwYMkoDYIA",
+            "name": "from Connect",
+            "documentType": "ticket-landia/spike",
+            "parentFolder": null,
+            "kind": "file"
+          }
+        },
+        "connectSync": {
+          "ok": true,
+          "status": {
+            "YKaXPZeGgBFvI7j5cjlV1mxotAb4r0ACkJt1HvRpZ58": "OUTGOING",
+            "fJm-ybBwz8er90Th3f_9v0xUI270aySLVSwYMkoDYIA": "OUTGOING"
+          },
+          "remotes": [
+            {
+              "name": "9bdf7f4e-99ce-4297-bd2d-74a3eefb25d7",
+              "collection": "drive.main.gi6zU8heju_TnXFZxVuiqvBnhGin8qkkvMqBHAGmRtQ",
+              "outbox": 0,
+              "inbox": 0,
+              "deadLetters": []
+            },
+            {
+              "name": "4052b953-8194-4db0-a906-64e1080af7d7",
+              "collection": "drive.main.YKaXPZeGgBFvI7j5cjlV1mxotAb4r0ACkJt1HvRpZ58",
+              "outbox": 3,
+              "inbox": 0,
+              "deadLetters": []
+            }
+          ],
+          "user": null,
+          "signer": null
+        },
+        "connectNodes": {
+          "ok": false,
+          "error": "TypeError: allNodes is not iterable"
+        },
+        "documentAndNodeOnSwitchboard": true,
+        "switchboard": {
+          "present": true,
+          "documentType": "powerhouse/reactor-drive",
+          "slug": "connect-reactor",
+          "nodes": ["fJm-ybBwz8er90Th3f_9v0xUI270aySLVSwYMkoDYIA"],
+          "driveInfo": {
+            "status": 200,
+            "body": "{\"id\":\"YKaXPZeGgBFvI7j5cjlV1mxotAb4r0ACkJt1HvRpZ58\",\"slug\":\"connect-reactor\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Connect reactor\",\"graphqlEndpoint\":\"http://127.0.0.1:42981/graphql/r\"}"
+          }
+        }
+      }
+    },
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "connectInProcessEnforced": {
+    "backend": "in-process",
+    "switchboardAuth": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": ["0x91bc5c6b884260fa2dd2a6554c9c3002bb10f5f0"],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true
+    },
+    "mutationCaller": "0x91bc5c6b884260fa2dd2a6554c9c3002bb10f5f0 (in ADMINS), bearer token",
+    "connectUser": "0x91bc5c6b884260fa2dd2a6554c9c3002bb10f5f0, signed in on the page",
+    "connectBooted": true,
+    "signIn": {
+      "ok": true,
+      "address": "0x91bC5c6B884260FA2dd2a6554C9c3002BB10f5f0"
+    },
+    "drives": {
+      "default": {
+        "drive": {
+          "id": "o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw",
+          "documentType": "powerhouse/document-drive",
+          "slug": "o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw",
+          "name": "",
+          "preferredEditor": "q29-drive-app"
+        },
+        "attach": {
+          "ok": true,
+          "id": "o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw",
+          "documentType": "powerhouse/document-drive"
+        },
+        "addDocument": {
+          "ok": true,
+          "node": {
+            "id": "JKjDwHyI1f8gnA8CXxA1PUP6zQJjdb3ROy8mESMsj0s",
+            "name": "from Connect",
+            "documentType": "ticket-landia/spike",
+            "parentFolder": null,
+            "kind": "file"
+          }
+        },
+        "connectSync": {
+          "ok": true,
+          "status": {
+            "o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw": "OUTGOING",
+            "JKjDwHyI1f8gnA8CXxA1PUP6zQJjdb3ROy8mESMsj0s": "OUTGOING"
+          },
+          "remotes": [
+            {
+              "name": "01326562-b483-4586-95d7-9b71f8257d57",
+              "collection": "drive.main.o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw",
+              "outbox": 3,
+              "inbox": 0,
+              "deadLetters": []
+            }
+          ],
+          "user": null,
+          "signer": null
+        },
+        "connectNodes": {
+          "ok": true,
+          "nodes": ["JKjDwHyI1f8gnA8CXxA1PUP6zQJjdb3ROy8mESMsj0s"]
+        },
+        "documentAndNodeOnSwitchboard": true,
+        "switchboard": {
+          "present": true,
+          "documentType": "powerhouse/document-drive",
+          "slug": "o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw",
+          "nodes": ["JKjDwHyI1f8gnA8CXxA1PUP6zQJjdb3ROy8mESMsj0s"],
+          "driveInfo": {
+            "status": 200,
+            "body": "{\"id\":\"o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw\",\"slug\":\"o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Connect default\",\"graphqlEndpoint\":\"http://127.0.0.1:45451/graphql/r\"}"
+          }
+        }
+      },
+      "reactor": {
+        "drive": {
+          "id": "97QStNUYmpE2E4ywfpun3CdiLMuydVHJ96uwSnl8BpY",
+          "documentType": "powerhouse/reactor-drive",
+          "slug": "connect-reactor",
+          "name": "Connect reactor",
+          "preferredEditor": "q29-drive-app"
+        },
+        "attach": {
+          "ok": true,
+          "id": "97QStNUYmpE2E4ywfpun3CdiLMuydVHJ96uwSnl8BpY",
+          "documentType": "powerhouse/reactor-drive"
+        },
+        "addDocument": {
+          "ok": true,
+          "node": {
+            "id": "cqmUxv2RBDpvEN4JRWBUtb80DN8jO5dguMR9TRi8qiM",
+            "name": "from Connect",
+            "documentType": "ticket-landia/spike",
+            "parentFolder": null,
+            "kind": "file"
+          }
+        },
+        "connectSync": {
+          "ok": true,
+          "status": {
+            "97QStNUYmpE2E4ywfpun3CdiLMuydVHJ96uwSnl8BpY": "OUTGOING",
+            "cqmUxv2RBDpvEN4JRWBUtb80DN8jO5dguMR9TRi8qiM": "OUTGOING"
+          },
+          "remotes": [
+            {
+              "name": "01326562-b483-4586-95d7-9b71f8257d57",
+              "collection": "drive.main.o797B6Te1wLyKjEswh3ugXlZEbxcAzZaaHSEumpOKFw",
+              "outbox": 3,
+              "inbox": 0,
+              "deadLetters": []
+            },
+            {
+              "name": "7fd780bb-1b38-4a48-bc1a-8b247c6e78bc",
+              "collection": "drive.main.97QStNUYmpE2E4ywfpun3CdiLMuydVHJ96uwSnl8BpY",
+              "outbox": 3,
+              "inbox": 0,
+              "deadLetters": []
+            }
+          ],
+          "user": null,
+          "signer": null
+        },
+        "connectNodes": {
+          "ok": false,
+          "error": "TypeError: allNodes is not iterable"
+        },
+        "documentAndNodeOnSwitchboard": true,
+        "switchboard": {
+          "present": true,
+          "documentType": "powerhouse/reactor-drive",
+          "slug": "connect-reactor",
+          "nodes": ["cqmUxv2RBDpvEN4JRWBUtb80DN8jO5dguMR9TRi8qiM"],
+          "driveInfo": {
+            "status": 200,
+            "body": "{\"id\":\"97QStNUYmpE2E4ywfpun3CdiLMuydVHJ96uwSnl8BpY\",\"slug\":\"connect-reactor\",\"meta\":{\"preferredEditor\":\"q29-drive-app\"},\"name\":\"Connect reactor\",\"graphqlEndpoint\":\"http://127.0.0.1:45451/graphql/r\"}"
+          }
+        }
+      }
+    },
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "runnerOutputs": {
+    "host": "one declared drive (`system`), no plugins, auth off, flags off",
+    "outputsAtFirstStart": {
+      "system": {
+        "id": "ehzc_nOImxjMt4sxwbCwjx938r6nU4AREgs6gmaQP8M",
+        "url": "http://localhost:37292/d/system"
+      }
+    },
+    "runtimeDrive": {
+      "id": "Mjj6l6Zcu3c7izCtiTlNCA_afHR0QGLL3axkKNANipE",
+      "documentType": "powerhouse/reactor-drive"
+    },
+    "outputsAfterRestart": {
+      "system": {
+        "id": "ehzc_nOImxjMt4sxwbCwjx938r6nU4AREgs6gmaQP8M",
+        "url": "http://localhost:37292/d/system"
+      }
+    },
+    "runtimeDriveServedAfterRestart": {
+      "status": 200,
+      "body": "{\"id\":\"Mjj6l6Zcu3c7izCtiTlNCA_afHR0QGLL3axkKNANipE\",\"slug\":\"…"
+    },
+    "runtimeDriveInOutputs": false
+  }
+}

@@ -1,0 +1,348 @@
+{
+  "question": "Q31",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T18:51:51.855Z",
+  "settings": "PGlite; auth.enabled false; four flags on; signed in as q31-bot",
+  "lockAndClaim": {
+    "mode": "lock+claim",
+    "drives": {
+      "t7sWWPn0u0caFTSYxVjLMScznERVQx2Rjn8aHJI81po": "drive1 (powerhouse/document-drive)",
+      "EUvtlrY7UukwCLXgRSOVtBSpjl_o_rWOkjW5ORmosQk": "drive2 (powerhouse/document-drive)",
+      "IKdTg4gqiQi9_mnJYbqq8bMjCxTE3Y2rsho9uJSAcmM": "drive3 (powerhouse/reactor-drive)"
+    },
+    "phase1Settled": true,
+    "phase1": {
+      "lock": {
+        "holder": "drive1 (powerhouse/document-drive)"
+      },
+      "instances": {
+        "drive1 (powerhouse/document-drive)": {
+          "calls": 6,
+          "operations": 9,
+          "skippedNotHolder": 0,
+          "claimed": 9,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": false,
+          "drive": "t7sWWPn0u0caFTSYxVjLMScznERVQx2Rjn8aHJI81po"
+        },
+        "drive2 (powerhouse/document-drive)": {
+          "calls": 6,
+          "operations": 9,
+          "skippedNotHolder": 9,
+          "claimed": 0,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": false,
+          "drive": "EUvtlrY7UukwCLXgRSOVtBSpjl_o_rWOkjW5ORmosQk"
+        },
+        "drive3 (powerhouse/reactor-drive)": {
+          "calls": 6,
+          "operations": 9,
+          "skippedNotHolder": 9,
+          "claimed": 0,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": false,
+          "drive": "IKdTg4gqiQi9_mnJYbqq8bMjCxTE3Y2rsho9uJSAcmM"
+        }
+      },
+      "tally": {
+        "storedOperations": 9,
+        "withOneRow": 9,
+        "withNoRow": 0,
+        "withSeveralRows": 0,
+        "byType": {
+          "CREATE_DOCUMENT": {
+            "operations": 3,
+            "rows": [1, 1, 1],
+            "driveByIndexer": ["true", "true", "true"]
+          },
+          "UPGRADE_DOCUMENT": {
+            "operations": 3,
+            "rows": [1, 1, 1],
+            "driveByIndexer": ["true", "true", "true"]
+          },
+          "INCREMENT": {
+            "operations": 3,
+            "rows": [1, 1, 1],
+            "driveByIndexer": ["true", "true", "true"]
+          }
+        },
+        "driveLookup": {
+          "indexerCorrect": 9,
+          "readClientCorrect": 9,
+          "rowsChecked": 9
+        }
+      }
+    },
+    "phase2Settled": true,
+    "phase2": {
+      "deletedDrive": "drive1 (powerhouse/document-drive)",
+      "remainingDrives": [
+        "drive2 (powerhouse/document-drive)",
+        "drive3 (powerhouse/reactor-drive)"
+      ],
+      "lock": {
+        "holder": "drive2 (powerhouse/document-drive)"
+      },
+      "instances": {
+        "drive1 (powerhouse/document-drive)": {
+          "calls": 7,
+          "operations": 10,
+          "skippedNotHolder": 0,
+          "claimed": 9,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": true,
+          "drive": "t7sWWPn0u0caFTSYxVjLMScznERVQx2Rjn8aHJI81po"
+        },
+        "drive2 (powerhouse/document-drive)": {
+          "calls": 14,
+          "operations": 21,
+          "skippedNotHolder": 15,
+          "claimed": 6,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": false,
+          "drive": "EUvtlrY7UukwCLXgRSOVtBSpjl_o_rWOkjW5ORmosQk"
+        },
+        "drive3 (powerhouse/reactor-drive)": {
+          "calls": 14,
+          "operations": 21,
+          "skippedNotHolder": 21,
+          "claimed": 0,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": false,
+          "drive": "IKdTg4gqiQi9_mnJYbqq8bMjCxTE3Y2rsho9uJSAcmM"
+        }
+      },
+      "tallyInsideTtl": {
+        "storedOperations": 6,
+        "withOneRow": 0,
+        "withNoRow": 6,
+        "withSeveralRows": 0,
+        "byType": {
+          "CREATE_DOCUMENT": {
+            "operations": 2,
+            "rows": [0, 0],
+            "driveByIndexer": ["null", "null"]
+          },
+          "UPGRADE_DOCUMENT": {
+            "operations": 2,
+            "rows": [0, 0],
+            "driveByIndexer": ["null", "null"]
+          },
+          "INCREMENT": {
+            "operations": 2,
+            "rows": [0, 0],
+            "driveByIndexer": ["null", "null"]
+          }
+        },
+        "driveLookup": {
+          "indexerCorrect": 0,
+          "readClientCorrect": 0,
+          "rowsChecked": 0
+        }
+      },
+      "tallyAfterTtl": {
+        "storedOperations": 6,
+        "withOneRow": 6,
+        "withNoRow": 0,
+        "withSeveralRows": 0,
+        "byType": {
+          "CREATE_DOCUMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          },
+          "UPGRADE_DOCUMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          },
+          "INCREMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          }
+        },
+        "driveLookup": {
+          "indexerCorrect": 6,
+          "readClientCorrect": 6,
+          "rowsChecked": 6
+        }
+      }
+    }
+  },
+  "claimOnly": {
+    "mode": "claim",
+    "drives": {
+      "JHYwWFeuX1NYGWFZTVlYL6vfs4b72k2hiJmIhXw8ZnA": "drive1 (powerhouse/document-drive)",
+      "8lJJZcVlM04i03QQoIQEjk7nXvv4BI2aRcRP-LnQbcM": "drive2 (powerhouse/document-drive)",
+      "jfvzT1LB-5fJVKMo0M5fx8Zsa_tQIeQ1euCkNDCFJb8": "drive3 (powerhouse/reactor-drive)"
+    },
+    "phase1Settled": true,
+    "phase1": {
+      "lock": null,
+      "instances": {
+        "drive1 (powerhouse/document-drive)": {
+          "calls": 6,
+          "operations": 9,
+          "skippedNotHolder": 0,
+          "claimed": 9,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": false,
+          "drive": "JHYwWFeuX1NYGWFZTVlYL6vfs4b72k2hiJmIhXw8ZnA"
+        },
+        "drive2 (powerhouse/document-drive)": {
+          "calls": 6,
+          "operations": 9,
+          "skippedNotHolder": 0,
+          "claimed": 0,
+          "alreadyClaimed": 9,
+          "errors": [],
+          "disconnected": false,
+          "drive": "8lJJZcVlM04i03QQoIQEjk7nXvv4BI2aRcRP-LnQbcM"
+        },
+        "drive3 (powerhouse/reactor-drive)": {
+          "calls": 6,
+          "operations": 9,
+          "skippedNotHolder": 0,
+          "claimed": 0,
+          "alreadyClaimed": 9,
+          "errors": [],
+          "disconnected": false,
+          "drive": "jfvzT1LB-5fJVKMo0M5fx8Zsa_tQIeQ1euCkNDCFJb8"
+        }
+      },
+      "tally": {
+        "storedOperations": 9,
+        "withOneRow": 9,
+        "withNoRow": 0,
+        "withSeveralRows": 0,
+        "byType": {
+          "CREATE_DOCUMENT": {
+            "operations": 3,
+            "rows": [1, 1, 1],
+            "driveByIndexer": ["true", "true", "true"]
+          },
+          "UPGRADE_DOCUMENT": {
+            "operations": 3,
+            "rows": [1, 1, 1],
+            "driveByIndexer": ["true", "true", "true"]
+          },
+          "INCREMENT": {
+            "operations": 3,
+            "rows": [1, 1, 1],
+            "driveByIndexer": ["true", "true", "true"]
+          }
+        },
+        "driveLookup": {
+          "indexerCorrect": 9,
+          "readClientCorrect": 9,
+          "rowsChecked": 9
+        }
+      }
+    },
+    "phase2Settled": true,
+    "phase2": {
+      "deletedDrive": "drive1 (powerhouse/document-drive)",
+      "remainingDrives": [
+        "drive2 (powerhouse/document-drive)",
+        "drive3 (powerhouse/reactor-drive)"
+      ],
+      "lock": null,
+      "instances": {
+        "drive1 (powerhouse/document-drive)": {
+          "calls": 7,
+          "operations": 10,
+          "skippedNotHolder": 0,
+          "claimed": 9,
+          "alreadyClaimed": 0,
+          "errors": [],
+          "disconnected": true,
+          "drive": "JHYwWFeuX1NYGWFZTVlYL6vfs4b72k2hiJmIhXw8ZnA"
+        },
+        "drive2 (powerhouse/document-drive)": {
+          "calls": 14,
+          "operations": 21,
+          "skippedNotHolder": 0,
+          "claimed": 12,
+          "alreadyClaimed": 9,
+          "errors": [],
+          "disconnected": false,
+          "drive": "8lJJZcVlM04i03QQoIQEjk7nXvv4BI2aRcRP-LnQbcM"
+        },
+        "drive3 (powerhouse/reactor-drive)": {
+          "calls": 14,
+          "operations": 21,
+          "skippedNotHolder": 0,
+          "claimed": 0,
+          "alreadyClaimed": 21,
+          "errors": [],
+          "disconnected": false,
+          "drive": "jfvzT1LB-5fJVKMo0M5fx8Zsa_tQIeQ1euCkNDCFJb8"
+        }
+      },
+      "tallyInsideTtl": {
+        "storedOperations": 6,
+        "withOneRow": 6,
+        "withNoRow": 0,
+        "withSeveralRows": 0,
+        "byType": {
+          "CREATE_DOCUMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          },
+          "UPGRADE_DOCUMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          },
+          "INCREMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          }
+        },
+        "driveLookup": {
+          "indexerCorrect": 6,
+          "readClientCorrect": 6,
+          "rowsChecked": 6
+        }
+      },
+      "tallyAfterTtl": {
+        "storedOperations": 6,
+        "withOneRow": 6,
+        "withNoRow": 0,
+        "withSeveralRows": 0,
+        "byType": {
+          "CREATE_DOCUMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          },
+          "UPGRADE_DOCUMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          },
+          "INCREMENT": {
+            "operations": 2,
+            "rows": [1, 1],
+            "driveByIndexer": ["true", "true"]
+          }
+        },
+        "driveLookup": {
+          "indexerCorrect": 6,
+          "readClientCorrect": 6,
+          "rowsChecked": 6
+        }
+      }
+    }
+  }
+}
