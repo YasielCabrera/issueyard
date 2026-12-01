@@ -117,6 +117,7 @@ export async function startClientPeer(
       ...options.documentModels,
     ] as DocumentModelModule[])
     .withExecutorConfig({ featureFlags: flags })
+    // Connect's handler sends no audience; a Switchboard with auth on refuses one.
     .withJwtHandler(() => identity.bearerToken())
     .withChannelScheme(ChannelScheme.CONNECT);
   const module = await new ReactorClientBuilder()

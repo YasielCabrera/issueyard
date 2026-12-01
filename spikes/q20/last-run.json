@@ -1,0 +1,608 @@
+{
+  "question": "Q20",
+  "verdict": {
+    "a": {
+      "grantedBothStoredUnderSwitchboardKey": true,
+      "noPolicyBothStoredUnderSwitchboardKey": true
+    },
+    "b": {
+      "notGrantedBothRefused": true,
+      "permissionTableGrantChangesNothing": true
+    },
+    "c": {
+      "loginWroteBothFiles": true,
+      "switchboardKeyIsTheLoginKey": true,
+      "writeSignedByLoginIdentity": true
+    },
+    "d": {
+      "fourFlagsOn": true,
+      "mcpWriteStored": true,
+      "studioOpens": true,
+      "mcpWriteReachesStudio": true
+    }
+  },
+  "powerhouse": "6.3.0-dev.17",
+  "flags": "documentDecisions, authEnforcement, authGroups, authConditions all on (powerhouse.config.json), every reactor",
+  "a_b_inProcess": {
+    "switchboardAuth": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true,
+      "admins": ["0xd4b472bc91409e0bc8a92a15b47db730f1fe85b6"]
+    },
+    "identities": {
+      "operator": "0xd4b472bc91409e0bc8a92a15b47db730f1fe85b6",
+      "alice": {
+        "address": "0xe1eb47cf57971972858b4a981498ecc018841bf7",
+        "appKey": "did:key:zDnaeYMkq4kd8fqqu4fmeTRaP56z86XbY2JZpsaHskFWG4BQF"
+      },
+      "switchboard": {
+        "appKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk",
+        "address": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910"
+      }
+    },
+    "processorSawHost": {
+      "key": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk",
+      "address": "0x8E80B4bb93C3C0359a468aD404eB6B2e8E639910",
+      "requiresPerson": true
+    },
+    "aliceGrantOnDrive": "allowed (HTTP 200)",
+    "botTableGrantOnDrive": "allowed (HTTP 200)",
+    "targets": [
+      {
+        "name": "P0",
+        "policy": "none (auth scope uninitialized)",
+        "documentId": "Xua1OCsHXbB5wDBhLIIggUu4pES7ARFcXruADfIVbAQ"
+      },
+      {
+        "name": "P1",
+        "policy": "anyone reads; alice executes; no grant to the bot",
+        "documentId": "7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM"
+      },
+      {
+        "name": "P2",
+        "policy": "anyone reads; alice executes; the bot's address executes",
+        "documentId": "6yJUcVhsJTCH3oiXEMN-byszAh8xBe1cc1HbCzkkeNM"
+      }
+    ],
+    "policies": {
+      "P1": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "anyone-reads",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "anyone may read"
+          },
+          {
+            "id": "alice-executes",
+            "effect": "allow",
+            "principal": {
+              "address": "0xe1eb47cf57971972858b4a981498ecc018841bf7"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "alice may run every operation"
+          }
+        ]
+      },
+      "P2": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "anyone-reads",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "anyone may read"
+          },
+          {
+            "id": "alice-executes",
+            "effect": "allow",
+            "principal": {
+              "address": "0xe1eb47cf57971972858b4a981498ecc018841bf7"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "alice may run every operation"
+          },
+          {
+            "id": "bot-executes",
+            "effect": "allow",
+            "principal": {
+              "address": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the Switchboard's signer may run every operation"
+          }
+        ]
+      }
+    },
+    "created": {
+      "trigger": [],
+      "onSwitchboard": {
+        "P0": true,
+        "P1": true,
+        "P2": true
+      }
+    },
+    "withoutTableGrant": {
+      "P0": [
+        {
+          "path": "processor (module.dispatch)",
+          "result": {
+            "dispatch": {
+              "tag": "no-table-grant-P0",
+              "target": "Xua1OCsHXbB5wDBhLIIggUu4pES7ARFcXruADfIVbAQ",
+              "jobId": "12588757-cea8-4441-ad39-df0d05687666",
+              "status": "PENDING",
+              "error": null
+            },
+            "job": {
+              "status": "READ_READY",
+              "actions": [
+                {
+                  "actionId": "01a232ee-91dc-7018-baae-d7acc9d9cdfb",
+                  "scope": "global",
+                  "index": 0,
+                  "kind": "applied"
+                }
+              ],
+              "error": null
+            }
+          },
+          "stored": {
+            "index": 0,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "processor-no-table-grant-P0",
+              "label": "written by the processor"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        },
+        {
+          "path": "mutation (request.clients.write)",
+          "result": {
+            "status": "READ_READY",
+            "actions": [
+              {
+                "actionId": "01a232ee-9310-716c-8887-49e4a6807f77",
+                "scope": "global",
+                "index": 1,
+                "kind": "applied"
+              }
+            ]
+          },
+          "stored": {
+            "index": 1,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "mutation-no-table-grant-P0",
+              "label": "written by the mutation"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        }
+      ],
+      "P1": [
+        {
+          "path": "processor (module.dispatch)",
+          "result": {
+            "dispatch": {
+              "tag": "no-table-grant-P1",
+              "target": "7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM",
+              "jobId": "7f65bb46-5518-4d0c-be6b-2a1767fbe3b6",
+              "status": "PENDING",
+              "error": null
+            },
+            "job": {
+              "status": "FAILED",
+              "error": {
+                "name": "AuthorizationDeniedError",
+                "message": "Authorization denied: 0x8E80B4bb93C3C0359a468aD404eB6B2e8E639910 may not execute ADD_ITEM in scope \"global\" of document 7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM"
+              }
+            }
+          },
+          "stored": null
+        },
+        {
+          "path": "mutation (request.clients.write)",
+          "result": {
+            "errors": [
+              "Authorization denied: 0x8E80B4bb93C3C0359a468aD404eB6B2e8E639910 may not execute ADD_ITEM in scope \"global\" of document 7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM"
+            ]
+          },
+          "stored": null
+        }
+      ],
+      "P2": [
+        {
+          "path": "processor (module.dispatch)",
+          "result": {
+            "dispatch": {
+              "tag": "no-table-grant-P2",
+              "target": "6yJUcVhsJTCH3oiXEMN-byszAh8xBe1cc1HbCzkkeNM",
+              "jobId": "34091242-d44a-4bed-90f9-ac48a16e4138",
+              "status": "PENDING",
+              "error": null
+            },
+            "job": {
+              "status": "READ_READY",
+              "actions": [
+                {
+                  "actionId": "01a232ee-b0f1-70ad-9cd9-e56e47173a76",
+                  "scope": "global",
+                  "index": 0,
+                  "kind": "applied"
+                }
+              ],
+              "error": null
+            }
+          },
+          "stored": {
+            "index": 0,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "processor-no-table-grant-P2",
+              "label": "written by the processor"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        },
+        {
+          "path": "mutation (request.clients.write)",
+          "result": {
+            "status": "READ_READY",
+            "actions": [
+              {
+                "actionId": "01a232ee-b140-7190-80ce-1c3fefd822c8",
+                "scope": "global",
+                "index": 1,
+                "kind": "applied"
+              }
+            ]
+          },
+          "stored": {
+            "index": 1,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "mutation-no-table-grant-P2",
+              "label": "written by the mutation"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        }
+      ]
+    },
+    "withTableGrant": {
+      "P0": [
+        {
+          "path": "processor (module.dispatch)",
+          "result": {
+            "dispatch": {
+              "tag": "table-grant-P0",
+              "target": "Xua1OCsHXbB5wDBhLIIggUu4pES7ARFcXruADfIVbAQ",
+              "jobId": "bfc4f727-cd82-41c8-9024-eda2cae16576",
+              "status": "PENDING",
+              "error": null
+            },
+            "job": {
+              "status": "READ_READY",
+              "actions": [
+                {
+                  "actionId": "01a232ee-b3af-7265-8563-bae580e8c284",
+                  "scope": "global",
+                  "index": 2,
+                  "kind": "applied"
+                }
+              ],
+              "error": null
+            }
+          },
+          "stored": {
+            "index": 2,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "processor-table-grant-P0",
+              "label": "written by the processor"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        },
+        {
+          "path": "mutation (request.clients.write)",
+          "result": {
+            "status": "READ_READY",
+            "actions": [
+              {
+                "actionId": "01a232ee-b400-7430-9149-5929d2312f0d",
+                "scope": "global",
+                "index": 3,
+                "kind": "applied"
+              }
+            ]
+          },
+          "stored": {
+            "index": 3,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "mutation-table-grant-P0",
+              "label": "written by the mutation"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        }
+      ],
+      "P1": [
+        {
+          "path": "processor (module.dispatch)",
+          "result": {
+            "dispatch": {
+              "tag": "table-grant-P1",
+              "target": "7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM",
+              "jobId": "f6da0098-c4b0-43fe-bf97-422586de97b2",
+              "status": "PENDING",
+              "error": null
+            },
+            "job": {
+              "status": "FAILED",
+              "error": {
+                "name": "AuthorizationDeniedError",
+                "message": "Authorization denied: 0x8E80B4bb93C3C0359a468aD404eB6B2e8E639910 may not execute ADD_ITEM in scope \"global\" of document 7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM"
+              }
+            }
+          },
+          "stored": null
+        },
+        {
+          "path": "mutation (request.clients.write)",
+          "result": {
+            "errors": [
+              "Authorization denied: 0x8E80B4bb93C3C0359a468aD404eB6B2e8E639910 may not execute ADD_ITEM in scope \"global\" of document 7cEh958JIC5TuZak_YBBvz9SClCUnyMN1QzQ1MHr6RM"
+            ]
+          },
+          "stored": null
+        }
+      ],
+      "P2": [
+        {
+          "path": "processor (module.dispatch)",
+          "result": {
+            "dispatch": {
+              "tag": "table-grant-P2",
+              "target": "6yJUcVhsJTCH3oiXEMN-byszAh8xBe1cc1HbCzkkeNM",
+              "jobId": "a1bfafc8-b839-4495-9988-799f39500251",
+              "status": "PENDING",
+              "error": null
+            },
+            "job": {
+              "status": "READ_READY",
+              "actions": [
+                {
+                  "actionId": "01a232ee-d1cc-72f3-ac41-cd9d346e40df",
+                  "scope": "global",
+                  "index": 2,
+                  "kind": "applied"
+                }
+              ],
+              "error": null
+            }
+          },
+          "stored": {
+            "index": 2,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "processor-table-grant-P2",
+              "label": "written by the processor"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        },
+        {
+          "path": "mutation (request.clients.write)",
+          "result": {
+            "status": "READ_READY",
+            "actions": [
+              {
+                "actionId": "01a232ee-d21a-74af-89e3-9e4ad0628b07",
+                "scope": "global",
+                "index": 3,
+                "kind": "applied"
+              }
+            ]
+          },
+          "stored": {
+            "index": 3,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "mutation-table-grant-P2",
+              "label": "written by the mutation"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signerAddress": "0x8e80b4bb93c3c0359a468ad404eb6b2e8e639910",
+            "signerAppKey": "did:key:zDnaeejqJdiVUC3Bx6ZSZtcDyu2oyxZhCDhv193UFHibgR5Wk"
+          }
+        }
+      ]
+    }
+  },
+  "c_phRunSwitchboard": {
+    "renownDouble": "the Renown double, not renown.id; the stub browser signed with the test wallet",
+    "botWallet": "0x2a7025FA99af2aB37458B81b202933F36F46f3D6",
+    "login": {
+      "exitCode": 0,
+      "output": [
+        "CLI DID: did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY",
+        "Successfully authenticated!",
+        "ETH Address: 0x2a7025FA99af2aB37458B81b202933F36F46f3D6",
+        "User DID: did:pkh:eip155:1:0x2a7025fa99af2ab37458b81b202933f36f46f3d6",
+        "CLI DID: did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY"
+      ]
+    },
+    "showDid": "did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY",
+    "files": {
+      "keypair": true,
+      "renown": true,
+      "renownKeysAfterLogin": ["user"],
+      "renownKeysAfterShowDid": ["user"],
+      "userAddress": "0x2a7025FA99af2aB37458B81b202933F36F46f3D6",
+      "userDid": "did:pkh:eip155:1:0x2a7025fa99af2ab37458b81b202933f36f46f3d6",
+      "hasCredential": true
+    },
+    "switchboard": {
+      "command": "ph-cli run switchboard --port 46671 --strictPort",
+      "env": {
+        "PH_USER_DATA_DIR": "/home/yasiel/.vetra-code/worktrees/ticket-landia/vetra-0e50c446-8c81d10f312c37dc/tests/.data/q20-hosted-2728748-mx51u3wz-5nae",
+        "RENOWN_URL": "http://127.0.0.1:37087",
+        "AUTH_ENABLED": "true",
+        "RESOLVE_CALLER_IDENTITY": "true",
+        "DOCUMENT_PERMISSIONS_ENABLED": "true",
+        "DEFAULT_PROTECTION": "true",
+        "REQUIRE_AUTHENTICATED_CALLER": "true",
+        "ADMINS": "0x571d17c036a1d4bb6ff0a73bff8983baf7c2511b",
+        "LOG_LEVEL": "info"
+      },
+      "status": "ready",
+      "identityInLog": "did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY",
+      "identityMatchesShowDid": true,
+      "logLines": [
+        "[13:47:26.45] [switchboard][renown] Switchboard identity initialized: did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY",
+        "[13:47:26.49] [switchboard][reactor-api] Setting up Auth middleware (policy enforcement: true, caller identity: true)",
+        "[13:47:26.49] [switchboard][reactor-api] Renown credentials will be verified against http://127.0.0.1:37087",
+        "[13:47:30.00] [switchboard][reactor-api] The readable-documents read model could not start; index subgraphs serve only admins until it does: Error: No search criteria provided"
+      ]
+    },
+    "write": {
+      "createdBy": "the operator's createEmptyDocument mutation, written by the Switchboard",
+      "create": "allowed (HTTP 200)",
+      "documentId": "C_6-2cSS7cssZh3NtDrqkFP2_doL4pSu8cRzgya0cT4",
+      "operations": [
+        {
+          "index": 0,
+          "type": "CREATE_DOCUMENT",
+          "signerAddress": "0x2a7025FA99af2aB37458B81b202933F36F46f3D6",
+          "signerAppName": "switchboard",
+          "signerAppKey": "did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY"
+        },
+        {
+          "index": 1,
+          "type": "UPGRADE_DOCUMENT",
+          "signerAddress": "0x2a7025FA99af2aB37458B81b202933F36F46f3D6",
+          "signerAppName": "switchboard",
+          "signerAppKey": "did:key:zDnaei9UhRVJn6duroYLiU2Etc5jmnuzYpyZF9hYndfpnvgmY"
+        }
+      ],
+      "readErrors": []
+    }
+  },
+  "d_phRunVetra": {
+    "status": "ran",
+    "command": "ph-cli run vetra --switchboard-port 27879 --connect-port 22879",
+    "env": {
+      "PH_USER_DATA_DIR": "a fresh directory under tests/.data",
+      "RENOWN_URL": "the Renown double"
+    },
+    "flagsInLog": "documentDecisions, authEnforcement, authGroups, authConditions",
+    "authorizationPolicy": "OPEN",
+    "mcp": {
+      "url": "http://127.0.0.1:27879/mcp",
+      "server": "reactor-mcp-server",
+      "createDocument": {
+        "documentId": "OZw5dGU2Ei7GNda1koQdPfin8VoOK6-_kO6Ux07UZgg",
+        "documentType": "powerhouse/reactor-group",
+        "name": "q20-mcp-write",
+        "driveId": "vetra-d2a5f333",
+        "revision": {
+          "document": 2,
+          "global": 0,
+          "local": 0
+        }
+      }
+    },
+    "stored": [
+      {
+        "index": 0,
+        "type": "CREATE_DOCUMENT",
+        "signerAddress": "",
+        "signerAppName": "switchboard",
+        "signerAppKey": "did:key:zDnaen1y3eHRvcDboLTzMKGBjwk2tVGmTbp4YQbAcuqHv7J95"
+      },
+      {
+        "index": 1,
+        "type": "UPGRADE_DOCUMENT",
+        "signerAddress": "",
+        "signerAppName": "switchboard",
+        "signerAppKey": "did:key:zDnaen1y3eHRvcDboLTzMKGBjwk2tVGmTbp4YQbAcuqHv7J95"
+      }
+    ],
+    "switchboardKeyInLog": "did:key:zDnaen1y3eHRvcDboLTzMKGBjwk2tVGmTbp4YQbAcuqHv7J95",
+    "studio": {
+      "home": {
+        "url": "http://127.0.0.1:22879/",
+        "shown": true,
+        "text": "t\nticket-landia"
+      },
+      "mcpDocumentInStudiosReactor": {
+        "revision": 2,
+        "operations": [
+          {
+            "type": "CREATE_DOCUMENT",
+            "address": "",
+            "key": "did:key:zDnaen1y3eHRvcDboLTzMKGBjwk2tVGmTbp4YQbAcuqHv7J95"
+          },
+          {
+            "type": "UPGRADE_DOCUMENT",
+            "address": "",
+            "key": "did:key:zDnaen1y3eHRvcDboLTzMKGBjwk2tVGmTbp4YQbAcuqHv7J95"
+          }
+        ],
+        "error": null
+      },
+      "pageErrors": ["404 http://127.0.0.1:37897/api/switchboard"],
+      "screenshot": "spikes/q20/vetra-studio.png"
+    },
+    "renownLookupsFromBrowser": 0,
+    "renownLookupsFromNode": 0
+  }
+}

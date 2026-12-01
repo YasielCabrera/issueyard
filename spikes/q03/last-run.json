@@ -1,0 +1,325 @@
+{
+  "question": "Q3",
+  "verdict": {
+    "grantApiExists": true,
+    "nonAdminCannotGrant": true,
+    "inProcessGrantWorks": true,
+    "readOnlyMemberReadsDriveAOverGraphql": true,
+    "readOnlyMemberRefusedDriveBOverGraphql": true,
+    "ungrantedRefusedOverGraphql": true,
+    "anonymousRefused": true,
+    "readOnlyMemberSyncsPolicedDocument": true,
+    "unpolicedDocumentContentWithheldFromMembers": true,
+    "readOnlyMemberSyncRefusedDriveB": true,
+    "ungrantedSyncRefused": true,
+    "readOnlyPushStored": false,
+    "writePushStored": true,
+    "switchboardRefusesReadOnlyPush": true,
+    "syncNeedsWriteToPull": false,
+    "writeMemberCreatesDocumentThroughSync": false,
+    "readOnlyMemberStillReceivesAfterRefusal": true
+  },
+  "powerhouse": "6.3.0-dev.17",
+  "switchboardAuth": {
+    "enabled": true,
+    "resolveIdentity": true,
+    "documentPermissions": {
+      "enabled": true
+    },
+    "defaultProtection": true,
+    "requireAuthenticatedCaller": true,
+    "admins": ["0xb337ed8b8a5b2c02bb4566d4a8b061baa0660dd7"]
+  },
+  "featureFlags": "documentDecisions, authEnforcement, authGroups, authConditions all on, Switchboard and peers",
+  "identities": {
+    "q3-operator": "0xb337ed8b8a5b2c02bb4566d4a8b061baa0660dd7",
+    "q3-carol": "0x5001d69025e90295178c7087466e1bebef7fa164",
+    "q3-dave": "0xc33c39d0418fcd471c7f59157d78d746a7b0da6a",
+    "q3-eve": "0x1371c8530e370cd6725558a82965d4f6c294ae74",
+    "q3-frank": "0xd278733a583418a1bc51dd40a29786df5abf110a"
+  },
+  "switchboardSignedInAs": {
+    "appKey": "did:key:zDnaeXjt5f8JjFUnZu9PshaB4g9SiUGbBvXSccBeB4VQtobgU",
+    "address": "0x9986f4f6ba3018c45543ad9338562b3b02bb8e1e"
+  },
+  "drives": {
+    "A": {
+      "driveId": "nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0",
+      "docId": "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c",
+      "policedDocId": "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM"
+    },
+    "B": {
+      "driveId": "AIIYYE6U3ZItIgXRkv64LoSykWbpSVrFrwksSOQzwfo",
+      "docId": "yREHVXvFJg28DQgdsLDxO8YUb3-L12l22sSpOY8FfGE"
+    }
+  },
+  "policies": {
+    "policedDocumentInA": [
+      {
+        "actionId": "01a232ea-5169-71d5-aa18-87bd5303bb81",
+        "scope": "auth",
+        "index": 0,
+        "kind": "applied"
+      }
+    ],
+    "driveA": [
+      {
+        "actionId": "01a232ea-517c-76fc-aa39-3b893f566709",
+        "scope": "auth",
+        "index": 0,
+        "kind": "applied"
+      }
+    ]
+  },
+  "switchboardGlobalOperations": {
+    "driveA": 2,
+    "documentInA": 1,
+    "policedDocumentInA": 2
+  },
+  "grants": {
+    "carolReadOnA": "allowed (HTTP 200)",
+    "daveWriteOnA": "allowed (HTTP 200)",
+    "daveGrantsEveOnA": "refused (HTTP 200): Forbidden: You must be an admin of this document to grant permissions",
+    "anonymousGrantsEveOnA": "refused (HTTP 401): Authentication required",
+    "accessOfAAsOperator": {
+      "status": 200,
+      "data": {
+        "documentAccess": {
+          "permissions": [
+            {
+              "userAddress": "0x5001d69025e90295178c7087466e1bebef7fa164",
+              "permission": "READ",
+              "grantedBy": "0xb337ed8b8a5b2c02bb4566d4a8b061baa0660dd7"
+            },
+            {
+              "userAddress": "0xc33c39d0418fcd471c7f59157d78d746a7b0da6a",
+              "permission": "WRITE",
+              "grantedBy": "0xb337ed8b8a5b2c02bb4566d4a8b061baa0660dd7"
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    "accessOfAAsCarol": "refused (HTTP 200): Forbidden: You must be an admin of this document to view its permissions"
+  },
+  "inProcessGrant": "granted",
+  "reads": {
+    "anonymous": {
+      "drive A": "refused (HTTP 401): Authentication required",
+      "document in A": "refused (HTTP 401): Authentication required",
+      "drive B": "refused (HTTP 401): Authentication required",
+      "document in B": "refused (HTTP 401): Authentication required"
+    },
+    "operator (ADMINS)": {
+      "drive A": "allowed (HTTP 200)",
+      "document in A": "allowed (HTTP 200)",
+      "drive B": "allowed (HTTP 200)",
+      "document in B": "allowed (HTTP 200)"
+    },
+    "carol (READ on A)": {
+      "drive A": "allowed (HTTP 200)",
+      "document in A": "allowed (HTTP 200)",
+      "drive B": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "document in B": "refused (HTTP 200): Forbidden: insufficient permissions to read this document"
+    },
+    "dave (WRITE on A)": {
+      "drive A": "allowed (HTTP 200)",
+      "document in A": "allowed (HTTP 200)",
+      "drive B": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "document in B": "refused (HTTP 200): Forbidden: insufficient permissions to read this document"
+    },
+    "eve (no grant)": {
+      "drive A": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "document in A": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "drive B": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "document in B": "refused (HTTP 200): Forbidden: insufficient permissions to read this document"
+    },
+    "frank (WRITE on B, in-process grant)": {
+      "drive A": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "document in A": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+      "drive B": "allowed (HTTP 200)",
+      "document in B": "allowed (HTTP 200)"
+    }
+  },
+  "sync": {
+    "carolPullsA": {
+      "attach": "added",
+      "remote": "q3-carol-nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0",
+      "globalOperations": {
+        "nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0": 2,
+        "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c": 0,
+        "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM": 1
+      },
+      "syncStatus": {
+        "nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0": "SYNCED",
+        "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c": "SYNCED",
+        "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM": "SYNCED"
+      },
+      "deadLetters": [],
+      "remoteError": null
+    },
+    "carolPullsB": {
+      "attach": "Forbidden: insufficient permissions to read this document",
+      "remote": "q3-carol-AIIYYE6U3ZItIgXRkv64LoSykWbpSVrFrwksSOQzwfo",
+      "globalOperations": {
+        "AIIYYE6U3ZItIgXRkv64LoSykWbpSVrFrwksSOQzwfo": null,
+        "yREHVXvFJg28DQgdsLDxO8YUb3-L12l22sSpOY8FfGE": null
+      },
+      "syncStatus": {},
+      "deadLetters": [],
+      "remoteError": "Remote with name 'q3-carol-AIIYYE6U3ZItIgXRkv64LoSykWbpSVrFrwksSOQzwfo' does not exist"
+    },
+    "davePullsA": {
+      "attach": "added",
+      "remote": "q3-dave-nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0",
+      "globalOperations": {
+        "nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0": 2,
+        "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c": 0,
+        "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM": 1
+      },
+      "syncStatus": {
+        "nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0": "SYNCED",
+        "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c": "SYNCED",
+        "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM": "SYNCED"
+      },
+      "deadLetters": [],
+      "remoteError": null
+    },
+    "evePullsA": {
+      "attach": "Forbidden: insufficient permissions to read this document",
+      "remote": "q3-eve-nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0",
+      "globalOperations": {
+        "nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0": null,
+        "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c": null
+      },
+      "syncStatus": {},
+      "deadLetters": [],
+      "remoteError": "Remote with name 'q3-eve-nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0' does not exist"
+    }
+  },
+  "pushes": {
+    "carol (READ) on the unpoliced document": {
+      "localError": null,
+      "storedOnSwitchboard": null,
+      "peerDeadLetters": [
+        {
+          "documentId": "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"INCREMENT\" on this document"
+        }
+      ],
+      "peerSyncStatus": "ERROR"
+    },
+    "carol (READ)": {
+      "localError": "Authorization denied: 0x5001d69025e90295178c7087466e1bebef7fa164 may not execute INCREMENT in scope \"global\" of document BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM",
+      "storedOnSwitchboard": null,
+      "peerDeadLetters": [],
+      "peerSyncStatus": "SYNCED"
+    },
+    "dave (WRITE)": {
+      "localError": null,
+      "storedOnSwitchboard": {
+        "index": 1,
+        "type": "INCREMENT",
+        "input": {
+          "by": 1000
+        },
+        "error": null,
+        "deniedReason": null,
+        "signerAddress": "0xc33c39d0418fcd471c7f59157d78d746a7b0da6a",
+        "signerAppKey": "did:key:zDnaeUwMgg3vTcmzSdBcBKjQ2n84m1ts6xeucTHFFs95X3Mt9"
+      },
+      "peerDeadLetters": [],
+      "peerSyncStatus": "OUTGOING"
+    },
+    "carolAfterRefusal": {
+      "remote": "q3-carol-nKl03dLPP8yoXBTN8xVPvutVVB65zhBKO-bsDHA3hu0",
+      "globalOperations": {
+        "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM": 2
+      },
+      "syncStatus": {
+        "BS6aSg1MI8xF59CCL3ondfpnUH0B4DcHO-DEPsbbzfM": "SYNCED"
+      },
+      "deadLetters": [
+        {
+          "documentId": "FiIVS7-43oRwdD8qzwKzcMi4IRFXshVcgQTtDyBoY0c",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"INCREMENT\" on this document"
+        }
+      ],
+      "remoteError": null,
+      "hasDavesIncrement": true,
+      "keepsHerRefusedIncrement": false,
+      "counterOnCarol": 1001,
+      "counterOnSwitchboard": 1001
+    }
+  },
+  "daveCreates": {
+    "documentId": "eqGbBDcnKV3Sfzbb4-yPcacCaZAB7eMGJ4hG517YcJU",
+    "storedOnSwitchboard": false,
+    "peerDeadLetters": [
+      {
+        "documentId": "eqGbBDcnKV3Sfzbb4-yPcacCaZAB7eMGJ4hG517YcJU",
+        "errorType": "UNCLASSIFIED",
+        "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+      }
+    ],
+    "peerSyncStatus": "ERROR"
+  },
+  "protection": {
+    "driveBDefault": {
+      "documentProtection": {
+        "documentId": "AIIYYE6U3ZItIgXRkv64LoSykWbpSVrFrwksSOQzwfo",
+        "protected": true,
+        "ownerAddress": null
+      }
+    },
+    "documentInBDefault": {
+      "documentProtection": {
+        "documentId": "yREHVXvFJg28DQgdsLDxO8YUb3-L12l22sSpOY8FfGE",
+        "protected": true,
+        "ownerAddress": null
+      }
+    },
+    "unprotectDriveB": "allowed (HTTP 200)",
+    "eveReadsDriveBUnprotected": "allowed (HTTP 200)",
+    "eveReadsDocumentInUnprotectedB": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+    "reprotectDriveB": "allowed (HTTP 200)",
+    "eveReadsDriveBReprotected": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+    "grantEveReadOnDocumentInBOnly": "allowed (HTTP 200)",
+    "eveReadsDocumentInB": "allowed (HTTP 200)",
+    "eveReadsDriveBStill": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+    "protectDocumentInAExplicitly": "allowed (HTTP 200)",
+    "carolReadsProtectedDocumentInA": "allowed (HTTP 200)",
+    "unprotectedChildOfProtectedDrive": "allowed (HTTP 200)",
+    "eveReadsUnprotectedChildOfProtectedA": "refused (HTTP 200): Forbidden: insufficient permissions to read this document"
+  },
+  "variantWithoutDefaultProtection": {
+    "settings": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": false,
+      "requireAuthenticatedCaller": true,
+      "admins": ["the operator"]
+    },
+    "protectDrive": "allowed (HTTP 200)",
+    "grantDaveWrite": "allowed (HTTP 200)",
+    "davePullsUnpolicedDocument": {
+      "onSwitchboard": 1,
+      "onDave": 1
+    },
+    "daveCreates": {
+      "documentId": "dHzqCFJrBLUt07zjtaHbJUxEa84fPmMYChwC7ZH4KhI",
+      "storedOnSwitchboard": true,
+      "peerDeadLetters": [],
+      "peerSyncStatus": "OUTGOING"
+    },
+    "eveReadsTheNewDocument": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+    "eveReadsTheDrive": "refused (HTTP 200): Forbidden: insufficient permissions to read this document",
+    "daveReadsTheNewDocument": "allowed (HTTP 200)"
+  }
+}
