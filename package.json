@@ -73,7 +73,7 @@
     "lint:fix": "ph-cli generate connect-routes && oxlint --type-aware --type-check --fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "tsc": "ph-cli generate connect-routes && tsc && tsc -p hosts && tsc -p ui/routes/tsconfig.json",
+    "tsc": "ph-cli generate connect-routes && node ui/route-tree.mjs && tsc && tsc -p hosts && tsc -p ui/routes/tsconfig.json",
     "tsc:watch": "tsc --watch",
     "check-circular-imports": "npx dpdm -T ./index.ts",
     "generate": "ph-cli generate",

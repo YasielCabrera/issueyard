@@ -1,7 +1,7 @@
 {
-  // Type-checks ui/routes/ against the route tree that `ph run connect build`
-  // (or `ph run connect dev`) writes for the connect host. The root
-  // tsconfig.json excludes this folder: its tree types hosts/connect/routes/.
+  // Type-checks ui/routes/ against the route tree of the connect host, which
+  // ui/route-tree.mjs (run by `pnpm tsc`) and `ph run connect build` write.
+  // The root tsconfig.json excludes this folder: its tree types hosts/connect/routes/.
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
@@ -27,5 +27,15 @@
       "@powerhousedao/connect-core/route-tree": ["../../.ph/ui/routes.gen.ts"]
     }
   },
-  "include": [".", "../../.ph/ui/routes.gen.ts"]
+  "include": [
+    ".",
+    "../shell",
+    "../components",
+    "../hooks",
+    "../strings",
+    "../lib",
+    "../../.ph/ui/routes.gen.ts"
+  ],
+  // Replaces the root's exclude, which lists this folder.
+  "exclude": []
 }
