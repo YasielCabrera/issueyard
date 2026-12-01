@@ -122,6 +122,10 @@ export function buildIsStale(): boolean {
 function run(args: string[]): void {
   const result = spawnSync(phCli, args, {
     cwd: projectRoot,
+    // Vitest sets NODE_ENV=test, which made the Connect build bundle React's
+    // development JSX runtime against the production React of its vendor
+    // chunks: every page then failed with "e.getOwner is not a function".
+    env: { ...process.env, NODE_ENV: "production" },
     stdio: ["ignore", "pipe", "pipe"],
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
