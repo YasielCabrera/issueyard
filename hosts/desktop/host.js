@@ -45,7 +45,6 @@ export default {
 
   config: {
     startOrder: ["desktop-switchboard", "desktop-connect"],
-    cspRegistrySync: true, // patch the baked CSP for the runtime registry
     runtimeRecord: true, // single-instance record under .ph/run/
   },
 
@@ -53,7 +52,35 @@ export default {
     "desktop-switchboard": {
       host: "switchboard",
       // (runner key-merges over the switchboard host's own: its plugins are
-      // inherited.)
+      // inherited.) A pinned port: a busy one fails the start instead of
+      // moving the Switchboard, which would break the MCP URL an agent was
+      // paired with.
+      runner: {
+        port: config.reactor?.port ?? 7879,
+        strictPort: true,
+      },
+      // An installed app has no environment, so the desktop settings of spec
+      // 14 §3 are constants here. ADMINS comes from the bootstrap plugin.
+      config: {
+        switchboard: {
+          server: { host: "127.0.0.1" },
+          auth: {
+            enabled: true,
+            resolveIdentity: true,
+            requireAuthenticatedCaller: true,
+            requireAuthenticatedCallerExemptPaths: [
+              "/health",
+              "/ready",
+              "/graphql/ticket-landia-public",
+            ],
+            documentPermissions: { enabled: true },
+            defaultProtection: true,
+            attachmentReadsFollowDocumentPolicy: true,
+          },
+          inspection: { enabled: false, admin: true },
+          features: { documentModelSubgraphs: false },
+        },
+      },
       reactor: {
         protocol: switchboard.reactor.protocol,
         backends: {
@@ -71,8 +98,6 @@ export default {
               kind: "path",
               dataDir: "${userData}/.ph/reactor-storage",
             },
-            // the reactor can fetch models Connect installs at runtime
-            packages: { dynamic: true },
           },
         },
         // the reactor section is a full statement: keep the host's drives
@@ -81,11 +106,14 @@ export default {
     },
     "desktop-connect": {
       host: "connect",
-      // serve the BUILT Connect; the loopback port doubles as a shell's
+      // serve the BUILT Connect on a pinned loopback port: the Switchboard
+      // accepts this origin only, and the port doubles as a shell's
       // readiness probe
       runner: {
         defaultVerb: "serve",
+        host: "127.0.0.1",
         port: config.studio?.port ?? 3000,
+        strictPort: true,
       },
       // Attach every drive the server member serves as a remote, by the URL
       // it reports (key-sorted). (After `ph generate hosts`, `{ $item: ["url"] }` is
