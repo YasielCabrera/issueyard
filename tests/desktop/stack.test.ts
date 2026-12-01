@@ -25,6 +25,11 @@ import {
   startPhRun,
 } from "./stack.ts";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
+import {
+  type HostKeyBody,
+  hostKeyRoute,
+  switchboardGraphql,
+} from "./switchboard-client.ts";
 
 const switchboardPort = Number(
   process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
@@ -126,6 +131,33 @@ function claim(stack: DesktopStack, token: string, origin = stack.connectUrl) {
   });
 }
 
+/**
+ * Starts the host key's approval as the owner, approves it on the double's
+ * console page with the owner's wallet, and waits for the delegation.
+ */
+async function delegateHostKey(
+  stack: DesktopStack,
+  renown: RenownDouble,
+  owner: TestIdentity,
+): Promise<HostKeyBody> {
+  const url = stack.switchboardUrl;
+  const started = await hostKeyRoute(
+    url,
+    await owner.bearerToken(),
+    "start",
+    stack.connectUrl,
+  );
+  expect(started.body.state).toBe("pending");
+  await renown.approveConsole(started.body.approveUrl ?? "", owner.name);
+  let status = started.body;
+  for (let i = 0; i < 60 && status.state === "pending"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    status = (await hostKeyRoute(url, await owner.bearerToken(), "status"))
+      .body;
+  }
+  return status;
+}
+
 describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
   "the desktop host in CI mode",
   () => {
@@ -137,6 +169,9 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       renown = await RenownDouble.start();
       owner = await renown.identity("owner");
       other = await renown.identity("other");
+      // The console page offers the two wallets.
+      renown.account("owner");
+      renown.account("other");
     }, 600_000);
     afterAll(async () => {
       await renown.stop();
@@ -316,6 +351,69 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         const again = await claim(running(), ownerToken);
         expect(await again.json()).toEqual({ restart: false });
       });
+
+      // AC 15-3. The delegation of 15 "Desktop bootstrap", step 8, which no
+      // criterion names yet.
+      it("delegates its own key to the owner through Renown's console, without a restart", async () => {
+        const url = running().switchboardUrl;
+        const connect = running().connectUrl;
+        const ownerToken = await owner.bearerToken();
+        const bot = switchboardGraphql(url, ownerToken);
+
+        expect(
+          (await hostKeyRoute(url, undefined, "start", connect)).status,
+        ).toBe(401);
+        expect(
+          await hostKeyRoute(url, ownerToken, "start", "http://evil.example"),
+        ).toMatchObject({
+          status: 403,
+          body: { error: { code: "ORIGIN_NOT_ALLOWED" } },
+        });
+        expect(
+          await hostKeyRoute(url, await other.bearerToken(), "start", connect),
+        ).toMatchObject({
+          status: 403,
+          body: { error: { code: "NOT_OWNER" } },
+        });
+
+        const before = await hostKeyRoute(url, ownerToken, "status");
+        expect(before.body.state).toBe("none");
+        const hostKey = before.body.did ?? "";
+        expect(running().log()).toContain(
+          `Switchboard identity initialized: ${hostKey}`,
+        );
+        const unsigned = await bot.botDrive(owner.address);
+        expect(await bot.signers(unsigned)).toContainEqual({
+          address: "",
+          key: hostKey,
+        });
+
+        const delegated = await delegateHostKey(running(), renown, owner);
+        expect(delegated).toMatchObject({
+          state: "delegated",
+          did: hostKey,
+          address: owner.address,
+        });
+        expect(Date.parse(delegated.expiresAt ?? "")).toBeGreaterThan(
+          Date.now(),
+        );
+        // Idempotent: a valid delegation starts no second approval.
+        expect(
+          (await hostKeyRoute(url, ownerToken, "start", connect)).body.state,
+        ).toBe("delegated");
+        expect(
+          running().log().split('"event":"host_key_approval_started"'),
+        ).toHaveLength(2);
+        expect(renown.consoleApprovals.map((a) => a.appKey)).toEqual([hostKey]);
+
+        const signed = await bot.botDrive(owner.address);
+        expect(await bot.signers(signed)).toContainEqual({
+          address: owner.address,
+          key: hostKey,
+        });
+        const credential = path.join(running().dataDir, ".ph", ".renown.json");
+        expect(statSync(credential).mode & 0o777).toBe(0o600);
+      });
     });
 
     it(
@@ -374,7 +472,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
 
     // AC 15-3
     it(
-      "sets the claimed address as the only admin at the next start, without a claim",
+      "sets the claimed address as the only admin, and keeps the host key's delegation, at the next start",
       async () => {
         const dataDir = freshDataDir("claimed");
         const first = await startDesktopStack({
@@ -382,10 +480,12 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           dataDir,
           renownUrl: renown.url,
         });
+        let hostKey = "";
         try {
           expect((await claim(first, await owner.bearerToken())).status).toBe(
             200,
           );
+          hostKey = (await delegateHostKey(first, renown, owner)).did ?? "";
         } finally {
           await first.stop();
         }
@@ -405,6 +505,14 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           expect(await systemDriveStatus(url, await other.bearerToken())).toBe(
             404,
           );
+          // The Switchboard loads the stored credential at start.
+          expect(
+            (await hostKeyRoute(url, await owner.bearerToken(), "status")).body,
+          ).toMatchObject({ state: "delegated", did: hostKey });
+          const bot = switchboardGraphql(url, await owner.bearerToken());
+          expect(
+            await bot.signers(await bot.botDrive(owner.address)),
+          ).toContainEqual({ address: owner.address, key: hostKey });
         } finally {
           await second.stop();
           rmSync(dataDir, { recursive: true, force: true });

@@ -60,6 +60,22 @@ export const en = {
   "onboarding.restart.title": "Restart ticket-landia to finish",
   "onboarding.restart.body":
     "Your account is recorded. It takes effect the next time the app starts.",
+  "onboarding.hostKey.checking": "Checking this device's key…",
+  "onboarding.hostKey.title": "Let this device act for you",
+  "onboarding.hostKey.body":
+    "ticket-landia on this computer numbers your tickets and makes other changes for you. Approve its key on Renown with the wallet you signed in with, {address}.",
+  "onboarding.hostKey.approve": "Approve on Renown",
+  "onboarding.hostKey.waiting": "Waiting for your approval…",
+  "onboarding.hostKey.startOver": "Start over",
+  "onboarding.hostKey.timedOut.title": "The approval wasn't finished",
+  "onboarding.hostKey.timedOut.body":
+    "Renown didn't confirm this device's key in time. Open the approval again and finish it with your wallet.",
+  "onboarding.hostKey.wrongAddress.title": "Approved with another wallet",
+  "onboarding.hostKey.wrongAddress.body":
+    "Renown approved this device's key for {other}. Approve it again with {address}, the wallet you signed in with.",
+  "onboarding.hostKey.failed.title": "This device's key couldn't be approved",
+  "onboarding.hostKey.failed.body": "The local Switchboard answered: {reason}",
+  "onboarding.hostKey.tryAgain": "Try again",
 
   "banner.renewalFailed": "Your sign-in expires soon.",
   "banner.signInAgain": "Sign in again",

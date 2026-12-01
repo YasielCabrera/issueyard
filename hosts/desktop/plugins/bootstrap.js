@@ -1,7 +1,8 @@
 // @ts-check
 // The desktop bootstrap (spec 15 "Desktop bootstrap"): per-install secrets,
-// the admin from the install record, and the TICKET_LANDIA_DESKTOP signal
-// the ticket-landia subgraph registers its claim route on.
+// the admin from the install record, the TICKET_LANDIA_DESKTOP signal the
+// ticket-landia subgraph registers its claim route on, and the Switchboard's
+// own Renown instance, which that subgraph's host-key route signs in.
 //
 // Powerhouse parses the Switchboard config from the environment before any
 // plugin runs, and `transformServerOptions` returns the options view only, so
@@ -20,6 +21,14 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+
+/**
+ * Where the plugin publishes the Switchboard's own Renown instance (the host
+ * keypair and its credential). A subgraph gets no handle on it, and only a
+ * login on this instance changes the user its signer signs as while the
+ * Switchboard runs (spec 15 "Desktop bootstrap", step 8).
+ */
+export const HOST_RENOWN = Symbol.for("ticket-landia.host-renown");
 
 /** The two per-install secrets, by keychain item. */
 export const SECRETS = {
@@ -273,6 +282,7 @@ function log(logger, level, event, fields) {
  * @property {BootstrapLogger} logger
  * @property {BootstrapConfig} config
  * @property {{ attachmentServiceUrl?: string | undefined }} options
+ * @property {unknown} [renown] The Switchboard's Renown instance, null when its identity failed to load.
  */
 
 export const configSchema = z.strictObject({
@@ -305,6 +315,7 @@ export default (config) => ({
         options: ctx.options,
         logger: ctx.logger,
       });
+      if (ctx.renown) Reflect.set(globalThis, HOST_RENOWN, ctx.renown);
       return options;
     },
   },

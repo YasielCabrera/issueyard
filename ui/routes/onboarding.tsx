@@ -1,5 +1,6 @@
 import {
   ambientRenownTokenProvider,
+  desktopShell,
   logout,
   useDefaultDrivesUrl,
   useRenownAuthAsync,
@@ -10,6 +11,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   Building2,
   Check,
+  KeyRound,
   Laptop,
   LoaderCircle,
   RotateCw,
@@ -22,9 +24,13 @@ import {
   canReach,
   claimedHere,
   claimInstall,
+  delegatedHere,
+  hostKey,
   rememberClaim,
+  rememberDelegation,
   localSwitchboardOrigin,
   type ClaimResult,
+  type HostKeyResult,
 } from "../lib/first-run.js";
 import { shortAddress } from "../shell/account-menu.js";
 import { CredentialBanner } from "../shell/credential-banner.js";
@@ -33,8 +39,9 @@ import { t } from "../strings/index.js";
 
 // The first run (04 "First run", 12 §5.10), a full page without the shell:
 // the connection check, sign-in with Renown, then on a desktop the install
-// claim (15 "Desktop bootstrap", step 6). M0 ends on a placeholder; M1 puts
-// the account and the first workspace after the claim (see AccountStep).
+// claim and the delegation of the local Switchboard's key (15 "Desktop
+// bootstrap", steps 6 and 8). M0 ends on a placeholder; M1 puts the account
+// and the first workspace after them (see AccountStep).
 export const Route = createFileRoute("/onboarding")({
   component: Onboarding,
 });
@@ -178,7 +185,7 @@ function ClaimStep(props: { switchboard: string; address: string }) {
   if (!result) return <Progress label={t("onboarding.claiming")} />;
   switch (result.kind) {
     case "claimed":
-      return <AccountStep />;
+      return <HostKeyStep switchboard={switchboard} address={address} />;
     case "restart":
       return (
         <EmptyState
@@ -223,6 +230,140 @@ function ClaimStep(props: { switchboard: string; address: string }) {
         />
       );
   }
+}
+
+const HOST_KEY_POLL_MS = 2000;
+
+/**
+ * Gets the local Switchboard's own key delegated to the signed-in address,
+ * so what it signs as the bot reaches Connect. The Switchboard starts a
+ * Renown console session, the same one `ph login` opens; the user approves
+ * it with their wallet in a new tab while this step polls. Once per
+ * browser, like the claim.
+ */
+function HostKeyStep(props: { switchboard: string; address: string }) {
+  const { switchboard, address } = props;
+  const [result, setResult] = useState<HostKeyResult | undefined>(() =>
+    delegatedHere(switchboard, address) ? { kind: "delegated" } : undefined,
+  );
+  const [attempt, setAttempt] = useState(0);
+  const settled = result?.kind === "delegated";
+  useEffect(() => {
+    if (settled) return;
+    let current = true;
+    void (async () => {
+      let action: "status" | "start" | "restart" =
+        attempt > 0 ? "restart" : "status";
+      while (current) {
+        const token = await ambientRenownTokenProvider();
+        const outcome: HostKeyResult = token
+          ? await hostKey(switchboard, token, action)
+          : { kind: "failed", reason: "no token" };
+        if (outcome.kind === "none" && action === "status") {
+          action = "start";
+          continue;
+        }
+        if (!current) return;
+        if (outcome.kind === "delegated") {
+          rememberDelegation(switchboard, address);
+        }
+        setResult(outcome);
+        if (outcome.kind !== "pending") return;
+        action = "status";
+        await new Promise((resolve) => setTimeout(resolve, HOST_KEY_POLL_MS));
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [switchboard, address, attempt, settled]);
+  const again = () => {
+    setResult(undefined);
+    setAttempt((n) => n + 1);
+  };
+  const tryAgain = (
+    <Button onClick={again}>
+      <RotateCw aria-hidden />
+      {t("onboarding.hostKey.tryAgain")}
+    </Button>
+  );
+
+  if (!result) return <Progress label={t("onboarding.hostKey.checking")} />;
+  switch (result.kind) {
+    case "delegated":
+      return <AccountStep />;
+    case "pending":
+      return (
+        <div className="flex flex-col items-center gap-4 text-center">
+          <KeyRound aria-hidden className="size-8 text-muted-foreground" />
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">
+              {t("onboarding.hostKey.title")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("onboarding.hostKey.body", { address: shortAddress(address) })}
+            </p>
+          </div>
+          <Button asChild size="lg" className="w-full">
+            <a
+              href={result.approveUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                const shell = desktopShell();
+                if (!shell) return;
+                event.preventDefault();
+                void shell.openExternal(result.approveUrl);
+              }}
+            >
+              {t("onboarding.hostKey.approve")}
+            </a>
+          </Button>
+          <Progress label={t("onboarding.hostKey.waiting")} />
+          <Button variant="ghost" size="sm" onClick={again}>
+            {t("onboarding.hostKey.startOver")}
+          </Button>
+        </div>
+      );
+    case "unfinished":
+      if (result.reason === "wrong-address") {
+        return (
+          <EmptyState
+            icon={ShieldAlert}
+            title={t("onboarding.hostKey.wrongAddress.title")}
+            description={t("onboarding.hostKey.wrongAddress.body", {
+              other: result.address ? shortAddress(result.address) : "?",
+              address: shortAddress(address),
+            })}
+            action={tryAgain}
+          />
+        );
+      }
+      if (result.reason === "timed-out") {
+        return (
+          <EmptyState
+            icon={RotateCw}
+            title={t("onboarding.hostKey.timedOut.title")}
+            description={t("onboarding.hostKey.timedOut.body")}
+            action={tryAgain}
+          />
+        );
+      }
+      break;
+    case "none":
+    case "failed":
+      break;
+  }
+  return (
+    <EmptyState
+      icon={ShieldAlert}
+      title={t("onboarding.hostKey.failed.title")}
+      description={t("onboarding.hostKey.failed.body", {
+        reason: result.kind === "failed" ? result.reason : result.kind,
+      })}
+      action={tryAgain}
+    />
+  );
 }
 
 /**
