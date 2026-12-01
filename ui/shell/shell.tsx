@@ -1,0 +1,36 @@
+import { useTheme } from "@powerhousedao/reactor-browser";
+import type { ReactNode } from "react";
+import { SidebarProvider } from "../components/ui/sidebar.js";
+import { TooltipProvider } from "../components/ui/tooltip.js";
+import { AppSidebar } from "./app-sidebar.js";
+import { Header } from "./header.js";
+
+/** The sidebar's open state persists per device in shadcn's cookie. */
+function sidebarOpenAtStart() {
+  if (typeof document === "undefined") return true;
+  return !document.cookie.split("; ").includes("sidebar_state=false");
+}
+
+/** The app shell (12 §4): sidebar, header, and the page in `main`. */
+export function Shell(props: { children: ReactNode }) {
+  // useTheme() applies the stored theme and follows other tabs' choices; the
+  // header's menu mounts only once drives arrive, so the shell calls it too.
+  useTheme();
+  return (
+    <TooltipProvider>
+      <SidebarProvider
+        defaultOpen={sidebarOpenAtStart()}
+        className="h-svh min-h-0"
+      >
+        <AppSidebar />
+        <div
+          data-slot="shell-content"
+          className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+        >
+          <Header />
+          <main className="relative min-h-0 flex-1">{props.children}</main>
+        </div>
+      </SidebarProvider>
+    </TooltipProvider>
+  );
+}

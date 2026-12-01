@@ -1,14 +1,20 @@
 import { ContentOutlet } from "@powerhousedao/connect/layout";
+import { options } from "@powerhousedao/connect/routes/_app";
 import { createFileRoute } from "@tanstack/react-router";
+import { ContentSkeleton } from "../shell/content-skeleton.js";
+import { ModalFrame } from "../shell/modal-frame.js";
+import { Shell } from "../shell/shell.js";
 
+// Our shell replaces Connect's layout. It imports only from
+// @powerhousedao/connect/layout, so the generic plugin's UI never loads.
 export const Route = createFileRoute("/_app")({
-  component: Shell,
-});
-
-function Shell() {
-  return (
-    <div data-shell="ticket-landia" className="flex h-full flex-col">
+  ...options,
+  staticData: { modalFrame: ModalFrame },
+  // The prerendered loading screen's content, and the layout's pending view.
+  pendingComponent: ContentSkeleton,
+  component: () => (
+    <Shell>
       <ContentOutlet />
-    </div>
-  );
-}
+    </Shell>
+  ),
+});
