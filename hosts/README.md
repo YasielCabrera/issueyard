@@ -28,7 +28,7 @@ the same compound). `{ $map: { over, to } }` renders a list from a
 collection output — e.g. one remote drive per drive the switchboard serves,
 with `{ $key: true }` and `{ $item: ["url"] }` naming each element.
 `ph generate hosts` writes each producer's
-`outputs.js` (typed shortcuts: `switchboard.drives.powerhouse.url`) and
+`outputs.js` (typed shortcuts: `switchboard.drives.system.url`) and
 `types.d.ts`; `/** @satisfies {PHHost} */` plus `tsc -p hosts` type-check
 every host file.
 
@@ -36,7 +36,9 @@ Scaffolded hosts: `connect` (studio dev server), `switchboard` (API/reactor
 server), `vetra` (compound: both, dev mode — what `ph vetra` runs),
 `desktop` (production switchboard + built Connect on the generic compound),
 `assistant` (headless agent API on the project switchboard) and `cli`
-(switchboard + Connect together, Connect as a remote client).
+(switchboard + Connect together, Connect as a remote client). This project
+renamed `cli` to `dev`: the debugging stack, with Connect's own routes and
+the generic plugin over the loopback switchboard.
 
 ### Reactor-client topologies (what runs the reactor, and where)
 
@@ -46,17 +48,17 @@ runs — one field, derived from the backend topology:
 | host                            | backends                            | reactorClient | reactor + storage                                                               |
 | ------------------------------- | ----------------------------------- | ------------- | ------------------------------------------------------------------------------- |
 | `connect` (standalone)          | one `worker`                        | `worker`      | the tab's own reactor in a SharedWorker (PGlite in-worker)                      |
-| `cli`, `vetra` → connect member | one `remote`                        | `remote`      | NO local reactor — a pure client to the switchboard over GraphQL (no PGlite)    |
+| `dev`, `vetra` → connect member | one `remote`                        | `remote`      | NO local reactor — a pure client to the switchboard over GraphQL (no PGlite)    |
 | `desktop` → connect member      | one `worker` + `$map` remote drives | `worker`      | the tab's reactor PLUS SYNCHRONIZED remote drives (local replica, keeps PGlite) |
 
-The lesson the `cli` vs `desktop` split teaches: a **remote client** proxies
+The lesson the `dev` vs `desktop` split teaches: a **remote client** proxies
 to the switchboard and stores nothing locally (no PGlite); a **synchronized
 remote drive** keeps a local replica and therefore needs PGlite by design.
 The `in-process` mode (main-thread reactor) is the fourth option — set one
 `in-process` backend instead of `worker`.
 
 A `remote` backend links to a switchboard by the address of one of its
-drives, `<switchboard>/d/<slug>` (`switchboard.drives.powerhouse.url`), never
+drives, `<switchboard>/d/<slug>` (`switchboard.drives.system.url`), never
 by its GraphQL endpoint. One switchboard is one remote backend; list its other
 drives under `reactor.drives`.
 
@@ -67,7 +69,7 @@ a host, `ctx.clients` in a subgraph resolver). The single client object
 (`window.ph.reactorClient`, `module.client`) is the facade over both, kept
 for code that has not moved.
 
-The single project drive (`powerhouse`) is OWNED by the switchboard; standalone
-Connect has its own local copy; the `cli`/`desktop` compounds re-point Connect
-at the switchboard's — every drive it serves, plugin-created ones (Workflows)
-included, by `$map` over its `drives` output.
+The switchboard's one declared drive (`system`) is OWNED by the switchboard
+and holds no documents; standalone Connect has its own local drive; the
+`dev`/`desktop` compounds re-point Connect at the switchboard's — every drive
+it serves, by `$map` over its `drives` output.
