@@ -10,6 +10,11 @@
   "apps": [],
   "editors": [],
   "processors": [],
-  "subgraphs": [],
+  "subgraphs": [
+    {
+      "id": "ticket-landia",
+      "name": "ticket-landia"
+    }
+  ],
   "config": []
 }
