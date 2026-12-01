@@ -67,7 +67,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm test:e2e
+      - run: pnpm exec playwright install chromium --no-shell --with-deps
+      - run: pnpm e2e
 
   tokens:
     if: github.event_name != 'schedule'
@@ -75,7 +76,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm test:tokens
+      # The one-build test reads the built page.
+      - run: pnpm exec ph-cli run connect build
+      - run: pnpm tokens
 
   perf:
     if: github.event_name != 'schedule'

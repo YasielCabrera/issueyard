@@ -12,7 +12,8 @@ const SKIPPED_DIRS = new Set([
 const SKIPPED_PATHS = new Set(["hosts/desktop/tauri-shell"]);
 
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
-const TEST_FILE = /\.(?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/;
+// Playwright suites are *.e2e.ts, so Vitest leaves them alone.
+const TEST_FILE = /\.(?:test|spec|e2e)\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 export function isCodeFile(path: string): boolean {
   return CODE_FILE.test(path) && !path.endsWith(".d.ts");

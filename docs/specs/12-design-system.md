@@ -33,7 +33,7 @@ There is one Tailwind v4 build per page. It is made from two files.
 | `style.css` (package root) | Yes, as `dist/style.css` in the `external-packages` layer | Connect's layer order; `@import "tailwindcss"`; `@import "@powerhousedao/connect/tailwind.css"`; `@import "tw-animate-css"` (shadcn's enter/exit classes; the design system has no animation plugin). Our own tokens, namespaced `--tl-*`, with light values on `:root` and dark values on `:root.dark`. An `@theme inline` block that maps each `--tl-*` color to a Tailwind color (`--color-kanban-card: var(--tl-kanban-card)`). `@utility elevation-*` classes for shadows. Editor content typography (`.tl-md`) in `@layer components`. |
 | `ui/style.css` | No; this Connect only | The theme. The build reads a host's stylesheet from the folder that holds its routes folder, so with `runner.routes` at `ui/routes/` the file is `ui/style.css`, and the scaffold's `hosts/connect/style.css` is deleted ([02](02-architecture.md#scaffold-edits-m0-checklist)). `@import "inter-ui/inter-variable.css"`. `@theme static` with `--font-sans`, the `--radius-*` scale and the `--text-*--line-height` overrides. `:root` and `:root.dark` values for the shadcn token names the design system already uses, plus `--radius`. Global rules outside any `@layer`: `html` font features, scrollbars, floating-surface shadows, dialog shadows, alert borders. |
 | `components.json` | No | shadcn config: style `new-york`, base color `neutral`, CSS variables on, icon library `lucide`, CSS file `style.css`, aliases into `ui/`. |
-| `ui/components/` | Yes | shadcn components, kept as the CLI generates them except for the import rewrite the Powerhouse docs require (relative paths that end in `.js`; the project has no `@/` alias), which a script applies after every `shadcn add`. Theming happens through tokens and the global `[data-slot=…]` rules, so components can be re-added without merging. |
+| `ui/components/` | Yes | shadcn components, kept as the CLI generates them except for the import rewrite the Powerhouse docs require (relative paths that end in `.js`; the project has no `@/` alias), which `node ui/components/shadcn-imports.mjs` applies after every `shadcn add`. The CLI writes into a literal `@/ui/` folder; the script moves the files into `ui/`, splits inline `type` imports, and imports Radix from the `@radix-ui/react-*` packages the design system uses instead of the CLI's `radix-ui`. Lint skips `ui/components/ui/` and `ui/hooks/`, the CLI's output. Theming happens through tokens and the global `[data-slot=…]` rules, so components can be re-added without merging. |
 | `ui/shell/`, `ui/screens/` | Yes | Our shell parts (sidebar, header, side panel, banners, command palette) and screen components. Route files stay thin and render these. |
 
 Why two files: package tokens are namespaced so that a stock Connect that loads our package is not re-themed; the shadcn names (`--background`, `--primary`, …) are Connect's own theme and are only set in our host file.
@@ -45,7 +45,7 @@ Rules:
 - **Theme variables go in `@theme static`** in the host file. Without `static`, Tailwind drops a theme variable that only the package's classes use, and those classes fall back to the defaults.
 - **Use semantic tokens only.** The design system redefines Tailwind's palette (`--color-gray-*`, `--color-red-*`), so classes like `bg-gray-100` do not mean what Tailwind's docs say. Components use `bg-background`, `text-muted-foreground`, `bg-kanban-card` and so on.
 - **Shadows are custom properties plus `@utility` classes** (`elevation-overlay { box-shadow: var(--tl-shadow-overlay) }`). Tailwind inlines `--shadow-*` theme values at build time, so a dark override of a theme shadow would never apply.
-- **shadcn tokens map without changes.** The design system's `theme.css` already maps `--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`, `--chart-1..5` and `--sidebar-*` to `--color-*`. Connect core's tokens (the docs name the classes `bg-core-bg` and `text-core-fg` from `@powerhousedao/connect-core/theme.css`; the variable names are confirmed in M0, acceptance 2) derive from the same names, so the root, the 404, the auth gate and core modals follow our theme. Only `--radius` is missing; the host file adds it.
+- **shadcn tokens map without changes.** The design system's `theme.css` already maps `--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`, `--chart-1..5` and `--sidebar-*` to `--color-*`. Connect core's tokens (`@powerhousedao/connect-core/theme.css`, classes `bg-core-bg`, `text-core-fg` and so on) derive from the same names: `--ph-core-bg`, `--ph-core-fg`, `--ph-core-muted`, `--ph-core-border`, `--ph-core-hover` and `--ph-core-danger` read `--background`, `--foreground`, `--muted-foreground`, `--border`, `--accent` and `--destructive`, so the root, the 404, the auth gate and core modals follow our theme. `--ph-core-link`, `--ph-core-string` and `--ph-core-number` are core's own fixed colors (checked in M0). Only `--radius` is missing; the host file adds it.
 - **Tokens we leave alone:** `--info`, `--success`, `--hover`, `--active`, `--disabled` and `--destructive-foreground` keep the design system's values. Our UI does not use them except `--destructive-foreground` (white label on a destructive button), which is correct as is.
 - **Remove `ph-default-styles`.** The codegen editor template wraps content in it, which restyles headings and inputs. Delete the wrapper from `editors/ticket`, `editors/plan` and `editors/workspace-app`.
 - **Core modals** (`login`, `createDocument`, confirmations) get our dialog look through `staticData.modalFrame` on the `_app` route, rendered with core's `ModalDialog`. Our own dialogs use shadcn `Dialog`, not `ModalDialog`; do not open Radix popovers from inside a core modal, because a native modal dialog sits in the browser's top layer above them.
@@ -60,7 +60,7 @@ Rules:
 
 ### 2.3 Fonts
 
-Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". It's a Plan reports that this build (taken from Google Fonts) lacks the `cv05` and `cv08` character variants, which separate `l`, `I` and `1`. We therefore load the upstream build (`inter-ui`, family `InterVariable`) in the host file and set `--font-sans: "InterVariable", "Inter", sans-serif`. The `html` element gets `font-feature-settings: "cv05" 1, "cv08" 1, "zero" 1` (slashed zero). If the M0 check (acceptance criterion 6) shows Connect's Inter renders all three features, drop `inter-ui`.
+Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". That build lacks the `cv05` and `cv08` character variants, which separate `l`, `I` and `1`, and the slashed zero (Q14, [spikes/q14](../../spikes/q14/README.md)). The host file therefore loads the upstream build (`inter-ui`, family `InterVariable`) and sets `--font-sans: "InterVariable", "Inter", sans-serif`. The `html` element gets `font-feature-settings: "cv05" 1, "cv08" 1, "zero" 1` (slashed zero).
 
 ### 2.4 Dark mode
 
@@ -487,10 +487,10 @@ TanStack file routes under `ui/routes/`, the folder the `connect` host selects w
 | `/` | `_app/index.tsx` (override) | Redirect to the last workspace, else `/onboarding`. Must not redirect during the build-time prerender; it renders the pending shell until drives arrive. |
 | `/onboarding` | `onboarding.tsx` | First run: where the account lives, sign in, create or join a workspace (§5.10) |
 | `/invite/$token` | `invite/$token.tsx` | Accept an invite. The desktop app registers the `ticket-landia://` scheme and opens `ticket-landia://invite/<token>?owner=<owner URL>` on this route, with the owner URL as `?owner=` ([04](04-identity-and-access.md#invitations)). |
-| `/d/$driveSlug`, `/d/$driveSlug/$nodeSlug` | `_app/d/$driveSlug.tsx`, `_app/d/$driveSlug/{-$nodeSlug}.tsx` (overrides, spreading Connect's `options`) | Redirect: a workspace drive to `/$workspace`, a restricted project drive to `/$workspace/$projectKey`, a ticket or plan node to its page; anything else is not found |
+| `/d/$driveSlug`, `/d/$driveSlug/$nodeSlug` | `_app/d/$driveSlug.tsx` (override, spreading Connect's `options`). Connect's node route stays mounted under it and never renders: the build can't override both (§6.3) | Redirect: a workspace drive to `/$workspace`, a restricted project drive to `/$workspace/$projectKey`, a ticket or plan node (`useDriveRouteData().documentId`) to its page; anything else is not found |
 | `/settings`, `/settings/*` | `_app/settings.tsx` (override, `beforeLoad` redirect) | Redirect to `/$workspace/settings/general` of the last workspace, else `/`. Connect's own settings tabs (the generic plugin's) stay available in the `dev` host. |
 | unknown paths | `_app/$.tsx` (override) | Not found, inside the shell |
-| `/$workspace` | `_app/$workspace.tsx` (layout), `_app/$workspace/index.tsx` | Layout resolves the slug (waits for drives, else `notFound()`), validates `?ticket=` and renders the side panel. Index redirects to the last project board, else My tickets (M2; the M1 behavior is in §4.2) |
+| `/$workspace` | `_app/$workspace.tsx` (layout, which also renders the index, §6.3) | Layout resolves the slug (waits for drives, else `notFound()`), validates `?ticket=` and renders the side panel. At its own URL it redirects to the last project board, else My tickets (M2; the M1 behavior is in §4.2) |
 | `/$workspace/my` | `_app/$workspace/my.tsx` | My tickets |
 | `/$workspace/all` | `_app/$workspace/all/index.tsx` | All tickets |
 | `/$workspace/all/view/$viewId` | `_app/$workspace/all/view/$viewId.tsx` | Saved workspace-scoped view |
@@ -503,14 +503,14 @@ TanStack file routes under `ui/routes/`, the folder the `connect` host selects w
 | `/file/$fileId` | `_app/file/$fileId.tsx` | Opens the ticket that holds an attachment linked from a GitHub issue: asks the owner for the ticket (`GET files/<opaque id>`, [08](08-github-sync.md#body-rendering)) and redirects to it, or shows not found. Hosted Connect only (M8) |
 | `/$workspace/ticket/$ticketKey` | `_app/$workspace/ticket/$ticketKey/index.tsx` | Full-page ticket |
 | `/$workspace/ticket/$ticketKey/plans/$planNumber` | `_app/$workspace/ticket/$ticketKey/plans/$planNumber.tsx` | Plan page |
-| `/$workspace/settings/<section>` | `_app/$workspace/settings.tsx` (layout), `settings/index.tsx` (redirect to `general`), `settings/{general,members,invites,notifications,agents,github,projects,preferences,desktop-notifications,home,devices,about}.tsx` | Workspace settings, plus the Account pages (Preferences, Desktop notifications, Home, Devices, About), which read and write the account document on the home |
-| `/$workspace/$projectKey` | `_app/$workspace/$projectKey.tsx` (layout: resolves the key, else `notFound()`), `$projectKey/index.tsx` | Project board ("All" tab) |
+| `/$workspace/settings/<section>` | `_app/$workspace/settings.tsx` (layout; its own URL redirects to `general`), `settings/{general,members,invites,notifications,agents,github,projects,preferences,desktop-notifications,home,devices,about}.tsx` | Workspace settings, plus the Account pages (Preferences, Desktop notifications, Home, Devices, About), which read and write the account document on the home |
+| `/$workspace/$projectKey` | `_app/$workspace/$projectKey.tsx` (layout: resolves the key, else `notFound()`; renders the index, §6.3) | Project board ("All" tab) |
 | `/$workspace/$projectKey/view/$viewId` | `_app/$workspace/$projectKey/view/$viewId.tsx` | Saved project view |
 | `/$workspace/$projectKey/cycles` | `_app/$workspace/$projectKey/cycles/index.tsx` | Cycle list |
 | `/$workspace/$projectKey/cycles/$cycleId` | `_app/$workspace/$projectKey/cycles/$cycleId.tsx` | Cycle detail (`?tab=tickets` or `?tab=progress`; default `tickets`) |
 | `/$workspace/$projectKey/dashboards`, `/$workspace/$projectKey/dashboards/overview`, `/$workspace/$projectKey/dashboards/$dashboardId` | `_app/$workspace/$projectKey/dashboards/index.tsx`, `dashboards/overview.tsx`, `dashboards/$dashboardId.tsx` | Project dashboards, with the same `overview` rule as the workspace's ([11](11-notifications-and-dashboards.md#dashboards-page)) |
 | `/$workspace/$projectKey/initiatives` | `_app/$workspace/$projectKey/initiatives.tsx` | The initiative list filtered to the project ([09](09-planning.md#initiatives-list)) |
-| `/$workspace/$projectKey/settings/<section>` | `_app/$workspace/$projectKey/settings.tsx` (layout), `settings/index.tsx`, `settings/{general,statuses,labels,repositories,automation,features}.tsx` | Project settings |
+| `/$workspace/$projectKey/settings/<section>` | `_app/$workspace/$projectKey/settings.tsx` (layout; its own URL redirects to `general`), `settings/{general,statuses,labels,repositories,automation,features}.tsx` | Project settings |
 
 Parameters:
 
@@ -542,6 +542,15 @@ The research inferred, but did not test, that `_app/$workspace` at the root coex
 7. That the `_app.tsx` shell and the `_app/` overrides work from the `runner.routes` folder, not only from `hosts/connect/routes/`, and that the theme in `ui/style.css` reaches the page and the prerendered loading screen.
 
 If check 1 or 2 fails, every workspace route moves under `_app/w/$workspace/` (URLs gain a `/w` prefix) and the reserved slug list is dropped. If check 7 fails, the shell and overrides move back to `hosts/connect/routes/`, the theme moves to `hosts/connect/style.css`, and the pages stay in `ui/routes/`. Nothing else in this map changes. Record the result in [13-open-questions.md](13-open-questions.md).
+
+**Result (Q1, [spikes/q01](../../spikes/q01/README.md)):** all seven checks pass on 6.3.0-dev.17. Workspace routes stay at the root.
+
+### 6.3 Build limits on 6.3.0-dev.17
+
+`ph run connect build` (builder-tools) refuses two shapes, so the map above avoids them:
+
+- **No layout with an `index.tsx` at the same URL.** Its check against shadowing Connect's URLs drops the trailing slash, so `$workspace.tsx` and `$workspace/index.tsx` count as one URL and fail the build. A layout renders its index itself: `LayoutOutlet` (`ui/shell/layout-outlet.tsx`) shows the child route, or the index page when none matches. A layout whose index only redirects does it in `beforeLoad` when the location is its own URL (`isLayoutUrl`).
+- **No override of Connect's node route beside the drive route's.** Overriding `_app/d/$driveSlug.tsx` mounts Connect's `_app/d/$driveSlug/` folder whole, so a project `{-$nodeSlug}.tsx` collides with Connect's file.
 
 ## 7. Accessibility and responsiveness
 

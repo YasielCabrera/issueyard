@@ -155,6 +155,8 @@ export function refusal(
         ? "editors/workspace-app/ may import only ui/"
         : "editors/ may import ui/ and document-models/";
     case "ui":
+      // The shell's version line reads the root package's version.
+      if (target === "package.json") return null;
       return ["ui", "document-models", "packages"].includes(top)
         ? null
         : "ui/ may import document-models/ and packages/";

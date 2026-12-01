@@ -84,6 +84,8 @@ export function isProductTsx(path: string): boolean {
   return (
     path.endsWith(".tsx") &&
     !path.startsWith("ui/strings/") &&
+    // shadcn's generated components stay unedited (12 §2.1).
+    !path.startsWith("ui/components/ui/") &&
     !path.startsWith("tests/") &&
     !path.startsWith("spikes/") &&
     !isTestFile(path)

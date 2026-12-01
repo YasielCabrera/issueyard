@@ -35,7 +35,10 @@
     "/powerhouse.config.d.json.ts",
     // The connect host's routes: their ids exist only in that host's route
     // tree, which tsc -p ui/routes/tsconfig.json checks them against.
-    "ui/routes"
+    "ui/routes",
+    // shadcn's components, kept as its CLI writes them (12 §2.1).
+    "ui/components/ui",
+    "ui/hooks"
   ],
   "rules": {
     "typescript/await-thenable": "error",
