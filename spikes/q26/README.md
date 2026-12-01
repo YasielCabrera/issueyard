@@ -106,30 +106,20 @@ What this means for the release:
 
 ## Finish with a real wallet
 
-The spike replaced only the wallet signature at Renown. To delegate a desktop Switchboard's key to your own address with the real service, on a workstation in this checkout:
+The spike replaced only the wallet signature at Renown. The desktop's first run now delegates the Switchboard's key itself ([15 "Desktop bootstrap"](../../docs/specs/15-deployment-and-operations.md#desktop-bootstrap), step 8): after the claim, the first-run page asks the local Switchboard to start Renown's console session for its own `did:key`, the same session `ph login` opens for the CLI's key (`consoleLogin` in `@renown/sdk`), and the user approves it in a new tab. The real-service check is step 4b of the [wallet checklist](../wallet-checklist.md), on the stack started in its step 0:
 
-1. Pick an empty folder for the Switchboard's data, for example `~/q26-device`. In it, run `<repo>/node_modules/.bin/ph-cli login`. The command creates `.ph/.keypair.json`, opens `https://www.renown.id/console?session=…&connect=<did>&app=<did>` in the browser, and waits. Connect **your own** wallet, the one Connect signs you in with, and authorize the DID. The command prints `Successfully authenticated!` and your address.
-2. In the same folder, run `<repo>/node_modules/.bin/ph-cli login --show-did --renown-url https://www.renown.id`. Write down the DID.
-3. Check that Renown serves the credential (a read-only lookup, the one an owner makes):
+1. In the stack's output, find `Switchboard identity initialized: did:key:…` and write the DID down.
+2. After the sign-in of checklist step 1, the first-run page shows "Let this device act for you" with **Approve on Renown**. Click it. A new tab opens `https://www.renown.id/console?session=…&connect=<did>&app=<did>`. Check that `connect` is the DID from step 1. Connect **the same wallet** you signed in with, and authorize the DID.
+3. Back on the first tab: within a few seconds the page shows "No workspace yet". The stack's output has `"event":"host_key_delegated"` with your address, and `<data dir>/.ph/.renown.json` holds `user.address`, your address.
+4. Check that Renown serves the credential, with the lookup Connect makes for every operation the Switchboard signs:
 
    ```sh
    curl -s "https://www.renown.id/api/auth/credential?address=<your address>&chainId=1&appId=<the DID>"
    ```
 
-   Pass: the answer's `credential` is not `null`. The Renown double answers this call with `{ "credential": null }` and HTTP 404 when no credential binds the DID to the address.
+   Pass: the answer's `credential` is not `null`.
 
-4. From the repository root, start a Switchboard on that folder and check its identity:
-
-   ```sh
-   PH_USER_DATA_DIR=~/q26-device node_modules/.bin/ph-cli run switchboard --port 47026 --strictPort
-   ```
-
-   Pass: the log shows `Switchboard identity initialized: <the DID from step 2>`. Stop it with Ctrl-C.
-
-5. Optionally, check the Connect path: sign in to a Connect against `https://www.renown.id` and confirm that no screen offers to authorize a DID other than Connect's own. That is what the source shows.
-6. Delete `~/q26-device` unless you keep it.
-
-Steps 1 to 4 prove that the real service delegates a Switchboard key to a user's address through `ph login`. That the owner admits such a key was shown with the double in part (e), and it doesn't depend on which service signed the credential.
+Steps 2 to 4 prove that the real service delegates the desktop Switchboard's key to the user's address through the first-run page. With the double, the same flow made the Switchboard sign as the user without a restart, and Connect accepted a drive it wrote as the bot ([`host-key.e2e.ts`](../../tests/e2e/desktop/host-key.e2e.ts)). That the owner admits such a key was shown in part (e), and it doesn't depend on which service signed the credential.
 
 ## Notes
 
