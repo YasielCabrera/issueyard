@@ -1,0 +1,329 @@
+# Deployment and operations
+
+This spec says how each shape is installed, configured, backed up, upgraded and watched. Security settings are in [14](14-security.md#3-settings-per-shape); this spec names where they are set. Shapes and roles are in [02](02-architecture.md#deployment-shapes).
+
+## Summary
+
+- Three installable things: the **desktop app** (Tauri shell around the `desktop` host), the **hosted Switchboard image** (our own image running `ph run switchboard`), and the **hosted Connect image** (the built Connect site).
+- There is no first-party service (P34). Anyone who wants a second device or a team runs their own hosted Switchboard ([Run your own home](#run-your-own-home)).
+- One configuration source per host: `powerhouse.config.json` plus `hosts/<host>/host.js`; secrets and per-deployment values come from the environment, never from the repository. A desktop install makes its own secrets at first start ([Desktop bootstrap](#desktop-bootstrap)).
+- Backups are of the owner's two databases, its attachment storage and its bot identity; replicas are disposable.
+- Upgrades keep Connect, Switchboards and document models in step: the owner refuses clients below a minimum version on the server side, and document upgrades run only after every registered device can read the new shape.
+
+## Installables
+
+| Artifact | Built by | Contains | Runs | From |
+|---|---|---|---|---|
+| Desktop installer (nsis, dmg, deb and AppImage) | `ph run connect build`, `ph build`, `ph run desktop build`, in that order, with Rust and the Tauri CLI ([02](02-architecture.md#hosts)) | The built Connect, the Switchboard with our package, the Tauri shell from `hosts/desktop/app.json` | On the user's machine, as the `desktop` host | M0 unsigned; signed installers and updates in M7, the desktop release |
+| Hosted Switchboard image | `deploy/Dockerfile`, target `switchboard` | Node, this repository's source and its build, our host files and plugins | As an account's home or a team's owner | M8; hardened in M9 |
+| Hosted Connect image | `deploy/Dockerfile`, target `connect` | The static site from `ph run connect build` and a web server | Behind the same TLS terminator as the Switchboard, on its own origin | M8; hardened in M9 |
+
+### The hosted images
+
+Both images are built from this repository's source. Neither installs ticket-landia from a package registry, so the image always runs the commit it was built from and the host files it was reviewed with ([14 §12](14-security.md#12-supply-chain-and-release)).
+
+The stock `Dockerfile` and `docker/` folder that `ph init` wrote do the opposite: they run `ph init` inside the image, install a published package, start the classic `ph switchboard`, ignore `hosts/`, and their Connect stage doesn't read `PH_CONNECT_CONFIG_JSON`. They are removed in the M0 checklist ([02](02-architecture.md#scaffold-edits-m0-checklist)) so nobody deploys them by mistake.
+
+What `deploy/Dockerfile` does:
+
+1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `ph build`, in that order, because a Connect build empties `dist/`.
+2. **`switchboard` target.** Copies the built project and `hosts/`, runs as a non-root user, sets `PH_USER_DATA_DIR=/data` and declares `/data` a volume. Its entrypoint runs `ph run switchboard migrate` and then `ph run switchboard`. The host file gives the port, so `PORT` doesn't apply.
+3. **`connect` target.** Copies the built site into a static web server that sends the CSP and the other headers of [14 §8](14-security.md#8-input-handling). Its entrypoint does the two things the stock files don't:
+   - It merges `PH_CONNECT_CONFIG_JSON` into the built copy of `powerhouse.config.json`, the way the Connect image that Powerhouse publishes does. Connect reads no environment variables, so this is the one way to give a deployment its Renown settings without a rebuild.
+   - It writes `TICKET_LANDIA_HOME_URL`, the public URL of the Switchboard the site belongs to, into `home.json` beside the built config. A hosted Connect reads it at boot as its home and as the owner that invite links name. The desktop build has no `home.json`, so it ships no home URL (P34).
+
+M8 needs the images to run the topology tests and a first deployment ([16](16-testing-and-verification.md)). M9 hardens them: a pinned base image by digest, a read-only root file system, no shell in the final stage, an image scan in CI and a signed image.
+
+## Configuration
+
+| Where | Holds |
+|---|---|
+| `powerhouse.config.json` | Ports, branding, `connect.reactor` (the fleet's flags and signature policy, [14 §3](14-security.md#3-settings-per-shape)), the Renown URL (`connect.renown.switchboardUrl` and `connect.renown.adapters` stay unset in v1, because setting either turns on in-page sign-in, which D26 defers), `github.appClientId` and `github.appSlug` |
+| `hosts/<host>/host.js` | Plugins, drives, bind address, storage kind, start order. A host file never reads `process`; it reads the environment only through `{ $env }` tokens, and an unset variable fails the start |
+| Environment (`.env` locally, the platform's secret store when hosted) | Every row of the [environment table](#environment-per-shape) |
+| Desktop user data dir (`${userData}/.ph/`) | Reactor and read-model stores, the host keypair and its Renown credential, the token store, the install record, run records, logs |
+| Desktop OS keychain | The attachment signing secret and the token-store key ([Desktop bootstrap](#desktop-bootstrap)) |
+| `PH_CONNECT_CONFIG_JSON` and `TICKET_LANDIA_HOME_URL` on the Connect image | Per-deployment Connect values ([The hosted images](#the-hosted-images)) |
+
+Every key the product reads is listed in [17](17-engineering-conventions.md#configuration-keys) with its shape, default and owner. A variable that contradicts the host file's `protocol` block fails the start by name, which is intended: the enforcement flags are set in `connect.reactor.featureFlags` and never through `REACTOR_*` variables.
+
+## Data directories and storage
+
+| Shape | Reactor store | Read model | Attachments |
+|---|---|---|---|
+| Desktop | PGlite at `${userData}/.ph/reactor-storage` | PGlite at `${userData}/.ph/read-storage` | File system under `${userData}/.ph/attachments` (owned workspaces only; replicas keep no bytes) |
+| Hosted | Postgres (`PH_REACTOR_DATABASE_URL`) | Postgres (`DATABASE_URL`) | S3 (`PH_ATTACHMENT_STORAGE=s3`). File storage with a Postgres read model writes to the OS temp folder, so it is never used |
+
+Two PGlite instances must never share a data dir. In the installed app the shell sets `PH_USER_DATA_DIR` to the user's profile folder; from the command line `${userData}` is the project root.
+
+## Desktop bootstrap
+
+A fresh install has no secrets, no admin and no account. The bootstrap provides all three and asks the user for nothing but the Renown sign-in. It is one Switchboard plugin, `hosts/desktop/plugins/bootstrap.js`, listed only in the `desktop` host's Switchboard member, plus one route. A plugin's hooks get no package HTTP scope, so the route belongs to the `ticket-landia` subgraph (`this.http`, registered in `onSetup`), which M0 creates with this one route and no GraphQL field; M1 fills in the rest of [18](18-index-api.md). The subgraph registers the route only when the bootstrap plugin ran, which the plugin signals with `TICKET_LANDIA_DESKTOP=1` in the process environment, so a hosted Switchboard has no claim route.
+
+A host file can't do this work. It never reads `process`, and a `{ $env }` token fails the start when its variable is unset, which is the normal state of an installed app: nobody sets variables for it. A plugin is ordinary code, and its `transformServerOptions` hook runs before any store or port opens, so it can read the keychain and set the options the Switchboard starts with.
+
+### Per-install secrets
+
+| Secret | Generated by | Stored | How it reaches the Switchboard |
+|---|---|---|---|
+| Attachment signing secret | The bootstrap plugin at the first start: 48 random bytes, base64 | OS keychain, item `ticket-landia/attachment-signing` | The plugin sets `PH_ATTACHMENT_URL_SIGNING_SECRET` in the process environment in `transformServerOptions` |
+| Token-store key | The bootstrap plugin at the first start: 32 random bytes, base64 | OS keychain, item `ticket-landia/token-key` | The plugin sets `TICKET_LANDIA_TOKEN_KEY` the same way; the github-sync factory reads it ([02](02-architecture.md#secrets)) |
+| Host keypair (the bot's `did:key`) | Powerhouse, the first time the Switchboard needs its identity | `${userData}/.ph/.keypair.json`, mode `0600` | The Switchboard reads it itself; processors see it as `module.host.key` |
+| The keypair's Renown credential | The user, who delegates the host key to their address at the first sign-in ([04](04-identity-and-access.md#devices), Q26) | `${userData}/.ph/.renown.json`, mode `0600` | The Switchboard reads it itself; processors see the address as `module.host.address` |
+
+The keypair is a file because Powerhouse owns its location; the docs name no way to keep it in the keychain. Disk encryption is what protects it ([14 §6](14-security.md#6-secrets)). On a Linux desktop with no Secret Service, the two keychain items fall back to `${userData}/.ph/ticket-landia/secrets.json`, mode `0600`, and Settings → Account → Devices says so.
+
+Deleting the user data dir resets the install. The keychain items are then orphaned and replaced at the next start; GitHub tokens encrypted with the old key are gone with the folder.
+
+### Start order
+
+Every start:
+
+1. The shell starts the `desktop` host with `PH_USER_DATA_DIR` set. The Switchboard member starts first (`startOrder`).
+2. The bootstrap plugin runs in `transformServerOptions`. It reads the two secrets from the keychain, creating them if absent, and sets their variables. It reads the install record, `${userData}/.ph/ticket-landia/install.json`. If the record names an address, the plugin sets the Switchboard's admins to that one address, which is what `ADMINS` holds on a desktop. The other desktop settings of [14 §3](14-security.md#3-settings-per-shape) are constants in the host file, under `config.switchboard`, because an installed app has no environment to set them in: `server.host: "127.0.0.1"`; `auth.enabled`, `auth.resolveIdentity`, `auth.requireAuthenticatedCaller`, `auth.documentPermissions.enabled`, `auth.defaultProtection` and `auth.attachmentReadsFollowDocumentPolicy`, all `true`; `auth.requireAuthenticatedCallerExemptPaths` with the paths of [14 §2](14-security.md#callers-without-a-token); `inspection.enabled: false` and `inspection.admin: true`; `features.documentModelSubgraphs: false`. The key names come from the installed Switchboard config schema, which the docs don't list; `ph host check` confirms them. The same schema has two keys no doc describes, `auth.ownerClaim` and `auth.offlineCredentials`; Q33 and Q23 record what they do before the bootstrap and the offline start are built on anything else.
+3. The Switchboard starts on `127.0.0.1` and the pinned port. The Connect member starts and the window opens.
+
+First start only, after step 3:
+
+4. The install record doesn't exist, so the Switchboard has no admin. It holds no account and no workspace, and no caller passes an admin check.
+5. Connect shows the first-run page and the user signs in with Renown ([04](04-identity-and-access.md#first-run)). Sign-in needs a connection once.
+6. Connect calls `POST /api/ticket-landia/bootstrap/claim` on the **local Switchboard** with the user's bearer token. The route uses `auth: "renown"` ([14 §2](14-security.md#route-authentication)): the Switchboard verifies the token, and the handler takes the address from `ctx.user` and checks the `Origin`. If no install record exists, it writes one with that address and answers `{ restart: true }`. If a record exists, it answers `{ restart: false }` to the same address and `403` with `INSTALL_CLAIMED` to any other. One install belongs to one account.
+7. The Switchboard member restarts. Step 2 now finds the address and sets it as the admin.
+8. Connect reconnects, registers the host key's delegation (Q26) and calls `createAccount` on the local Switchboard ([04](04-identity-and-access.md#first-run), step 4).
+
+Between steps 3 and 6 the Switchboard accepts the first valid Renown token that reaches the claim route from the Connect origin. A local program that claimed first would become the admin of an empty Switchboard; the user would then see "This install belongs to 0x12ab…9f3c" and reset the install. Nothing of the user's exists yet at that point.
+
+Four things in this order are not documented and are checked together as Q33: that the Switchboard member can restart after the claim, that a signed-out Connect can complete sign-in while `REQUIRE_AUTHENTICATED_CALLER` is on, that redirect sign-in returns into the Tauri window, and that the staged desktop stack carries the plugin file under `hosts/`.
+
+**If Q33 fails**, the shell asks who uses the app before the stack starts (`signIn` in `hosts/desktop/app.json`), which also gives each user their own data folder. The plugin takes the address from what the shell hands to the stack and sets the admin in the first start. The claim route and the restart go away, and the first-run page starts at its second step.
+
+### The pinned port
+
+`hosts/desktop/host.js` sets the Switchboard member's `runner.port` and `runner.strictPort: true`. Without the pin, a busy port moves the Switchboard to the next free one, and the MCP URL an agent was paired with stops working ([10](10-agent-api.md#pairing)). With it, a busy port fails the start, and the loading page says "Port 7879 is in use by another program".
+
+The default is `reactor.port` of `powerhouse.config.json`, `7879` in this repository. `TICKET_LANDIA_SWITCHBOARD_PORT` overrides it on one machine: the bootstrap plugin applies it in `transformServerOptions`, from the environment or from `port` in the install record, which Settings → About writes. Whether the port is among the options that hook may change is part of Q33. If it isn't, the port changes only with a build that carries another `reactor.port`.
+
+### What Connect needs from the local Switchboard
+
+- **The GraphQL URL.** The Switchboard member's outputs include its `origin` and `endpoints.graphql`, and the desktop host already passes outputs to the Connect member through `$output` tokens. ticket-landia's client reads the origin from there. With the port pinned, the URL is also a constant of the build (`http://127.0.0.1:7879/graphql`), which is the fallback when no API exposes the output to code in Connect. Which of the two holds is the last part of Q33.
+- **The bearer token.** Connect's Renown session issues it: the token names the Connect app key as its issuer and the user's address as its subject, and the server sees them as `request.user`. The index client asks the session for a token for each request and stores none. It is the same identity the browser reactor syncs with, so the local Switchboard needs no second sign-in.
+
+## Bot identity
+
+The bot of a workspace is its owning Switchboard's host keypair. Consumers recognize it by its app key, `workspace.switchboard.appKey`, never by its address ([04](04-identity-and-access.md#who-did-what)). The keypair alone signs nothing the fleet accepts: a Renown credential must bind it to an address.
+
+| Shape | Address the key is delegated to | How it signs in |
+|---|---|---|
+| Desktop | The user's own address | From Connect at the first sign-in ([Desktop bootstrap](#desktop-bootstrap), step 8) |
+| Hosted | A dedicated address: a wallet the operator creates for this Switchboard and uses for nothing else | The operator's procedure below |
+
+### Signing in a hosted bot
+
+`ph login` is the one documented way to create the keypair and its credential, and it opens a browser. The container has none, so the operator signs in once on a workstation and the container starts headless from the files:
+
+1. The operator creates the bot's wallet and keeps its key in the deployment's secret store.
+2. On a workstation, in a fresh checkout of the release, the operator runs `ph login --renown-url <the fleet's Renown>`. The command creates `.ph/.keypair.json` in the checkout, opens Renown in the browser, and the operator authorizes the CLI's DID with the bot's wallet. The command stores the credential in `.ph/.renown.json`.
+3. The operator copies both files into the deployment's `/data/.ph/` volume, mode `0600`, owned by the image's user, and deletes the checkout.
+4. The Switchboard starts. `serverInfo.appKey` ([18](18-index-api.md#schema)) must equal the DID that `ph login --show-did` printed. That `ph run switchboard` takes its identity from these two files is checked with Q20, whose spike signs the Switchboard in this way.
+
+`/data` is a mounted volume. A `.ph` folder inside the container is lost when the container is replaced, and the Switchboard would then start with a new key that no workspace names.
+
+### Renewal
+
+How long the credential lasts is Q8. The operator repeats step 2 with the existing keypair before it expires and copies the new `.renown.json` into the volume. The key doesn't change, so no workspace is touched. The Switchboard exposes the credential's expiry to monitoring, and an alert fires 14 days ahead ([Monitoring](#monitoring)). An expired credential stops every bot write: numbers, GitHub sync, notifications and the administrative mutations fail until it is renewed, and people's own edits keep syncing.
+
+### A lost or changed key
+
+A workspace names its bot's key, so a Switchboard that comes back with another key is not the bot of any workspace: its authoritative jobs skip them all ([02](02-architecture.md#roles-a-switchboard-plays)). Recovery is per workspace:
+
+1. The operator signs the new key in ([Signing in a hosted bot](#signing-in-a-hosted-bot)) and announces the rotation to the workspace owners, with the new key's last 8 characters.
+2. Connect compares `workspace.switchboard.appKey` with `serverInfo.appKey` of the owner URL. When they differ, an owner sees the banner "This workspace's Switchboard has a new key", with both fingerprints and **Confirm new key**.
+3. The owner confirms. Connect dispatches `SET_SWITCHBOARD {switchboard}` on the workspace document, signed by the owner, naming the new app key, address and URL, and updates the bot's grants in the same step ([04](04-identity-and-access.md#roles-as-rosters)). The old key moves to `formerSwitchboards`, so what it signed before still counts as the bot's ([03](03-domain-model.md#shared-types)).
+4. The Switchboard's jobs pick the workspace up at the operation. Tickets created in between get their numbers then.
+
+The banner never appears for members and admins, because only an owner may sign `SET_SWITCHBOARD`. An owner who was not told about a rotation should not confirm one: a new key at a known URL is also what a hijacked domain looks like.
+
+## Run your own home
+
+A cloud home is a hosted Switchboard that a person or a team runs themselves (P34). It holds account registries, owns workspaces and serves a Connect build. Nobody runs one for you, and the desktop app ships with no home URL.
+
+What it takes:
+
+| Need | Why |
+|---|---|
+| A machine or a container platform for two containers | The Switchboard image and the Connect image |
+| Postgres | The reactor store and the read model. One process per pair of databases ([02](02-architecture.md#summary)) |
+| An S3-compatible bucket, private, with CORS that accepts `PUT` and `GET` from the Connect origin | Attachment bytes. The browser uploads to and reads from presigned URLs |
+| A domain with TLS and two origins behind one terminator | One origin for the Switchboard, one for Connect |
+| A wallet for the bot | [Bot identity](#bot-identity) |
+| A GitHub App of your own, if you want webhooks and installation tokens | [08](08-github-sync.md#hosted-switchboards). Without it, members connect with the device flow of the public app or a token |
+| The addresses of the people you admit | The allowlist below |
+
+Steps for the operator:
+
+1. Build or pull the two images of the release ([The hosted images](#the-hosted-images)).
+2. Create the databases, the bucket and the `/data` volume.
+3. Sign the bot in and place its two files in the volume ([Signing in a hosted bot](#signing-in-a-hosted-bot)).
+4. Set the hosted column of the [environment table](#environment-per-shape). Set `ADMINS` to the operators' addresses. Never put the bot's address or a member's address there ([14 §4](14-security.md#4-authorization-invariants)).
+5. Decide who may create accounts and workspaces: `TICKET_LANDIA_ALLOWED_ACCOUNTS` is a comma-separated list of addresses. Empty means every authenticated account may create an account and workspaces on this Switchboard, which suits only a deployment that nobody else can reach. The allowlist doesn't limit invitations: an invited address joins a workspace without being listed, and can't create one.
+6. Set `TICKET_LANDIA_ALLOWED_ORIGINS` to the origins that may call this Switchboard from a browser: the hosted Connect's origin and the desktop app's origin ([14 §2](14-security.md#origin)). The start fails without it.
+7. Start the Switchboard and wait for `/ready`. Start Connect with `TICKET_LANDIA_HOME_URL` and `PH_CONNECT_CONFIG_JSON`.
+8. Open the hosted Connect, sign in with an allowlisted address and create a workspace, or connect a desktop with **Connect to a home Switchboard** and that URL ([04](04-identity-and-access.md#first-run)).
+9. Schedule the backups of [Backup and restore](#backup-and-restore) and wire the alerts of [Monitoring](#monitoring).
+
+A person who already has a solo workspace on a desktop keeps it by moving it ([Move a workspace to a cloud home](#move-a-workspace-to-a-cloud-home)).
+
+### Environment per shape
+
+Every variable the product reads or relies on. "Unset" means the variable must not be set. Desktop values are set by the host file or by the bootstrap plugin, never by the user. The security settings repeat [14 §3](14-security.md#3-settings-per-shape), which is normative for them.
+
+| Variable | Desktop | Hosted | Note |
+|---|---|---|---|
+| `PH_USER_DATA_DIR` | The user's profile folder, set by the shell | `/data`, a volume | Root of `.ph` |
+| Port | `runner.port` with `strictPort`; `TICKET_LANDIA_SWITCHBOARD_PORT` overrides | `runner.port` in the host file | `PORT` never applies under `ph run` |
+| Bind address | `config.switchboard.server.host: "127.0.0.1"` | All interfaces, inside the container, behind the TLS terminator | Host file, not a variable |
+| `PUBLIC_URL` | Unset | The Switchboard's public origin | Webhook URLs and file links ([08](08-github-sync.md)) |
+| `PH_SWITCHBOARD_PUBLIC_URL` | `http://127.0.0.1:<port>`, set by the bootstrap plugin, so attachment URLs use the address the Switchboard binds and the origin Connect is allowed to call | The Switchboard's public origin | Attachment service URLs |
+| `BASE_PATH` | Unset | Unset | `/` |
+| `LOG_LEVEL` | `info` | `info` | Never `debug` by default ([17](17-engineering-conventions.md#logging)) |
+| `PH_REACTOR_DATABASE_URL` | Unset; the host file names `${userData}/.ph/reactor-storage` | Postgres URL, required | Without it, documents stay in a PGlite folder inside the container |
+| `DATABASE_URL` | Unset (`.ph/read-storage`) | Postgres URL, required | Read model and private tables |
+| `AUTH_ENABLED` | `true` | `true` | |
+| `RESOLVE_CALLER_IDENTITY` | `true` | `true` | |
+| `DOCUMENT_PERMISSIONS_ENABLED` | `true` | `true` | |
+| `DEFAULT_PROTECTION` | `true` | `true` | |
+| `REQUIRE_AUTHENTICATED_CALLER` | `true` | `true` | |
+| `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` | `/health,/ready,/graphql/ticket-landia-public` | `/health,/ready,/graphql/ticket-landia-public` | Plus the exact paths of Q34 if its fallback applies ([14 §2](14-security.md#2-network-exposure)). On a desktop the host file sets the same list (`auth.requireAuthenticatedCallerExemptPaths`) |
+| `ADMINS` | The address in the install record, set by the bootstrap plugin | The operators' addresses | Never the bot, never a member |
+| `ATTACHMENT_READS_FOLLOW_DOCUMENT_POLICY` | `true`; unset in trusted-team mode | `true`; unset in trusted-team mode | Needs `authEnforcement`, or the Switchboard refuses to start |
+| `REACTOR_DOCUMENT_DECISIONS`, `REACTOR_AUTH_ENFORCEMENT`, `REACTOR_AUTH_GROUPS`, `REACTOR_AUTH_CONDITIONS`, `CREATE_SIGNATURE_POLICY`, `REACTOR_UNSUPPORTED_STORED_DOCUMENTS` | Unset | Unset | Set in `connect.reactor` of `powerhouse.config.json`; a contradicting variable fails the start |
+| `DOCUMENT_MODEL_SUBGRAPHS_ENABLED` | `false` | `false` | |
+| `INSPECTION_ENABLED` | `false` | `false` | |
+| `INSPECTION_ADMIN_ENABLED` | `true` | `true` | Callers in `ADMINS` only |
+| `MCP_ENABLED`, `PH_WORKFLOWS_ENABLED` | Unset | Unset | Their plugins are not listed, so the variables have no effect |
+| `PH_PACKAGES`, `PH_REGISTRY_URL`, `PH_REGISTRY_PACKAGES`, `DYNAMIC_MODEL_LOADING` | Unset | Unset | No package is loaded at runtime |
+| `PH_ATTACHMENT_STORAGE` | Unset (file system) | `s3` | |
+| `PH_ATTACHMENT_URL_SIGNING_SECRET` | From the keychain, set by the bootstrap plugin | Unset | S3 presigns with the access keys and needs no signing secret |
+| `PH_ATTACHMENT_S3_ENDPOINT`, `PH_ATTACHMENT_S3_REGION`, `PH_ATTACHMENT_S3_BUCKET`, `PH_ATTACHMENT_S3_ACCESS_KEY_ID`, `PH_ATTACHMENT_S3_SECRET_ACCESS_KEY` | Unset | Required | A missing value stops the start |
+| `S3_ATTACHMENT_PREFIX`, `PH_ATTACHMENT_S3_FORCE_PATH_STYLE`, `PH_ATTACHMENT_S3_UPLOAD_TTL_SECONDS`, `ATTACHMENT_DOWNLOAD_TARGET_MAX_TTL_SECONDS` | Unset | Optional | Defaults `attachments`, `false`, `900`, `300` |
+| `PH_PRIVACY_ENABLED`, `PH_PRIVACY_DEPLOYMENT_SECRET` | Unset; the plugin stays idle | `true`, and a secret | [14 §11](14-security.md#11-privacy-and-retention) |
+| `TICKET_LANDIA_ALLOWED_ACCOUNTS` | Ignored; the install's one account | Comma-separated addresses; empty admits every authenticated account | P34 |
+| `TICKET_LANDIA_ALLOWED_ORIGINS` | Ignored; the desktop Connect origin only | Comma-separated origins, required | [14 §2](14-security.md#origin) |
+| `TICKET_LANDIA_TOKEN_KEY` | From the keychain, set by the bootstrap plugin | 32 random bytes, base64, from the secret store | Encrypts the token store |
+| `TICKET_LANDIA_MIN_CLIENT_VERSION` | Unset (the build's own version) | Unset, or an older version during a rollout | [Upgrades and version skew](#upgrades-and-version-skew) |
+| `TICKET_LANDIA_GITHUB_CLIENT_ID`, `TICKET_LANDIA_GITHUB_APP_SLUG` | Unset (the config values) | The team's own app, if it has one | [08](08-github-sync.md) |
+| `TICKET_LANDIA_GITHUB_APP_ID`, `TICKET_LANDIA_GITHUB_PRIVATE_KEY`, `TICKET_LANDIA_GITHUB_WEBHOOK_SECRET` | Never set | The team's own app | [14 §6](14-security.md#6-secrets) |
+| `TICKET_LANDIA_GITHUB_HOSTS` | Unset (`github.com`) | Unset, or the allowlisted Enterprise hosts | [14 §7](14-security.md#7-github-integration-hardening) |
+| `OTEL_*`, `PYROSCOPE_*` | Unset | Optional, set in the shell and not in `.env` | [Monitoring](#monitoring) |
+| `SENTRY_*` | Unset | Unset by default. An operator who sets `SENTRY_DSN` sends their own Switchboard's errors to their own Sentry; nothing goes to us, so D27 holds | [Monitoring](#monitoring) |
+| `TICKET_LANDIA_CONNECT_URL` | Unset | The public origin of the hosted Connect | Links from GitHub to an attachment's ticket ([08](08-github-sync.md#body-rendering)); unset means no link |
+| `TICKET_LANDIA_HOME_URL` (Connect image) | No Connect image | The Switchboard's public origin | [The hosted images](#the-hosted-images) |
+| `PH_CONNECT_CONFIG_JSON` (Connect image) | No Connect image | `connect.renown` and other per-deployment Connect values | A whole `powerhouse.config.json`, with the `connect` wrapper |
+| `TAURI_SIGNING_PRIVATE_KEY` | CI only, for the build | None | [14 §12](14-security.md#12-supply-chain-and-release) |
+
+## Backup and restore
+
+| What | How | Loss tolerated |
+|---|---|---|
+| Owner reactor store | Database backup (Postgres `pg_dump` or snapshot) every hour, kept 30 days. It holds every document, the account documents of the home drives included | One hour of operations; Connects and replicas re-send what they hold, so in practice less |
+| Owner read model | Same backup; every table is rebuildable from the reactor store except `notifications`, `agent_calls`, `invites`, `devices`, `attachment_links` and the token store ([03](03-domain-model.md#switchboard-private-tables)) | None for the non-rebuildable tables beyond the backup interval |
+| Attachment bytes | S3 versioning and replication | None |
+| Bot identity | `/data/.ph/.keypair.json` and `/data/.ph/.renown.json`, copied to the deployment's secret store when created and at each renewal | None. A lost keypair costs a `SET_SWITCHBOARD` per workspace ([A lost or changed key](#a-lost-or-changed-key)) |
+| Environment secrets | `TICKET_LANDIA_TOKEN_KEY`, the GitHub App private key, the webhook secret and the privacy secret, in the secret store | None. Without the token key, every GitHub connection is connected again |
+| Desktop owned workspaces | The user's own machine backup of the user data dir; the app shows "Back up this folder" with the folder's path under Settings → Account → About. The folder holds the stores, the host keypair and its credential. The two keychain items are not in it | Advice only. A desktop that owns workspaces and dies loses what no Connect or replica holds. A restore without the keychain items asks for GitHub to be connected again |
+| Replicas | Nothing; a replica rebuilds from its owner | None |
+
+Restore: restore both databases from the same point in time and the bot identity files into the volume, start the Switchboard, check that `serverInfo.appKey` is the key the workspaces name, run the index rebuild ([02](02-architecture.md#side-effects)), then let Connects and replicas push the operations they hold that the owner lost; those arrive like any sync. Operations the owner had acknowledged but lost can't be told apart from new ones, which is why the two databases are restored together and the interval is short.
+
+The restore drill runs before each hosted release, from M9, and includes the keys: one run restores the identity files and expects every job to resume, and one run starts with a new keypair and expects every workspace to stay idle until an owner confirms the new key.
+
+## Upgrades and version skew
+
+- **One fleet, one version.** The hosted Switchboard, its Connect build and the desktop app are released together; a release names its minimum compatible client version. The owner's index subgraph exposes `serverInfo { version, minimumClientVersion }`; Connect and the bridge compare on start and show "Update required" when below it.
+- **The owner refuses old clients itself.** A client that skips the check still can't write through our API. Connect, the bridge and `@ticket-landia/agent-client` send their version in the `X-Ticket-Landia-Client-Version` header. The index subgraph compares it with `TICKET_LANDIA_MIN_CLIENT_VERSION` and refuses every mutation from an older or unlabelled client with `CLIENT_TOO_OLD`; queries still answer, so the client can show "Update required" with real data behind it ([18](18-index-api.md#errors)). The GitHub and pairing routes apply the same check. The MCP route applies it to the clients that send the header, which are ours; a third-party MCP client reads the tool schemas from the server it calls, so it has no version to fall behind. The reactor's own sync endpoint is not ours to gate, which is why the next rule exists.
+- **Document models.** A model change ships as an `upgrades/` transition ([02](02-architecture.md#versioning)). The owner runs `upgradeDocument` across a workspace only when every device of the workspace's members that is not revoked in the owner's `devices` table ([03](03-domain-model.md#switchboard-private-tables)) reports a `client_version` that reads the new shape. Before M8 a desktop has no other device, so the condition holds and the upgrade runs at the first start of the new version. Each device reports its version at every start through `registerDevice` ([04](04-identity-and-access.md#devices)). A device that lags is named in Settings → Workspace, and an admin can force the upgrade, which leaves that device refusing the documents until it updates. Until the upgrade runs, new documents are created at the old version. `unsupportedStoredDocuments` stays `refuse` on desktops so a downgraded client fails loudly rather than diverging. A browser-only Connect is not a device: it loads the Connect build that ships with the owner.
+- **Powerhouse upgrades.** Moving off `6.3.0-dev.17` is its own release: run the spikes again, then update every host together ([13](13-open-questions.md#powerhouse-behavior-to-verify)).
+- **Processor changes.** A processor with a new table shape bumps its namespace version; the old tables are dropped after the rebuild completes ([02](02-architecture.md#side-effects)).
+- **Desktop updates.** The Tauri updater checks the release feed at start and daily; updates are signed ([14 §12](14-security.md#12-supply-chain-and-release)). The Switchboard inside the app migrates its stores on first start of a new version and keeps a copy of the previous stores until the next successful start. The release feed and the signing certificates are prerequisites of M7 ([13](13-open-questions.md#prerequisites)).
+
+## Monitoring
+
+| Signal | Source | Alert |
+|---|---|---|
+| Liveness and readiness | `/health`, `/ready` | Ready not `200` for 2 minutes |
+| Processor state | The inspection API; each processor's last error in its own table | Any processor errored, or `ticket-index` more than 60 s behind the newest operation |
+| Sync | Dead letters per remote; documents in `ERROR` | A dead letter older than 1 hour ([14 §10](14-security.md#10-sync-safety)) |
+| GitHub | `project.syncStatus`, rate-limit pauses, token refresh failures | A repository in error for 30 minutes; any `Reconnect needed` |
+| Agents | `agent_calls` rate and error rate per key | Denied rate above 20% for a key |
+| Bot credential | The expiry in `/data/.ph/.renown.json`, reported as a metric | 14 days before expiry; again at 3 days |
+| Bot key | `serverInfo.appKey` against the workspaces this Switchboard holds | A workspace whose `switchboard.appKey` is not this key and that has no `workspace_moves` row |
+| Clients | `CLIENT_TOO_OLD` answers; devices below the minimum in `devices` | A device below the minimum for 14 days |
+| Sync volume | Operations each signer syncs, per workspace ([14 §10](14-security.md#10-sync-safety)) | A signer over 600 a minute or 20,000 a day |
+| Resources | Database size, attachment storage, request latency p95 | Index query p95 above the [06](06-views-and-navigation.md#performance-budgets) budget for 10 minutes |
+
+Logs are structured JSON with the fields in [17](17-engineering-conventions.md#logging); they never contain tokens, operation inputs or Markdown. The desktop writes logs under `${userData}/.ph/logs/`, 7 days, and Settings → About has "Export diagnostics", which strips identifiers.
+
+## Operator procedures
+
+- **Rotate** the GitHub App private key or the webhook secret: set the new value, restart, then revoke the old one at GitHub. A new `TICKET_LANDIA_TOKEN_KEY` makes every stored GitHub token unreadable, so every connection is connected again; change it only after a suspected leak.
+- **Renew the bot's credential**, or replace a lost key: [Bot identity](#bot-identity).
+- **Retry an errored processor** and **rebuild the index**: through the inspection admin API, for callers in `ADMINS`. On a desktop that is the local user, so the UI's Retry and Rebuild index work; on a hosted Switchboard it is the operators.
+- **Clear a dead letter**: the `clearDeadLetter` mutation ([14 §10](14-security.md#10-sync-safety)).
+- **Admit a person**: add their address to `TICKET_LANDIA_ALLOWED_ACCOUNTS` and restart. Removing an address stops new accounts and workspaces for it and removes nothing that exists.
+- **Erase**: the privacy plugin's access and erasure requests; attachment bytes referenced only by the purged documents go with them.
+- **Decommission a device**: Sign out device on the home ([04](04-identity-and-access.md#devices)).
+- **Receive a workspace from a desktop**: the next section.
+
+## Move a workspace to a cloud home
+
+The user-facing flow is in [04](04-identity-and-access.md#moving-a-workspace-to-a-cloud-home), and what each Switchboard does is in [02](02-architecture.md#moving-a-workspace-to-a-cloud-home). This is what the operator of the cloud home does and checks. The move is one way (P35), and it arrives in M8.
+
+Before the move:
+
+1. The cloud home runs the same release as the desktop. `serverInfo.version` on both is equal.
+2. The owner's address is in `TICKET_LANDIA_ALLOWED_ACCOUNTS`, and the account's home is this Switchboard ([04](04-identity-and-access.md#changing-home)).
+3. The workspace's slug is free on this Switchboard. A taken slug is changed on the desktop first (`setWorkspaceSlug`).
+4. The databases and the bucket have room for the workspace: the desktop's Settings → About shows its size.
+5. The team's GitHub App is configured if the workspace has synced repositories, so they can be connected again right after.
+
+During the move, which the owner starts from the desktop:
+
+6. Connect calls `moveWorkspace` with phase `PREPARE` on the **cloud home**. The cloud Switchboard reserves the slug and returns its identity (app key, address, URL).
+7. Connect calls `moveWorkspace` with phase `FREEZE` on the **desktop**. The desktop's bot stops its authoritative jobs for the workspace.
+8. The drives replicate to the cloud, the move job copies the attachment bytes and the tables that can't be rebuilt, and the operator sees the progress in the logs (`component: move`) and in `MoveStatus.pendingOperations`. The desktop opens the connection. If Q26 shows that a remote added on the sending side can't fill a Switchboard that doesn't hold the drive yet, the cloud must reach the desktop instead: the user opens a reverse tunnel from the desktop to the cloud host for the duration of the move (for example `ssh -R`), so the cloud Switchboard reaches the desktop's loopback port. The desktop's bind address never changes.
+9. The owner signs `SET_SWITCHBOARD` on the workspace document, naming the cloud Switchboard, and Connect updates the bot's grants.
+10. Connect calls `moveWorkspace` with phase `FINALIZE` on the **cloud home**. The cloud Switchboard rebuilds its private tables from the documents and takes ownership. The operator checks that the document and operation counts in the log equal the desktop's, and that the next ticket gets the next number.
+
+After the move:
+
+11. The owner connects GitHub again and pairs agents again. Repositories show "Needs a connection" until then.
+12. The operator confirms the workspace is in the next hourly backup.
+13. The desktop keeps a replica. Its old stores are no longer the only copy, and the user can remove the reverse tunnel.
+
+If something fails before step 9, the owner cancels in the dialog, or the operator calls `moveWorkspace` with phase `CANCEL` on the cloud home: the cloud deletes its copy and releases the slug, and the desktop resumes its jobs. After step 9 the cloud owns the workspace: `CANCEL` answers `MOVE_FINAL`, and step 10 is retried until it succeeds.
+
+## Acceptance criteria
+
+1. [M8][staging] The hosted Switchboard image starts with exactly the hosted column of the [environment table](#environment-per-shape) set, serves `/ready` within 60 s, and `ph run switchboard --explain drives` matches the drives the host file declares. With one required variable removed, the start fails and names it.
+2. [M0] A fresh desktop install binds only `127.0.0.1` on the pinned port, creates its stores under the user data dir, and creates its two secrets: in the keychain, or in the fallback file on a machine with none, which is what a Linux CI runner tests. From M3, when github-sync adds the token store, that store is unreadable without the token-store key.
+3. [M0] After the first sign-in, the install record names the signed-in address, that address is the Switchboard's only admin, and a claim with another address answers `INSTALL_CLAIMED`. A second start sets the same admin without a claim.
+4. [M0] With the pinned port taken by another program, the desktop Switchboard doesn't start on another port, and the start fails with an error that names the port. The installed app's loading page shows the same message; the release checklist checks that by hand from M7.
+5. [M8] The Connect image started with `PH_CONNECT_CONFIG_JSON` and `TICKET_LANDIA_HOME_URL` serves a built config that carries the merged values and a `home.json` with that URL. The desktop build contains no `home.json`.
+6. [M8][staging] A hosted Switchboard whose `TICKET_LANDIA_ALLOWED_ACCOUNTS` lists one address refuses `createAccount` and `createWorkspace` from another, and still lets that other address accept an invite.
+7. [M8][staging] Replacing the Switchboard container keeps its `serverInfo.appKey`, because the identity files are in the volume.
+8. [M9][staging] Restoring the owner's two databases and its identity files from an hourly backup, then reconnecting a Connect that holds 50 newer operations, ends with those operations applied and the index rebuilt. The same restore with a new keypair leaves every workspace without numbers until an owner confirms the new key, and then assigns them.
+9. [M7] A request without the version header, or with a version below `TICKET_LANDIA_MIN_CLIENT_VERSION`, gets `CLIENT_TOO_OLD` on every mutation and on the GitHub and pairing routes. A Connect below `minimumClientVersion` shows "Update required" and makes no writes.
+10. [M9] A model upgrade applied to a workspace while one registered device reports an old `client_version` in the owner's `devices` table is refused with the device named; after the device starts on the new version, it applies.
+11. [M9][staging] Each alert in the Monitoring table fires in a staging run that provokes its condition.
+12. [M8][staging] The operator procedure of [Move a workspace to a cloud home](#move-a-workspace-to-a-cloud-home) moves a seeded workspace: counts match, the next ticket is numbered by the cloud, and `CANCEL` before `SET_SWITCHBOARD` leaves the desktop as owner with every job running.
+13. [M9][manual] A person who follows [Run your own home](#run-your-own-home) from a clean machine, with no help, reaches a workspace they can open from a second device.
+14. [M7] Installing a release over the previous one, on a desktop that holds a seeded workspace, keeps every ticket, comment and attachment, migrates the stores at the first start, and keeps a copy of the previous stores until the next successful start.
+15. [M7][manual] A person installs the release on a clean Windows machine and on a clean macOS machine, signs in with a wallet, creates a workspace and a ticket, and connects an agent through `ticket-landia-mcp`, with no help and no hosted Switchboard.
+
+## Later
+
+- Multi-region hosted Switchboards and read replicas.
+- Zero-downtime deploys with two Switchboard processes behind one database (today: one process per workspace database).
+- Automated desktop backups of owned workspaces to the account's home.
+- A first-party hosted home.
+- Renewing a hosted bot's credential without a browser.

@@ -1,18 +1,19 @@
 # Notifications and dashboards
 
-This spec covers the inbox, watchers, mentions and desktop notifications; dashboards and their widgets; and the status history section on a ticket. Names follow [the domain model](03-domain-model.md). Notifications are written by the `notifier` processor and dashboards read the `ticket-index` tables through the index subgraph, both on the Switchboard that owns the workspace ([architecture](02-architecture.md)).
+This spec covers the inbox, watchers, mentions and desktop notifications; dashboards and their widgets; and the status history section on a ticket. Names follow [the domain model](03-domain-model.md). Notifications are written by the `notifier` processor and dashboards read the `ticket-index` tables through the index subgraph, both on the Switchboard that owns the workspace ([architecture](02-architecture.md)). The signatures of the inbox and widget fields are in [18](18-index-api.md#schema); this spec says what they do.
 
 ## Decisions
 
 | # | Decision | Why |
 |---|---|---|
 | N1 | The inbox is workspace-level, not per project. | Feature inventory. One person works across projects. |
-| N2 | Auto-watch is computed from ticket state. Only explicit choices are written, as `Ticket.watchers` entries through `WATCH` and `UNWATCH`. | The notifier writes index rows, never documents. Preferences apply without rewriting tickets, and no bot operations land on tickets. |
+| N2 | Auto-watch is computed from ticket state. Only explicit choices are written, as `Ticket.watchers` entries through `WATCH` and `UNWATCH`. | The notifier writes index rows, never documents. A changed auto-watch setting applies without rewriting tickets, and no bot operations land on tickets. |
 | N3 | One notification per person per operation, unique on `(address, source_operation_id)`. | Processors deliver at least once. |
 | N4 | An agent is its own actor. The human it acts for is treated as the actor too, except for `plan_ready` and `mentioned`. | People aren't told about their own agents' routine work, but are called back when the agent needs them. |
 | N5 | Mentions are stored as Markdown links, `[@Name](mention:0x…)`. `@handle` and `@0x…` text also counts. | Reads as "@Name" in any Markdown renderer, and survives renames. GitHub gets the form in [GitHub sync](08-github-sync.md#body-rendering). |
 | N6 | Dashboards query the index at read time; nothing is pre-aggregated. | Same as It's a Plan. `status_history`, `ticket_cycles` and `activity` already hold the history. |
 | N7 | Widgets are placed with `x, y, w, h` on a 12-column grid. | A single `width` and `position` can't express a resizable grid ([03](03-domain-model.md#view-ticket-landiaview-and-dashboard-ticket-landiadashboard)). |
+| N8 | Personal auto-watch is stored per workspace, in `MemberProfile.autoWatch` (P37). | The notifier runs on the workspace's owner, which can't read an account document. An exception to "per-person state lives in the account" (P28). |
 
 ## Notifications
 
@@ -25,12 +26,14 @@ This spec covers the inbox, watchers, mentions and desktop notifications; dashbo
 | `commented` | `ADD_COMMENT`, including replies and internal comments; `IMPORT_REMOTE_COMMENT` for a comment from GitHub | Effective watchers | "Alice commented: first line…" |
 | `status_changed` | `SET_STATUS` or `APPLY_REMOTE` that changes `statusId` | Effective watchers | "Alice changed status: Todo → In Progress" |
 | `reacted` | `ADD_REACTION` on a comment written by a person | The comment's author, once per reacting person per comment | "Alice reacted 👍 to your comment" |
-| `plan_ready` | `INIT_PLAN` or `UPDATE_PLAN` that leaves `reviewStatus` at `READY` when it wasn't before | Effective watchers and member assignees of the ticket, and the human the signing agent acts for | "Vetra Code (for Alice) marked TL-42/P1 ready for review" |
+| `plan_ready` | `UPDATE_PLAN` that moves `reviewStatus` to `READY` | Effective watchers and member assignees of the ticket, and the human the signing agent acts for | "Claude Code (for Alice) marked TL-42/P1 ready for review" |
 | `plan_commented` | `ADD_PLAN_COMMENT` | The plan's author (a person, or the human an agent acts for) and, for a reply, everyone who commented in that thread | "Bob commented on TL-42/P1" |
-| `agent_started` | `SET_AGENT` that sets `agent` to a different agent than before | Effective watchers and member assignees | "Vetra Code (for Alice) started working on TL-42" |
+| `agent_started` | `SET_AGENT` that sets `agent` to a different agent than before | Effective watchers and member assignees | "Claude Code (for Alice) started working on TL-42" |
 | `github_conflict` | `SET_CONFLICT` | Member assignees; if none, effective watchers; if none, workspace admins | "Title and labels changed on GitHub and here" |
 | `sync_error` | `SET_SYNC_STATUS` where a repository's `lastError` goes from empty to set | Workspace owners and admins who can read the project | "Sync with acme/api failed: Bad credentials" |
 | `edit_not_applied` | A stored `UPDATE_PLAN` or `SET_DESCRIPTION` that carries a `StaleRevision` error after sync (offline edit that lost the merge). Depends on open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify); see [How the notifier works](#how-the-notifier-works). | Its author, or the human the signing agent acts for | "Your edit to TL-42/P1 didn't apply because the plan changed" |
+| `forged_operation` | A bot-only operation that the workspace's bot key didn't sign ([14 §4](14-security.md#4-authorization-invariants)) | Workspace owners and admins | "A forged system operation on TL-42 was ignored" |
+| `sync_stuck` | The notifier's hourly sync watch, for each document that has been in sync `ERROR` for over an hour ([02](02-architecture.md#side-effects), [14 §10](14-security.md#10-sync-safety)). No operation produces it. | Workspace owners and admins who can read the document | "TL-42 can't sync: a change is stuck" |
 
 A reaction notifies once per reacting person per comment: more emoji, or one removed and added again, stay quiet. If the author deleted that notification, the next new reaction notifies again. Plan comments have no reactions.
 
@@ -44,7 +47,7 @@ For each operation, in this order:
 4. **Eligibility.** The recipient is a current workspace member (any roster, guests included) who can read the ticket's project, which for a restricted project means its roster.
 5. **One per operation.** A person who qualifies for several types gets only the first in this order: `assigned`, `mentioned`, `plan_ready`, `github_conflict`, `agent_started`, `status_changed`, `plan_commented`, `commented`, `reacted`.
 
-Bot-signed operations notify only through `APPLY_REMOTE`, `IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT`, `SET_STATUS` (automation), `SET_CONFLICT` and `SET_SYNC_STATUS`. Tickets created by the bot (GitHub import, Vetra Code migration) and records imported from Vetra Code notify nobody. A GitHub comment or comment edit whose `at` (its time on GitHub) is more than 24 hours before the notifier processes it is backfill and notifies nobody.
+Bot-signed operations notify only through `APPLY_REMOTE`, `IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT`, `SET_STATUS` (automation), `SET_CONFLICT` and `SET_SYNC_STATUS`. Tickets created by the bot (GitHub import) notify nobody. A GitHub comment or comment edit whose `at` (its time on GitHub) is more than 24 hours before the notifier processes it is backfill and notifies nobody.
 
 `sync_error` fires on the transition to an error, not on every failed poll. After the repository recovers (`lastError` empty again), the next failure notifies again, at most once per repository per 24 hours.
 
@@ -53,16 +56,20 @@ Bot-signed operations notify only through `APPLY_REMOTE`, `IMPORT_REMOTE_COMMENT
 The effective watchers of a ticket come from one pure function, shared by Connect (the Watching toggle), the notifier and the MCP server:
 
 1. **Auto-watch candidates** from the ticket's state: the creator; member assignees; comment authors; members mentioned in the description or in any comment. When the actor is an agent, the human it acts for stands in.
-2. Keep candidates whose auto-watch is on: their `notifications.autoWatch` preference if set, else `Workspace.settings.autoWatch` (default `true`).
+2. Keep candidates whose auto-watch is on: their `MemberProfile.autoWatch` in this workspace if it is set, else `WorkspaceSettings.autoWatch` (default `true`).
 3. Remove everyone with a `Watcher {subscribed: false}` entry. An explicit unsubscribe sticks: later comments, assignments or mentions don't bring the person back.
 4. Add everyone with a `Watcher {subscribed: true}` entry.
 5. Keep only eligible people (recipient rule 4).
 
-`WATCH {address}` and `UNWATCH {address}` write the explicit entries. The ticket header's **Watching** toggle shows the user's effective state and writes the opposite entry for them. **Manage watchers** lists effective watchers with the reason (Creator, Assignee, Commented, Mentioned, Added) and lets members add or remove anyone; guests may change only themselves (UI rule). The `ticket_watchers` index table keeps the explicit entries.
+`WATCH {address}` and `UNWATCH {address}` write the explicit entries. The ticket header's **Watching** toggle shows the user's effective state and writes the opposite entry for them. **Manage watchers** lists effective watchers with the reason (Creator, Assignee, Commented, Mentioned, Added). Admins and owners add or remove anyone there. Members and guests see the list and change only themselves: `WATCH` and `UNWATCH` for another address are admin-only operations ([03](03-domain-model.md#ticket-ticket-landiaticket), [14 §4](14-security.md#4-authorization-invariants)). The `ticket_watchers` index table keeps the explicit entries.
 
-Because auto-watch is computed, changing the workspace default or a personal preference applies to every ticket, including past activity. It's a Plan stores a row at the time of the action instead; we accept the difference for a simpler model.
+Because auto-watch is computed, changing the workspace default or a member's own setting applies to every ticket of that workspace, including past activity. It's a Plan stores a row at the time of the action instead; we accept the difference for a simpler model.
 
-Settings → Notifications has **Auto-watch**: Workspace default, Always, Never (`notifications.autoWatch` = null, `true`, `false`). Workspace settings has the default for admins (`SET_WORKSPACE_SETTINGS`).
+Personal auto-watch is per workspace (P37). It is the one per-person setting that isn't in `account.preferences`, because the notifier runs on the workspace's owner and can't read an account document:
+
+- Workspace settings → Notifications has **Auto-watch** for the signed-in member: Workspace default, Always, Never (`MemberProfile.autoWatch` = null, `true`, `false`). The `setAutoWatch` mutation writes it through the bot ([18](18-index-api.md#administrative-mutations)), so the control needs a connection to the owner.
+- Admins set the workspace default on the same page (`SET_WORKSPACE_SETTINGS`).
+- A member of two workspaces has one setting in each.
 
 ### Mentions
 
@@ -71,7 +78,7 @@ Forms recognized in Markdown (ticket descriptions, comments, plan bodies, plan c
 | Form | Example | Usually written by |
 |---|---|---|
 | Member link (canonical) | `[@Alice Ng](mention:0x5290…69ee7)`, full 40 hex digits, lowercase | The editor's `@` picker |
-| Agent link | `[@Vetra Code](mention:agent:<agentId>)` | The editor's `@` picker |
+| Agent link | `[@Claude Code](mention:agent:<agentId>)` | The editor's `@` picker |
 | Handle | `@alice` | People typing Markdown, agents, GitHub |
 | Address | `@0x5290…69ee7`, full 40 hex digits | Anyone |
 
@@ -80,7 +87,7 @@ Rules:
 - The link text is a snapshot. Renderers show the member's current display name and fall back to the snapshot.
 - `@handle` resolves against `MemberProfile.handle` first, then `githubLogin`, ignoring case ([03](03-domain-model.md#workspace-ticket-landiaworkspace)). Text that resolves to no one stays plain.
 - Nothing inside code spans, code blocks or another link's text is a mention, nor is `@` after a letter, digit, `.`, `_` or `-`, so `a@b.com` is not one.
-- Agent mentions notify nobody. They are recorded in the `activity` row's summary so the [agent API](10-agent-api-and-vetra-code.md) can show an agent where it was mentioned.
+- Agent mentions notify nobody. They are recorded in the `activity` row's summary so the [agent API](10-agent-api.md) can show an agent where it was mentioned.
 - The editor warns when a mentioned member can't read the project ("Bob can't see this project"); no notification is created for them.
 - Only newly added mentions notify. The notifier remembers which members each text has already notified, so saving the same text again stays quiet.
 - Rendered mentions are chips that open the member's profile card.
@@ -91,7 +98,7 @@ GitHub: how mentions are written on push is defined in [GitHub sync](08-github-s
 
 The notifier is a relational processor on the owning Switchboard. It reads ticket, plan, project, workspace and `reactor-group` documents.
 
-- It registers with `startFrom: current`, so installing or upgrading never replays old history into inboxes. Operations whose `at` is more than 7 days older than the moment they are processed don't notify (long offline stretches, restored backups). Operations that carry an error are skipped, except a `StaleRevision` on `UPDATE_PLAN` or `SET_DESCRIPTION`, which produces `edit_not_applied`. That exception depends on processors receiving operations stored with an error, open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify). If they don't, `edit_not_applied` is never created, and the writer's client shows the failure from its local list of failed writes only ([tickets](05-tickets.md#changes-that-didnt-apply)).
+- It registers with `startFrom: current`, so installing or upgrading never replays old history into inboxes, and with `replayState: "exact"`, so a replayed operation carries its own resulting state. Operations whose `at` is more than 7 days older than their arrival at the owner don't notify (long offline stretches, restored backups); arrival time, not `at`, is the clock, because `at` is client-chosen ([14 §10](14-security.md#10-sync-safety)). Operations that carry an error are skipped, except a `StaleRevision` on `UPDATE_PLAN` or `SET_DESCRIPTION`, which produces `edit_not_applied`. That exception depends on processors receiving operations stored with an error, open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify). If they don't, `edit_not_applied` is never created, and the writer's client shows the failure from its local list of failed writes only ([tickets](05-tickets.md#changes-that-didnt-apply)).
 - For each operation it compares the operation and its `resultingState` with its own snapshot, works out recipients, then inserts notifications and updates the snapshot **in one transaction**. A redelivered operation finds the snapshot already updated and yields nothing; the unique `(address, source_operation_id)` key is the backstop. `source_operation_id` is the operation's id, which must stay the same when concurrent operations are reordered ([open questions](13-open-questions.md)).
 - Private tables, read by nothing else:
 
@@ -100,12 +107,39 @@ The notifier is a relational processor on the owning Switchboard. It reads ticke
 | `notifier_ticket` | ticket id, project id, status id, member assignees, agent id, effective watchers |
 | `notifier_plan` | plan id, ticket id, review status, author address |
 | `notifier_mentions` | document id, text key (`description`, `comment:<id>`, `plan`, `plan_comment:<id>`), address already notified |
-| `notifier_access` | workspace rosters, project rosters, the auto-watch default |
+| `notifier_access` | workspace rosters, project rosters, the workspace's auto-watch default, each member's `autoWatch` |
 
-- Rows are stored in the namespace of the drive that holds the source document, so a restricted project's notifications live with its drive. Inbox queries combine the caller's readable drives in the workspace.
-- A notification stores ids and a small `payload` (emoji, from and to status, error text, repository, conflicting fields), never ticket titles or comment text. Titles and status are joined at query time, so a person who loses access sees nothing new about the ticket.
+- `notifier_access` follows the workspace document, so a `setAutoWatch` or a new default applies from the next operation the notifier handles.
+- Rows carry `workspace_id`, and the `drive_id` of the drive that holds the source document, so a restricted project's notifications are filtered with its drive. Every inbox field takes `workspaceId` and combines the caller's readable drives in that workspace.
+- A notification stores ids and a small `payload`, never ticket titles or comment text ([What each type stores and opens](#what-each-type-stores-and-opens)). Titles and status are joined at query time, so a person who loses access sees nothing new about the ticket.
+- **Sync watch.** An hourly interval in the notifier factory lists the documents of the workspaces this Switchboard owns whose sync status has been `ERROR` for over an hour, and writes one `sync_stuck` row per recipient and document. It runs again every hour while the document stays stuck; the dedupe key keeps that to one notification a day.
 - The automation processor's daily timer purges deleted rows after 30 days and all rows after 180 days.
-- If the notifier throws, it stops until retried, like every processor. Admins see "Notifications are paused" in the inbox with the error.
+- Like every processor, the notifier never lets an error escape ([02](02-architecture.md#side-effects)): a failing job is recorded in its own error row and skipped, and admins see "Notifications are paused" in the inbox with that error and Retry.
+
+### What each type stores and opens
+
+Every row has the recipient's `address`, `workspace_id`, `project_id` when the source belongs to a project, the actor columns and `source_operation_id`. The table lists the other ids a type sets, the keys of its `payload`, what makes a row unique, and what the inbox shows in the detail pane.
+
+Every type is unique on `(address, source_operation_id)` (N3). Unless the table says otherwise, `source_operation_id` is the id of the operation that produced the row.
+
+| Type | Ids set | `payload` | Dedupe key | Detail pane |
+|---|---|---|---|---|
+| `assigned` | `ticket_id` | — | The operation | The ticket detail, the same component as the side panel ([views](06-views-and-navigation.md#ticket-open-mode)) |
+| `mentioned` | `ticket_id`; `comment_id` for a comment or plan comment; `plan_id` for a plan or plan comment | `in`: `description`, `comment`, `plan` or `plan_comment` | The operation, and `notifier_mentions`: once per member per text | The ticket detail scrolled to the comment or the description, highlighted. For a plan or plan comment, the plan view ([plans](07-plans.md)) with the comment highlighted. |
+| `commented` | `ticket_id`, `comment_id` | `reply`, `internal` (booleans) | The operation | The ticket detail scrolled to the comment, highlighted |
+| `status_changed` | `ticket_id` | `fromStatusId`, `toStatusId` | The operation | The ticket detail |
+| `reacted` | `ticket_id`, `comment_id` | `emoji` | The operation, and at most one undeleted row per recipient, comment and reacting person | The ticket detail scrolled to the comment, highlighted |
+| `plan_ready` | `ticket_id`, `plan_id` | `revision` | The operation | The plan view |
+| `plan_commented` | `ticket_id`, `plan_id`, `comment_id` | `reply` (boolean) | The operation | The plan view with the comment highlighted |
+| `agent_started` | `ticket_id` | `agentId` | The operation | The ticket detail |
+| `github_conflict` | `ticket_id` | `fields` (the conflicting field names) | The operation | The ticket detail with its conflict banner ([GitHub sync](08-github-sync.md)) |
+| `sync_error` | None | `repositoryId`, `repository` (`owner/name`), `error` | The operation, and at most one per repository per 24 hours | The repository's sync card from project settings, with the error and Retry |
+| `edit_not_applied` | `ticket_id`; `plan_id` for a plan edit | `target`: `description` or `plan`; `error` (the error code) | The failed operation | The ticket detail or the plan view, with "Changes that didn't apply" open on that change ([tickets](05-tickets.md#changes-that-didnt-apply)) |
+| `forged_operation` | `ticket_id` or `plan_id` when the document is one | `documentId`, `documentType`, `operationType` | The forged operation | A summary: the operation type, the signer's address and app key, the time, and a link to the document. The operation was ignored, so there is nothing to undo. |
+| `sync_stuck` | `ticket_id` or `plan_id` when the document is one | `documentId`, `documentType`, `since` (when the document entered `ERROR`) | No operation. `source_operation_id` is `sync_stuck:<document id>:<UTC date>`, which gives one row per recipient, document and day. | The document's sync state: since when, and the stuck change when the owner reports one. An address in `ADMINS` gets **Clear** (`clearDeadLetter`, [18](18-index-api.md#administrative-mutations)); other admins see that the operator of the Switchboard has to clear it. |
+
+- **Actor.** The actor columns hold who caused the event. For `forged_operation` that is the signer of the forged operation. For `sync_error`, `sync_stuck` and `edit_not_applied` it is the bot, and the row shows the system mark.
+- **Excerpt.** The first line that `commented`, `mentioned` and `plan_commented` show is not stored on the notification. The `inbox` query reads it from `activity.summary` of the activity row whose `operation_id` equals the notification's `source_operation_id`, under the same read filter. An operation without an activity row (an edited comment, a description edit) has no excerpt, and the line reads without one.
 
 ### Inbox
 
@@ -117,15 +151,7 @@ A workspace page with two panes: the list (at most 384 px) and the detail. Below
 
 **Order:** newest first by the later of `created_at` and `snoozed_until`, so a snoozed item comes back at the top. Pages of 50, keyset-paged.
 
-**Detail:** selecting a row marks it read and shows:
-
-| Type | Detail pane |
-|---|---|
-| `assigned`, `status_changed`, `agent_started` | The ticket detail, the same component as the side panel ([views](06-views-and-navigation.md)) |
-| `mentioned`, `commented`, `reacted` | The ticket detail scrolled to the comment (or the description) and highlighted |
-| `plan_ready`, `plan_commented`, mentions in plans | The plan view ([plans](07-plans.md)) with the comment highlighted |
-| `github_conflict` | The ticket detail with its conflict banner ([GitHub sync](08-github-sync.md)) |
-| `sync_error` | The repository's sync card from project settings, with the error and Retry |
+**Detail:** selecting a row marks it read, puts `?item=<id>` in the URL and shows the detail pane of its type ([What each type stores and opens](#what-each-type-stores-and-opens)). Opening `/$workspace/inbox?item=<id>` selects that item; an id that is deleted, hidden or not the caller's opens the inbox with nothing selected.
 
 **Row actions** (hover buttons, the "…" button and right-click): Mark as read or unread; Snooze with **Tomorrow** (09:00 local), **Next week** (Monday 09:00 local) and **Pick date and time…**, or **Unsnooze** when snoozed; Delete. Snoozing hides the item until the chosen time and marks it unread, so it returns as new. Delete is soft (`deleted_at`) so a redelivered operation can't bring the row back.
 
@@ -133,25 +159,21 @@ A workspace page with two panes: the list (at most 384 px) and the detail. Below
 
 **Shortcuts** on the inbox page only: `J`/`K` or arrows move, `Enter` opens the full page, `U` toggles read, `H` opens Snooze, `Backspace` deletes. The global set is in [views](06-views-and-navigation.md).
 
-**Badges:** the sidebar's Inbox item shows the unread count (unread, not snoozed, not deleted, still visible), capped at "99+". The workspace switcher marks other workspaces that have unread items. The document title becomes "(3) ticket-landia". The app icon badge shows the total across the workspaces this Connect is attached to; a workspace whose Switchboard can't be reached contributes its last known count.
+**Badges:** the sidebar's Inbox item shows the unread count (unread, not snoozed, not deleted, still visible), capped at "99+". The workspace switcher marks other workspaces that have unread items. The document title becomes "(3) ticket-landia". The app icon badge shows the total across the workspaces this Connect is attached to; a workspace whose Switchboard can't be reached contributes its last known count. Whether a platform has an icon badge is [Q13](13-open-questions.md#powerhouse-behavior-to-verify); where it doesn't, there is none.
 
 Items are hidden when their ticket or plan was deleted, or when the user can no longer read it. Items for archived tickets stay, with an Archived tag.
 
+**Offline cache:** Connect keeps the last page of the inbox it loaded and the last count in IndexedDB, per workspace and account. That copy is what the inbox shows when the owner can't be reached ([Solo device versus hosted owner](#solo-device-versus-hosted-owner)). It is replaced on the next successful load and deleted on sign-out.
+
 ### Index subgraph API
 
-The caller's address always comes from the verified request identity, never from an argument, and mutations touch only the caller's rows.
+The inbox fields are `inbox`, `inboxCount`, the subscription `inboxChanged`, and the mutations `setNotificationsRead`, `markAllNotificationsRead`, `snoozeNotifications`, `deleteNotifications` and `deleteNotificationsWhere`. Their arguments, result types and limits are in [18](18-index-api.md#schema) and [18](18-index-api.md#administrative-mutations). They are served by the workspace's owner ([18](18-index-api.md#endpoint-routing)).
 
-| Field | Kind | Does |
-|---|---|---|
-| `inbox(filter: {types, projectIds, includeRead, includeSnoozed}, first, after)` | Query | A page of items with ticket key, title, status and project key, plan reference, actor display data and payload |
-| `inboxCount` | Query | `unread` |
-| `setNotificationsRead(ids, read)` | Mutation | Mark read or unread |
-| `markAllNotificationsRead(filter)` | Mutation | Mark every match read |
-| `snoozeNotifications(ids, until)` | Mutation | Snooze; `null` unsnoozes |
-| `deleteNotifications(ids)` | Mutation | Soft delete |
-| `deleteNotificationsWhere(kind: READ \| COMPLETED_TICKETS)` | Mutation | Bulk delete |
-| `setUserPreference(key, value)` | Mutation | Write one `user_preferences` key |
-| `inboxChanged` | Change feed | Ticks with `unread` and the newest `created_at` when the caller's rows change. Connect polls every 30 s if the feed is unavailable. |
+- Every field takes `workspaceId`. The caller's address comes from the verified request identity, never from an argument, and the mutations touch only the caller's rows.
+- `inbox` returns a page of items with the ticket's key, title, status and project key, the plan reference, the actor, the payload and the excerpt.
+- `inboxCount` returns the unread count and the newest `created_at`.
+- `snoozeNotifications` with `until: null` unsnoozes. Delete is soft. `deleteNotificationsWhere` takes `READ` or `COMPLETED_TICKETS`, the two bulk deletes of the toolbar.
+- `inboxChanged` pushes the count and the newest `created_at` when the caller's rows in that workspace change. Connect then loads the new items with `inbox`. If the subscription drops, Connect polls `inboxCount` every 30 s.
 
 ### Desktop notifications
 
@@ -165,22 +187,22 @@ Neither shows anything while the app isn't running; background delivery is Later
 - **When:** Connect receives new unread items through `inboxChanged`. It shows a notification for each item whose type is enabled, that was created in the last 5 minutes, and that this device hasn't shown before (it keeps the newest shown `created_at` in local storage). Open tabs elect one tab through a `BroadcastChannel`, so each item shows once. Nothing shows while the window has focus on the inbox page.
 - **Bursts:** more than 3 items within 10 seconds become one notification, "5 new notifications in Acme".
 - **Content:** title "TL-42 · Fix login redirect"; body is the inbox line, plus the first 100 characters of the comment for `commented` and `mentioned`.
-- **Click:** focuses the app, opens the inbox with the item selected, and marks it read.
-- **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Settings → Notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it; the app never asks again on its own.
-- **Settings:** the on/off switch is per device (local storage), because permission is per device. Per-type toggles are per person, in `notifications.desktop.types`:
+- **Click:** focuses the app and opens `/$workspace/inbox?item=<id>`, which selects the item and marks it read. A burst notification opens `/$workspace/inbox`.
+- **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Account settings → Desktop notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it; the app never asks again on its own.
+- **Settings:** the on/off switch is per device (local storage), because permission is per device. Per-type toggles are per person and account-wide, in `account.preferences` (`notifications.desktop.types`). Auto-watch is not on this page: it is per workspace ([Watchers and auto-watch](#watchers-and-auto-watch)).
 
 | On by default | Off by default |
 |---|---|
-| `assigned`, `mentioned`, `plan_ready`, `plan_commented`, `github_conflict`, `sync_error` | `commented`, `status_changed`, `reacted`, `agent_started` |
+| `assigned`, `mentioned`, `plan_ready`, `plan_commented`, `github_conflict`, `sync_error`, `forged_operation`, `sync_stuck`, `edit_not_applied` | `commented`, `status_changed`, `reacted`, `agent_started` |
 
 The inbox always receives every type; the toggles only control desktop notifications.
 
-### Local and shared workspaces
+### Solo device versus hosted owner
 
-| | Local workspace | Shared workspace |
+| | Solo, one device | Owner is a hosted Switchboard (several devices or a team) |
 |---|---|---|
-| Notifier and inbox | On the user's own Switchboard | On the hosted Switchboard |
-| Offline | Everything works. GitHub events arrive once sync can reach GitHub. | The inbox shows the last loaded list under an "Offline" banner. Read, snooze and delete are disabled. The badge keeps its last count. No desktop notifications. Events produced meanwhile appear on reconnect. |
+| Notifier and inbox | On the owner, which is the device | On the owner (the account's home or the team's Switchboard); a replica runs no notifier |
+| Offline | Everything works. GitHub events arrive once sync can reach GitHub. | The inbox shows the last loaded list, from its IndexedDB cache, under an "Offline" banner. Read, snooze and delete are disabled, and so is the Auto-watch setting. The badge keeps its last count. No desktop notifications. Events produced meanwhile appear on reconnect. |
 | Read state | One machine | The same on all of the user's devices |
 | Who notifies whom | Mostly agents, GitHub and automation, since the user's own actions never notify them | All members |
 
@@ -196,7 +218,7 @@ A dashboard is a `ticket-landia/dashboard` document. `scope` is `WORKSPACE` or `
 | `scope` | Fixed at creation |
 | `position` | Float; tab order within the scope |
 | `layoutRevision` | Int; bumps on every `SET_LAYOUT` |
-| `widgets` | Up to 50. Each is `{id, type, title, x, y, w, h, config}`: `0 ≤ x`, `x + w ≤ 12`, `w ≥ 2`, `h ≥ 2`, unique ids, `config` up to 16 KB. Unknown types are kept and render as "Unsupported widget". |
+| `widgets` | Up to 50. Each is `{id, type, title, x, y, w, h, config}`: `0 ≤ x`, `x + w ≤ 12`, `w ≥ 2`, `h ≥ 2`, unique ids, `config` up to 16 KB ([Widget config](#widget-config)). Unknown types are kept and render as "Unsupported widget". |
 
 | Operation | Input | Notes |
 |---|---|---|
@@ -205,20 +227,41 @@ A dashboard is a `ticket-landia/dashboard` document. `scope` is `WORKSPACE` or `
 | `SET_DASHBOARD_POSITION` | `position` | Drag to reorder tabs |
 | `SET_LAYOUT` | `widgets, expectedRevision` | Replaces all widgets. `StaleRevision`, `InvalidWidgetGeometry`. |
 
-Deleting a dashboard deletes its document. Members, admins and owners edit dashboards; guests view them.
+Deleting a dashboard goes through the `deleteDocument` mutation (members, P18) and deletes its document. Members, admins and owners edit dashboards; guests view them.
+
+### Widget config
+
+A widget's `config` is `JSONText` holding one JSON object: `version` (1 today) and the keys of its type ([Widget catalog](#widget-catalog)).
+
+- A missing key takes the catalog's default. An invalid value is read as the default.
+- An unknown key is ignored when read and kept as it is when the layout is saved, so a setting written by a newer client survives an older client's save.
+- An incompatible change to a type's config raises `version`, and the client upgrades older configs when it reads them. A `version` above what the client knows renders as "Unsupported widget", like an unknown type.
+- `filters`, where a type has it, is one filter set of the [filter schema](06-views-and-navigation.md#filter-schema), with that schema's own `version` and read rules.
 
 ### Dashboards page
 
-The workspace and every project have a Dashboards page ([design system](12-design-system.md) for routes). Its tabs are the scope's dashboards in `position` order. "+" creates one (name and icon). A tab's menu has Rename, Duplicate, Add to favorites (the shared `favorites` list in `user_preferences`, see [planning](09-planning.md#favorites)) and Delete. The last tab viewed is remembered per scope in `user_preferences` (`dashboards.lastTab`).
+The workspace and every project have a Dashboards page ([design system](12-design-system.md) for routes). Its tabs are the scope's dashboards in `position` order. "+" creates one (name and icon). A tab's menu has Rename, Duplicate, Add to favorites (the shared `favorites` list in `account.preferences`, see [planning](09-planning.md#favorites)) and Delete. The last tab viewed is remembered per scope in `account.preferences` (`dashboards.lastTab`).
 
-With no dashboard documents, the scope shows a built-in **Overview** tab with a default layout. Saving an edit to it creates a document named "Overview".
+With no dashboard documents, the scope shows a built-in **Overview** tab with a default layout. It has no document, so its route uses the fixed id `overview`: `/$workspace/dashboards/overview` and `/$workspace/$projectKey/dashboards/overview` ([12 §6](12-design-system.md#6-route-map)). Saving an edit to it creates a document named "Overview" with these widgets, and the page moves to that document's route. Once the scope has a dashboard document, `overview` redirects to the last or first dashboard.
 
-| Scope | Default Overview layout |
-|---|---|
-| Project | Four `ticket_count` tiles (Open, In progress, Overdue, Completed in the last 7 days); `breakdown` by status; `throughput`; `burnup` of the active cycle when cycles are on; `recent_tickets`; `activity_feed` |
-| Workspace | Four `ticket_count` tiles; `breakdown` by project; `throughput`; `initiative_progress`; `activity_feed` |
+Default Overview layout, as `x, y, w, h` on the 12-column grid:
 
-Widgets are borderless on the page background. A widget's menu outside edit mode has **Open as view** (count, breakdown and recent tickets open the matching ticket view) and **Refresh**.
+| Widget | Config | Project scope | Workspace scope |
+|---|---|---|---|
+| `ticket_count` "Open" | `filters`: `statusCategory is_not [COMPLETED, CANCELED]` | 0, 0, 3, 3 | 0, 0, 3, 3 |
+| `ticket_count` "In progress" | `filters`: `statusCategory is [STARTED]` | 3, 0, 3, 3 | 3, 0, 3, 3 |
+| `ticket_count` "Overdue" | `filters`: `dueDate before today` and `statusCategory is_not [COMPLETED, CANCELED]` | 6, 0, 3, 3 | 6, 0, 3, 3 |
+| `ticket_count` "Completed in the last 7 days" | `filters`: `completed after today-7` | 9, 0, 3, 3 | 9, 0, 3, 3 |
+| `breakdown` | `by: STATUS` in a project, `by: PROJECT` in the workspace | 0, 3, 6, 6 | 0, 3, 6, 6 |
+| `throughput` | Defaults | 6, 3, 6, 6 | 6, 3, 6, 6 |
+| `burnup` | `source: CYCLE`, `cycleId: "active"`. Only when the project has cycles on. | 0, 9, 6, 6 | — |
+| `initiative_progress` | Defaults | — | 0, 9, 6, 6 |
+| `recent_tickets` | Defaults | 6, 9, 6, 7 with cycles on; 0, 9, 6, 7 with cycles off | — |
+| `activity_feed` | Defaults | 0, 15, 6, 7 with cycles on; 6, 9, 6, 7 with cycles off | 6, 9, 6, 7 |
+
+Widgets are borderless on the page background. A widget's menu outside edit mode has **Open as view** and **Refresh**.
+
+**Open as view** is offered on `ticket_count`, `breakdown` and `recent_tickets`. It opens the scope's fixed tab, All tickets for a workspace dashboard and the project's All tab for a project dashboard, with the widget's `filters` as that tab's unsaved overlay ([saved views](06-views-and-navigation.md#saved-views)). The overlay replaces the filters the tab had locally. Filters are not URL parameters, so the dashboard writes the overlay and then navigates. From there "Save as new view" keeps the result.
 
 ### Edit layout
 
@@ -232,26 +275,49 @@ Grid: 12 columns, 40 px rows, 24 px column gap, 16 px row gap, vertical compacti
 
 ### Widget catalog
 
-All filters use the view filter schema of [views](06-views-and-navigation.md). `measure` is `COUNT` or `POINTS`; Points uses `tickets.estimate`, counts unestimated tickets as 0, and falls back to Count for projects with estimates off. Counts leave out archived tickets unless a rule says otherwise.
+All filters use the view filter schema of [views](06-views-and-navigation.md#filter-schema). `measure` is `COUNT` or `POINTS`; Points uses `tickets.estimate`, counts unestimated tickets as 0, and falls back to Count for projects with estimates off. Counts leave out archived tickets unless a rule says otherwise.
 
-| Type | Shows | Config (defaults) | Size | Index query |
+The last column names the index field a widget reads; signatures are in [18](18-index-api.md#schema). The widget fields take a `WidgetQuery`: the workspace id, the project id on a project dashboard, the widget's `filters`, and the viewer's `today` and `timeZone`.
+
+| Type | Shows | Config (defaults) | Size | Reads |
 |---|---|---|---|---|
-| `ticket_count` | One number: tickets matching a filter | `filters` (open tickets), `measure` (`COUNT`) | 3×3 | `ticketCount(scope, filters, measure)` over `tickets` and the filter joins |
-| `breakdown` | Bars per value | `by`: `STATUS`, `PRIORITY`, `ASSIGNEE`, `LABEL`, `PROJECT` (`STATUS`); `filters`; `measure` | 6×6 | `ticketBreakdown(scope, by, filters, measure)` → `{key, label, color, value}` |
-| `throughput` | Created and completed per week | `weeks` 4–52 (12); `filters` | 6×6 | `throughput(scope, weeks, filters)` over `tickets.created_at` and `status_history` |
-| `burnup` | Scope, started and completed per day with projected completion | `source`: `CYCLE`, `INITIATIVE`, `ALL` (`CYCLE`); `cycleId` or `"active"` (`"active"`); `initiativeId`; `days` 30–365 for `ALL` (90); `measure`; `forecastWeeks` 1–8 (4); `forecast`: `LINE` or `RANGE` (`RANGE`) | 6×6 | `burnup(scope, source, measure, days, forecastWeeks)` over `ticket_cycles`, `status_history`, `tickets` |
-| `pulse` | Activity heatmap | `granularity`: `HOUR`, `DAY`, `WEEK` (`DAY`); `who`: `EVERYONE` or `ME`; `filters` | 12×5 | `pulse(scope, unit, columns, who, timeZone, filters)` over `activity` |
-| `recent_tickets` | Latest tickets | `sort`: `CREATED` or `UPDATED`; `limit` 5–50 (10); `filters` | 6×7 | The ticket list query of [views](06-views-and-navigation.md) |
-| `activity_feed` | Latest activity rows | `limit` (20); `actor` (anyone); `types` (all); `filters` | 6×7 | `activityFeed(scope, filters, actor, types, first, after)` over `activity` joined to `tickets`, keyset on `(at, id)` |
-| `initiative_progress` | Initiatives with progress bar and health | `initiativeIds` (empty: Planned and Active ones in scope); `sort`: `TARGET`, `PROGRESS`, `HEALTH` | 6×6 | The initiative list query of [planning](09-planning.md#progress-and-health) |
-| `github_sync_health` | Per bound repository: mode, last sync, last error, open issues, tickets with conflicts | `projectIds` (all, workspace scope) | 6×5 | `Project.repositories` and `Project.syncStatus` from the local project documents, plus `githubConflictCounts(scope)` over `tickets.has_conflict` |
+| `ticket_count` | One number: tickets matching a filter | `filters` (open tickets), `measure` (`COUNT`) | 3×3 | `ticketCount`, over `tickets` and the filter joins |
+| `breakdown` | Bars per value | `by`: `STATUS`, `PRIORITY`, `ASSIGNEE`, `LABEL`, `PROJECT` (`STATUS`); `filters`; `measure` | 6×6 | `ticketBreakdown`, one bar per value with key, label, color and value |
+| `throughput` | Created and completed per week | `weeks` 4–52 (12); `filters` | 6×6 | `throughput`, over `tickets.created_at` and `status_history` |
+| `burnup` | Scope, started and completed per day with projected completion | `source`: `CYCLE`, `INITIATIVE`, `ALL` (`CYCLE`); `cycleId` or `"active"` (`"active"`); `initiativeId`; `days` 30–365 for `ALL` (90); `measure`; `forecastWeeks` 1–8 (4); `forecast`: `LINE` or `RANGE` (`RANGE`) | 6×6 | `burnup`, over `ticket_cycles`, `status_history` and `tickets` |
+| `pulse` | Activity heatmap | `granularity`: `HOUR`, `DAY`, `WEEK` (`DAY`); `who`: `EVERYONE` or `ME`; `filters` | 12×5 | `pulse`, over `activity` |
+| `recent_tickets` | Latest tickets | `sort`: `CREATED` or `UPDATED`; `limit` 5–50 (10); `filters` | 6×7 | `listTickets` ([views](06-views-and-navigation.md#index-queries)) |
+| `activity_feed` | Latest activity rows | `limit` (20); `actor` (anyone); `types` (all); `filters` | 6×7 | `activityFeed`, over `activity` joined to `tickets`, keyset on `(at, id)` |
+| `initiative_progress` | Initiatives with progress bar and health | `initiativeIds` (empty: Planned and Active ones in scope); `sort`: `TARGET`, `PROGRESS`, `HEALTH` | 6×6 | `initiatives` ([planning](09-planning.md#progress-and-health)) |
+| `github_sync_health` | Per bound repository: mode, last sync, last error, open issues, tickets with conflicts | `projectIds` (all, workspace scope) | 6×5 | `Project.repositories` and `Project.syncStatus` from the local project documents, plus `githubConflictCounts`, over `tickets.has_conflict` |
 
 Rules per widget:
 
+- **ticket_count** and every `filters`: the date field `completed` filters on the day a ticket was completed, with the definition throughput uses below. It is what "Completed in the last 7 days" is built from, and it reads `status_history` ([filter schema](06-views-and-navigation.md#filter-schema)).
 - **breakdown:** in a project, `STATUS` lists every status in project order, empty ones included. In the workspace, `STATUS` groups by status category and `LABEL` by label name. A ticket counts once per assignee and once per label, and gets an Unassigned or No label bucket when it has none. `PROJECT` is offered only in the workspace.
 - **throughput:** weeks start Monday, UTC. A ticket is completed at the start of the unbroken run of `COMPLETED`-category stretches it is still in. So a move between two completed statuses isn't a second completion, and a ticket reopened and closed again counts once, in the week of the last close. Archived tickets still count.
-- **burnup:** the query's `source` is `{cycleId}`, `{initiativeId}` or `ALL`, from the config; the cycle detail uses it with `{cycleId}`. The day values are those in [planning](09-planning.md#cycle-detail). `INITIATIVE` uses current membership (`tickets.initiative_id`) and draws the target date; `ALL` uses every ticket in scope over `days`. `"active"` is offered only in a project. The forecast takes whole weeks within the last `forecastWeeks` weeks, weighted from 1 (oldest) to n (latest): `velocity` is the weighted daily completion rate and `growth` the weighted daily scope rate, never below 0. With `remaining` = scope − completed today, `extra = growth × remaining / velocity`, `daysToGo = (remaining + extra) / velocity`, projected date = today + `daysToGo`, and the range is `daysToGo × 0.6` to `daysToGo × 1.4`. With no closings in the window, or nothing left, the widget says so instead of drawing a line. The future part of the axis stops at the later of the target date and the projected date, capped at twice the history's length.
-- **pulse:** counts `activity` rows per bucket in the viewer's time zone. `HOUR`: each column is a day and its rows are hours 0–23. `DAY`: each column is a week and its rows are weekdays. `WEEK`: each column packs consecutive weeks. The number of columns fits the widget width. `ME` matches `actor_address`, so it includes the viewer's agents.
+- **burnup:** the config becomes the query's `source`: a cycle id gives `CYCLE`, `"active"` gives `ACTIVE_CYCLE`, an initiative gives `INITIATIVE`, and `ALL` stays `ALL`. The cycle detail uses it with `CYCLE`. The day values are those in [planning](09-planning.md#cycle-detail). `INITIATIVE` uses current membership (`tickets.initiative_id`) and draws the target date; `ALL` uses every ticket in scope over `days`. `"active"` is offered only in a project.
+  - **Forecast windows.** The forecast uses trailing 7-day windows that end today: window 1 is the last 7 days, window 2 the 7 days before it, up to `forecastWeeks` windows. A window is clipped at the source's start: the cycle's start date, the initiative's start (`startDate`, else the day it was created), or the first of the `days` for `ALL`. A window that lies entirely before the start is left out. So a cycle on its third day forecasts from one 3-day window.
+  - **Rates.** A window's completion rate is its completions divided by its days; its scope rate is its scope change divided by its days. Windows are weighted from n (window 1, the newest) down to 1 (the oldest). `velocity` is the weighted daily completion rate and `growth` the weighted daily scope rate, never below 0.
+  - **Projection.** With `remaining` = scope − completed today, `extra = growth × remaining / velocity`, `daysToGo = (remaining + extra) / velocity`, projected date = today + `daysToGo`, and the range is `daysToGo × 0.6` to `daysToGo × 1.4`. With no completions in the windows, or nothing left, the widget says so instead of drawing a line. The future part of the axis stops at the later of the target date and the projected date, capped at twice the history's length.
+- **pulse:** counts `activity` rows per bucket in the viewer's time zone. The config's `granularity` is the query's `unit`. `HOUR`: each column is a day and its rows are hours 0–23. `DAY`: each column is a week and its rows are weekdays. `WEEK`: each column packs consecutive weeks. The number of columns fits the widget width. `ME` matches `actor_address`, so it includes the viewer's agents.
+- **activity_feed:** `types` lists activity families, the same ones that group the ticket timeline ([tickets](05-tickets.md#activity-timeline)); the query takes them as `families`. Empty means all.
+
+| Family | Entries |
+|---|---|
+| `CREATED` | Ticket created or imported |
+| `COMMENT` | Comments |
+| `STATUS` | Status changes |
+| `FIELDS` | Title, description, priority, estimate, dates, cycle, initiative, parent |
+| `PEOPLE` | Assignees and the agent field |
+| `LABELS` | Labels added and removed |
+| `RELATIONS` | Relations added and removed |
+| `LINKS` | Links added and removed, and a pull request merged or closed |
+| `ATTACHMENTS` | Attachments added and removed |
+| `GITHUB` | GitHub sync entries |
+| `PLAN` | Plan events |
+| `ARCHIVE` | Archived and restored |
+| `MOVE` | Moved to another project |
 
 ### Permissions and restricted projects
 
@@ -264,7 +330,7 @@ Rules per widget:
 
 Widgets load independently; a failed one shows its error and Retry. Queries re-run when the index subgraph's change feed ticks for the scope (debounced 5 s) and when the tab regains focus. Widgets that depend on the clock (`pulse`, `burnup`, `initiative_progress`) also refresh every 5 minutes.
 
-Local workspaces always have their dashboards. In a shared workspace offline, widgets keep their last data under "Offline · updated 10:42"; on a first load offline the page says dashboards need a connection to the workspace server. Layout edits still work offline, because they are document operations; new widgets show placeholders until the connection returns.
+Dashboards read the index, so a device with a local replica always has them. On a browser-only Connect offline, widgets keep their last data under "Offline · updated 10:42"; on a first load offline the page says dashboards need a connection to the workspace server. Layout edits still work offline, because they are document operations; new widgets show placeholders until the connection returns.
 
 ## Status history on a ticket
 
@@ -272,7 +338,7 @@ A **Status history** section in the ticket detail, above the activity, appears o
 
 - **Compact view:** one bar split by each status's share of the ticket's life, in status colors, with Lead time and Cycle time beneath. Hovering a segment shows the status, its total time and how many separate stretches it had.
 - **Timeline view:** one lane per status, in project order (deleted statuses last, named from history), with each stretch placed on a shared time axis. Hovering a stretch shows its start, end and duration.
-- The heading collapses the section; a header button switches views. Defaults come from `user_preferences` (`ticket.statusHistory`: open or collapsed, compact or timeline). Changes made on one ticket aren't saved.
+- The heading collapses the section; a header button switches views. Defaults come from `account.preferences` (`ticket.statusHistory`: open or collapsed, compact or timeline). Changes made on one ticket aren't saved.
 
 | Metric | Definition |
 |---|---|
@@ -281,33 +347,43 @@ A **Status history** section in the ticket detail, above the activity, appears o
 | Lead time | `createdAt` to the first entry into a `COMPLETED`-category status |
 | Cycle time | The first entry into a `STARTED`-category status to that same moment. Empty if the ticket never started. |
 
-Lead and cycle time stay empty until the ticket is completed. The data comes from `statusHistory(ticketId)` over `status_history`, whose `category` is captured when the stretch starts, so later status deletions or renames don't change past figures. Clock skew between offline writers can make a stretch negative; it counts as 0. In a shared workspace offline, the section says it needs a connection.
+Lead and cycle time stay empty until the ticket is completed. The data comes from the `statusHistory` field ([18](18-index-api.md#schema)) over `status_history`, whose `category` is captured when the stretch starts, so later status deletions or renames don't change past figures. Clock skew between offline writers can make a stretch negative; it counts as 0. On a browser-only Connect offline, the section says it needs a connection.
 
 ## Acceptance criteria
 
-1. Bob assigns Alice: Alice gets one `assigned`; Bob gets nothing.
-2. A comment that mentions a watcher gives them `mentioned` and not also `commented`.
-3. Alice unwatches a ticket, then comments on it: she is still not watching and gets no `commented` for later comments.
-4. With the workspace auto-watch default off, a member who comments isn't watching; after they set Auto-watch to Always, they are.
-5. Delivering the same operation to the notifier twice creates one row.
-6. Editing a comment to add `@bob` notifies Bob once; saving the comment again doesn't.
-7. `@alice` in a comment pulled from GitHub notifies the member whose handle or GitHub login is `alice`.
-8. An agent marking a plan Ready notifies the human it acts for and the ticket's watchers; that agent's comments don't notify its human.
-9. No agent ever appears as a recipient.
-10. A member outside a restricted project gets no notification about its tickets, and a member who loses access no longer sees earlier ones.
-11. Importing a repository with 200 issues and their comments creates no notifications.
-12. A failing repository sync notifies owners and admins once; repeated failed polls don't; recovery followed by a new failure notifies again.
-13. A snoozed item is hidden until its time, then returns unread at the top of the list.
-14. "Delete all for completed tickets" removes read and unread items of completed and canceled tickets only, and redelivered operations don't recreate them.
-15. The sidebar badge, document title and app icon badge match `inboxCount` within 30 seconds of a change.
-16. No permission prompt appears on first launch. With desktop notifications on, only enabled types show, and clicking one opens and marks the item.
-17. In a shared workspace offline, the inbox is read-only under a banner and works again after reconnecting.
-18. Edit layout, add a widget, resize another, Save: one `SET_LAYOUT` operation; Discard restores the saved layout.
-19. Two members saving the same dashboard's layout: the second gets the Reload / Overwrite dialog.
-20. A workspace dashboard viewed by a member without access to a restricted project shows numbers without that project, and a widget configured on that project shows the no-access message.
-21. Throughput counts a ticket closed, reopened and closed again once, in the week of the last close.
-22. For a fixture series, the burn-up projected, optimistic and pessimistic dates match the formula.
-23. A ticket that went Todo → In Progress → Done shows lead and cycle time as defined; a ticket that has only been in Backlog shows no Status history section.
+Each criterion starts with the milestone that delivers it ([build order](README.md#build-order)); `[manual]` marks one that can't run in CI.
+
+1. [M6] Bob assigns Alice: Alice gets one `assigned`; Bob gets nothing.
+2. [M6] A comment that mentions a watcher gives them `mentioned` and not also `commented`.
+3. [M6] Alice unwatches a ticket, then comments on it: she is still not watching and gets no `commented` for later comments.
+4. [M6] With the workspace auto-watch default off, a member who comments isn't watching; after they set Auto-watch to Always in that workspace (`setAutoWatch`), they are. Their setting in a second workspace is unchanged, and `account.preferences` holds no auto-watch key.
+5. [M6] Delivering the same operation to the notifier twice creates one row.
+6. [M6] Editing a comment to add `@bob` notifies Bob once; saving the comment again doesn't.
+7. [M6] `@alice` in a comment pulled from GitHub notifies the member whose handle or GitHub login is `alice`.
+8. [M6] An agent marking a plan Ready notifies the human it acts for and the ticket's watchers; that agent's comments don't notify its human.
+9. [M6] No agent ever appears as a recipient.
+10. [M8] A member outside a restricted project gets no notification about its tickets, and a member who loses access no longer sees earlier ones.
+11. [M6] Importing a repository with 200 issues and their comments creates no notifications.
+12. [M6] A failing repository sync notifies owners and admins once; repeated failed polls don't; recovery followed by a new failure notifies again.
+13. [M6] A snoozed item is hidden until its time, then returns unread at the top of the list.
+14. [M6] "Delete all for completed tickets" removes read and unread items of completed and canceled tickets only, and redelivered operations don't recreate them.
+15. [M6] The sidebar count and the document title match `inboxCount` within 30 seconds of a change.
+16. [M6] No permission prompt appears on first launch. With desktop notifications on, only enabled types show, and clicking one opens `/$workspace/inbox?item=<id>` with the item selected and marked read.
+17. [M8] Offline from a hosted owner, the inbox shows the list it loaded last, read-only under a banner, after a reload too, and works again after reconnecting.
+18. [M6] Edit layout, add a widget, resize another, Save: one `SET_LAYOUT` operation; Discard restores the saved layout.
+19. [M6] Two members saving the same dashboard's layout: the second gets the Reload / Overwrite dialog.
+20. [M8] A workspace dashboard viewed by a member without access to a restricted project shows numbers without that project, and a widget configured on that project shows the no-access message.
+21. [M6] Throughput counts a ticket closed, reopened and closed again once, in the week of the last close.
+22. [M6] For the burn-up fixture series of [16](16-testing-and-verification.md#shared-harnesses), the projected, optimistic and pessimistic dates match the formula, including a cycle on its third day, which forecasts from one clipped window.
+23. [M6] A ticket that went Todo → In Progress → Done shows lead and cycle time as defined; a ticket that has only been in Backlog shows no Status history section.
+24. [M6][manual] On a platform where Q13 passes, the app icon badge shows the unread total of the attached workspaces within 30 seconds of a change.
+25. [M6] A member's `WATCH` for another member's address is refused, and Manage watchers offers them no add or remove control; an admin's is applied and that person becomes an effective watcher.
+26. [M6] A document left in sync `ERROR` for two hours gives each owner and admin one `sync_stuck` that day, and a second one the next day if it is still stuck.
+27. [M6] Each type's row carries the ids and payload keys of the per-type table and no ticket title or comment text; the inbox line of a `commented` item shows the comment's first line, read from `activity`.
+28. [M6] `/$workspace/dashboards/overview` shows the default layout at the listed positions while the scope has no dashboard; saving an edit creates one document named "Overview" and the route changes to it.
+29. [M6] Open as view on a `ticket_count` widget opens the fixed tab showing exactly the tickets the widget counted, offers "Save as new view", and changes no view document.
+30. [M6] A widget whose stored `config` has an unknown key renders with its known keys, and saving the layout keeps the unknown key; a config with a higher `version` renders as "Unsupported widget".
+31. [M6] An `activity_feed` widget with `types: ["COMMENT"]` lists only comments.
 
 ## Later
 

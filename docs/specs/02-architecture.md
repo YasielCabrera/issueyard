@@ -6,10 +6,11 @@ This spec maps ticket-landia onto Powerhouse `6.3.0-dev.17`: which process runs 
 
 - Each **workspace is one Powerhouse drive** of type `powerhouse/reactor-drive`. Projects, tickets, plans, initiatives, views and dashboards are documents in it.
 - **One document per ticket and per plan.** Conflicts, permissions, undo and processor work stay per ticket.
-- **The Switchboard that owns a workspace drive is its single writer for derived data.** It assigns ticket numbers, syncs GitHub, builds the search index, writes notifications and runs automations. Locally, that Switchboard runs on the user's machine.
-- **Lists, boards and search read from a relational index**, built by a processor and served by an index subgraph. They never load every ticket document.
+- **The Switchboard that owns a workspace drive is its single writer for derived data.** It assigns ticket numbers, syncs GitHub, builds the search index, writes notifications and runs automations. For a solo user, that Switchboard runs on the user's machine. This is a design rule, not a platform limit ([one authoritative Switchboard](#one-authoritative-switchboard-per-workspace)), and it runs as one process per workspace database.
+- **Lists, boards and search read from a relational index**, built by a processor and served by an index subgraph ([18](18-index-api.md#schema)). They never load every ticket document.
 - **The UI is our own Connect host**: a custom layout and routes with no generic Connect chrome.
-- **Agents use a domain MCP server** mounted as an HTTP route on the same Switchboard.
+- **Agents use a domain MCP server** mounted as an HTTP route from a processor factory on the same Switchboard, so it can write.
+- **Every shape runs the final enforcement flags from M0** (D18). No flag is turned on over existing data.
 
 ## Components
 
@@ -23,69 +24,144 @@ This spec maps ticket-landia onto Powerhouse `6.3.0-dev.17`: which process runs 
                  │            │ sync (GraphQL)          │ index queries (GraphQL)         │
                  │            ▼                         ▼                                 │
                  │  Switchboard (desktop host, loopback)                                  │
-                 │  - owns local workspace drives                                         │
+                 │  - owns the solo user's workspace drives, replicates the others        │
                  │  - processors: ticket-index, allocator, github-sync, notifier,         │
-                 │    automation                                                          │
+                 │    automation, agent-gateway                                           │
                  │  - subgraph: ticket-landia index (permission-filtered)                 │
                  │  - routes: /api/ticket-landia/mcp, /api/ticket-landia/github/*         │
                  │  - secret store (GitHub tokens)                                        │
                  │            ▲ MCP (HTTP)                                                │
-                 │  Vetra Code server (agents)                                            │
+                 │  MCP clients (agents), through the bridge                              │
                  └────────────┼───────────────────────────────────────────────────────────┘
                               │ REST/GraphQL, polling
                               ▼
                            GitHub
 ```
 
-In a shared workspace the same Switchboard package runs on a hosted server instead of loopback, and each member's Connect keeps a synced copy of the workspace drive.
+With several devices or a team, the same Switchboard package also runs in the cloud as the owner of the drives, and each desktop's Switchboard keeps a synced replica ([Deployment shapes](#deployment-shapes)).
 
 ## Deployment shapes
 
-### Local (default)
+### Roles a Switchboard plays
 
-The user runs the `desktop` host: a production Switchboard next to our Connect build, optionally inside the Tauri shell (`ph generate desktop-shell`). Connect attaches the local Switchboard's drives as synced remotes.
+| Role | Meaning |
+|---|---|
+| **Home** | The Switchboard that holds an account's registry: the account's home drive with the `account` document, which lists the account's workspaces and devices. It also owns the account's personal workspaces. The desktop's own Switchboard for a solo user. A self-hosted cloud Switchboard, run by the user or their team, for anyone who uses more than one device (D19). There is no first-party service. |
+| **Owner** | The Switchboard that owns a workspace drive: it created the drive or received it through a move, holds the private tables and the tokens, and runs every authoritative job for it (allocator, GitHub sync, notifier, automation, MCP server). It is recorded in `workspace.switchboard`. |
+| **Replica** | A Switchboard that syncs a workspace drive from its owner (`remote.url` in the host file, or `this.syncManager.add` at runtime), serves the copy to its own Connect, and does only read-only processor work on it (`ticket-index`). It never signs as the bot for that workspace. |
 
-- Workspaces created here are owned by the local Switchboard.
-- Every authoritative job runs on the user's machine. Ticket numbers are assigned within a second of creation.
-- GitHub sync polls, because nothing on loopback can receive webhooks.
-- Vetra Code connects to `http://127.0.0.1:<port>/api/ticket-landia/mcp`.
-- Identity: Renown, or the desktop's local key for a workspace that will never be shared ([identity spec](04-identity-and-access.md)).
+A Switchboard is the owner of some drives and a replica of others. The host makes one processor per drive and every instance receives every drive's operations (Q31), so no processor is started or stopped per drive. Every authoritative processor instead resolves each document to its workspace ([Processor instances](#processor-instances)), compares `workspace.switchboard.appKey` with its own key (`module.host.key`), and skips the documents of workspaces it doesn't own. The comparison uses app keys only. In the solo shape the desktop Switchboard's key is delegated to the user's address ([04](04-identity-and-access.md#devices)), so an address can never tell the bot from the user.
 
-### Shared (hosted Switchboard)
+### Shapes
 
-A team runs the same package as a `switchboard` host on a server (Docker or Vetra Cloud) and serves our Connect build next to it.
+| Shape | Home and owner | Devices | What works offline on a device |
+|---|---|---|---|
+| **Solo, one device** | The desktop Switchboard | One | Everything: numbers within a second, lists, search, inbox, attachments. |
+| **One account, several devices** | A self-hosted Switchboard in the cloud (the account's home) owns the personal workspaces | Each desktop runs its own Switchboard as a replica of every workspace in the account registry. A browser-only Connect attaches the owner's drives directly. | Editing, opening tickets and plans, lists and search from the replica's index. Numbers stay provisional until the owner is reached; attachments, the inbox, GitHub status and agents need the owner. |
+| **Team** | The team's self-hosted Switchboard owns the team workspaces | Each member's devices replicate them as above; the team workspace sits in each member's own account registry | As above |
 
-- Workspaces created on the server are owned by it. Members' Connects keep a synced local copy (router placement with a local backend), so editing works offline.
-- The hosted Switchboard runs all authoritative jobs and can receive GitHub webhooks if it has a public URL.
-- Vetra Code connects to the hosted MCP URL with a bearer token.
+The three shapes are one mechanism. The desktop host always runs a Switchboard, bound to `127.0.0.1`, and a Connect that attaches that Switchboard's drives as remotes; whether a drive is owned or replicated is a per-drive fact. A browser without a local Switchboard (the hosted Connect build) attaches owner drives directly and needs a connection for lists and search.
 
-### Constraint: a workspace has one owner
+Every shape runs the same enforcement flags and the settings of [14 §3](14-security.md#3-settings-per-shape), and the desktop runs them from M0 (D18). There is no flags-off mode, so a solo workspace never has to be converted before it can replicate or move.
 
-A stock Switchboard cannot replicate a drive from another Switchboard. So a local Switchboard cannot serve a workspace that lives on a hosted one, and Vetra Code must talk to the Switchboard that owns the workspace. Moving a local workspace to a hosted server would need an export and import, because Powerhouse has no supported drive move. That is a backlog item ([open questions](13-open-questions.md#product-questions)); in v1 a team creates shared workspaces on the hosted Switchboard from the start.
+The first multi-device or team setup needs an operator: someone runs the hosted Switchboard with Postgres, S3, TLS and their own GitHub App ([15](15-deployment-and-operations.md#run-your-own-home)). The hosted shape, replicas, devices, invitations and the workspace move arrive in M8; M0 to M7 are built, tested and released on the solo shape.
+
+### The account registry
+
+- An account is a Renown address. Its **home** is the Switchboard where its registry lives. First run offers two choices: **This device only**, which makes the desktop Switchboard the home, and **Connect to a home Switchboard**, which takes the URL in an empty field. The desktop build ships no prefilled URL (D19). A hosted home creates an account only when `TICKET_LANDIA_ALLOWED_ACCOUNTS` is empty or lists the address.
+- The home is not the credential source. A fleet has one credential source, and in v1 it is Renown at `connect.renown.url` ([04](04-identity-and-access.md#home-and-the-credential-source)). The home URL is an app setting that says only where the account registry lives. Storing credentials through the home (`connect.renown.switchboardUrl`) comes with in-page sign-in, which is Later (Q32).
+- The home holds a **home drive** per account (`powerhouse/reactor-drive`, slug `account-<short address>`) with one `ticket-landia/account` document ([03](03-domain-model.md#account-ticket-landiaaccount)): the workspaces the account belongs to (owner URL, drive id, slug, name, joined at) and the devices it has registered (label, the device Switchboard's key, last seen). Only that address may read or write the drive. The solo home drive and the account document exist from M1.
+- A new device (M8): the user signs in with Renown; Connect reads the registry from the home (`account` query); the local Switchboard adds a remote for every membership (`attachReplica` mutation on the local ticket-landia subgraph, which calls `this.syncManager.add` and records the remote so it is added again at start, Q26); Connect attaches each drive from the local Switchboard with `addRemoteDrive`. Creating a workspace, or accepting an invite on another Switchboard, adds a membership (`addMembership` on the home); leaving removes it; every device follows on its next connection.
+- The registry lists the account's devices for the user. Owners can't read the account document, so each owner keeps its own `devices` table ([03](03-domain-model.md#switchboard-private-tables)). A device registers itself with its Switchboard's key when it first attaches: Connect calls `registerDevice` on the home and on every owner in the registry. **Settings → Account → Devices** lists devices; **Sign out device** calls `revokeDevice` on the home and on every owner, and each owner stops admitting that Switchboard ([04](04-identity-and-access.md#devices)). Whether an owner can refuse a revoked key on the sync path is Q36.
+- The bridge learns each workspace's owner URL at pairing and from `tl_workspace_get` ([10](10-agent-api.md#pairing)); the registry keeps the same URL for Connect, so the MCP server is always the owner's.
+
+### One authoritative Switchboard per workspace
+
+A Switchboard can sync a drive that another Switchboard serves, so replicas are possible, but the allocator, GitHub sync, the notifier, automation and the MCP server do their work only on the owner, because the owner holds the private tables and the tokens. What follows:
+
+- **Numbers.** Only the owner's allocator assigns them. A device offline from the owner shows provisional keys until it reconnects, in every shape but solo.
+- **Attachments.** Bytes live in the owner's attachment service; a replica keeps none, so attaching and viewing need the owner.
+- **Inbox and notifications.** Written by the owner's notifier and read from the owner; the badge keeps its last count offline ([11](11-notifications-and-dashboards.md)).
+- **Agents.** The bridge talks to the owner's MCP server; a replica serves no agent routes.
+- **GitHub.** The owner's github-sync polls; a replica never talks to GitHub.
+- **Lists and search** come from the local `ticket-index`, so they work offline on every device with a Switchboard. The index on a replica is read-only and rebuilt from the replica's documents.
+- **Ownership moves one way.** A workspace owned by a desktop can move to a cloud home ([Moving a workspace to a cloud home](#moving-a-workspace-to-a-cloud-home), D20). Cloud-to-desktop and cloud-to-cloud moves are backlog ([open questions](13-open-questions.md#product-questions), P6).
+- **Conflicts.** Two devices of one account editing offline meet the same sync rules as two members ([Concurrency](#concurrency), Q17).
+
+### Moving a workspace to a cloud home
+
+**Settings → Workspace → Move workspace to a cloud home** (M8, D20) hands a workspace that a desktop owns to a cloud Switchboard. The user-facing flow is in [04](04-identity-and-access.md#moving-a-workspace-to-a-cloud-home); the operator procedure is in [15](15-deployment-and-operations.md#move-a-workspace-to-a-cloud-home). The move is one way. Each step that needs a Switchboard to act is one phase of the `moveWorkspace` mutation ([18](18-index-api.md#administrative-mutations)).
+
+Preconditions, checked by the desktop before it starts and again before step 6:
+
+- The user is signed in to the cloud home, and the cloud home admits the account (`TICKET_LANDIA_ALLOWED_ACCOUNTS`).
+- The user is in the workspace's `owners` roster.
+- This desktop owns the workspace: `workspace.switchboard.appKey` equals the desktop Switchboard's key.
+- Nothing is pending: no operation waits to sync, no document is in sync `ERROR`, the push queue is empty, and every allocator row has `dispatched_at`.
+
+Steps:
+
+1. **Start.** Connect calls `moveWorkspace` with phase `PREPARE` on the cloud home. The cloud Switchboard checks the caller, reserves the workspace slug (`reserveSlug`) and returns the identity that step 6 puts in `SET_SWITCHBOARD`.
+2. **Freeze.** Connect calls `moveWorkspace` with phase `FREEZE` on the desktop. The desktop bot sets the `moving` flag for the workspace in its private tables (`workspace_moves`, [03](03-domain-model.md#switchboard-private-tables)). While the flag is set, the allocator, github-sync, the notifier, automation and the MCP server skip the workspace. People keep editing; new tickets keep their provisional keys.
+3. **Replicate.** The cloud Switchboard adds the desktop's workspace drive, and each restricted project drive, as a remote and replicates them with their full operation history. The move continues only when the cloud reports the same document and operation counts as the desktop. The desktop Switchboard listens on loopback only ([14 §2](14-security.md#2-network-exposure)), so the cloud can't open that connection itself: the desktop opens the channel, with a remote that names the cloud Switchboard for each drive. Whether a remote added on the sending side fills a Switchboard that doesn't hold the drive yet is checked with Q26. If it doesn't, the desktop must be reachable from the cloud for the duration of the move ([15](15-deployment-and-operations.md#move-a-workspace-to-a-cloud-home)).
+4. **Copy attachment bytes.** The move job uploads the bytes of every attachment the workspace's documents reference to the cloud's attachment service. Uploads are by hash, so a retry sends only what is missing.
+5. **Copy what can't be rebuilt.** The move job exports `agent_calls`, `invites`, `notifications` and `attachment_links` for the workspace and imports them on the cloud, in chunks of at most 1 MiB. Tokens never move.
+6. **Hand over.** An owner signs `SET_SWITCHBOARD {switchboard}` on the workspace document, naming the cloud Switchboard's app key, address and URL ([03](03-domain-model.md#workspace-ticket-landiaworkspace)). From this operation on, the cloud's key is the bot. The desktop's key moves to `formerSwitchboards`, so the operations it signed before the handover still count as the bot's.
+7. **Rebuild.** Once `SET_SWITCHBOARD` has replicated, Connect calls `moveWorkspace` with phase `FINALIZE` on the cloud home. The cloud owner rebuilds its private tables from the documents ([03 recovery](03-domain-model.md#switchboard-private-tables)): allocator counters and reservations, the comment map, the issue link table. Cursors, ETags and the push queue start from scratch. Tickets created during the freeze get their numbers now.
+8. **Demote the desktop.** The desktop deletes its private rows and its tokens for the workspace, clears the `moving` flag, and keeps the drive as a replica of the cloud owner. The cloud home updates the membership's owner URL in the account document (`UPDATE_MEMBERSHIP`).
+9. **Authorize again.** GitHub connections are connected again on the cloud, and repositories stay paused with "Needs a connection" until then ([08](08-github-sync.md)). Agents are paired again, because a pairing names the owner URL ([10](10-agent-api.md#pairing)).
+
+A failure before step 6 is fully reversible. Phase `CANCEL` undoes it: the desktop clears the `moving` flag and resumes its jobs, and the cloud deletes its copy and releases the slug. After step 6 the cloud owns the workspace, `CANCEL` is refused, and steps 7 to 9 are retried there until they finish. v1 has no way back.
+
+The same `SET_SWITCHBOARD` operation rotates a bot key that was lost or changed ([15](15-deployment-and-operations.md#bot-identity)).
 
 ## Hosts
 
-Generated by `ph init` into `hosts/` and run with `ph run <host>`. The classic `ph connect`, `ph switchboard` and `ph vetra` boot path is removed in 6.4, so we don't use it.
+Generated by `ph init` into `hosts/` and run with `ph run <host>`. The classic `ph connect` and `ph switchboard` commands don't read the host files and warn that they stop working in 6.4, so we don't use them; `ph vetra` runs `ph run vetra`. Host files are experimental: their shape can change between releases.
 
 | Host | Use | Changes from the scaffold |
 |---|---|---|
-| `connect` | Our Connect build | Remove the `generic` plugin. Add `hosts/connect/routes/_app.tsx` (shell) and our routes, and override `_app/index`, `_app/d/$driveSlug` and `_app/settings` so Connect's own pages redirect into ours ([12 §6](12-design-system.md)). Branding `appName: "ticket-landia"`, icon, favicon, PWA manifest. Renown in-page sign-in config. Reactor backend: keep `worker` in v1 (see [Read path](#read-path)). The package does not offer its routes to other Connects in v1, because they depend on our `_app.tsx` shell. |
-| `switchboard` | Hosted team server | Keep the `mcp`, `attachments` and `workflows` plugins. Default drive type `powerhouse/reactor-drive`. Auth environment for shared workspaces ([identity spec](04-identity-and-access.md#enforcement)). |
-| `desktop` | Local install | Switchboard plus Connect. This is the default way to run ticket-landia. |
-| `dev` | Debugging | Added by hand in M0: a Connect host that keeps the `generic` plugin, so developers can inspect drives, documents and operation history. |
+| `connect` | Our Connect build | `runner.routes` points at `ui/routes/`, which holds our `_app.tsx` shell, our pages and the overrides of `_app/index`, `_app/d/$driveSlug` and `_app/settings` that redirect Connect's own pages into ours ([12 §6](12-design-system.md#6-route-map)). The shell imports only from `@powerhousedao/connect/layout`, which is what keeps the generic plugin's UI out; leaving the `generic` plugin out of the host drops its drive chrome and lets core modals take our `modalFrame`. The host sets `runner.plugins: []`: a host with no `runner.plugins` key serves Connect's default composition, generic plugin included. The theme is `ui/style.css`, beside the routes folder ([12 §2.1](12-design-system.md#21-files)). `hosts/connect/routes/` stays empty, because `ph build` offers every non-override file in it to other Connects with no opt-out. Branding `appName: "ticket-landia"`, icon, favicon, PWA manifest. Renown sign-in config. Reactor backend: keep `worker` in v1 (see [Read path](#read-path)). |
+| `switchboard` | Hosted Switchboard: an account's home or a team's owner (M8) | Keep the `attachments` plugin and add `privacy`; drop `mcp` (the stock reactor-mcp signs writes as the Switchboard) and `workflows` (unused). Workspace drives are `powerhouse/reactor-drive` (Q29). Settings per shape in [14 §3](14-security.md#3-settings-per-shape) and [15](15-deployment-and-operations.md#configuration). A hosted Switchboard runs with a dedicated address: the operator signs in once with `ph login` on a workstation and the container starts from the stored keypair and credential ([15](15-deployment-and-operations.md#bot-identity)); the bot is recognized by its app key, never by that address ([identity spec](04-identity-and-access.md#who-did-what)). |
+| `desktop` | Local install | Switchboard plus Connect. The Switchboard binds `127.0.0.1` (`config.switchboard.server.host`; the default binds every interface), owns a solo user's workspaces and replicates the account's other workspaces ([Deployment shapes](#deployment-shapes)). It runs the final enforcement flags and the [14 §3](14-security.md#3-settings-per-shape) settings from M0. This is the default way to run ticket-landia. |
+| `dev` | Debugging | The scaffold's `cli` host, renamed in M0: a compound of `dev-switchboard` (the `switchboard` host bound to `127.0.0.1`) and `dev-connect`, a remote client of it with `routes: false`, the `generic` plugin and the `$map` over the Switchboard's drives. Developers use it to inspect drives, documents and operation history. |
 
-`ph init` also scaffolds `vetra` (Vetra Studio with a local Switchboard), `cli` and `assistant`. They stay for development and are not part of the product.
+`ph init` also scaffolds `vetra` (Vetra Studio with a local Switchboard) and `assistant`. They stay for development and are not part of the product.
+
+### Scaffold edits (M0 checklist)
+
+The scaffold as `ph init` wrote it differs from the table above. M0 makes these edits, and `ph host check` passes after them:
+
+1. `hosts/switchboard/host.js`: remove the `mcp` and `workflows` plugins, add `privacy`, keep `attachments`. Keep one declared drive and rename it from `powerhouse` to `system`: declared drives replace the default drive Switchboard creates when nothing is declared, so removing every declared drive brings that default drive back. The `system` drive holds no documents. The desktop's Connect member keeps the scaffold's `$map` over the Switchboard's drives, so it attaches `system` at start; our shell never lists it. ticket-landia creates its own drives at runtime, and Connect attaches those itself (Q29).
+2. `hosts/desktop/host.js`, `hosts/vetra/host.js` and `hosts/cli/host.js`: each Connect member still adds `@powerhousedao/connect/plugins/workflows` with an `$output` entry that reads the Workflows drive from the Switchboard. Remove the plugin entry and its `$output` config in all three, together with the Switchboard's `workflows` plugin, or the hosts fail to resolve the output. `hosts/cli/host.js` and `hosts/assistant/host.js` also read `["drives", "powerhouse", "url"]`; change `powerhouse` to `system` in both.
+3. `hosts/desktop/host.js`: remove `packages: { dynamic: true }` from the Switchboard member's backend and `cspRegistrySync: true` from `config`. The desktop loads no package at runtime ([14 §3](14-security.md#3-settings-per-shape)).
+4. `hosts/desktop/host.js`: set `config.switchboard.server.host` to `127.0.0.1` and pin the Switchboard port with `runner.port` and `strictPort`; `TICKET_LANDIA_SWITCHBOARD_PORT` overrides it on one machine ([15](15-deployment-and-operations.md#desktop-bootstrap)). Without a pin, a busy default port moves the Switchboard to the next free port, which breaks the MCP URL an agent was paired with ([10](10-agent-api.md#pairing)).
+5. `hosts/vetra/host.js`: the Switchboard member inherits the `switchboard` host's plugin list, so it adds `mcp` back explicitly. `reactor-mcp` keeps working while developing; Q20 checks that it still does with the enforcement flags on.
+6. `powerhouse.config.json`: remove `packageRegistryUrl` and set `connect.packages.externalEnabled` to `false`. A missing `packageRegistryUrl` falls back to the public registry, so the criterion is that the Switchboard serves no `/graphql/packages` and loads nothing at runtime, not that the key is absent. The four `connect.reactor.featureFlags` are all `false` in the scaffold; set them per [14 §3](14-security.md#3-settings-per-shape). Set `connect.branding.appName`. The Sentry and OpenPanel plugins are not in the scaffold's `hosts/connect/host.js`; they stay unlisted ([17](17-engineering-conventions.md#telemetry)).
+7. Remove the stock `Dockerfile` and the `docker/` folder. The hosted image is built from this repository in M8 ([15](15-deployment-and-operations.md)).
+8. Rename `hosts/cli/` to `hosts/dev/` and edit it as the Hosts table says.
+9. `hosts/connect/host.js`: set `runner.routes` to `ui/routes` and `runner.plugins: []`. Move the scaffold's `hosts/connect/style.css` to `ui/style.css`.
+10. Type-check and lint `ui/routes/` on its own, as the docs require for a routes folder other than `hosts/connect/routes/`: exclude `ui/routes` from the root `tsconfig.json`; add `ui/routes/tsconfig.json`, which maps `@powerhousedao/connect/route-tree` and `@powerhousedao/connect-core/route-tree` to the tree that `ph run connect build` writes for the host (`.ph/hosts/connect/routes.gen.ts` by the docs' rule for a host with its own folder; Q1 records the path the build writes) and repeats the root's other `paths`; add `ui/routes` to `ignorePatterns` in `.oxlintrc.json`; and add `tsc -p ui/routes/tsconfig.json` to the `tsc` script.
+11. `ph generate desktop-shell` writes `hosts/desktop/app.json` and the shell's icon. Commit them with `updates` unset until M7. The app identifier it writes is fixed before M7 ([13](13-open-questions.md#prerequisites)), because the installed app's data folder is named after it.
+12. `hosts/desktop/host.js`: set the Switchboard member's `config.switchboard` constants by their host-file keys ([15](15-deployment-and-operations.md#desktop-bootstrap) lists them), including `features.documentModelSubgraphs: false`. An installed app has no environment, so a setting that exists only as an environment variable in [14 §3](14-security.md#3-settings-per-shape) is set here.
+
+How the desktop gets its per-install secrets, its `ADMINS` value and its first sign-in is in [15](15-deployment-and-operations.md#desktop-bootstrap).
 
 ## Drives
 
 | Drive | Type | Holds |
 |---|---|---|
 | Workspace drive | `powerhouse/reactor-drive` | One `workspace` document, all non-restricted `project` documents and their tickets and plans, `initiative`, `view`, `dashboard` documents, and the role rosters. |
-| Restricted project drive | `powerhouse/reactor-drive` | One restricted `project` document with its tickets, plans, and project-scoped views and dashboards. |
+| Restricted project drive (M8) | `powerhouse/reactor-drive` | One restricted `project` document with its tickets, plans, and project-scoped views and dashboards. |
+| Home drive | `powerhouse/reactor-drive` | One `account` document per account, on the account's home Switchboard; readable and writable by that address only. |
+
+Workspace drives are created at runtime by `createWorkspace`. The docs give `write.drives.create` only `global.name`, `id`, `slug`, `preferredEditor` and `global.icon`, and they document a drive type only for the drives a host declares in `reactor.drives`. Whether a subgraph mutation can create a `powerhouse/reactor-drive` at runtime, and whether Connect can attach it, is Q29. If it can't, workspaces use the default drive type.
 
 Whether a project is restricted is chosen when it is created and can't change in v1, because changing it would mean copying every document to another drive with new ids and losing their operation history.
 
-`powerhouse/reactor-drive` stores files as indexed relationships instead of one array in the drive document, so drives with thousands of tickets don't create a hot document. The workspace drive is the unit of sharing and sync. A restricted project needs its own drive because anyone who can read a protected drive receives every document in it during sync ([identity spec](04-identity-and-access.md#project-restriction)).
+The research read `powerhouse/reactor-drive` as storing files as relationships instead of one array in the drive document, so that a drive with thousands of tickets isn't itself a hot document; the docs don't describe its storage (Q24). Q24 passes when creating the 10,001st ticket in a drive and a cold sync of that drive both stay inside the P19 budget ([06](06-views-and-navigation.md#performance-budgets)). If it fails, or if Q29 forces the default drive type, the drive document is accepted as hot with the measured ceiling recorded in [13](13-open-questions.md#already-checked-on-630-dev17). v1 doesn't shard tickets across drives.
+
+The workspace drive is the unit of sharing and sync. A restricted project needs its own drive because anyone who can read a protected drive receives every document in it during sync ([identity spec](04-identity-and-access.md#project-restriction)).
 
 Inside a drive, documents are organized in folders per project (`/<KEY>/tickets/`, `/<KEY>/plans/`) so the `dev` host's drive explorer stays usable. The app never depends on folder layout; it uses the `projectId` and `ticketId` fields.
 
@@ -95,14 +171,15 @@ All models are written code-first with `defineDocumentModel`. Type ids use the `
 
 | Model | One per | Edited by |
 |---|---|---|
-| `ticket-landia/workspace` | Workspace | Owners and admins; allocator (project key registry) |
+| `ticket-landia/workspace` | Workspace | Owners and admins; the bot (project registry, member profiles, agents, connections) |
 | `ticket-landia/project` | Project | Admins; allocator (number registry); github-sync (repository status) |
 | `ticket-landia/ticket` | Ticket | Members, agents, github-sync, allocator, automation |
 | `ticket-landia/plan` | Plan | Members and agents |
 | `ticket-landia/initiative` | Initiative | Members |
 | `ticket-landia/view` | Saved view | Owner of a private view; members for shared views |
 | `ticket-landia/dashboard` | Dashboard | Members |
-| `powerhouse/reactor-group` | Role or project roster | Owners and admins |
+| `ticket-landia/account` | Account | The home's bot, through the account mutations; the account itself for preferences |
+| `powerhouse/reactor-group` | Role or project roster | The bot, through `setRole` and the invitation mutations ([04](04-identity-and-access.md#roles-as-rosters)) |
 
 ## Write path
 
@@ -110,17 +187,20 @@ All models are written code-first with `defineDocumentModel`. Type ids use the `
 2. The operation is stored locally and shown at once. It syncs to the owning Switchboard when online.
 3. Processors on the Switchboard react to the stored operation.
 
-Agents write through the MCP server in two steps: the route prepares the operations, the agent's own client signs them with the agent's delegated key, and the route submits them pre-signed. The Switchboard never holds agent keys ([agent spec](10-agent-api-and-vetra-code.md)).
+Agents write through the MCP server in two steps: the route prepares the operations, the agent's own client signs them with the agent's delegated key, and the route submits them pre-signed. The Switchboard never holds agent keys ([agent spec](10-agent-api.md)). The docs document only Switchboard-signed submission, so whether a route can submit actions signed by another key is Q7; the fallback is in [10](10-agent-api.md#signing-writes).
 
 ### Rules every reducer follows
 
 - Reducers are pure and synchronous. Ids, timestamps and random values come from the action input, never from `Date.now()` or `generateId()` inside the reducer. Reducers re-run when concurrent operations merge.
 - Validate before mutating. A thrown error doesn't roll back draft changes.
 - Errors are named per operation, so the UI can explain a failed or reverted change.
+- Author fields (`createdBy`, comment `author`, view `ownerAddress`) are copied from the signer inside the reducer, and author-only rules compare the signer with state. The docs document the reducer context as `{ errors }` only, so this assumes the signer is available there (Q18). If it isn't, the operations that record an author take an `actor` input, and comment edit and delete become bot operations behind mutations ([05](05-tickets.md#if-reducers-cant-read-the-signer)).
+
+Q17 and Q18 decide the shape of every reducer and of the error handling around it. Both run first, on a throwaway model, before any ticket-landia model is written ([16](16-testing-and-verification.md#spikes)).
 
 ### Concurrency
 
-Powerhouse merges concurrent operations on one document by ordering them by timestamp and re-running the reducers. There is no field-level merge and no compare-and-set at the API. The consequences, and how the specs handle them:
+The research assumed that Powerhouse merges concurrent operations on one document by ordering them by timestamp and re-running the reducers, with no field-level merge and no compare-and-set at the API, and that a merge fails past 1000 re-applied operations (`MAX_SKIP_THRESHOLD`, present in `@powerhousedao/reactor` and undocumented). The installed docs describe sync differently: missing operations are copied into a per-document serial queue; an operation the receiving reactor refuses or can't apply goes to the channel's dead letter, the document's status becomes `ERROR`, and later received operations for that document are held back until the dead letter is retried or cleared. Q17 settles which model holds before M1. The table records the assumed consequences and how the specs handle them. If Q17 shows the dead-letter model, this table is rewritten; [05](05-tickets.md#changes-that-didnt-apply) already carries that variant.
 
 | Consequence | Handling |
 |---|---|
@@ -128,88 +208,232 @@ Powerhouse merges concurrent operations on one document by ordering them by time
 | A value derived in a reducer can change after sync. | Nothing user-visible is derived in reducers. Numbers come from the allocator. |
 | An operation accepted offline can fail after the merge. | The UI lists "changes that didn't apply" for a document after sync, with the error. |
 | Long-running offline edits on one document fail to merge past 1000 re-applied operations. | One document per ticket keeps this rare. |
-| Description edits need conflict detection. | Text-heavy operations (`SET_DESCRIPTION`, plan `UPDATE_PLAN`, initiative descriptions) carry the revision id they were based on; the reducer throws `StaleRevision` on mismatch. Ids, not counters, because two offline edits can both produce "revision 6" ([03](03-domain-model.md#plan-ticket-landiaplan)). The editor shows VC's Reload / Keep mine banner. |
-| Undo in Powerhouse undoes the last operation by anyone. | The UI offers undo only for the user's own last operation, and only while it is still the latest. |
+| Description edits need conflict detection. | Text-heavy operations (`SET_DESCRIPTION`, plan `UPDATE_PLAN`, initiative descriptions) carry the revision id they were based on; the reducer throws `StaleRevision` on mismatch. Ids, not counters, because two offline edits can both produce "revision 6" ([03](03-domain-model.md#plan-ticket-landiaplan)). The editor shows the Reload / Keep mine banner ([05](05-tickets.md#autosave-and-conflicts)). |
+| Powerhouse's undo is id-targeted for new documents (`undoV3`, on by default): `write.undo` retracts the scope's last applied operation, whoever made it. | The UI doesn't call it. Undo dispatches inverse operations for the user's own last gesture, while those operations are still the newest on the document ([05](05-tickets.md#undo)). |
 
 ### Identifiers and the allocator
 
 New Powerhouse documents get hash-derived ids, and slugs are last-writer-wins, so neither can carry a unique `TL-42`. The **allocator** processor on the owning Switchboard assigns numbers:
 
 1. A new ticket is created with `number: null`. The UI shows a provisional key (`TL-·k3f9`, from the document id) until a number arrives.
-2. The allocator sees the ticket's creation, takes the next number for its project from its own table in one SQL transaction (idempotent by ticket id), and dispatches `ASSIGN_NUMBER` to the ticket and `REGISTER_TICKET_NUMBER` to the project.
-3. The ticket reducer refuses a second `ASSIGN_NUMBER`. The project reducer refuses a duplicate number. Processors deliver at least once, so both guards matter.
+2. The allocator sees the ticket's creation, takes the next number for its project from its own table in one SQL transaction, and dispatches `ASSIGN_NUMBER` to the ticket and `REGISTER_TICKET_NUMBER` to the project.
+3. The ticket reducer refuses an `ASSIGN_NUMBER` while the ticket has a number. The project reducer refuses a duplicate number. The allocator dispatches a second time only when its row exists and the ticket still has no number, so both guards catch races, not the normal path.
 
-Plan numbers (`P1`, `P2`) and project keys use the same allocator. Locally the allocator runs on the user's machine, so a ticket shows its real number almost at once. Offline in a shared workspace, it keeps the provisional key until the member reconnects.
+The project document carries the number registry on purpose (P14): it is the one hot document in the design, so project operations stay rare (statuses, labels, repositories, cycles), `SET_SYNC_STATUS` is written at most hourly per repository, and the Q17 spike measures a project with 10,000 numbers against the merge limit.
+
+Plan numbers (`P1`, `P2`), project keys and workspace slugs use the same allocator. On the owner a ticket shows its real number almost at once; a device offline from the owner keeps the provisional key until it reconnects. Tables, triggers, the re-dispatch rule and recovery are in [Allocator protocol](#allocator-protocol).
 
 ## Read path
 
 The reactor can only find documents by type, parent, id or slug. It can't filter, sort or search by field. So list views read from an index:
 
-- **`ticket-index` processor** (relational, on the Switchboard). For each ticket, plan, project, initiative and cycle operation it upserts rows from the resulting state: tickets, assignees, labels, relations, links, status history, comment counts, a full-text `tsvector`. Tables are listed in [03-domain-model.md](03-domain-model.md#index-tables).
-- **Index subgraph** built with `defineIndexSubgraph`. It serves list, board, count, search, dashboard and inbox queries, and applies the caller's read permissions to every query.
-- **Connect** calls the index subgraph over GraphQL and refreshes when the documents it shows change (reactor subscription) or when the subgraph's change feed ticks.
+- **`ticket-index` processor** (relational, on the Switchboard). For each ticket, plan, project, initiative and cycle operation it upserts rows from the resulting state: tickets, assignees, labels, relations, links, status history, comment counts, a full-text `tsvector`. Tables are listed in [03-domain-model.md](03-domain-model.md#index-tables). Its filter selects document types (`ProcessorFilter` has no action-type field; it branches on `action.type` in code), it registers with `replayState: "exact"` so a replay carries each operation's own state, and it keeps one namespace for the whole Switchboard (`getNamespace` override) with a `drive_id` column on every table ([Processor instances](#processor-instances)).
+- **Index subgraph**, a `Subgraph` class (`ph generate subgraph`) that queries the processor tables through `subgraph.relationalDb` and limits every result with `subgraph.indexAccess(request, driveId)` and `applyReadableFilter`. It serves the list, board, count, search, dashboard and inbox queries, the `indexChanges` subscription, and the administrative mutations that need the write client (`request.clients.write`). The complete schema, the list of administrative mutations with their roles and errors, the error convention and the endpoint routing are in [18](18-index-api.md#schema). `defineIndexSubgraph` is legacy in the installed docs and is not used.
+- **The subgraph reads; processors write.** `subgraph.relationalDb` "has no write methods. Only the processor writes its tables" (docs, Serve processor data from a subgraph). A mutation or a factory route that must write a private table (a key or slug reservation, an invite, a device, a notification's read state) calls a function exported by the module of the processor factory that owns the table. That module holds the write handle in the same process. Whether such a function can write when it is called from outside `onOperations` is Q30. Key and slug uniqueness also stand on the documents (`REGISTER_PROJECT` throws `DuplicateKey`), so a reservation that can't be written loses the early refusal and not the rule.
+- **Connect** calls the index subgraph over GraphQL and refreshes when the documents it shows change (reactor subscription) or when the subgraph's `indexChanges` subscription pushes a change (polling is the fallback, [06](06-views-and-navigation.md#live-refresh)). Which calls go to the local Switchboard, which go to the owner, and what each does offline is one table in [18](18-index-api.md#endpoint-routing).
 - **A single ticket or plan** opens from the browser reactor's local copy with `useDocumentById`, so the detail panel works offline and updates live.
 
-The scaffold's Connect uses the `worker` reactor backend, where browser processors don't run. v1 keeps `worker` and reads lists from the Switchboard. In the local shape the Switchboard is always on the same machine, so lists work offline there. In the shared shape, lists need a connection while the open ticket still works offline. Running the same processor in the browser (`in-process` backend with `createProcessorQuery`) is the backlog path to offline lists in shared workspaces.
+The subgraph and the index grow by milestone:
+
+| Milestone | `ticket-index` tables | Subgraph |
+|---|---|---|
+| M1 | `projects`, `statuses`, `labels`, `members`, `tickets`, `ticket_assignees`, `ticket_labels`, `ticket_relations` | The administrative mutations `createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteDocument` and `setHandle`; the `resolveRef` query; one plain project ticket list (`listTickets` for one project, with no filters, search or grouping); the small reads the ticket screens need, which 18 tags M1 (`firstSortKey`, `ticketChildren`, `ticketRelations`, `ticketCounts`, `indexStatus`, `account`, `serverInfo`) |
+| M2 | Every other table of [03](03-domain-model.md#index-tables) that needs no later model: search text, links, watchers, status history, activity, `index_changes` | The list, board, count and search queries of 18 and the `indexChanges` subscription |
+| M3 to M8 | `plans`, `plan_attachments`, `plan_revisions` and `agents` in M4; `cycles`, `ticket_cycles`, `initiatives`, `initiative_projects` in M5; `notifications` in M6 | The fields and mutations each milestone's spec names; 18 tags each one |
+
+The scaffold's Connect uses the `worker` reactor backend. The research read browser processors as unavailable with `worker`; the docs only say processors run in Connect with `--apps connect` (Q16). v1 keeps `worker` and reads lists from a Switchboard: on every device with a Switchboard (owner or replica) the local `ticket-index` serves lists offline. A browser-only Connect needs a connection for lists while the open ticket still works offline; running the processor in the browser (`in-process` backend with `createProcessorQuery`) is the backlog path for it.
 
 ## Side effects
 
-Anything that needs an HTTP server, a timer or a secret runs on the Switchboard. Connect has none of these.
+Anything that needs an HTTP server, a timer or a secret runs on the Switchboard. Connect has none of these. Where a job lives matters: a route or subscription on a subgraph has no write client, so routes that write and anything on a timer are mounted from a processor factory (`module.http`, `module.dispatch`); Connect-initiated administrative writes are mutations on the index subgraph (`request.clients.write`). Authoritative jobs do their work only for the workspaces their Switchboard owns. Every instance receives every drive's operations, so the check is per document, not per drive ([Processor instances](#processor-instances)); on a replica only `ticket-index` has work to do.
 
 | Job | Mechanism | Trigger | Signer |
 |---|---|---|---|
-| Allocator | Processor | Ticket, plan and project creation | Switchboard key ("ticket-landia bot") |
+| Allocator | Processor, plus a 60-second sweep ([Allocator protocol](#allocator-protocol)) | Ticket and plan creation, moves and deletions; key and slug reservations from mutations | The bot: the Switchboard's own key (`module.host.key`) |
 | GitHub outbound | Processor on ticket operations, plus a push queue | Operations not signed by the bot; bot jobs that change synced fields (PR automation, sub-ticket rules) add to the push queue directly | Bot, or the author's GitHub token for comments |
-| GitHub inbound | Timer in a Switchboard host plugin (or a workflow `schedule` trigger) | Per bound repository: every 60 s while the workspace is in use, 5 min when idle, 10 min with healthy webhooks | Bot |
-| GitHub webhooks | `http.webhooks` with the GitHub HMAC preset | GitHub delivery, hosted only; triggers an immediate poll | Bot |
-| GitHub routes | `http` routes at `/api/ticket-landia/github/*` | Device flow, live sync status | — |
-| Notifier | Processor | Assignment, mention, comment, status change, reaction, plan review, agent started, GitHub conflict, sync error | Writes index rows, not documents |
-| Automation | Processor plus a daily timer | Cleanup after status, label, cycle, initiative, ticket and plan deletion; PR-driven status moves when a `PULL_REQUEST` link's snapshot changes, whoever updated it ([08](08-github-sync.md)); agent-started moves; sub-ticket rules; auto-archive; notification purge | Bot |
-| MCP server | `http.nodeRoute` at `/api/ticket-landia/mcp` | Agent requests | Pre-signed by the agent's key |
-| Agent pairing | `http` routes at `/api/ticket-landia/agents/*` | "Authorize agent" flow | — |
-| Invitations | `http` routes at `/api/ticket-landia/invites/*` | Admin creates or invitee accepts an invite | Bot (roster changes) |
-| Vetra Code import | Background job | Admin starts an import | Bot (`IMPORT_*` operations) |
+| GitHub inbound | Interval started once per process by the github-sync processor factory (processors have no timer API; a factory is plain code with `module.dispatch`), guarded by a lock row so a second factory call or process is harmless (Q19) | Per bound repository: every 60 s while the workspace is in use, 5 min when idle, 10 min with healthy webhooks | Bot |
+| GitHub webhooks | `module.http.webhooks.register` from the github-sync factory: `verify: { scheme: "hmac-prefixed" }` (`x-hub-signature-256`), `dedupe: { field: { header: "x-github-delivery" } }`. A team's GitHub App has one endpoint per Switchboard, routed by `installation.id` and `repository.id`; per-repository endpoints remain only for hand-made repository webhooks ([08](08-github-sync.md)). Whether the path stays reachable for an unauthenticated caller is Q34. | GitHub delivery, hosted only (M8); triggers an immediate poll | Bot |
+| GitHub routes | `module.http` routes from the github-sync factory at `/api/ticket-landia/github/*` | Device flow, live sync status | Bot (connection records) |
+| Notifier | Processor | Assignment, mention, comment, status change, reaction, plan review, agent started, GitHub conflict, sync error, an edit that didn't apply (Q6), a forged operation, a stuck sync | Writes index rows, not documents |
+| Sync watch | An hourly interval in the notifier factory | Finds documents in sync `ERROR` for over an hour and writes a `sync_stuck` notification ([11](11-notifications-and-dashboards.md)) | Writes index rows, not documents |
+| Automation | Processor plus a daily timer | Cleanup after status, label, cycle, initiative, ticket and plan deletion; PR-driven status moves when a `PULL_REQUEST` link's snapshot changes, whoever updated it ([08](08-github-sync.md)); agent-started moves, when `SET_AGENT` fills an empty agent field (forward only, once per agent start, P20); sub-ticket rules; auto-archive; notification purge | Bot |
+| MCP server | `module.http.nodeRoute` from the agent-gateway processor factory at `/api/ticket-landia/mcp` | Agent requests | Pre-signed by the agent's key (Q7; fallback in [10](10-agent-api.md#signing-writes)) |
+| Agent pairing | `module.http` routes from the agent-gateway factory at `/api/ticket-landia/agents/*`: the ones the bridge calls (unauthenticated, Q34) and the ones Connect calls to start, watch and reject a pairing ([10](10-agent-api.md#pairing)); plus an `approveAgent` mutation (called by Connect) | "Authorize agent" flow | Bot (`REGISTER_AGENT`) |
+| Invitations (M8) | Mutations on the index subgraph (`createInvite`, `revokeInvite`, `acceptInvite`); the link opens a Connect route | Admin creates or invitee accepts an invite | Bot (roster changes) |
+| Deletes | `deleteDocument` mutation on the index subgraph: checks the role rule for the kind (creator or admin for tickets, members for plans, initiatives, dashboards and shared views, the owner for private views), then deletes the document (P18) | A person deletes a ticket, plan, initiative, dashboard or view | Bot |
+| Sync admin | `clearDeadLetter` mutation on the index subgraph, for callers in `ADMINS` only: the local user on a desktop, the operators on a hosted Switchboard ([14 §10](14-security.md#10-sync-safety)). The docs offer no GraphQL mutation for dead letters; this one calls the subgraph's `this.syncManager`. | A document stuck in sync `ERROR` | None |
+| Workspace move (M8) | `moveWorkspace` mutation on the cloud home plus a move job on both sides ([Moving a workspace to a cloud home](#moving-a-workspace-to-a-cloud-home)) | An owner moves a workspace | The owner signs `SET_SWITCHBOARD`; the bots sign the rest |
 
-Processors are at-least-once and have no loop protection, so every outbound job checks the operation's signer and skips the bot's own operations. Processors that throw stop until retried; each job records its error on the project's sync status so the UI can show it.
+Processors are at-least-once, and nothing stops a processor from receiving its own writes, so every outbound job checks the operation's signer and skips the bot's own operations. A processor that lets an error escape `onOperations` is marked errored, stays errored across restarts, and is retried only through the `inspection-admin` subgraph (`INSPECTION_ADMIN_ENABLED=true`, callers in `ADMINS`), which no `ph` command runs. So no ticket-landia processor throws: each job catches, records the error (on the project's sync status, or in its own table) and moves on, and the UI shows the error with Retry. Every processor also treats a bot-only operation as forged when its signer's app key is not the workspace's bot key ([03](03-domain-model.md#shared-types)): the operation is ignored, the document is marked, and admins are notified ([14 §4](14-security.md#4-authorization-invariants)).
+
+Every route and every mutation that writes checks the caller's role before it writes. The routes that write are listed in [08](08-github-sync.md) and [10](10-agent-api.md); the mutations are in [18](18-index-api.md#administrative-mutations).
+
+| Processor | `startFrom` | `replayState` | On replay |
+|---|---|---|---|
+| ticket-index | beginning | `exact` | Upserts every row; drops every row of a document on `DELETE_DOCUMENT` and on `PURGE_DOCUMENT` ([03](03-domain-model.md#index-tables)) |
+| allocator | beginning | `latest` | Each trigger finds its row. It dispatches again only for a ticket or plan whose state still has no number ([Allocator protocol](#allocator-protocol)) |
+| github-sync | current | `latest` | Watermarks and the push queue live in its own tables, so a replay enqueues nothing |
+| notifier | current | `exact` | Snapshot tables make redelivery a no-op; operations older than 7 days don't notify ([11](11-notifications-and-dashboards.md#how-the-notifier-works)) |
+| automation | current | `latest` | Fired-event tables make redelivery a no-op |
+| agent-gateway | current | `latest` | Mounts the MCP server and the pairing routes; records `agent_calls` |
+
+A code change while Vetra runs drops every cursor and replays from the beginning, which the table above tolerates. Rebuilding the index on purpose is the same replay, started from the `inspection-admin` subgraph; Connect shows "Indexing N of M" meanwhile ([06](06-views-and-navigation.md#empty-and-loading-states)).
+
+## Processor instances
+
+The host calls each processor factory once per drive, and no filter field names a drive: "Every drive's processor receives the matching operations of documents in every drive, whatever its type" (docs, How processors work). A Switchboard with N drives runs N instances of every processor, and each instance sees every operation. ticket-landia needs each piece of work done once per Switchboard. Three rules give one logical instance, and Q31 checks them:
+
+- **One namespace.** Every relational processor overrides `getNamespace` to return one name for all drives, so its tables exist once.
+- **A single-flight lock.** Each processor has a lock row in its namespace (`processor_locks`: processor name, holder, heartbeat). The instance that holds the row does the work; the others return from `onOperations` at once. A timer that a factory starts takes the same row, so a second factory call starts no second timer.
+- **Work keyed by operation id.** Each job records the operation ids it has handled in its own table, under a unique constraint, in the transaction that does the work. An instance that finds the id present skips the operation. `ticket-index` keeps `head_operation_index` on each document's main row (`tickets`, `plans`, `projects`, `initiatives`) for the same purpose, and skips an operation at or below it.
+
+- **Routes and timers once per process.** Every instance shares the package's HTTP scope, and a second registration of the same method and path throws (docs, Add HTTP routes and webhooks). So a route with a fixed path (`/api/ticket-landia/github/*`, `/mcp`, `/agents/*`) and a timer are registered by the factory's outer function, which the host calls once with its module, and never by the per-drive function it returns. The handles live in module scope and are disposed when the process stops, not in one instance's `onDisconnect`: a drive that goes away must not take the shared route with it. Q19 checks this with one route and two drives.
+
+The claim by operation id is what makes the work happen once and never be missed. Every instance receives every operation, so when a drive goes away and its instance with it, another instance has already seen the same operations. The lock only saves the other instances the reads. If Q31 shows that the lock loses operations when its holder changes, the lock is dropped and the claim table alone decides: N instances do the work once.
+
+**From a document to its workspace.** Every authoritative processor needs the workspace of the document an operation belongs to: to compare app keys, to find the project, and to fill `drive_id`. It resolves the workspace in this order and caches the answer per document id:
+
+1. From state. A ticket's `projectId` gives the project, and `project.workspaceId` gives the workspace. A plan resolves through its `ticketId`. A project carries `workspaceId`. A `workspace` document is its own answer.
+2. From the drive. Initiatives, views, dashboards and rosters carry no workspace id, so the processor takes the drive that holds the document's node. A workspace drive holds exactly one `workspace` document. A restricted project's drive resolves through the `ProjectEntry` whose `driveId` names it.
+
+`drive_id` on an index row is the drive that holds the document's node, never the drive of the instance that wrote the row. Whether an instance can read a document's drive is part of Q31. If it can't, step 1 is the only path, and the documents that carry neither id get a `workspaceId` field set at creation ([03](03-domain-model.md#schema-evolution-and-document-growth)).
+
+## Allocator protocol
+
+The allocator assigns ticket numbers and plan numbers and holds the reservations for project keys and workspace slugs. It runs on the owner only. Everything below is idempotent: a redelivery, a replay, a second instance and a crash between two steps all end in the same state.
+
+### Tables
+
+All in the allocator's namespace, private to the owner ([03](03-domain-model.md#switchboard-private-tables)).
+
+| Table | Columns | Constraints |
+|---|---|---|
+| `project_counters` | `project_id`, `next_number` | Primary key `project_id` |
+| `ticket_numbers` | `project_id`, `number`, `ticket_id`, `state` (`ACTIVE`, `MOVED_OUT`, `DELETED`), `dispatched_at` | Unique (`project_id`, `number`); unique (`ticket_id`, `project_id`, `number`); at most one `ACTIVE` row per (`ticket_id`, `project_id`) |
+| `plan_numbers` | `ticket_id`, `number`, `plan_id`, `dispatched_at` | Unique (`ticket_id`, `number`); unique `plan_id` |
+| `plan_counters` | `ticket_id`, `next_number` | Primary key `ticket_id` |
+| `key_reservations` | `workspace_id`, `key_ci` (the key in lowercase), `project_id`, `reserved_at` | Unique (`workspace_id`, `key_ci`) |
+| `slug_reservations` | `slug`, `workspace_id`, `released_at` | Unique `slug`. A deleted workspace's row keeps the slug for 30 days after `released_at` |
+| `allocator_errors` | `document_id`, `error`, `at` | None |
+
+### Functions other code calls
+
+The allocator module exports three functions. Mutations and github-sync's initial import call them in the same process (Q30):
+
+- `reserveKey(workspaceId, key, projectId)` inserts a `key_reservations` row, or fails when another project holds the key. Changing a key reserves the new one and deletes the old row in one transaction.
+- `reserveSlug(slug, workspaceId)` inserts a `slug_reservations` row, or fails when the slug is taken or still held.
+- `reserveNumbers(projectId, ticketIds[])` takes one number per ticket id in one transaction and assigns them in the order given. github-sync's initial import passes its tickets in issue order ([08](08-github-sync.md#initial-import)).
+
+### Triggers
+
+| Operation the allocator sees | What it does |
+|---|---|
+| `INIT_TICKET` | Reads `projectId` from the resulting state, not from the input, so a replay of an old creation uses the project the ticket is in now. Takes a number for (ticket, project) and dispatches `ASSIGN_NUMBER` to the ticket and `REGISTER_TICKET_NUMBER` to the project. |
+| `MOVE_TO_PROJECT` | Marks the ticket's `ACTIVE` row in the old project `MOVED_OUT` and dispatches `MARK_NUMBER_MOVED` to the old project. Takes a number in the target project, as for `INIT_TICKET`. A ticket that moves from A to B and back to A gets a third number: its first number in A stays `MOVED_OUT` and keeps resolving to the ticket, and no number is ever reused. |
+| `DELETE_DOCUMENT` of a ticket | Marks the row `DELETED` and dispatches `MARK_NUMBER_DELETED` to the project. |
+| `INIT_PLAN` | Takes the next plan number of the ticket from `plan_counters` (a ticket with no row starts at 1), increments it, and dispatches `ASSIGN_PLAN_NUMBER` to the plan and `REGISTER_PLAN` to the ticket. |
+| `DELETE_DOCUMENT` of a plan | Dispatches `UNREGISTER_PLAN` to the ticket. The plan's number is not reused. |
+
+An operation stored with an error triggers nothing: an `INIT_TICKET` that failed gets no number. Whether a processor receives such operations at all is Q6; the allocator checks the operation's `error` either way.
+
+### Taking a number
+
+1. In one SQL transaction: look for an `ACTIVE` row for (ticket id, project id). That pair is the idempotency key. If a row exists, keep its number. If none exists, read and increment `project_counters.next_number` and insert the row with `dispatched_at` null.
+2. After the commit, dispatch `ASSIGN_NUMBER {number, projectId}` to the ticket and `REGISTER_TICKET_NUMBER {number, ticketId}` to the project. The ticket reducer refuses a number for a project the ticket is no longer in (`ProjectMismatch`): a ticket created in A and moved to B before A's number arrived would otherwise show `B-<A's number>`, because `MOVE_TO_PROJECT` clears the number and the late `ASSIGN_NUMBER` would find it empty.
+3. When both dispatches are stored, set `dispatched_at`. A `NumberAlreadyAssigned` or `DuplicateNumber` answer for the same number counts as stored. A `ProjectMismatch` answer means the move superseded the number: the row is already `MOVED_OUT`, and `dispatched_at` is set.
+
+### Re-dispatch
+
+- On a redelivery or a replay, the row exists. The allocator dispatches `ASSIGN_NUMBER` again only when the ticket's state still has `number: null`. Otherwise it does nothing. The reducer refuses a second `ASSIGN_NUMBER`, so a race between two dispatches leaves one number.
+- A sweep runs every 60 seconds and repeats step 2 for every row whose `dispatched_at` is null and older than 60 seconds. The sweep closes the window in which the process stops between the SQL commit and the dispatch.
+- `MARK_NUMBER_MOVED`, `MARK_NUMBER_DELETED`, `ASSIGN_PLAN_NUMBER`, `REGISTER_PLAN` and `UNREGISTER_PLAN` follow the same rule: the table row is the intent, the dispatch is repeated until the document shows it.
+
+### Errors
+
+The allocator never throws out of `onOperations`. A failed dispatch or a broken invariant is written to `allocator_errors` with the document id. The project shows a banner, "Numbers aren't being assigned in this project", with **Retry**, which runs the sweep for the project now. A ticket keeps its provisional key meanwhile.
+
+### Recovery
+
+The tables can be rebuilt from documents: counters and `ticket_numbers` from `project.numbers`, plan numbers from `Ticket.plans`, key reservations from `ProjectEntry.key` and `project.key`, slug reservations from `workspace.slug`. The procedure and its limits are in [03](03-domain-model.md#switchboard-private-tables).
 
 ## Creating workspaces and projects
 
-Both need the owning Switchboard, because they create drives, rosters and unique keys. Locally the Switchboard is always on the same machine.
+Both need the owning Switchboard, because they create drives, rosters and unique keys. A personal workspace is created on the account's home, a team workspace on the team's Switchboard. Signatures, roles and error codes are in [18](18-index-api.md#administrative-mutations).
 
-**Workspace.** Connect calls `POST /api/ticket-landia/workspaces {name, slug}`. The Switchboard checks the slug, creates a `powerhouse/reactor-drive` drive, the `workspace` document (`INIT_WORKSPACE`, recording its own signer in `switchboard`), and the four rosters with the caller in `owners`. In a shared workspace it also writes the permission-table grants and the documents' `INITIALIZE_AUTH` policies ([04](04-identity-and-access.md#enforcement)). It returns the slug, and Connect adds the drive as a synced remote.
+**`createWorkspace`**
 
-**Project.** An admin calls `POST /api/ticket-landia/projects {workspaceId, key, name, restricted}`. The allocator reserves the key (unique per workspace, case-insensitive, not reserved). The Switchboard creates the `project` document with the default statuses (`INIT_PROJECT`) and registers it in the workspace (`REGISTER_PROJECT`). A restricted project also gets its own drive and roster, with the creator, owners and admins in it.
+1. Check the caller. On a desktop, the caller is the signed-in account. On a hosted Switchboard, `TICKET_LANDIA_ALLOWED_ACCOUNTS` is empty or lists the caller's address (D19).
+2. Reserve the slug (`reserveSlug`, [Allocator protocol](#allocator-protocol)).
+3. Create the drive with `write.drives.create`: the name, the slug, and `preferredEditor` naming the drive app. The drive is a `powerhouse/reactor-drive` (Q29).
+4. Create the four rosters (`powerhouse/reactor-group`) in the drive, with the caller in `owners`.
+5. Create the `workspace` document with `INIT_WORKSPACE`, which records the rosters and the Switchboard's own signer in `switchboard`.
+6. Add the caller's `MemberProfile` with `UPSERT_MEMBER_PROFILE`. The handle follows P21: the Renown username, else the short address.
+7. Write the permission-table grants and the `INITIALIZE_AUTH` policies ([04](04-identity-and-access.md#enforcement)): the drive's default policy, the rosters' own policies, and the grant to the bot's signer. This step runs for every workspace, in every shape.
+8. Return the slug and the drive id.
 
-**Key change.** Until the first ticket is numbered, an admin can change the key through `PATCH /api/ticket-landia/projects/<id>/key`, which reserves the new key and dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`. After that the key is fixed.
+A failure after step 2 deletes what the mutation created and releases the slug, so the caller can try again. After the mutation returns, Connect attaches the drive, and the membership goes into the caller's account document. When this Switchboard is also the caller's home, which is always the case in the solo shape, the mutation records the membership itself (`ADD_MEMBERSHIP`). Otherwise Connect calls `addMembership` on the caller's home ([04](04-identity-and-access.md#first-run), M8).
+
+**`createProject`**
+
+1. Check that the caller is an owner or an admin of the workspace.
+2. Reserve the key (`reserveKey`): unique per workspace, case-insensitive, not on the reserved list ([12 §6.1](12-design-system.md)).
+3. For a restricted project, create its own drive and roster, with the creator, the owners and the admins in the roster. Restricted projects exist from M8 and never in trusted-team mode (D21).
+4. Create the `project` document in the drive with `INIT_PROJECT`: the default statuses, features and automation of [03](03-domain-model.md#project-ticket-landiaproject).
+5. Create the folders `/<KEY>/tickets/` and `/<KEY>/plans/`.
+6. Dispatch `REGISTER_PROJECT` on the workspace document. Its `DuplicateKey` error is the second guard on key uniqueness.
+7. Return the project id.
+
+**`setProjectKey`**
+
+Until the first ticket is numbered, an admin can change the key. The mutation checks the caller, reserves the new key and releases the old one, dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`, and renames the project's folder. After the first number the reducer answers `KeyFixed`.
 
 ## Secrets
 
-GitHub tokens never go into document state. The `local` scope is not private: it syncs like `global`. Tokens live in a **token store** on the Switchboard, referenced by id (`GitHubConnection.secretRef`) from the workspace document, and readable only by the Switchboard.
+GitHub tokens never go into document state. The docs call the `local` scope private to each user, but a Switchboard processor can filter on it, so the specs treat it as possibly synced and never put a secret in it (Q11). Tokens live in a **token store** on the Switchboard, referenced by id (`GitHubConnection.secretRef`) from the workspace document, and readable only by that Switchboard; replicas hold no tokens, and a workspace move carries none.
 
-github-sync must read tokens and replace them every 8 hours when GitHub refreshes them. Powerhouse's workflow secret store binds each secret to one document and can't be read back outside workflow runs, so it may not fit. v1 uses the workflow secret store if it allows read and rotate from a processor; otherwise an encrypted file under `.ph/`, keyed by the Switchboard's key ([open questions](13-open-questions.md#powerhouse-behavior-to-verify)). A hosted Switchboard also holds the GitHub App private key in its environment.
+github-sync must read tokens and replace them every 8 hours when GitHub refreshes them. Powerhouse's workflow secret store binds each secret to one document, returns its value only to a running workflow step, and lets only its creator rotate it, so github-sync can't use it (Q4, closed). Tokens live in an encrypted file under `.ph/` (an encrypted table in the read-model database when hosted on Postgres), keyed by a key kept in the OS keychain on a desktop and in the environment when hosted ([14 §6](14-security.md#6-secrets)). A hosted Switchboard also holds the GitHub App private key in its environment.
+
+The Switchboard's own keypair is the bot's identity, and its Renown credential is what lets the fleet accept its signatures. Both are in the backup set ([15](15-deployment-and-operations.md#backup-and-restore)). A lost keypair is replaced with `SET_SWITCHBOARD`.
 
 ## Attachments
 
-Ticket and comment attachments are `AttachmentRef` fields (`attachment://v1:<sha256>`). Bytes live in the owning Switchboard's attachment service (file system, or S3 when hosted). Connect keeps no bytes, so uploading and viewing attachments needs the Switchboard. In the local shape that is always true. There is no way to delete attachment bytes; removing an attachment from a ticket hides it but anyone who can read the ticket's history can still fetch it.
+Ticket and comment attachments are `AttachmentRef` fields (`attachment://v1:<sha256>`). Bytes live in the owning Switchboard's attachment service (file system, or S3 when hosted). Connect keeps no bytes and neither does a replica, so uploading and viewing attachments needs the owner's attachment service. In the solo shape the owner is always reachable.
+
+The upload follows the documented order: `preprocess` hashes the file and returns the reference, the client dispatches the operation that carries the reference, and then it uploads the bytes. Between the dispatch and the end of the upload the attachment is pending. Bytes that no operation references are served to no one, the uploader included, so nothing is uploaded ahead of its operation ([05](05-tickets.md#attachments)).
+
+On a replica device the open point is where the bytes go (Q35). The docs send them to "the Switchboard of its first remote backend", and `preprocess(file, { documentId })` to "the Switchboard that serves the document, when Connect talks to several". A desktop Connect attaches only the local Switchboard, which for a replicated workspace is not the owner. The main path is that an upload or a download for a replicated document reaches the owner. If it doesn't, the replica's attachment routes proxy to the owner. Either way, attaching is disabled while the owner is unreachable.
+
+Removing an attachment from a ticket hides it, but anyone who can read the ticket's history can still fetch it. The one way bytes go away is a privacy-request erasure, which purges a document and drops the bytes that no other document references.
 
 ## Versioning
 
-- `ph init` pinned all `@powerhousedao/*` and `document-model` packages exactly to `6.3.0-dev.17`. Keep exact pins or `~6.3.0`; `^6.3.0` would accept the breaking 6.4.
+- `ph init` pinned the `@powerhousedao/*` runtime packages and `document-model` exactly to `6.3.0-dev.17` (`@powerhousedao/document-engineering` follows its own `1.x` line). Keep exact pins while on prereleases: a `~6.3.0` range excludes `6.3.0-dev.17`, and `^6.3.0` would accept the breaking 6.4.
 - Document models upgrade through `upgrades/` transitions. Existing documents upgrade only when an `UPGRADE_DOCUMENT` action is sent, so the Switchboard sends it to all documents of a model after a release. Never change an existing operation's input; add a new operation.
-- Use the split read/write reactor clients (`ctx.clients.read`, `ctx.clients.write`). The facade write methods are removed in 6.5.
+- Use the split read and write clients: `request.clients.read` and, in mutations only, `request.clients.write` in subgraphs; `module.dispatch` in processor factories. The single-client facade's write methods are deprecated.
 
 ## Repository layout
 
-```text
-document-models/    workspace/, project/, ticket/, plan/, initiative/, view/, dashboard/
-editors/            ticket/ (ticket editor module), plan/, workspace-app/ (drive app that redirects into our routes)
-processors/         ticket-index/, allocator/, github-sync/, notifier/, automation/
-subgraphs/          ticket-landia-index/
-hosts/              connect/ (host.js, routes/, style.css), switchboard/, desktop/, dev/
-ui/                 components/ (shadcn), shell/, screens/
-packages/           agent-client/ (@ticket-landia/agent-client), mcp-bridge/ (ticket-landia-mcp stdio program),
-                    plan-anchors/ (@ticket-landia/plan-anchors, shared by UI and MCP)
-docs/specs/         these specs
-```
+[17](17-engineering-conventions.md#repository-layout) holds the one repository layout: every folder, what it contains and who may import from it.
 
-The drive app is registered as the preferred editor for workspace drives, so a Connect link to `/d/<drive>` lands inside our routes.
+Each workspace drive's `header.meta.preferredEditor` names the drive app, so a Connect link to `/d/<drive>` lands inside our routes.
+
+## Acceptance criteria
+
+1. [M0] `ph run desktop` starts the Switchboard bound to `127.0.0.1` on the pinned port, with the enforcement flags of [14 §3](14-security.md#3-settings-per-shape), and a Connect attached to its drives; `ph run switchboard` starts the hosted shape with exactly the plugins listed under Hosts (the start log names them). `ph host check` passes for every host after the scaffold edits.
+2. [M1] Every processor of the registration table that exists at the current milestone (`ticket-index`, allocator and automation in M1; github-sync in M3; agent-gateway in M4; notifier in M6) registers with the listed `startFrom` and `replayState`; a code change in Vetra replays the index without duplicate rows.
+3. [M1] Creating 100 tickets while every allocator operation is delivered twice assigns 100 distinct consecutive numbers. The allocator dispatches no `ASSIGN_NUMBER` to a ticket whose state has a number, and an `ASSIGN_NUMBER` sent to a numbered ticket fails with `NumberAlreadyAssigned`.
+4. [M8] A replica Switchboard syncs a workspace it doesn't own, serves lists from its own index, and dispatches no bot operation to that drive during a day of activity on the owner.
+5. [M1] A bot-only operation signed by a member is ignored by every processor that exists at the current milestone, and the index marks the document. The same operation signed with the member's address and another app key is treated the same way. The `forged_operation` notification to admins is [11](11-notifications-and-dashboards.md#acceptance-criteria)'s, in M6.
+6. [M1] `createWorkspace`, `createProject` and `setProjectKey` refuse callers below the role each requires. Every route and mutation that writes checks the caller's role first; the routes that write arrive with 08 (M3) and 10 (M4), and their specs carry the same criterion.
+7. [M2] The `indexChanges` subscription delivers a change made on the owner to a subscribed Connect within the budget in [06](06-views-and-navigation.md#performance-budgets).
+8. [M1] Stopping the Switchboard between the allocator's SQL commit and its dispatch leaves a row without `dispatched_at`; after a restart the sweep assigns that number within 60 seconds, and no number is skipped or used twice.
+9. [M1] A ticket moved from project A to B and back to A has three numbers: two `MOVED_OUT` and one `ACTIVE`. All three keys open the ticket.
+10. [M1] On a Switchboard with three drives, one ticket creation produces one row in each index table and one `ASSIGN_NUMBER`.
+11. [M8] Moving a seeded workspace to a cloud Switchboard ends with the same document and operation counts on the cloud, `workspace.switchboard` naming the cloud, the desktop as a replica that dispatches no bot operation, and the next ticket numbered by the cloud with the next number. A move stopped before `SET_SWITCHBOARD` leaves the desktop as owner with every job running.
+
+## Later
+
+- Moving a workspace from a cloud Switchboard to a desktop, or between cloud Switchboards (P6).
+- Running `ticket-index` in the browser for browser-only Connects.
+- A relay for devices that can't reach an owner directly.
+- Sharding one workspace's tickets across several drives.

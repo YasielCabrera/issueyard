@@ -1,21 +1,23 @@
 # ticket-landia specifications
 
-ticket-landia is a ticket tracker that replaces the tickets feature of Vetra Code. It looks and works like [It's a Plan](https://itsaplan.dev), syncs both ways with GitHub issues, supports native tickets, and is built on Powerhouse `6.3.0-dev.17` with Renown as the identity provider.
+ticket-landia is a ticket tracker for people and coding agents. It looks and works like [It's a Plan](https://itsaplan.dev), syncs both ways with GitHub issues, supports native tickets, gives agents an MCP server, and is built on Powerhouse `6.3.0-dev.17` with Renown as the identity provider.
 
-This folder holds the product and technical specs for the first release (v1) and the backlog after it. Read this page first, then the feature inventory, then the architecture and domain model. Every other spec builds on those two.
+This folder holds the product and technical specs for v1 and the backlog after it. v1 ships in two steps: the desktop release (M7), for one person on one machine, and the hosted release (M9), which adds accounts on several devices, teams and sharing (D28). Read this page first, then the feature inventory, then the architecture and domain model. Every other spec builds on those two. Specs 14 to 17 hold the cross-cutting rules: security, deployment and operations, testing, engineering conventions. Spec 18 holds the index subgraph's API, which the other specs cite for signatures. Every feature spec opens with a Summary or Decisions table and ends with Acceptance criteria and Later.
 
 ## Goals
 
-- **Replace Vetra Code tickets completely.** Agents keep creating tickets, writing plans and reading reviews through an MCP server. Existing Vetra Code tickets migrate over.
+- **A system of record for agents.** Agents create tickets, write plans and read reviews through an MCP server. Any MCP client connects to it: a project names the `ticket-landia-mcp` bridge in its MCP configuration (D24).
 - **Two-way GitHub sync.** Issues import as tickets. Edits made in ticket-landia (title, body, labels, state, assignees, comments) go back to GitHub. Native tickets stay local until someone publishes them as issues.
 - **Native tickets.** Tickets that never touch GitHub are first-class.
 - **Many projects per workspace.** Each project has its own key (`TL-42`), workflow statuses, labels and GitHub repositories.
-- **Local first.** The app runs mainly on the user's machine, like Vetra Code. A team can share a workspace through a hosted Switchboard.
+- **Local first, on every device.** The app runs on the user's machine and keeps working offline. A solo user needs nothing else: the desktop's own Switchboard is the account's home and owns its workspaces. One account uses several desktops through a cloud home: a hosted Switchboard that the user or their team runs themselves (D19) owns the workspaces, and each desktop's Switchboard keeps a synced replica. A team shares a workspace the same way, through the team's hosted Switchboard. A workspace that started on one desktop can move to a cloud home later (D20).
 - **It's a Plan's look and interaction model**, rebuilt on Powerhouse.
 
 ## Non-goals for v1
 
-- Running AI agents inside ticket-landia. Vetra Code is the agent runtime; ticket-landia is the system of record it talks to. It's a Plan's hosted agents, schedules and agent chat are out of scope.
+- Running AI agents inside ticket-landia. Agents run in their own tools and reach ticket-landia over MCP. It's a Plan's hosted agents, schedules and agent chat are out of scope.
+- Changes to any MCP client. Vetra Code and every other client connect through the bridge, and what a client builds around the tools is its own project (D24).
+- Importing tickets from Vetra Code (D25).
 - Docs pages and sticky-note boards (backlog).
 - Issue trackers other than GitHub (backlog).
 - Email, Slack, Telegram or web push delivery of notifications (backlog; v1 has an in-app inbox and desktop notifications).
@@ -27,11 +29,32 @@ This folder holds the product and technical specs for the first release (v1) and
 | D1 | Hierarchy is Workspace → Project → Ticket. No team layer. | User answer |
 | D2 | GitHub access uses a GitHub App where it works, with user tokens from the device flow. The app runs mainly locally, so sync polls GitHub; webhooks are an optional speed-up on a hosted Switchboard. | User answer |
 | D3 | v1 includes the core tracker plus Planning (cycles, initiatives, timeline, calendar), Notifications and Dashboards. Docs and notes boards go to the backlog. | User answer |
-| D4 | v1 fully replaces Vetra Code tickets. Features that depend on living inside Vetra Code (live thread status, right-panel editing) are lost or reduced; see [Agent API and Vetra Code](10-agent-api-and-vetra-code.md#what-vetra-code-loses). | User answer |
-| D5 | Ticket identifiers are `KEY-n`, numbered per project, never reused. The project key is fixed once the first ticket is numbered. Vetra Code's `T-42` numbering is not kept because it changes when a ticket's first project changes. | Research: [Vetra Code inventory §11](#sources) |
+| D4 | Superseded by D24. It said that v1 fully replaces Vetra Code tickets. | User answer |
+| D5 | Ticket identifiers are `KEY-n`, numbered per project, never reused. The project key is fixed once the first ticket is numbered. | Research: [Vetra Code inventory §11](#sources) |
 | D6 | One Powerhouse document per ticket and per plan. Numbers are assigned by a single allocator on the Switchboard that owns the workspace drive. | [Architecture](02-architecture.md) |
 | D7 | The UI is our own Connect host (custom layout and routes) styled with It's a Plan's tokens on shadcn components. | [Architecture](02-architecture.md), [Design system](12-design-system.md) |
-| D8 | Powerhouse packages stay pinned exactly to `6.3.0-dev.17` (as `ph init` wrote them) or to `~6.3.0`, never `^`. Models are written code-first (`defineDocumentModel`). Run hosts with `ph run <host>`. | Powerhouse 6.3 release notes |
+| D8 | Powerhouse packages stay pinned exactly to `6.3.0-dev.17` (as `ph init` wrote them). A `~6.3.0` range would exclude the prerelease and `^` would accept the breaking 6.4, so neither is used. Models are written code-first (`defineDocumentModel`). Run hosts with `ph run <host>`. | Powerhouse 6.3 release notes |
+| D9 | The project document carries the ticket-number registry and the per-repository sync status. It is the design's one hot document, accepted as such. | [13 P14](13-open-questions.md#product-questions) |
+| D10 | Documents are deleted only through a Switchboard mutation that checks the role rule for each kind; Connect and MCP never delete a document directly. | [13 P18](13-open-questions.md#product-questions) |
+| D11 | The status move when an agent starts on a ticket is made by the automation processor, not by the MCP route. | [13 P20](13-open-questions.md#product-questions) |
+| D12 | Each account has a home Switchboard that holds its registry of workspaces and devices. Every workspace has one owner Switchboard that runs its authoritative jobs; every other Switchboard that holds the drive is a read-only replica. Desktops replicate; browsers attach the owner directly. | [02](02-architecture.md#deployment-shapes) |
+| D13 | There is no local key. Every desktop runs the fleet's enforcement flags so it can replicate; a solo user signs in with Renown once and works offline afterwards. | [13 P25](13-open-questions.md#product-questions) |
+| D14 | An agent may post to GitHub (non-internal comments, publishing) only when its pairing turned that switch on; the default is off. D23 extends the switch to synced fields. | [13 P26](13-open-questions.md#product-questions) |
+| D15 | Admins can redact one comment for erasure requests (`REDACT_COMMENT`); ordinary comment deletion stays with authors. | [13 P27](13-open-questions.md#product-questions) |
+| D16 | Per-person preferences, favorites, recent tickets and tab order live in the account document and follow the account to every device and workspace. Personal auto-watch is the one exception (D22). | [13 P28](13-open-questions.md#product-questions) |
+| D17 | Telemetry is off. D27 withdraws the opt-in crash reports this decision first allowed. | [13 P29](13-open-questions.md#product-questions) |
+| D18 | Access control is built first. M0 runs the final enforcement flags and the desktop settings of [14 §3](14-security.md#3-settings-per-shape). M1 adds the account model with a solo home drive, onboarding's create-workspace page, rosters with the creator as owner, the index subgraph skeleton with the administrative mutations, a minimal `ticket-index` and one plain project ticket list. M8 keeps hosted homes, replicas, devices, invitations, restricted projects, roster sync and the workspace move. No flag is ever turned on over existing data. | [13 P33](13-open-questions.md#product-questions) |
+| D19 | The cloud home is self-hosted in v1. Each multi-device user or team runs their own hosted Switchboard (Postgres, S3, TLS, their own GitHub App). The desktop build ships no prefilled home URL. A hosted Switchboard has an account allowlist (`TICKET_LANDIA_ALLOWED_ACCOUNTS`; empty means any authenticated account may create an account and workspaces). There is no first-party service. | [13 P34](13-open-questions.md#product-questions) |
+| D20 | A workspace owned by a desktop can move one way to a cloud home ("Move workspace to a cloud home", M8). The cloud Switchboard replicates the drive, an owner-signed `SET_SWITCHBOARD` operation hands over ownership, the private tables rebuild from documents, and GitHub connections and agents are authorized again. The same operation rotates a lost or changed bot key. Cloud-to-desktop and cloud-to-cloud moves stay in the backlog. | [13 P35](13-open-questions.md#product-questions) |
+| D21 | If the authorization spikes fail (Q2, Q3, Q20), shared workspaces still ship in **trusted-team mode**: the drive gate decides who is in, every member can write everything, roles are advisory and the UI says so, there are no guests and no restricted projects, and the bot uses a dedicated signer granted per drive. Neither the bot nor a member ever goes into `ADMINS`. | [13 P36](13-open-questions.md#product-questions) |
+| D22 | Personal auto-watch is per workspace: `MemberProfile.autoWatch` (null follows `WorkspaceSettings.autoWatch`), written by the `setAutoWatch` mutation. The `notifications.autoWatch` key leaves `account.preferences`. A stated exception to D16. | [13 P37](13-open-questions.md#product-questions) |
+| D23 | The agent switch "may post to GitHub" (D14) also gates an agent's edits to the synced fields (title, description, labels, assignees, state) of a tracked `TWO_WAY` ticket. With the switch off the MCP route returns `denied: github_posting`. Native tickets and internal comments are unaffected. | [13 P38](13-open-questions.md#product-questions) |
+| D24 | ticket-landia is a standalone product. Any MCP client connects to its MCP server per project, through the `ticket-landia-mcp` bridge, and Vetra Code is one such client. The specs describe no change to a client application and no hook that only one client could call: no hidden host tools, no thread links, no deep links into another application, no embed mode. | [13 P39](13-open-questions.md#product-questions) |
+| D25 | ticket-landia doesn't import tickets from Vetra Code. There is no importer, no import operation and no legacy `T-n` ref. | [13 P40](13-open-questions.md#product-questions) |
+| D26 | v1 signs people in with an Ethereum wallet through Renown's redirect sign-in. Every node reads credentials from Renown. Sign-in with email or Google and in-page sign-in are in the backlog. | [13 P41](13-open-questions.md#product-questions) |
+| D27 | v1 sends no crash reports and has no switch for them. Opt-in crash reports are in the backlog. | [13 P42](13-open-questions.md#product-questions) |
+| D28 | The desktop release comes before sharing. M7 releases the local-only desktop app; M8 adds hosted homes, devices, invitations and sharing; M9 hardens and releases the hosted images. | [13 P43](13-open-questions.md#product-questions) |
+| D29 | An automation move that an agent's operation set off (linking an already-merged pull request, closing a native parent of tracked sub-tickets) happens in ticket-landia but is not sent to GitHub until a member sends it. It applies to every agent, like the closed line. | [13 P45](13-open-questions.md#product-questions) |
 
 ## Specs
 
@@ -46,31 +69,48 @@ This folder holds the product and technical specs for the first release (v1) and
 | [07-plans.md](07-plans.md) | Plans with revisions, review status and anchored comments |
 | [08-github-sync.md](08-github-sync.md) | Two-way GitHub issue sync, PR linking and PR-driven automation |
 | [09-planning.md](09-planning.md) | Cycles and initiatives |
-| [10-agent-api-and-vetra-code.md](10-agent-api-and-vetra-code.md) | MCP server, agent attribution, Vetra Code changes, migration |
+| [10-agent-api.md](10-agent-api.md) | MCP server and its tools, the `ticket-landia-mcp` bridge, agent identity and attribution, limits on agents |
 | [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md) | Inbox, watchers, mentions, dashboards and widgets |
 | [12-design-system.md](12-design-system.md) | Tokens, app shell, screens and routes |
 | [13-open-questions.md](13-open-questions.md) | Open product questions and Powerhouse behavior to verify on `6.3.0-dev.17` |
+| [14-security.md](14-security.md) | Trust boundaries, network exposure, settings per shape, authorization invariants, secrets, input handling, API limits, retention |
+| [15-deployment-and-operations.md](15-deployment-and-operations.md) | Installables, configuration, storage, backup and restore, upgrades and version skew, monitoring, operator procedures |
+| [16-testing-and-verification.md](16-testing-and-verification.md) | Test layers, shared harnesses and seed data, reference machine, CI jobs, the spike table with one procedure per open question |
+| [17-engineering-conventions.md](17-engineering-conventions.md) | Repository and package layout, naming, error catalog, UI strings, logging, configuration keys, telemetry, MCP tool descriptions |
+| [18-index-api.md](18-index-api.md) | The index subgraph's GraphQL schema, error convention and endpoint routing |
 
 ## Build order
 
-Each milestone ends in something a person can run and check.
+Each milestone ends in something a person can run and check. The spikes that gate M0 and M1 run first, in the order of the spike table in [16](16-testing-and-verification.md#spikes). Each spike unlocks a spec's main path or its fallback, and [13](13-open-questions.md#spike-outcomes-and-what-ships) records which feature set ships for each outcome.
+
+Every acceptance criterion starts with the milestone that delivers it, for example `1. [M1] …`. The `criteria` job enforces only the tags at or below the current milestone ([16](16-testing-and-verification.md#ci-jobs)).
 
 | Milestone | Delivers | Specs |
 |---|---|---|
-| M0 Scaffold | `ph init` project on `6.3.0-dev.17`, custom Connect host with the empty It's a Plan shell, Renown sign-in, `desktop` host running locally | 02, 04, 12 |
-| M1 Tickets | Workspace, Project and Ticket models; number allocator; create and edit tickets; statuses, labels, priority, assignees; comments; activity | 03, 05 |
-| M2 Views | `ticket-index` processor and index subgraph; board, table, filters, display options, saved views, search, command palette, shortcuts, bulk edit | 06 |
-| M3 GitHub | Device-flow sign-in, repository binding, import, two-way sync, publish, PR linking and automation | 08 |
-| M4 Agents | Plans, domain MCP server, agent identities, Vetra Code switch-over, Vetra Code ticket migration | 07, 10 |
-| M5 Planning | Cycles, initiatives, timeline and calendar views | 09, 06 |
+| M0 Scaffold | `ph init` project on `6.3.0-dev.17`; custom Connect host with the empty shell; Renown sign-in; `desktop` host bound to loopback with the final enforcement flags and the [14 §3](14-security.md#3-settings-per-shape) settings; desktop bootstrap ([15](15-deployment-and-operations.md#desktop-bootstrap)); the scaffold edit checklist ([02](02-architecture.md#scaffold-edits-m0-checklist)); the spikes in the order of 16; test harnesses; CI jobs with milestone-scoped criteria; an approved reference capture of the empty shell | 02, 04, 12, 14, 15, 16, 17 |
+| M1 Tickets | Account model, solo home drive and `account.preferences`; onboarding with create workspace; Workspace, Project and Ticket models; rosters with the creator as owner; index subgraph skeleton with the administrative mutations (`createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteDocument`, `setHandle`) and `resolveRef`; minimal `ticket-index` (projects, statuses, labels, members, tickets, assignees, labels, relations) and one plain project ticket list; number allocator; workspace and project settings screens; attachment service; create and edit tickets; statuses, labels, priority, assignees, estimate, dates, sub-tickets, relations, links; comments; activity; archive, delete, move; undo; changes that didn't apply; automation cleanup after status, label and document deletion; approved reference screenshots of the ticket panel and the General settings page | 02, 03, 04, 05, 12, 18 |
+| M2 Views | The rest of `ticket-index` and the index queries of 18; board, table, filters, display options, saved views, search, command palette, shortcuts, bulk edit; the approved reference screenshot of the board | 06, 18 |
+| M3 GitHub | Device-flow sign-in, repository binding, import, two-way sync, publish, PR linking and automation (solo and user-token paths, which include installing the app and reading its installations with the user's token; installation tokens, that is `APP_INSTALLATION` connections, and webhooks are M8) | 08 |
+| M4 Agents | Plans, domain MCP server, the `ticket-landia-mcp` bridge, agent identities | 07, 10 |
+| M5 Planning | Cycles, initiatives, timeline and calendar views; the cycle and initiative parameters of the MCP tools | 09, 06, 10 |
 | M6 Inbox and dashboards | Notifications, watchers, mentions, desktop notifications, dashboards | 11 |
-| M7 Sharing | Hosted Switchboard workspaces, invitations, roles and project restriction enforced on the server | 04, 02 |
+| M7 Desktop release | The first release, local only: one person, one machine, the desktop's own Switchboard as home. Desktop installers, OS code signing and signed updates; the production GitHub App's client id in the build; the model upgrade path; the client version check; the release checklist | 03, 08, 14, 15, 16, 17 |
+| M8 Accounts and sharing | Self-hosted home Switchboard and its image; account registry across devices; desktop replicas; devices; invitations; guests and restricted projects, or trusted-team mode (D21); roster sync; GitHub App installation tokens and webhooks; "Move workspace to a cloud home" (D20) | 02, 03, 04, 08, 12, 14, 15 |
+| M9 Hosted release | Hardened hosted images, backup and restore drill, monitoring, the [Run your own home](15-deployment-and-operations.md#run-your-own-home) walk-through, the release checklist again | 15, 16 |
+
+## Prerequisites
+
+Several milestones wait on things outside this repository: a development GitHub App and a sandbox organization, the production GitHub App, code-signing certificates, a reference self-hosted deployment, the approver of the reference screenshots. [13](13-open-questions.md#prerequisites) lists each one with the milestone it blocks and where it stands. M0 to M7 need no hosted Switchboard: the desktop release (M7) runs locally only, and a workspace made on it can move to a cloud home once M8 ships (D20).
 
 ## Glossary
 
 | Term | Meaning |
 |---|---|
-| Workspace | The top-level container people share. One Powerhouse drive. |
+| Workspace | The top-level container people share. One Powerhouse drive, plus one drive per restricted project. |
+| Account | A Renown address. It has a home Switchboard, a registry of the workspaces it belongs to, and registered devices. |
+| Home | The Switchboard that holds an account's registry and owns the account's personal workspaces. The desktop's own Switchboard for a solo user. A self-hosted cloud Switchboard for anyone with more than one device (D19). A solo workspace can move to a cloud home later (D20). |
+| Owner | The Switchboard that owns a workspace drive and runs its authoritative jobs: allocator, GitHub sync, notifier, automation, MCP server. |
+| Replica | A Switchboard that syncs a workspace drive from its owner and serves it to its own Connect, running only the read-only index on it. Every desktop app is one. |
 | Project | A group of tickets with one key, one workflow and zero or more GitHub repositories. |
 | Ticket | A unit of work. Native, or linked to one GitHub issue. |
 | Plan | A Markdown document attached to a ticket that an agent writes and a person reviews. |
@@ -81,6 +121,14 @@ Each milestone ends in something a person can run and check.
 | Renown | Powerhouse's identity service. Users are Ethereum addresses; apps act for them with delegated keys. |
 | Processor | Switchboard code that reacts to document operations, for example to index tickets or push changes to GitHub. |
 | Signer | The identity recorded on every operation: the user's address plus the app key that signed it. |
+| Drive | Powerhouse's unit of sharing and sync: a document that lists other documents. A workspace is one drive, plus one per restricted project. |
+| Roster | A `powerhouse/reactor-group` document that lists the addresses holding a role. |
+| Restricted project | A project whose tickets only its roster may see; it lives in its own drive. |
+| Index | The relational tables the `ticket-index` processor builds from documents, served by the index subgraph. Lists, boards and search read it. |
+| Allocator | The owner's processor that assigns ticket and plan numbers and reserves project keys. |
+| Bot | The owner Switchboard acting as a signer. A signer is the bot when its app key equals `workspace.switchboard.appKey`; the address never identifies it. |
+| Trusted-team mode | The feature set that ships when the authorization spikes fail (D21): the drive gate decides who is in, every member can write everything, roles are advisory, and there are no guests or restricted projects. |
+| Provisional key | `TL-·k3f9`: the key shown until the allocator assigns a number. |
 
 ## Sources
 

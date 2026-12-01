@@ -6,13 +6,13 @@ This spec covers cycles (time-boxed periods of work inside one project) and init
 
 | # | Decision | Why |
 |---|---|---|
-| P1 | A cycle's state (upcoming, active, completed) is derived from its dates, `completedAt` and the current date. It is never stored. | Same as It's a Plan. A stored state would need a timer to flip it. |
-| P2 | Cycle boundaries use UTC dates. | Reducers, the index subgraph and every Connect must agree on which cycle is active. A workspace time zone is Later. |
-| P3 | Transferring unfinished tickets is a client bulk edit: one `SET_CYCLE` per ticket, signed by the person who asked. | See [Transfer unfinished tickets](#transfer-unfinished-tickets). |
-| P4 | Deleting a cycle or an initiative leaves cleanup to the automation processor, which clears the reference on each ticket. | Same pattern as deleting a status: the change happens in another document and tickets must follow even when no client is open. |
-| P5 | Cycle membership history is kept in a new index table, `ticket_cycles`. | `Ticket.cycleId` holds only the current cycle. Burn-up scope and carry-over need the past. |
-| P6 | Initiatives are workspace-level and may link several projects. It's a Plan scopes them to one project; we don't. | Feature inventory. |
-| P7 | Initiative progress and health are computed by the index subgraph at query time, for the viewer. | Health changes with the clock, with no operation to trigger re-indexing. Counts must exclude tickets the viewer can't read. |
+| PL1 | A cycle's state (upcoming, active, completed) is derived from its dates, `completedAt` and the current date. It is never stored. | Same as It's a Plan. A stored state would need a timer to flip it. |
+| PL2 | Cycle boundaries use UTC dates. | Reducers, the index subgraph and every Connect must agree on which cycle is active. A workspace time zone is Later. |
+| PL3 | Transferring unfinished tickets is a client bulk edit: one `SET_CYCLE` per ticket, signed by the person who asked. | See [Transfer unfinished tickets](#transfer-unfinished-tickets). |
+| PL4 | Deleting a cycle or an initiative leaves cleanup to the automation processor, which clears the reference on each ticket. | Same pattern as deleting a status: the change happens in another document and tickets must follow even when no client is open. |
+| PL5 | Cycle membership history is kept in a new index table, `ticket_cycles`. | `Ticket.cycleId` holds only the current cycle. Burn-up scope and carry-over need the past. |
+| PL6 | Initiatives are workspace-level and may link several projects. It's a Plan scopes them to one project; we don't. | Feature inventory. |
+| PL7 | Initiative progress and health are computed by the index subgraph at query time, for the viewer. | Health changes with the clock, with no operation to trigger re-indexing. Counts must exclude tickets the viewer can't read. |
 
 ## Cycles
 
@@ -39,6 +39,12 @@ With `today` as the current UTC date:
 | upcoming | not completed and `today < startDate` |
 | active | otherwise |
 
+Which clock gives `today`:
+
+- **The index** uses the UTC date of the Switchboard that answers. Every list, count, progress figure and the filter values `status:ACTIVE` and `status:UPCOMING` use it. The `today` and `timeZone` a client sends with a query serve only relative date filters ([18](18-index-api.md#how-the-subgraph-is-built)); they never decide a cycle's state.
+- **Connect** uses its own UTC date for what it renders from the project document: the state badge, the pickers and the [local overlay](06-views-and-navigation.md#live-refresh). A device whose clock is wrong can show a different badge for a moment around midnight UTC; the lists it loads are still the server's.
+- **Reducers** use the UTC date of the action's `at`.
+
 A cycle **occupies** the days from `startDate` to its **occupied end**: the day before the UTC date of `completedAt` when it was finished early, else `endDate`. Two cycles of one project may not occupy the same day. So at most one cycle per project is active, and "the current cycle" is never ambiguous. A cycle finished early shares its finish day with whatever starts that day.
 
 Length shows in weeks when the span (`endDate − startDate + 1` days) is a multiple of 7 ("2 weeks"), else in days ("10 days").
@@ -49,11 +55,15 @@ All on the project document. Members, admins and owners may run them; they are n
 
 | Operation | Input | Rules | Errors |
 |---|---|---|---|
-| `ADD_CYCLE` | `id, name, goal?, startDate, endDate, at` | Valid range, no overlap. Past dates are allowed. | `InvalidCycleRange`, `CycleOverlap` |
-| `UPDATE_CYCLE` | `id, name?, goal?, startDate?, endDate?, at` | Name and goal are always editable. Dates follow the table below. No overlap. | `CycleNotFound`, `CycleDatesLocked`, `InvalidCycleRange`, `CycleOverlap` |
+| `ADD_CYCLE` | `id, name (1–80), goal? (≤500), startDate, endDate, at` | Valid range, no overlap. Past dates are allowed. | `NameInvalid`, `GoalTooLong`, `InvalidCycleRange`, `CycleOverlap` |
+| `UPDATE_CYCLE` | `id, name? (1–80), goal? (≤500), startDate?, endDate?, at` | Name and goal are always editable; an empty goal clears it. Dates follow the table below. No overlap. | `CycleNotFound`, `NameInvalid`, `GoalTooLong`, `CycleDatesLocked`, `InvalidCycleRange`, `CycleOverlap` |
 | `FINISH_CYCLE` | `id, at` | The cycle must be active. Sets `completedAt = at`. Final: there is no reopen. | `CycleNotFound`, `CycleNotActive` |
-| `START_NEXT_CYCLE` | `id, nextId, at` | `id` must be active and `nextId` must be the project's earliest upcoming cycle. Sets `completedAt = at` on `id` and `startDate = today` on `nextId`. `nextId.endDate` doesn't change, so that cycle runs longer. | `CycleNotActive`, `NotNextCycle` |
-| `DELETE_CYCLE` | `id` | Any state | `CycleNotFound` |
+| `START_NEXT_CYCLE` | `id, nextId, at` | `id` must be active and `nextId` must be the project's earliest upcoming cycle. Sets `completedAt = at` on `id` and `startDate = today` on `nextId`. `nextId.endDate` doesn't change, so that cycle runs longer. | `CycleNotFound` (either id), `CycleNotActive`, `NotNextCycle` |
+| `DELETE_CYCLE` | `id, at` | Any state | `CycleNotFound` |
+
+Names are trimmed before the length check. `InvalidCycleRange` means `endDate < startDate`. `CycleDatesLocked` means a date the state table below locks.
+
+A ticket enters or leaves a cycle with the ticket operation `SET_CYCLE {cycleId}`, where `null` clears it. Its input and errors are in [05](05-tickets.md#operation-inputs-and-errors). The ticket reducer can't read the project document, so it doesn't check that the cycle exists: the pickers and the MCP route offer only the project's cycles, and a `cycleId` that matches no cycle counts as "No cycle" everywhere.
 
 Date edits by state:
 
@@ -103,11 +113,11 @@ Why the client dispatches, not the automation processor:
 - **Attribution.** Each ticket's activity reads "Alice moved TL-42 to Sprint 13", the same as a manual change. An automation write would show the bot.
 - **One mechanism.** Transfer is a bulk edit of `cycleId` over a selection the index computes. Bulk edit in board and table already works this way ([views](06-views-and-navigation.md)), so there is no new job type.
 - **Atomicity is impossible either way.** With one document per ticket, no dispatcher can move 30 tickets atomically. Each `SET_CYCLE` stands alone, so a partial transfer is a valid state: the cycle keeps offering "Transfer N tickets" for what is left, and running it again moves only the rest.
-- **The trigger is a person.** Deleting a status or a cycle changes the project document, and tickets must follow even if no client is open; that stays with automation (P4). A transfer only happens while someone is looking at it.
+- **The trigger is a person.** Deleting a status or a cycle changes the project document, and tickets must follow even if no client is open; that stays with automation (PL4). A transfer only happens while someone is looking at it.
 
-Agents don't transfer cycles in v1: the MCP server has no cycle or initiative management tools. An agent can set one ticket's cycle with `tl_ticket_create` or `tl_ticket_update` ([agent API](10-agent-api-and-vetra-code.md#tickets)).
+Agents don't transfer cycles in v1: the MCP server has no cycle or initiative management tools. An agent can set one ticket's cycle with `tl_ticket_create` or `tl_ticket_update` ([agent API](10-agent-api.md#tickets)).
 
-Limits: the selection comes from the index, so in a shared workspace Transfer needs a connection; offline it is disabled with a tooltip. A ticket added to the old cycle by someone who was offline during the transfer stays there and appears in the remaining count.
+Limits: the selection comes from the index. A device with a local replica transfers from its own index; a browser-only Connect needs a connection, and offline the action is disabled with a tooltip. A ticket added to the old cycle by someone who was offline during the transfer stays there and appears in the remaining count.
 
 ### Carry-over history
 
@@ -127,11 +137,16 @@ Every stretch is kept, including a ticket planned in and taken out again. Uses:
 | Added after start | Stretches that began after the cycle's start date |
 | Removed | Stretches that ended before the cycle's occupied end while the ticket was unfinished |
 | Carried over in | Tickets whose previous stretch was in an earlier cycle of the project and lasted until that cycle ended, with the ticket unfinished |
+| Left unfinished | Completed cycles only. Tickets whose stretch reached the cycle's end and that were unfinished at that moment, by `status_history`. See below. |
 | Ticket's cycle list | Ticket detail shows "Cycles: Sprint 11 → Sprint 12 → Sprint 13" and a "Carried over 2×" pill. Stretches that ended before their cycle ended are left out (the ticket was planned out, not carried over), and a cycle appears once. |
+
+**The cycle's end** is one moment: `completedAt` when the cycle was finished early, else 24:00 UTC on `endDate`. "Removed", "Carried over in" and "Left unfinished" are all taken against it.
+
+**Left unfinished** counts a ticket that was unfinished at the moment it stopped counting for the cycle: the cycle's end when the ticket was still in the cycle then, which is this figure, or the moment it left when it left earlier, which is "Removed". So a ticket is in one of the two, never both. What happens after the end doesn't change the figure: a ticket transferred to the next cycle a minute later, or completed a week later while still in the cycle, was left unfinished. It is how the detail of a completed cycle shows what the cycle didn't deliver after its tickets moved on.
 
 ### Cycles list
 
-A project page with two layouts, **Table** and **Timeline**, as tabs. The last one used is remembered per project in `user_preferences` (`cycles.layout`). Routes are in the [design system](12-design-system.md).
+A project page with two layouts, **Table** and **Timeline**, as tabs. The last one used is remembered per project in `account.preferences` (`cycles.layout`). Routes, and the look of the Timeline layout, are in the [design system](12-design-system.md#55-cycles).
 
 Table:
 
@@ -154,13 +169,14 @@ The header shows the name, a state badge, the range and length, then "6 days lef
 
 Progress is `completed / (total − canceled)`, rounded, and 0 when the denominator is 0. `total` counts the cycle's tickets except archived unfinished ones. Every place that shows cycle progress uses this figure.
 
-Tabs:
+Tabs. The open tab is in the URL as `?tab=tickets` or `?tab=progress`, so a link or a reload lands on it; without the parameter the page opens on Tickets.
 
 - **Tickets**: the project work view ([views](06-views-and-navigation.md)) with a locked filter `cycle = this cycle`, Board and Table layouts, grouped by status by default. Tickets created here get this cycle.
 - **Progress**:
   - Burn-up chart: the dashboard `burnup` widget with the cycle as its source ([dashboards](11-notifications-and-dashboards.md#widget-catalog)). It draws scope, started and completed per day from start to end, a dashed projection from today to the projected completion date with a range band, and a line at the end date. A caption compares the two: "Projected Dec 11, on pace" or "Projected Dec 18, 5 days after the cycle ends".
+  - The projection uses trailing 7-day windows that end today, clipped at the cycle's start date, so a cycle in its first week forecasts from the days it has had. The formula is in [dashboards](11-notifications-and-dashboards.md#widget-catalog). A completed cycle draws no projection.
   - Measure toggle Count / Points. Points is offered only with estimates on. Unestimated tickets count 0 and the chart says how many there are.
-  - Scope numbers: Scope, Started, Completed, Canceled, Added after start, Removed, Carried over in, and for completed cycles Left unfinished.
+  - Scope numbers: Scope, Started, Completed, Canceled, Added after start, Removed, Carried over in, and for completed cycles Left unfinished ([Carry-over history](#carry-over-history) defines the last four).
   - By assignee: one row per assignee and one for Unassigned, with total, completed and points. A ticket with two assignees counts in both rows.
 
 Burn-up values for day D, taken at the end of D in UTC: **scope** is the tickets in the cycle (`ticket_cycles`) whose status category at that moment (`status_history`) isn't `CANCELED`; **started** is those in `STARTED` or `COMPLETED`; **completed** is those in `COMPLETED`. An archived unfinished ticket leaves the scope from the day it was archived. Points use each ticket's current estimate, because estimate history isn't tracked.
@@ -179,14 +195,18 @@ Burn-up values for day D, taken at the end of D in UTC: **scope** is the tickets
 
 ### Index queries
 
-The `cycles` index table mirrors `Project.cycles`. The index subgraph adds:
+The `cycles` index table mirrors `Project.cycles`. The index subgraph serves the fields below; their signatures and result types are in [18](18-index-api.md#schema), and every one takes `workspaceId`.
 
-| Query | Returns |
+| Field | Gives |
 |---|---|
-| `cycles(projectId, group: PLANNED \| COMPLETED, first, after)` | Cycles with derived state and progress (`total`, `completed`, `canceled`, `started`, the same in points) |
-| `cycle(id)` | One cycle with progress and the scope numbers above |
-| `unfinishedTicketIds(cycleId)` | Ticket ids for a transfer |
-| `burnup(scope, source, measure, days, forecastWeeks)` with `source: {cycleId}` | The dashboard widget's query, defined in [dashboards](11-notifications-and-dashboards.md#widget-catalog) |
+| `cycles` | A page of a project's cycles in one group: `PLANNED` (active and upcoming, oldest first) or `COMPLETED` (newest first, with the total count). Each has its derived state, its progress in tickets and in points, and its count of unfinished tickets. |
+| `cycle` | One cycle with its progress and the scope numbers of the detail, in tickets and in points |
+| `unfinishedTicketIds` | The ids a transfer moves, at most 5,000 |
+| `cycleAssignees` | The by-assignee rows of the Progress tab |
+| `ticketCycles` | A ticket's stretches, its cycle list and its carried-over count ([Carry-over history](#carry-over-history)) |
+| `burnup` with a `CYCLE` source | The dashboard widget's query ([dashboards](11-notifications-and-dashboards.md#widget-catalog)) |
+
+Derived state, progress and the scope numbers are computed at query time, over the tickets the caller can read.
 
 ## Initiatives
 
@@ -204,26 +224,32 @@ An initiative is a goal with a time frame that groups tickets, possibly from sev
 | `priority` | `Priority` | Default `NONE` |
 | `startDate`, `targetDate` | Date | Optional. `targetDate ≥ startDate` when both are set. |
 | `projectIds` | [PHID] | Linked projects. May be empty. |
-| `updates` | [InitiativeUpdate] | Status updates |
+| `updates` | [InitiativeUpdate] | Status updates. Each body is Markdown, 1–10,000 characters after trimming. |
 | `createdAt`, `createdBy` | | From `INIT_INITIATIVE` |
 
 ### Operations
 
-| Operation | Input | Notes |
-|---|---|---|
-| `INIT_INITIATIVE` | `title, description?, revisionId, status?, ownerAddress?, priority?, startDate?, targetDate?, projectIds?, at` | `revisionId` is made by the client and becomes `descriptionRevisionId` |
-| `SET_INITIATIVE_TITLE` | `title` | |
-| `SET_INITIATIVE_DESCRIPTION` | `description, expectedRevisionId, revisionId` | `revisionId` is made by the client. Throws `StaleRevision`; the editor shows Reload / Keep mine |
-| `SET_INITIATIVE_STATUS` | `status` | |
-| `SET_INITIATIVE_OWNER` | `ownerAddress` or null | |
-| `SET_INITIATIVE_PRIORITY` | `priority` | |
-| `SET_INITIATIVE_DATES` | `startDate?, targetDate?` | `InvalidDateRange` |
-| `ADD_INITIATIVE_PROJECT`, `REMOVE_INITIATIVE_PROJECT` | `projectId` | No-op when already in or out |
-| `ADD_INITIATIVE_UPDATE` | `id, body, at` | Author copied from the signer |
-| `EDIT_INITIATIVE_UPDATE` | `id, body, at` | Author only (`NotAuthor`). Sets `editedAt`. |
-| `DELETE_INITIATIVE_UPDATE` | `id` | Author only |
+Every input carries `at`; it is left out of the columns.
 
-Deleting an initiative deletes its document. Automation then dispatches `SET_INITIATIVE {initiativeId: null}` to its tickets (P4).
+| Operation | Input | Rules | Errors |
+|---|---|---|---|
+| `INIT_INITIATIVE` | `title (1–200), description? (≤100,000), revisionId, status?, ownerAddress?, priority?, startDate?, targetDate?, projectIds?` | `revisionId` is made by the client and becomes `descriptionRevisionId`. `createdBy` is the signer. | `AlreadyInitialized`, `TitleInvalid`, `DescriptionTooLong`, `InvalidDateRange` |
+| `SET_INITIATIVE_TITLE` | `title (1–200)` | Trimmed, no line breaks | `TitleInvalid` |
+| `SET_INITIATIVE_DESCRIPTION` | `description (≤100,000), expectedRevisionId, revisionId` | `revisionId` is made by the client. On `StaleRevision` the editor shows Reload / Keep mine. | `DescriptionTooLong`, `StaleRevision` |
+| `SET_INITIATIVE_STATUS` | `status` | | — |
+| `SET_INITIATIVE_OWNER` | `ownerAddress` (`null` clears) | | — |
+| `SET_INITIATIVE_PRIORITY` | `priority` | | — |
+| `SET_INITIATIVE_DATES` | `startDate?, targetDate?` (`null` clears a date; a date left out stays) | `targetDate ≥ startDate` when both are set after the change | `InvalidDateRange` |
+| `ADD_INITIATIVE_PROJECT`, `REMOVE_INITIATIVE_PROJECT` | `projectId` | No-op when already in or out | — |
+| `ADD_INITIATIVE_UPDATE` | `id, body (1–10,000)` | Author copied from the signer | `UpdateEmpty`, `UpdateTooLong` |
+| `EDIT_INITIATIVE_UPDATE` | `id, body (1–10,000)` | Author only. Sets `editedAt`. | `UpdateNotFound`, `NotAuthor`, `UpdateEmpty`, `UpdateTooLong` |
+| `DELETE_INITIATIVE_UPDATE` | `id` | Author only. Removes the update. | `UpdateNotFound`, `NotAuthor` |
+
+The author rule compares the signer's address with the update's `author.address`, so it needs reducers to see the signer ([Q18](13-open-questions.md#powerhouse-behavior-to-verify)), like comment edits on tickets ([05](05-tickets.md#if-reducers-cant-read-the-signer)). If Q18 fails, the reducer drops `NotAuthor` and the UI and the MCP route check the author; an initiative update is low-stakes text, so it gets no bot-signed mutation of its own.
+
+A ticket joins or leaves an initiative with the ticket operation `SET_INITIATIVE {initiativeId}`, where `null` clears it. Its input and errors are in [05](05-tickets.md#operation-inputs-and-errors). The ticket reducer can't read the initiative document, so it doesn't check the id; an `initiativeId` that matches no initiative the viewer can read counts as "No initiative".
+
+Deleting an initiative goes through the `deleteDocument` mutation (members, P18) and deletes its document. Automation then dispatches `SET_INITIATIVE {initiativeId: null}` to its tickets (PL4).
 
 ### Tickets and projects
 
@@ -236,7 +262,7 @@ Deleting an initiative deletes its document. Automation then dispatches `SET_INI
 
 ### Progress and health
 
-The index subgraph computes both whenever it returns an initiative, over the tickets the viewer can read:
+The index subgraph computes both whenever it returns an initiative, over the tickets the viewer can read. The fields are `initiatives` (the list, with a count per status for the tabs) and `initiative` (one initiative with progress per linked project); signatures are in [18](18-index-api.md#schema).
 
 - `total`: tickets with this `initiativeId`, except archived tickets that are neither completed nor canceled.
 - `completed`, `canceled`: of those, by status category.
@@ -251,13 +277,13 @@ Health ports It's a Plan's formula:
 5. `start` is `startDate`, else the UTC date of `createdAt`. `elapsed` is the share of time from 00:00 UTC on `start` to 24:00 UTC on `targetDate` that has passed, clamped to 0..1; 1 when that span is zero or negative.
 6. `gap = progress − elapsed`. `gap ≥ −0.10` is **On track**, `gap ≥ −0.25` is **At risk**, else **Off track**.
 
-Health shows only for Proposed, Planned and Active initiatives. "No health" is a grey badge whose tooltip gives the reason (no target date, or no open work). Clicking a health badge opens a popover with the inputs: "62% done · 70% of time elapsed · 8 points behind".
+Health shows only for Proposed, Planned and Active initiatives. The three results have their own colors ([12 §3.3](12-design-system.md#33-status-priority-and-label-colors)). "No health" is a grey badge whose tooltip gives the reason (no target date, or no open work). Clicking a health badge opens a popover with the inputs: "62% done · 70% of time elapsed · 8 points behind".
 
 Two viewers can see different progress for the same initiative when one of them can't read a linked restricted project. That is intended: counts must not reveal restricted tickets.
 
 ### Initiatives list
 
-A workspace-level page with status tabs **All, Proposed, Planned, Active, Completed**, each with a count. Canceled initiatives appear only under All. Tabs can be reordered by drag; the order is saved in `user_preferences` (`initiatives.tabOrder`). The page opens on the last tab used, else the first non-empty one of Active, Planned, Proposed, All. Inside a project, the Initiatives item opens this page filtered to that project.
+A workspace-level page with status tabs **All, Proposed, Planned, Active, Completed**, each with a count. Canceled initiatives appear only under All. Tabs can be reordered by drag; the order is saved in `account.preferences` (`initiatives.tabOrder`). The open tab is in the URL as `?status=`. Without it the page opens on the last tab used, which is saved per workspace in `account.preferences` (`initiatives.lastTab`), else on the first non-empty one of Active, Planned, Proposed, All. Inside a project, the Initiatives item opens this page filtered to that project.
 
 | Column | Content |
 |---|---|
@@ -269,11 +295,11 @@ A workspace-level page with status tabs **All, Proposed, Planned, Active, Comple
 | Progress | Bar and % |
 | Health | On track, At risk, Off track, or No health |
 
-Clicking a column header sorts by it. The default order is priority, then target date. The list pages 50 at a time from the index. **New initiative** opens a dialog with title, description, status, priority, owner, dates and projects; projects default to the current project when the list is filtered to one.
+Clicking the Name, Priority, Owner, Target, Progress or Health header sorts by it. The default order is priority, then target date. The list pages 50 at a time from the index. **New initiative** opens a dialog with title, description, status, priority, owner, dates and projects; projects default to the current project when the list is filtered to one.
 
 ### Initiative detail
 
-The header has the title (edited inline) and pills for status, priority, owner, start → target, projects, health and the star. Its menu has Copy link and Delete. Tabs:
+The header has the title (edited inline) and pills for status, priority, owner, start → target, projects, health and the star. Its menu has Copy link and Delete. Tabs, with the open one in the URL as `?tab=overview`, `?tab=progress` or `?tab=tickets`:
 
 - **Overview**: the description editor, the latest status update with a **Post update** composer, and earlier updates newest first. Each update shows author, time, "edited" when `editedAt` is set, and the Markdown body. Authors can edit and delete their own. The initiative's change history comes from its document's operation history, as for tickets ([tickets](05-tickets.md)).
 - **Progress**: a bar of ticket counts by status category; one row per linked project with counts and %; a timeline meter showing elapsed time against completed share, with the health result; the burn-up chart with the initiative as its source and a line at the target date; and the 20 latest activity rows from linked tickets (status changes and comments, from the `activity` index table).
@@ -281,7 +307,7 @@ The header has the title (edited inline) and pills for status, priority, owner, 
 
 ### Favorites
 
-Starring an initiative adds `{kind: "initiative", id}` to the viewer's `favorites` list in `user_preferences`. Favorites appear in the sidebar ([design system](12-design-system.md)) in the order of that list, which saved views and dashboards share.
+Starring an initiative adds `{kind: "initiative", id}` to the viewer's `favorites` list in `account.preferences`. Favorites appear in the sidebar ([design system](12-design-system.md)) in the order of that list, which saved views and dashboards share.
 
 ## Project feature toggles
 
@@ -292,6 +318,7 @@ Admins change these with `SET_FEATURES` in project settings. Turning a feature o
 | `features.cycles` | Off | The project hides the Cycles page, the Cycle property, filter, grouping and column. Cycles and `cycleId` values stay. |
 | `features.initiatives` | On | The project's tickets hide the Initiative property, and the project isn't offered when linking projects to initiatives. Existing links still count toward progress. |
 | `features.estimates` | Off | Estimates are hidden, and charts that cover this project use Count instead of Points. |
+| `features.subTickets` | On | The Parent property, the Sub-tickets section, the parent filter and nested rows are hidden. Parent links stay. |
 
 The workspace Initiatives page is shown while at least one unarchived project has `features.initiatives` on.
 
@@ -307,22 +334,29 @@ A restricted project's cycles live in its project document, so they sync only th
 
 ## Acceptance criteria
 
-1. Creating a cycle with default values gives the next number in the name, starts the day after the previous cycle (or next Monday) and lasts 2 weeks.
-2. Adding or moving a cycle so that it shares a day with another cycle of the project fails with `CycleOverlap`, including after an offline merge.
-3. A cycle whose start date is today shows as Active in the list, the detail, the ticket picker and the Active filter, in every Connect and in the index, with no operation sent that day.
-4. An active cycle's start date can't change; its end date can't be set before today. A completed cycle's dates can't change, but its name and goal can.
-5. Finish cycle sets `completedAt`, moves the cycle to Completed, and opens the Transfer dialog when unfinished tickets remain.
-6. Start next cycle today finishes the active cycle, sets the next upcoming cycle's start to today without changing its end, and moves every unfinished, unarchived ticket to it. Completed and canceled tickets stay.
-7. Each transferred ticket's activity shows the user, not the bot. Interrupting a transfer and running it again moves only the remaining tickets.
-8. Deleting a cycle clears `cycleId` on its tickets within one automation run; until then they show "No cycle".
-9. A ticket carried over twice shows "Carried over 2×" and the three cycles in order; a ticket planned into a cycle and taken out before it ended doesn't list that cycle.
-10. The cycle burn-up's scope line on a past day equals the number of non-canceled tickets in the cycle at the end of that day, including tickets later moved out.
-11. Health matches the formula for these cases: no target date → none; all done → On track; target passed with work left → Off track; 50% done at 55% elapsed → On track; 50% at 70% → At risk; 50% at 80% → Off track.
-12. A viewer without access to a restricted project linked to an initiative sees progress and health computed without that project's tickets, and no trace of the project.
-13. Linking a ticket to an initiative that doesn't list the ticket's project adds the project to the initiative.
-14. Two people editing an initiative description at once get the Reload / Keep mine banner, not a silent overwrite.
-15. Turning `features.cycles` off and on again restores every cycle and every ticket's cycle.
-16. Moving a ticket to another project clears its cycle and keeps its initiative.
+Each criterion starts with the milestone that delivers it ([build order](README.md#build-order)).
+
+1. [M5] Creating a cycle with default values gives the next number in the name, starts the day after the previous cycle (or next Monday) and lasts 2 weeks.
+2. [M5] Adding or moving a cycle so that it shares a day with another cycle of the project fails with `CycleOverlap`, including after an offline merge.
+3. [M5] A cycle whose start date is today in UTC shows as Active in the list, the detail, the ticket picker and the Active filter, in every Connect and in the index, with no operation sent that day.
+4. [M5] An active cycle's start date can't change; its end date can't be set before today. A completed cycle's dates can't change, but its name and goal can.
+5. [M5] Finish cycle sets `completedAt`, moves the cycle to Completed, and opens the Transfer dialog when unfinished tickets remain.
+6. [M5] Start next cycle today finishes the active cycle, sets the next upcoming cycle's start to today without changing its end, and moves every unfinished, unarchived ticket to it. Completed and canceled tickets stay.
+7. [M5] Each transferred ticket's activity shows the user, not the bot. Interrupting a transfer and running it again moves only the remaining tickets.
+8. [M5] Deleting a cycle clears `cycleId` on its tickets within one automation run; until then they show "No cycle".
+9. [M5] A ticket carried over twice shows "Carried over 2×" and the three cycles in order; a ticket planned into a cycle and taken out before it ended doesn't list that cycle.
+10. [M5] The cycle burn-up's scope line on a past day equals the number of non-canceled tickets in the cycle at the end of that day, including tickets later moved out.
+11. [M5] Health matches the formula for these cases: no target date → none; all done → On track; target passed with work left → Off track; 50% done at 55% elapsed → On track; 50% at 70% → At risk; 50% at 80% → Off track.
+12. [M8] A viewer without access to a restricted project linked to an initiative sees progress and health computed without that project's tickets, and no trace of the project.
+13. [M5] Linking a ticket to an initiative that doesn't list the ticket's project adds the project to the initiative.
+14. [M5] Two people editing an initiative description at once get the Reload / Keep mine banner, not a silent overwrite.
+15. [M5] Turning `features.cycles` off and on again restores every cycle and every ticket's cycle.
+16. [M5] Moving a ticket to another project clears its cycle and keeps its initiative.
+17. [M5] Each error in the cycle and initiative operation tables has a reducer test: an 81-character cycle name fails with `NameInvalid`, a 501-character goal with `GoalTooLong`, an empty update with `UpdateEmpty`, a 10,001-character update with `UpdateTooLong`, and an edit of another member's update with `NotAuthor`.
+18. [M5] A cycle finished with 3 unfinished tickets, which are then transferred, shows Left unfinished 3 afterwards. A ticket taken out the day before the cycle ended counts under Removed and not under Left unfinished.
+19. [M5] With a client clock one day ahead, a view filtered by `cycle is status:ACTIVE` lists the tickets of the cycle that is active by the server's UTC date.
+20. [M5] A cycle detail opened with `?tab=progress` shows Progress after a reload. The initiatives list opens on the tab last used (`initiatives.lastTab`), and `?status=` overrides it.
+21. [M5] On the third day of a cycle, the burn-up projection is computed from one 3-day window.
 
 ## Later
 
