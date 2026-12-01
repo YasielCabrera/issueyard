@@ -1,0 +1,353 @@
+{
+  "question": "Q30",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T18:52:30.412Z",
+  "pgliteAuthOff": {
+    "settings": "PGlite; auth.enabled false; four flags on; anonymous caller",
+    "steps": {
+      "mutation m-1": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": true,
+              "key": "m-1",
+              "source": "mutation",
+              "error": null,
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "mutation m-2": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": true,
+              "key": "m-2",
+              "source": "mutation",
+              "error": null,
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "route r-1": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "key": "r-1",
+          "source": "route"
+        }
+      },
+      "route r-2": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "key": "r-2",
+          "source": "route"
+        }
+      },
+      "mutation r-1 (taken by the route)": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": false,
+              "key": "r-1",
+              "source": null,
+              "error": "Key r-1 is taken.",
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "route m-1 (taken by the mutation)": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "key": "m-1",
+          "error": "Key m-1 is taken."
+        }
+      },
+      "control: subgraph.relationalDb insert": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30DirectWrite": {
+              "hasInsertInto": false,
+              "error": null
+            }
+          }
+        }
+      }
+    },
+    "rowsReadBack": {
+      "status": 200,
+      "body": {
+        "data": {
+          "q30Rows": [
+            {
+              "key": "m-1",
+              "source": "mutation"
+            },
+            {
+              "key": "m-2",
+              "source": "mutation"
+            },
+            {
+              "key": "r-1",
+              "source": "route"
+            },
+            {
+              "key": "r-2",
+              "source": "route"
+            }
+          ]
+        }
+      }
+    },
+    "passed": true,
+    "rowCount": 4
+  },
+  "pgliteEnforced": {
+    "settings": {
+      "storage": "PGlite",
+      "auth": {
+        "enabled": true,
+        "resolveIdentity": true,
+        "admins": ["0x360241280d0edddf487ecb5eb111af7f175bd55c"],
+        "documentPermissions": {
+          "enabled": true
+        },
+        "defaultProtection": true,
+        "requireAuthenticatedCaller": true
+      },
+      "caller": "0x360241280d0edddf487ecb5eb111af7f175bd55c (in ADMINS), bearer token on both calls"
+    },
+    "steps": {
+      "mutation m-1": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": true,
+              "key": "m-1",
+              "source": "mutation",
+              "error": null,
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "mutation m-2": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": true,
+              "key": "m-2",
+              "source": "mutation",
+              "error": null,
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "route r-1": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "key": "r-1",
+          "source": "route"
+        }
+      },
+      "route r-2": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "key": "r-2",
+          "source": "route"
+        }
+      },
+      "mutation r-1 (taken by the route)": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": false,
+              "key": "r-1",
+              "source": null,
+              "error": "Key r-1 is taken.",
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "route m-1 (taken by the mutation)": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "key": "m-1",
+          "error": "Key m-1 is taken."
+        }
+      },
+      "control: subgraph.relationalDb insert": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30DirectWrite": {
+              "hasInsertInto": false,
+              "error": null
+            }
+          }
+        }
+      }
+    },
+    "rowsReadBack": {
+      "status": 200,
+      "body": {
+        "data": {
+          "q30Rows": [
+            {
+              "key": "m-1",
+              "source": "mutation"
+            },
+            {
+              "key": "m-2",
+              "source": "mutation"
+            },
+            {
+              "key": "r-1",
+              "source": "route"
+            },
+            {
+              "key": "r-2",
+              "source": "route"
+            }
+          ]
+        }
+      }
+    },
+    "passed": true,
+    "rowCount": 4,
+    "anonymousRoute": {
+      "status": 201,
+      "body": {
+        "ok": true,
+        "key": "anon-1",
+        "source": "route"
+      }
+    }
+  },
+  "postgres": {
+    "settings": "Postgres 16 (docker postgres:16-alpine) for both stores; auth.enabled false; four flags on; anonymous caller",
+    "steps": {
+      "mutation m-1": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": true,
+              "key": "m-1",
+              "source": "mutation",
+              "error": null,
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "mutation m-2": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": true,
+              "key": "m-2",
+              "source": "mutation",
+              "error": null,
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "route r-1": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "key": "r-1",
+          "source": "route"
+        }
+      },
+      "route r-2": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "key": "r-2",
+          "source": "route"
+        }
+      },
+      "mutation r-1 (taken by the route)": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30Reserve": {
+              "ok": false,
+              "key": "r-1",
+              "source": null,
+              "error": "Key r-1 is taken.",
+              "factoryOpened": true
+            }
+          }
+        }
+      },
+      "route m-1 (taken by the mutation)": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "key": "m-1",
+          "error": "Key m-1 is taken."
+        }
+      },
+      "control: subgraph.relationalDb insert": {
+        "status": 200,
+        "body": {
+          "data": {
+            "q30DirectWrite": {
+              "hasInsertInto": false,
+              "error": null
+            }
+          }
+        }
+      }
+    },
+    "rowsReadBack": {
+      "status": 200,
+      "body": {
+        "data": {
+          "q30Rows": [
+            {
+              "key": "m-1",
+              "source": "mutation"
+            },
+            {
+              "key": "m-2",
+              "source": "mutation"
+            },
+            {
+              "key": "r-1",
+              "source": "route"
+            },
+            {
+              "key": "r-2",
+              "source": "route"
+            }
+          ]
+        }
+      }
+    },
+    "passed": true,
+    "rowCount": 4
+  }
+}
