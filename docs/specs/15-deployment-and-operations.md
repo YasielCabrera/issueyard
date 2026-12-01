@@ -138,7 +138,7 @@ A workspace names its bot's key, so a Switchboard that comes back with another k
 
 1. The operator signs the new key in ([Signing in a hosted bot](#signing-in-a-hosted-bot)) and announces the rotation to the workspace owners, with the new key's last 8 characters.
 2. Connect compares `workspace.switchboard.appKey` with `serverInfo.appKey` of the owner URL. When they differ, an owner sees the banner "This workspace's Switchboard has a new key", with both fingerprints and **Confirm new key**.
-3. The owner confirms. Connect dispatches `SET_SWITCHBOARD {switchboard}` on the workspace document, signed by the owner, naming the new app key, address and URL, and updates the bot's grants in the same step ([04](04-identity-and-access.md#roles-as-rosters)). The old key moves to `formerSwitchboards`, so what it signed before still counts as the bot's ([03](03-domain-model.md#shared-types)).
+3. The owner confirms. Connect dispatches `SET_SWITCHBOARD {switchboard}` on the workspace document, signed by the owner, naming the new app key, address and URL, and in the same step adds the new address to the bots roster and to each roster's own policy ([04](04-identity-and-access.md#roles-as-rosters)). The old key moves to `formerSwitchboards`, so what it signed before still counts as the bot's ([03](03-domain-model.md#shared-types)).
 4. The Switchboard's jobs pick the workspace up at the operation. Tickets created in between get their numbers then.
 
 The banner never appears for members and admins, because only an owner may sign `SET_SWITCHBOARD`. An owner who was not told about a rotation should not confirm one: a new key at a known URL is also what a hijacked domain looks like.
@@ -191,7 +191,7 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | `AUTH_ENABLED` | `true` | `true` | |
 | `RESOLVE_CALLER_IDENTITY` | `true` | `true` | |
 | `DOCUMENT_PERMISSIONS_ENABLED` | `true` | `true` | |
-| `DEFAULT_PROTECTION` | `true` | `true` | |
+| `DEFAULT_PROTECTION` | `false` | `false` | Each drive is protected explicitly when it is created ([14 §3](14-security.md#3-settings-per-shape)) |
 | `REQUIRE_AUTHENTICATED_CALLER` | `true` | `true` | |
 | `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` | `/health,/ready,/graphql/ticket-landia-public` | `/health,/ready,/graphql/ticket-landia-public` | Plus the exact paths of Q34 if its fallback applies ([14 §2](14-security.md#2-network-exposure)). On a desktop the host file sets the same list (`auth.requireAuthenticatedCallerExemptPaths`) |
 | `ADMINS` | The address in the install record, set by the bootstrap plugin | The operators' addresses | Never the bot, never a member |
@@ -290,8 +290,8 @@ During the move, which the owner starts from the desktop:
 
 6. Connect calls `moveWorkspace` with phase `PREPARE` on the **cloud home**. The cloud Switchboard reserves the slug and returns its identity (app key, address, URL).
 7. Connect calls `moveWorkspace` with phase `FREEZE` on the **desktop**. The desktop's bot stops its authoritative jobs for the workspace.
-8. The drives replicate to the cloud, the move job copies the attachment bytes and the tables that can't be rebuilt, and the operator sees the progress in the logs (`component: move`) and in `MoveStatus.pendingOperations`. The desktop opens the connection. If Q26 shows that a remote added on the sending side can't fill a Switchboard that doesn't hold the drive yet, the cloud must reach the desktop instead: the user opens a reverse tunnel from the desktop to the cloud host for the duration of the move (for example `ssh -R`), so the cloud Switchboard reaches the desktop's loopback port. The desktop's bind address never changes.
-9. The owner signs `SET_SWITCHBOARD` on the workspace document, naming the cloud Switchboard, and Connect updates the bot's grants.
+8. The drives replicate to the cloud, the move job copies the attachment bytes and the tables that can't be rebuilt, and the operator sees the progress in the logs (`component: move`) and in `MoveStatus.pendingOperations`. A Switchboard's own sync remotes send no bearer token, so the owner's Connect carries the drives: before this step the operator admits the owner's address with WRITE on each drive's id in the cloud's permission tables and protects those ids. The desktop's bind address never changes.
+9. The owner signs `SET_SWITCHBOARD` on the workspace document, naming the cloud Switchboard, and the desktop's bot adds the cloud's address to the bots roster and to each roster's own policy. No other document changes.
 10. Connect calls `moveWorkspace` with phase `FINALIZE` on the **cloud home**. The cloud Switchboard rebuilds its private tables from the documents and takes ownership. The operator checks that the document and operation counts in the log equal the desktop's, and that the next ticket gets the next number.
 
 After the move:
