@@ -32,6 +32,8 @@
     "incremental": true,
     "strict": true,
     "verbatimModuleSyntax": true,
+    // scripts/ run on Node with type stripping, which needs .ts import paths.
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
     "skipLibCheck": true
