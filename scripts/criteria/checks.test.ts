@@ -155,6 +155,7 @@ describe("import boundaries", () => {
         'import { y } from "document-models/ticket";',
       "tests/sync/spike.test.ts":
         'import { z } from "../../spikes/q18/model.ts";',
+      "scripts/seed/spike.ts": 'import { z } from "../../spikes/q18/model.ts";',
       "spikes/q17/run.ts": 'import { z } from "../q18/model.ts";',
       "hosts/desktop/host.js": [
         'import config from "../../powerhouse.config.json" with { type: "json" };',
@@ -178,7 +179,7 @@ describe("import boundaries", () => {
         /^processors\/github-sync\/push\.ts:3: imports "..\/..\/ui/,
       ),
       expect.stringMatching(
-        /^tests\/sync\/spike\.test\.ts:1: .*nothing imports a spike/,
+        /^scripts\/seed\/spike\.ts:1: .*nothing but a test imports a spike/,
       ),
       expect.stringMatching(
         /^ui\/screens\/board\.tsx:1: .*ui\/ may import document-models\//,

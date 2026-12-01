@@ -1,0 +1,485 @@
+{
+  "question": "Q18",
+  "verdict": {
+    "reducerSeesUser": true,
+    "reducerSeesBot": true,
+    "processorSeesUser": true,
+    "processorSeesBot": true,
+    "connectSeesUser": true,
+    "connectSeesBot": true,
+    "connectOperationFields": [
+      "action",
+      "error",
+      "hash",
+      "id",
+      "index",
+      "skip",
+      "timestampUtcMs"
+    ],
+    "connectHistoryCarriesState": false,
+    "processorGetsResultingState": true,
+    "forgedOperationStoredOnSwitchboard": false,
+    "connectConsultedRenownDouble": true
+  },
+  "powerhouse": "6.3.0-dev.17",
+  "flags": "documentDecisions, authEnforcement, authGroups, authConditions all on, both sides",
+  "identities": {
+    "alice": {
+      "who": "alice (user)",
+      "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM"
+    },
+    "bot": {
+      "who": "q18-bot (Switchboard)",
+      "address": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu"
+    }
+  },
+  "switchboardOperations": [
+    {
+      "index": 0,
+      "type": "SET_BOT_ADDRESS",
+      "error": null,
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM"
+    },
+    {
+      "index": 1,
+      "type": "SET_TEXT",
+      "error": null,
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM"
+    },
+    {
+      "index": 2,
+      "type": "BOT_STAMP",
+      "error": null,
+      "signerAddress": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "signerAppKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu"
+    },
+    {
+      "index": 3,
+      "type": "SET_TEXT",
+      "error": null,
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM"
+    },
+    {
+      "index": 4,
+      "type": "BOT_STAMP",
+      "error": "0xebe837e160b682a96cb05626414ccf0753b0990e is not the bot.",
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM"
+    }
+  ],
+  "reducerSaw": {
+    "switchboard": [
+      {
+        "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+        "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+        "appName": "ticket-landia-user",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "SET_BOT_ADDRESS"
+      },
+      {
+        "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+        "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+        "appName": "ticket-landia-user",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "SET_TEXT"
+      },
+      {
+        "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+        "address": "0xf6cCDF9dAcA2C6C6f83a0Ac2a06F3d466cb2fAd8",
+        "appName": "switchboard",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "BOT_STAMP"
+      },
+      {
+        "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+        "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+        "appName": "ticket-landia-user",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "SET_TEXT"
+      }
+    ],
+    "alicesConnect": [
+      {
+        "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+        "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+        "appName": "ticket-landia-user",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "SET_BOT_ADDRESS"
+      },
+      {
+        "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+        "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+        "appName": "ticket-landia-user",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "SET_TEXT"
+      },
+      {
+        "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+        "address": "0xf6cCDF9dAcA2C6C6f83a0Ac2a06F3d466cb2fAd8",
+        "appName": "switchboard",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "BOT_STAMP"
+      },
+      {
+        "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+        "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+        "appName": "ticket-landia-user",
+        "chainId": 1,
+        "networkId": "eip155",
+        "actionType": "SET_TEXT"
+      }
+    ]
+  },
+  "processorSaw": [
+    {
+      "documentId": "mkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQs",
+      "index": 0,
+      "actionType": "SET_BOT_ADDRESS",
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "signatureCount": 1,
+      "error": null,
+      "resultingStateText": ""
+    },
+    {
+      "documentId": "mkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQs",
+      "index": 1,
+      "actionType": "SET_TEXT",
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "signatureCount": 1,
+      "error": null,
+      "resultingStateText": "first"
+    },
+    {
+      "documentId": "mkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQs",
+      "index": 2,
+      "actionType": "BOT_STAMP",
+      "signerAddress": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "signerAppKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+      "signatureCount": 1,
+      "error": null,
+      "resultingStateText": "first"
+    },
+    {
+      "documentId": "mkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQs",
+      "index": 3,
+      "actionType": "SET_TEXT",
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "signatureCount": 1,
+      "error": null,
+      "resultingStateText": "second"
+    },
+    {
+      "documentId": "mkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQs",
+      "index": 4,
+      "actionType": "BOT_STAMP",
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "signatureCount": 1,
+      "error": "0xebe837e160b682a96cb05626414ccf0753b0990e is not the bot.",
+      "resultingStateText": "second"
+    }
+  ],
+  "connectHistorySaw": {
+    "url": "http://127.0.0.1:41189/q18/mkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQs",
+    "operations": [
+      {
+        "index": 0,
+        "timestampUtcMs": "2026-12-01T17:48:05.152Z",
+        "hash": "s86U8Y+NKBWbzlp2yxoUWY+odvw=",
+        "skip": 0,
+        "id": "51e9071b7fe8a827e2b67bc9718742a0",
+        "action": {
+          "id": "01a232b8-8ca0-73a5-817a-960416c62d6d",
+          "type": "SET_BOT_ADDRESS",
+          "input": {
+            "address": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8"
+          },
+          "scope": "global",
+          "context": {
+            "signer": {
+              "app": {
+                "key": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                "name": "ticket-landia-user"
+              },
+              "user": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+                "chainId": 1,
+                "networkId": "eip155"
+              },
+              "signatures": [
+                [
+                  "1796147285",
+                  "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                  "v2:jRVmwDDY-77xXfFeO…",
+                  "",
+                  "0x426cc671312ab7c27b…"
+                ]
+              ]
+            }
+          },
+          "timestampUtcMs": "2026-12-01T17:48:05.152Z"
+        }
+      },
+      {
+        "index": 1,
+        "timestampUtcMs": "2026-12-01T17:48:05.152Z",
+        "hash": "7YJ4zrTrc988eevyiEfQ1UW25Oc=",
+        "skip": 0,
+        "id": "37aac12bfd0676c90756dda451678908",
+        "action": {
+          "id": "01a232b8-8ca0-73a6-a63f-3ac9ea51239d",
+          "type": "SET_TEXT",
+          "input": {
+            "text": "first",
+            "revision": "r1",
+            "baseRevision": "r0"
+          },
+          "scope": "global",
+          "context": {
+            "signer": {
+              "app": {
+                "key": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                "name": "ticket-landia-user"
+              },
+              "user": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+                "chainId": 1,
+                "networkId": "eip155"
+              },
+              "signatures": [
+                [
+                  "1796147285",
+                  "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                  "v2:VLjKhTIzyoz39i3fp…",
+                  "",
+                  "0xbb125e0dc81f7b0ca3…"
+                ]
+              ]
+            }
+          },
+          "timestampUtcMs": "2026-12-01T17:48:05.152Z"
+        }
+      },
+      {
+        "index": 2,
+        "timestampUtcMs": "2026-12-01T17:48:06.850Z",
+        "hash": "T9rZMbgJJrF1I5KCPzTUtZX7YLk=",
+        "skip": 0,
+        "id": "641467cb77c9867e092162e29c696c74",
+        "action": {
+          "id": "01a232b8-9342-7724-89aa-005bd7b73701",
+          "type": "BOT_STAMP",
+          "input": {
+            "note": "stamped by the bot"
+          },
+          "scope": "global",
+          "context": {
+            "signer": {
+              "app": {
+                "key": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+                "name": "switchboard"
+              },
+              "user": {
+                "address": "0xf6cCDF9dAcA2C6C6f83a0Ac2a06F3d466cb2fAd8",
+                "chainId": 1,
+                "networkId": "eip155"
+              },
+              "signatures": [
+                [
+                  "1796147287",
+                  "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+                  "v2:of-2y8cd00qq4d3yx…",
+                  "",
+                  "0xe54710976f4fb5cf90…"
+                ]
+              ]
+            }
+          },
+          "timestampUtcMs": "2026-12-01T17:48:06.850Z"
+        }
+      },
+      {
+        "index": 3,
+        "timestampUtcMs": "2026-12-01T17:48:07.437Z",
+        "hash": "7l/sPak2o2MqFL9UVym3YsDp36U=",
+        "skip": 0,
+        "id": "a13ad7ba33086c834d8c56ccfb99cc3a",
+        "action": {
+          "id": "01a232b8-958c-712a-97e0-2312f36f16f1",
+          "type": "SET_TEXT",
+          "input": {
+            "text": "second",
+            "revision": "r2",
+            "baseRevision": "r1"
+          },
+          "scope": "global",
+          "context": {
+            "signer": {
+              "app": {
+                "key": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                "name": "ticket-landia-user"
+              },
+              "user": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+                "chainId": 1,
+                "networkId": "eip155"
+              },
+              "signatures": [
+                [
+                  "1796147287",
+                  "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                  "v2:DNJF4ensVQU3qotP_…",
+                  "",
+                  "0x0345855705c4c5382f…"
+                ]
+              ]
+            }
+          },
+          "timestampUtcMs": "2026-12-01T17:48:07.437Z"
+        }
+      },
+      {
+        "index": 4,
+        "timestampUtcMs": "2026-12-01T17:48:07.437Z",
+        "hash": "7l/sPak2o2MqFL9UVym3YsDp36U=",
+        "skip": 0,
+        "error": "0xebe837e160b682a96cb05626414ccf0753b0990e is not the bot.",
+        "id": "a48c408017b1ac500799fc16df4766c5",
+        "action": {
+          "id": "01a232b8-958d-7362-b2cc-59f8c9a2a488",
+          "type": "BOT_STAMP",
+          "input": {
+            "note": "alice tries the bot-only operation"
+          },
+          "scope": "global",
+          "context": {
+            "signer": {
+              "app": {
+                "key": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                "name": "ticket-landia-user"
+              },
+              "user": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+                "chainId": 1,
+                "networkId": "eip155"
+              },
+              "signatures": [
+                [
+                  "1796147287",
+                  "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+                  "v2:6FIyXVEutRafUURaU…",
+                  "",
+                  "0x87d4c6765cf728ca8f…"
+                ]
+              ]
+            }
+          },
+          "timestampUtcMs": "2026-12-01T17:48:07.437Z"
+        }
+      }
+    ],
+    "revisionHistoryText": "q18\nDOC IDmkjR9J8XfG9Y2evCtikmZ4EncQu9heoYU4vwVkEfMQsBRANCHmain\n\nGlobal scope\n\n Changes on Nov 30, 2026\nRevision 5.BOT_STAMP0xebe83...0990ecommitted at 12:48 UTC\n1/1 signature verified Error: 0xebe837e160b682a96cb05626414ccf0753b0990e is not the bot.\nRevision 4.SET_TEXT0xebe83...0990ecommitted at 12:48 UTC\n1/1 signature verified No errors\nRevision 3.BOT_STAMP0xf6cCD...2fAd8committed at 12:48 UTC\n1/1 signature verified No errors\nRevision 2.SET_TEXT0xebe83...0990ecommitted at 12:48 UTC\n1/1 signature verified No errors\nRevision 1.SET_BOT_ADDRESS0xebe83...0990ecommitted at 12:48 UTC\n1/1 signature verified No errors",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "forgedControl": {
+    "malloryKey": "did:key:zDnaepNM29yEUKrHPpyufHitgVV3p9vyNrK2VrZfJhGGmybmA",
+    "claimedAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+    "onMallorysPeer": {
+      "index": 5,
+      "skip": 0,
+      "type": "SET_TEXT",
+      "input": {
+        "text": "forged",
+        "revision": "r3",
+        "baseRevision": "r2"
+      },
+      "error": null,
+      "timestampUtcMs": "2026-12-01T17:48:10.231Z",
+      "actionId": "01a232b8-a077-7286-82b0-d6e080e48360",
+      "signerAddress": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "signerAppKey": "did:key:zDnaepNM29yEUKrHPpyufHitgVV3p9vyNrK2VrZfJhGGmybmA"
+    },
+    "mallorysDeadLetters": [],
+    "mallorysSyncStatus": "SYNCED",
+    "storedOnSwitchboard": false,
+    "switchboardDeadLetters": [],
+    "switchboardSyncStatus": "SYNCED",
+    "switchboardText": "second"
+  },
+  "renownLookups": [
+    {
+      "path": "/api/auth/credential",
+      "address": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+      "found": true,
+      "client": "node"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+      "found": true,
+      "client": "node"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "found": true,
+      "client": "node"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+      "found": true,
+      "client": "node"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "found": true,
+      "client": "node"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "appKey": "did:key:zDnaepNM29yEUKrHPpyufHitgVV3p9vyNrK2VrZfJhGGmybmA",
+      "found": false,
+      "client": "node"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xf6ccdf9daca2c6c6f83a0ac2a06f3d466cb2fad8",
+      "appKey": "did:key:zDnaed1v1Fo6WJMqSnrekixUgF5rxQSAWgiqua6emstJ14apu",
+      "found": true,
+      "client": "browser"
+    },
+    {
+      "path": "/api/auth/credential",
+      "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "appKey": "did:key:zDnaeXarRGBX1GdoenUfCnt2xjEKxiVVC2ifgbdeSoEaTfLXM",
+      "found": true,
+      "client": "browser"
+    }
+  ]
+}

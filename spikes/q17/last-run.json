@@ -1,0 +1,393 @@
+{
+  "question": "Q17",
+  "powerhouse": "6.3.0-dev.17",
+  "flags": "documentDecisions, authEnforcement, authGroups, authConditions all on, every peer",
+  "sizes": {
+    "autosaves": 500,
+    "comments": 1000,
+    "registry": 10000
+  },
+  "verdict": [
+    {
+      "fixture": "two offline edits",
+      "converged": true,
+      "anyError": true,
+      "anyDeadLetter": false,
+      "anyPeerInErrorStatus": false,
+      "elapsedMs": 5219
+    },
+    {
+      "fixture": "500-autosave session",
+      "converged": true,
+      "anyError": false,
+      "anyDeadLetter": false,
+      "anyPeerInErrorStatus": false,
+      "elapsedMs": 21033
+    },
+    {
+      "fixture": "1000-comment import",
+      "converged": true,
+      "anyError": false,
+      "anyDeadLetter": false,
+      "anyPeerInErrorStatus": false,
+      "elapsedMs": 38730
+    },
+    {
+      "fixture": "offline edit of a 10000-operation document",
+      "converged": false,
+      "anyError": false,
+      "anyDeadLetter": true,
+      "anyPeerInErrorStatus": true,
+      "elapsedMs": 298361
+    }
+  ],
+  "results": [
+    {
+      "name": "two offline edits",
+      "documentId": "j8ymjSVk02uI05zSSEyF-rxmGqcWLCP8h82cCBeXQJY",
+      "peers": {
+        "switchboard": {
+          "revision": 4,
+          "operations": 4,
+          "outOfTimestampOrder": 1,
+          "skipped": [
+            {
+              "index": 2,
+              "type": "SET_TEXT",
+              "skip": 1
+            }
+          ],
+          "errors": [
+            {
+              "index": 3,
+              "type": "SET_TEXT",
+              "error": "Text is at alice, not base.",
+              "input": {
+                "text": "second offline edit i2d8ldzho0d1i37m",
+                "revision": "bob",
+                "baseRevision": "base"
+              }
+            }
+          ],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "first offline edit kryyuvuocc5lpwvb",
+            "textRevision": "alice",
+            "counter": 0,
+            "items": 0
+          }
+        },
+        "peer": {
+          "revision": 3,
+          "operations": 3,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [
+            {
+              "index": 2,
+              "type": "SET_TEXT",
+              "error": "Text is at alice, not base.",
+              "input": {
+                "text": "second offline edit i2d8ldzho0d1i37m",
+                "revision": "bob",
+                "baseRevision": "base"
+              }
+            }
+          ],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "first offline edit kryyuvuocc5lpwvb",
+            "textRevision": "alice",
+            "counter": 0,
+            "items": 0
+          }
+        },
+        "bob": {
+          "revision": 4,
+          "operations": 4,
+          "outOfTimestampOrder": 1,
+          "skipped": [
+            {
+              "index": 2,
+              "type": "SET_TEXT",
+              "skip": 1
+            }
+          ],
+          "errors": [
+            {
+              "index": 3,
+              "type": "SET_TEXT",
+              "error": "Text is at alice, not base.",
+              "input": {
+                "text": "second offline edit i2d8ldzho0d1i37m",
+                "revision": "bob",
+                "baseRevision": "base"
+              }
+            }
+          ],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "first offline edit kryyuvuocc5lpwvb",
+            "textRevision": "alice",
+            "counter": 0,
+            "items": 0
+          }
+        }
+      },
+      "converged": true,
+      "anyError": true,
+      "anyDeadLetter": false,
+      "anyPeerInErrorStatus": false,
+      "stuck": [],
+      "elapsedMs": 5219
+    },
+    {
+      "name": "500-autosave session",
+      "documentId": "DBkgyA29BGjzI8CH8n_R7jetR3hQP5WpKmWj9Bui1Eo",
+      "peers": {
+        "switchboard": {
+          "revision": 503,
+          "operations": 503,
+          "outOfTimestampOrder": 1,
+          "skipped": [
+            {
+              "index": 2,
+              "type": "SET_TEXT",
+              "skip": 1
+            }
+          ],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "autosave 500 2qq29naf",
+            "textRevision": "s500",
+            "counter": 1,
+            "items": 0
+          }
+        },
+        "peer": {
+          "revision": 751,
+          "operations": 751,
+          "outOfTimestampOrder": 1,
+          "skipped": [
+            {
+              "index": 501,
+              "type": "INCREMENT",
+              "skip": 249
+            }
+          ],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "autosave 500 2qq29naf",
+            "textRevision": "s500",
+            "counter": 1,
+            "items": 0
+          }
+        },
+        "bob": {
+          "revision": 505,
+          "operations": 505,
+          "outOfTimestampOrder": 3,
+          "skipped": [
+            {
+              "index": 2,
+              "type": "SET_TEXT",
+              "skip": 1
+            },
+            {
+              "index": 103,
+              "type": "SET_TEXT",
+              "skip": 1
+            },
+            {
+              "index": 204,
+              "type": "SET_TEXT",
+              "skip": 1
+            }
+          ],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "autosave 500 2qq29naf",
+            "textRevision": "s500",
+            "counter": 1,
+            "items": 0
+          }
+        }
+      },
+      "converged": true,
+      "anyError": false,
+      "anyDeadLetter": false,
+      "anyPeerInErrorStatus": false,
+      "stuck": [],
+      "elapsedMs": 21033
+    },
+    {
+      "name": "1000-comment import",
+      "documentId": "SafOcTfSAkqXb1d4t0LdJDoYTAbnsh_h12642gfgjRw",
+      "peers": {
+        "switchboard": {
+          "revision": 2002,
+          "operations": 2002,
+          "outOfTimestampOrder": 1,
+          "skipped": [
+            {
+              "index": 1001,
+              "type": "SET_TEXT",
+              "skip": 1000
+            }
+          ],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "alice offline",
+            "textRevision": "c1",
+            "counter": 0,
+            "items": 1000
+          }
+        },
+        "peer": {
+          "revision": 1002,
+          "operations": 1002,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "alice offline",
+            "textRevision": "c1",
+            "counter": 0,
+            "items": 1000
+          }
+        },
+        "bob": {
+          "revision": 2002,
+          "operations": 2002,
+          "outOfTimestampOrder": 1,
+          "skipped": [
+            {
+              "index": 1001,
+              "type": "SET_TEXT",
+              "skip": 1000
+            }
+          ],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "SYNCED",
+          "state": {
+            "text": "alice offline",
+            "textRevision": "c1",
+            "counter": 0,
+            "items": 1000
+          }
+        }
+      },
+      "converged": true,
+      "anyError": false,
+      "anyDeadLetter": false,
+      "anyPeerInErrorStatus": false,
+      "stuck": [],
+      "elapsedMs": 38730
+    },
+    {
+      "name": "offline edit of a 10000-operation document",
+      "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+      "peers": {
+        "switchboard": {
+          "revision": 10000,
+          "operations": 10000,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "OUTGOING",
+          "state": {
+            "text": "",
+            "textRevision": "r0",
+            "counter": 0,
+            "items": 10000
+          }
+        },
+        "peer": {
+          "revision": 1,
+          "operations": 1,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [
+            {
+              "id": "syncop-05bfece6-3d35-4c99-9ad9-d68368bb3995-1796146483827-766",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            },
+            {
+              "id": "syncop-05bfece6-3d35-4c99-9ad9-d68368bb3995-1796146480177-758",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            }
+          ],
+          "syncStatus": "ERROR",
+          "state": {
+            "text": "alice offline",
+            "textRevision": "g1",
+            "counter": 0,
+            "items": 0
+          }
+        },
+        "bob": {
+          "revision": 1,
+          "operations": 1,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [
+            {
+              "id": "syncop-603c43aa-6b3b-4336-927a-f45973275ab7-1796146483219-762",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            },
+            {
+              "id": "syncop-603c43aa-6b3b-4336-927a-f45973275ab7-1796146479609-751",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            }
+          ],
+          "syncStatus": "ERROR",
+          "state": {
+            "text": "",
+            "textRevision": "r0",
+            "counter": 0,
+            "items": 1
+          }
+        }
+      },
+      "converged": false,
+      "anyError": false,
+      "anyDeadLetter": true,
+      "anyPeerInErrorStatus": true,
+      "stuck": [
+        "settle: settle stalled for 20000 ms: switchboard:tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:{\"document\":6,\"global\":4,\"local\":0}:SYNCED|peer:tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:{\"document\":6,\"global\":4,\"local\":0}:SYNCED|bob:tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:{\"document\":6,\"global\":4,\"local\":0}:SYNCED|switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":0,\"local\":0}:ERROR|bob:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":0,\"local\":0}:ERROR|peer-tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:96:0:2|bob-tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:96:0:2|05bfece6-3d35-4c99-9ad9-d68368bb3995:0:39:0|603c43aa-6b3b-4336-927a-f45973275ab7:0:39:0",
+        "settle: settle stalled for 20000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|bob:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|peer-tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:96:0:2|bob-tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:96:0:2|05bfece6-3d35-4c99-9ad9-d68368bb3995:0:39:0|603c43aa-6b3b-4336-927a-f45973275ab7:0:39:0",
+        "final settle: settle stalled for 20000 ms: switchboard:tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:{\"document\":6,\"global\":4,\"local\":0}:SYNCED|peer:tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:{\"document\":6,\"global\":4,\"local\":0}:SYNCED|bob:tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:{\"document\":6,\"global\":4,\"local\":0}:SYNCED|switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|bob:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|peer-tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:96:0:2|bob-tPfmdJQaKB4ttM_TBMB1NqYGxgQHw8sEKOel8GAGt6I:96:0:2|05bfece6-3d35-4c99-9ad9-d68368bb3995:0:39:0|603c43aa-6b3b-4336-927a-f45973275ab7:0:39:0"
+      ],
+      "elapsedMs": 298361
+    }
+  ]
+}

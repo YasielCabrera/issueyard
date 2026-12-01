@@ -42,7 +42,7 @@ docs/specs/         these specs
 | `packages/*` | Logic shared by client and server, the agent client and the bridge | Each other. Never the root |
 | `tests/` | The layers of [16](16-testing-and-verification.md) that span folders; reducer and processor tests sit beside their code | Anything |
 | `scripts/` | CI checks and the seed generator (`pnpm seed`) | Anything |
-| `spikes/qNN/` | One spike per open question, with its README ([16](16-testing-and-verification.md#spikes)) | Anything; nothing imports a spike |
+| `spikes/qNN/` | One spike per open question, with its README ([16](16-testing-and-verification.md#spikes)) | Anything; nothing imports a spike except a test under `tests/`, which may use the throwaway model |
 | `deploy/` | `Dockerfile`, the two entrypoints and the web server config for the hosted Connect | Nothing; it copies the build |
 
 `pnpm-workspace.yaml` gains `packages: ["packages/*"]`. Package names: the root `ticket-landia`; libraries `@ticket-landia/<name>`; the bridge binary `ticket-landia-mcp`. Document model type ids are `ticket-landia/<model>`. Processor and subgraph class names are PascalCase of the folder (`TicketIndex`, `AgentGateway`, `TicketLandiaSubgraph`).
