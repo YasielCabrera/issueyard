@@ -66,7 +66,7 @@
     "./style.css": "./dist/style.css"
   },
   "scripts": {
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests --maxWorkers=2",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "lint": "ph-cli generate connect-routes && oxlint --type-aware --type-check",
