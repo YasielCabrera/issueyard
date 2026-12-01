@@ -94,7 +94,9 @@
     "criteria": "node scripts/criteria/main.ts",
     "seed": "node --import ./tests/harness/register-native-ts.mjs scripts/seed/cli.ts",
     "spike:q18": "node --import ./tests/harness/register-native-ts.mjs spikes/q18/run.ts",
-    "spike:q17": "node --import ./tests/harness/register-native-ts.mjs spikes/q17/run.ts"
+    "spike:q17": "node --import ./tests/harness/register-native-ts.mjs spikes/q17/run.ts",
+    "spike:q20": "node --import ./tests/harness/register-native-ts.mjs spikes/q20/run.ts",
+    "spike:q03": "node --import ./tests/harness/register-native-ts.mjs spikes/q03/run.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",
