@@ -114,3 +114,100 @@ export function rememberClaim(switchboardOrigin: string, address: string) {
     // Without storage the next start claims again, which is idempotent.
   }
 }
+
+export type HostKeyResult =
+  /** The local Switchboard's key may sign as the user. */
+  | { kind: "delegated" }
+  /** Waiting for the user to approve the key on Renown at `approveUrl`. */
+  | { kind: "pending"; approveUrl: string }
+  /** No approval under way. */
+  | { kind: "none" }
+  /** The last approval ended without a delegation. */
+  | {
+      kind: "unfinished";
+      reason: "timed-out" | "wrong-address" | "failed";
+      address: string | undefined;
+    }
+  | { kind: "failed"; reason: string };
+
+/**
+ * `/api/ticket-landia/bootstrap/host-key` with the user's bearer token:
+ * `status` reads the delegation of the Switchboard's own key, `start`
+ * starts an approval unless one is under way or done, `restart` replaces an
+ * abandoned one (15 "Desktop bootstrap", step 8).
+ */
+export async function hostKey(
+  switchboardOrigin: string,
+  token: string,
+  action: "status" | "start" | "restart",
+  fetchFn: typeof fetch = fetch,
+): Promise<HostKeyResult> {
+  const url = `${switchboardOrigin}/api/ticket-landia/bootstrap/host-key${action === "restart" ? "?restart=1" : ""}`;
+  let response: Response;
+  try {
+    response = await fetchFn(url, {
+      method: action === "status" ? "GET" : "POST",
+      headers: { authorization: `Bearer ${token}` },
+    });
+  } catch (error) {
+    return { kind: "failed", reason: String(error) };
+  }
+  const body = (await response.json().catch(() => undefined)) as
+    | {
+        state?: string;
+        approveUrl?: string;
+        reason?: "timed-out" | "wrong-address" | "failed";
+        address?: string;
+        error?: { code?: string };
+      }
+    | undefined;
+  if (!response.ok || !body) {
+    return {
+      kind: "failed",
+      reason: `${response.status} ${body?.error?.code ?? ""}`.trim(),
+    };
+  }
+  switch (body.state) {
+    case "delegated":
+      return { kind: "delegated" };
+    case "pending":
+      return { kind: "pending", approveUrl: body.approveUrl ?? "" };
+    case "unfinished":
+      return {
+        kind: "unfinished",
+        reason: body.reason ?? "failed",
+        address: body.address,
+      };
+    default:
+      return { kind: "none" };
+  }
+}
+
+const DELEGATED_KEY = "ticket-landia:host-key-delegated";
+
+/**
+ * Whether this browser already saw the Switchboard's key delegated to
+ * `address`. Like the claim, a later start skips the check, which needs the
+ * Switchboard to verify a token (Q23).
+ */
+export function delegatedHere(switchboardOrigin: string, address: string) {
+  try {
+    return (
+      localStorage.getItem(DELEGATED_KEY) ===
+      `${switchboardOrigin}|${address.toLowerCase()}`
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function rememberDelegation(switchboardOrigin: string, address: string) {
+  try {
+    localStorage.setItem(
+      DELEGATED_KEY,
+      `${switchboardOrigin}|${address.toLowerCase()}`,
+    );
+  } catch {
+    // Without storage the next start asks the Switchboard again.
+  }
+}

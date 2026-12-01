@@ -38,7 +38,7 @@ data dir:
 
 1a. Open `http://127.0.0.1:16879` in the wallet browser. Look for the first-run page: "This device only" and **Sign in with Renown**. Click it.
 
-1b. On renown.id, connect the wallet and sign. Look for: the browser returns to `http://127.0.0.1:16879/onboarding`, and after a few seconds the page shows "No workspace yet". If it shows anything else ("This device couldn't be set up", the sign-in button again, an error), copy the text.
+1b. On renown.id, connect the wallet and sign. Look for: the browser returns to `http://127.0.0.1:16879/onboarding`, and after a few seconds the page shows "Let this device act for you" with **Approve on Renown**. Do [step 4b](#4-delegating-a-key-that-isnt-connects-own) now, then come back: after the approval the page shows "No workspace yet". If it shows anything else ("This device couldn't be set up", the sign-in button again, an error), copy the text.
 
 1c. Open the browser's developer console on that tab and run:
 
@@ -148,13 +148,14 @@ node spikes/q08/new-key.ts
 
 Open the **console page** URL it prints. Look for: does renown.id accept a key that isn't the page's own caller; does it offer a lifetime or "90 days"? Approve if it lets you; choose the longest lifetime offered. Then run `inspect.ts` with your address and the printed app key. If the console page refuses, try the **redirect page** URL the same way; it returns to a page that doesn't exist, which is expected.
 
-4b. The desktop Switchboard's key (Q26, bootstrap step 8). In the stack's output, find `Switchboard identity initialized: did:key:…`. Run:
+4b. The desktop Switchboard's key (Q26, bootstrap step 8), as the first run now delegates it. In the stack's output, find `Switchboard identity initialized: did:key:…` and copy the DID. On the first-run page from step 1b, click **Approve on Renown**. A new tab opens renown.id's console page. Copy its URL before you approve, and check that its `connect` parameter is that DID. Connect the same wallet you signed in with and authorize the DID; then close the tab. Look for, on the first tab within a few seconds: "No workspace yet". If the page shows "Approved with another wallet" or "The approval wasn't finished", copy the text. In the stack's terminal, look for a line with `"event":"host_key_delegated"` and your address. Then check the stored credential and Renown's copy:
 
 ```sh
-node spikes/q08/new-key.ts --did <that did:key>
+head -c 400 <data dir>/.ph/.renown.json
+node spikes/q08/inspect.ts --address <address> --did <that did:key>
 ```
 
-Open the redirect page URL it prints, approve, then run `inspect.ts` with your address and that key.
+`.renown.json` names your address under `user`, and `inspect.ts` shows Renown serving a credential for that DID.
 
 **Record**
 
@@ -164,7 +165,10 @@ Open the redirect page URL it prints, approve, then run `inspect.ts` with your a
 4a redirect page accepted the key (yes/no), if tried:
 4a inspect.ts output:
 
+4b console page URL (the part before the session id is enough):
 4b page accepted the key (yes/no), what it showed:
+4b first-run page after the approval:
+4b .renown.json user.address matches (yes/no):
 4b inspect.ts output:
 
 ```

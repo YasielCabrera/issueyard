@@ -4,7 +4,7 @@
 // and an offline restart starts with Connect still signed in.
 import { t } from "../../../ui/strings/index.js";
 import { startClientPeer } from "../../harness/two-reactors/index.js";
-import { expect, signIn, test } from "./fixture.js";
+import { expect, finishFirstRun, test } from "./fixture.js";
 
 async function switchboardHolds(
   graphqlUrl: string,
@@ -30,12 +30,12 @@ test("after one online sign-in, an edit reaches the Switchboard offline, and the
   page,
   desktop,
 }) => {
-  await signIn(page, "owner");
-  await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible();
+  await finishFirstRun(page, "owner");
 
   // A Connect-shaped reactor signed as the same account makes the edit;
-  // M0's Connect has no workspace drive to edit yet. Base-reducer 2 matches
-  // the desktop Switchboard (spikes/q23, "Also observed").
+  // M0's Connect has no workspace drive to edit yet. It runs the project's
+  // flags, so it creates base-reducer 3 documents, which the desktop
+  // Switchboard accepts (spikes/q23, "Also observed").
   const owner = await desktop.renown.identity("owner");
   const graphqlUrl = `${desktop.stack.switchboardUrl}/graphql`;
   const peer = await startClientPeer({
@@ -44,7 +44,6 @@ test("after one online sign-in, an edit reaches the Switchboard offline, and the
     renown: desktop.renown,
     switchboard: { graphqlUrl },
     documentModels: [],
-    featureFlags: { undoV3: false } as object,
   });
   try {
     const drive = await peer.client.write.drives.create({

@@ -5,7 +5,6 @@ import type {
   RenownDouble,
   TestIdentity,
 } from "../../tests/harness/renown/index.js";
-import type { TestSwitchboard } from "../../tests/harness/switchboard/index.js";
 import {
   startClientPeer,
   type ClientPeer,
@@ -166,7 +165,7 @@ export async function connectTo(options: {
     name: options.name,
     identity: options.identity,
     renown: options.renown,
-    switchboard: { graphqlUrl: options.graphqlUrl } as TestSwitchboard,
+    switchboard: { graphqlUrl: options.graphqlUrl },
     documentModels: [Spike],
   });
 }

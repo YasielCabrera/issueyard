@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { shortAddress } from "../../../ui/shell/account-menu.js";
 import { backgroundOf, chooseTheme, main } from "../shell.js";
-import { expect, signIn, test } from "./fixture.js";
+import { expect, finishFirstRun, signIn, test } from "./fixture.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -76,8 +76,7 @@ test("signs in through Renown's redirect, claims the install and shows the signe
   page,
   desktop,
 }, testInfo) => {
-  await signIn(page, "owner");
-  await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible();
+  await finishFirstRun(page, "owner");
   await page.screenshot({ path: testInfo.outputPath("first-run-done.png") });
 
   const record = JSON.parse(

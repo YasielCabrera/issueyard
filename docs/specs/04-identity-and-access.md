@@ -73,7 +73,7 @@ Each desktop app's Switchboard is a device of the account. An owner can't read t
 
 Registering a device:
 
-1. At the first sign-in on a desktop, the user delegates the local Switchboard's `did:key` through Renown from Connect, the same way `ph login` delegates the CLI's key to an address (Q26).
+1. At the first sign-in on a desktop, the user delegates the local Switchboard's `did:key` through Renown from the first-run page: the Switchboard runs the console session `ph login` runs for the CLI's key, and the user approves it ([15](15-deployment-and-operations.md#desktop-bootstrap), step 8; Q26).
 2. Connect calls `registerDevice` on the **home** with the device key, a label ("Alice's laptop") and the client version. The home dispatches `REGISTER_DEVICE` on the account document as its bot.
 3. Connect calls `registerDevice` with the same input on **every owner** in the registry. Each owner checks that the caller is a member of a workspace it owns, writes the device to its `devices` table and admits the device key as the member in its permission tables, because the key's credential names the member's address.
 4. When the account gains a membership on an owner it didn't know (an accepted invite, a workspace created elsewhere), Connect calls `registerDevice` on that owner for every device in the account document that isn't revoked.

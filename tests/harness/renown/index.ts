@@ -98,6 +98,13 @@ async function formBody(request: IncomingMessage): Promise<URLSearchParams> {
  * `?user=did:pkh:eip155:1:<address>`, as the real page does after the wallet
  * signs.
  *
+ * It also serves Renown's console session, which `consoleLogin` in
+ * `@renown/sdk` drives for `ph login` and for the desktop Switchboard's own
+ * key: `GET /console?session&connect&app` lists the accounts; approving one
+ * issues a credential for the `connect` key and completes the session, and
+ * `GET /api/console/session/:id` answers `{ status: "pending" }` until then
+ * and `{ status: "ready", did }` after.
+ *
  * Credentials are real EIP-712 signatures by the test wallet, so Connect's
  * and Switchboard's trust policies verify them with their own code.
  */
@@ -105,6 +112,15 @@ export class RenownDouble {
   readonly lookups: CredentialLookup[] = [];
   /** Every sign-in the page completed: account name, address and app key. */
   readonly signIns: { name: string; address: string; appKey: string }[] = [];
+  /** Every key the console page delegated: account name, address, the key and the session. */
+  readonly consoleApprovals: {
+    name: string;
+    address: string;
+    appKey: string;
+    session: string;
+  }[] = [];
+  /** Console sessions the page completed, by session id: the approver's `did:pkh`. */
+  #sessions = new Map<string, string>();
   #credentials = new Map<string, PowerhouseVerifiableCredential>();
   #accounts = new Map<string, TestProfile>();
   #options: Required<DoubleOptions>;
@@ -190,6 +206,54 @@ export class RenownDouble {
       );
       return;
     }
+    if (url.pathname === "/console" && request.method === "GET") {
+      response.setHeader("content-type", "text/html; charset=utf-8");
+      response.writeHead(200).end(this.#consolePage(url.searchParams));
+      return;
+    }
+    if (url.pathname === "/console" && request.method === "POST") {
+      const form = await formBody(request);
+      const name = form.get("account") ?? "";
+      const session = form.get("session") ?? "";
+      const appKey = form.get("connect") ?? "";
+      if (
+        !this.#accounts.has(name) ||
+        !session ||
+        !appKey.startsWith("did:key:")
+      ) {
+        response.writeHead(400).end(JSON.stringify({ error: "bad approval" }));
+        return;
+      }
+      const wallet = testWallet(name);
+      await this.issue(wallet, appKey, "switchboard", {
+        lifetimeDays: this.#options.lifetimeDays,
+      });
+      const address = wallet.address.toLowerCase();
+      this.#sessions.set(
+        session,
+        `did:pkh:${TEST_NETWORK_ID}:${TEST_CHAIN_ID}:${address}`,
+      );
+      this.consoleApprovals.push({ name, address, appKey, session });
+      response.setHeader("content-type", "text/html; charset=utf-8");
+      response
+        .writeHead(200)
+        .end(
+          `<!doctype html><meta charset="utf-8"><title>Renown double</title><h1>Approved</h1><p>${escapeHtml(appKey)} may sign as ${escapeHtml(address)}. You can close this tab.</p>`,
+        );
+      return;
+    }
+    const poll = /^\/api\/console\/session\/([^/]+)$/.exec(url.pathname);
+    if (poll && request.method === "GET") {
+      const did = this.#sessions.get(decodeURIComponent(poll[1]));
+      response
+        .writeHead(200)
+        .end(
+          JSON.stringify(
+            did ? { status: "ready", did } : { status: "pending" },
+          ),
+        );
+      return;
+    }
     if (url.pathname === "/" && request.method === "GET") {
       response.setHeader("content-type", "text/html; charset=utf-8");
       response.writeHead(200).end(this.#signInPage(url.searchParams));
@@ -222,6 +286,23 @@ export class RenownDouble {
       return;
     }
     response.writeHead(404).end(JSON.stringify({ error: "not found" }));
+  }
+
+  #consolePage(params: URLSearchParams): string {
+    const hidden = (name: string) =>
+      `<input type="hidden" name="${name}" value="${escapeHtml(params.get(name) ?? "")}">`;
+    const buttons = [...this.#accounts.keys()]
+      .map(
+        (name) =>
+          `<button type="submit" name="account" value="${escapeHtml(name)}">Approve as ${escapeHtml(name)}</button>`,
+      )
+      .join("\n");
+    return `<!doctype html><meta charset="utf-8"><title>Renown double</title>
+<h1>Renown double console</h1>
+<p>Authorize ${escapeHtml(params.get("connect") ?? "")}</p>
+<form method="post" action="/console">${hidden("session")}${hidden("connect")}
+${buttons}
+</form>`;
   }
 
   #signInPage(params: URLSearchParams): string {
@@ -312,6 +393,25 @@ ${buttons}
       credential,
     );
     return credential;
+  }
+
+  /**
+   * What a person does on the console page `approveUrl` names: approve the
+   * session's key as `account`, through the page's own form.
+   */
+  async approveConsole(approveUrl: string, account: string): Promise<void> {
+    const params = new URL(approveUrl).searchParams;
+    const response = await fetch(`${this.#url}/console`, {
+      method: "POST",
+      body: new URLSearchParams({
+        session: params.get("session") ?? "",
+        connect: params.get("connect") ?? "",
+        account,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`console approval failed: ${response.status}`);
+    }
   }
 
   /** Forgets the credential, as a user who revokes the app. */

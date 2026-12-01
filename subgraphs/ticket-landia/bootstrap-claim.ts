@@ -1,4 +1,5 @@
 import {
+  existsSync,
   linkSync,
   mkdirSync,
   readFileSync,
@@ -29,6 +30,12 @@ export function installDir(env: NodeJS.ProcessEnv = process.env): string {
 
 function readRecord(file: string): InstallRecord {
   return JSON.parse(readFileSync(file, "utf8")) as InstallRecord;
+}
+
+/** The lowercase address that claimed the install, or undefined before the claim. */
+export function installOwner(dir: string): string | undefined {
+  const file = path.join(dir, "install.json");
+  return existsSync(file) ? readRecord(file).address.toLowerCase() : undefined;
 }
 
 /**

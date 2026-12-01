@@ -37,6 +37,8 @@ export type Desktop = {
 export type DesktopOptions = {
   /** False starts the stack with the double unreachable, a machine without a network. */
   renownOnline: boolean;
+  /** Names a stack of its own, for a file whose tests need a fresh install. */
+  name?: string;
 };
 
 export const test = base.extend<
@@ -54,7 +56,7 @@ export const test = base.extend<
       };
       const renownUrl = renown.url;
       if (!desktopOptions.renownOnline) await renown.goOffline();
-      const dataDir = freshDataDir("e2e");
+      const dataDir = freshDataDir(desktopOptions.name ?? "e2e");
       const start = () =>
         startDesktopStack({
           switchboardPort: SWITCHBOARD_PORT,
@@ -102,4 +104,38 @@ export async function signIn(page: Page, account: AccountName) {
   await expect(
     page.getByText(t("onboarding.signingIn")).or(page.getByRole("main")),
   ).toBeVisible();
+}
+
+/**
+ * Approves the local Switchboard's key on the double's console page, which
+ * the first-run page's link opens in a new tab, as `account`'s wallet.
+ */
+export async function approveHostKey(page: Page, account: AccountName) {
+  const [renownTab] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.getByRole("link", { name: t("onboarding.hostKey.approve") }).click(),
+  ]);
+  await renownTab
+    .getByRole("button", { name: `Approve as ${account}` })
+    .click();
+  await expect(
+    renownTab.getByRole("heading", { name: "Approved" }),
+  ).toBeVisible();
+  await renownTab.close();
+}
+
+/**
+ * Signs `account` in and finishes the first run: the claim, and the host
+ * key's approval unless an earlier test approved it on this stack. Ends on
+ * "No workspace yet".
+ */
+export async function finishFirstRun(page: Page, account: AccountName) {
+  await signIn(page, account);
+  const done = page.getByText(t("onboarding.noWorkspace.title"));
+  const approve = page.getByRole("link", {
+    name: t("onboarding.hostKey.approve"),
+  });
+  await expect(done.or(approve)).toBeVisible({ timeout: 30_000 });
+  if (await approve.isVisible()) await approveHostKey(page, account);
+  await expect(done).toBeVisible();
 }
