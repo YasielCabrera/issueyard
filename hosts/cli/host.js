@@ -31,23 +31,6 @@ export default {
     // client the Switchboard URL to proxy to.
     "cli-connect": {
       host: "connect",
-      runner: {
-        plugins: [
-          ...connect.runner.plugins,
-          // Workflow Studio over the server's Workflows drive (its output).
-          {
-            module: "@powerhousedao/connect/plugins/workflows",
-            config: {
-              drive: {
-                $output: {
-                  host: "switchboard",
-                  path: ["drives", "workflows", "url"],
-                },
-              },
-            },
-          },
-        ],
-      },
       // Every URL is the switchboard member's output (what it actually
       // bound), so the compound starts it first.
       reactor: {
@@ -61,14 +44,14 @@ export default {
               url: {
                 $output: {
                   host: "switchboard",
-                  path: ["drives", "powerhouse", "url"],
+                  path: ["drives", "system", "url"],
                 },
               },
             },
           },
         },
         // Every drive the switchboard member actually serves — its declared
-        // ones and the ones its plugins create (workflows) — by the URL it
+        // ones and the ones its plugins create — by the URL it
         // reports, in key-sorted order. (After `ph generate hosts`,
         // `{ $item: ["url"] }` is switchboard.drives.$item.url from
         // ../switchboard/outputs.js.)

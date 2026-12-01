@@ -30,14 +30,14 @@ export default {
       switchboard: {
         kind: "remote",
         // A drive address on the running switchboard, read from its live
-        // outputs (after `ph generate hosts`: switchboard.drives.powerhouse.url
+        // outputs (after `ph generate hosts`: switchboard.drives.system.url
         // from ../switchboard/outputs.js). A literal drive address
         // (<switchboard>/d/<slug>) attaches to an external switchboard.
         remote: {
           url: {
             $output: {
               host: "switchboard",
-              path: ["drives", "powerhouse", "url"],
+              path: ["drives", "system", "url"],
             },
           },
         },

@@ -11,10 +11,13 @@ export default {
 
     // THE COMPOSITION — the switchboard defaults, each line removable (a
     // curated API deletes what it does not serve). Presence is activation.
+    // No `mcp`: the stock reactor-mcp signs writes as the Switchboard and has
+    // no domain rules (vetra adds it back for development). No `workflows`:
+    // unused, and it creates a public Workflows drive. `privacy` stays inert
+    // until PH_PRIVACY_ENABLED and its secret are set.
     plugins: [
-      "@powerhousedao/switchboard/plugins/mcp",
       "@powerhousedao/switchboard/plugins/attachments",
-      "@powerhousedao/switchboard/plugins/workflows",
+      "@powerhousedao/switchboard/plugins/privacy",
     ],
   },
 
@@ -26,9 +29,9 @@ export default {
   // var contradicting it fails boot by name.
   reactor: {
     protocol: config.connect?.reactor ?? {},
-    // The drive this switchboard serves. The cli/desktop compounds read this
-    // list and point Connect at it (as a remote client / remote drive), so
-    // the drive is OWNED in exactly one place.
-    drives: [{ slug: "powerhouse", name: "ticket-landia" }],
+    // One declared drive keeps the default drive away: with none declared,
+    // Switchboard creates its own. `system` holds no documents; ticket-landia
+    // creates its workspace drives at runtime.
+    drives: [{ slug: "system", name: "ticket-landia system" }],
   },
 };
