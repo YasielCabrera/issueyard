@@ -96,7 +96,9 @@
     "spike:q18": "node --import ./tests/harness/register-native-ts.mjs spikes/q18/run.ts",
     "spike:q17": "node --import ./tests/harness/register-native-ts.mjs spikes/q17/run.ts",
     "spike:q23": "node --import ./tests/harness/register-native-ts.mjs spikes/q23/run.ts",
-    "spike:q37": "node --import ./tests/harness/register-native-ts.mjs spikes/q37/run.ts"
+    "spike:q37": "node --import ./tests/harness/register-native-ts.mjs spikes/q37/run.ts",
+    "spike:q33-route-user": "node --import ./tests/harness/register-native-ts.mjs spikes/q33/route-user.ts",
+    "spike:q33-second-tab": "node --import ./tests/harness/register-native-ts.mjs spikes/q33/second-tab.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",

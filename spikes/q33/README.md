@@ -1,16 +1,19 @@
-# Q33: desktop bootstrap, the parts without a signed-in user
+# Q33: desktop bootstrap
 
-Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode (`tests/desktop/stack.ts`), with headless Chromium from `chrome-headless-shell` 1248.
+Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode (`tests/desktop/stack.ts`), with headless Chromium from `chrome-headless-shell` 1248 and Playwright's Chromium.
 
-Q33 stays open in [13](../../docs/specs/13-open-questions.md). This README records the parts that need no signed-in user. The parts still open are listed at the end.
+**Browser part: passed with the Renown double.** A signed-out Connect signs in through the redirect under `requireAuthenticatedCaller`, the claim with a real token makes the address the admin without a restart, and `ctx.user` on a route carries the app key. The same sign-in against the real Renown is step 1 of the [wallet checklist](../wallet-checklist.md). The window part stays open for chunk 5 ([Still open](#still-open)), so Q33 stays open in [13](../../docs/specs/13-open-questions.md).
 
 ## Scripts
 
-| Script                                             | Shows                                                                                                                                                                                                                  |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node spikes/q33/hook-experiment.ts [port]`        | What `transformServerOptions` may change. It writes a throwaway host, `hosts/q33-probe/host.js`, which is the desktop Switchboard member plus `observe-plugin.js`. It starts the host twice and removes the host file. |
-| `node spikes/q33/browser-probe.ts <url> [seconds]` | What a signed-out browser sees: console lines, exceptions, failed requests, workers, and the page text.                                                                                                                |
-| `pnpm test:desktop`                                | The stack tests in `tests/desktop/stack.test.ts`, which start the stack the same way.                                                                                                                                  |
+| Script                                                     | Shows                                                                                                                                                                                                                  |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node spikes/q33/hook-experiment.ts [port]`                | What `transformServerOptions` may change. It writes a throwaway host, `hosts/q33-probe/host.js`, which is the desktop Switchboard member plus `observe-plugin.js`. It starts the host twice and removes the host file. |
+| `node spikes/q33/browser-probe.ts <url> [seconds]`         | What a signed-out browser sees: console lines, exceptions, failed requests, workers, and the page text.                                                                                                                |
+| `pnpm test:desktop`                                        | The stack tests in `tests/desktop/stack.test.ts`, which start the stack the same way, now with the Renown double: the claim with a real token.                                                                         |
+| `pnpm exec playwright test -c tests/e2e --project=desktop` | The first run in a browser: redirect sign-in through the double, the claim, the signed-in shell, a second account, the offline first run and the offline start (`tests/e2e/desktop/`).                                 |
+| `pnpm spike:q33-route-user`                                | What `ctx.user` holds on a package route with `auth: "renown"`: an in-process Switchboard with auth on and a throwaway subgraph, [`route-user-subgraph.ts`](route-user-subgraph.ts).                                   |
+| `pnpm spike:q33-second-tab`                                | Two Connect tabs in one browser context on the desktop stack: each tab's Web Locks, banner and the worker targets.                                                                                                     |
 
 ## Results
 
@@ -51,7 +54,7 @@ The two ways that work are the host file's `runner.port`, which is a build const
 
 The compound runner (`runCompound` in `@powerhousedao/host-core`) starts its members once, in one Node process, and stops them together. It has no verb or hook that restarts one member. `ph run desktop --stop` stops the whole stack, and nothing in the headless stack starts it again.
 
-The restart isn't needed for the admin. The auth service and the authorization service hold the same admin array (`sameAdminArray: true` above), and both read it on every request. Powerhouse's own `auth.ownerClaim` adds its owner to that array at runtime and calls it effective "at once" (`OwnerClaim` in `@powerhousedao/reactor-api`). The claim route does the same: after it writes the install record, it adds the address to `this.authorizationService.config.admins` and answers `{ restart: false }`. It answers `{ restart: true }` only if that list is missing. At the next start, the plugin sets the admin from the record. The token-carrying test that sees the admin take effect belongs to the second agent.
+The restart isn't needed for the admin. The auth service and the authorization service hold the same admin array (`sameAdminArray: true` above), and both read it on every request. Powerhouse's own `auth.ownerClaim` adds its owner to that array at runtime and calls it effective "at once" (`OwnerClaim` in `@powerhousedao/reactor-api`). The claim route does the same: after it writes the install record, it adds the address to `this.authorizationService.config.admins` and answers `{ restart: false }`. It answers `{ restart: true }` only if that list is missing. At the next start, the plugin sets the admin from the record. [The claim with a real token](#the-claim-with-a-real-token-shown-without-a-restart) shows the admin taking effect.
 
 ### How Connect learns the local Switchboard URL: the `$output` path, with `localhost`
 
@@ -69,7 +72,7 @@ The desktop Connect member's drives come from a `$map` over the Switchboard's ou
 }
 ```
 
-So code in Connect can read the Switchboard origin from `connect.drives.defaultDrives[0].url` in the runtime config, which follows `--switchboard-port`. A build constant can't. The origin is `http://localhost:<port>`, because `@powerhousedao/ph-run`'s switchboard runner writes `origin` as `http://localhost:${port}`. [14 §2](../../docs/specs/14-security.md#origin) says every desktop URL uses `127.0.0.1`. The page itself is served from `http://127.0.0.1:<Connect port>`, so the `Origin` the Switchboard sees is still `127.0.0.1`. Only the URL Connect calls says `localhost`. Which hook gives a route or the index client this config is for the second agent.
+So code in Connect can read the Switchboard origin from `connect.drives.defaultDrives[0].url` in the runtime config, which follows `--switchboard-port`. A build constant can't. The origin is `http://localhost:<port>`, because `@powerhousedao/ph-run`'s switchboard runner writes `origin` as `http://localhost:${port}`. [14 §2](../../docs/specs/14-security.md#origin) says every desktop URL uses `127.0.0.1`. The page itself is served from `http://127.0.0.1:<Connect port>`, so the `Origin` the Switchboard sees is still `127.0.0.1`. Only the URL Connect calls says `localhost`. [Below](#how-connect-code-learns-the-local-switchboard-the-runtime-config-rewritten-to-127001): the first-run page reads it with `useDefaultDrivesUrl()` and rewrites the host.
 
 ### `auth.ownerClaim` and `auth.offlineCredentials`: read from the source, not run
 
@@ -86,12 +89,12 @@ What `browser-probe.ts` records at `/`:
 - The reactor starts with all four enforcement flags.
 - `GET http://localhost:17879/d/system` answers `404` three times (`Drive not found` for a caller who may not read the drive), and Connect logs `Failed to add default drive … HTTP 404`.
 - The page shows core's drive index: "Index of / … No drives yet." Connect core's sign-in gate, which 13 records for a Switchboard that refuses the caller, didn't appear. The desktop's Connect runs its own reactor (`worker` backend), so the Switchboard's refusal only stops the drive from attaching. Where the gate does appear wasn't checked.
-- `/onboarding` shows Connect's "Page not found". The first-run page is the UI lane's.
+- `/onboarding` showed Connect's "Page not found" in that build. It now shows our first-run page ([below](#what-a-signed-out-connect-renders-at-onboarding-our-page)).
 - The processor factory is skipped: `processors are not supported on the worker reactor path yet`.
 
-### `ctx.user` on a package route: typed, not observed
+### `ctx.user` on a package route: typed
 
-`RouteUser` in `@powerhousedao/shared` types `ctx.user` as `{ address, chainId, networkId, appKey }`. Observing it needs a real token.
+`RouteUser` in `@powerhousedao/shared` types `ctx.user` as `{ address, chainId, networkId, appKey }`. [Observed below](#ctxuser-on-a-package-route-carries-the-app-key-shown).
 
 ## Other findings on the way
 
@@ -100,18 +103,89 @@ What `browser-probe.ts` records at `/`:
 - Switchboard refuses a subgraph without entries: `PH-SG-ENTRY-INVALID at entries: A subgraph must declare at least one entry`. A description of `Query` without a query field fails `ph model check`. The `ticket-landia` subgraph therefore declares one object type that no field reaches, `TicketLandiaPlaceholder`, and still serves no GraphQL field.
 - The `@napi-rs/keyring` Linux binding falls back silently to the kernel keyring when no Secret Service runs, and the kernel keyring forgets everything at reboot. The plugin pins the Secret Service, so a machine without one gets the fallback file.
 
+## Results with a signed-in user
+
+### Sign-in from a signed-out Connect under `requireAuthenticatedCaller`: shown
+
+`/onboarding` renders our first-run page for a signed-out user. **Sign in with Renown** calls `useRenownAuth().login()`, which, with no wallet adapter configured, runs `openRenown()`: the page navigates to `<renown>/?app=<Connect's did>&connect=<same>&network=eip155&chain=1&returnUrl=<the page>`. The double's page returns to `returnUrl` with `?user=did:pkh:eip155:1:<address>`. Connect reads the parameter, fetches the credential from Renown's `/api/auth/credential` (from the browser, so Renown must allow its origin), verifies it, and removes `user` from the URL. The Switchboard plays no part in this, so `requireAuthenticatedCaller` doesn't stand in the way. Test: `tests/e2e/desktop/first-run.e2e.ts`.
+
+Both members read the double from `RENOWN_URL`. Connect's runner writes it into the served `connect.renown.url`, and the Switchboard logs `Renown credentials will be verified against <url>`. A production start sets no variable and keeps `https://www.renown.id`.
+
+### The claim with a real token: shown, without a restart
+
+`tests/desktop/stack.test.ts` claims with a double identity's bearer token and reads the admin through `GET /d/system`, which answers `404` to a caller who may not read the drive:
+
+| Request                                            | Answer                                                   |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| `/d/system` as the owner, before the claim         | 404                                                      |
+| Claim with `Origin: http://evil.example`           | 403 `ORIGIN_NOT_ALLOWED`                                 |
+| Claim from the Connect origin                      | 200 `{ "restart": false }`; the record names the address |
+| `/d/system` as the owner, right after              | 200: the admin took effect in the running process        |
+| `/d/system` as another address                     | 404                                                      |
+| Claim as another address                           | 403 `INSTALL_CLAIMED`, with `owner`                      |
+| Second start on the same data dir, owner, no claim | 200; log `admin_from_install_record`                     |
+
+The browser does the same claim after sign-in (`first-run.e2e.ts`). The fallback of 15 (the address known before the stack starts) isn't needed.
+
+### `ctx.user` on a package route carries the app key: shown
+
+`route-user.ts` with a double identity's token:
+
+```json
+{
+  "withoutToken": 401,
+  "withToken": 200,
+  "ctxUser": {
+    "address": "0xbbef…0d7f",
+    "chainId": 1,
+    "networkId": "eip155",
+    "appKey": "did:key:zDnaeqt8…"
+  },
+  "appKeyMatches": true
+}
+```
+
+### What a signed-out Connect renders at `/onboarding`: our page
+
+Core's sign-in gate (`BackendAuthGate` in `@powerhousedao/connect-core`) renders only when the app's own backend refused the caller (`useBackendAuthGate`). The desktop's backend is Connect's worker reactor, which never records such a refusal: the Switchboard's 404 for `/d/system` only keeps the default drive from attaching. So the desktop's sign-in gate is our first-run page, in our tokens, and the dark-mode check of 12 criterion 5 tests that page.
+
+### How Connect code learns the local Switchboard: the runtime config, rewritten to `127.0.0.1`
+
+`useDefaultDrivesUrl()` (`@powerhousedao/reactor-browser`) returns the first remote default drive of the runtime config, `http://localhost:<port>/d/system`, which follows `--switchboard-port`. The first-run page takes its origin and rewrites `localhost` to `127.0.0.1` (`ui/lib/first-run.ts`), because 14 §2 has every desktop URL on `127.0.0.1` and the Switchboard binds only that address. A build constant would miss `--switchboard-port`. A default drive that isn't on loopback means the Connect isn't a desktop, and the page skips the claim. The bearer token comes from `ambientRenownTokenProvider()`, the provider Connect's own clients use: 600 seconds, no `aud` claim.
+
+### Also observed on the way
+
+- **The default drive never attaches.** Connect tries `/d/system` three times at boot, gets 404 while signed out, and doesn't try again after the sign-in or after a reload as the admin (`ph.drives` stays empty). M1 attaches the workspace drives itself, so nothing waits on it.
+- **The Switchboard's own writes are refused by Connect** until its key is delegated (bootstrap step 8, Q26): a drive the desktop Switchboard creates is signed by its key with no user, and a Connect-shaped reactor refuses it on load (`SIGNER_UNAUTHORIZED … may not sign as ""`). See [Q23](../q23/README.md#also-observed).
+- **The page remembers the claim.** The first-run page stores the claimed address per browser and doesn't claim again. A claim needs the Switchboard to verify a token, and after an offline restart it can't ([Q23](../q23/README.md)).
+
+## The second tab never boots: a Connect bug, no setting changes it
+
+`second-tab.ts` on the desktop stack, one browser context:
+
+```text
+tab 1 alone:        held ph-connect:pglite:reactor (exclusive, client AC2EEAB0); pending: none
+after tab 2 opens:  held ph-connect:pglite:reactor (AC2EEAB0); pending ph-connect:pglite:reactor (AC2EEAB0)
+                    tab 2: "Waiting for another Connect tab"; one shared_worker ph-reactor:reactor
+after closing tab 1: tab 2 still waiting, same held and pending
+all tabs closed, a new tab: boots; held by a new client; pending: none
+```
+
+**Cause.** Both tabs connect to the same SharedWorker. When the second tab connects, the worker asks again for the exclusive store lock that it already holds: the held lock and the pending request carry the same client id, the worker's. The worker waits on itself, and the second tab's startup (`startupOwningStores` in `@powerhousedao/connect`) shows "storage-held" while any request for its store's lock is pending. The first tab keeps working because its reactor already runs. Closing the first tab doesn't help, because the second keeps the worker alive. Only closing every tab ends the worker.
+
+**Settings.** None in our hosts changes it. The [Q1 spike](../q01/README.md#also-observed-a-second-tab-never-boots) saw the same wait with `?reactorWorker=false`, where each tab opens the store itself and waits by design for the other tab's lock. A `switchboard` backend has no local store, and so no offline work, which the desktop needs.
+
+**A normal browser.** Not checked here: only headless Chromium runs on this machine. Step 1e of the [wallet checklist](../wallet-checklist.md) checks it.
+
+**For users.** One Connect tab per browser profile. A second tab shows "Waiting for another Connect tab" until every tab is closed, so the hint to close or reload "the other Connect tabs" doesn't work as written. The desktop window holds one page and is unaffected. Report it to Powerhouse with `second-tab.ts`.
+
 ## Still open
 
-For the second agent, in the browser, with the Renown double:
-
-1. Sign in from a signed-out Connect under `REQUIRE_AUTHENTICATED_CALLER` through the redirect, and read the bearer token from the UI.
-2. The claim with a real token from the Connect origin. The admin should take effect without a restart, a second address should get `INSTALL_CLAIMED`, and a request from another origin should get `ORIGIN_NOT_ALLOWED`. The `it.todo` entries in `tests/desktop/stack.test.ts` mark the place.
-3. Whether `ctx.user` on the route carries `appKey` at runtime.
-4. How Connect code reads the runtime config's `defaultDrives` URL, and whether the index client calls `localhost` or rewrites it to `127.0.0.1`.
+For the real service, in a browser with a wallet: the same redirect sign-in and claim, step 1 of the [wallet checklist](../wallet-checklist.md).
 
 For chunk 5, with the Tauri window:
 
-1. The redirect sign-in returns into the window, and the origin of the window's page.
+1. The redirect sign-in returns into the window, and the origin of the window's page. Note that `openRenown()` hands the sign-in to `window.phDesktop.openExternal` when the shell offers it, and then signs in through Renown's console session (`consoleLogin`) instead of the redirect.
 2. The staged desktop build carries `hosts/desktop/plugins/bootstrap.js` and the packages it imports, including the `@napi-rs/keyring` binary for each platform.
 3. Whether the shell can start the stack with `--switchboard-port` from `TICKET_LANDIA_SWITCHBOARD_PORT` or the install record's `port`.
 4. The OS keychain on Windows and macOS, and on Linux with a Secret Service.
