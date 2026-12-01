@@ -1,0 +1,430 @@
+{
+  "question": "Q26",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T19:30:51.800Z",
+  "setup": {
+    "owner": {
+      "appKey": "did:key:zDnaebfR9gtpiPYvbDVUXRVSrfAezYiW2PEYTVn73k25w2dcG",
+      "botAddress": "0x4a33022201092d393700d54df3f77bfe0a9d8457"
+    },
+    "alice": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+    "bob": "0xbd2d67a3e3305229408e6a8ea6af7d5ecb01eb4d",
+    "operator": "0x00fe2c46ceef7534d07d01348a65746b72445b98",
+    "driveId": "HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos",
+    "documents": {
+      "d1": "0_k-SDP6ba4hj-ER82H6Goet4BNEdZraHuoJhQevOnM",
+      "d2": "vrrA1aIFyUqAQqw4sAJQJTSGOQfYE_7GYTiJ7DtC3G4"
+    },
+    "grants": {
+      "aliceWriteOnDrive": {
+        "grantDocumentPermission": {
+          "permission": "WRITE"
+        }
+      }
+    },
+    "ownerCounts": {
+      "drive": {
+        "global": 2,
+        "auth": 1,
+        "document": 4
+      },
+      "d1": {
+        "global": 2,
+        "auth": 1,
+        "document": 2
+      },
+      "d2": {
+        "global": 1,
+        "auth": 1,
+        "document": 2
+      }
+    }
+  },
+  "a_stockRuntimeRemote": {
+    "beforeRestart": {
+      "added": {
+        "q26AddRemote": {
+          "name": "q26-stock-remote",
+          "collection": "drive.main.HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos",
+          "channelType": "gql",
+          "channelClass": "GqlResponseChannel",
+          "url": "http://127.0.0.1:41707/graphql"
+        }
+      },
+      "driveArrivedWithin15s": false,
+      "ownerRemotesBefore": 0,
+      "ownerRemotesAfter": 0,
+      "ownerCredentialLookupsForStockKey": [
+        {
+          "address": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+          "found": true,
+          "client": "node"
+        }
+      ]
+    },
+    "afterRestart": {
+      "sameKey": true,
+      "remotes": {
+        "q26Remotes": [
+          {
+            "name": "q26-stock-remote",
+            "collection": "drive.main.HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos",
+            "channelType": "gql",
+            "channelClass": "GqlResponseChannel",
+            "url": "http://127.0.0.1:41707/graphql"
+          }
+        ]
+      },
+      "driveArrivedWithin10s": false
+    }
+  },
+  "b_replication": {
+    "added": {
+      "q26AddRemote": {
+        "name": "q26-replica-remote",
+        "collection": "drive.main.HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos",
+        "channelType": "gql",
+        "channelClass": "GqlRequestChannel",
+        "url": "http://127.0.0.1:41707/graphql"
+      }
+    },
+    "replicaKey": "did:key:zDnaec9r3v6HD1Pn2aC8wY5w7dM6EHBKJGDEWgkGYkKnkfd44",
+    "replicaKeyDelegatedTo": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+    "switchboardIdentityIsTheDeviceKey": true,
+    "countsOnOwner": {
+      "drive": {
+        "global": 2,
+        "auth": 1,
+        "document": 4
+      },
+      "d1": {
+        "global": 2,
+        "auth": 1,
+        "document": 2
+      },
+      "d2": {
+        "global": 1,
+        "auth": 1,
+        "document": 2
+      }
+    },
+    "countsOnReplica": {
+      "drive": {
+        "global": 2,
+        "auth": 1,
+        "document": 4
+      },
+      "d1": {
+        "global": 2,
+        "auth": 1,
+        "document": 2
+      },
+      "d2": {
+        "global": 1,
+        "auth": 1,
+        "document": 2
+      }
+    },
+    "sameHistoryForD1": true,
+    "bearerTokensRequestedByReplica": 2,
+    "ownerRemotesNow": 1
+  },
+  "c_signatures": {
+    "aliceConnectReceivedD1": true,
+    "connectToOwner": {
+      "arrivedOnOwner": true,
+      "onConnect": {
+        "actionId": "01a23317-50b7-77b2-b7f9-ba4c36965e47",
+        "address": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+        "appKey": "did:key:zDnaesZ94xQST9uUKyq9mas23PXWPL3n5RpPqgei66oyvUJQF",
+        "appName": "ticket-landia-user",
+        "signatures": [
+          [
+            "1796153496",
+            "did:key:zDnaesZ94xQST9uUKyq9mas23PXWPL3n5RpPqgei66oyvUJQF",
+            "v2:WhK-ZE0zx52P12als…",
+            "",
+            "0x30fa18500b10beab27…"
+          ]
+        ]
+      },
+      "sameOnReplica": true,
+      "sameOnOwner": true,
+      "sameActionId": true,
+      "ownerSignedItAgain": false,
+      "replicaSignedItAgain": false
+    },
+    "ownerToConnect": {
+      "arrivedOnConnect": true,
+      "onOwner": {
+        "actionId": "01a23317-5630-7143-9a3a-d00b3ca4e14f",
+        "address": "0x4a33022201092d393700d54df3f77bfe0a9d8457",
+        "appKey": "did:key:zDnaebfR9gtpiPYvbDVUXRVSrfAezYiW2PEYTVn73k25w2dcG",
+        "appName": "switchboard",
+        "signatures": [
+          [
+            "1796153497",
+            "did:key:zDnaebfR9gtpiPYvbDVUXRVSrfAezYiW2PEYTVn73k25w2dcG",
+            "v2:OuC24ci_9QrYpJrox…",
+            "",
+            "0xdc70789f786b37a9e1…"
+          ]
+        ]
+      },
+      "sameOnReplica": true,
+      "sameOnConnect": true
+    }
+  },
+  "d_restart": {
+    "sameKey": true,
+    "remotesAfterRestart": {
+      "q26Remotes": [
+        {
+          "name": "q26-replica-remote",
+          "collection": "drive.main.HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos",
+          "channelType": "gql",
+          "channelClass": "GqlRequestChannel",
+          "url": "http://127.0.0.1:41707/graphql"
+        },
+        {
+          "name": "2f65037e-31a9-49d7-8b9a-9de8d224edf3",
+          "collection": "drive.main.HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos",
+          "channelType": "polling",
+          "channelClass": "GqlResponseChannel",
+          "url": null
+        }
+      ]
+    },
+    "ownerWriteWhileDownArrived": true,
+    "d1CounterOnReplica": 1011
+  },
+  "e1_policyThroughReplica": {
+    "connectJobStatus": "READ_READY",
+    "replicaAcceptedWhileCutOff": true,
+    "requestsBlockedWhileCutOff": 1,
+    "aliceOperationsOnD2": {
+      "owner": [
+        {
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "error": null,
+          "deniedReason": "no grant permits this operation"
+        }
+      ],
+      "replica": [
+        {
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "error": null,
+          "deniedReason": null
+        },
+        {
+          "index": 3,
+          "skip": 1,
+          "type": "INCREMENT",
+          "error": null,
+          "deniedReason": "no grant permits this operation"
+        }
+      ],
+      "connect": [
+        {
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "error": null,
+          "deniedReason": null
+        },
+        {
+          "index": 3,
+          "skip": 1,
+          "type": "INCREMENT",
+          "error": null,
+          "deniedReason": "no grant permits this operation"
+        }
+      ]
+    },
+    "d2Counter": {
+      "owner": 102,
+      "replica": 102,
+      "connect": 102
+    },
+    "replicaDeadLetters": []
+  },
+  "e2_tablesThroughReplica": {
+    "bobReplicaKey": "did:key:zDnaeyrrSsQFr2p87sCifdt3zQxDHgAM7nmT8Ewk6tBqPzNCU",
+    "addBeforeGrant": {
+      "errors": [
+        "Forbidden: insufficient permissions to read this document"
+      ]
+    },
+    "arrivedWithoutGrantWithin8s": false,
+    "bobReadGrant": {
+      "grantDocumentPermission": {
+        "permission": "READ"
+      }
+    },
+    "remoteKeptAfterRefusal": false,
+    "readdResult": "{\"q26AddRemote\":{\"name\":\"q26-bob-remote\",\"collection\":\"drive.main.HmIxcmcHffnbICbBar42RL4Lm3q-IEHewb9nwpoShos\",\"channelType\":\"gql\",\"channelClass\":\"GqlRequestChannel\",\"url\":\"http://127.0.0.1:41707/graphql\"}}",
+    "arrivedWithReadOnly": true,
+    "bobConnectJobStatus": "READ_READY",
+    "d1Counter": {
+      "owner": 1011,
+      "bobReplica": 1016,
+      "bobConnect": 1016
+    },
+    "bobReplicaDeadLetters": [
+      {
+        "documentId": "0_k-SDP6ba4hj-ER82H6Goet4BNEdZraHuoJhQevOnM",
+        "errorMessage": "Forbidden: insufficient permissions to execute operation \"INCREMENT\" on this document"
+      }
+    ],
+    "ownerCredentialLookupsForBobDevice": [
+      {
+        "address": "0xbd2d67a3e3305229408e6a8ea6af7d5ecb01eb4d",
+        "found": true,
+        "client": "node"
+      },
+      {
+        "address": "0xbd2d67a3e3305229408e6a8ea6af7d5ecb01eb4d",
+        "found": true,
+        "client": "node"
+      }
+    ]
+  },
+  "f_delegation": {
+    "replicaKey": "did:key:zDnaec9r3v6HD1Pn2aC8wY5w7dM6EHBKJGDEWgkGYkKnkfd44",
+    "delegatedTo": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+    "credentialAppName": "ticket-landia-device",
+    "ownerAndPeersLookedUpTheKey": [
+      {
+        "address": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+        "found": true,
+        "client": "node"
+      },
+      {
+        "address": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+        "found": true,
+        "client": "node"
+      },
+      {
+        "address": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+        "found": true,
+        "client": "node"
+      },
+      {
+        "address": "0x48d6f6f7c89f623a45aae214f24b3bae8fdda606",
+        "found": true,
+        "client": "node"
+      }
+    ],
+    "ownerAdmittedTheKeyAsAlice": true
+  },
+  "g_sendingSide": {
+    "noGrantOnCloud": {
+      "grantsOnCloud": null,
+      "added": {
+        "errors": [
+          "Forbidden: insufficient permissions to read this document"
+        ]
+      },
+      "filledWithin20s": false,
+      "desktop": {
+        "drive": {
+          "global": 1,
+          "auth": 1,
+          "document": 3
+        },
+        "doc": {
+          "global": 2,
+          "auth": 1,
+          "document": 2
+        }
+      },
+      "cloud": {
+        "drive": null,
+        "doc": null
+      },
+      "cloudRemotes": 0,
+      "desktopDeadLetters": []
+    },
+    "writeGrantedOnCloudFirst": {
+      "grantsOnCloud": {
+        "drive": {
+          "errors": [
+            "Forbidden: insufficient permissions"
+          ]
+        },
+        "doc": {
+          "errors": [
+            "Forbidden: insufficient permissions"
+          ]
+        }
+      },
+      "added": {
+        "errors": [
+          "Forbidden: insufficient permissions to read this document"
+        ]
+      },
+      "filledWithin20s": false,
+      "desktop": {
+        "drive": {
+          "global": 1,
+          "auth": 1,
+          "document": 3
+        },
+        "doc": {
+          "global": 2,
+          "auth": 1,
+          "document": 2
+        }
+      },
+      "cloud": {
+        "drive": null,
+        "doc": null
+      },
+      "cloudRemotes": 0,
+      "desktopDeadLetters": []
+    },
+    "variantDefaultProtectionOff": {
+      "grantsOnCloud": null,
+      "added": {
+        "q26AddRemote": {
+          "name": "q26-move-q26-move-c",
+          "collection": "drive.main.T3JJsv0hKXo0XZIPVfB5UNlM-dyqxJUNmm25WtzmMVo",
+          "channelType": "gql",
+          "channelClass": "GqlRequestChannel",
+          "url": "http://127.0.0.1:38627/graphql"
+        }
+      },
+      "filledWithin20s": true,
+      "desktop": {
+        "drive": {
+          "global": 1,
+          "auth": 1,
+          "document": 3
+        },
+        "doc": {
+          "global": 2,
+          "auth": 1,
+          "document": 2
+        }
+      },
+      "cloud": {
+        "drive": {
+          "global": 1,
+          "auth": 1,
+          "document": 3
+        },
+        "doc": {
+          "global": 2,
+          "auth": 1,
+          "document": 2
+        }
+      },
+      "cloudRemotes": 1,
+      "desktopDeadLetters": []
+    }
+  }
+}
