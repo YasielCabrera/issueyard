@@ -1,0 +1,20 @@
+{
+  "identifier": "inc.powerhouse.desktop.ticket-landia",
+  "productName": "ticket-landia",
+  "icon": "./icon.png",
+  "background": null,
+  "loading": null,
+  "window": {
+    "title": "ticket-landia",
+    "width": 1440,
+    "height": 900
+  },
+  "fileAssociations": [
+    {
+      "ext": ["phd"],
+      "name": "Powerhouse Document",
+      "mimeType": "application/vnd.powerhouse.document+zip"
+    }
+  ],
+  "updates": null
+}

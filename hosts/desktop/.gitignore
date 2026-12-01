@@ -1,0 +1,6 @@
+# Generated tauri shell — only Cargo.lock and app-icon.png are tracked.
+/tauri-shell/target
+/tauri-shell/gen
+/tauri-shell/icons
+/tauri-shell/dist-stack
+/tauri-shell/binaries
