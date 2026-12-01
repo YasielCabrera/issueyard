@@ -184,6 +184,8 @@ As documented by Powerhouse (`11-hosts/13`, `09-attachments/05`, `08-connect/09`
 | `connect.branding.appName` | `powerhouse.config.json` | `ticket-landia` | [02](02-architecture.md#hosts) |
 | `connect.sentry`, `connect.openPanel` | `powerhouse.config.json` | Off | [this spec](#telemetry) |
 | `reactor.port` | `powerhouse.config.json` | `7879`, the desktop Switchboard's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |
+| `studio.port` | `powerhouse.config.json` | `6879`, the port of the `connect` host and the desktop Connect member's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |
+| `vetra.connectPort`, `assistant.port` | `powerhouse.config.json` | `2879` and `4910`, the ports of the development hosts `vetra` and `assistant` | [02](02-architecture.md#hosts) |
 | `packageRegistryUrl` | `powerhouse.config.json` | Removed | [14 §3](14-security.md#3-settings-per-shape) |
 | `runner.port`, `runner.strictPort`, `runner.plugins`, `runner.routes`, `config.switchboard.server.host`, `config.switchboard.auth`, `config.switchboard.inspection`, `config.switchboard.features.documentModelSubgraphs` | `hosts/<host>/host.js` | Per host | [02](02-architecture.md#hosts), [15](15-deployment-and-operations.md#desktop-bootstrap) |
 | `packages.dynamic` on the backend, `config.cspRegistrySync` | `hosts/desktop/host.js` | Removed | [02](02-architecture.md#scaffold-edits-m0-checklist) |

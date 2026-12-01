@@ -4,7 +4,6 @@
 // backend makes reactorClient "remote", so this Connect builds no local
 // reactor). Developers use it to inspect drives, documents and operation
 // history; it is never installed or deployed.
-import config from "../../powerhouse.config.json" with { type: "json" };
 import connect from "../connect/host.js";
 
 /** @satisfies {PHHost} */
@@ -33,25 +32,9 @@ export default {
       runner: {
         routes: false,
         plugins: [
-          {
-            module: "@powerhousedao/connect/plugins/generic",
-            // A key only for what powerhouse.config.json sets (a host value
-            // is never undefined); the plugin has a default for the rest.
-            config: {
-              ...(config.connect?.drives?.allowAddDrive !== undefined
-                ? { allowAddDrive: config.connect?.drives?.allowAddDrive }
-                : {}),
-              ...(config.connect?.drives?.sections !== undefined
-                ? { sections: config.connect?.drives?.sections }
-                : {}),
-              ...(config.connect?.drives?.icons !== undefined
-                ? { icons: config.connect?.drives?.icons }
-                : {}),
-              ...(config.connect?.home?.background !== undefined
-                ? { homeBackground: config.connect?.home?.background }
-                : {}),
-            },
-          },
+          // The plugin's defaults: a debugging view needs none of the
+          // product's drive settings.
+          "@powerhousedao/connect/plugins/generic",
         ],
       },
       // Every URL is the switchboard member's output (what it actually
