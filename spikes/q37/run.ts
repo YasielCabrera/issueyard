@@ -116,7 +116,7 @@ async function scenario(
         code,
         path: where,
         reason,
-      } = JSON.parse(refused[1]!) as {
+      } = JSON.parse(refused[1] ?? "{}") as {
         code: string;
         path: string;
         reason: string;

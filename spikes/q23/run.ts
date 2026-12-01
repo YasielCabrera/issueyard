@@ -125,7 +125,7 @@ async function switchboardHolds(
 }
 
 async function edit(peer: ClientPeer, driveId: string, name: string) {
-  const sync = () => peer.syncManager.getSyncStatus(driveId) ?? "none";
+  const sync = () => String(peer.syncManager.getSyncStatus(driveId) ?? "none");
   const started = Date.now();
   let error: string | undefined;
   try {

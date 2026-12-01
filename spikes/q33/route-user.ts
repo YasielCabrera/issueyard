@@ -20,7 +20,7 @@ const switchboard = await startTestSwitchboard({
     enabled: true,
     resolveIdentity: true,
     requireAuthenticatedCaller: true,
-  } as object,
+  },
   package: {
     subgraphs: path.join(REPO_ROOT, "spikes/q33/route-user-subgraph.ts"),
   },
