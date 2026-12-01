@@ -39,7 +39,7 @@ function deps(admins: string[] = []): ClaimDeps {
 
 type ClaimBody = {
   restart?: boolean;
-  error?: { code: string; message: string };
+  error?: { code: string; message: string; owner?: string };
 };
 
 async function body(response: Response) {
@@ -124,6 +124,7 @@ describe("POST /api/ticket-landia/bootstrap/claim", () => {
     const result = await body(handleClaim(ORIGIN, { address: OTHER }, d));
     expect(result.status).toBe(403);
     expect(result.json.error?.code).toBe("INSTALL_CLAIMED");
+    expect(result.json.error?.owner).toBe(OWNER.toLowerCase());
     expect(warnings.join("\n")).toContain("claim_refused_claimed");
   });
 
