@@ -55,7 +55,7 @@ The routes and the index subgraph check the `Origin` header on every request tha
 
 A hosted owner needs the allowlist because desktop Connects call owners they learned at runtime, from the account registry or an invite link, so the owner can't recognize them by any origin it serves itself. A request from an origin outside the list is refused with `403`. A request with no `Origin` header comes from a program, not a page (the bridge, a replica Switchboard), and only its token is checked. The `Origin` check stops a page in the user's browser from driving a Switchboard with the user's session; it authenticates nobody.
 
-Whether Switchboard offers a CORS allowlist for `/graphql` itself is Q28. Until it does, `REQUIRE_AUTHENTICATED_CALLER` and the token are the only protection of `/graphql`.
+Switchboard offers no CORS allowlist: it answers every origin with `Access-Control-Allow-Origin: *`, and no host setting changes that (Q28, [13](13-open-questions.md#already-checked-on-630-dev17)). `REQUIRE_AUTHENTICATED_CALLER` and the token are the only protection of `/graphql`.
 
 ## 3. Settings per shape
 

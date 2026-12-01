@@ -69,6 +69,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install chromium --no-shell --with-deps
       - run: pnpm e2e
+      # The desktop host in CI mode; it builds what it needs.
+      - run: pnpm test:desktop
 
   tokens:
     if: github.event_name != 'schedule'

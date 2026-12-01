@@ -139,6 +139,7 @@ Every key the product reads or relies on is in one of the three tables. A key th
 | `TICKET_LANDIA_ALLOWED_ACCOUNTS` | comma-separated addresses, compared in lowercase | empty: every authenticated account may create an account and workspaces. Hosted only; a desktop ignores it | [15](15-deployment-and-operations.md#run-your-own-home) |
 | `TICKET_LANDIA_ALLOWED_ORIGINS` | comma-separated origins | none. Required on a hosted Switchboard; a desktop ignores it and accepts its own Connect origin | [14](14-security.md#origin) |
 | `TICKET_LANDIA_SWITCHBOARD_PORT` | integer | `reactor.port` of `powerhouse.config.json` (`7879`). Desktop only | [15](15-deployment-and-operations.md#the-pinned-port) |
+| `TICKET_LANDIA_CONNECT_PORT` | integer | the `connectPort` of the bootstrap plugin's entry in `hosts/desktop/host.js`, which is `studio.port` (`6879`). Desktop only; the claim route accepts the origin `http://127.0.0.1:<port>`. A stack started with `--connect-port` sets it to the same port | [15](15-deployment-and-operations.md#desktop-bootstrap) |
 | `TICKET_LANDIA_DESKTOP` | `1` | unset. Set by the desktop bootstrap plugin in the process environment, never by a person; the subgraph registers the claim route only when it is set | [15](15-deployment-and-operations.md#desktop-bootstrap) |
 | `TICKET_LANDIA_CONNECT_URL` | origin | none. Hosted only: the public origin of the hosted Connect; unset means attachment stand-ins on GitHub carry no link | [08](08-github-sync.md#body-rendering) |
 | `TICKET_LANDIA_TOKEN_KEY` | 32 random bytes, base64 | none. Hosted: required, from the secret store. Desktop: set by the bootstrap from the keychain | [14](14-security.md#6-secrets) |
@@ -155,6 +156,7 @@ Where the keys and secrets that are not variables live:
 | Desktop attachment signing secret | OS keychain, item `ticket-landia/attachment-signing` | [15](15-deployment-and-operations.md#per-install-secrets) |
 | Desktop token-store key | OS keychain, item `ticket-landia/token-key` | [15](15-deployment-and-operations.md#per-install-secrets) |
 | Desktop install record | `${userData}/.ph/ticket-landia/install.json` (`address`, `claimedAt`, optional `port`) | [15](15-deployment-and-operations.md#desktop-bootstrap) |
+| Desktop secrets without a keychain | `${userData}/.ph/ticket-landia/secrets.json`, mode `0600`, keyed by item name | [15](15-deployment-and-operations.md#per-install-secrets) |
 
 ### Powerhouse variables
 
@@ -184,6 +186,8 @@ As documented by Powerhouse (`11-hosts/13`, `09-attachments/05`, `08-connect/09`
 | `connect.branding.appName` | `powerhouse.config.json` | `ticket-landia` | [02](02-architecture.md#hosts) |
 | `connect.sentry`, `connect.openPanel` | `powerhouse.config.json` | Off | [this spec](#telemetry) |
 | `reactor.port` | `powerhouse.config.json` | `7879`, the desktop Switchboard's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |
+| `studio.port` | `powerhouse.config.json` | `6879`, the port of the `connect` host and the desktop Connect member's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |
+| `vetra.connectPort`, `assistant.port` | `powerhouse.config.json` | `2879` and `4910`, the ports of the development hosts `vetra` and `assistant` | [02](02-architecture.md#hosts) |
 | `packageRegistryUrl` | `powerhouse.config.json` | Removed | [14 §3](14-security.md#3-settings-per-shape) |
 | `runner.port`, `runner.strictPort`, `runner.plugins`, `runner.routes`, `config.switchboard.server.host`, `config.switchboard.auth`, `config.switchboard.inspection`, `config.switchboard.features.documentModelSubgraphs` | `hosts/<host>/host.js` | Per host | [02](02-architecture.md#hosts), [15](15-deployment-and-operations.md#desktop-bootstrap) |
 | `packages.dynamic` on the backend, `config.cspRegistrySync` | `hosts/desktop/host.js` | Removed | [02](02-architecture.md#scaffold-edits-m0-checklist) |

@@ -58,6 +58,15 @@ export default {
       runner: {
         port: config.reactor?.port ?? 7879,
         strictPort: true,
+        // The desktop bootstrap (spec 15): secrets, the admin from the
+        // install record, and the claim route's switch. Desktop only.
+        plugins: [
+          ...switchboard.runner.plugins,
+          {
+            module: "./hosts/desktop/plugins/bootstrap.js",
+            config: { connectPort: config.studio?.port ?? 3000 },
+          },
+        ],
       },
       // An installed app has no environment, so the desktop settings of spec
       // 14 §3 are constants here. ADMINS comes from the bootstrap plugin.
