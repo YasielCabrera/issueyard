@@ -1,0 +1,1012 @@
+{
+  "question": "Q6",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T18:23:42.544Z",
+  "writes": [
+    {
+      "label": "guarded: INITIALIZE_AUTH by the bot",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d9-3b04-74fd-b99e-cdff0d2a9abe",
+            "scope": "auth",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "switchboard: ADD_ITEM a (applies)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d9-3be7-7628-bf18-d1cec31864c4",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "switchboard: ADD_ITEM a again (reducer throws DuplicateItem)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d9-3c00-774f-b60b-d7440fa71a71",
+            "scope": "global",
+            "index": 1,
+            "kind": "reducer-error",
+            "message": "Item a exists."
+          }
+        ],
+        "allApplied": false
+      }
+    },
+    {
+      "label": "switchboard: INCREMENT 1 by the bot (no grant: denied)",
+      "thrown": "JobFailedError: Authorization denied: 0xd192ef10cf2c18f77EE10d63f0FAA3822Df278E1 may not execute INCREMENT in scope \"global\" of document -QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4"
+    },
+    {
+      "label": "alice: INCREMENT 10 (granted, applies)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d9-476c-7230-b48d-2dd14606f18c",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "alice: ADD_ITEM a (reducer throws DuplicateItem)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d9-4781-76b7-9368-46c4dcf1b68b",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "raw: INCREMENT 100 (no grant; its own reactor doesn't enforce)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d9-479c-72b7-955c-9d3ce4dd5e61",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    }
+  ],
+  "setup": {
+    "switchboardAuth": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": [
+        "0x01f2aaef6286b634f5182264d7e6d9b6c7249c60"
+      ],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true
+    },
+    "featureFlags": {
+      "documentDecisions": true,
+      "authEnforcement": true,
+      "authGroups": true,
+      "authConditions": true
+    },
+    "identities": {
+      "bot": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1 (the Switchboard; may run only auth operations on the guarded document)",
+      "alice": "0xebe837e160b682a96cb05626414ccf0753b0990e (granted execute on global)",
+      "raw": "0x751bc930023404167c44e379a08dc92ff58377af (no grant, a reactor with the four flags off)"
+    }
+  },
+  "settled": true,
+  "stored": {
+    "open": {
+      "switchboard": {
+        "present": true,
+        "state": {
+          "seen": [
+            {
+              "appKey": "did:key:zDnaex1n5tRhRrEuuQG9BnBStwmNt2isytmucNjqG7x3A2SYZ",
+              "address": "0xd192ef10cf2c18f77EE10d63f0FAA3822Df278E1",
+              "appName": "switchboard",
+              "chainId": 1,
+              "networkId": "eip155",
+              "actionType": "ADD_ITEM"
+            }
+          ],
+          "text": "",
+          "items": [
+            {
+              "id": "a",
+              "label": "first"
+            }
+          ],
+          "botNote": null,
+          "counter": 0,
+          "botAddress": null,
+          "textRevision": "r0"
+        },
+        "auth": {
+          "version": 0,
+          "grants": []
+        },
+        "operations": [
+          {
+            "scope": "global",
+            "index": 0,
+            "skip": 0,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "a",
+              "label": "first"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1"
+          },
+          {
+            "scope": "global",
+            "index": 1,
+            "skip": 0,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "a",
+              "label": "again"
+            },
+            "error": "Item a exists.",
+            "deniedReason": null,
+            "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1"
+          },
+          {
+            "scope": "global",
+            "index": 2,
+            "skip": 0,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "a",
+              "label": "from alice"
+            },
+            "error": "Item a exists.",
+            "deniedReason": null,
+            "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          }
+        ],
+        "syncStatus": "OUTGOING",
+        "deadLetters": []
+      },
+      "alice": {
+        "present": true,
+        "state": {
+          "seen": [
+            {
+              "appKey": "did:key:zDnaec384RynXa15sgQLr42SF5cRREakHTpVVXNJbmaoAR8QP",
+              "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+              "appName": "ticket-landia-user",
+              "chainId": 1,
+              "networkId": "eip155",
+              "actionType": "ADD_ITEM"
+            }
+          ],
+          "text": "",
+          "items": [
+            {
+              "id": "a",
+              "label": "from alice"
+            }
+          ],
+          "botNote": null,
+          "counter": 0,
+          "botAddress": null,
+          "textRevision": "r0"
+        },
+        "auth": {
+          "version": 0,
+          "grants": []
+        },
+        "operations": [
+          {
+            "scope": "global",
+            "index": 0,
+            "skip": 0,
+            "type": "ADD_ITEM",
+            "input": {
+              "id": "a",
+              "label": "from alice"
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          }
+        ],
+        "syncStatus": "SYNCED",
+        "deadLetters": []
+      },
+      "raw": {
+        "present": true,
+        "state": {
+          "seen": [],
+          "text": "",
+          "items": [],
+          "botNote": null,
+          "counter": 0,
+          "botAddress": null,
+          "textRevision": "r0"
+        },
+        "auth": {
+          "version": 0,
+          "grants": []
+        },
+        "operations": [],
+        "syncStatus": "SYNCED",
+        "deadLetters": []
+      }
+    },
+    "guarded": {
+      "switchboard": {
+        "present": true,
+        "state": {
+          "seen": [
+            {
+              "appKey": "did:key:zDnaec384RynXa15sgQLr42SF5cRREakHTpVVXNJbmaoAR8QP",
+              "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+              "appName": "ticket-landia-user",
+              "chainId": 1,
+              "networkId": "eip155",
+              "actionType": "INCREMENT"
+            }
+          ],
+          "text": "",
+          "items": [],
+          "botNote": null,
+          "counter": 10,
+          "botAddress": null,
+          "textRevision": "r0"
+        },
+        "auth": {
+          "version": 1,
+          "grants": [
+            {
+              "id": "alice",
+              "effect": "allow",
+              "principal": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+              },
+              "capability": {
+                "can": "execute",
+                "scope": "global"
+              },
+              "description": "alice writes"
+            },
+            {
+              "id": "read",
+              "effect": "allow",
+              "principal": {
+                "anyone": true
+              },
+              "capability": {
+                "can": "read"
+              },
+              "description": "everyone reads"
+            },
+            {
+              "id": "bot-auth",
+              "effect": "allow",
+              "principal": {
+                "address": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1"
+              },
+              "capability": {
+                "can": "execute",
+                "scope": "auth"
+              },
+              "description": "the bot administers the policy only"
+            }
+          ]
+        },
+        "operations": [
+          {
+            "scope": "global",
+            "index": 0,
+            "skip": 0,
+            "type": "INCREMENT",
+            "input": {
+              "by": 10
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          {
+            "scope": "global",
+            "index": 1,
+            "skip": 0,
+            "type": "INCREMENT",
+            "input": {
+              "by": 100
+            },
+            "error": null,
+            "deniedReason": "no grant permits this operation",
+            "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+          }
+        ],
+        "syncStatus": "SYNCED",
+        "deadLetters": []
+      },
+      "alice": {
+        "present": true,
+        "state": {
+          "seen": [
+            {
+              "appKey": "did:key:zDnaec384RynXa15sgQLr42SF5cRREakHTpVVXNJbmaoAR8QP",
+              "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+              "appName": "ticket-landia-user",
+              "chainId": 1,
+              "networkId": "eip155",
+              "actionType": "INCREMENT"
+            }
+          ],
+          "text": "",
+          "items": [],
+          "botNote": null,
+          "counter": 10,
+          "botAddress": null,
+          "textRevision": "r0"
+        },
+        "auth": {
+          "version": 1,
+          "grants": [
+            {
+              "id": "alice",
+              "effect": "allow",
+              "principal": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+              },
+              "capability": {
+                "can": "execute",
+                "scope": "global"
+              },
+              "description": "alice writes"
+            },
+            {
+              "id": "read",
+              "effect": "allow",
+              "principal": {
+                "anyone": true
+              },
+              "capability": {
+                "can": "read"
+              },
+              "description": "everyone reads"
+            },
+            {
+              "id": "bot-auth",
+              "effect": "allow",
+              "principal": {
+                "address": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1"
+              },
+              "capability": {
+                "can": "execute",
+                "scope": "auth"
+              },
+              "description": "the bot administers the policy only"
+            }
+          ]
+        },
+        "operations": [
+          {
+            "scope": "global",
+            "index": 0,
+            "skip": 0,
+            "type": "INCREMENT",
+            "input": {
+              "by": 10
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          {
+            "scope": "global",
+            "index": 1,
+            "skip": 0,
+            "type": "INCREMENT",
+            "input": {
+              "by": 100
+            },
+            "error": null,
+            "deniedReason": "no grant permits this operation",
+            "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+          }
+        ],
+        "syncStatus": "SYNCED",
+        "deadLetters": []
+      },
+      "raw": {
+        "present": true,
+        "state": {
+          "seen": [
+            {
+              "appKey": "did:key:zDnaec384RynXa15sgQLr42SF5cRREakHTpVVXNJbmaoAR8QP",
+              "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+              "appName": "ticket-landia-user",
+              "chainId": 1,
+              "networkId": "eip155",
+              "actionType": "INCREMENT"
+            },
+            {
+              "appKey": "did:key:zDnaeWmjUBjEiTcUMJmT8ozdP4miUZNqCPJpQJQDuB5hBXhzb",
+              "address": "0x751bc930023404167c44e379a08dc92ff58377af",
+              "appName": "ticket-landia-user",
+              "chainId": 1,
+              "networkId": "eip155",
+              "actionType": "INCREMENT"
+            }
+          ],
+          "text": "",
+          "items": [],
+          "botNote": null,
+          "counter": 110,
+          "botAddress": null,
+          "textRevision": "r0"
+        },
+        "auth": {
+          "version": 1,
+          "grants": [
+            {
+              "id": "alice",
+              "effect": "allow",
+              "principal": {
+                "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+              },
+              "capability": {
+                "can": "execute",
+                "scope": "global"
+              },
+              "description": "alice writes"
+            },
+            {
+              "id": "read",
+              "effect": "allow",
+              "principal": {
+                "anyone": true
+              },
+              "capability": {
+                "can": "read"
+              },
+              "description": "everyone reads"
+            },
+            {
+              "id": "bot-auth",
+              "effect": "allow",
+              "principal": {
+                "address": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1"
+              },
+              "capability": {
+                "can": "execute",
+                "scope": "auth"
+              },
+              "description": "the bot administers the policy only"
+            }
+          ]
+        },
+        "operations": [
+          {
+            "scope": "global",
+            "index": 0,
+            "skip": 0,
+            "type": "INCREMENT",
+            "input": {
+              "by": 100
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+          },
+          {
+            "scope": "global",
+            "index": 1,
+            "skip": 1,
+            "type": "INCREMENT",
+            "input": {
+              "by": 10
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          {
+            "scope": "global",
+            "index": 2,
+            "skip": 0,
+            "type": "INCREMENT",
+            "input": {
+              "by": 100
+            },
+            "error": null,
+            "deniedReason": null,
+            "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+          }
+        ],
+        "syncStatus": "SYNCED",
+        "deadLetters": []
+      }
+    }
+  },
+  "documents": {
+    "open": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+    "guarded": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4"
+  },
+  "processorDeliveries": [
+    {
+      "call": 1,
+      "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+      "scope": "document",
+      "index": 0,
+      "actionType": "CREATE_DOCUMENT",
+      "input": {
+        "model": "ticket-landia/spike",
+        "version": 0,
+        "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+        "signing": {
+          "signature": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+          "publicKey": {},
+          "nonce": "427c982a-6d8e-4fc6-a9dd-3705ca33d0d2",
+          "createdAtUtcIso": "2026-12-01T18:23:46.728Z",
+          "documentType": "ticket-landia/spike"
+        },
+        "slug": "",
+        "name": "open",
+        "branch": "main",
+        "meta": {},
+        "protocolVersions": {
+          "base-reducer": 3,
+          "signature": 2
+        }
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": null
+    },
+    {
+      "call": 1,
+      "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+      "scope": "document",
+      "index": 1,
+      "actionType": "UPGRADE_DOCUMENT",
+      "input": {
+        "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+        "model": "ticket-landia/spike",
+        "fromVersion": 0,
+        "toVersion": 1,
+        "initialState": {
+          "auth": {
+            "version": 0,
+            "grants": []
+          },
+          "document": {
+            "version": 1,
+            "hash": {
+              "algorithm": "sha1",
+              "encoding": "base64"
+            }
+          },
+          "global": {
+            "counter": 0,
+            "items": [],
+            "text": "",
+            "textRevision": "r0",
+            "botAddress": null,
+            "botNote": null,
+            "seen": []
+          },
+          "local": {}
+        }
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 0
+    },
+    {
+      "call": 2,
+      "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+      "scope": "document",
+      "index": 0,
+      "actionType": "CREATE_DOCUMENT",
+      "input": {
+        "model": "ticket-landia/spike",
+        "version": 0,
+        "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+        "signing": {
+          "signature": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+          "publicKey": {},
+          "nonce": "91105d45-5a5f-41ef-b023-87fc1ab6e1fa",
+          "createdAtUtcIso": "2026-12-01T18:23:46.847Z",
+          "documentType": "ticket-landia/spike"
+        },
+        "slug": "",
+        "name": "guarded",
+        "branch": "main",
+        "meta": {},
+        "protocolVersions": {
+          "base-reducer": 3,
+          "signature": 2
+        }
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": null
+    },
+    {
+      "call": 2,
+      "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+      "scope": "document",
+      "index": 1,
+      "actionType": "UPGRADE_DOCUMENT",
+      "input": {
+        "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+        "model": "ticket-landia/spike",
+        "fromVersion": 0,
+        "toVersion": 1,
+        "initialState": {
+          "auth": {
+            "version": 0,
+            "grants": []
+          },
+          "document": {
+            "version": 1,
+            "hash": {
+              "algorithm": "sha1",
+              "encoding": "base64"
+            }
+          },
+          "global": {
+            "counter": 0,
+            "items": [],
+            "text": "",
+            "textRevision": "r0",
+            "botAddress": null,
+            "botNote": null,
+            "seen": []
+          },
+          "local": {}
+        }
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 0
+    },
+    {
+      "call": 3,
+      "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+      "scope": "auth",
+      "index": 0,
+      "actionType": "INITIALIZE_AUTH",
+      "input": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "alice",
+            "description": "alice writes",
+            "effect": "allow",
+            "principal": {
+              "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            }
+          },
+          {
+            "id": "read",
+            "description": "everyone reads",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            }
+          },
+          {
+            "id": "bot-auth",
+            "description": "the bot administers the policy only",
+            "effect": "allow",
+            "principal": {
+              "address": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "auth"
+            }
+          }
+        ]
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 0
+    },
+    {
+      "call": 4,
+      "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+      "scope": "global",
+      "index": 0,
+      "actionType": "ADD_ITEM",
+      "input": {
+        "id": "a",
+        "label": "first"
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 0
+    },
+    {
+      "call": 5,
+      "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+      "scope": "global",
+      "index": 1,
+      "actionType": "ADD_ITEM",
+      "input": {
+        "id": "a",
+        "label": "again"
+      },
+      "signer": "0xd192ef10cf2c18f77ee10d63f0faa3822df278e1",
+      "error": "Item a exists.",
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 0
+    },
+    {
+      "call": 6,
+      "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+      "scope": "global",
+      "index": 0,
+      "actionType": "INCREMENT",
+      "input": {
+        "by": 10
+      },
+      "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "error": null,
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 10
+    },
+    {
+      "call": 7,
+      "documentId": "3B8skxsqVnsLZ62QqhcNR-PEMi2VHOHG3fx5kJHEM4k",
+      "scope": "global",
+      "index": 2,
+      "actionType": "ADD_ITEM",
+      "input": {
+        "id": "a",
+        "label": "from alice"
+      },
+      "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+      "error": "Item a exists.",
+      "deniedReason": null,
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 0
+    },
+    {
+      "call": 8,
+      "documentId": "-QJbP0OT6o3d3EQ-K_kkuijsMfivQl-FTP2KaYFpON4",
+      "scope": "global",
+      "index": 1,
+      "actionType": "INCREMENT",
+      "input": {
+        "by": 100
+      },
+      "signer": "0x751bc930023404167c44e379a08dc92ff58377af",
+      "error": null,
+      "deniedReason": "no grant permits this operation",
+      "operationKeys": [
+        "action",
+        "deniedReason",
+        "error",
+        "hash",
+        "id",
+        "index",
+        "skip",
+        "timestampUtcMs"
+      ],
+      "contextKeys": [
+        "branch",
+        "documentId",
+        "documentType",
+        "ordinal",
+        "resultingState",
+        "scope"
+      ],
+      "resultingCounter": 10
+    }
+  ]
+}
