@@ -20,7 +20,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../components/ui/button.js";
 import {
   canReach,
+  claimedHere,
   claimInstall,
+  rememberClaim,
   localSwitchboardOrigin,
   type ClaimResult,
 } from "../lib/first-run.js";
@@ -46,8 +48,8 @@ function Onboarding() {
     step = <Progress label={t("onboarding.signingIn")} />;
   } else if (auth.state === "unauthenticated") {
     step = <SignInStep onSignIn={() => auth.login()} />;
-  } else if (switchboard) {
-    step = <ClaimStep switchboard={switchboard} />;
+  } else if (switchboard && auth.address) {
+    step = <ClaimStep switchboard={switchboard} address={auth.address} />;
   } else {
     step = <AccountStep />;
   }
@@ -147,26 +149,31 @@ function SignInStep(props: { onSignIn: () => void }) {
 }
 
 /**
- * Makes the signed-in address the local Switchboard's admin. The claim is
- * idempotent for that address, so every visit sends it.
+ * Makes the signed-in address the local Switchboard's admin, once per
+ * browser: a later start, possibly offline, goes straight on.
  */
-function ClaimStep(props: { switchboard: string }) {
-  const [result, setResult] = useState<ClaimResult>();
+function ClaimStep(props: { switchboard: string; address: string }) {
+  const { switchboard, address } = props;
+  const [result, setResult] = useState<ClaimResult | undefined>(() =>
+    claimedHere(switchboard, address) ? { kind: "claimed" } : undefined,
+  );
   const [attempt, setAttempt] = useState(0);
+  const settled = result?.kind === "claimed";
   useEffect(() => {
+    if (settled) return;
     let current = true;
-    setResult(undefined);
     void (async () => {
       const token = await ambientRenownTokenProvider();
       const outcome = token
-        ? await claimInstall(props.switchboard, token)
+        ? await claimInstall(switchboard, token)
         : ({ kind: "failed", reason: "no token" } as const);
+      if (outcome.kind === "claimed") rememberClaim(switchboard, address);
       if (current) setResult(outcome);
     })();
     return () => {
       current = false;
     };
-  }, [props.switchboard, attempt]);
+  }, [switchboard, address, attempt, settled]);
 
   if (!result) return <Progress label={t("onboarding.claiming")} />;
   switch (result.kind) {
@@ -204,7 +211,12 @@ function ClaimStep(props: { switchboard: string }) {
             reason: result.reason,
           })}
           action={
-            <Button onClick={() => setAttempt((n) => n + 1)}>
+            <Button
+              onClick={() => {
+                setResult(undefined);
+                setAttempt((n) => n + 1);
+              }}
+            >
               {t("onboarding.retry")}
             </Button>
           }

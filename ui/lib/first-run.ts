@@ -84,3 +84,33 @@ export async function claimInstall(
     reason: `${response.status} ${body?.error?.code ?? ""}`.trim(),
   };
 }
+
+const CLAIMED_KEY = "ticket-landia:claimed";
+
+/**
+ * Whether this browser already saw `address` claim the install at
+ * `switchboardOrigin`. A later start skips the claim, which needs the
+ * Switchboard to verify a token, and that needs Renown unless the
+ * Switchboard keeps credentials (Q23).
+ */
+export function claimedHere(switchboardOrigin: string, address: string) {
+  try {
+    return (
+      localStorage.getItem(CLAIMED_KEY) ===
+      `${switchboardOrigin}|${address.toLowerCase()}`
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function rememberClaim(switchboardOrigin: string, address: string) {
+  try {
+    localStorage.setItem(
+      CLAIMED_KEY,
+      `${switchboardOrigin}|${address.toLowerCase()}`,
+    );
+  } catch {
+    // Without storage the next start claims again, which is idempotent.
+  }
+}
