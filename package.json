@@ -70,7 +70,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "tokens": "vitest run tests/tokens",
-    "e2e": "ph-cli run connect build && playwright test -c tests/e2e",
+    "e2e": "node tests/desktop/stack.ts --build-only && playwright test -c tests/e2e",
     "lint": "ph-cli generate connect-routes && oxlint --type-aware --type-check",
     "lint:fix": "ph-cli generate connect-routes && oxlint --type-aware --type-check --fix",
     "format": "oxfmt",

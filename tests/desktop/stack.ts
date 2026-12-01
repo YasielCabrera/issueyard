@@ -6,9 +6,10 @@
 //
 // builds once (skipped while the build is newer than the sources), starts the
 // stack, prints its URLs, and stops it on Ctrl-C. `--no-build` skips the
-// build, `--data-dir <dir>` reuses a data dir, `--keep` keeps the fresh data
-// dir after the stack stops, `--keychain` lets the bootstrap use the OS
-// keychain instead of its fallback file.
+// build, `--build-only` builds and exits, `--data-dir <dir>` reuses a data
+// dir, `--keep` keeps the fresh data dir after the stack stops, `--keychain`
+// lets the bootstrap use the OS keychain instead of its fallback file. It
+// uses the real Renown; tests pass `renownUrl` to point at the double.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -285,6 +286,12 @@ function argValue(args: string[], name: string): string | undefined {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
+  if (args.includes("--build-only")) {
+    console.log(
+      buildDesktopStack() ? "built Connect and dist/" : "build is fresh",
+    );
+    process.exit(0);
+  }
   const switchboardPort = Number(argValue(args, "--switchboard-port") ?? 17879);
   const connectPort = Number(argValue(args, "--connect-port") ?? 16879);
   if (!args.includes("--no-build") && buildDesktopStack()) {
