@@ -1,0 +1,122 @@
+# The CI jobs of docs/specs/16-testing-and-verification.md, "CI jobs".
+# The desktop job, which builds installers with Rust and the Tauri CLI, starts
+# in M7 (docs/roadmap.md, "The app runs in a browser until chunk 5").
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+env:
+  # The current milestone (16 "Milestone tags on criteria"). The pull request
+  # that closes a milestone raises it.
+  MILESTONE: 0
+
+jobs:
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm tsc
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm exec ph-cli model check
+      - name: ph host check, every host
+        run: for host in hosts/*/host.js; do pnpm exec ph-cli host check "$(basename "$(dirname "$host")")"; done
+      - run: pnpm check:links
+
+  unit:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:coverage
+
+  api:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:api
+
+  sync:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:sync
+
+  e2e:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:e2e
+
+  tokens:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:tokens
+
+  perf:
+    if: github.event_name != 'schedule'
+    # 16 "Reference machine": the same runner class every run.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:perf
+
+  criteria:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm criteria
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-checklist
+          path: dist/criteria/release-checklist.md
+          if-no-files-found: ignore
+
+  topology:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - if: env.MILESTONE < 8
+        run: echo "The topology layer starts in M8; MILESTONE is $MILESTONE."
+      - if: env.MILESTONE >= 8
+        uses: actions/checkout@v4
+      - if: env.MILESTONE >= 8
+        uses: ./.github/actions/setup
+      - if: env.MILESTONE >= 8
+        run: pnpm test:topology
+
+  nightly:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm test:staging

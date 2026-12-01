@@ -14,7 +14,7 @@ This spec says how each shape is installed, configured, backed up, upgraded and 
 
 | Artifact | Built by | Contains | Runs | From |
 |---|---|---|---|---|
-| Desktop installer (nsis, dmg, deb and AppImage) | `ph run connect build`, `ph build`, `ph run desktop build`, in that order, with Rust and the Tauri CLI ([02](02-architecture.md#hosts)) | The built Connect, the Switchboard with our package, the Tauri shell from `hosts/desktop/app.json` | On the user's machine, as the `desktop` host | M0 unsigned; signed installers and updates in M7, the desktop release |
+| Desktop installer (nsis, dmg, deb and AppImage) | `ph run connect build`, `ph build`, `ph run desktop build`, in that order, with Rust and the Tauri CLI ([02](02-architecture.md#hosts)) | The built Connect, the Switchboard with our package, the Tauri shell from `hosts/desktop/app.json` | On the user's machine, as the `desktop` host | M7, the desktop release, signed and with signed updates. Before M7 the `desktop` host runs headless and no installer is built |
 | Hosted Switchboard image | `deploy/Dockerfile`, target `switchboard` | Node, this repository's source and its build, our host files and plugins | As an account's home or a team's owner | M8; hardened in M9 |
 | Hosted Connect image | `deploy/Dockerfile`, target `connect` | The static site from `ph run connect build` and a web server | Behind the same TLS terminator as the Switchboard, on its own origin | M8; hardened in M9 |
 
@@ -93,7 +93,7 @@ First start only, after step 3:
 
 Between steps 3 and 6 the Switchboard accepts the first valid Renown token that reaches the claim route from the Connect origin. A local program that claimed first would become the admin of an empty Switchboard; the user would then see "This install belongs to 0x12ab…9f3c" and reset the install. Nothing of the user's exists yet at that point.
 
-Four things in this order are not documented and are checked together as Q33: that the Switchboard member can restart after the claim, that a signed-out Connect can complete sign-in while `REQUIRE_AUTHENTICATED_CALLER` is on, that redirect sign-in returns into the Tauri window, and that the staged desktop stack carries the plugin file under `hosts/`.
+Four things in this order are not documented and are checked together as Q33: that the Switchboard member can restart after the claim, that a signed-out Connect can complete sign-in while `REQUIRE_AUTHENTICATED_CALLER` is on, that redirect sign-in returns into the Tauri window, and that the staged desktop stack carries the plugin file under `hosts/`. The first two run in M0 in a browser. The last two need the Tauri window and run at the start of M7 ([16](16-testing-and-verification.md#spikes)).
 
 **If Q33 fails**, the shell asks who uses the app before the stack starts (`signIn` in `hosts/desktop/app.json`), which also gives each user their own data folder. The plugin takes the address from what the shell hands to the stack and sets the admin in the first start. The claim route and the restart go away, and the first-run page starts at its second step.
 
