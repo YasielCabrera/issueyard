@@ -32,7 +32,10 @@
     "subgraphs/index.ts",
     "processors/{index,factory,connect,switchboard}.ts",
     "processors/*/index.ts",
-    "/powerhouse.config.d.json.ts"
+    "/powerhouse.config.d.json.ts",
+    // The connect host's routes: their ids exist only in that host's route
+    // tree, which tsc -p ui/routes/tsconfig.json checks them against.
+    "ui/routes"
   ],
   "rules": {
     "typescript/await-thenable": "error",

@@ -49,6 +49,8 @@
     "node_modules",
     "vitest.config.ts",
     "main.tsx",
-    "hosts/desktop/tauri-shell"
+    "hosts/desktop/tauri-shell",
+    // Checked on its own by ui/routes/tsconfig.json, against its host's tree.
+    "ui/routes"
   ]
 }

@@ -1,0 +1,31 @@
+{
+  // Type-checks ui/routes/ against the route tree that `ph run connect build`
+  // (or `ph run connect dev`) writes for the connect host. The root
+  // tsconfig.json excludes this folder: its tree types hosts/connect/routes/.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "declarationDir": null,
+    "emitDeclarationOnly": false,
+    // Replaces the root's paths, so it repeats them.
+    "paths": {
+      "document-models": ["../../document-models/index.ts"],
+      "document-models/*": ["../../document-models/*/index.ts"],
+      "editors": ["../../editors/index.ts"],
+      "editors/*": ["../../editors/*/index.ts"],
+      "pieces": ["../../pieces/index.ts"],
+      "pieces/*": ["../../pieces/*/index.ts"],
+      "processors/*": ["../../processors/*/index.ts"],
+      "scalars": ["../../scalars/index.ts"],
+      "scalars/*": ["../../scalars/*/index.ts"],
+      "subgraphs": ["../../subgraphs/index.ts"],
+      "subgraphs/*": ["../../subgraphs/*/index.ts"],
+      "@powerhousedao/connect/route-tree": ["../../.ph/ui/routes.gen.ts"],
+      "@powerhousedao/connect-core/route-tree": ["../../.ph/ui/routes.gen.ts"]
+    }
+  },
+  "include": [".", "../../.ph/ui/routes.gen.ts"]
+}
