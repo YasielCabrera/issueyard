@@ -11,10 +11,9 @@
     "port": 7879
   },
   "packages": [],
-  "packageRegistryUrl": "https://registry.vetra.io",
   "connect": {
     "branding": {
-      "appName": "Powerhouse Connect",
+      "appName": "ticket-landia",
       "icon": null,
       "favicon": null,
       "loader": null
@@ -26,7 +25,7 @@
       "assistantEnabled": false
     },
     "packages": {
-      "externalEnabled": true,
+      "externalEnabled": false,
       "liveReload": false
     },
     "drives": {
@@ -63,10 +62,10 @@
     },
     "reactor": {
       "featureFlags": {
-        "documentDecisions": false,
-        "authEnforcement": false,
-        "authGroups": false,
-        "authConditions": false
+        "documentDecisions": true,
+        "authEnforcement": true,
+        "authGroups": true,
+        "authConditions": true
       },
       "createSignaturePolicy": "v2-required",
       "unsupportedStoredDocuments": "refuse"
