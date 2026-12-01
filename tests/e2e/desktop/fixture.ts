@@ -1,0 +1,86 @@
+// The desktop host in CI mode (16 "Layers"), for the `desktop` project: one
+// Renown double and one stack per Playwright worker, both sides pointed at the
+// double. A describe block that needs another stack sets `desktopOptions`,
+// which starts a new worker.
+import type { Page } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
+import { t } from "../../../ui/strings/index.js";
+import {
+  buildDesktopStack,
+  type DesktopStack,
+  startDesktopStack,
+} from "../../desktop/stack.js";
+import { RenownDouble } from "../../harness/renown/index.js";
+
+export const SWITCHBOARD_PORT = 17879;
+export const CONNECT_PORT = 16879;
+
+/** The accounts the double's sign-in page offers. */
+export const ACCOUNTS = {
+  owner: { username: "Owner" },
+  intruder: {},
+} as const;
+export type AccountName = keyof typeof ACCOUNTS;
+
+export type Desktop = {
+  renown: RenownDouble;
+  stack: DesktopStack;
+  /** The lowercase address of each account. */
+  address: Record<AccountName, `0x${string}`>;
+};
+
+export type DesktopOptions = {
+  /** False starts the stack with the double unreachable, a machine without a network. */
+  renownOnline: boolean;
+};
+
+export const test = base.extend<
+  object,
+  { desktopOptions: DesktopOptions; desktop: Desktop }
+>({
+  desktopOptions: [{ renownOnline: true }, { scope: "worker", option: true }],
+  desktop: [
+    async ({ desktopOptions }, provide) => {
+      buildDesktopStack();
+      const renown = await RenownDouble.start();
+      const address = {
+        owner: renown.account("owner", ACCOUNTS.owner),
+        intruder: renown.account("intruder", ACCOUNTS.intruder),
+      };
+      const renownUrl = renown.url;
+      if (!desktopOptions.renownOnline) await renown.goOffline();
+      const stack = await startDesktopStack({
+        switchboardPort: SWITCHBOARD_PORT,
+        connectPort: CONNECT_PORT,
+        renownUrl,
+      });
+      try {
+        await provide({ renown, stack, address });
+      } finally {
+        await stack.stop();
+        await renown.stop();
+      }
+    },
+    { scope: "worker", timeout: 600_000 },
+  ],
+  baseURL: async ({ desktop }, provide) => {
+    await provide(desktop.stack.connectUrl);
+  },
+});
+
+export { expect };
+
+/**
+ * Signs `account` in through Connect's redirect: the first-run page's button
+ * opens the double's sign-in page, which returns to Connect with the user's
+ * DID. Ends on the first-run page as Connect shows it after sign-in.
+ */
+export async function signIn(page: Page, account: AccountName) {
+  await page.goto("/onboarding");
+  await page.getByRole("button", { name: t("onboarding.signIn") }).click();
+  await page.getByRole("button", { name: `Sign in as ${account}` }).click();
+  await page.waitForURL((url) => url.port === String(CONNECT_PORT));
+  await expect(
+    page.getByText(t("onboarding.signingIn")).or(page.getByRole("main")),
+  ).toBeVisible();
+}
