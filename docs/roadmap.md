@@ -58,11 +58,11 @@ Rust and the Tauri CLI are needed only for `ph run desktop dev`, which opens the
 | Item | In the specs | In this roadmap |
 |---|---|---|
 | The `desktop` CI job, which builds installers on Windows, macOS and Linux | From M0, unsigned | Starts in chunk 5 |
-| Q33, the desktop bootstrap | One spike in M0 | Split. Chunk 1 runs the parts a browser can show: sign-in from a signed-out Connect under `REQUIRE_AUTHENTICATED_CALLER`, the claim and the Switchboard restart, the `transformServerOptions` hook, the local Switchboard URL and the bearer token. Chunk 5 runs the parts that need the window: the redirect returns into the Tauri window, the staged stack carries the plugin under `hosts/`, and the origin of the window's page |
+| Q33, the desktop bootstrap | One spike in M0 | Split. Chunk 1 runs the parts a browser can show: sign-in from a signed-out Connect under `REQUIRE_AUTHENTICATED_CALLER`, the claim, which takes effect without a restart, the `transformServerOptions` hook, the local Switchboard URL and the bearer token. Chunk 5 runs the parts that need the window: the redirect returns into the Tauri window, the staged stack carries the plugin under `hosts/`, and the origin of the window's page |
 | Q13, desktop notifications and the badge | Before M6 | Split. Chunk 4 runs the browser part, the Web Notification API and `navigator.setAppBadge`. Chunk 5 runs the Tauri notification plugin on each OS |
 | The loading page of the installed app, in [15 criterion 4](specs/15-deployment-and-operations.md#acceptance-criteria) | Checked by hand from M7 | Unchanged |
 
-The split of Q33 has one cost. Chunk 1 builds the bootstrap on the browser results. If a window part fails in chunk 5, the bootstrap changes to the fallback of [15](specs/15-deployment-and-operations.md#desktop-bootstrap): the shell asks who uses the app before the stack starts, and the claim route and the restart go away. That rework touches one plugin, one route and the first-run page.
+The split of Q33 has one cost. Chunk 1 builds the bootstrap on the browser results. If a window part fails in chunk 5, the bootstrap changes to the fallback of [15](specs/15-deployment-and-operations.md#desktop-bootstrap): the shell asks who uses the app before the stack starts, and the claim route goes away. That rework touches one plugin, one route and the first-run page.
 
 The Repository and CI lane of chunk 1 writes these changes into the specs: the `desktop` row of the CI jobs and the Q33 and Q13 rows in [16](specs/16-testing-and-verification.md#spikes), and the "From" cell of the desktop installer in [15](specs/15-deployment-and-operations.md#installables).
 
