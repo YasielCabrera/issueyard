@@ -41,6 +41,13 @@ export type StackOptions = {
    * fallback file as a Linux CI runner does. `system` uses the OS keychain.
    */
   secretStore?: "file" | "system";
+  /**
+   * The Renown double's URL. Both members read `RENOWN_URL` under `ph run`:
+   * Connect's runner writes it into the served `connect.renown.url`, and the
+   * Switchboard parses it into `auth.renown.url`. A production start sets
+   * neither, so both keep `https://www.renown.id`.
+   */
+  renownUrl?: string;
   /** Added to the stack's environment; `undefined` removes a variable. */
   env?: Record<string, string | undefined>;
   readyTimeoutMs?: number;
@@ -262,6 +269,7 @@ export async function startDesktopStack(
     readyUrls: [`${switchboardUrl}/ready`, `${connectUrl}/`],
     env: {
       TICKET_LANDIA_CONNECT_PORT: String(options.connectPort),
+      RENOWN_URL: options.renownUrl,
       ...options.env,
     },
   });
