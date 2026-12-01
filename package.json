@@ -81,6 +81,7 @@
     "build": "ph-cli build",
     "vetra": "ph-cli run vetra",
     "mcp": "ph-cli mcp",
+    "check:links": "node scripts/check-links.ts docs/specs",
     "criteria": "node scripts/criteria/main.ts"
   },
   "devDependencies": {
