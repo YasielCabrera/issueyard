@@ -5,9 +5,11 @@
 import type { Page } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
+import { rmSync } from "node:fs";
 import {
   buildDesktopStack,
   type DesktopStack,
+  freshDataDir,
   startDesktopStack,
 } from "../../desktop/stack.js";
 import { RenownDouble } from "../../harness/renown/index.js";
@@ -24,7 +26,10 @@ export type AccountName = keyof typeof ACCOUNTS;
 
 export type Desktop = {
   renown: RenownDouble;
+  /** The running stack; `restart()` replaces it. */
   stack: DesktopStack;
+  /** Stops the stack and starts it again on the same data dir. */
+  restart(): Promise<DesktopStack>;
   /** The lowercase address of each account. */
   address: Record<AccountName, `0x${string}`>;
 };
@@ -49,16 +54,30 @@ export const test = base.extend<
       };
       const renownUrl = renown.url;
       if (!desktopOptions.renownOnline) await renown.goOffline();
-      const stack = await startDesktopStack({
-        switchboardPort: SWITCHBOARD_PORT,
-        connectPort: CONNECT_PORT,
-        renownUrl,
-      });
+      const dataDir = freshDataDir("e2e");
+      const start = () =>
+        startDesktopStack({
+          switchboardPort: SWITCHBOARD_PORT,
+          connectPort: CONNECT_PORT,
+          renownUrl,
+          dataDir,
+        });
+      const desktop: Desktop = {
+        renown,
+        stack: await start(),
+        address,
+        async restart() {
+          await desktop.stack.stop();
+          desktop.stack = await start();
+          return desktop.stack;
+        },
+      };
       try {
-        await provide({ renown, stack, address });
+        await provide(desktop);
       } finally {
-        await stack.stop();
+        await desktop.stack.stop();
         await renown.stop();
+        rmSync(dataDir, { recursive: true, force: true });
       }
     },
     { scope: "worker", timeout: 600_000 },
