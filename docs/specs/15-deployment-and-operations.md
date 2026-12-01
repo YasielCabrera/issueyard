@@ -93,7 +93,9 @@ First start only, after step 3:
 
 Between steps 3 and 6 the Switchboard accepts the first valid Renown token that reaches the claim route from the Connect origin. A local program that claimed first would become the admin of an empty Switchboard; the user would then see "This install belongs to 0x12ab…9f3c" and reset the install. Nothing of the user's exists yet at that point.
 
-Four things in this order are not documented and are checked together as Q33: that the claimed admin takes effect without a restart (the member can't restart), that a signed-out Connect can complete sign-in while `REQUIRE_AUTHENTICATED_CALLER` is on, that redirect sign-in returns into the Tauri window, and that the staged desktop stack carries the plugin file under `hosts/`. The first two run in M0 in a browser. The last two need the Tauri window and run at the start of M7 ([16](16-testing-and-verification.md#spikes)).
+Four things in this order are not documented and are checked together as Q33: that the claimed admin takes effect without a restart (the member can't restart), that a signed-out Connect can complete sign-in while `REQUIRE_AUTHENTICATED_CALLER` is on, that redirect sign-in returns into the Tauri window, and that the staged desktop stack carries the plugin file under `hosts/`. The first two passed in M0 in a browser, with the Renown double ([spikes/q33](../../spikes/q33/README.md)). The last two need the Tauri window and run at the start of M7 ([16](16-testing-and-verification.md#spikes)).
+
+The first-run page remembers a successful claim in the browser and doesn't send it again: a claim needs the Switchboard to verify a token, which needs Renown after a restart without a network (Q23).
 
 **If Q33 fails**, the shell asks who uses the app before the stack starts (`signIn` in `hosts/desktop/app.json`), which also gives each user their own data folder. The plugin takes the address from what the shell hands to the stack and sets the admin in the first start. The claim route and the restart go away, and the first-run page starts at its second step.
 
@@ -105,8 +107,8 @@ The default is `reactor.port` of `powerhouse.config.json`, `7879` in this reposi
 
 ### What Connect needs from the local Switchboard
 
-- **The GraphQL URL.** The Switchboard member's outputs include its `origin` and `endpoints.graphql`, and the desktop host already passes outputs to the Connect member through `$output` tokens. ticket-landia's client reads the origin from there. With the port pinned, the URL is also a constant of the build (`http://127.0.0.1:7879/graphql`), which is the fallback when no API exposes the output to code in Connect. Which of the two holds is the last part of Q33.
-- **The bearer token.** Connect's Renown session issues it: the token names the Connect app key as its issuer and the user's address as its subject, and the server sees them as `request.user`. The index client asks the session for a token for each request and stores none. It is the same identity the browser reactor syncs with, so the local Switchboard needs no second sign-in.
+- **The GraphQL URL.** The desktop host passes the Switchboard member's outputs to the Connect member through `$output` tokens, and the Connect host serves them as the runtime config's default drive, `http://localhost:<port>/d/system`. ticket-landia's client reads it with `useDefaultDrivesUrl()` (`@powerhousedao/reactor-browser`), takes the origin and rewrites `localhost` to `127.0.0.1` ([14 §2](14-security.md#origin)), so it follows `--switchboard-port`, which a build constant wouldn't (Q33). A default drive that isn't on loopback means the Connect isn't a desktop.
+- **The bearer token.** Connect's Renown session issues it: the token names the Connect app key as its issuer and the user's address as its subject, and the server sees them as `request.user`, and a route as `ctx.user` with `appKey` (Q33). The index client asks `ambientRenownTokenProvider()` for a token for each request (600 seconds, no `aud` claim) and stores none. It is the same identity the browser reactor syncs with, so the local Switchboard needs no second sign-in.
 
 ## Bot identity
 

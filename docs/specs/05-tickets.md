@@ -334,13 +334,7 @@ The composer sits under the activity timeline. It uses the same editor (Write an
 
 ### If reducers can't read the signer
 
-Author fields and author-only rules assume that a reducer sees the operation's signer (Q18). If the spike shows it doesn't, these rules replace the ones above:
-
-- `INIT_TICKET`, `ADD_COMMENT`, `ADD_REACTION` and `ADD_LINK` take an `actor` input, `{address, appKey}`, which the client fills with its own signer. The reducer copies it into `createdBy`, `author`, `Reaction.address` and `addedBy`. `REMOVE_REACTION` takes the same input, because without it the reducer can't tell whose reaction to remove.
-- The input is a claim. Processors, the index and the UI accept it only when it equals the operation's verified signer, and treat a mismatch as a forged operation ([14 §4](14-security.md#4-authorization-invariants)). Q18 also checks that processors and Connect's history see that signer.
-- `EDIT_COMMENT` and `DELETE_COMMENT` become bot-only operations, because no reducer can compare the signer with `author.address`. People reach them through the `editComment` and `deleteComment` mutations ([18](18-index-api.md#administrative-mutations)), which check that the caller is the comment's author and answer `NOT_COMMENT_AUTHOR` otherwise. `NotCommentAuthor` leaves the reducer, which can no longer check it.
-- The cost: editing and deleting a comment need the workspace's owner, so they don't work offline. The controls are disabled offline with "Editing comments needs a connection to *host*". Writing a comment still works offline.
-- Acceptance criterion 13 then tests the mutations instead of the reducer.
+They can. Q18 showed that a reducer sees the operation's verified signer in `action.context.signer` ([spikes/q18](../../spikes/q18/README.md)), so author fields and author-only rules stay in the reducers. No operation takes an `actor` input, and editing and deleting a comment stay ordinary operations that work offline.
 
 ## Activity timeline
 
