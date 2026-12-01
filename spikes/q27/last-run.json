@@ -1,0 +1,363 @@
+{
+  "question": "Q27",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T19:33:29.856Z",
+  "runs": [
+    {
+      "variant": "settings of 14 §3",
+      "keys": {
+        "owner": "did:key:zDnaewnTUKwssd56oRShPF6myjHAcTvZms8RkRD56qbJVzdhw",
+        "replica": "did:key:zDnaey5n9e4bgDVxuKKnFBxgWJAmgtzBZzBYoFUtAaFPygGuL"
+      },
+      "settledWithin30s": false,
+      "documents": {
+        "ownerCreated": {
+          "owner": {
+            "global": 5,
+            "auth": 1,
+            "document": 2
+          },
+          "replica": {
+            "global": 7,
+            "auth": 1,
+            "document": 2
+          },
+          "counter": {
+            "owner": 101,
+            "replica": 1011
+          },
+          "globalOperationsWithSkip": {
+            "owner": 0,
+            "replica": 0
+          }
+        },
+        "clientCreated": {
+          "owner": null,
+          "replica": {
+            "global": 3,
+            "auth": 1,
+            "document": 2
+          },
+          "counter": {
+            "owner": null,
+            "replica": 2
+          }
+        }
+      },
+      "replicaDeadLetters": [
+        {
+          "document": "ownerCreated",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        },
+        {
+          "document": "ownerCreated",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        },
+        {
+          "document": "clientCreated",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        },
+        {
+          "document": "clientCreated",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        },
+        {
+          "document": "clientCreated",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        },
+        {
+          "document": "drive",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        },
+        {
+          "document": "drive",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Forbidden: insufficient permissions to execute operation \"CREATE_DOCUMENT\" on this document"
+        }
+      ],
+      "processors": {
+        "owner": {
+          "indexInstances": 1,
+          "operationsReceived": {
+            "ownerCreated": 5
+          },
+          "distinctOperationIdsReceived": {
+            "ownerCreated": 5
+          },
+          "redeliveredAtNewIndex": 0,
+          "claimed": 5,
+          "alreadyClaimed": 0,
+          "staleSkipped": 0,
+          "botDecisions": [
+            {
+              "document": "ownerCreated",
+              "owns": true,
+              "dispatched": true,
+              "status": "PENDING",
+              "error": null
+            }
+          ],
+          "errors": []
+        },
+        "replica": {
+          "indexInstances": 1,
+          "operationsReceived": {
+            "ownerCreated": 7,
+            "clientCreated": 3
+          },
+          "distinctOperationIdsReceived": {
+            "ownerCreated": 7,
+            "clientCreated": 3
+          },
+          "redeliveredAtNewIndex": 0,
+          "claimed": 10,
+          "alreadyClaimed": 0,
+          "staleSkipped": 0,
+          "botDecisions": [
+            {
+              "document": "ownerCreated",
+              "owns": false,
+              "dispatched": false,
+              "status": null,
+              "error": null
+            },
+            {
+              "document": "clientCreated",
+              "owns": false,
+              "dispatched": false,
+              "status": null,
+              "error": null
+            },
+            {
+              "document": "ownerCreated",
+              "owns": false,
+              "dispatched": false,
+              "status": null,
+              "error": null
+            }
+          ],
+          "errors": []
+        },
+        "hostKeysSeen": [
+          "did:key:zDnaewnTUKwssd56oRShPF6myjHAcTvZms8RkRD56qbJVzdhw",
+          "did:key:zDnaey5n9e4bgDVxuKKnFBxgWJAmgtzBZzBYoFUtAaFPygGuL"
+        ]
+      },
+      "indexRows": {
+        "owner": [
+          {
+            "document_id": "WaRNX0DuhML71c23WaHQobHJe3rfXYvyPLGsVzXrglI",
+            "drive_id": "KFzGSoBcpQ_LwUhYkneknSAqQ1ModLjwGzX0DZ58jsA",
+            "counter": 101,
+            "items": "a1=answered by the bot",
+            "text": "did:key:zDnaewnTUKwssd56oRShPF6myjHAcTvZms8RkRD56qbJVzdhw",
+            "head_index": 4
+          }
+        ],
+        "replica": [
+          {
+            "document_id": "QENBsLrjbgmcm1PdOEc7owxAZ8u9kjnbnIay_60bwvA",
+            "drive_id": "KFzGSoBcpQ_LwUhYkneknSAqQ1ModLjwGzX0DZ58jsA",
+            "counter": 2,
+            "items": "b1=q27-trigger:b1",
+            "text": "did:key:zDnaewnTUKwssd56oRShPF6myjHAcTvZms8RkRD56qbJVzdhw",
+            "head_index": 2
+          },
+          {
+            "document_id": "WaRNX0DuhML71c23WaHQobHJe3rfXYvyPLGsVzXrglI",
+            "drive_id": "KFzGSoBcpQ_LwUhYkneknSAqQ1ModLjwGzX0DZ58jsA",
+            "counter": 1011,
+            "items": "a1=answered by the bot|a2=q27-trigger:a2",
+            "text": "did:key:zDnaewnTUKwssd56oRShPF6myjHAcTvZms8RkRD56qbJVzdhw",
+            "head_index": 6
+          }
+        ],
+        "ownerRowsMatchOwnerDocuments": true,
+        "replicaRowsMatchReplicaDocuments": true,
+        "equalRowForRow": false,
+        "equalIgnoringHeadIndex": false
+      }
+    },
+    {
+      "variant": "variant: defaultProtection off on the owner",
+      "keys": {
+        "owner": "did:key:zDnaewNchsL1uWNjXG5B8y3Ra6iSXkDYXTYp8qYVTe2NcNWVX",
+        "replica": "did:key:zDnaeqsPkdvdtaz22M9GQuxChTKSy5115xiGH3Dtp8gJYKtGk"
+      },
+      "settledWithin30s": true,
+      "documents": {
+        "ownerCreated": {
+          "owner": {
+            "global": 11,
+            "auth": 1,
+            "document": 2
+          },
+          "replica": {
+            "global": 12,
+            "auth": 1,
+            "document": 2
+          },
+          "counter": {
+            "owner": 1111,
+            "replica": 1111
+          },
+          "globalOperationsWithSkip": {
+            "owner": 2,
+            "replica": 1
+          }
+        },
+        "clientCreated": {
+          "owner": {
+            "global": 4,
+            "auth": 1,
+            "document": 2
+          },
+          "replica": {
+            "global": 4,
+            "auth": 1,
+            "document": 2
+          },
+          "counter": {
+            "owner": 2,
+            "replica": 2
+          }
+        }
+      },
+      "replicaDeadLetters": [],
+      "processors": {
+        "owner": {
+          "indexInstances": 1,
+          "operationsReceived": {
+            "ownerCreated": 11,
+            "clientCreated": 4
+          },
+          "distinctOperationIdsReceived": {
+            "ownerCreated": 9,
+            "clientCreated": 4
+          },
+          "redeliveredAtNewIndex": 2,
+          "claimed": 15,
+          "alreadyClaimed": 0,
+          "staleSkipped": 0,
+          "botDecisions": [
+            {
+              "document": "ownerCreated",
+              "owns": true,
+              "dispatched": true,
+              "status": "PENDING",
+              "error": null
+            },
+            {
+              "document": "ownerCreated",
+              "owns": true,
+              "dispatched": true,
+              "status": "PENDING",
+              "error": null
+            },
+            {
+              "document": "clientCreated",
+              "owns": true,
+              "dispatched": true,
+              "status": "PENDING",
+              "error": null
+            }
+          ],
+          "errors": []
+        },
+        "replica": {
+          "indexInstances": 1,
+          "operationsReceived": {
+            "ownerCreated": 12,
+            "clientCreated": 4
+          },
+          "distinctOperationIdsReceived": {
+            "ownerCreated": 9,
+            "clientCreated": 4
+          },
+          "redeliveredAtNewIndex": 3,
+          "claimed": 16,
+          "alreadyClaimed": 0,
+          "staleSkipped": 0,
+          "botDecisions": [
+            {
+              "document": "ownerCreated",
+              "owns": false,
+              "dispatched": false,
+              "status": null,
+              "error": null
+            },
+            {
+              "document": "clientCreated",
+              "owns": false,
+              "dispatched": false,
+              "status": null,
+              "error": null
+            },
+            {
+              "document": "ownerCreated",
+              "owns": false,
+              "dispatched": false,
+              "status": null,
+              "error": null
+            }
+          ],
+          "errors": []
+        },
+        "hostKeysSeen": [
+          "did:key:zDnaewnTUKwssd56oRShPF6myjHAcTvZms8RkRD56qbJVzdhw",
+          "did:key:zDnaey5n9e4bgDVxuKKnFBxgWJAmgtzBZzBYoFUtAaFPygGuL",
+          "did:key:zDnaewNchsL1uWNjXG5B8y3Ra6iSXkDYXTYp8qYVTe2NcNWVX",
+          "did:key:zDnaeqsPkdvdtaz22M9GQuxChTKSy5115xiGH3Dtp8gJYKtGk"
+        ]
+      },
+      "indexRows": {
+        "owner": [
+          {
+            "document_id": "ZkOR6RrCGEjtRFVHtA-hKpS_HaUeYf184tdF8m9hQr8",
+            "drive_id": "3R9qoO0tQRr2YoR8pLiMTRM-nvpjUQtMy0n9MRX0SP0",
+            "counter": 1111,
+            "items": "a1=answered by the bot|a2=answered by the bot",
+            "text": "did:key:zDnaewNchsL1uWNjXG5B8y3Ra6iSXkDYXTYp8qYVTe2NcNWVX",
+            "head_index": 10
+          },
+          {
+            "document_id": "_1Qexh_Dha5MxdvELyGBEkXad6xEUYtWRKo3Xl1QBIw",
+            "drive_id": "3R9qoO0tQRr2YoR8pLiMTRM-nvpjUQtMy0n9MRX0SP0",
+            "counter": 2,
+            "items": "b1=answered by the bot",
+            "text": "did:key:zDnaewNchsL1uWNjXG5B8y3Ra6iSXkDYXTYp8qYVTe2NcNWVX",
+            "head_index": 3
+          }
+        ],
+        "replica": [
+          {
+            "document_id": "ZkOR6RrCGEjtRFVHtA-hKpS_HaUeYf184tdF8m9hQr8",
+            "drive_id": "3R9qoO0tQRr2YoR8pLiMTRM-nvpjUQtMy0n9MRX0SP0",
+            "counter": 1111,
+            "items": "a1=answered by the bot|a2=answered by the bot",
+            "text": "did:key:zDnaewNchsL1uWNjXG5B8y3Ra6iSXkDYXTYp8qYVTe2NcNWVX",
+            "head_index": 11
+          },
+          {
+            "document_id": "_1Qexh_Dha5MxdvELyGBEkXad6xEUYtWRKo3Xl1QBIw",
+            "drive_id": "3R9qoO0tQRr2YoR8pLiMTRM-nvpjUQtMy0n9MRX0SP0",
+            "counter": 2,
+            "items": "b1=answered by the bot",
+            "text": "did:key:zDnaewNchsL1uWNjXG5B8y3Ra6iSXkDYXTYp8qYVTe2NcNWVX",
+            "head_index": 3
+          }
+        ],
+        "ownerRowsMatchOwnerDocuments": true,
+        "replicaRowsMatchReplicaDocuments": true,
+        "equalRowForRow": false,
+        "equalIgnoringHeadIndex": true
+      }
+    }
+  ]
+}
