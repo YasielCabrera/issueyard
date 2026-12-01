@@ -81,7 +81,8 @@
     "build": "ph-cli build",
     "vetra": "ph-cli run vetra",
     "mcp": "ph-cli mcp",
-    "seed": "node --import ./tests/harness/register-native-ts.mjs scripts/seed/cli.ts"
+    "seed": "node --import ./tests/harness/register-native-ts.mjs scripts/seed/cli.ts",
+    "spike:q18": "node --import ./tests/harness/register-native-ts.mjs spikes/q18/run.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",
