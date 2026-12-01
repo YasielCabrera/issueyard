@@ -78,7 +78,8 @@ export type ClientPeerOptions = {
   name: string;
   identity: TestIdentity;
   renown: RenownDouble;
-  switchboard: TestSwitchboard;
+  /** Only its GraphQL URL is used, so a Switchboard started another way fits too. */
+  switchboard: Pick<TestSwitchboard, "graphqlUrl">;
   /** Model modules such as `Spike`; materialized versions type-check as `object`. */
   documentModels: object[];
   featureFlags?: Partial<FeatureFlags>;
@@ -117,7 +118,9 @@ export async function startClientPeer(
       ...options.documentModels,
     ] as DocumentModelModule[])
     .withExecutorConfig({ featureFlags: flags })
-    .withJwtHandler((url) => identity.bearerToken(url))
+    // Without `aud`, as Connect's ambientRenownTokenProvider asks: the
+    // Switchboard's verifier refuses a token that carries an audience.
+    .withJwtHandler(() => identity.bearerToken())
     .withChannelScheme(ChannelScheme.CONNECT);
   const module = await new ReactorClientBuilder()
     .withSigner(
