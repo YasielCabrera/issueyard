@@ -24,6 +24,7 @@ import {
   startDesktopStack,
   startPhRun,
 } from "./stack.ts";
+import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 
 const switchboardPort = Number(
   process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
@@ -110,12 +111,36 @@ function specReactorBlock(): unknown {
     .reactor;
 }
 
+/** `GET /d/system` as `token`: 200 for the admin, 404 for a caller who may not read it. */
+async function systemDriveStatus(switchboardUrl: string, token: string) {
+  const response = await fetch(`${switchboardUrl}/d/system`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return response.status;
+}
+
+function claim(stack: DesktopStack, token: string, origin = stack.connectUrl) {
+  return fetch(`${stack.switchboardUrl}/api/ticket-landia/bootstrap/claim`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, origin },
+  });
+}
+
 describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
   "the desktop host in CI mode",
   () => {
-    beforeAll(() => {
+    let renown: RenownDouble;
+    let owner: TestIdentity;
+    let other: TestIdentity;
+    beforeAll(async () => {
       buildDesktopStack();
+      renown = await RenownDouble.start();
+      owner = await renown.identity("owner");
+      other = await renown.identity("other");
     }, 600_000);
+    afterAll(async () => {
+      await renown.stop();
+    });
 
     describe("a fresh install", () => {
       let stack: DesktopStack | undefined;
@@ -124,7 +149,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         return stack;
       };
       beforeAll(async () => {
-        stack = await startDesktopStack(ports);
+        stack = await startDesktopStack({ ...ports, renownUrl: renown.url });
       }, START);
       afterAll(async () => {
         if (!stack) return;
@@ -229,15 +254,68 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(running().log()).toContain('"event":"unclaimed"');
       });
 
-      // The rest of spec 16 criterion 8: signing in as the Renown double's test identity is the second
-      // agent's part of the bootstrap lane.
-      it.todo("signs in as a test identity from the Renown double");
+      // AC 16-8
+      it("accepts a test identity from the Renown double", async () => {
+        expect(running().log()).toContain(
+          `Renown credentials will be verified against ${renown.url}`,
+        );
+        const graphql = await fetch(`${running().switchboardUrl}/graphql`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${await owner.bearerToken()}`,
+          },
+          body: JSON.stringify({ query: "{ __typename }" }),
+        });
+        expect(graphql.status).toBe(200);
+      });
 
-      // Spec 15 criterion 3 needs a real Renown token: claim from the Connect origin, see
-      // the address become the only admin at once, and INSTALL_CLAIMED for a
-      // second address. The handler's logic is covered in
-      // subgraphs/ticket-landia/bootstrap-claim.test.ts.
-      it.todo("claims the install with the Renown double's token");
+      // AC 15-3
+      it("claims the install with a double token: the address is the only admin at once", async () => {
+        const ownerToken = await owner.bearerToken();
+        const otherToken = await other.bearerToken();
+        const url = running().switchboardUrl;
+        expect(await systemDriveStatus(url, ownerToken)).toBe(404);
+
+        const foreign = await claim(
+          running(),
+          ownerToken,
+          "http://evil.example",
+        );
+        expect(foreign.status).toBe(403);
+        expect(
+          ((await foreign.json()) as { error: { code: string } }).error.code,
+        ).toBe("ORIGIN_NOT_ALLOWED");
+
+        const claimed = await claim(running(), ownerToken);
+        expect(claimed.status).toBe(200);
+        expect(await claimed.json()).toEqual({ restart: false });
+        const record = JSON.parse(
+          readFileSync(
+            path.join(
+              running().dataDir,
+              ".ph",
+              "ticket-landia",
+              "install.json",
+            ),
+            "utf8",
+          ),
+        ) as { address: string };
+        expect(record.address).toBe(owner.address);
+
+        // No restart: the admin list the services read changed in place.
+        expect(await systemDriveStatus(url, ownerToken)).toBe(200);
+        expect(await systemDriveStatus(url, otherToken)).toBe(404);
+
+        const second = await claim(running(), otherToken);
+        expect(second.status).toBe(403);
+        expect(await second.json()).toMatchObject({
+          error: { code: "INSTALL_CLAIMED", owner: owner.address },
+        });
+        expect(await systemDriveStatus(url, otherToken)).toBe(404);
+        const again = await claim(running(), ownerToken);
+        expect(await again.json()).toEqual({ restart: false });
+      });
     });
 
     it(
@@ -292,6 +370,47 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         }
       },
       START,
+    );
+
+    // AC 15-3
+    it(
+      "sets the claimed address as the only admin at the next start, without a claim",
+      async () => {
+        const dataDir = freshDataDir("claimed");
+        const first = await startDesktopStack({
+          ...ports,
+          dataDir,
+          renownUrl: renown.url,
+        });
+        try {
+          expect((await claim(first, await owner.bearerToken())).status).toBe(
+            200,
+          );
+        } finally {
+          await first.stop();
+        }
+        const second = await startDesktopStack({
+          ...ports,
+          dataDir,
+          renownUrl: renown.url,
+        });
+        try {
+          expect(second.log()).toContain(
+            '"event":"admin_from_install_record","admins":1',
+          );
+          const url = second.switchboardUrl;
+          expect(await systemDriveStatus(url, await owner.bearerToken())).toBe(
+            200,
+          );
+          expect(await systemDriveStatus(url, await other.bearerToken())).toBe(
+            404,
+          );
+        } finally {
+          await second.stop();
+          rmSync(dataDir, { recursive: true, force: true });
+        }
+      },
+      2 * START,
     );
 
     // AC 15-4
