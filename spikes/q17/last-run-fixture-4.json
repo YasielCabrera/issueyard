@@ -1,0 +1,113 @@
+{
+  "question": "Q17",
+  "powerhouse": "6.3.0-dev.17",
+  "flags": "documentDecisions, authEnforcement, authGroups, authConditions all on, every peer",
+  "sizes": {
+    "autosaves": 500,
+    "comments": 1000,
+    "registry": 10000
+  },
+  "verdict": [
+    {
+      "fixture": "offline edit of a 10000-operation document",
+      "converged": false,
+      "anyError": false,
+      "anyDeadLetter": true,
+      "anyPeerInErrorStatus": true,
+      "elapsedMs": 285693
+    }
+  ],
+  "results": [
+    {
+      "name": "offline edit of a 10000-operation document",
+      "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+      "peers": {
+        "switchboard": {
+          "revision": 10000,
+          "operations": 10000,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [],
+          "syncStatus": "OUTGOING",
+          "state": {
+            "text": "",
+            "textRevision": "r0",
+            "counter": 0,
+            "items": 10000
+          }
+        },
+        "peer": {
+          "revision": 1,
+          "operations": 1,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [
+            {
+              "id": "syncop-1e521faf-7878-49f6-aa9c-d79642bb0687-1796146830550-20",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            },
+            {
+              "id": "syncop-1e521faf-7878-49f6-aa9c-d79642bb0687-1796146826811-12",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            }
+          ],
+          "syncStatus": "ERROR",
+          "state": {
+            "text": "alice offline",
+            "textRevision": "g1",
+            "counter": 0,
+            "items": 0
+          }
+        },
+        "bob": {
+          "revision": 1,
+          "operations": 1,
+          "outOfTimestampOrder": 0,
+          "skipped": [],
+          "errors": [],
+          "deadLetters": [
+            {
+              "id": "syncop-e524a689-b9b8-499c-a5bc-6ef6fd0f3167-1796146829915-16",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            },
+            {
+              "id": "syncop-e524a689-b9b8-499c-a5bc-6ef6fd0f3167-1796146826206-5",
+              "documentId": "yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o",
+              "errorSource": "inbox",
+              "errorType": "UNCLASSIFIED",
+              "errorMessage": "Failed to apply operations: The operation was aborted due to timeout"
+            }
+          ],
+          "syncStatus": "ERROR",
+          "state": {
+            "text": "",
+            "textRevision": "r0",
+            "counter": 0,
+            "items": 1
+          }
+        }
+      },
+      "converged": false,
+      "anyError": false,
+      "anyDeadLetter": true,
+      "anyPeerInErrorStatus": true,
+      "stuck": [
+        "settle: settle stalled for 20000 ms: switchboard:FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:{\"document\":3,\"global\":1,\"local\":0}:SYNCED|peer:FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:{\"document\":3,\"global\":1,\"local\":0}:SYNCED|bob:FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:{\"document\":3,\"global\":1,\"local\":0}:SYNCED|switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":0,\"local\":0}:ERROR|bob:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":0,\"local\":0}:ERROR|peer-FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:96:0:2|bob-FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:96:0:2|1e521faf-7878-49f6-aa9c-d79642bb0687:0:39:0|e524a689-b9b8-499c-a5bc-6ef6fd0f3167:0:39:0",
+        "settle: settle stalled for 20000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|bob:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|peer-FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:96:0:2|bob-FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:96:0:2|1e521faf-7878-49f6-aa9c-d79642bb0687:0:39:0|e524a689-b9b8-499c-a5bc-6ef6fd0f3167:0:39:0",
+        "final settle: settle stalled for 20000 ms: switchboard:FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:{\"document\":3,\"global\":1,\"local\":0}:SYNCED|peer:FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:{\"document\":3,\"global\":1,\"local\":0}:SYNCED|bob:FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:{\"document\":3,\"global\":1,\"local\":0}:SYNCED|switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|bob:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":1,\"local\":0}:ERROR|peer-FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:96:0:2|bob-FCaVnKCj0YmlsuDR0E5n9RdVT2fs01vzIs_xzQp70P8:96:0:2|1e521faf-7878-49f6-aa9c-d79642bb0687:0:39:0|e524a689-b9b8-499c-a5bc-6ef6fd0f3167:0:39:0"
+      ],
+      "elapsedMs": 285693
+    }
+  ]
+}
