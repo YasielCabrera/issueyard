@@ -321,6 +321,7 @@ If something fails before step 9, the owner cancels in the dialog, or the operat
 13. [M9][manual] A person who follows [Run your own home](#run-your-own-home) from a clean machine, with no help, reaches a workspace they can open from a second device.
 14. [M7] Installing a release over the previous one, on a desktop that holds a seeded workspace, keeps every ticket, comment and attachment, migrates the stores at the first start, and keeps a copy of the previous stores until the next successful start.
 15. [M7][manual] A person installs the release on a clean Windows machine and on a clean macOS machine, signs in with a wallet, creates a workspace and a ticket, and connects an agent through `ticket-landia-mcp`, with no help and no hosted Switchboard.
+16. [M0] After the first sign-in and the claim, the desktop Switchboard's key is delegated to the signed-in address from the first-run page, with no terminal step and no restart. A document the Switchboard then writes as the bot reaches the signed-in Connect, signed by that address and the Switchboard's key. A document Connect creates reaches the Switchboard. A later first run with a valid credential starts no approval, and the delegation survives a restart.
 
 ## Later
 

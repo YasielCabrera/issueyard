@@ -352,8 +352,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(await again.json()).toEqual({ restart: false });
       });
 
-      // AC 15-3. The delegation of 15 "Desktop bootstrap", step 8, which no
-      // criterion names yet.
+      // AC 15-16
       it("delegates its own key to the owner through Renown's console, without a restart", async () => {
         const url = running().switchboardUrl;
         const connect = running().connectUrl;

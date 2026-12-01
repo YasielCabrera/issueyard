@@ -20,8 +20,7 @@ import { approveHostKey, expect, signIn, test } from "./fixture.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "host-key" } });
 
-// AC 15-3. The delegation itself has no criterion yet; the report that adds
-// this test proposes one for 15.
+// AC 15-16
 test("the first run delegates the Switchboard's key, and the bot's writes then reach Connect both ways", async ({
   page,
   desktop,
