@@ -1,0 +1,3206 @@
+{
+  "question": "Q2",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-01T18:18:49.250Z",
+  "steps": [
+    {
+      "label": "group: INITIALIZE_AUTH by the bot",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-c310-75d2-b50d-39d0068e03f2",
+            "scope": "auth",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "group: SET_GROUP_NAME, ADD_MEMBER alice, ADD_MEMBER carol",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-c344-707a-b28b-54ece3fb0a3a",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          },
+          {
+            "actionId": "01a232d4-c344-707b-9d7a-a09896e9df74",
+            "scope": "global",
+            "index": 1,
+            "kind": "applied"
+          },
+          {
+            "actionId": "01a232d4-c344-707c-8684-2d1851aad2a3",
+            "scope": "global",
+            "index": 2,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "ticket: INITIALIZE_AUTH by the bot",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-c3ba-758a-bf40-7ac7490d13fd",
+            "scope": "auth",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "online: alice INCREMENT 1 (in the group)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-db4d-7528-8db5-3ea842fd6149",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "online: mallory INCREMENT 10 (outside, enforcing reactor)",
+      "thrown": "JobFailedError: Authorization denied: 0x7072837490454930668158b6a546449f977c62ba may not execute INCREMENT in scope \"global\" of document SRP260W9JTlfB3DCkL6so2FfI0DEDd1KH3CudjS2b0g"
+    },
+    {
+      "label": "online: raw INCREMENT 100 (outside, flags-off reactor)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-db7d-7161-ad03-b5245ab9f3bb",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "offline: mallory INCREMENT 1000",
+      "thrown": "JobFailedError: Authorization denied: 0x7072837490454930668158b6a546449f977c62ba may not execute INCREMENT in scope \"global\" of document SRP260W9JTlfB3DCkL6so2FfI0DEDd1KH3CudjS2b0g"
+    },
+    {
+      "label": "offline: carol INCREMENT 10000 (still a member)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-e5cd-716f-baed-7054072f2fdf",
+            "scope": "global",
+            "index": 2,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "group: REMOVE_MEMBER carol by the bot",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-e617-77d1-a0bd-ea0f445a6bb6",
+            "scope": "global",
+            "index": 3,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "offline: carol INCREMENT 100000 (after her removal)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-e67c-7247-8cfa-69e247011563",
+            "scope": "global",
+            "index": 3,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "drive: INITIALIZE_AUTH by the bot",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d4-f014-76e2-ba90-151cf516a437",
+            "scope": "auth",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "drive child: mallory INCREMENT 1 (outside the group)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d5-7152-7657-ad7b-b09186854407",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "initialState child: mallory INCREMENT 1 (outside the group)",
+      "thrown": "JobFailedError: Authorization denied: 0x7072837490454930668158b6a546449f977c62ba may not execute INCREMENT in scope \"global\" of document 9DNqDzdPWu_L8sbILrOQj5v_jjPq9LABLhiGDCQnWBg"
+    },
+    {
+      "label": "initialState child: alice INCREMENT 1 (in the group)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d6-5d48-7522-b09a-1d9f4521ff0a",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "late child: INITIALIZE_AUTH by alice (not the creator)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d7-4976-775b-9bc8-ad49bba1e460",
+            "scope": "auth",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "late child: INITIALIZE_AUTH by the bot (the creator)",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d7-beef-73a7-9653-b4a7ddefe269",
+            "scope": "auth",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "open group: mallory ADD_MEMBER mallory",
+      "status": "READ_READY",
+      "result": {
+        "actions": [
+          {
+            "actionId": "01a232d8-aaed-7648-87ef-31e0e3dd7f31",
+            "scope": "global",
+            "index": 0,
+            "kind": "applied"
+          }
+        ],
+        "allApplied": true
+      }
+    },
+    {
+      "label": "owned group: mallory ADD_MEMBER mallory",
+      "thrown": "JobFailedError: Authorization denied: 0x7072837490454930668158b6a546449f977c62ba may not execute ADD_MEMBER in scope \"global\" of document XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+    }
+  ],
+  "setup": {
+    "switchboardAuth": {
+      "enabled": true,
+      "resolveIdentity": true,
+      "admins": [
+        "0x286d7271d9d3359ae7f43be53faf963568604204"
+      ],
+      "documentPermissions": {
+        "enabled": true
+      },
+      "defaultProtection": true,
+      "requireAuthenticatedCaller": true
+    },
+    "featureFlags": {
+      "documentDecisions": true,
+      "authEnforcement": true,
+      "authGroups": true,
+      "authConditions": true
+    },
+    "identities": {
+      "operator": "0x286d7271d9d3359ae7f43be53faf963568604204 (in ADMINS, never writes documents)",
+      "bot": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9 (the Switchboard, signed in as q02-bot)",
+      "alice": "0xebe837e160b682a96cb05626414ccf0753b0990e (in the group)",
+      "carol": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a (in the group, removed while offline)",
+      "mallory": "0x7072837490454930668158b6a546449f977c62ba (outside the group)",
+      "raw": "0x751bc930023404167c44e379a08dc92ff58377af (outside the group, a reactor with the four flags off)"
+    }
+  },
+  "driveGateGrants": {
+    "alice@drive": 200,
+    "alice@group": 200,
+    "alice@ticket": 200,
+    "carol@drive": 200,
+    "carol@group": 200,
+    "carol@ticket": 200,
+    "mallory@drive": 200,
+    "mallory@group": 200,
+    "mallory@ticket": 200,
+    "raw@drive": 200,
+    "raw@group": 200,
+    "raw@ticket": 200
+  },
+  "initialSyncSettled": true,
+  "groupOnEachSide": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e",
+          "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot edits the roster"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads the roster"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e",
+          "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot edits the roster"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads the roster"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "carol": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e",
+          "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot edits the roster"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads the roster"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e",
+          "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot edits the roster"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads the roster"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "raw": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e",
+          "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot edits the roster"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads the roster"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "switchboardPredictions": {
+    "alice": {
+      "data": {
+        "evaluateActions": {
+          "evaluations": [
+            {
+              "decision": "ALLOW",
+              "reason": null
+            }
+          ],
+          "allAllowed": true
+        }
+      }
+    },
+    "mallory": {
+      "data": {
+        "evaluateActions": {
+          "evaluations": [
+            {
+              "decision": "DENY",
+              "reason": "no grant permits this operation"
+            }
+          ],
+          "allAllowed": false
+        }
+      }
+    }
+  },
+  "onlineSettled": true,
+  "online": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "carol": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "raw": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeoNXAG84HdsA327m78uTU4oemcAmwETxN74QoeZ4zt8xv",
+            "address": "0x751bc930023404167c44e379a08dc92ff58377af",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 101,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 1,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "beforeReconnect": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "carol": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 110001,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 10000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "offlineSettled": true,
+  "afterReconnect": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 10001,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 10000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 10001,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 10000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "carol": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 10001,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 10000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 4,
+          "skip": 1,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 10001,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 10000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "raw": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeoNXAG84HdsA327m78uTU4oemcAmwETxN74QoeZ4zt8xv",
+            "address": "0x751bc930023404167c44e379a08dc92ff58377af",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          },
+          {
+            "appKey": "did:key:zDnaeyWM1fgHmNaCA2kr58pAenW56xMggLdkB8BigzrZVVGth",
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 10101,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 1,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x751bc930023404167c44e379a08dc92ff58377af"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 10000
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        },
+        {
+          "scope": "global",
+          "index": 4,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 100000
+          },
+          "error": null,
+          "deniedReason": "no grant permits this operation",
+          "signer": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "drivePolicy": {
+    "version": 1,
+    "grants": [
+      {
+        "id": "members",
+        "effect": "allow",
+        "principal": {
+          "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+        },
+        "capability": {
+          "can": "execute"
+        },
+        "description": "group members write"
+      },
+      {
+        "id": "bot",
+        "effect": "allow",
+        "principal": {
+          "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        "capability": {
+          "can": "execute"
+        },
+        "description": "the bot writes everything"
+      },
+      {
+        "id": "read",
+        "effect": "allow",
+        "principal": {
+          "anyone": true
+        },
+        "capability": {
+          "can": "read"
+        },
+        "description": "everyone reads"
+      }
+    ]
+  },
+  "peerCreatedChild": {
+    "switchboard": {
+      "present": false,
+      "state": null,
+      "auth": null,
+      "operations": [],
+      "syncStatus": null,
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "seen": [],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 0,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 0,
+        "grants": []
+      },
+      "operations": [],
+      "syncStatus": "ERROR",
+      "deadLetters": [
+        {
+          "errorSource": "outbox",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "GraphQL errors: [\n  {\n    \"message\": \"Forbidden: insufficient permissions to execute operation \\\"CREATE_DOCUMENT\\\" on this document\",\n    \"path\": [\n      \"pushSyncEnvelopes\"\n    ],\n    \"extensions\": {\n      \"code\": \"FORBIDDEN\",\n      \"stacktrace\": [\n        \"GraphQLError: Forbidden: insufficient permissions to execute operation \\\"CREATE_DOCUMENT\\\" on this document\",\n        \"    at downstreamServiceError (/home/yasiel/.vetra-code/worktrees/ticket-landia/vetra-04c2dcf4-37b86cf242c0690c/node_modules/.pnpm/@apollo+gateway@2.14.4_graphql@16.12.0_supports-color@8.1.1/node_modules/@apollo/gateway/di"
+        }
+      ]
+    }
+  },
+  "driveChild": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaeyzstga9UDBfTYRHmhyi7NchFG6dxgvvr1QipToR8UH2x",
+            "address": "0x7072837490454930668158b6a546449f977c62ba",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 0,
+        "grants": []
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x7072837490454930668158b6a546449f977c62ba"
+        }
+      ],
+      "syncStatus": "OUTGOING",
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "seen": [],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 0,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 0,
+        "grants": []
+      },
+      "operations": [],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaeyzstga9UDBfTYRHmhyi7NchFG6dxgvvr1QipToR8UH2x",
+            "address": "0x7072837490454930668158b6a546449f977c62ba",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 0,
+        "grants": []
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x7072837490454930668158b6a546449f977c62ba"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "initialStatePolicy": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "seen": [],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 0,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [],
+      "syncStatus": "OUTGOING",
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "seen": [
+          {
+            "appKey": "did:key:zDnaewmmiuntrNhAvfuBXT14WvTjPGGtzhYwAD4r7Ve1vE3c3",
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e",
+            "appName": "ticket-landia-user",
+            "chainId": 1,
+            "networkId": "eip155",
+            "actionType": "INCREMENT"
+          }
+        ],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 1,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "INCREMENT",
+          "input": {
+            "by": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "seen": [],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 0,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "creatorStamp": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "seen": [],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 0,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "members",
+                "effect": "allow",
+                "principal": {
+                  "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+                },
+                "capability": {
+                  "can": "execute",
+                  "scope": "global"
+                },
+                "description": "group members write"
+              },
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot writes everything"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "OUTGOING",
+      "deadLetters": []
+    },
+    "alice": {
+      "present": true,
+      "state": {
+        "seen": [],
+        "text": "",
+        "items": [],
+        "botNote": null,
+        "counter": 0,
+        "botAddress": null,
+        "textRevision": "r0"
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "members",
+            "effect": "allow",
+            "principal": {
+              "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+            },
+            "capability": {
+              "can": "execute",
+              "scope": "global"
+            },
+            "description": "group members write"
+          },
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot writes everything"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "auth",
+          "index": 0,
+          "skip": 0,
+          "type": "INITIALIZE_AUTH",
+          "input": {
+            "grants": [
+              {
+                "id": "members",
+                "effect": "allow",
+                "principal": {
+                  "group": "XFCpE_BLzWHnLZyK2JWo0M4pMzeGCRATfrlJhWi1NLo"
+                },
+                "capability": {
+                  "can": "execute",
+                  "scope": "global"
+                },
+                "description": "group members write"
+              },
+              {
+                "id": "bot",
+                "effect": "allow",
+                "principal": {
+                  "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+                },
+                "capability": {
+                  "can": "execute"
+                },
+                "description": "the bot writes everything"
+              },
+              {
+                "id": "read",
+                "effect": "allow",
+                "principal": {
+                  "anyone": true
+                },
+                "capability": {
+                  "can": "read"
+                },
+                "description": "everyone reads"
+              }
+            ],
+            "version": 1
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        }
+      ],
+      "syncStatus": "ERROR",
+      "deadLetters": [
+        {
+          "errorSource": "inbox",
+          "errorType": "UNCLASSIFIED",
+          "errorMessage": "Failed to apply operations: Auth scope already initialized for document pBFicnwNxCefki7BZWp352ytU4Z84bAlRTiptpzQ9BI: INITIALIZE_AUTH is valid only at auth revision zero"
+        }
+      ]
+    }
+  },
+  "openGroup": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "name": "",
+        "members": [
+          "0x7072837490454930668158b6a546449f977c62ba"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 0,
+        "grants": []
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x7072837490454930668158b6a546449f977c62ba"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x7072837490454930668158b6a546449f977c62ba"
+        }
+      ],
+      "syncStatus": "OUTGOING",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "name": "",
+        "members": [
+          "0x7072837490454930668158b6a546449f977c62ba"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 0,
+        "grants": []
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x7072837490454930668158b6a546449f977c62ba"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x7072837490454930668158b6a546449f977c62ba"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "ownedGroupAfterMallory": {
+    "switchboard": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "REMOVE_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    },
+    "mallory": {
+      "present": true,
+      "state": {
+        "name": "members",
+        "members": [
+          "0xebe837e160b682a96cb05626414ccf0753b0990e"
+        ],
+        "description": ""
+      },
+      "auth": {
+        "version": 1,
+        "grants": [
+          {
+            "id": "bot",
+            "effect": "allow",
+            "principal": {
+              "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+            },
+            "capability": {
+              "can": "execute"
+            },
+            "description": "the bot edits the roster"
+          },
+          {
+            "id": "read",
+            "effect": "allow",
+            "principal": {
+              "anyone": true
+            },
+            "capability": {
+              "can": "read"
+            },
+            "description": "everyone reads the roster"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "scope": "global",
+          "index": 0,
+          "skip": 0,
+          "type": "SET_GROUP_NAME",
+          "input": {
+            "name": "members"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 1,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0xebe837e160b682a96cb05626414ccf0753b0990e"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 2,
+          "skip": 0,
+          "type": "ADD_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        },
+        {
+          "scope": "global",
+          "index": 3,
+          "skip": 0,
+          "type": "REMOVE_MEMBER",
+          "input": {
+            "address": "0x6a90bc8e62a20b2c9c5cdfe14ec61e67fc1d243a"
+          },
+          "error": null,
+          "deniedReason": null,
+          "signer": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+        }
+      ],
+      "syncStatus": "SYNCED",
+      "deadLetters": []
+    }
+  },
+  "groupShape": {
+    "documentType": "powerhouse/reactor-group",
+    "stateScopes": [
+      "auth",
+      "document",
+      "global",
+      "local"
+    ],
+    "global": {
+      "name": "members",
+      "members": [
+        "0xebe837e160b682a96cb05626414ccf0753b0990e"
+      ],
+      "description": ""
+    },
+    "auth": {
+      "version": 1,
+      "grants": [
+        {
+          "id": "bot",
+          "effect": "allow",
+          "principal": {
+            "address": "0x098b4e769384959be5f6fd6cf591b57726cbd8e9"
+          },
+          "capability": {
+            "can": "execute"
+          },
+          "description": "the bot edits the roster"
+        },
+        {
+          "id": "read",
+          "effect": "allow",
+          "principal": {
+            "anyone": true
+          },
+          "capability": {
+            "can": "read"
+          },
+          "description": "everyone reads the roster"
+        }
+      ]
+    },
+    "actionCreators": [
+      "setName",
+      "setPreferredEditor",
+      "setSlug",
+      "undo",
+      "redo",
+      "noop",
+      "addMember",
+      "removeMember",
+      "setGroupDescription",
+      "setGroupName"
+    ],
+    "operations": [
+      {
+        "name": "SET_GROUP_NAME",
+        "scope": "global",
+        "input": "input SetGroupNameInput {\n  name: String!\n}",
+        "errors": [
+          "InvalidGroupName"
+        ]
+      },
+      {
+        "name": "SET_GROUP_DESCRIPTION",
+        "scope": "global",
+        "input": "input SetGroupDescriptionInput {\n  description: String!\n}",
+        "errors": [
+          "InvalidGroupDescription"
+        ]
+      },
+      {
+        "name": "ADD_MEMBER",
+        "scope": "global",
+        "input": "input AddMemberInput {\n  address: String!\n}",
+        "errors": [
+          "InvalidMemberAddress",
+          "DuplicateMember",
+          "GroupMemberLimitExceeded"
+        ]
+      },
+      {
+        "name": "REMOVE_MEMBER",
+        "scope": "global",
+        "input": "input RemoveMemberInput {\n  address: String!\n}",
+        "errors": [
+          "MemberNotFound"
+        ]
+      }
+    ],
+    "authActionCreators": [
+      "initializeAuth",
+      "setGrant",
+      "removeGrant"
+    ]
+  }
+}
