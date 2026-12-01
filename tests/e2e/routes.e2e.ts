@@ -77,6 +77,13 @@ test("/ leads to onboarding in M0, a full page without the shell", async ({
 }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible();
+  // Signed out, the first run's sign-in step; which one depends on whether
+  // this host's Renown (the real service) answers. tests/e2e/desktop/ covers
+  // both against the double.
+  await expect(
+    page
+      .getByRole("button", { name: t("onboarding.signIn") })
+      .or(page.getByText(t("onboarding.offline.title"))),
+  ).toBeVisible();
   await expect(sidebar(page)).toHaveCount(0);
 });
