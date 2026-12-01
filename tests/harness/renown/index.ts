@@ -6,7 +6,12 @@ import {
   type PowerhouseVerifiableCredential,
   type RenownCrypto,
 } from "@renown/sdk/node";
-import { createServer, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { keccak256, toHex } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
@@ -53,6 +58,30 @@ function keyOf(address: string, chainId: number | string, appKey: string) {
   return `${address.toLowerCase()}|${chainId}|${appKey}`;
 }
 
+/** The Renown profile a sign-in page account shows, as `/api/profile` answers it. */
+export type TestProfile = { username?: string; userImage?: string };
+
+export type DoubleOptions = {
+  /**
+   * What `/api/auth/credential` answers for an expired credential. The real
+   * service's answer is part of Q37 and not known; the SDK's own
+   * Switchboard-backed source drops expired rows, so `hide` is the default.
+   */
+  expired?: "hide" | "serve";
+  /** Lifetime of a credential the sign-in page issues. The SDK's default is 7 days. */
+  lifetimeDays?: number;
+};
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+async function formBody(request: IncomingMessage): Promise<URLSearchParams> {
+  let body = "";
+  for await (const chunk of request) body += String(chunk);
+  return new URLSearchParams(body);
+}
+
 /**
  * Stands in for the remote Renown service and nothing else. It answers the
  * two REST calls the installed `@renown/sdk` makes:
@@ -60,65 +89,202 @@ function keyOf(address: string, chainId: number | string, appKey: string) {
  * - `GET /api/switchboard`: 404, so callers use the REST lookup below.
  * - `GET /api/auth/credential?address&chainId&connectId&appId`: the
  *   credential the wallet signed for that app key, or 404.
+ * - `POST /api/profile`: the profile of an account, or 404.
+ *
+ * and the page Connect opens for a redirect sign-in, `GET /?app&connect&
+ * network&chain&returnUrl` (`openRenown` in `@powerhousedao/reactor-browser`).
+ * It lists the accounts added with `account()`; choosing one issues a
+ * credential for the `connect` key and returns to `returnUrl` with
+ * `?user=did:pkh:eip155:1:<address>`, as the real page does after the wallet
+ * signs.
  *
  * Credentials are real EIP-712 signatures by the test wallet, so Connect's
  * and Switchboard's trust policies verify them with their own code.
  */
 export class RenownDouble {
   readonly lookups: CredentialLookup[] = [];
+  /** Every sign-in the page completed: account name, address and app key. */
+  readonly signIns: { name: string; address: string; appKey: string }[] = [];
   #credentials = new Map<string, PowerhouseVerifiableCredential>();
+  #accounts = new Map<string, TestProfile>();
+  #options: Required<DoubleOptions>;
   #server: Server;
   #url = "";
+  #port = 0;
 
-  private constructor() {
+  private constructor(options: DoubleOptions) {
+    this.#options = { expired: "hide", lifetimeDays: 7, ...options };
     this.#server = createServer((request, response) => {
-      const url = new URL(request.url ?? "/", "http://renown.test");
-      response.setHeader("access-control-allow-origin", "*");
-      response.setHeader("access-control-allow-headers", "*");
-      response.setHeader("content-type", "application/json");
-      // No keep-alive: a client reusing a socket the server just closed gets
-      // ECONNRESET, which the SDK's login doesn't retry.
-      response.setHeader("connection", "close");
-      if (request.method === "OPTIONS") {
-        response.writeHead(204).end();
-        return;
-      }
-      if (url.pathname === "/api/auth/credential") {
-        const address = url.searchParams.get("address") ?? "";
-        const chainId = url.searchParams.get("chainId") ?? "";
-        const appKey =
-          url.searchParams.get("appId") ??
-          url.searchParams.get("connectId") ??
-          "";
-        const credential = this.#credentials.get(
-          keyOf(address, chainId, appKey),
-        );
-        this.lookups.push({
-          path: url.pathname,
-          address: address.toLowerCase(),
-          appKey,
-          found: Boolean(credential),
-          client: /Mozilla|Chrome/.test(request.headers["user-agent"] ?? "")
-            ? "browser"
-            : "node",
-        });
-        response
-          .writeHead(credential ? 200 : 404)
-          .end(JSON.stringify({ credential: credential ?? null }));
-        return;
-      }
-      response.writeHead(404).end(JSON.stringify({ error: "not found" }));
+      void this.#handle(request, response).catch((error: unknown) => {
+        response.writeHead(500).end(JSON.stringify({ error: String(error) }));
+      });
     });
   }
 
-  static async start(): Promise<RenownDouble> {
-    const double = new RenownDouble();
-    await new Promise<void>((resolve) =>
-      double.#server.listen(0, "127.0.0.1", resolve),
-    );
-    const { port } = double.#server.address() as AddressInfo;
-    double.#url = `http://127.0.0.1:${port}`;
+  async #handle(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    const url = new URL(request.url ?? "/", "http://renown.test");
+    response.setHeader("access-control-allow-origin", "*");
+    response.setHeader("access-control-allow-headers", "*");
+    response.setHeader("content-type", "application/json");
+    // No keep-alive: a client reusing a socket the server just closed gets
+    // ECONNRESET, which the SDK's login doesn't retry.
+    response.setHeader("connection", "close");
+    if (request.method === "OPTIONS") {
+      response.writeHead(204).end();
+      return;
+    }
+    if (url.pathname === "/api/auth/credential") {
+      const address = url.searchParams.get("address") ?? "";
+      const chainId = url.searchParams.get("chainId") ?? "";
+      const appKey =
+        url.searchParams.get("appId") ??
+        url.searchParams.get("connectId") ??
+        "";
+      const stored = this.#credentials.get(keyOf(address, chainId, appKey));
+      const credential =
+        stored &&
+        this.#options.expired === "hide" &&
+        stored.expirationDate &&
+        Date.parse(stored.expirationDate) <= Date.now()
+          ? undefined
+          : stored;
+      this.lookups.push({
+        path: url.pathname,
+        address: address.toLowerCase(),
+        appKey,
+        found: Boolean(credential),
+        client: /Mozilla|Chrome/.test(request.headers["user-agent"] ?? "")
+          ? "browser"
+          : "node",
+      });
+      response
+        .writeHead(credential ? 200 : 404)
+        .end(JSON.stringify({ credential: credential ?? null }));
+      return;
+    }
+    if (url.pathname === "/api/profile" && request.method === "POST") {
+      let body = "";
+      for await (const chunk of request) body += String(chunk);
+      const { ethAddress } = JSON.parse(body) as { ethAddress?: string };
+      const found = [...this.#accounts].find(
+        ([name]) =>
+          testWallet(name).address.toLowerCase() === ethAddress?.toLowerCase(),
+      );
+      if (!found?.[1].username && !found?.[1].userImage) {
+        response.writeHead(404).end(JSON.stringify({ profile: null }));
+        return;
+      }
+      const [name, profile] = found;
+      response.writeHead(200).end(
+        JSON.stringify({
+          profile: {
+            documentId: `profile-${name}`,
+            ethAddress: testWallet(name).address,
+            username: profile.username ?? null,
+            userImage: profile.userImage ?? null,
+          },
+        }),
+      );
+      return;
+    }
+    if (url.pathname === "/" && request.method === "GET") {
+      response.setHeader("content-type", "text/html; charset=utf-8");
+      response.writeHead(200).end(this.#signInPage(url.searchParams));
+      return;
+    }
+    if (url.pathname === "/sign-in" && request.method === "POST") {
+      const form = await formBody(request);
+      const name = form.get("account") ?? "";
+      const appKey = form.get("connect") ?? "";
+      const returnUrl = new URL(form.get("returnUrl") ?? "");
+      if (!this.#accounts.has(name) || !appKey.startsWith("did:key:")) {
+        response.writeHead(400).end(JSON.stringify({ error: "bad sign-in" }));
+        return;
+      }
+      if (!["http:", "https:"].includes(returnUrl.protocol)) {
+        response.writeHead(400).end(JSON.stringify({ error: "returnUrl" }));
+        return;
+      }
+      const wallet = testWallet(name);
+      await this.issue(wallet, appKey, "connect", {
+        lifetimeDays: this.#options.lifetimeDays,
+      });
+      const address = wallet.address.toLowerCase();
+      this.signIns.push({ name, address, appKey });
+      returnUrl.searchParams.set(
+        "user",
+        `did:pkh:${TEST_NETWORK_ID}:${TEST_CHAIN_ID}:${address}`,
+      );
+      response.writeHead(303, { location: returnUrl.toString() }).end();
+      return;
+    }
+    response.writeHead(404).end(JSON.stringify({ error: "not found" }));
+  }
+
+  #signInPage(params: URLSearchParams): string {
+    const hidden = (name: string) =>
+      `<input type="hidden" name="${name}" value="${escapeHtml(params.get(name) ?? "")}">`;
+    const buttons = [...this.#accounts.keys()]
+      .map(
+        (name) =>
+          `<button type="submit" name="account" value="${escapeHtml(name)}">Sign in as ${escapeHtml(name)}</button>`,
+      )
+      .join("\n");
+    return `<!doctype html><meta charset="utf-8"><title>Renown double</title>
+<h1>Renown double</h1>
+<p>Signing in app ${escapeHtml(params.get("connect") ?? "")}</p>
+<form method="post" action="/sign-in">${hidden("connect")}${hidden("returnUrl")}
+${buttons}
+</form>`;
+  }
+
+  static async start(options: DoubleOptions = {}): Promise<RenownDouble> {
+    const double = new RenownDouble(options);
+    await double.#listen(0);
     return double;
+  }
+
+  async #listen(port: number): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      this.#server.once("error", reject);
+      this.#server.listen(port, "127.0.0.1", () => {
+        this.#server.off("error", reject);
+        resolve();
+      });
+    });
+    this.#port = (this.#server.address() as AddressInfo).port;
+    this.#url = `http://127.0.0.1:${this.#port}`;
+  }
+
+  /** Whether the double accepts connections. */
+  get online(): boolean {
+    return this.#server.listening;
+  }
+
+  /**
+   * Stops accepting connections, as an unreachable service does, and keeps
+   * its credentials. `goOnline()` listens again on the same URL.
+   */
+  async goOffline(): Promise<void> {
+    if (!this.online) return;
+    this.#server.closeAllConnections();
+    await new Promise<void>((resolve) => this.#server.close(() => resolve()));
+  }
+
+  async goOnline(): Promise<void> {
+    if (!this.online) await this.#listen(this.#port);
+  }
+
+  /**
+   * Adds an account the sign-in page offers, with the profile `/api/profile`
+   * answers for it. Returns its lowercase address.
+   */
+  account(name: string, profile: TestProfile = {}): `0x${string}` {
+    this.#accounts.set(name, profile);
+    return testWallet(name).address.toLowerCase() as `0x${string}`;
   }
 
   /** The base URL to put in `connect.renown.url` and Switchboard's `auth.renown.url`. */
@@ -131,6 +297,7 @@ export class RenownDouble {
     wallet: PrivateKeyAccount,
     appKey: string,
     appName = "ticket-landia-test",
+    options: { lifetimeDays?: number } = {},
   ): Promise<PowerhouseVerifiableCredential> {
     const credential = await buildAndSignCredential({
       signTypedData: (args) => wallet.signTypedData(args),
@@ -138,6 +305,7 @@ export class RenownDouble {
       chainId: TEST_CHAIN_ID,
       app: appName,
       appId: appKey,
+      expiresInDays: options.lifetimeDays ?? this.#options.lifetimeDays,
     });
     this.#credentials.set(
       keyOf(wallet.address, TEST_CHAIN_ID, appKey),
@@ -155,7 +323,7 @@ export class RenownDouble {
   async identity(
     name: string,
     kind: IdentityKind = "user",
-    options: { issue?: boolean } = {},
+    options: { issue?: boolean; lifetimeDays?: number } = {},
   ): Promise<TestIdentity> {
     const wallet = testWallet(name);
     const crypto = await new RenownCryptoBuilder()
@@ -168,7 +336,9 @@ export class RenownDouble {
       networkId: TEST_NETWORK_ID,
       chainId: TEST_CHAIN_ID,
     });
-    if (options.issue ?? true) await this.issue(wallet, crypto.did, appName);
+    if (options.issue ?? true) {
+      await this.issue(wallet, crypto.did, appName, options);
+    }
     return {
       name,
       kind,
@@ -185,8 +355,6 @@ export class RenownDouble {
   }
 
   async stop(): Promise<void> {
-    await new Promise<void>((resolve, reject) =>
-      this.#server.close((error) => (error ? reject(error) : resolve())),
-    );
+    await this.goOffline();
   }
 }

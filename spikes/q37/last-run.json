@@ -1,0 +1,180 @@
+{
+  "ranAt": "2026-12-01T18:58:27.243Z",
+  "powerhouse": "6.3.0-dev.17",
+  "results": [
+    {
+      "signer": "user",
+      "expiredLookup": "hide",
+      "auth": "off",
+      "beforeExpiry": "missing",
+      "afterExpiry": "missing",
+      "deadLetters": [],
+      "refusals": [
+        "SIGNER_UNAUTHORIZED on load: key did:key:zDnaeygEReyvYAiLFz39cB49tQmECZ1TjwcBRdmMJ175i3gfn may not sign as 0xb7614d25bc4fddcbeb4232a8354b1603c4ddafd3"
+      ]
+    },
+    {
+      "signer": "user",
+      "expiredLookup": "hide",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "missing",
+      "afterExpiry": "missing",
+      "deadLetters": [],
+      "refusals": [
+        "SIGNER_UNAUTHORIZED on load: key did:key:zDnaeXR6vbBmaThTynNFsFHkHXWaTVcDgb2FuCVgvuZeDCb7y may not sign as 0xb7614d25bc4fddcbeb4232a8354b1603c4ddafd3"
+      ]
+    },
+    {
+      "signer": "user",
+      "expiredLookup": "serve",
+      "auth": "off",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "user",
+      "expiredLookup": "serve",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "user",
+      "expiredLookup": "renewed",
+      "auth": "off",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "user",
+      "expiredLookup": "renewed",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "device",
+      "expiredLookup": "hide",
+      "auth": "off",
+      "beforeExpiry": "missing",
+      "afterExpiry": "missing",
+      "deadLetters": [],
+      "refusals": [
+        "SIGNER_UNAUTHORIZED on load: key did:key:zDnaenxEwX1wZyvtSVMiXUSqeFBZijo1uBEVMbt2WEfjFQh6Q may not sign as 0x1028280b5243ddd4451f0e2ec3a6f697c8a0f320"
+      ]
+    },
+    {
+      "signer": "device",
+      "expiredLookup": "hide",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "missing",
+      "afterExpiry": "missing",
+      "deadLetters": [],
+      "refusals": [
+        "SIGNER_UNAUTHORIZED on load: key did:key:zDnaeWFpDXtcqFPDLZS23XcUy8chXmK2pzh3nKPdJgdfwtsKp may not sign as 0x1028280b5243ddd4451f0e2ec3a6f697c8a0f320"
+      ]
+    },
+    {
+      "signer": "device",
+      "expiredLookup": "serve",
+      "auth": "off",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "device",
+      "expiredLookup": "serve",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "device",
+      "expiredLookup": "renewed",
+      "auth": "off",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "device",
+      "expiredLookup": "renewed",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "bot",
+      "expiredLookup": "hide",
+      "auth": "off",
+      "beforeExpiry": "missing",
+      "afterExpiry": "missing",
+      "deadLetters": [],
+      "refusals": [
+        "SIGNER_UNAUTHORIZED on load: key did:key:zDnaefrUS4fSneY4Z6DjTBrL6S8i332bHpBobdciKqS92CRVH may not sign as 0xF8c118A61Ce91889aC7053c07c906e59A0E3444A"
+      ]
+    },
+    {
+      "signer": "bot",
+      "expiredLookup": "hide",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "missing",
+      "afterExpiry": "missing",
+      "deadLetters": [],
+      "refusals": [
+        "SIGNER_UNAUTHORIZED on load: key did:key:zDnaeUmrhVnghsavsZgpWweuFB353aYNToqtLTv2K8uEZAbB9 may not sign as 0xF8c118A61Ce91889aC7053c07c906e59A0E3444A"
+      ]
+    },
+    {
+      "signer": "bot",
+      "expiredLookup": "serve",
+      "auth": "off",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "bot",
+      "expiredLookup": "serve",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "bot",
+      "expiredLookup": "renewed",
+      "auth": "off",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    },
+    {
+      "signer": "bot",
+      "expiredLookup": "renewed",
+      "auth": "on+offlineCredentials",
+      "beforeExpiry": "accepted",
+      "afterExpiry": "accepted",
+      "deadLetters": [],
+      "refusals": []
+    }
+  ]
+}

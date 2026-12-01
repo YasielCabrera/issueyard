@@ -1,7 +1,9 @@
 // End-to-end tests (16 "Layers"). The `connect` project runs against the
-// built Connect that the standalone connect host serves: build it first with
-// `pnpm exec ph-cli run connect build` (`pnpm e2e` does both). The desktop
-// host's project, signed in through the Renown double, comes with its fixture.
+// built Connect that the standalone connect host serves. The `desktop`
+// project runs tests/e2e/desktop/ against the desktop host in CI mode, which
+// its fixture (desktop/fixture.ts) starts with the Renown double. `pnpm e2e`
+// builds both first (`tests/desktop/stack.ts --build-only`), so the fixture
+// never rebuilds Connect under the running connect server.
 import { readFileSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
 
@@ -36,7 +38,10 @@ export default defineConfig({
     serviceWorkers: "block",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "connect" }],
+  projects: [
+    { name: "connect", testIgnore: "desktop/**" },
+    { name: "desktop", testMatch: "desktop/**/*.e2e.ts" },
+  ],
   webServer: {
     command: "pnpm exec ph-cli run connect serve",
     cwd: "../..",

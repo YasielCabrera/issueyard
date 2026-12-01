@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";
 import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
+import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
@@ -28,6 +29,7 @@ export function Shell(props: { children: ReactNode }) {
           className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
         >
           <Header />
+          <CredentialBanner />
           <main className="relative min-h-0 flex-1">{props.children}</main>
         </div>
       </SidebarProvider>

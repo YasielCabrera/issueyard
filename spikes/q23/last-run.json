@@ -1,0 +1,170 @@
+{
+  "ranAt": "2026-12-01T18:43:35.626Z",
+  "powerhouse": "6.3.0-dev.17",
+  "results": [
+    {
+      "offlineCredentials": false,
+      "restart": true,
+      "host": "desktop",
+      "switchboardHoldsDrive": true,
+      "online": {
+        "folder": "online",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20083
+      },
+      "startedOfflineMs": 3766,
+      "connectOffline": {
+        "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
+        "text": "ticket-landia No workspace yet Workspaces arrive in the next milestone."
+      },
+      "tokenOffline": 401,
+      "offline": {
+        "folder": "offline",
+        "writeError": null,
+        "syncStatus": "ERROR",
+        "afterMs": 777
+      },
+      "offlineLog": [],
+      "offlineDeadLetters": [
+        "ChannelError[outbox]: GraphQL request failed: 401 Unauthorized"
+      ],
+      "offlineEditOnSwitchboardWhileOffline": false,
+      "afterReconnect": {
+        "offlineEditReachedSwitchboard": false,
+        "afterMs": 60055,
+        "syncStatus": "ERROR",
+        "deadLetters": [
+          "ChannelError[outbox]: GraphQL request failed: 401 Unauthorized"
+        ],
+        "log": []
+      },
+      "switchboardHasFolders": {
+        "status": 200,
+        "online": true,
+        "offline": false
+      }
+    },
+    {
+      "offlineCredentials": true,
+      "restart": true,
+      "host": "q23-probe",
+      "switchboardHoldsDrive": true,
+      "online": {
+        "folder": "online",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20083
+      },
+      "startedOfflineMs": 3386,
+      "connectOffline": {
+        "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
+        "text": "ticket-landia No workspace yet Workspaces arrive in the next milestone."
+      },
+      "tokenOffline": 200,
+      "offline": {
+        "folder": "offline",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20056
+      },
+      "offlineLog": [
+        "[switchboard][reactor] Job 9367a10f-30ce-426c-9fbf-2afd600f1e1a for document jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU failed with fetch failed",
+        "[switchboard][reactor] Dead letter (c34809f7-e32a-4bb5-b947-360bc20fe886, jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU, 0, ChannelError[inbox]: Failed to apply operations: fetch failed, [])"
+      ],
+      "offlineDeadLetters": [],
+      "offlineEditOnSwitchboardWhileOffline": false,
+      "afterReconnect": {
+        "offlineEditReachedSwitchboard": false,
+        "afterMs": 60016,
+        "syncStatus": "OUTGOING",
+        "deadLetters": [],
+        "log": [
+          "[switchboard][reactor] Job 9367a10f-30ce-426c-9fbf-2afd600f1e1a for document jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU failed with fetch failed",
+          "[switchboard][reactor] Dead letter (c34809f7-e32a-4bb5-b947-360bc20fe886, jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU, 0, ChannelError[inbox]: Failed to apply operations: fetch failed, [])"
+        ]
+      },
+      "switchboardHasFolders": {
+        "status": 200,
+        "online": true,
+        "offline": false
+      }
+    },
+    {
+      "offlineCredentials": false,
+      "restart": false,
+      "host": "desktop",
+      "switchboardHoldsDrive": true,
+      "online": {
+        "folder": "online",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20078
+      },
+      "connectOffline": {
+        "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
+        "text": "ticket-landia No workspace yet Workspaces arrive in the next milestone."
+      },
+      "tokenOffline": 200,
+      "offline": {
+        "folder": "offline",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20051
+      },
+      "offlineLog": [],
+      "offlineDeadLetters": [],
+      "offlineEditOnSwitchboardWhileOffline": true,
+      "afterReconnect": {
+        "offlineEditReachedSwitchboard": true,
+        "afterMs": 81,
+        "syncStatus": "OUTGOING",
+        "deadLetters": [],
+        "log": []
+      },
+      "switchboardHasFolders": {
+        "status": 200,
+        "online": true,
+        "offline": true
+      }
+    },
+    {
+      "offlineCredentials": true,
+      "restart": false,
+      "host": "q23-probe",
+      "switchboardHoldsDrive": true,
+      "online": {
+        "folder": "online",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20078
+      },
+      "connectOffline": {
+        "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
+        "text": "ticket-landia No workspace yet Workspaces arrive in the next milestone."
+      },
+      "tokenOffline": 200,
+      "offline": {
+        "folder": "offline",
+        "writeError": null,
+        "syncStatus": "OUTGOING",
+        "afterMs": 20060
+      },
+      "offlineLog": [],
+      "offlineDeadLetters": [],
+      "offlineEditOnSwitchboardWhileOffline": true,
+      "afterReconnect": {
+        "offlineEditReachedSwitchboard": true,
+        "afterMs": 26,
+        "syncStatus": "OUTGOING",
+        "deadLetters": [],
+        "log": []
+      },
+      "switchboardHasFolders": {
+        "status": 200,
+        "online": true,
+        "offline": true
+      }
+    }
+  ]
+}

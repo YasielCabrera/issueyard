@@ -76,8 +76,13 @@ export type ClaimDeps = {
   warn: (line: string) => void;
 };
 
-function errorResponse(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
+function errorResponse(
+  status: number,
+  code: string,
+  message: string,
+  extra: Record<string, string> = {},
+) {
+  return Response.json({ error: { code, message, ...extra } }, { status });
 }
 
 /**
@@ -113,10 +118,13 @@ export function handleClaim(
   const outcome = claimInstall(deps.dir, actor, deps.now());
   if (outcome.kind === "other") {
     deps.warn(logLine("claim_refused_claimed", actor, {}));
+    // The owner's address lets the first-run page say whose install this
+    // is, so the user can reset it (15, start order).
     return errorResponse(
       403,
       "INSTALL_CLAIMED",
       "This install belongs to another account.",
+      { owner: outcome.record.address },
     );
   }
   if (outcome.kind === "same") return Response.json({ restart: false });

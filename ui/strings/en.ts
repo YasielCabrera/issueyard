@@ -40,6 +40,29 @@ export const en = {
 
   "onboarding.noWorkspace.title": "No workspace yet",
   "onboarding.noWorkspace.body": "Workspaces arrive in the next milestone.",
+  "onboarding.where.label": "Where your account lives",
+  "onboarding.where.thisDevice": "This device only",
+  "onboarding.where.thisDevice.body":
+    "Your account and workspaces stay on this computer. You can connect a home later and move a workspace to it.",
+  "onboarding.signIn": "Sign in with Renown",
+  "onboarding.checking": "Checking the connection…",
+  "onboarding.signingIn": "Signing in…",
+  "onboarding.claiming": "Setting up this device…",
+  "onboarding.offline.title": "Sign-in needs a connection once",
+  "onboarding.offline.body":
+    "After the first sign-in, ticket-landia works offline.",
+  "onboarding.retry": "Retry",
+  "onboarding.taken.title": "This install belongs to {owner}",
+  "onboarding.taken.body":
+    "Sign out and sign in with that account, or reset this install to start over.",
+  "onboarding.claimFailed.title": "This device couldn't be set up",
+  "onboarding.claimFailed.body": "The local Switchboard answered: {reason}",
+  "onboarding.restart.title": "Restart ticket-landia to finish",
+  "onboarding.restart.body":
+    "Your account is recorded. It takes effect the next time the app starts.",
+
+  "banner.renewalFailed": "Your sign-in expires soon.",
+  "banner.signInAgain": "Sign in again",
 
   "invite.title": "Invite",
   "invite.body": "Accepting invites arrives in a later milestone.",

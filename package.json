@@ -70,7 +70,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "tokens": "vitest run tests/tokens",
-    "e2e": "ph-cli run connect build && playwright test -c tests/e2e",
+    "e2e": "node tests/desktop/stack.ts --build-only && playwright test -c tests/e2e",
     "lint": "ph-cli generate connect-routes && oxlint --type-aware --type-check",
     "lint:fix": "ph-cli generate connect-routes && oxlint --type-aware --type-check --fix",
     "format": "oxfmt",
@@ -101,7 +101,11 @@
     "spike:q03": "node --import ./tests/harness/register-native-ts.mjs spikes/q03/run.ts",
     "spike:q29": "node --import ./tests/harness/register-native-ts.mjs spikes/q29/run.ts",
     "spike:q30": "node --import ./tests/harness/register-native-ts.mjs spikes/q30/run.ts",
-    "spike:q31": "node --import ./tests/harness/register-native-ts.mjs spikes/q31/run.ts"
+    "spike:q31": "node --import ./tests/harness/register-native-ts.mjs spikes/q31/run.ts",
+    "spike:q23": "node --import ./tests/harness/register-native-ts.mjs spikes/q23/run.ts",
+    "spike:q37": "node --import ./tests/harness/register-native-ts.mjs spikes/q37/run.ts",
+    "spike:q33-route-user": "node --import ./tests/harness/register-native-ts.mjs spikes/q33/route-user.ts",
+    "spike:q33-second-tab": "node --import ./tests/harness/register-native-ts.mjs spikes/q33/second-tab.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",

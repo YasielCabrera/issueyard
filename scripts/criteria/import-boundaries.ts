@@ -9,7 +9,7 @@ import {
   walk,
 } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
-import { isCodeFile, listFiles, topLevelDirs } from "./files.ts";
+import { isCodeFile, isTestFile, listFiles, topLevelDirs } from "./files.ts";
 
 /** The folders of the layout in 17 and the tsconfig `paths` aliases, which a bare specifier may name. */
 const LAYOUT_FOLDERS = [
@@ -120,6 +120,9 @@ export function refusal(
     source.length > depth &&
     segments.slice(0, depth).join("/") === source.slice(0, depth).join("/");
   const inFolder = source.length > 2;
+
+  // A test beside its code may use the shared harnesses of tests/.
+  if (isTestFile(from) && top === "tests") return null;
 
   // The harnesses and the sync suite run on the throwaway model of spikes/q18 (16 "Spikes").
   if (top === "spikes" && source[0] !== "spikes" && source[0] !== "tests")

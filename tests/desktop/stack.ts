@@ -6,9 +6,10 @@
 //
 // builds once (skipped while the build is newer than the sources), starts the
 // stack, prints its URLs, and stops it on Ctrl-C. `--no-build` skips the
-// build, `--data-dir <dir>` reuses a data dir, `--keep` keeps the fresh data
-// dir after the stack stops, `--keychain` lets the bootstrap use the OS
-// keychain instead of its fallback file.
+// build, `--build-only` builds and exits, `--data-dir <dir>` reuses a data
+// dir, `--keep` keeps the fresh data dir after the stack stops, `--keychain`
+// lets the bootstrap use the OS keychain instead of its fallback file. It
+// uses the real Renown; tests pass `renownUrl` to point at the double.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -31,6 +32,8 @@ const phCli = path.join(projectRoot, "node_modules", ".bin", "ph-cli");
 
 export type StackOptions = {
   switchboardPort: number;
+  /** A host shaped like `desktop`, for a spike that changes one setting. Defaults to `desktop`. */
+  host?: string;
   connectPort: number;
   /** Defaults to a fresh folder from `freshDataDir`, removed at `stop`. */
   dataDir?: string;
@@ -41,6 +44,13 @@ export type StackOptions = {
    * fallback file as a Linux CI runner does. `system` uses the OS keychain.
    */
   secretStore?: "file" | "system";
+  /**
+   * The Renown double's URL. Both members read `RENOWN_URL` under `ph run`:
+   * Connect's runner writes it into the served `connect.renown.url`, and the
+   * Switchboard parses it into `auth.renown.url`. A production start sets
+   * neither, so both keep `https://www.renown.id`.
+   */
+  renownUrl?: string;
   /** Added to the stack's environment; `undefined` removes a variable. */
   env?: Record<string, string | undefined>;
   readyTimeoutMs?: number;
@@ -112,6 +122,10 @@ export function buildIsStale(): boolean {
 function run(args: string[]): void {
   const result = spawnSync(phCli, args, {
     cwd: projectRoot,
+    // Vitest sets NODE_ENV=test, which made the Connect build bundle React's
+    // development JSX runtime against the production React of its vendor
+    // chunks: every page then failed with "e.getOwner is not a function".
+    env: { ...process.env, NODE_ENV: "production" },
     stdio: ["ignore", "pipe", "pipe"],
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
@@ -253,7 +267,7 @@ export async function startDesktopStack(
   const host = await startPhRun({
     ...options,
     args: [
-      "desktop",
+      options.host ?? "desktop",
       "--switchboard-port",
       String(options.switchboardPort),
       "--connect-port",
@@ -262,6 +276,7 @@ export async function startDesktopStack(
     readyUrls: [`${switchboardUrl}/ready`, `${connectUrl}/`],
     env: {
       TICKET_LANDIA_CONNECT_PORT: String(options.connectPort),
+      RENOWN_URL: options.renownUrl,
       ...options.env,
     },
   });
@@ -275,6 +290,12 @@ function argValue(args: string[], name: string): string | undefined {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
+  if (args.includes("--build-only")) {
+    console.log(
+      buildDesktopStack() ? "built Connect and dist/" : "build is fresh",
+    );
+    process.exit(0);
+  }
   const switchboardPort = Number(argValue(args, "--switchboard-port") ?? 17879);
   const connectPort = Number(argValue(args, "--connect-port") ?? 16879);
   if (!args.includes("--no-build") && buildDesktopStack()) {
