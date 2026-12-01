@@ -1,8 +1,7 @@
 import {
   logout,
-  openRenown,
   showPHModal,
-  useUser,
+  useRenownAuth,
 } from "@powerhousedao/reactor-browser";
 import { User } from "lucide-react";
 import type { ReactNode } from "react";
@@ -20,16 +19,18 @@ export function shortAddress(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
-/** The signed-in account's name, or its short address. */
+/**
+ * The signed-in account's address and display data from `useRenownAuth()`
+ * (04 "Identity in the app"): the Renown name, else the short address.
+ */
 export function useAccount() {
-  const user = useUser();
-  if (!user) return undefined;
-  const short = shortAddress(user.address);
-  return {
-    address: user.address,
-    short,
-    name: user.profile?.username ?? short,
-  };
+  const auth = useRenownAuth();
+  if (!auth.address) return undefined;
+  // Renown reports the EIP-55 form; users are identified by the lowercase one.
+  const address = auth.address.toLowerCase();
+  const short = shortAddress(address);
+  const displayName = auth.displayName;
+  return { address, short, name: displayName ?? short };
 }
 
 export function Avatar(props: { label: string | undefined }) {
@@ -53,6 +54,7 @@ export function AccountMenu(props: {
   align?: "start" | "end";
 }) {
   const account = useAccount();
+  const { openProfile } = useRenownAuth();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{props.trigger}</DropdownMenuTrigger>
@@ -72,7 +74,8 @@ export function AccountMenu(props: {
             >
               {t("account.copyAddress")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openRenown()}>
+            {/* openRenown() without a profile id starts a sign-in. */}
+            <DropdownMenuItem onSelect={openProfile}>
               {t("account.profile")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
