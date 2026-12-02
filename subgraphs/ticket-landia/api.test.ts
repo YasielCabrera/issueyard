@@ -251,7 +251,7 @@ describe("ticket-landia subgraph on a Switchboard", () => {
     expect(numbered.data!.listTickets.rows[0].key).toBe("TL-1");
   }, 30_000);
 
-  // AC 18-3
+  // AC 18-3, AC 02-6
   it("refuses each M1 mutation without a sign-in, and below the role it needs", async () => {
     expect(codeOf(await call(`mutation { createAccount { address } }`))).toBe(
       "UNAUTHENTICATED",
@@ -341,6 +341,28 @@ describe("ticket-landia subgraph on a Switchboard", () => {
         ),
       ),
     ).toBe("DOCUMENT_KIND_UNSUPPORTED");
+  }, 30_000);
+
+  // AC 18-10
+  it("shows a new indexStatus cursor within the polling interval after a change", async () => {
+    const STATUS = `query ($workspaceId: PHID!) { indexStatus(workspaceId: $workspaceId) { cursor } }`;
+    const cursorOf = async () =>
+      (
+        (await call(STATUS, { workspaceId }, alice)).data as unknown as {
+          indexStatus: { cursor: string };
+        }
+      ).indexStatus.cursor;
+    const before = await cursorOf();
+    await (
+      await switchboard.client.write.execute(ticketId, "main", [
+        Ticket.actions.setTitle({
+          title: "Renamed",
+          at: new Date().toISOString(),
+        }),
+      ])
+    ).readable;
+    const after = await until(cursorOf, (cursor) => cursor !== before, 1000);
+    expect(after).not.toBe(before);
   }, 30_000);
 
   // AC 18-5

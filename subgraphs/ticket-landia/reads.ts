@@ -22,7 +22,7 @@ import {
   type SqlBool,
 } from "kysely";
 import type { DB } from "../../processors/ticket-index/index.js";
-import { invalid, limit, notFound } from "./errors.js";
+import { fail, invalid, limit, notFound } from "./errors.js";
 
 export type IndexReader = Pick<Kysely<DB>, "selectFrom">;
 
@@ -766,6 +766,24 @@ export async function ticketGroups(
   return result;
 }
 
+const calls = new Map<string, number[]>();
+
+/** A per-caller rate limit of 14 §9: `max` calls in a sliding window. */
+export function rateLimit(
+  key: string,
+  max: number,
+  windowMs: number,
+  now = Date.now(),
+) {
+  const recent = (calls.get(key) ?? []).filter((at) => now - at < windowMs);
+  if (recent.length >= max)
+    fail("RATE_LIMITED", "Too many calls; try again shortly.", {
+      retryAfter: Math.ceil((windowMs - (now - recent[0])) / 1000),
+    });
+  recent.push(now);
+  calls.set(key, recent);
+}
+
 export async function listTicketIds(
   db: IndexReader,
   scope: Scope,
@@ -773,6 +791,7 @@ export async function listTicketIds(
   max: number,
 ): Promise<string[]> {
   limit("limit", max, 5000);
+  rateLimit(`listTicketIds:${scope.viewer}`, 10, 60_000);
   const page = await listTickets(db, scope, query, { first: 500 });
   const ids = page.rows.map((row) => row.id);
   let cursor = page.endCursor;
@@ -932,7 +951,9 @@ export async function searchTickets(
   const ts = tsQuery(args.text);
   if (!ts) return [];
   const query = sql`to_tsquery('simple', ${ts})`;
-  const marks = "StartSel=, StopSel=, HighlightAll=true";
+  const marks = "StartSel=\uE000, StopSel=\uE001, HighlightAll=true";
+  const snippetOptions =
+    "StartSel=\uE000, StopSel=\uE001, MaxWords=24, MinWords=8, ShortWord=0";
   let q = rowQuery(db, scope)
     .innerJoin(
       "ticket_search_text",
@@ -950,13 +971,13 @@ export async function searchTickets(
       sql<boolean>`to_tsvector('simple', ticket_search_text.description) @@ ${query}`.as(
         "in_description",
       ),
-      sql<string>`ts_headline('simple', ticket_search_text.description, ${query}, ${"StartSel=, StopSel=, MaxFragments=1, MaxWords=24, MinWords=8"})`.as(
+      sql<string>`ts_headline('simple', ticket_search_text.description, ${query}, ${snippetOptions})`.as(
         "description_snippet",
       ),
       sql<boolean>`to_tsvector('simple', ticket_search_text.comment_text) @@ ${query}`.as(
         "in_comments",
       ),
-      sql<string>`ts_headline('simple', ticket_search_text.comment_text, ${query}, ${"StartSel=, StopSel=, MaxFragments=1, MaxWords=24, MinWords=8"})`.as(
+      sql<string>`ts_headline('simple', ticket_search_text.comment_text, ${query}, ${snippetOptions})`.as(
         "comment_snippet",
       ),
     ]);

@@ -324,4 +324,191 @@ describe("index reads", () => {
     ]);
     expect((await reads.changesAfter(store, scope, "1")).reset).toBe(true);
   });
+
+  // AC 18-7
+  it("names the argument and its limit, and rate-limits the 11th listTicketIds in a minute", async () => {
+    const { store, scope } = await seeded(1);
+    const extensions = async (promise: Promise<unknown>) => {
+      try {
+        await promise;
+        return null;
+      } catch (error) {
+        return (error as GraphQLError).extensions;
+      }
+    };
+    expect(
+      await extensions(
+        reads.listTickets(store, scope, query(), { first: 10000 }),
+      ),
+    ).toEqual({
+      code: "LIMIT_EXCEEDED",
+      argument: "first",
+      limit: 500,
+    });
+    expect(
+      await extensions(
+        reads.ticketsByIds(
+          store,
+          scope,
+          Array.from({ length: 501 }, (_, i) => `x${i}`),
+        ),
+      ),
+    ).toMatchObject({
+      argument: "ids",
+      limit: 500,
+    });
+    expect(
+      await extensions(
+        reads.searchTickets(store, scope, {
+          text: "x".repeat(201),
+          includeArchived: false,
+          first: 5,
+        }),
+      ),
+    ).toMatchObject({ argument: "text", limit: 200 });
+    const viewerScope = {
+      ...scope,
+      viewer: "0x00000000000000000000000000000000000000c1",
+    };
+    for (let call = 0; call < 10; call += 1)
+      await reads.listTicketIds(store, viewerScope, query(), 10);
+    const limited = await extensions(
+      reads.listTicketIds(store, viewerScope, query(), 10),
+    );
+    expect(limited).toMatchObject({ code: "RATE_LIMITED" });
+    expect((limited as { retryAfter: number }).retryAfter).toBeGreaterThan(0);
+  });
+
+  // AC 18-8
+  it("pages a group to the end once per ticket that stays in it while others leave and join", async () => {
+    const { store, docs, index, scope } = await seeded(6);
+    const page = (after: string | null) =>
+      reads.listTickets(store, scope, query({ group: "STATUS" }), {
+        groupKey: "status:todo",
+        first: 2,
+        after,
+      });
+    const first = await page(null);
+    await index.onOperations([
+      docs.ticketOp("t3", "SET_STATUS", (s) => (s.statusId = "done")),
+      docs.ticketOp("t1", "SET_STATUS", (s) => (s.statusId = "done")),
+    ]);
+    const second = await page(first.endCursor);
+    const third = await page(second.endCursor);
+    const keys = [...first.rows, ...second.rows, ...third.rows].map(
+      (row) => row.key,
+    );
+    expect(keys).toEqual(["TL-1", "TL-2", "TL-4", "TL-5", "TL-6"]);
+    expect(third.hasMore).toBe(false);
+  });
+
+  // AC 02-9
+  it("opens a ticket moved from A to B and back by each of its three keys", async () => {
+    const { store, docs, index, scope } = await seeded(1);
+    const move = (to: string, from: string, number: number) =>
+      docs.ticketOp("t1", "MOVE_TO_PROJECT", (s) => {
+        s.formerNumbers.push({ projectId: from, number, reason: "MOVED" });
+        s.projectId = to;
+        s.number = null;
+      });
+    await index.onOperations([
+      move("p2", "p1", 1),
+      docs.assignNumber("t1", 1),
+      move("p1", "p2", 1),
+      docs.assignNumber("t1", 2),
+    ]);
+    const states = await store
+      .selectFrom("ticket_keys")
+      .select(["number", "state"])
+      .orderBy("assigned_at")
+      .execute();
+    expect(states.map((row) => row.state).sort()).toEqual([
+      "ACTIVE",
+      "MOVED_OUT",
+      "MOVED_OUT",
+    ]);
+    for (const ref of ["TL-1", "OPS-1", "TL-2"])
+      expect(await reads.resolveRef(store, scope, ref)).toMatchObject({
+        ticketId: "t1",
+        key: "TL-2",
+      });
+  });
+
+  // AC 06-1
+  it("lists the non-archived tickets of every project in workspace scope", async () => {
+    const { store, docs, index, scope } = await seeded(2);
+    await index.onOperations([
+      docs.initTicket("other", "p2"),
+      docs.ticketOp(
+        "t2",
+        "ARCHIVE",
+        (s) => (s.archivedAt = "2026-02-01T00:00:00.000Z"),
+      ),
+    ]);
+    const all = await reads.listTickets(
+      store,
+      scope,
+      query({ projectId: null }),
+      { first: 50 },
+    );
+    expect(all.rows.map((row) => row.id).sort()).toEqual(["other", "t1"]);
+  });
+
+  // AC 06-9
+  it("keeps unassigned tickets in Assignee is not Bob, and matches me or nobody", async () => {
+    const bob = "0x00000000000000000000000000000000000000b2";
+    const { store, docs, index, scope } = await seeded(3);
+    await index.onOperations([
+      docs.ticketOp("t1", "ADD_ASSIGNEE", (s) =>
+        s.assignees.push({ address: bob }),
+      ),
+      docs.ticketOp("t2", "ADD_ASSIGNEE", (s) =>
+        s.assignees.push({ address: ALICE }),
+      ),
+    ]);
+    const keys = async (op: "is" | "is_not", values: (string | null)[]) =>
+      (
+        await reads.listTickets(
+          store,
+          scope,
+          query({
+            filters: [
+              {
+                version: 1,
+                match: "all",
+                conditions: [{ id: "c", field: "assignee", op, values }],
+              },
+            ],
+          }),
+          { first: 50 },
+        )
+      ).rows.map((row) => row.key);
+    expect(await keys("is_not", [bob])).toEqual(["TL-2", "TL-3"]);
+    expect(await keys("is", ["me", null])).toEqual(["TL-2", "TL-3"]);
+  });
+
+  // AC 06-19
+  it("ranks a title match above a comment-only match and marks the snippet", async () => {
+    const { store, docs, index, scope } = await seeded(2);
+    await index.onOperations([
+      docs.ticketOp("t1", "ADD_COMMENT", (s) =>
+        s.comments.push({
+          id: "c1",
+          body: "the deploy failed again",
+          deletedAt: null,
+        }),
+      ),
+      docs.ticketOp("t2", "SET_TITLE", (s) => (s.title = "Deploy pipeline")),
+    ]);
+    const hits = await reads.searchTickets(store, scope, {
+      text: "deploy",
+      includeArchived: false,
+      first: 5,
+    });
+    expect(hits.map((hit) => hit.row.key)).toEqual(["TL-2", "TL-1"]);
+    expect(hits[1]).toMatchObject({
+      snippetSource: "COMMENT",
+      snippet: "the \uE000deploy\uE001 failed again",
+    });
+  });
 });
