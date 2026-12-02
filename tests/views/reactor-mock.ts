@@ -4,7 +4,10 @@
 //   vi.mock("@powerhousedao/reactor-browser", async (orig) =>
 //     (await import("./reactor-mock.js")).mockReactorBrowser(orig));
 import type { Action } from "document-model";
-import { ALICE } from "./fixture.js";
+
+// fixture.ts imports ui/lib/workspace.ts, which imports reactor-browser: a
+// cycle through this mock's factory. The address is fixture.ts's ALICE.
+const ALICE = "0xa11ce00000000000000000000000000000000001";
 
 export type StoredOperation = {
   index: number;
@@ -19,12 +22,7 @@ export class FakeReactor {
   writes: { documentId: string; actions: Action[] }[] = [];
   moves: { driveId: string; nodeId: string; folderId?: string }[] = [];
   accounts: unknown[] = [];
-  nodes: {
-    id: string;
-    kind: string;
-    name: string;
-    parentFolder?: string | null;
-  }[] = [];
+  added: { driveId: string; documentId: string; folderId?: string }[] = [];
   created = 0;
   failWith: string | null = null;
   user = ALICE;
@@ -72,6 +70,18 @@ export class FakeReactor {
       return { written: Promise.resolve(), readable: Promise.resolve() };
     },
     drives: {
+      addFile: async (
+        driveId: string,
+        document: { header: { id: string } },
+        folderId?: string,
+      ) => {
+        this.added.push({ driveId, documentId: document.header.id, folderId });
+        return {
+          documentId: document.header.id,
+          readable: Promise.resolve(),
+          written: Promise.resolve(),
+        };
+      },
       moveNode: async (driveId: string, nodeId: string, folderId?: string) => {
         this.moves.push({ driveId, nodeId, folderId });
         return { readable: Promise.resolve(), written: Promise.resolve() };
@@ -80,6 +90,13 @@ export class FakeReactor {
   };
 
   read = {
+    newDocument: async (documentType: string) => {
+      this.created += 1;
+      return {
+        header: { id: `created-${this.created}`, name: "", documentType },
+        state: {},
+      };
+    },
     getOperations: async (
       documentId: string,
       _view?: unknown,
@@ -105,12 +122,18 @@ export class FakeReactor {
 
 export const reactor = new FakeReactor();
 
+// account.ts imports reactor-browser, so a static import here would make the
+// mock's factory wait on itself. It loads once the factory has returned.
+let resetAccount: (() => void) | undefined;
+
 export function resetReactor() {
+  // The account lookup is shared per client, and this reactor is one object.
+  resetAccount?.();
   reactor.operations = new Map();
   reactor.writes = [];
   reactor.moves = [];
   reactor.accounts = [];
-  reactor.nodes = [];
+  reactor.added = [];
   reactor.failWith = null;
   reactor.user = ALICE;
 }
@@ -119,17 +142,16 @@ export async function mockReactorBrowser(
   importOriginal: () => Promise<unknown>,
 ) {
   const original = (await importOriginal()) as Record<string, unknown>;
+  void Promise.resolve().then(async () => {
+    resetAccount = (await import("../../ui/lib/account.js"))
+      .resetAccountSession;
+  });
   return {
     ...original,
     useReactorClient: () => reactor,
     getFullReactorClient: () => reactor,
     useUser: () => ({ address: reactor.user }),
     useDefaultDrivesUrl: () => undefined,
-    useDriveNodes: () => reactor.nodes,
-    addDocument: async () => {
-      reactor.created += 1;
-      return { id: `created-${reactor.created}` };
-    },
     markLocalDriveWrite: () => undefined,
   };
 }

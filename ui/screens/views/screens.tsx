@@ -2,31 +2,28 @@
 // (the All tab), All tickets and My tickets, each with its saved views.
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useWorkspace, useWorkspaceLoading } from "../../lib/workspace-root.js";
+import { useLastProject, useRememberProject } from "../../lib/account.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
 import { NotFound } from "../../shell/not-found.js";
-import { ScreenPlaceholder } from "../../shell/screen-placeholder.js";
-import type { MessageKey } from "../../strings/index.js";
 import { t } from "../../strings/index.js";
+import { FirstProject } from "../project/workspace-home.js";
+import { useViewsWorkspace } from "./data/use-workspace.js";
 import {
   EMPTY_FILTER_SET,
   newConditionId,
   type FilterSet,
 } from "./model/filters.js";
 import { fixedBase } from "./model/view-state.js";
-import { useLastProject, useRememberProject } from "./prefs/account-prefs.js";
 import { ViewScreen, type FixedView } from "./view-screen.js";
 
-/** A screen of the open workspace, or `fallback` on a drive without one (the M0 stub). */
-function InWorkspace(props: {
-  fallback: MessageKey;
-  children: React.ReactNode;
-}) {
-  const data = useWorkspace();
-  const loading = useWorkspaceLoading();
-  if (data) return <>{props.children}</>;
-  if (loading) return <ContentSkeleton />;
-  return <ScreenPlaceholder screen={props.fallback} />;
+/**
+ * A screen of the open workspace. The `$workspace` route shows these only
+ * once the workspace has loaded; the skeleton covers a test or a render
+ * before that.
+ */
+function InWorkspace(props: { children: React.ReactNode }) {
+  if (!useViewsWorkspace()) return <ContentSkeleton />;
+  return <>{props.children}</>;
 }
 
 function oneCondition(
@@ -41,14 +38,14 @@ function oneCondition(
 
 export function ProjectScreen(props: { projectKey: string; viewId?: string }) {
   return (
-    <InWorkspace fallback="screen.project">
+    <InWorkspace>
       <ProjectViews {...props} />
     </InWorkspace>
   );
 }
 
 function ProjectViews(props: { projectKey: string; viewId?: string }) {
-  const data = useWorkspace()!;
+  const data = useViewsWorkspace()!;
   const navigate = useNavigate();
   const project = data.projects.find(
     (p) => p.key.toLowerCase() === props.projectKey.toLowerCase(),
@@ -100,7 +97,7 @@ function ProjectViews(props: { projectKey: string; viewId?: string }) {
 
 export function AllTicketsScreen(props: { viewId?: string }) {
   return (
-    <InWorkspace fallback="screen.allTickets">
+    <InWorkspace>
       <AllTickets {...props} />
     </InWorkspace>
   );
@@ -109,7 +106,7 @@ export function AllTicketsScreen(props: { viewId?: string }) {
 const WORKSPACE_SCOPE = { kind: "workspace" } as const;
 
 function AllTickets(props: { viewId?: string }) {
-  const data = useWorkspace()!;
+  const data = useViewsWorkspace()!;
   const navigate = useNavigate();
   const fixed = useMemo<FixedView[]>(
     () => [
@@ -147,7 +144,7 @@ function AllTickets(props: { viewId?: string }) {
 
 export function MyTicketsScreen() {
   return (
-    <InWorkspace fallback="screen.myTickets">
+    <InWorkspace>
       <MyTickets />
     </InWorkspace>
   );
@@ -155,8 +152,38 @@ export function MyTicketsScreen() {
 
 const MY_TAB = "ticket-landia:my-tickets-tab";
 
+/** The My tickets tabs and their fixed filters (06 "Where tickets are listed"). */
+export function myTicketsTabs(): FixedView[] {
+  return [
+    {
+      id: "assigned",
+      label: t("views.tabs.assigned"),
+      base: fixedBase("myTickets"),
+      fixedFilters: [oneCondition("assignee", "me")],
+      myTickets: true,
+      empty: "assigned",
+    },
+    {
+      id: "created",
+      label: t("views.tabs.created"),
+      base: fixedBase("myTickets"),
+      fixedFilters: [oneCondition("creator", "me")],
+      myTickets: true,
+      empty: "created",
+    },
+    {
+      id: "agent",
+      label: t("views.tabs.agent"),
+      base: fixedBase("myTickets"),
+      fixedFilters: [oneCondition("agent", "mine")],
+      myTickets: true,
+      empty: "agent",
+    },
+  ];
+}
+
 function MyTickets() {
-  const data = useWorkspace()!;
+  const data = useViewsWorkspace()!;
   const navigate = useNavigate();
   const [tab, setTab] = useState(() => {
     try {
@@ -165,35 +192,8 @@ function MyTickets() {
       return "assigned";
     }
   });
-  const fixed = useMemo<FixedView[]>(
-    () => [
-      {
-        id: "assigned",
-        label: t("views.tabs.assigned"),
-        base: fixedBase("myTickets"),
-        fixedFilters: [oneCondition("assignee", "me")],
-        myTickets: true,
-        empty: "assigned",
-      },
-      {
-        id: "created",
-        label: t("views.tabs.created"),
-        base: fixedBase("myTickets"),
-        fixedFilters: [oneCondition("creator", "me")],
-        myTickets: true,
-        empty: "created",
-      },
-      {
-        id: "agent",
-        label: t("views.tabs.agent"),
-        base: fixedBase("myTickets"),
-        fixedFilters: [oneCondition("agent", "mine")],
-        myTickets: true,
-        empty: "agent",
-      },
-    ],
-    [],
-  );
+  const fixed = useMemo(() => myTicketsTabs(), []);
+
   return (
     <ViewScreen
       scope={WORKSPACE_SCOPE}
@@ -220,14 +220,19 @@ function MyTickets() {
   );
 }
 
-/** `/$workspace` itself: the account's last project, else My tickets (12 §6). */
+/**
+ * `/$workspace` itself (12 §6): the account's last project board, else My
+ * tickets. A workspace with no project yet shows "Create your first project"
+ * (12 §4.2).
+ */
 export function WorkspaceHome() {
-  const data = useWorkspace();
-  const loading = useWorkspaceLoading();
+  const data = useViewsWorkspace();
   const navigate = useNavigate();
   const last = useLastProject(data?.workspaceId);
+  const open = data?.projects.filter((p) => !p.archived) ?? [];
+  const empty = !!data && open.length === 0;
   useEffect(() => {
-    if (!data || last === undefined) return;
+    if (!data || empty || last === undefined) return;
     const project = data.projects.find((p) => p.id === last && !p.archived);
     if (project)
       void navigate({
@@ -241,7 +246,7 @@ export function WorkspaceHome() {
         params: { workspace: data.slug },
         replace: true,
       });
-  }, [data, last, navigate]);
-  if (data || loading) return <ContentSkeleton />;
-  return <ScreenPlaceholder screen="screen.workspace" />;
+  }, [data, empty, last, navigate]);
+  if (empty) return <FirstProject />;
+  return <ContentSkeleton />;
 }

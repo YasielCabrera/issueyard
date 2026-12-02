@@ -4,7 +4,7 @@ import { Button } from "../components/ui/button.js";
 import { Separator } from "../components/ui/separator.js";
 import { useSidebar } from "../components/ui/sidebar.js";
 import { t } from "../strings/index.js";
-import { useWorkspace } from "../lib/workspace-root.js";
+import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { openPalette } from "./command-palette.js";
 import { ThemeMenu } from "./theme-menu.js";
@@ -25,7 +25,7 @@ function HeaderItems() {
   const { toggleSidebar } = useSidebar();
   const account = useAccount();
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
-  const workspace = useWorkspace();
+  const workspace = useViewsWorkspace();
   return (
     <>
       <Button

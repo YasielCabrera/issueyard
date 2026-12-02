@@ -60,10 +60,12 @@ export function AppSidebar() {
                 aria-hidden
                 className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
               >
-                {(workspace?.name ?? t("app.name")).slice(0, 1).toUpperCase()}
+                {(workspace?.workspace.state.global.name ?? t("app.name"))
+                  .slice(0, 1)
+                  .toUpperCase()}
               </span>
               <span className="truncate font-medium">
-                {workspace?.name ?? t("app.name")}
+                {workspace?.workspace.state.global.name ?? t("app.name")}
               </span>
               <ChevronDown className="ms-auto" />
             </SidebarMenuButton>

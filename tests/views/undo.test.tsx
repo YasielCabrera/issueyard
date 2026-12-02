@@ -4,7 +4,7 @@
 import { act, cleanup, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Toaster } from "../../ui/components/ui/sonner.js";
-import { IndexClientProvider } from "../../ui/lib/index-client.js";
+import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
 import { planBulk, mergePlans } from "../../ui/screens/views/model/edits.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
@@ -12,7 +12,7 @@ import { unitState } from "../../ui/screens/views/undo/undo-unit.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
 import { TicketV1 } from "../../document-models/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { BOB, TL, row, workspace } from "./fixture.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
@@ -51,15 +51,15 @@ describe("whether a unit is still the newest", () => {
 });
 
 function setup() {
-  const index = new FakeIndex();
+  const index = new FakeIndexApi();
   const ticket = row({ priority: "HIGH" });
   index.rows = [ticket];
   reactor.seed(ticket);
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <IndexClientProvider client={index}>
+    <IndexApiProvider api={index}>
       {children}
       <Toaster />
-    </IndexClientProvider>
+    </IndexApiProvider>
   );
   const hook = renderHook(
     () => {

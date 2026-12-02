@@ -51,9 +51,7 @@ export const useWorkspaceStatus = () => useContext(StatusContext);
 function useWorkspaceRoute() {
   return useRouterState({
     select: (state) => {
-      const match = state.matches.find(
-        (m) => m.routeId === "/_app/$workspace",
-      );
+      const match = state.matches.find((m) => m.routeId === "/_app/$workspace");
       if (!match) return undefined;
       const driveId = (match.loaderData as { driveId?: string } | undefined)
         ?.driveId;
@@ -99,7 +97,9 @@ export function ShellWorkspace(props: { children: ReactNode }) {
   }, [found, slug]);
   if (!driveId || !slug)
     return (
-      <StatusContext.Provider value="none">{props.children}</StatusContext.Provider>
+      <StatusContext.Provider value="none">
+        {props.children}
+      </StatusContext.Provider>
     );
   const loader = (
     <Suspense fallback={null}>

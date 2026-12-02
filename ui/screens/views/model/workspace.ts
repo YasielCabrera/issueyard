@@ -1,17 +1,17 @@
-// What the list screens read from the workspace and project documents the
-// browser reactor holds: statuses, labels, features, members and the role.
-import type { GlobalStateOf } from "document-model";
-import type {
-  ProjectV1,
-  WorkspaceV1,
-} from "../../../../document-models/index.js";
-
-type ProjectState = GlobalStateOf<typeof ProjectV1>;
-type WorkspaceState = GlobalStateOf<typeof WorkspaceV1>;
+// What the list screens read from the workspace and project documents that
+// ui/lib/workspace-context.tsx provides, flattened for rows and menus:
+// statuses, labels, features, members, agents and the role.
+import {
+  atLeast,
+  type ProjectState,
+  type Role,
+  type WorkspaceData,
+  type WorkspaceState,
+} from "../../../lib/workspace.js";
 
 export type StatusInfo = ProjectState["statuses"][number];
 export type LabelInfo = ProjectState["labels"][number];
-export type Role = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
+export type { Role };
 
 export type ProjectInfo = {
   id: string;
@@ -36,7 +36,7 @@ export type MemberInfo = {
 
 export type AgentInfo = { id: string; label: string; onBehalfOf: string };
 
-export type WorkspaceData = {
+export type ViewsWorkspace = {
   driveId: string;
   workspaceId: string;
   slug: string;
@@ -47,8 +47,26 @@ export type WorkspaceData = {
   agents: readonly AgentInfo[];
   /** The signed-in address, lowercase. */
   viewer: string | undefined;
-  role: Role;
+  role: Role | null;
 };
+
+/** The list screens' reading of the route's workspace. */
+export function viewsWorkspace(data: WorkspaceData): ViewsWorkspace {
+  const state = data.workspace.state.global;
+  return {
+    driveId: data.driveId,
+    workspaceId: data.workspace.header.id,
+    slug: data.slug,
+    name: state.name,
+    projects: data.projects
+      .filter((doc) => doc.state.global.key)
+      .map((doc) => projectInfo(doc.header.id, doc.state.global)),
+    members: membersOf(state),
+    agents: agentsOf(state),
+    viewer: data.me,
+    role: data.role,
+  };
+}
 
 export function projectInfo(id: string, state: ProjectState): ProjectInfo {
   return {
@@ -91,10 +109,10 @@ export const memberName = (member: MemberInfo | undefined, address: string) =>
 export const shortAddress = (address: string) =>
   address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
 
-export const canWrite = (role: Role) => role !== "GUEST";
-export const isAdmin = (role: Role) => role === "OWNER" || role === "ADMIN";
+export const canWrite = (role: Role | null) => atLeast(role, "member");
+export const isAdmin = (role: Role | null) => atLeast(role, "admin");
 
-export const projectById = (data: WorkspaceData, id: string) =>
+export const projectById = (data: ViewsWorkspace, id: string) =>
   data.projects.find((p) => p.id === id);
 
 /** The status's workspace merge key (06 "Workspace views"): `"STARTED:in review"`. */
@@ -104,7 +122,7 @@ export const mergeKey = (status: Pick<StatusInfo, "category" | "name">) =>
 /** A ticket's key, or its provisional key before the allocator numbers it (05). */
 export function ticketKey(
   row: { key?: string | null; id: string; projectId: string },
-  data: WorkspaceData,
+  data: ViewsWorkspace,
 ) {
   if (row.key) return row.key;
   const project = projectById(data, row.projectId);

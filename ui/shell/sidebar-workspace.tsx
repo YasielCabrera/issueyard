@@ -23,7 +23,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "../components/ui/sidebar.js";
-import { useWorkspace } from "../lib/workspace-root.js";
+import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { useFavoriteViews } from "../screens/views/data/saved-views.js";
 import { ViewIconGlyph } from "../screens/views/view-tabs.js";
 import { t } from "../strings/index.js";
@@ -54,7 +54,7 @@ function useExpanded() {
 }
 
 export function WorkspaceNav() {
-  const data = useWorkspace()!;
+  const data = useViewsWorkspace()!;
   const favorites = useFavoriteViews();
   const { pathname } = useLocation();
   const { expanded, toggle } = useExpanded();

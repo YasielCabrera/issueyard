@@ -1,5 +1,5 @@
-// Renders a ticket view as the routes do: a memory router, the workspace,
-// the fake index and the fake reactor of reactor-mock.ts. Test files must
+// Renders a ticket view as the routes do: a memory router, the workspace
+// documents, the fake index and the fake reactor of reactor-mock.ts. Test files must
 // mock "@powerhousedao/reactor-browser" with mockReactorBrowser first.
 import { render, type RenderResult } from "@testing-library/react";
 import {
@@ -15,18 +15,19 @@ import type { ReactNode } from "react";
 import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
 import { Toaster } from "../../ui/components/ui/sonner.js";
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
-import { IndexClientProvider } from "../../ui/lib/index-client.js";
-import { WorkspaceProvider } from "../../ui/lib/workspace-root.js";
+import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
+import type { WorkspaceData } from "../../ui/lib/workspace.js";
+import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
+import { WorkspaceViewsProvider } from "../../ui/lib/workspace-shell.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import type { Scope } from "../../ui/screens/views/model/groups.js";
-import type { WorkspaceData } from "../../ui/screens/views/model/workspace.js";
-import { TreeReadsProvider } from "../../ui/screens/views/tree/tree-reads.js";
+import type { ViewsWorkspace } from "../../ui/screens/views/model/workspace.js";
 import {
   ViewScreen,
   type FixedView,
 } from "../../ui/screens/views/view-screen.js";
-import type { FakeIndex } from "./fake-index.js";
-import { TL, workspace } from "./fixture.js";
+import type { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
+import { TL, workspace, workspaceDataOf } from "./fixture.js";
 
 export type Rendered = RenderResult & { router: AnyRouter };
 
@@ -60,8 +61,10 @@ export function stubLayout(height = 800) {
 }
 
 export function renderView(options: {
-  index: FakeIndex;
-  data?: WorkspaceData;
+  index: FakeIndexApi;
+  data?: ViewsWorkspace;
+  /** The project folder ids the shell knows, by project id. */
+  folders?: WorkspaceData["folders"];
   scope?: Scope;
   fixed?: FixedView[];
   views?: PHDocument[];
@@ -70,7 +73,10 @@ export function renderView(options: {
   /** Extra UI beside the view, such as the shell's command layer. */
   around?: (view: ReactNode) => ReactNode;
 }): Rendered {
-  const data = options.data ?? workspace;
+  const data = {
+    ...workspaceDataOf(options.data ?? workspace),
+    ...(options.folders && { folders: options.folders }),
+  };
   const scope = options.scope ?? { kind: "project", projectId: TL.id };
   const tabScope =
     scope.kind === "project"
@@ -88,9 +94,9 @@ export function renderView(options: {
     />
   );
   const page = () => (
-    <WorkspaceProvider data={data} views={options.views ?? []}>
-      <IndexClientProvider client={options.index}>
-        <TreeReadsProvider value={options.index}>
+    <WorkspaceProvider data={data}>
+      <WorkspaceViewsProvider views={options.views ?? []}>
+        <IndexApiProvider api={options.index}>
           <TooltipProvider>
             <SidebarProvider>
               <div style={{ height: 800 }}>
@@ -98,9 +104,9 @@ export function renderView(options: {
               </div>
             </SidebarProvider>
           </TooltipProvider>
-        </TreeReadsProvider>
-      </IndexClientProvider>
-      <Toaster />
+        </IndexApiProvider>
+        <Toaster />
+      </WorkspaceViewsProvider>
     </WorkspaceProvider>
   );
   const root = createRootRoute();

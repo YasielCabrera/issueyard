@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { t } from "../../ui/strings/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe("selecting every matching ticket", () => {
   it("selects the tickets the list hasn't loaded through listTicketIds and edits them all", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     index.rows = Array.from({ length: 60 }, (_, i) =>
       row({ title: `Card ${i}`, sortKey: `a${String(i).padStart(3, "0")}` }),
     );
@@ -38,12 +38,19 @@ describe("selecting every matching ticket", () => {
       within(bar).getByText(t("views.bulk.selectMatching", { count: 60 })),
     );
     await within(bar).findByText(t("views.bulk.count", { count: 60 }));
-    expect(index.calls.find((c) => c.name === "listTicketIds")?.args[1]).toBe(
-      5000,
-    );
     expect(
-      (index.calls.find((c) => c.name === "ticketsByIds")!.args[0] as string[])
-        .length,
+      (
+        index.calls.find((c) => c.method === "listTicketIds")!.input as {
+          limit: number;
+        }
+      ).limit,
+    ).toBe(5000);
+    expect(
+      (
+        index.calls.find((c) => c.method === "ticketsByIds")!.input as {
+          ids: string[];
+        }
+      ).ids.length,
     ).toBe(10);
     expect(
       within(bar).queryByText(t("views.bulk.selectMatching", { count: 60 })),

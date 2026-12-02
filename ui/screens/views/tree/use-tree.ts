@@ -2,9 +2,10 @@
 // ticket rows"): children through `ticketChildren` for the visible parents
 // whose list is open, relations through `ticketRelations` for visible rows.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { TicketRow } from "../../../lib/index-client.js";
+import type { TicketRow } from "../../../lib/index-api.js";
 import type { ListDisplay } from "../model/display.js";
-import { useTreeReads, type RelationRow } from "./tree-reads.js";
+import type { RelationRow } from "../../../lib/index-api.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
 
 const PARENTS_PER_CALL = 100;
 const IDS_PER_CALL = 500;
@@ -39,7 +40,7 @@ export function useTree(options: {
   showArchived: boolean;
   workspaceId: string;
 }): Tree {
-  const reads = useTreeReads();
+  const reads = useIndexApi();
   const { nested, collapsed } = options.display.subTickets;
   const showRelations = options.display.showRelations;
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
@@ -77,7 +78,11 @@ export function useTree(options: {
     let live = true;
     const ids = parentsKey.split(",").map((part) => part.split(":")[0]);
     void chunked(ids, PARENTS_PER_CALL, (chunk) =>
-      reads.ticketChildren(workspaceId, chunk, showArchived),
+      reads.ticketChildren({
+        workspaceId,
+        parentIds: chunk,
+        includeArchived: showArchived,
+      }),
     )
       .catch(() => [])
       .then((rows) => {
@@ -102,7 +107,7 @@ export function useTree(options: {
     let live = true;
     const ids = relationsKey.split(",").map((part) => part.split(":")[0]);
     void chunked(ids, IDS_PER_CALL, (chunk) =>
-      reads.ticketRelations(workspaceId, chunk),
+      reads.ticketRelations({ workspaceId, ticketIds: chunk }),
     )
       .catch(() => [])
       .then((rows) => live && setRelations({ key: relationsKey, rows }));

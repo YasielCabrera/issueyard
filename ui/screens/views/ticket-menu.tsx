@@ -18,7 +18,7 @@ import {
   DropdownMenuSubTrigger,
 } from "../../components/ui/dropdown-menu.js";
 import { PriorityIcon, StatusIcon } from "./marks.js";
-import type { TicketRow } from "../../lib/index-client.js";
+import type { TicketRow } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
 import type { BulkChange } from "./model/edits.js";
 import { PRIORITIES, statusesInScope } from "./model/groups.js";

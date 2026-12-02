@@ -13,7 +13,7 @@ import {
   planMove,
 } from "../../ui/screens/views/actions/move-plan.js";
 import { t } from "../../ui/strings/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { BOB, OPS, row, workspace } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -54,14 +54,18 @@ describe("planning a move", () => {
     expect(canDelete(row(), workspace)).toBe(true);
     expect(canDelete(row({ createdBy: BOB }), workspace)).toBe(false);
     expect(
-      canDelete(row({ createdBy: BOB }), { ...workspace, role: "ADMIN" }),
+      canDelete(row({ createdBy: BOB }), { ...workspace, role: "admin" }),
     ).toBe(true);
-    expect(canDelete(linked, { ...workspace, role: "ADMIN" })).toBe(false);
+    expect(canDelete(linked, { ...workspace, role: "admin" })).toBe(false);
   });
 });
 
-async function selectCards(index: FakeIndex, ...keys: string[]) {
-  renderView({ index });
+async function selectCards(
+  index: FakeIndexApi,
+  keys: string[],
+  folders?: Map<string, { root?: string; tickets?: string }>,
+) {
+  renderView({ index, folders });
   for (const key of keys) {
     const card = await screen.findByRole("button", { name: new RegExp(key) });
     fireEvent.click(card, { ctrlKey: true });
@@ -71,7 +75,7 @@ async function selectCards(index: FakeIndex, ...keys: string[]) {
 
 describe("moving tickets to another project", () => {
   it("moves the selection and its sub-tickets with one MOVE_TO_PROJECT each, into the target's tickets folder", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     const a = row({ title: "Alpha", childCount: 1 });
     const b = row({ title: "Beta" });
     const child = row({
@@ -81,11 +85,11 @@ describe("moving tickets to another project", () => {
     });
     index.rows = [a, b, child];
     index.unmatched = new Set([child.id]);
-    reactor.nodes = [
-      { id: "f-ops", kind: "folder", name: "OPS", parentFolder: null },
-      { id: "f-ops-t", kind: "folder", name: "tickets", parentFolder: "f-ops" },
-    ];
-    const bar = await selectCards(index, "Alpha", "Beta");
+    const bar = await selectCards(
+      index,
+      ["Alpha", "Beta"],
+      new Map([[OPS.id, { root: "f-ops", tickets: "f-ops-t" }]]),
+    );
     fireEvent.click(within(bar).getByText(t("views.move.menu")));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(t("views.move.subtree", { count: 1 }));
@@ -110,11 +114,11 @@ describe("moving tickets to another project", () => {
 
 describe("deleting tickets", () => {
   it("deletes only the deletable tickets of a mixed selection, through the index", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     const mine = row({ title: "Mine" });
     const linked = row({ title: "Linked", source: "GITHUB", githubNumber: 4 });
     index.rows = [mine, linked];
-    const bar = await selectCards(index, "Mine", "Linked");
+    const bar = await selectCards(index, ["Mine", "Linked"]);
     fireEvent.click(within(bar).getByText(t("views.deleteTickets.menu")));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("delete-mixed").textContent).toBe(
@@ -123,18 +127,21 @@ describe("deleting tickets", () => {
     fireEvent.click(within(dialog).getByText(t("views.deleteTickets.confirm")));
     await waitFor(() =>
       expect(
-        index.calls.filter((c) => c.name === "deleteWorkspaceDocument"),
+        index.calls.filter((c) => c.method === "deleteWorkspaceDocument"),
       ).toEqual([
-        { name: "deleteWorkspaceDocument", args: ["workspace-1", mine.id] },
+        {
+          method: "deleteWorkspaceDocument",
+          input: { workspaceId: "workspace-1", documentId: mine.id },
+        },
       ]),
     );
   });
 
   // AC 06-17
   it("offers Move and Delete in the context menu, acting on every selected ticket", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     index.rows = [row({ title: "One" }), row({ title: "Two" })];
-    await selectCards(index, "One", "Two");
+    await selectCards(index, ["One", "Two"]);
     fireEvent.contextMenu(screen.getByRole("button", { name: /One/ }));
     const menu = await screen.findByRole("menu");
     fireEvent.click(within(menu).getByText(t("views.deleteTickets.menu")));

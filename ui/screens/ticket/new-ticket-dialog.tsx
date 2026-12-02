@@ -56,6 +56,10 @@ export type NewTicketPrefill = {
   title?: string;
   description?: string;
   statusId?: string;
+  priority?: Priority;
+  /** Addresses; the view's filters and the clicked group give these. */
+  assignees?: string[];
+  labelIds?: string[];
   fromLink?: boolean;
 };
 
@@ -146,9 +150,11 @@ export function NewTicketDialog(props: {
         (saved?.projectId === projectId ? saved.statusId : undefined) ??
         unstarted?.id ??
         "",
-      priority: saved?.priority ?? "NONE",
-      assignees: saved?.assignees ?? [],
-      labelIds: saved?.projectId === projectId ? (saved.labelIds ?? []) : [],
+      priority: props.prefill.priority ?? saved?.priority ?? "NONE",
+      assignees: props.prefill.assignees ?? saved?.assignees ?? [],
+      labelIds:
+        props.prefill.labelIds ??
+        (saved?.projectId === projectId ? (saved.labelIds ?? []) : []),
       startDate: saved?.startDate ?? null,
       dueDate: saved?.dueDate ?? null,
       parentId: parent?.header.id ?? null,

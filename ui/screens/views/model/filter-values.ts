@@ -9,13 +9,13 @@ import {
   statusesInScope,
   type Scope,
 } from "./groups.js";
-import { memberName, type WorkspaceData } from "./workspace.js";
+import { memberName, type ViewsWorkspace } from "./workspace.js";
 
 export type ValueOption = { value: string | boolean | null; label: string };
 
 /** Fields offered in a scope, in menu order; disabled features are left out. */
 export function offeredFields(
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ): FilterField[] {
   const projects =
@@ -45,7 +45,7 @@ export function offeredFields(
 /** A condition on a field of a feature no project in scope has on is ignored and greyed (06). */
 export function fieldDisabled(
   field: FilterField,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ) {
   return !offeredFields(data, scope).includes(field);
@@ -58,7 +58,7 @@ const enumLabel = (field: FilterField, value: string) =>
 
 export function valueOptions(
   field: FilterField,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ): ValueOption[] {
   const members = data.members.map((m) => ({
@@ -194,7 +194,7 @@ export const DATE_PRESETS = [
 export function valueLabel(
   field: FilterField,
   value: unknown,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ): { label: string; deleted: boolean } {
   const kind = FIELDS[field].kind;

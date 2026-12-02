@@ -8,12 +8,12 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { Toaster } from "../../components/ui/sonner.js";
-import { useAccountPreferences } from "../../lib/account.js";
-import { AppLink, paths, useGo, withTicket } from "../../lib/links.js";
+import { AppLink, useGo, useOpenTicket } from "../../lib/links.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { useAttachmentService } from "./attachments.js";
 import { NewTicketDialog, type NewTicketPrefill } from "./new-ticket-dialog.js";
+import { defined, viewPrefill } from "./prefill-source.js";
 import { keyOf } from "./scope.js";
 import { TicketKey } from "./ticket-detail.js";
 import { useTicketWriter } from "./writer.js";
@@ -72,12 +72,25 @@ export function NewTicketHost(props: { children: ReactNode }) {
   const go = useGo();
   const writer = useTicketWriter();
   const service = useAttachmentService();
-  const { preferences } = useAccountPreferences();
+  const openInMode = useOpenTicket();
   const [opened, setOpened] = useState<{
     prefill: NewTicketPrefill;
     nonce: number;
   } | null>(null);
-  const params = new URLSearchParams(location.searchStr);
+  // The parsed search, not the raw string: the router writes a value that
+  // reads as JSON in quotes, so `newTicket: "1"` arrives as `%221%22`.
+  const search = location.search as Record<string, unknown>;
+  const params = {
+    has: (name: string) => search[name] !== undefined,
+    get: (name: string) => {
+      const value = search[name];
+      return typeof value === "string" ||
+        typeof value === "number" ||
+        typeof value === "boolean"
+        ? String(value)
+        : null;
+    },
+  };
   const fromLink = params.get("newTicket") === "1";
   const slug = data.slug;
   const routeProject = (() => {
@@ -90,10 +103,16 @@ export function NewTicketHost(props: { children: ReactNode }) {
     );
   })();
 
+  // Later sources override earlier ones (05 "Prefill"): the route's project,
+  // the open view's filters and clicked group, then the caller's context.
   const open = useCallback<Open>(
     (prefill = {}) =>
       setOpened({
-        prefill: { projectId: routeProject?.header.id, ...prefill },
+        prefill: {
+          projectId: routeProject?.header.id,
+          ...defined(viewPrefill(null)),
+          ...defined(prefill),
+        },
         nonce: Date.now(),
       }),
     [routeProject],
@@ -102,17 +121,21 @@ export function NewTicketHost(props: { children: ReactNode }) {
   const prefilled = ["project", "title", "description"].some((name) =>
     params.has(name),
   );
+  // `group` names the board column or table group a `+` was clicked in.
   const linkPrefill: NewTicketPrefill | undefined = fromLink
     ? {
-        fromLink: prefilled,
-        projectId:
-          data.projects.find(
+        projectId: routeProject?.header.id,
+        ...defined(viewPrefill(params.get("group"))),
+        ...defined({
+          fromLink: prefilled,
+          projectId: data.projects.find(
             (p) =>
               (p.state.global.key ?? "").toUpperCase() ===
               (params.get("project") ?? "").toUpperCase(),
-          )?.header.id ?? routeProject?.header.id,
-        title: params.get("title")?.slice(0, 500) ?? undefined,
-        description: params.get("description")?.slice(0, 20_000) ?? undefined,
+          )?.header.id,
+          title: params.get("title")?.slice(0, 500) ?? undefined,
+          description: params.get("description")?.slice(0, 20_000) ?? undefined,
+        }),
       }
     : undefined;
   const active =
@@ -124,15 +147,18 @@ export function NewTicketHost(props: { children: ReactNode }) {
         `${location.pathname}${location.searchStr}`,
         "http://x",
       );
-      for (const name of ["newTicket", "project", "title", "description"])
+      for (const name of [
+        "newTicket",
+        "project",
+        "title",
+        "description",
+        "group",
+      ])
         url.searchParams.delete(name);
       go(`${url.pathname}${url.search}`, { replace: true });
     }
   };
-  const openTicket = (key: string) => {
-    if (preferences["ticket.openMode"] === "page") go(paths.ticket(slug, key));
-    else go(withTicket(`${location.pathname}${location.searchStr}`, key));
-  };
+  const openTicket = (key: string) => openInMode(slug, key);
 
   return (
     <NewTicketContext.Provider value={open}>

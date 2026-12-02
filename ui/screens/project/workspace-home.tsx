@@ -1,46 +1,23 @@
 import { FolderPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { paths, useGo } from "../../lib/links.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
-import { atLeast, type ProjectDocument } from "../../lib/workspace.js";
+import { atLeast } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
 import { CreateProjectDialog } from "./create-project-dialog.js";
 
-/** The project `/$workspace` opens: the default project, else the first by key. */
-export function homeProject(
-  projects: ProjectDocument[],
-  defaultProjectId: string | null,
-) {
-  const open = projects.filter((p) => !p.state.global.archivedAt);
-  return (
-    open.find((p) => p.header.id === defaultProjectId) ??
-    [...open].sort((a, b) =>
-      (a.state.global.key ?? "").localeCompare(b.state.global.key ?? ""),
-    )[0]
-  );
-}
-
 /**
- * `/$workspace` in M1 (12 §4.2): with no project, "Create your first
- * project"; with one, its board.
+ * `/$workspace` of a workspace with no project yet (12 §4.2): "Create your
+ * first project", whose button admins and owners see.
  */
-export function WorkspaceHome() {
-  const { workspace, projects, role, slug } = useWorkspace();
+export function FirstProject() {
+  const { workspace, role, slug } = useWorkspace();
   const api = useIndexApi();
   const go = useGo();
   const [creating, setCreating] = useState(false);
-  const target = homeProject(
-    projects,
-    workspace.state.global.settings.defaultProjectId ?? null,
-  );
-  const targetKey = target?.state.global.key;
-  useEffect(() => {
-    if (targetKey) go(paths.project(slug, targetKey), { replace: true });
-  }, [go, slug, targetKey]);
-  if (target) return null;
   return (
     <>
       <EmptyState

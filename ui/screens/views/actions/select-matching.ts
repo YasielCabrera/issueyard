@@ -3,11 +3,8 @@
 // and the rows the list hasn't loaded through `ticketsByIds`, so bulk
 // changes can act on them.
 import { useCallback, useState } from "react";
-import {
-  useIndexClient,
-  type TicketQuery,
-  type TicketRow,
-} from "../../../lib/index-client.js";
+import { type TicketQuery, type TicketRow } from "../../../lib/index-api.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
 import type { LoadedGroup } from "../model/compose.js";
 
 export const MATCHING_LIMIT = 5000;
@@ -31,7 +28,7 @@ export function useMatchingRows(
   query: TicketQuery | null,
   rowsById: ReadonlyMap<string, TicketRow>,
 ) {
-  const index = useIndexClient();
+  const index = useIndexApi();
   const [extra, setExtra] = useState<ReadonlyMap<string, TicketRow>>(new Map());
   const [busy, setBusy] = useState(false);
 
@@ -45,14 +42,17 @@ export function useMatchingRows(
     if (!index || !query) return [];
     setBusy(true);
     try {
-      const ids = await index.listTicketIds(query, MATCHING_LIMIT);
+      const ids = await index.listTicketIds({
+        query,
+        limit: MATCHING_LIMIT,
+      });
       const missing = ids.filter((id) => !rowsById.has(id));
       const fetched = new Map<string, TicketRow>();
       for (let i = 0; i < missing.length; i += IDS_PER_CALL)
-        for (const row of await index.ticketsByIds(
-          query.workspaceId,
-          missing.slice(i, i + IDS_PER_CALL),
-        ))
+        for (const row of await index.ticketsByIds({
+          workspaceId: query.workspaceId,
+          ids: missing.slice(i, i + IDS_PER_CALL),
+        }))
           fetched.set(row.id, row);
       setExtra(fetched);
       return ids.filter((id) => rowsById.has(id) || fetched.has(id));

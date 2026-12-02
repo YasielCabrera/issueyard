@@ -3,11 +3,11 @@
 // user's own edits until the index reflects them (06 "Live refresh").
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  IndexError,
-  useIndexClient,
+  IndexApiError,
   type TicketQuery,
   type TicketRow,
-} from "../../../lib/index-client.js";
+} from "../../../lib/index-api.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
 import {
   cellId,
   loadedFrom,
@@ -30,7 +30,7 @@ const PAGE = 50;
 const COALESCE_MS = 250;
 
 export function useTicketList(query: TicketQuery | null) {
-  const client = useIndexClient();
+  const client = useIndexApi();
   const [groups, setGroups] = useState<LoadedGroup[]>([]);
   const [status, setStatus] = useState<ListStatus>({ kind: "loading" });
   const [overlays, setOverlays] = useState<Map<string, OverlayRow>>(new Map());
@@ -46,7 +46,10 @@ export function useTicketList(query: TicketQuery | null) {
       const key = JSON.stringify(query);
       try {
         const loaded = latest.current.groups;
-        const fetched = await client.ticketGroups(query, firstPerGroup(query));
+        const fetched = await client.ticketGroups({
+          query,
+          firstPerGroup: firstPerGroup(query),
+        });
         if (latest.current.queryKey !== key) return;
         const next = fetched.map(loadedFrom);
         if (keepPages) {
@@ -80,7 +83,7 @@ export function useTicketList(query: TicketQuery | null) {
         if (latest.current.queryKey !== key) return;
         setStatus({
           kind: "error",
-          code: error instanceof IndexError ? error.code : "UNKNOWN",
+          code: error instanceof IndexApiError ? error.code : "UNKNOWN",
         });
       }
     },
@@ -113,7 +116,7 @@ export function useTicketList(query: TicketQuery | null) {
   useEffect(() => {
     if (!client || !workspaceId) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = client.watchChanges(workspaceId, (batch) => {
+    const stop = client.watchChanges({ workspaceId }, (batch) => {
       if (!batch.reset && batch.changes.length === 0) return;
       clearTimeout(timer);
       timer = setTimeout(refresh, COALESCE_MS);
@@ -131,7 +134,8 @@ export function useTicketList(query: TicketQuery | null) {
         (g) => cellId(g.key, g.subKey) === cellId(key, subKey),
       );
       if (!group || !group.hasMore) return;
-      const page = await client.listTickets(query, {
+      const page = await client.listTickets({
+        query,
         groupKey: key,
         subGroupKey: subKey,
         first: query.subGroup === "NONE" ? PAGE : 20,

@@ -1,12 +1,7 @@
 // The Move to project and Delete dialogs a view opens for a selection or one
 // ticket (05 "Move to another project", "Delete"; 06 "Selection and bulk
 // edit", "Context menu").
-import {
-  getFullReactorClient,
-  markLocalDriveWrite,
-  useDriveNodes,
-  useReactorClient,
-} from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "@powerhousedao/reactor-browser";
 import { generateId } from "document-model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -21,10 +16,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog.js";
-import { useIndexClient, type TicketRow } from "../../../lib/index-client.js";
+import type { TicketRow } from "../../../lib/index-api.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
+import { useWorkspace } from "../../../lib/workspace-context.js";
+import { useTicketWriter } from "../../ticket/writer.js";
 import { t } from "../../../strings/index.js";
 import { isAdmin, ticketKey } from "../model/workspace.js";
-import { useTreeReads } from "../tree/tree-reads.js";
 import { useView } from "../view-context.js";
 import { loadDescendants } from "./descendants.js";
 import {
@@ -38,28 +35,6 @@ export type TicketDialog = {
   kind: "move" | "delete";
   rows: TicketRow[];
 } | null;
-
-type DriveNode = {
-  id: string;
-  kind: string;
-  name: string;
-  parentFolder?: string | null;
-};
-
-/** The `/<KEY>/tickets/` folder of a project, when the drive lists folders. */
-function ticketsFolder(nodes: readonly DriveNode[] | undefined, key: string) {
-  const root = nodes?.find(
-    (n) => n.kind === "folder" && !n.parentFolder && n.name === key,
-  );
-  return root
-    ? nodes?.find(
-        (n) =>
-          n.kind === "folder" &&
-          n.parentFolder === root.id &&
-          n.name === "tickets",
-      )?.id
-    : undefined;
-}
 
 export function TicketDialogs(props: {
   dialog: TicketDialog;
@@ -76,9 +51,10 @@ export function TicketDialogs(props: {
 function MoveDialog(props: { rows: TicketRow[]; onClose: () => void }) {
   const view = useView();
   const { data } = view;
-  const reads = useTreeReads();
+  const reads = useIndexApi();
   const client = useReactorClient();
-  const nodes = useDriveNodes(data.driveId) as DriveNode[] | undefined;
+  const { folders } = useWorkspace();
+  const writer = useTicketWriter();
   const sources = new Set(props.rows.map((r) => r.projectId));
   const targets = data.projects.filter(
     (p) =>
@@ -140,23 +116,16 @@ function MoveDialog(props: { rows: TicketRow[]; onClose: () => void }) {
             ],
           }
         : target;
-      const folder = ticketsFolder(nodes, target.key);
+      // The project's `/<KEY>/tickets/` folder, when the drive's folders are known.
+      const folder = folders.get(target.id)?.tickets;
       const at = new Date().toISOString();
       let moved = 0;
       for (const { ticketId, action } of moveActions(plan, latest, data, at)) {
         try {
           const handle = await client.write.execute(ticketId, "main", [action]);
           await handle.written;
-          const full = folder ? getFullReactorClient() : undefined;
-          if (folder && full) {
-            markLocalDriveWrite(data.driveId);
-            const node = await full.write.drives.moveNode(
-              data.driveId,
-              ticketId,
-              folder,
-            );
-            await node.readable;
-          }
+          if (folder && writer)
+            await writer.moveNode(data.driveId, ticketId, folder);
           moved += 1;
         } catch (error) {
           const row = plan.tickets.find((r) => r.id === ticketId)!;
@@ -274,7 +243,7 @@ function MoveDialog(props: { rows: TicketRow[]; onClose: () => void }) {
 function DeleteDialog(props: { rows: TicketRow[]; onClose: () => void }) {
   const view = useView();
   const { data } = view;
-  const index = useIndexClient();
+  const index = useIndexApi();
   const [busy, setBusy] = useState(false);
   const deletable = props.rows.filter((r) => canDelete(r, data));
   const linked = props.rows.filter(isGitHubLinked).length;
@@ -287,7 +256,10 @@ function DeleteDialog(props: { rows: TicketRow[]; onClose: () => void }) {
     const failed: string[] = [];
     for (const row of deletable) {
       try {
-        await index.deleteWorkspaceDocument(data.workspaceId, row.id);
+        await index.deleteWorkspaceDocument({
+          workspaceId: data.workspaceId,
+          documentId: row.id,
+        });
       } catch {
         failed.push(ticketKey(row, data));
       }

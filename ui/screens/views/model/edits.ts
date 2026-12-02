@@ -3,9 +3,9 @@
 // that undo it. A plan's actions are one undo unit.
 import type { Action } from "document-model";
 import { TicketV1 } from "../../../../document-models/index.js";
-import type { Priority, TicketRow } from "../../../lib/index-client.js";
+import type { Priority, TicketRow } from "../../../lib/index-api.js";
 import type { GroupBy } from "./display.js";
-import { mergeKey, projectById, type WorkspaceData } from "./workspace.js";
+import { mergeKey, projectById, type ViewsWorkspace } from "./workspace.js";
 
 export type TicketEdit = {
   ticketId: string;
@@ -45,7 +45,7 @@ function statusFor(
   row: TicketRow,
   value: string,
   workspaceScope: boolean,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
 ) {
   const project = projectById(data, row.projectId);
   return project?.statuses.find((s) =>
@@ -65,7 +65,7 @@ export function planGroupMove(options: {
   to: string;
   sortKeys: readonly (string | null)[] | null;
   workspaceScope: boolean;
-  data: WorkspaceData;
+  data: ViewsWorkspace;
 }): EditPlan {
   const { field, from, to, data } = options;
   const plan: EditPlan = { edits: [], skipped: [] };
@@ -191,7 +191,7 @@ export function planGroupMove(options: {
   return plan;
 }
 
-function statusesNamed(value: string, data: WorkspaceData) {
+function statusesNamed(value: string, data: ViewsWorkspace) {
   for (const project of data.projects)
     for (const status of project.statuses)
       if (status.id === value || mergeKey(status) === value) return status.name;
@@ -241,7 +241,7 @@ export function planBulk(
   rows: readonly TicketRow[],
   change: BulkChange,
   workspaceScope: boolean,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
 ): EditPlan {
   const plan: EditPlan = { edits: [], skipped: [] };
   const at = now();

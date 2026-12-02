@@ -4,19 +4,17 @@
 import { addDocument, useReactorClient } from "@powerhousedao/reactor-browser";
 import type { Action } from "document-model";
 import { useCallback, useMemo } from "react";
-import { AccountV1, ViewV1 } from "../../../../document-models/index.js";
-import { useIndexClient } from "../../../lib/index-client.js";
-import {
-  useWorkspace,
-  useWorkspaceViews,
-} from "../../../lib/workspace-root.js";
-import { useAccount } from "./use-account.js";
+import { ViewV1 } from "../../../../document-models/index.js";
+import { useAccount, useSetPreference } from "../../../lib/account.js";
+import { useViewsWorkspace } from "./use-workspace.js";
+import { useWorkspaceViews } from "../../../lib/workspace-shell.js";
 import type { Layout } from "../model/display.js";
 import {
   savedViewOf,
   type SavedView,
   type ViewBase,
 } from "../model/view-state.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
 
 /** The icons a view may take (03: kebab-case names of the UI's fixed set). */
 export const VIEW_ICONS = [
@@ -46,26 +44,18 @@ export type Favorite = {
   position: number;
 };
 
-type Preferences = Record<string, unknown>;
-
-function readPrefs(text: string | undefined): Preferences {
-  try {
-    const value = JSON.parse(text ?? "{}") as unknown;
-    return typeof value === "object" && value ? (value as Preferences) : {};
-  } catch {
-    return {};
-  }
+/** The account's preferences, empty while it isn't in this Connect. */
+function useAccountPrefs() {
+  const account = useAccount();
+  return account.status === "ready" ? account.preferences : NO_PREFS;
 }
+const NO_PREFS = {};
 
 /** The saved views a person sees in a scope's tab row, in their order (06 "Tabs"). */
 export function useScopeViews(scope: TabScope) {
-  const data = useWorkspace();
+  const data = useViewsWorkspace();
   const docs = useWorkspaceViews();
-  const account = useAccount();
-  const prefs = useMemo(
-    () => readPrefs(account?.preferences),
-    [account?.preferences],
-  );
+  const prefs: Record<string, unknown> = useAccountPrefs();
   return useMemo(() => {
     const workspaceId = data?.workspaceId ?? "";
     const tabs = (
@@ -112,11 +102,10 @@ export function useScopeViews(scope: TabScope) {
 
 /** Favorite views of the workspace, for the sidebar (06 "Favorites"). */
 export function useFavoriteViews(): SavedView[] {
-  const data = useWorkspace();
+  const data = useViewsWorkspace();
   const docs = useWorkspaceViews();
-  const account = useAccount();
+  const prefs: Record<string, unknown> = useAccountPrefs();
   return useMemo(() => {
-    const prefs = readPrefs(account?.preferences);
     const favorites =
       (prefs.favorites as Record<string, Favorite[]> | undefined)?.[
         data?.workspaceId ?? ""
@@ -132,14 +121,14 @@ export function useFavoriteViews(): SavedView[] {
       .sort((a, b) => a.position - b.position)
       .map((f) => views.get(f.id))
       .filter((view): view is SavedView => !!view);
-  }, [account?.preferences, data, docs]);
+  }, [prefs, data, docs]);
 }
 
 export function useSavedViewActions() {
   const client = useReactorClient();
-  const index = useIndexClient();
-  const data = useWorkspace();
-  const account = useAccount();
+  const index = useIndexApi();
+  const data = useViewsWorkspace();
+  const setPreference = useSetPreference();
 
   const run = useCallback(
     async (id: string, actions: Action[]) => {
@@ -148,27 +137,6 @@ export function useSavedViewActions() {
       await handle.written;
     },
     [client],
-  );
-
-  const setPreference = useCallback(
-    async (input: {
-      key: string;
-      scope?: string;
-      itemId?: string;
-      value: unknown;
-    }) => {
-      if (!account) return;
-      await run(account.id, [
-        AccountV1.actions.setPreference({
-          key: input.key,
-          scope: input.scope ?? null,
-          itemId: input.itemId ?? null,
-          value: input.value === null ? null : JSON.stringify(input.value),
-          at: new Date().toISOString(),
-        }),
-      ]);
-    },
-    [account, run],
   );
 
   return useMemo(
@@ -217,7 +185,10 @@ export function useSavedViewActions() {
         run(id, [ViewV1.actions.shareView({ at: new Date().toISOString() })]),
       async remove(id: string) {
         if (!index || !data) throw new Error("offline");
-        await index.deleteWorkspaceDocument(data.workspaceId, id);
+        await index.deleteWorkspaceDocument({
+          workspaceId: data.workspaceId,
+          documentId: id,
+        });
       },
       async setTabs(scope: TabScope, tabs: TabPrefs) {
         if (!data) return;

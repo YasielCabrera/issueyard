@@ -4,7 +4,10 @@ import {
   type LoadedGroup,
   type OverlayRow,
 } from "../../ui/screens/views/model/compose.js";
-import type { MatchContext } from "../../ui/screens/views/model/filters.js";
+import {
+  matchContext,
+  type MatchContext,
+} from "../../ui/screens/views/model/filters.js";
 import {
   collapsedByDefault,
   isCollapsed,
@@ -12,13 +15,11 @@ import {
 import { row, TL, workspace } from "./fixture.js";
 
 const scope = { kind: "project", projectId: TL.id } as const;
-const match: MatchContext = {
-  scope: "project",
-  viewer: undefined,
-  today: "2026-12-02",
-  statusMergeKey: () => undefined,
-  labelNameKey: () => undefined,
-};
+const match: MatchContext = matchContext(
+  { ...workspace, viewer: undefined },
+  scope,
+  new Date("2026-12-02T12:00:00"),
+);
 const group = (
   key: string,
   rows: LoadedGroup["rows"],

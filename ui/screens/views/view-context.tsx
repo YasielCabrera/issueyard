@@ -9,18 +9,18 @@ import {
   useRef,
   useState,
 } from "react";
-import type { TicketRow } from "../../lib/index-client.js";
+import type { TicketRow } from "../../lib/index-api.js";
 import type { TicketList } from "./data/use-ticket-list.js";
 import type { Display, ListLayout } from "./model/display.js";
 import type { FilterSet } from "./model/filters.js";
 import type { BulkChange, EditPlan } from "./model/edits.js";
 import type { Scope } from "./model/groups.js";
 import type { LoadedGroup } from "./model/compose.js";
-import type { WorkspaceData } from "./model/workspace.js";
+import type { ViewsWorkspace } from "./model/workspace.js";
 import type { Tree } from "./tree/use-tree.js";
 
 export type ViewApi = {
-  data: WorkspaceData;
+  data: ViewsWorkspace;
   scope: Scope;
   layout: ListLayout;
   display: Display;

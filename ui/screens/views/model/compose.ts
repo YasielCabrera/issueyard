@@ -1,7 +1,7 @@
 // The groups a view shows: the index's groups, with locally overlaid rows
 // re-matched and regrouped on the client (06 "Live refresh"), plus the empty
 // groups of `showEmptyGroups` (06 "Grouping").
-import type { TicketGroup, TicketRow } from "../../../lib/index-client.js";
+import type { TicketGroup, TicketRow } from "../../../lib/index-api.js";
 import type { GroupBy, Ordering } from "./display.js";
 import {
   matchesFilters,
@@ -16,7 +16,7 @@ import {
   groupOrder,
   type Scope,
 } from "./groups.js";
-import type { WorkspaceData } from "./workspace.js";
+import type { ViewsWorkspace } from "./workspace.js";
 
 export type LoadedGroup = {
   key: string;
@@ -52,7 +52,7 @@ const PRIORITY_RANK = (p: string) => {
 };
 
 /** The view's row order (06 "Display schema" `ordering.field`), total by key number and id. */
-export function rowComparator(ordering: Ordering, data: WorkspaceData) {
+export function rowComparator(ordering: Ordering, data: ViewsWorkspace) {
   const statusRank = (row: TicketRow) => {
     const project = data.projects.find((p) => p.id === row.projectId);
     const index =
@@ -112,7 +112,7 @@ export function composeGroups(options: {
   showEmptyGroups: boolean;
   filterSets: readonly FilterSet[];
   match: MatchContext;
-  data: WorkspaceData;
+  data: ViewsWorkspace;
   scope: Scope;
 }): LoadedGroup[] {
   const { overlays, data, scope } = options;

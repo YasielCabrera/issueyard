@@ -7,7 +7,7 @@ import {
   searchTerms,
 } from "../../ui/screens/views/search/hits.js";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
@@ -43,7 +43,7 @@ describe("hit marks", () => {
   });
 });
 
-async function searchPalette(index: FakeIndex, text: string) {
+async function searchPalette(index: FakeIndexApi, text: string) {
   renderView({
     index,
     around: (view) => (
@@ -63,7 +63,7 @@ async function searchPalette(index: FakeIndex, text: string) {
 describe("search results in the palette", () => {
   // AC 06-19
   it("keeps the index's order, title match first, and shows the marked title and snippet", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     const title = row({ title: "Fix login redirect" });
     const comment = row({ title: "Session expiry" });
     index.hits = [
@@ -86,25 +86,41 @@ describe("search results in the palette", () => {
     expect(items[1]).toContain("after the login page loads");
   });
 
-  it("marks the query's words itself when the index returns no marks", async () => {
-    const index = new FakeIndex();
+  // AC 06-37
+  it("with degraded search, keeps the title match first, shows the snippet, and marks the query's words itself", async () => {
+    const index = new FakeIndexApi();
+    // The degraded path (subgraphs/ticket-landia/degraded-search.test.ts)
+    // ranks title matches first and returns no marks.
     index.hits = [
       {
         row: row({ title: "Login form" }),
+        rank: 2,
+        titleMarked: null,
+        snippet: null,
+        snippetSource: null,
+      },
+      {
+        row: row({ title: "Session expiry" }),
         rank: 1,
         titleMarked: null,
         snippet: "the LOGIN button",
-        snippetSource: "DESCRIPTION",
+        snippetSource: "COMMENT",
       },
     ];
     await searchPalette(index, "login");
     await waitFor(() => expect(marks()).toEqual(["Login", "LOGIN"]));
+    const items = screen
+      .getAllByRole("option")
+      .map((o) => o.textContent ?? "")
+      .filter((text) => /login/i.test(text));
+    expect(items[0]).toContain("Login form");
+    expect(items[1]).toContain("the LOGIN button");
   });
 });
 
 describe("the view's search field", () => {
   it("marks the searched words in card titles", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     index.rows = [row({ title: "Broken login" })];
     renderView({ index });
     fireEvent.change(await screen.findByRole("searchbox"), {

@@ -9,14 +9,14 @@ import {
 import { GitHubMark } from "../../components/github-mark.js";
 import type { ReactNode } from "react";
 import { PriorityIcon, StatusIcon } from "./marks.js";
-import type { TicketRow } from "../../lib/index-client.js";
+import type { TicketRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import {
   memberName,
   projectById,
   ticketKey,
-  type WorkspaceData,
+  type ViewsWorkspace,
 } from "./model/workspace.js";
 
 export function Pill(props: {
@@ -39,7 +39,7 @@ export function Pill(props: {
 
 export function TicketStatusIcon(props: {
   row: TicketRow;
-  data: WorkspaceData;
+  data: ViewsWorkspace;
 }) {
   const status = projectById(props.data, props.row.projectId)?.statuses.find(
     (s) => s.id === props.row.statusId,
@@ -54,7 +54,7 @@ export function TicketStatusIcon(props: {
 
 export function KeyWithAncestors(props: {
   row: TicketRow;
-  data: WorkspaceData;
+  data: ViewsWorkspace;
 }) {
   const { row, data } = props;
   const provisional = !row.key;
@@ -87,7 +87,7 @@ export function PriorityMark(props: { row: TicketRow }) {
   );
 }
 
-export function LabelPills(props: { row: TicketRow; data: WorkspaceData }) {
+export function LabelPills(props: { row: TicketRow; data: ViewsWorkspace }) {
   const project = projectById(props.data, props.row.projectId);
   return (
     <>
@@ -111,7 +111,7 @@ export function LabelPills(props: { row: TicketRow; data: WorkspaceData }) {
 
 export function MemberAvatar(props: {
   address: string;
-  data: WorkspaceData;
+  data: ViewsWorkspace;
   size?: number;
 }) {
   const member = props.data.members.find(
@@ -140,7 +140,7 @@ export function MemberAvatar(props: {
   );
 }
 
-export function Avatars(props: { row: TicketRow; data: WorkspaceData }) {
+export function Avatars(props: { row: TicketRow; data: ViewsWorkspace }) {
   const people = props.row.assignees.map(
     (a) => a.address ?? `gh:${a.githubLogin}`,
   );

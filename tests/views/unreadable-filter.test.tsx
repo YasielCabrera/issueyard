@@ -4,7 +4,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import type { PHDocument } from "document-model";
 import { t } from "../../ui/strings/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { ALICE, TL } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
@@ -47,16 +47,19 @@ const saved = {
 describe("a stored filter with an unknown field", () => {
   // AC 06-10
   it("loads the view without that condition and shows that one filter couldn't be read", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     renderView({ index, views: [saved], savedViewId: "view-1" });
     expect(
       await screen.findByText(t("views.filter.unreadable", { count: 1 })),
     ).toBeTruthy();
     await waitFor(() =>
-      expect(index.calls.some((c) => c.name === "ticketGroups")).toBe(true),
+      expect(index.calls.some((c) => c.method === "ticketGroups")).toBe(true),
     );
-    const query = index.calls.find((c) => c.name === "ticketGroups")!
-      .args[0] as { filters: { conditions: { field: string }[] }[] };
+    const query = (
+      index.calls.find((c) => c.method === "ticketGroups")!.input as {
+        query: { filters: { conditions: { field: string }[] }[] };
+      }
+    ).query;
     expect(
       query.filters.flatMap((set) => set.conditions.map((c) => c.field)),
     ).toEqual(["priority"]);

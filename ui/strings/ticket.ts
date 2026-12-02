@@ -162,6 +162,7 @@ export const ticketStrings = {
   "ticket.attachment.loading": "Loading…",
   "ticket.attachment.unavailable": "Available when online",
   "ticket.attachment.removed": "Removed attachment",
+  "ticket.image.remote": "Load image from {host}",
   "ticket.attachment.offline":
     "Attachments need a connection to the workspace server",
   "ticket.attachment.empty": "{name} is empty.",

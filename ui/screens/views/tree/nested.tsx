@@ -1,13 +1,13 @@
 // A parent's nested sub-tickets and a ticket's relation rows inside a card
 // (06 "Board", "Sub-ticket rows").
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { TicketRow } from "../../../lib/index-client.js";
+import type { TicketRow } from "../../../lib/index-api.js";
 import { cn } from "../../../lib/utils.js";
 import { t } from "../../../strings/index.js";
 import { ticketKey } from "../model/workspace.js";
 import { TicketStatusIcon } from "../ticket-bits.js";
 import { useView } from "../view-context.js";
-import type { RelationKind } from "./tree-reads.js";
+import type { RelationKind } from "../../../lib/index-api.js";
 import { CHILDREN_SHOWN, relationFrom } from "./use-tree.js";
 
 export function SubTicketBar(props: { row: TicketRow }) {

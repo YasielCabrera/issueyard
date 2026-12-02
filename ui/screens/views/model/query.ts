@@ -3,7 +3,7 @@ import type {
   GroupField,
   OrderField,
   TicketQuery,
-} from "../../../lib/index-client.js";
+} from "../../../lib/index-api.js";
 import type { Display, GroupBy, ListLayout, OrderBy } from "./display.js";
 import type { FilterSet } from "./filters.js";
 import type { Scope } from "./groups.js";

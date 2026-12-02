@@ -2,7 +2,7 @@
 // lanes share one set in ui/components/. Status: a 14 px circle in the
 // status color, shaped by category so it never depends on color alone.
 // Priority: three bars filled by level; urgent is a square with "!".
-import type { Priority, StatusCategory } from "../../lib/index-client.js";
+import type { Priority, StatusCategory } from "../../lib/index-api.js";
 
 export function StatusIcon(props: {
   category: StatusCategory;

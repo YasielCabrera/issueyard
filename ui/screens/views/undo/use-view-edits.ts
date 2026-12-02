@@ -4,7 +4,7 @@
 import { useReactorClient } from "@powerhousedao/reactor-browser";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import type { TicketRow } from "../../../lib/index-client.js";
+import type { TicketRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
 import { useRunEdits } from "../data/dispatch.js";
 import type { TicketList } from "../data/use-ticket-list.js";
@@ -18,7 +18,7 @@ import type { Scope } from "../model/groups.js";
 import {
   memberName,
   ticketKey,
-  type WorkspaceData,
+  type ViewsWorkspace,
 } from "../model/workspace.js";
 import { forgetGesture, popGesture, pushGesture } from "./undo-stack.js";
 import { unitState, type OperationLike, type UnitState } from "./undo-unit.js";
@@ -75,7 +75,7 @@ export async function undoStates(
 }
 
 export function useViewEdits(options: {
-  data: WorkspaceData;
+  data: ViewsWorkspace;
   list: TicketList;
   scope: Scope;
 }) {

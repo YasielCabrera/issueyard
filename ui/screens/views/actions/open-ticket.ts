@@ -1,14 +1,15 @@
 // The ticket open in the panel (`?ticket=`, 06 "Ticket open mode") as an
 // index row: from the loaded list, else resolved through the index.
 import { useEffect, useState } from "react";
-import { useIndexClient, type TicketRow } from "../../../lib/index-client.js";
+import type { TicketRow } from "../../../lib/index-api.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
 
 export function useOpenTicketRow(
   ref: string | undefined,
   rowsById: ReadonlyMap<string, TicketRow>,
   workspaceId: string,
 ): TicketRow | null {
-  const index = useIndexClient();
+  const index = useIndexApi();
   const loaded = ref
     ? ([...rowsById.values()].find(
         (r) => r.id === ref || r.key?.toLowerCase() === ref.toLowerCase(),
@@ -19,10 +20,12 @@ export function useOpenTicketRow(
     if (!ref || loaded || !index) return;
     let live = true;
     void (async () => {
-      const found = await index.resolveRef(workspaceId, ref).catch(() => null);
+      const found = await index
+        .resolveRef({ workspaceId, ref })
+        .catch(() => null);
       if (!found?.ticketId) return;
       const [row] = await index
-        .ticketsByIds(workspaceId, [found.ticketId])
+        .ticketsByIds({ workspaceId, ids: [found.ticketId] })
         .catch(() => []);
       if (live && row) setFetched({ ref, row });
     })();

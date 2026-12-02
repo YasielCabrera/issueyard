@@ -2,12 +2,12 @@
 // The last project opened lives in the account (03 "Account preferences"),
 // so `/$workspace` opens it on every device (12 §6).
 import { cleanup, waitFor } from "@testing-library/react";
-import { resetSessionPrefs } from "../../ui/screens/views/prefs/account-prefs.js";
+import { resetAccountSession } from "../../ui/lib/account.js";
 import {
   ProjectScreen,
   WorkspaceHome,
 } from "../../ui/screens/views/screens.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { ALICE, OPS } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -20,7 +20,7 @@ beforeAll(() => stubLayout());
 afterEach(() => {
   cleanup();
   resetReactor();
-  resetSessionPrefs();
+  resetAccountSession();
 });
 
 const account = (preferences: object) => ({
@@ -34,7 +34,7 @@ describe("the last project", () => {
   it("opens the project stored in the account on /$workspace", async () => {
     reactor.accounts = [account({ lastProject: { "workspace-1": OPS.id } })];
     const { router } = renderView({
-      index: new FakeIndex(),
+      index: new FakeIndexApi(),
       path: "/acme",
       around: () => <WorkspaceHome />,
     });
@@ -46,7 +46,7 @@ describe("the last project", () => {
   it("stores the project opened in the account, not on the device", async () => {
     reactor.accounts = [account({})];
     renderView({
-      index: new FakeIndex(),
+      index: new FakeIndexApi(),
       path: "/acme/OPS",
       around: () => <ProjectScreen projectKey="OPS" />,
     });

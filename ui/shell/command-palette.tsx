@@ -1,5 +1,6 @@
 // The command palette (06 "Command palette") and the global shortcuts of 06
 // "Keyboard shortcuts", mounted once in the shell.
+import { defaultFilter } from "cmdk";
 import { useTheme } from "@powerhousedao/reactor-browser";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -24,12 +25,11 @@ import {
   CommandShortcut,
 } from "../components/ui/command.js";
 import { useSidebar } from "../components/ui/sidebar.js";
-import {
-  useOptionalIndexClient,
-  type SearchHit,
-  type TicketRow,
-} from "../lib/index-client.js";
-import { useWorkspace, useWorkspaceViews } from "../lib/workspace-root.js";
+import { useOpenTicket } from "../lib/links.js";
+import { type SearchHit, type TicketRow } from "../lib/index-api.js";
+import { useIndexApi } from "../lib/use-index-api.js";
+import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
+import { useWorkspaceViews } from "../lib/workspace-shell.js";
 import { useDebounced } from "../screens/views/hooks.js";
 import { savedViewOf } from "../screens/views/model/view-state.js";
 import { isAdmin, ticketKey } from "../screens/views/model/workspace.js";
@@ -57,10 +57,17 @@ export const looksLikeRef = (text: string) =>
   /^[\w.-]+\/[\w.-]+#\d+$/.test(text.trim()) ||
   /^https?:\/\/github\.com\//.test(text.trim());
 
+/**
+ * The index already ranked the ticket hits, with a resolved ref first, so
+ * they keep its order; cmdk's fuzzy score only orders the commands.
+ */
+const paletteFilter = (value: string, search: string, keywords?: string[]) =>
+  value.startsWith("ticket ") ? 1 : defaultFilter(value, search, keywords);
+
 export function CommandLayer() {
   const [open, setOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
-  const data = useWorkspace();
+  const data = useViewsWorkspace();
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { projectKey?: string };
   const { toggleSidebar } = useSidebar();
@@ -142,6 +149,7 @@ export function CommandLayer() {
         description={t("palette.description")}
         className="top-[20%] max-w-[512px] translate-y-0 sm:max-w-[512px]"
         showCloseButton={false}
+        filter={paletteFilter}
       >
         {open && (
           <Palette
@@ -164,9 +172,9 @@ function Palette(props: {
   toggleSidebar: () => void;
   showShortcuts: () => void;
 }) {
-  const data = useWorkspace();
+  const data = useViewsWorkspace();
   const views = useWorkspaceViews();
-  const index = useOptionalIndexClient();
+  const index = useIndexApi();
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { projectKey?: string };
   const { setTheme } = useTheme();
@@ -199,17 +207,21 @@ function Palette(props: {
     void (async () => {
       const [ref, here, all] = await Promise.all([
         looksLikeRef(text)
-          ? index.resolveRef(data.workspaceId, text).catch(() => null)
+          ? index
+              .resolveRef({ workspaceId: data.workspaceId, ref: text })
+              .catch(() => null)
           : null,
         index
-          .searchTickets(data.workspaceId, text, {
+          .searchTickets({
+            workspaceId: data.workspaceId,
+            text,
             projectId: scoped,
             first: 8,
           })
           .catch(() => []),
         scoped
           ? index
-              .searchTickets(data.workspaceId, text, { first: 13 })
+              .searchTickets({ workspaceId: data.workspaceId, text, first: 13 })
               .catch(() => [])
           : [],
       ]);
@@ -217,7 +229,10 @@ function Palette(props: {
         ref?.ticketId && (ref.kind === "TICKET" || ref.kind === "MOVED")
           ? ((
               await index
-                .ticketsByIds(data.workspaceId, [ref.ticketId])
+                .ticketsByIds({
+                  workspaceId: data.workspaceId,
+                  ids: [ref.ticketId],
+                })
                 .catch(() => [])
             )[0] ?? null)
           : null;
@@ -244,15 +259,10 @@ function Palette(props: {
       params: { workspace: data?.slug ?? "", ...extra },
     } as never);
   };
+  const openInMode = useOpenTicket();
   const openTicket = (row: TicketRow) => {
     props.close();
-    void navigate({
-      to: ".",
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        ticket: row.key ?? row.id,
-      }),
-    } as never);
+    if (data) openInMode(data.slug, row.key ?? row.id);
   };
   const ticketItem = (row: TicketRow, hit?: SearchHit) => {
     if (!data) return null;

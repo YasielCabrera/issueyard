@@ -4,17 +4,16 @@ import {
   matchesFilters,
   readFilters,
   type FilterSet,
+  matchContext,
   type MatchContext,
 } from "../../ui/screens/views/model/filters.js";
-import { ALICE, BOB, row } from "./fixture.js";
+import { ALICE, BOB, TL, row, workspace } from "./fixture.js";
 
-const context: MatchContext = {
-  scope: "project",
-  viewer: ALICE,
-  today: "2026-12-02",
-  statusMergeKey: () => undefined,
-  labelNameKey: () => undefined,
-};
+const context: MatchContext = matchContext(
+  { ...workspace, viewer: ALICE },
+  { kind: "project", projectId: TL.id },
+  new Date("2026-12-02T12:00:00"),
+);
 const set = (conditions: unknown[], match: "all" | "any" = "all") =>
   ({ version: 1, match, conditions }) as FilterSet;
 

@@ -6,7 +6,7 @@ import type { ListLayout } from "../../ui/screens/views/model/display.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import type { FixedView } from "../../ui/screens/views/view-screen.js";
 import { t } from "../../ui/strings/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
@@ -53,7 +53,7 @@ function tab(
 
 /** A parent with three children, of which only the first matches the filters. */
 function family() {
-  const index = new FakeIndex();
+  const index = new FakeIndexApi();
   const parent = row({ title: "Parent", childCount: 3, childDoneCount: 1 });
   const chain = [{ id: parent.id, key: parent.key, title: parent.title }];
   const kids = ["Kid one", "Kid two", "Kid three"].map((title, i) =>
@@ -110,7 +110,7 @@ describe("the sub-ticket table of 06", () => {
 
 describe("relation rows", () => {
   it("lists blocking and duplicate relations on cards and every relation as table sub-rows", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     const blocked = row({ title: "Blocked one", relationCount: 2 });
     const blocker = row({ title: "Blocker", relationCount: 1 });
     const related = row({ title: "Related", relationCount: 1 });

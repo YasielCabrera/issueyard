@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { t } from "../../ui/strings/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -22,7 +22,7 @@ afterEach(() => {
 describe("a new ticket in a long column", () => {
   // AC 06-35
   it("lands above the first card of 1,500 when 50 are loaded", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     index.rows = Array.from({ length: 1500 }, (_, i) =>
       row({ sortKey: `a${String(i).padStart(4, "0")}` }),
     );

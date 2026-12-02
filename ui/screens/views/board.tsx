@@ -34,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
 import { PriorityIcon, StatusIcon } from "./marks.js";
-import type { TicketRow } from "../../lib/index-client.js";
+import type { TicketRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 import { useIsNarrow } from "./hooks.js";

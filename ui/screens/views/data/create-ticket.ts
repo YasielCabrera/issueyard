@@ -1,17 +1,17 @@
-// Creating a ticket from a view (the table's quick-add row): the prefill of
-// 05 "Prefill" from the view's filters and the clicked group, a sort key at
-// the top of its status column (06 "Top of a column"), and an overlay row
-// until the index has one.
-import { addDocument, useReactorClient } from "@powerhousedao/reactor-browser";
-import { generateId } from "document-model";
+// Creating a ticket from a view: the prefill of 05 "Prefill" from the view's
+// filters and the clicked group, for the new-ticket dialog and for the
+// table's quick-add row, which also puts the ticket at the top of its status
+// column (06 "Top of a column") and shows an overlay row until the index has
+// it.
+import { Ticket } from "document-models/ticket";
 import { useCallback } from "react";
-import { TicketV1 } from "../../../../document-models/index.js";
-import {
-  useIndexClient,
-  type Priority,
-  type TicketRow,
-} from "../../../lib/index-client.js";
-import { useWorkspace } from "../../../lib/workspace-root.js";
+import { at, newId } from "../../../lib/dispatch.js";
+import { type Priority, type TicketRow } from "../../../lib/index-api.js";
+import { useIndexApi } from "../../../lib/use-index-api.js";
+import { useOptionalWorkspace } from "../../../lib/workspace-context.js";
+import type { NewTicketPrefill } from "../../ticket/new-ticket-dialog.js";
+import { useTicketWriter } from "../../ticket/writer.js";
+import { useViewsWorkspace } from "./use-workspace.js";
 import type { GroupBy } from "../model/display.js";
 import type { FilterSet } from "../model/filters.js";
 import { isEffective } from "../model/filters.js";
@@ -19,9 +19,9 @@ import { keyBetween } from "../model/sort-keys.js";
 import {
   mergeKey,
   type ProjectInfo,
-  type WorkspaceData,
+  type ViewsWorkspace,
 } from "../model/workspace.js";
-import { useView } from "../view-context.js";
+import { useView, type ViewApi } from "../view-context.js";
 
 export type Prefill = {
   projectId?: string;
@@ -111,7 +111,7 @@ export function prefillFor(options: {
 
 /** The project a new ticket in this view goes to. */
 export function targetProject(
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scopeProjectId: string | null,
   groups: { field: GroupBy; key: string }[],
 ): ProjectInfo | undefined {
@@ -123,25 +123,73 @@ export function targetProject(
   );
 }
 
+/** The groups a `+` or a quick-add row was in, with their fields. */
+function clickedGroups(
+  view: Pick<ViewApi, "display" | "layout">,
+  groupKey: string | null,
+  subGroupKey: string | null,
+) {
+  const layout = view.display[view.layout];
+  return [
+    ...(groupKey ? [{ field: layout.group, key: groupKey }] : []),
+    ...(subGroupKey ? [{ field: layout.subGroup, key: subGroupKey }] : []),
+  ];
+}
+
+/**
+ * The new-ticket dialog's prefill in this view (05 "Prefill" steps 2 and 3):
+ * the target project, then its filters and the clicked group.
+ */
+export function dialogPrefill(
+  view: Pick<ViewApi, "display" | "layout" | "scope" | "filterSets">,
+  data: ViewsWorkspace,
+  groupKey: string | null,
+): NewTicketPrefill {
+  const groups = clickedGroups(view, groupKey, null);
+  const project = targetProject(
+    data,
+    view.scope.kind === "project" ? view.scope.projectId : null,
+    groups,
+  );
+  if (!project) return {};
+  const prefill = prefillFor({
+    project,
+    filterSets: view.filterSets,
+    group: groups[0] ?? null,
+    subGroup: null,
+    viewer: data.viewer,
+    workspaceScope: view.scope.kind === "workspace",
+  });
+  return {
+    projectId: project.id,
+    statusId: prefill.statusId,
+    priority: prefill.priority,
+    // The dialog's assignee picker holds members' addresses.
+    assignees: prefill.assignees.filter((a) => !a.startsWith("gh:")),
+    labelIds: prefill.labelIds,
+  };
+}
+
+/**
+ * The table's quick-add row: a ticket with the prefill of its group at the
+ * top of its status column, written like the dialog's (born with the ticket
+ * policy, in the project's folder), shown as an overlay row until the index
+ * has it.
+ */
 export function useCreateTicket() {
   const view = useView();
-  const data = useWorkspace();
-  const client = useReactorClient();
-  const index = useIndexClient();
+  const data = useViewsWorkspace();
+  const workspace = useOptionalWorkspace();
+  const writer = useTicketWriter();
+  const index = useIndexApi();
   return useCallback(
     async (input: {
       title: string;
       groupKey: string;
       subGroupKey: string | null;
     }) => {
-      if (!data || !client) return;
-      const layout = view.display[view.layout];
-      const groups = [
-        { field: layout.group, key: input.groupKey },
-        ...(input.subGroupKey
-          ? [{ field: layout.subGroup, key: input.subGroupKey }]
-          : []),
-      ];
+      if (!data || !workspace || !writer) return;
+      const groups = clickedGroups(view, input.groupKey, input.subGroupKey);
       const project = targetProject(
         data,
         view.scope.kind === "project" ? view.scope.projectId : null,
@@ -151,7 +199,7 @@ export function useCreateTicket() {
       const prefill = prefillFor({
         project,
         filterSets: view.filterSets,
-        group: groups[0],
+        group: groups[0] ?? null,
         subGroup: groups[1] ?? null,
         viewer: data.viewer,
         workspaceScope: view.scope.kind === "workspace",
@@ -159,37 +207,44 @@ export function useCreateTicket() {
       const statusId = prefill.statusId ?? project.statuses[0].id;
       const first = index
         ? await index
-            .firstSortKey(data.workspaceId, project.id, statusId)
+            .firstSortKey({
+              workspaceId: data.workspaceId,
+              projectId: project.id,
+              statusId,
+            })
             .catch(() => null)
         : null;
       const sortKey = keyBetween(null, first);
-      const at = new Date().toISOString();
-      const created = await addDocument(
-        data.driveId,
-        input.title,
-        TicketV1.documentModel.global.id,
+      const now = at();
+      const id = await writer.newTicketId();
+      const assignees = prefill.assignees.map((a) =>
+        a.startsWith("gh:") ? { githubLogin: a.slice(3) } : { address: a },
       );
-      const handle = await client.write.execute(created.id, "main", [
-        TicketV1.actions.initTicket({
-          projectId: project.id,
-          title: input.title,
-          description: "",
-          revisionId: generateId(),
-          statusId,
-          sortKey,
-          priority: prefill.priority ?? "NONE",
-          source: "NATIVE",
-          assignees: prefill.assignees.map((a) =>
-            a.startsWith("gh:") ? { githubLogin: a.slice(3) } : { address: a },
-          ),
-          labelIds: prefill.labelIds,
-          at,
-        }),
-      ]);
-      await handle.written;
+      await writer.createTicket({
+        id,
+        driveId: data.driveId,
+        folderId: workspace.folders.get(project.id)?.tickets,
+        name: input.title,
+        workspace: workspace.workspace.state.global,
+        actions: [
+          Ticket.actions.initTicket({
+            projectId: project.id,
+            title: input.title,
+            description: "",
+            revisionId: newId(),
+            statusId,
+            sortKey,
+            priority: prefill.priority ?? "NONE",
+            source: "NATIVE",
+            assignees,
+            labelIds: prefill.labelIds,
+            at: now,
+          }),
+        ],
+      });
       const status = project.statuses.find((s) => s.id === statusId)!;
       const row: TicketRow = {
-        id: created.id,
+        id,
         projectId: project.id,
         number: null,
         key: null,
@@ -198,9 +253,7 @@ export function useCreateTicket() {
         statusCategory: status.category,
         priority: prefill.priority ?? "NONE",
         sortKey,
-        assignees: prefill.assignees.map((a) =>
-          a.startsWith("gh:") ? { githubLogin: a.slice(3) } : { address: a },
-        ),
+        assignees,
         agentId: null,
         labelIds: prefill.labelIds,
         parentChain: [],
@@ -215,15 +268,15 @@ export function useCreateTicket() {
         readyPlanCount: 0,
         openPlanCommentCount: 0,
         commentCount: 0,
-        createdAt: at,
+        createdAt: now,
         createdBy: data.viewer ?? null,
         createdByKind: "HUMAN",
-        updatedAt: at,
+        updatedAt: now,
         headOperationIndex: -1,
       };
       view.list.overlay([{ row, operations: 1 }]);
-      return created.id;
+      return id;
     },
-    [data, client, index, view],
+    [view, data, workspace, writer, index],
   );
 }

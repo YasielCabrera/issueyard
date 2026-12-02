@@ -1,5 +1,6 @@
-// Filter sets of 06 "Filter schema" as the filter bar edits them, and the
-// client matcher that re-matches a locally overlaid row (06 "Live refresh").
+// Filter sets of 06 "Filter schema" as the filter bar edits them, and how a
+// locally overlaid row is matched again (06 "Live refresh") with the shared
+// matcher of @ticket-landia/filters.
 import {
   EMPTY_FILTER_SET,
   FIELDS,
@@ -10,10 +11,22 @@ import {
   type FilterField,
   type FilterSet,
 } from "../../../../packages/filters/src/schema.js";
-import type { TicketRow } from "../../../lib/index-client.js";
+import {
+  dayIn,
+  matchFilterSet,
+  type MatchRow,
+} from "../../../../packages/filters/src/match.js";
+import {
+  resolveDay,
+  type FilterContext,
+} from "../../../../packages/filters/src/sql.js";
+import type { TicketRow } from "../../../lib/index-api.js";
+import type { Scope } from "./groups.js";
+import { viewerClock } from "./query.js";
+import type { ProjectInfo, ViewsWorkspace } from "./workspace.js";
 
 export type { FilterCondition, FilterField, FilterSet };
-export { EMPTY_FILTER_SET, FIELDS };
+export { EMPTY_FILTER_SET, FIELDS, resolveDay };
 
 type Raw = Record<string, unknown>;
 
@@ -134,188 +147,89 @@ export function sameFilters(a: FilterSet, b: FilterSet): boolean {
   return shape(a) === shape(b);
 }
 
-/** What the matcher knows besides the row. */
-export type MatchContext = {
-  scope: "project" | "workspace";
-  viewer: string | undefined;
-  viewerGithubLogins?: readonly string[];
-  /** The viewer's local date, `YYYY-MM-DD`. */
-  today: string;
-  /** A status's merge key, `"STARTED:in review"`, by project and status id. */
-  statusMergeKey(projectId: string, statusId: string): string | undefined;
-  /** A label's `name:<lowercased name>` key, by project and label id. */
-  labelNameKey(projectId: string, labelId: string): string | undefined;
+/**
+ * What the matcher knows besides the row: the context of the shared matcher
+ * (`matchFilterSet` of @ticket-landia/filters, which the parity tests hold
+ * to the SQL builder), and the names behind a row's status and label ids.
+ */
+export type MatchContext = FilterContext & {
+  statusName(projectId: string, statusId: string): string | undefined;
+  labelName(projectId: string, labelId: string): string | undefined;
 };
 
-/** `today`, `today+N`, `today-N` or a calendar day, as a calendar day. */
-export function resolveDay(value: string, today: string): string {
-  const relative = /^today(?:([+-])(\d+))?$/.exec(value);
-  if (!relative) return value;
-  const date = new Date(`${today}T00:00:00Z`);
-  const days = Number(relative[2] ?? 0) * (relative[1] === "-" ? -1 : 1);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
-
-/** The values a row holds for a field, or undefined when the row can't say. */
-function rowValues(
-  row: TicketRow,
-  field: FilterField,
-  context: MatchContext,
-): (string | number | boolean | null)[] | undefined {
-  switch (field) {
-    case "project":
-      return [row.projectId];
-    case "status":
-      return context.scope === "workspace"
-        ? [context.statusMergeKey(row.projectId, row.statusId) ?? null]
-        : [row.statusId];
-    case "statusCategory":
-      return [row.statusCategory];
-    case "priority":
-      return [row.priority];
-    case "assignee": {
-      const values = row.assignees.map((a) =>
-        a.address ? a.address.toLowerCase() : `gh:${a.githubLogin}`,
-      );
-      return values.length ? values : [null];
-    }
-    case "agent":
-      return [row.agentId ?? null];
-    case "creator":
-      return [row.createdBy?.toLowerCase() ?? null];
-    case "labels": {
-      const values = row.labelIds.map((id) =>
-        context.scope === "workspace"
-          ? (context.labelNameKey(row.projectId, id) ?? id)
-          : id,
-      );
-      return values.length ? values : [null];
-    }
-    case "cycle":
-      return [row.cycleId ?? null];
-    case "initiative":
-      return [row.initiativeId ?? null];
-    case "parent":
-      return [row.parentId ?? null];
-    case "blocked":
-      return [row.blocked];
-    case "source":
-      return [row.source];
-    case "githubRepo":
-      return [row.githubRepo ?? null];
-    case "githubState":
-      return [row.githubState ?? null];
-    case "syncConflict":
-      return [row.hasConflict];
-    case "prState":
-      return row.prStates.length ? [...row.prStates] : [null];
-    case "estimate":
-      return [row.estimate ?? null];
-    case "startDate":
-      return [row.startDate ?? null];
-    case "dueDate":
-      return [row.dueDate ?? null];
-    case "created":
-      return [day(row.createdAt)];
-    case "updated":
-      return [day(row.updatedAt)];
-    case "title":
-      return [row.title];
-    default:
-      return undefined;
-  }
-}
-
-function expandValue(
-  value: unknown,
-  field: FilterField,
-  context: MatchContext,
-): unknown[] {
-  if (value === "me" && (field === "assignee" || field === "creator"))
-    return [
-      context.viewer?.toLowerCase(),
-      ...(context.viewerGithubLogins ?? []).map((l) => `gh:${l}`),
-    ];
-  return [value];
-}
-
-function matchCondition(
-  row: TicketRow,
-  condition: FilterCondition,
-  context: MatchContext,
-): boolean {
-  const held = rowValues(row, condition.field, context);
-  if (held === undefined) return true;
-  const kind = FIELDS[condition.field].kind;
-  const wanted = (condition.values as unknown[]).flatMap((v) =>
-    expandValue(v, condition.field, context),
+/** The match context of a view of `scope` in `data`, on the viewer's clock. */
+export function matchContext(
+  data: ViewsWorkspace,
+  scope: Scope,
+  now = new Date(),
+): MatchContext {
+  const projects = data.projects.filter(
+    (p) => scope.kind === "workspace" || p.id === scope.projectId,
   );
-  const present = held.filter((v) => v !== null);
-  switch (condition.op) {
-    case "is":
-      if (kind === "number") return present.some((v) => wanted.includes(v));
-      return held.some((v) => wanted.includes(v));
-    case "is_not":
-      return !held.some((v) => wanted.includes(v));
-    case "gte":
-      return present.some((v) => (v as number) >= Number(wanted[0]));
-    case "lte":
-      return present.some((v) => (v as number) <= Number(wanted[0]));
-    case "is_set":
-      return present.length > 0;
-    case "is_not_set":
-      return present.length === 0;
-    case "before":
-    case "after":
-    case "on": {
-      const target = resolveDay(String(wanted[0]), context.today);
-      return present.some((v) => {
-        const value = String(v);
-        if (condition.op === "before") return value < target;
-        if (condition.op === "after") return value > target;
-        return value === target;
-      });
-    }
-    case "contains":
-    case "not_contains": {
-      const first = wanted[0];
-      const needle = (typeof first === "string" ? first : "").toLowerCase();
-      const has = present.some((v) => String(v).toLowerCase().includes(needle));
-      return condition.op === "contains" ? has : !has;
-    }
-    default:
-      return true;
-  }
+  const on = (feature: keyof ProjectInfo["features"]) =>
+    projects.some((p) => p.features[feature]);
+  const project = (id: string) => data.projects.find((p) => p.id === id);
+  return {
+    scope: scope.kind,
+    viewer: data.viewer ?? "",
+    viewerGithubLogins: [],
+    ...viewerClock(now),
+    features: {
+      cycles: on("cycles"),
+      initiatives: on("initiatives"),
+      estimates: on("estimates"),
+      subTickets: on("subTickets"),
+    },
+    statusName: (projectId, statusId) =>
+      project(projectId)?.statuses.find((s) => s.id === statusId)?.name,
+    labelName: (projectId, labelId) =>
+      project(projectId)?.labels.find((l) => l.id === labelId)?.name,
+  };
 }
 
-/**
- * Whether `row` matches every set (06: fixed and effective sets are AND-ed).
- * Fields the row can't answer (`plan`, `link`, `completed`) match, so an
- * overlay row keeps the place its last index row had.
- */
+/** A ticket's index row as the shared matcher reads it. */
+function matchRow(row: TicketRow, context: MatchContext): MatchRow {
+  return {
+    ...row,
+    statusName: context.statusName(row.projectId, row.statusId) ?? null,
+    assignees: row.assignees.map((a) => ({
+      address: a.address?.toLowerCase() ?? null,
+      githubLogin: a.githubLogin ?? null,
+    })),
+    agentId: row.agentId ?? null,
+    createdBy: row.createdBy?.toLowerCase() ?? null,
+    labels: row.labelIds.map((id) => ({
+      id,
+      name: context.labelName(row.projectId, id) ?? "",
+    })),
+    cycleId: row.cycleId ?? null,
+    initiativeId: row.initiativeId ?? null,
+    parentId: row.parentId ?? null,
+    githubRepo: row.githubRepo ?? null,
+    githubState: row.githubState ?? null,
+    // The row carries its pull requests' states and whether an issue is linked.
+    links: [
+      ...row.prStates.map((state) => ({ kind: "PULL_REQUEST", state })),
+      ...(row.githubNumber != null ? [{ kind: "ISSUE", state: null }] : []),
+    ],
+    estimate: row.estimate ?? null,
+    startDate: row.startDate ?? null,
+    dueDate: row.dueDate ?? null,
+    completedDay:
+      row.statusCategory === "COMPLETED" && row.statusEnteredAt
+        ? dayIn(row.statusEnteredAt, context.timeZone)
+        : null,
+  };
+}
+
+/** Whether `row` matches every set (06: fixed and effective sets are AND-ed). */
 export function matchesFilters(
   row: TicketRow,
   sets: readonly FilterSet[],
   context: MatchContext,
 ): boolean {
-  return sets.every((set) => {
-    const effective = set.conditions.filter(
-      (c) =>
-        isEffective(c) &&
-        !(
-          FIELDS[c.field].available === "workspace-scope" &&
-          context.scope !== "workspace"
-        ),
-    );
-    if (effective.length === 0) return true;
-    const results = effective.map((c) => matchCondition(row, c, context));
-    return set.match === "any" && effective.length >= 2
-      ? results.some(Boolean)
-      : results.every(Boolean);
-  });
+  const subject = matchRow(row, context);
+  return sets.every((set) => matchFilterSet(subject, set, context));
 }
 
 export const isMultiValued = (field: FilterField) =>

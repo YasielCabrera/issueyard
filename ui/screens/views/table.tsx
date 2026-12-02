@@ -29,7 +29,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import type { TicketRow } from "../../lib/index-client.js";
+import type { TicketRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { GroupGlyph } from "./board.js";
@@ -55,7 +55,7 @@ import {
 import { TicketMenuItems } from "./ticket-menu.js";
 import { Hits } from "./search/hits.js";
 import { NestToggle } from "./tree/nested.js";
-import type { RelationRow } from "./tree/tree-reads.js";
+import type { RelationRow } from "../../lib/index-api.js";
 import { CHILDREN_SHOWN, relationFrom } from "./tree/use-tree.js";
 import { useView } from "./view-context.js";
 

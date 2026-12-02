@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { PHDocument } from "document-model";
 import { reorderTabs } from "../../ui/screens/views/view-tabs.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { ALICE, TL } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -52,7 +52,7 @@ describe("reordering view tabs", () => {
       },
     ];
     renderView({
-      index: new FakeIndex(),
+      index: new FakeIndexApi(),
       views: [
         view("v-a", "Bugs", 1),
         view("v-b", "Mine", 2),

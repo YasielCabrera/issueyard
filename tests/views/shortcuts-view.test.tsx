@@ -12,7 +12,7 @@ import {
 } from "@testing-library/react";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
 import { t } from "../../ui/strings/index.js";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row, workspace } from "./fixture.js";
 import { renderView, stubLayout, type Rendered } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -46,8 +46,8 @@ function press(
 }
 const mod = { ctrlKey: true, metaKey: true };
 
-async function setup(): Promise<Rendered & { index: FakeIndex }> {
-  const index = new FakeIndex();
+async function setup(): Promise<Rendered & { index: FakeIndexApi }> {
+  const index = new FakeIndexApi();
   index.rows = [
     row({ title: "First", sortKey: "a1" }),
     row({ title: "Second", sortKey: "a2" }),
@@ -59,7 +59,7 @@ async function setup(): Promise<Rendered & { index: FakeIndex }> {
   ];
   const rendered = renderView({
     index,
-    data: { ...workspace, role: "ADMIN" },
+    data: { ...workspace, role: "admin" },
     around: (view) => (
       <>
         {view}

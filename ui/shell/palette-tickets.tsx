@@ -4,7 +4,8 @@
 import { Check, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CommandGroup, CommandItem } from "../components/ui/command.js";
-import { useOptionalIndexClient, type TicketRow } from "../lib/index-client.js";
+import type { TicketRow } from "../lib/index-api.js";
+import { useIndexApi } from "../lib/use-index-api.js";
 import type { ActionTarget } from "../screens/views/actions/action-target.js";
 import {
   copyText,
@@ -21,9 +22,9 @@ import {
   memberName,
   projectById,
   ticketKey,
-  type WorkspaceData,
+  type ViewsWorkspace,
 } from "../screens/views/model/workspace.js";
-import { useRecentTickets } from "../screens/views/prefs/account-prefs.js";
+import { useRecentTickets } from "../lib/account.js";
 import { t } from "../strings/index.js";
 
 export type ActionPage = "status" | "priority" | "assignee" | "label" | "due";
@@ -236,10 +237,10 @@ function labelChoices(target: ActionTarget) {
 
 /** The last 10 tickets opened (`recentTickets`), shown on an empty input. */
 export function RecentTickets(props: {
-  data: WorkspaceData;
+  data: ViewsWorkspace;
   onOpen: (row: TicketRow) => void;
 }) {
-  const index = useOptionalIndexClient();
+  const index = useIndexApi();
   const recent = useRecentTickets(props.data.workspaceId);
   const ids = recent.map((r) => r.id).join(",");
   const [rows, setRows] = useState<{ ids: string; rows: TicketRow[] }>();
@@ -247,7 +248,10 @@ export function RecentTickets(props: {
     if (!index || !ids) return;
     let live = true;
     void index
-      .ticketsByIds(props.data.workspaceId, ids.split(","))
+      .ticketsByIds({
+        workspaceId: props.data.workspaceId,
+        ids: ids.split(","),
+      })
       .catch(() => [])
       .then((found) => live && setRows({ ids, rows: found }));
     return () => {

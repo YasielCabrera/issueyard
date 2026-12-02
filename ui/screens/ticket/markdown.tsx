@@ -1,6 +1,6 @@
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
-import { FileText, ImageOff } from "lucide-react";
-import type { ReactNode } from "react";
+import { FileText, Image, ImageOff } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { StatusIcon } from "../../components/status-icon.js";
@@ -107,6 +107,8 @@ export function Markdown(props: {
             {children}
           </AttachmentLink>
         );
+      // The URL transform empties a disallowed scheme; such a link stays text.
+      if (!href) return <span>{children}</span>;
       return (
         <a href={href} target="_blank" rel="noreferrer noopener">
           {children}
@@ -121,6 +123,8 @@ export function Markdown(props: {
           context={context}
           compact={props.compact}
         />
+      ) : typeof src === "string" && /^https?:/i.test(src) ? (
+        <RemoteImage src={src} alt={alt ?? ""} compact={props.compact} />
       ) : null,
   };
   return (
@@ -201,6 +205,37 @@ function AttachmentImage(props: {
           : t("ticket.attachment.unavailable")
       }
     />
+  );
+}
+
+/**
+ * A remote image waits behind a placeholder until the reader clicks it, so
+ * opening a ticket never tells another host who read it (14 §8).
+ */
+function RemoteImage(props: { src: string; alt: string; compact?: boolean }) {
+  const [shown, setShown] = useState(false);
+  if (shown)
+    return (
+      <img
+        src={props.src}
+        alt={props.alt}
+        referrerPolicy="no-referrer"
+        className={
+          props.compact
+            ? "max-h-[500px] max-w-[300px]"
+            : "max-h-[500px] max-w-[500px]"
+        }
+      />
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => setShown(true)}
+      className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+    >
+      <Image aria-hidden className="size-3" />
+      {t("ticket.image.remote", { host: new URL(props.src).host })}
+    </button>
   );
 }
 

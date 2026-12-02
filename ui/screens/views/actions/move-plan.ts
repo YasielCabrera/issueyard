@@ -2,12 +2,13 @@
 // previews and one MOVE_TO_PROJECT per ticket of each subtree, parent first.
 import type { Action } from "document-model";
 import { TicketV1 } from "../../../../document-models/index.js";
-import type { TicketRow } from "../../../lib/index-client.js";
-import type {
-  LabelInfo,
-  ProjectInfo,
-  StatusInfo,
-  WorkspaceData,
+import type { TicketRow } from "../../../lib/index-api.js";
+import {
+  isAdmin,
+  type LabelInfo,
+  type ProjectInfo,
+  type StatusInfo,
+  type ViewsWorkspace,
 } from "../model/workspace.js";
 
 export type StatusMapping = {
@@ -82,7 +83,7 @@ export function planMove(
   selected: readonly TicketRow[],
   descendants: readonly TicketRow[],
   target: ProjectInfo,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
 ): MovePlan {
   const byId = new Map<string, TicketRow>();
   for (const row of [...selected, ...descendants])
@@ -117,7 +118,7 @@ export function planMove(
 export function moveActions(
   plan: MovePlan,
   target: ProjectInfo,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   at: string,
 ): { ticketId: string; action: Action }[] {
   const moving = new Set(plan.tickets.map((t) => t.id));
@@ -138,9 +139,9 @@ export function moveActions(
 }
 
 /** 05 "Delete": native tickets only, by their creator or an admin. */
-export function canDelete(row: TicketRow, data: WorkspaceData) {
+export function canDelete(row: TicketRow, data: ViewsWorkspace) {
   if (isGitHubLinked(row)) return false;
-  const admin = data.role === "OWNER" || data.role === "ADMIN";
+  const admin = isAdmin(data.role);
   return (
     admin || (!!data.viewer && row.createdBy?.toLowerCase() === data.viewer)
   );

@@ -4,14 +4,14 @@ import type {
   Priority,
   StatusCategory,
   TicketRow,
-} from "../../../lib/index-client.js";
+} from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
 import type { GroupBy } from "./display.js";
 import {
   memberName,
   mergeKey,
   type StatusInfo,
-  type WorkspaceData,
+  type ViewsWorkspace,
 } from "./workspace.js";
 
 export const CATEGORIES: readonly StatusCategory[] = [
@@ -45,7 +45,7 @@ export type GroupMeta = {
 };
 
 /** Statuses in scope, each with its group value: a status id, or a merge key in workspace scope. */
-export function statusesInScope(data: WorkspaceData, scope: Scope) {
+export function statusesInScope(data: ViewsWorkspace, scope: Scope) {
   const projects =
     scope.kind === "project"
       ? data.projects.filter((p) => p.id === scope.projectId)
@@ -71,7 +71,7 @@ export function statusesInScope(data: WorkspaceData, scope: Scope) {
 export function groupKeysOf(
   row: TicketRow,
   field: GroupBy,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ): string[] {
   switch (field) {
@@ -113,7 +113,7 @@ const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
 export function describeGroup(
   key: string,
   field: GroupBy,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ): GroupMeta {
   const value = valueOf(key);
@@ -184,7 +184,7 @@ export function describeGroup(
 /** Groups the client adds with `showEmptyGroups`, in order (06 "Grouping"). */
 export function emptyGroupKeys(
   field: GroupBy,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
 ): string[] {
   switch (field) {
@@ -214,7 +214,7 @@ export function emptyGroupKeys(
 }
 
 /** The order of 06 "Grouping" as a comparator over group keys. */
-export function groupOrder(field: GroupBy, data: WorkspaceData, scope: Scope) {
+export function groupOrder(field: GroupBy, data: ViewsWorkspace, scope: Scope) {
   const rank = (key: string): [number, string] => {
     const value = valueOf(key);
     if (value === "none") return [Number.MAX_SAFE_INTEGER, ""];
@@ -251,7 +251,7 @@ export function groupOrder(field: GroupBy, data: WorkspaceData, scope: Scope) {
 export function collapsedByDefault(
   key: string,
   field: GroupBy,
-  data: WorkspaceData,
+  data: ViewsWorkspace,
   scope: Scope,
   myTickets: boolean,
 ): boolean {

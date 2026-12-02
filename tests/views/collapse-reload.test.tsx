@@ -2,7 +2,7 @@
 // Group collapse survives a reload and follows the status default when the
 // user never toggled it (06 "Display schema", groupCollapse).
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { FakeIndex } from "./fake-index.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { TL, row, workspace } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
@@ -27,7 +27,7 @@ const collapsed = (group: string) =>
 describe("collapsed groups after a reload", () => {
   // AC 06-31
   it("keeps an expanded default-collapsed group expanded, and follows a later default with no entry", async () => {
-    const index = new FakeIndex();
+    const index = new FakeIndexApi();
     index.rows = [row()];
     const first = renderView({ index });
     await screen.findAllByTestId("board-column");

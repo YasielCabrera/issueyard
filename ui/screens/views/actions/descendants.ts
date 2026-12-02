@@ -1,13 +1,12 @@
 // The descendants of a set of tickets through `ticketChildren`, level by
 // level, for moving whole subtrees (05 "Move to another project").
-import type { TicketRow } from "../../../lib/index-client.js";
-import type { TreeReads } from "../tree/tree-reads.js";
+import type { IndexApi, TicketRow } from "../../../lib/index-api.js";
 
 const MAX_DEPTH = 8;
 const PARENTS_PER_CALL = 100;
 
 export async function loadDescendants(
-  reads: TreeReads,
+  reads: IndexApi,
   workspaceId: string,
   roots: readonly TicketRow[],
 ): Promise<TicketRow[]> {
@@ -17,11 +16,11 @@ export async function loadDescendants(
   for (let depth = 0; depth < MAX_DEPTH && level.length > 0; depth++) {
     const next: string[] = [];
     for (let i = 0; i < level.length; i += PARENTS_PER_CALL) {
-      const children = await reads.ticketChildren(
+      const children = await reads.ticketChildren({
         workspaceId,
-        level.slice(i, i + PARENTS_PER_CALL),
-        true,
-      );
+        parentIds: level.slice(i, i + PARENTS_PER_CALL),
+        includeArchived: true,
+      });
       for (const child of children) {
         if (seen.has(child.id)) continue;
         seen.add(child.id);

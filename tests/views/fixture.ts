@@ -1,10 +1,19 @@
 // A workspace of two projects for the view model's tests: TL has an In
-// Review status and a "bug" label; OPS has neither.
-import type { TicketRow } from "../../ui/lib/index-client.js";
+// Review status and a "bug" label; OPS has neither. The screens read it as
+// documents through ui/lib/workspace-context.tsx; workspaceDataOf builds
+// those documents from the list screens' reading of them.
+import { Project } from "document-models/project";
+import { Workspace } from "document-models/workspace";
+import type { TicketRow } from "../../ui/lib/index-api.js";
+import {
+  roleOf,
+  type ProjectDocument,
+  type WorkspaceData,
+} from "../../ui/lib/workspace.js";
 import type {
   ProjectInfo,
   StatusInfo,
-  WorkspaceData,
+  ViewsWorkspace,
 } from "../../ui/screens/views/model/workspace.js";
 
 const status = (
@@ -77,7 +86,7 @@ export const OPS: ProjectInfo = {
 export const ALICE = "0xa11ce00000000000000000000000000000000001";
 export const BOB = "0xb0b0000000000000000000000000000000000002";
 
-export const workspace: WorkspaceData = {
+export const workspace: ViewsWorkspace = {
   driveId: "drive-1",
   workspaceId: "workspace-1",
   slug: "acme",
@@ -101,8 +110,65 @@ export const workspace: WorkspaceData = {
   ],
   agents: [],
   viewer: ALICE,
-  role: "MEMBER",
+  role: "member",
 };
+
+const AT = "2026-12-01T10:00:00.000Z";
+
+function projectDocument(info: ProjectInfo, workspaceId: string) {
+  const document: ProjectDocument = Project.utils.createDocument();
+  document.header.id = info.id;
+  Object.assign(document.state.global, {
+    workspaceId,
+    key: info.key,
+    name: info.name,
+    color: info.color,
+    archivedAt: info.archived ? AT : null,
+    restricted: info.restricted,
+    features: info.features,
+    statuses: info.statuses,
+    labels: info.labels,
+    cycles: info.cycles,
+  });
+  return document;
+}
+
+/** The workspace documents whose reading is `views`, as the shell provides them. */
+export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
+  const document = Workspace.utils.createDocument();
+  document.header.id = views.workspaceId;
+  Object.assign(document.state.global, {
+    name: views.name,
+    slug: views.slug,
+    members: views.members.map((m, i) => ({
+      id: `member-${i}`,
+      address: m.address,
+      handle: m.handle,
+      displayName: m.displayName,
+      avatarUrl: m.avatarUrl,
+      githubLogin: m.githubLogin,
+      joinedAt: AT,
+    })),
+    agents: views.agents.map((a) => ({
+      id: a.id,
+      label: a.label,
+      onBehalfOf: a.onBehalfOf,
+      revokedAt: null,
+    })),
+  });
+  const rosters = { [`${views.role ?? "guest"}s`]: [views.viewer ?? ""] };
+  return {
+    driveId: views.driveId,
+    slug: views.slug,
+    workspace: document,
+    projects: views.projects.map((p) => projectDocument(p, views.workspaceId)),
+    tickets: [],
+    me: views.viewer,
+    role: views.role,
+    roleFor: (address) => roleOf(address, rosters),
+    folders: new Map(),
+  };
+}
 
 let counter = 0;
 export function row(overrides: Partial<TicketRow> = {}): TicketRow {

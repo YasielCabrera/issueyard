@@ -1,21 +1,24 @@
 // One ticket view (06 "Where tickets are listed"): the view row with tabs
 // and toolbar, the filter pills, the edit bar of unsaved changes, the board
 // or table, the bulk bar, and the view's keyboard shortcuts.
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, Rows3, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
-import type { TicketRow } from "../../lib/index-client.js";
+import type { TicketRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
-import { useWorkspace } from "../../lib/workspace-root.js";
+import { useViewsWorkspace } from "./data/use-workspace.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
 import { publishActionTarget } from "./actions/action-target.js";
 import { useOpenTicketRow } from "./actions/open-ticket.js";
 import { matchingCount, useMatchingRows } from "./actions/select-matching.js";
 import { TicketDialogs, type TicketDialog } from "./actions/ticket-dialogs.js";
-import { useRecordRecentTicket } from "./prefs/account-prefs.js";
+import { useRecordRecentTicket } from "../../lib/account.js";
+import { useGo, useOpenTicket, withTicket } from "../../lib/links.js";
+import { publishPrefillSource } from "../ticket/prefill-source.js";
+import { dialogPrefill } from "./data/create-ticket.js";
 import { Board } from "./board.js";
 import { BulkBar } from "./bulk-bar.js";
 import {
@@ -36,16 +39,11 @@ import {
   type Display,
   type ListLayout,
 } from "./model/display.js";
-import type { FilterSet, MatchContext } from "./model/filters.js";
+import { matchContext, type FilterSet } from "./model/filters.js";
 import { collapsedByDefault, isCollapsed, type Scope } from "./model/groups.js";
-import { buildQuery, viewerClock } from "./model/query.js";
+import { buildQuery } from "./model/query.js";
 import type { SavedView, ViewBase } from "./model/view-state.js";
-import {
-  canWrite,
-  memberName,
-  mergeKey,
-  ticketKey,
-} from "./model/workspace.js";
+import { canWrite, memberName, ticketKey } from "./model/workspace.js";
 import { ListState } from "./states.js";
 import { useTree } from "./tree/use-tree.js";
 import { useViewEdits } from "./undo/use-view-edits.js";
@@ -84,7 +82,7 @@ export type ViewScreenProps = {
 };
 
 export function ViewScreen(props: ViewScreenProps) {
-  const data = useWorkspace()!;
+  const data = useViewsWorkspace()!;
   const navigate = useNavigate();
   const scopeViews = useScopeViews(props.tabScope);
   const viewActions = useSavedViewActions();
@@ -144,25 +142,9 @@ export function ViewScreen(props: ViewScreenProps) {
   );
   const list = useTicketList(query);
 
-  const match = useMemo<MatchContext>(
-    () => ({
-      scope: props.scope.kind,
-      viewer: data.viewer,
-      today: viewerClock().today,
-      statusMergeKey: (projectId, statusId) => {
-        const status = data.projects
-          .find((p) => p.id === projectId)
-          ?.statuses.find((s) => s.id === statusId);
-        return status ? mergeKey(status) : undefined;
-      },
-      labelNameKey: (projectId, labelId) => {
-        const label = data.projects
-          .find((p) => p.id === projectId)
-          ?.labels.find((l) => l.id === labelId);
-        return label ? `name:${label.name.toLowerCase()}` : undefined;
-      },
-    }),
-    [data, props.scope.kind],
+  const match = useMemo(
+    () => matchContext(data, props.scope),
+    [data, props.scope],
   );
   const listDisplay = effective.display[layout];
   const groups = useMemo(
@@ -265,9 +247,10 @@ export function ViewScreen(props: ViewScreenProps) {
   });
   const openRow = useOpenTicketRow(openRef, list.rowsById, data.workspaceId);
   const recordRecent = useRecordRecentTicket(data.workspaceId);
+  const openId = openRow?.id;
   useEffect(() => {
-    if (openRow) recordRecent(openRow.id);
-  }, [openRow?.id, recordRecent]);
+    if (openId) recordRecent(openId);
+  }, [openId, recordRecent]);
   const selectedRows = useMemo(
     () =>
       [...selection.ids]
@@ -291,6 +274,11 @@ export function ViewScreen(props: ViewScreenProps) {
   }, [selectedRows, openRow, data, props.scope, edits.bulk]);
   useEffect(() => () => publishActionTarget(null), []);
 
+  const openInMode = useOpenTicket();
+  const go = useGo();
+  const here = useRouterState({
+    select: (s) => `${s.location.pathname}${s.location.searchStr}`,
+  });
   const openTicket = useCallback(
     (row: TicketRow, mode: "default" | "page" | "tab" = "default") => {
       const key = ticketKey(row, data);
@@ -299,22 +287,13 @@ export function ViewScreen(props: ViewScreenProps) {
         window.open(`/${data.slug}/ticket/${ref}`, "_blank", "noopener");
         return;
       }
-      if (mode === "page") {
-        void navigate({
-          to: "/$workspace/ticket/$ticketKey",
-          params: { workspace: data.slug, ticketKey: ref },
-        } as never);
-        return;
-      }
-      void navigate({
-        to: ".",
-        search: (prev: Record<string, unknown>) => ({
-          ...prev,
-          ticket: row.key ?? key,
-        }),
-      } as never);
+      openInMode(
+        data.slug,
+        mode === "page" ? ref : (row.key ?? key),
+        mode === "page" ? "page" : undefined,
+      );
     },
-    [data, navigate],
+    [data, openInMode],
   );
 
   const setDisplay = useCallback(
@@ -360,6 +339,22 @@ export function ViewScreen(props: ViewScreenProps) {
         }),
       } as never),
   };
+
+  // The dialog opened from this view takes its filters and clicked column (05).
+  const prefillView = {
+    display: effective.display,
+    layout,
+    scope: props.scope,
+    filterSets,
+  };
+  const prefillRef = useRef(prefillView);
+  prefillRef.current = prefillView;
+  useEffect(() => {
+    publishPrefillSource((groupKey) =>
+      dialogPrefill(prefillRef.current, data, groupKey),
+    );
+    return () => publishPrefillSource(null);
+  }, [data]);
 
   useEffect(() =>
     onShortcut((event) => {
@@ -414,6 +409,8 @@ export function ViewScreen(props: ViewScreenProps) {
           return true;
         case "ArrowDown":
         case "ArrowUp":
+          // With a ticket open in the panel, ↑/↓ step it through the view (06).
+          return openRef ? stepPanel(event.key) : moveFocus(event.key);
         case "ArrowLeft":
         case "ArrowRight":
           return moveFocus(event.key);
@@ -428,6 +425,18 @@ export function ViewScreen(props: ViewScreenProps) {
       }
     }),
   );
+
+  const stepPanel = (key: string) => {
+    const index = order.findIndex(
+      (r) => r.id === openRow?.id || r.key === openRef || r.id === openRef,
+    );
+    const next = order[index + (key === "ArrowDown" ? 1 : -1)];
+    if (index === -1 || !next) return index !== -1;
+    selection.setFocused(next.id);
+    // Stepping replaces the entry, so Back still closes the panel.
+    go(withTicket(here, next.key ?? ticketKey(next, data)), { replace: true });
+    return true;
+  };
 
   const moveFocus = (key: string) => {
     if (order.length === 0) return false;
