@@ -1,3 +1,4 @@
+// ci: needs the build
 // AC 12-4: one Tailwind build per page. No stylesheet imports a compiled
 // build, and the built page has one utilities layer.
 import { existsSync } from "node:fs";
@@ -25,7 +26,7 @@ describe("stylesheet imports", () => {
 const dist = ".ph/connect-build/dist";
 const built = existsSync(join(root, dist, "index.html"));
 
-// Needs `pnpm exec ph-cli run connect build` first; CI runs it before this.
+// Needs `pnpm exec ph-cli run connect build` first; a CI browser shard runs it.
 describe.runIf(built || process.env.CI)("the built page", () => {
   const html = built ? read(`${dist}/index.html`) : "";
   const linked = [...html.matchAll(/<link[^>]+href="\/([^"]+\.css)"/g)].map(

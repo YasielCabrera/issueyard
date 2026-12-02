@@ -1,11 +1,74 @@
 name: Set up the workspace
-description: Node from .node-version, pnpm from packageManager, and the locked dependencies.
+description: Node from .node-version, pnpm from packageManager (cached), the locked dependencies from the cache or an install.
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v4
+    # The runner image carries Node 24 in its tool cache: put the newest 24.x
+    # on PATH (0.1 s), and set up Node only when the image lacks it (3 s).
+    - id: toolcache
+      shell: bash
+      run: |
+        major=$(cat .node-version)
+        dir=$(ls -d "$RUNNER_TOOL_CACHE"/node/"$major".*/x64 2>/dev/null | sort -V | tail -1)
+        if [ -n "$dir" ]; then
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: steps.toolcache.outputs.found != 'true'
+      uses: actions/setup-node@v4
       with:
         node-version-file: .node-version
-    - run: pnpm install --frozen-lockfile
+    - id: versions
       shell: bash
+      run: |
+        echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+        echo "pnpm=$(node -p "require('./package.json').packageManager")" >> "$GITHUB_OUTPUT"
+        # package.json without the scripts an install never runs: editing a
+        # script keeps the cached install, any other change misses it.
+        echo "manifest=$(node -e '
+          const m = require("./package.json");
+          const lifecycle = ["preinstall", "install", "postinstall", "prepare"];
+          const scripts = Object.fromEntries(Object.entries(m.scripts ?? {}).filter(([k]) => lifecycle.includes(k)));
+          const hash = require("crypto").createHash("sha256");
+          console.log(hash.update(JSON.stringify({ ...m, scripts })).digest("hex"));
+        ')" >> "$GITHUB_OUTPUT"
+        echo "This runner has $(nproc) cores."
+    # pnpm itself, as pnpm/action-setup installs it (5 s), from the cache (1 s).
+    - id: pnpm
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/setup-pnpm
+        key: ${{ steps.versions.outputs.pnpm }}-${{ runner.os }}-${{ runner.arch }}
+    - if: steps.pnpm.outputs.cache-hit != 'true'
+      uses: pnpm/action-setup@v4
+    - if: steps.pnpm.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/setup-pnpm
+        key: ${{ steps.pnpm.outputs.cache-primary-key }}
+    - if: steps.pnpm.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        echo "PNPM_HOME=$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_ENV"
+        echo "$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+    # node_modules (238k files) unpacks into RAM: a tmpfs takes about 4 s
+    # where the runner's disk takes 18 s.
+    - shell: bash
+      run: |
+        mkdir -p node_modules
+        sudo mount -t tmpfs -o size=4g,uid=$(id -u),gid=$(id -g) tmpfs node_modules
+    # The key holds every input of the install, so a hit is the tree a
+    # frozen-lockfile install made from the same inputs.
+    - id: modules
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.node }}-${{ steps.versions.outputs.manifest }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc') }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}

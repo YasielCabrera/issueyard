@@ -1,0 +1,25 @@
+name: Install Chromium
+description: Playwright's Chromium for the version in the lockfile, from the cache into a tmpfs, or installed.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        mkdir -p ~/.cache/ms-playwright
+        sudo mount -t tmpfs -o size=2g,uid=$(id -u),gid=$(id -g) tmpfs ~/.cache/ms-playwright
+    - id: playwright
+      shell: bash
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+    - id: chromium
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+    - if: steps.chromium.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec playwright install chromium --no-shell
+    - if: steps.chromium.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.chromium.outputs.cache-primary-key }}

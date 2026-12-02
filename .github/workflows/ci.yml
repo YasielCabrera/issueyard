@@ -1,134 +1,160 @@
-# The CI jobs of docs/specs/16-testing-and-verification.md, "CI jobs".
-# The desktop job, which builds installers with Rust and the Tauri CLI, starts
-# in M7 (docs/roadmap.md, "The app runs in a browser until chunk 5").
+# The CI jobs of docs/specs/16-testing-and-verification.md, "CI jobs", and
+# AGENTS.md, "CI under two minutes". Every run is the full
+# suite. The desktop job, which builds installers with Rust and the Tauri
+# CLI, starts in M7 (docs/roadmap.md, "The app runs in a browser until
+# chunk 5").
 name: CI
 
+# One run per commit: pushes to main, pull requests (their merge commit), the
+# merge queue once there is one, and a manual run of any branch.
 on:
   push:
+    branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
   schedule:
     - cron: "0 3 * * *"
 
 permissions:
   contents: read
+  # The shards read the per-file times a run on main recorded.
+  actions: read
 
+# A new commit cancels the branch's run in progress; every run on main finishes.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 env:
   # The current milestone (16 "Milestone tags on criteria"). The pull request
   # that closes a milestone raises it.
   MILESTONE: 0
+  # The shard counts; each matrix below lists the same number of shards.
+  NODE_SHARDS: 5
+  BROWSER_SHARDS: 13
 
 jobs:
-  check:
+  checks:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm tsc
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm exec ph-cli model check
-      - name: ph host check, every host
-        run: for host in hosts/*/host.js; do pnpm exec ph-cli host check "$(basename "$(dirname "$host")")"; done
-      - run: pnpm check:links
-
-  unit:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm test:coverage
-
-  api:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm test:api
-
-  sync:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm test:sync
-
-  e2e:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install chromium --no-shell --with-deps
-      - run: pnpm e2e
-      # The desktop host in CI mode; it builds what it needs.
-      - run: pnpm test:desktop
-      - uses: actions/upload-artifact@v4
-        if: failure()
         with:
-          name: e2e-results
-          path: .ph/e2e-results
-          include-hidden-files: true
-          if-no-files-found: ignore
-
-  tokens:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+          filter: blob:none
       - uses: ./.github/actions/setup
-      # The one-build test reads the built page.
-      - run: pnpm exec ph-cli run connect build
-      - run: pnpm tokens
-
-  perf:
-    if: github.event_name != 'schedule'
-    # 16 "Reference machine": the same runner class every run.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm test:perf
-
-  criteria:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm criteria
+      - run: node scripts/ci/checks.ts
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success() || failure()
         with:
           name: release-checklist
           path: dist/criteria/release-checklist.md
           if-no-files-found: ignore
 
-  topology:
+  node:
+    name: node ${{ matrix.shard }}
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    env:
+      SHARD_TOTAL: ${{ strategy.job-total }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - if: env.MILESTONE < 8
-        run: echo "The topology layer starts in M8; MILESTONE is $MILESTONE."
-      - if: env.MILESTONE >= 8
-        uses: actions/checkout@v4
-      - if: env.MILESTONE >= 8
-        uses: ./.github/actions/setup
-      - if: env.MILESTONE >= 8
-        run: pnpm test:topology
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - run: scripts/ci/fetch-timings.sh .ph/ci-timings
+      - run: node scripts/ci/run-shard.ts node ${{ matrix.shard }} --timings .ph/ci-timings
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: timings-node-${{ matrix.shard }}
+          path: .ph/ci/timings-*.json
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: ignore
+
+  browser:
+    name: browser ${{ matrix.shard }}
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    env:
+      SHARD_TOTAL: ${{ strategy.job-total }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      # The Connect build reads every tracked file (Tailwind scans them all),
+      # so its key is the commit's tree: a re-run, or the push to main of a
+      # squash-merged pull request whose tree CI already built, skips the build.
+      - id: tree
+        run: echo "key=build-${{ runner.os }}-${{ runner.arch }}-$(node --version)-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - id: build
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .ph/connect-build
+            dist
+            .ph/ci-stacks/build-stamp
+          key: ${{ steps.tree.outputs.key }}
+      # Checkout gave the sources a newer mtime than the restored stamp.
+      - if: steps.build.outputs.cache-hit == 'true'
+        run: touch .ph/ci-stacks/build-stamp
+      # The build starts now, beside Chromium's restore and the timings fetch;
+      # the shard waits for it and fails with its output when it failed.
+      - name: Start the build
+        run: |
+          mkdir -p .ph/ci-build
+          (node tests/desktop/stack.ts --build-only > .ph/ci-build/output 2>&1; echo $? > .ph/ci-build/status) &
+      - uses: ./.github/actions/chromium
+      - run: scripts/ci/fetch-timings.sh .ph/ci-timings
+      - run: node scripts/ci/run-shard.ts browser ${{ matrix.shard }} --timings .ph/ci-timings
+        env:
+          CI_BUILD_DIR: .ph/ci-build
+      # One shard saves the build, the last: the split gives it the least work.
+      - if: steps.build.outputs.cache-hit != 'true' && matrix.shard == strategy.job-total
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .ph/connect-build
+            dist
+            .ph/ci-stacks/build-stamp
+          key: ${{ steps.tree.outputs.key }}
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: timings-browser-${{ matrix.shard }}
+          path: .ph/ci/timings-*.json
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          path: .ph/e2e-results
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   nightly:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          filter: blob:none
       - uses: ./.github/actions/setup
       - run: pnpm test:staging
