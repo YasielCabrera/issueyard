@@ -12,6 +12,18 @@ import type { DB } from "./schema.js";
 
 export type { DB } from "./schema.js";
 
+const listeners = new Set<() => void>();
+
+/**
+ * Calls `listener` after each batch the index applies, in this process: the
+ * index subgraph's `indexChanges` subscription wakes on it instead of
+ * polling. Returns the function that removes the listener.
+ */
+export function onIndexChanged(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** `index_changes` keeps a day of changes (03 "Index tables"). */
 export const CHANGE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -53,6 +65,7 @@ export class TicketIndex extends RelationalDbProcessor<DB> {
         await this.recordError(entry, error);
       }
     }
+    for (const listener of listeners) listener();
     try {
       await this.relationalDb
         .deleteFrom("index_changes")

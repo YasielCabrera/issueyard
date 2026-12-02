@@ -1,0 +1,757 @@
+/**
+ * The M1 administrative mutations of 18, in the steps of 02 "Creating
+ * workspaces and projects". Each checks the caller before it writes; writes
+ * go through the request's write client, which signs as this Switchboard's
+ * bot, and private tables through the allocator's functions.
+ */
+import type {
+  DocumentPermissionService,
+  RequestClients,
+} from "@powerhousedao/reactor-api";
+import {
+  generateId,
+  setGrant,
+  type Action,
+  type PHDocument,
+} from "document-model";
+import { GraphQLError } from "graphql";
+import { Account } from "../../document-models/account/index.js";
+import { Project } from "../../document-models/project/index.js";
+import { projectPolicy } from "../../document-models/project/policy.js";
+import { ticketOperations } from "../../document-models/ticket/policy.js";
+import { Workspace } from "../../document-models/workspace/index.js";
+import { workspacePolicy } from "../../document-models/workspace/policy.js";
+import {
+  dropSlug,
+  releaseKey,
+  reserveKey,
+  reserveSlug,
+} from "../../processors/allocator/index.js";
+import {
+  adoptionGrants,
+  drivePolicy,
+  rosterPolicy,
+  type Policy,
+  type RosterIds,
+} from "../../processors/shared/index.js";
+import { fail, forbidden, notFound } from "./errors.js";
+import type { IndexReader } from "./reads.js";
+
+export const REACTOR_DRIVE = "powerhouse/reactor-drive";
+export const GROUP = "powerhouse/reactor-group";
+/** The drive app every workspace drive opens in (17 "Repository layout"). */
+export const WORKSPACE_APP = "workspace-app";
+
+export const RESERVED_SLUGS = new Set(
+  "d settings invite onboarding file w api graphql mcp assets static fonts icons health login logout new admin".split(
+    " ",
+  ),
+);
+export const RESERVED_KEYS = new Set([
+  "MY",
+  "ALL",
+  "INBOX",
+  "TICKET",
+  "SETTINGS",
+  "DASHBOARDS",
+]);
+const SLUG = /^[a-z][a-z0-9-]{1,39}$/;
+const KEY = /^[A-Z][A-Z0-9]{0,9}$/;
+const HANDLE = /^[a-z0-9][a-z0-9-]{0,38}$/;
+
+export type Role = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
+const RANK: Record<Role, number> = { GUEST: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
+
+export type AdminContext = {
+  caller: string;
+  clients: RequestClients;
+  permissions: DocumentPermissionService | undefined;
+  index: IndexReader;
+  /** This Switchboard's own key and the address it is signed in as. */
+  host: { key: string; address: string | null };
+  /** This Switchboard's URL, for `homeUrl` and `workspace.switchboard.url`. */
+  url: string;
+  /** `TICKET_LANDIA_ALLOWED_ACCOUNTS`, parsed; empty admits every account. */
+  allowedAccounts: readonly string[];
+  now: () => Date;
+};
+
+const at = (context: AdminContext) => context.now().toISOString();
+
+type Execute = {
+  readable: Promise<{ job: { result?: { actions: Outcome[] } } }>;
+};
+type Outcome = {
+  kind: string;
+  code?: string;
+  message?: string;
+  reason?: string;
+};
+
+/** Dispatches as the bot and fails with the reducer error's own code (18 "Errors"). */
+async function run(
+  context: AdminContext,
+  documentId: string,
+  actions: Action[],
+): Promise<void> {
+  const write = (await context.clients.write.execute(
+    documentId,
+    "main",
+    actions,
+  )) as unknown as Execute;
+  const { job } = await write.readable;
+  const rejected = job.result?.actions.find(
+    (action) => action.kind !== "applied",
+  );
+  if (rejected?.kind === "reducer-error")
+    throw new GraphQLError(rejected.message ?? "The change was refused.", {
+      extensions: { code: rejected.code ?? "INVALID_INPUT" },
+    });
+  if (rejected)
+    fail("FORBIDDEN", rejected.reason ?? "The change was denied.", {
+      requiredRole: "BOT",
+    });
+}
+
+async function draft(
+  context: AdminContext,
+  type: string,
+  name: string,
+  policy?: Policy,
+) {
+  const document = await context.clients.read.newDocument(type, {
+    name,
+    ...(policy ? { initialState: { auth: policy } } : {}),
+  });
+  // A drive's model keeps only `global` and `local` of the initial state, so
+  // a policy goes on the drafted state, which the creating operation carries.
+  if (policy) (document.state as { auth?: unknown }).auth = policy;
+  return document;
+}
+
+async function addTo(
+  context: AdminContext,
+  driveId: string,
+  document: PHDocument,
+  folder?: string,
+) {
+  const write = await context.clients.write.drives.addFile(
+    driveId,
+    document,
+    folder,
+  );
+  await write.readable;
+  return write.documentId;
+}
+
+async function adopt(
+  context: AdminContext,
+  documentId: string,
+  policy: Policy,
+) {
+  const grants = adoptionGrants(policy);
+  if (grants.length)
+    await run(
+      context,
+      documentId,
+      grants.map((grant) => setGrant({ grant }) as Action),
+    );
+}
+
+/** Waits until the index holds the document, at most 2 seconds (18 "Administrative mutations"). */
+async function indexed(
+  context: AdminContext,
+  table: "workspaces" | "projects",
+  id: string,
+  predicate: (row: { head_operation_index: number }) => boolean = () => true,
+): Promise<void> {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline) {
+    const row = await context.index
+      .selectFrom(table)
+      .select("head_operation_index")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (row && predicate(row)) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+function requireAllowed(context: AdminContext) {
+  if (
+    context.allowedAccounts.length &&
+    !context.allowedAccounts.includes(context.caller)
+  )
+    fail("ACCOUNT_NOT_ALLOWED", "This Switchboard doesn't admit this account.");
+}
+
+// ---- Roles ----
+
+type WorkspaceState = {
+  name: string;
+  slug: string;
+  rosters: RosterIds;
+  switchboard: { address?: string | null; appKey: string };
+  members: {
+    id: string;
+    address: string;
+    handle: string;
+    [field: string]: unknown;
+  }[];
+  projects: { id: string; projectId: string; key: string | null }[];
+};
+
+export async function workspaceOf(context: AdminContext, workspaceId: string) {
+  const document = await context.clients.read
+    .get(workspaceId)
+    .catch(() => undefined);
+  if (document?.header.documentType !== "ticket-landia/workspace")
+    return notFound("workspace");
+  return {
+    document,
+    state: (document.state as unknown as { global: WorkspaceState }).global,
+  };
+}
+
+/** The caller's role from the rosters, or null when no roster holds them. */
+export async function roleOf(
+  context: AdminContext,
+  rosters: RosterIds,
+): Promise<Role | null> {
+  const holds = async (rosterId: string) => {
+    const roster = await context.clients.read
+      .get(rosterId)
+      .catch(() => undefined);
+    const members =
+      (roster?.state as { global?: { members?: string[] } } | undefined)?.global
+        ?.members ?? [];
+    return members.some((address) => address.toLowerCase() === context.caller);
+  };
+  if (await holds(rosters.owners)) return "OWNER";
+  if (await holds(rosters.admins)) return "ADMIN";
+  if (await holds(rosters.members)) return "MEMBER";
+  if (await holds(rosters.guests)) return "GUEST";
+  return null;
+}
+
+/** A workspace the caller isn't in is NOT_FOUND; one they're in below `role` is FORBIDDEN. */
+async function requireRole(
+  context: AdminContext,
+  workspaceId: string,
+  role: Role,
+) {
+  const workspace = await workspaceOf(context, workspaceId);
+  const held = await roleOf(context, workspace.state.rosters);
+  if (held === null) return notFound("workspace");
+  if (RANK[held] < RANK[role]) forbidden(role);
+  return { ...workspace, role: held };
+}
+
+function requireBot(context: AdminContext) {
+  if (!context.host.address)
+    fail(
+      "NOT_OWNER",
+      "This Switchboard isn't signed in, so it can't act as a workspace's bot.",
+    );
+  return context.host.address;
+}
+
+// ---- Accounts ----
+
+const homeSlug = (address: string) => `account-${address.slice(2, 10)}`;
+
+export async function accountInfo(context: AdminContext) {
+  const drive = await context.clients.read
+    .get(homeSlug(context.caller))
+    .catch(() => undefined);
+  if (!drive) return null;
+  const page = await context.clients.read.find({
+    parentId: drive.header.id,
+    type: "ticket-landia/account",
+  });
+  const account = (page as unknown as { results: PHDocument[] }).results[0];
+  if (!account) return null;
+  const state = (
+    account.state as unknown as {
+      global: {
+        address: string;
+        homeUrl: string;
+        memberships?: unknown[];
+        devices?: unknown[];
+      };
+    }
+  ).global;
+  return {
+    address: state.address,
+    homeUrl: state.homeUrl,
+    driveId: drive.header.id,
+    documentId: account.header.id,
+    memberships: state.memberships ?? [],
+    devices: state.devices ?? [],
+    createdAt: account.header.createdAtUtcIso,
+  };
+}
+
+/** `createAccount`: the home drive and the account document, or the existing account unchanged. */
+export async function createAccount(context: AdminContext) {
+  requireAllowed(context);
+  const existing = await accountInfo(context);
+  if (existing) return existing;
+  const bot = requireBot(context);
+  const policy: Policy = {
+    version: 1,
+    grants: [
+      {
+        id: "tl1-account-read",
+        description: "account read",
+        effect: "allow",
+        principal: { address: context.caller },
+        capability: { can: "read" },
+      },
+      {
+        id: "tl1-account-preferences",
+        description: "account preferences",
+        effect: "allow",
+        principal: { address: context.caller },
+        capability: {
+          can: "execute",
+          scope: "global",
+          operation: ["SET_PREFERENCE", "ADD_FILE", "ADD_FOLDER"],
+        },
+      },
+      {
+        id: "tl1-account-bot",
+        description: "bot",
+        effect: "allow",
+        principal: { address: bot },
+        capability: { can: "execute" },
+      },
+    ],
+  };
+  const drive = await draft(context, REACTOR_DRIVE, "Account", policy);
+  drive.header.slug = homeSlug(context.caller);
+  await context.permissions?.setDocumentProtection(drive.header.id, true);
+  const created = await context.clients.write.create(drive);
+  await created.readable;
+  const account = await draft(
+    context,
+    "ticket-landia/account",
+    "Account",
+    policy,
+  );
+  const accountId = await addTo(context, drive.header.id, account);
+  await run(context, accountId, [
+    Account.actions.initAccount({
+      address: context.caller,
+      homeUrl: context.url,
+      at: at(context),
+    }),
+  ]);
+  await context.permissions?.grantPermission(
+    drive.header.id,
+    context.caller,
+    "WRITE",
+    bot,
+  );
+  return (await accountInfo(context))!;
+}
+
+// ---- Workspaces and projects ----
+
+/** `createWorkspace` in the steps of 02, undone after a failure past the slug reservation. */
+export async function createWorkspace(
+  context: AdminContext,
+  input: { name: string; slug: string },
+) {
+  requireAllowed(context);
+  const name = input.name.trim();
+  if (name.length < 1 || name.length > 80)
+    fail("NAME_INVALID", "A workspace name has 1 to 80 characters.");
+  if (!SLUG.test(input.slug) || RESERVED_SLUGS.has(input.slug))
+    fail(
+      "SLUG_INVALID",
+      "A slug starts with a letter and has 2 to 40 lowercase letters, digits and dashes.",
+    );
+  const bot = requireBot(context);
+
+  const rosterNames = [
+    "owners",
+    "admins",
+    "members",
+    "guests",
+    "bots",
+  ] as const;
+  const rosterDrafts = await Promise.all(
+    rosterNames.map((roster) =>
+      draft(context, GROUP, roster, rosterPolicy([bot])),
+    ),
+  );
+  const rosters = Object.fromEntries(
+    rosterNames.map((roster, index) => [roster, rosterDrafts[index].header.id]),
+  ) as RosterIds;
+  const workspacePolicyNow = workspacePolicy(rosters, bot);
+  const workspace = await draft(
+    context,
+    "ticket-landia/workspace",
+    name,
+    workspacePolicyNow,
+  );
+  const workspaceId = workspace.header.id;
+  try {
+    await reserveSlug(input.slug, workspaceId);
+  } catch (error) {
+    if ((error as { code?: string }).code === "SLUG_TAKEN")
+      fail("SLUG_TAKEN", "Another workspace has this slug.");
+    throw error;
+  }
+
+  const driveDraft = drivePolicy(rosters, bot);
+  const drive = await draft(context, REACTOR_DRIVE, name, driveDraft);
+  drive.header.slug = input.slug;
+  drive.header.meta = { ...drive.header.meta, preferredEditor: WORKSPACE_APP };
+  const driveId = drive.header.id;
+  try {
+    await context.permissions?.setDocumentProtection(driveId, true);
+    const created = await context.clients.write.create(drive);
+    await created.readable;
+    for (const roster of rosterDrafts) await addTo(context, driveId, roster);
+    const group = await context.clients.read.getDocumentModelModule(GROUP);
+    const addMember = (
+      group.actions as Record<string, (input: object) => Action>
+    ).addMember;
+    await run(context, rosters.owners, [
+      addMember({ address: context.caller }),
+    ]);
+    await run(context, rosters.bots, [addMember({ address: bot })]);
+    await addTo(context, driveId, workspace);
+    await run(context, workspaceId, [
+      Workspace.actions.initWorkspace({
+        name,
+        slug: input.slug,
+        switchboard: {
+          address: bot,
+          appKey: context.host.key,
+          url: context.url,
+        },
+        rosters,
+        settings: { defaultProjectId: null, autoWatch: true },
+        at: at(context),
+      }),
+      Workspace.actions.upsertMemberProfile({
+        profile: {
+          id: generateId(),
+          address: context.caller,
+          handle: `${context.caller.slice(2, 8)}`,
+          displayName: null,
+          avatarUrl: null,
+          githubLogin: null,
+          githubUserId: null,
+          autoWatch: null,
+          joinedAt: at(context),
+        },
+        at: at(context),
+      }),
+    ]);
+    await adopt(context, driveId, driveDraft);
+    await adopt(context, workspaceId, workspacePolicyNow);
+    for (const address of new Set([context.caller, bot]))
+      await context.permissions?.grantPermission(
+        driveId,
+        address,
+        "WRITE",
+        bot,
+      );
+  } catch (error) {
+    await context.clients.write
+      .deleteDocument(driveId, "cascade" as never)
+      .catch(() => undefined);
+    await dropSlug(input.slug, workspaceId);
+    throw error;
+  }
+  await indexed(context, "workspaces", workspaceId);
+  return { workspaceId, driveId, slug: input.slug };
+}
+
+const DEFAULT_STATUSES = [
+  ["Backlog", "BACKLOG", "#71717a", true, null, false],
+  ["Todo", "UNSTARTED", "#6b7280", true, null, false],
+  ["In Progress", "STARTED", "#eab308", true, null, false],
+  ["In Review", "STARTED", "#8b5cf6", false, null, false],
+  ["Done", "COMPLETED", "#22c55e", true, null, false],
+  ["Canceled", "CANCELED", "#ef4444", true, "NOT_PLANNED", true],
+] as const;
+
+function validKey(key: string) {
+  if (!KEY.test(key) || RESERVED_KEYS.has(key))
+    fail(
+      "KEY_INVALID",
+      "A key is 1 to 10 capital letters and digits, starting with a letter.",
+    );
+}
+
+async function reserve(workspaceId: string, key: string, projectId: string) {
+  try {
+    await reserveKey(workspaceId, key, projectId);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "DUPLICATE_KEY")
+      fail("DUPLICATE_KEY", "Another project of this workspace has this key.");
+    if (code === "KEY_FIXED")
+      fail(
+        "KEY_FIXED",
+        "The project's first ticket has a number, so its key is fixed.",
+      );
+    throw error;
+  }
+}
+
+/** `createProject`: an owner or admin adds a project to the workspace drive. */
+export async function createProject(
+  context: AdminContext,
+  input: {
+    workspaceId: string;
+    key: string;
+    name: string;
+    restricted?: boolean;
+  },
+) {
+  const { state: workspace, document } = await requireRole(
+    context,
+    input.workspaceId,
+    "ADMIN",
+  );
+  const name = input.name.trim();
+  if (name.length < 1 || name.length > 80)
+    fail("NAME_INVALID", "A project name has 1 to 80 characters.");
+  validKey(input.key);
+  if (input.restricted)
+    fail("RESTRICTED_UNAVAILABLE", "Restricted projects arrive with M8.");
+  const bot = requireBot(context);
+  const driveId = await driveOf(context, document.header.id);
+  const policy = projectPolicy(workspace.rosters, bot);
+  const project = await draft(context, "ticket-landia/project", name, policy);
+  const projectId = project.header.id;
+  await reserve(input.workspaceId, input.key, projectId);
+  try {
+    await addTo(context, driveId, project);
+    const statuses = DEFAULT_STATUSES.map(
+      ([statusName, category, color, isDefault, closeReason, collapsed]) => ({
+        id: generateId(),
+        name: statusName,
+        category,
+        color,
+        isDefault,
+        closeReason,
+        collapsedByDefault: collapsed,
+      }),
+    );
+    const byName = (statusName: string) =>
+      statuses.find((status) => status.name === statusName)!.id;
+    await run(context, projectId, [
+      Project.actions.initProject({
+        workspaceId: input.workspaceId,
+        key: input.key,
+        name,
+        restricted: false,
+        rosterId: null,
+        statuses,
+        features: {
+          cycles: false,
+          initiatives: true,
+          estimates: false,
+          subTickets: true,
+        },
+        automation: {
+          agentStartedStatusId: byName("In Progress"),
+          prOpenedStatusId: byName("In Review"),
+          prMergedStatusId: byName("Done"),
+          autoArchive: { completedDays: 28, canceledDays: 7 },
+          completeParentWhenChildrenDone: false,
+          closeChildrenWhenParentCloses: false,
+        },
+        at: at(context),
+      }),
+    ]);
+    await adopt(context, projectId, policy);
+    await run(context, input.workspaceId, [
+      Workspace.actions.registerProject({
+        entry: {
+          id: generateId(),
+          projectId,
+          key: input.key,
+          driveId,
+          restricted: false,
+          rosterId: null,
+          archived: false,
+        },
+        at: at(context),
+      }),
+    ]);
+  } catch (error) {
+    await context.clients.write
+      .deleteDocument(projectId)
+      .catch(() => undefined);
+    await releaseKey(input.workspaceId, projectId);
+    throw error;
+  }
+  await indexed(context, "projects", projectId);
+  return { projectId, driveId, key: input.key };
+}
+
+async function driveOf(
+  context: AdminContext,
+  workspaceId: string,
+): Promise<string> {
+  const row = await context.index
+    .selectFrom("workspaces")
+    .select("drive_id")
+    .where("id", "=", workspaceId)
+    .executeTakeFirst();
+  if (row) return row.drive_id;
+  const edges = await context.clients.read
+    .getIncomingRelationshipEdges(workspaceId)
+    .catch(() => undefined);
+  const parent = (
+    edges as
+      | { results?: { sourceId: string; relationshipType: string }[] }
+      | undefined
+  )?.results?.find(
+    (edge) =>
+      edge.relationshipType === "child" ||
+      edge.relationshipType === "drive/child",
+  );
+  return parent?.sourceId ?? notFound("workspace");
+}
+
+/** `setProjectKey`: until the first number, an admin changes the key. */
+export async function setProjectKey(
+  context: AdminContext,
+  args: { workspaceId: string; projectId: string; key: string },
+) {
+  const { state: workspace } = await requireRole(
+    context,
+    args.workspaceId,
+    "ADMIN",
+  );
+  const entry = workspace.projects.find(
+    (project) => project.projectId === args.projectId,
+  );
+  if (!entry) return notFound("project");
+  validKey(args.key);
+  await reserve(args.workspaceId, args.key, args.projectId);
+  await run(context, args.projectId, [
+    Project.actions.setProjectKey({ key: args.key, at: at(context) }),
+  ]);
+  await run(context, args.workspaceId, [
+    Workspace.actions.updateProjectEntry({
+      id: entry.id,
+      key: args.key,
+      archived: null,
+      at: at(context),
+    }),
+  ]);
+  return args.key;
+}
+
+/** `setHandle`: any member changes their own handle. */
+export async function setHandle(
+  context: AdminContext,
+  args: { workspaceId: string; handle: string },
+) {
+  const { state } = await requireRole(context, args.workspaceId, "GUEST");
+  if (!HANDLE.test(args.handle))
+    fail(
+      "HANDLE_INVALID",
+      "A handle has up to 39 lowercase letters, digits and dashes.",
+    );
+  const own = state.members.find(
+    (member) => member.address.toLowerCase() === context.caller,
+  );
+  if (!own) return notFound("member");
+  if (
+    state.members.some(
+      (member) => member !== own && member.handle === args.handle,
+    )
+  )
+    fail("DUPLICATE_HANDLE", "Another member has this handle.");
+  await run(context, args.workspaceId, [
+    Workspace.actions.upsertMemberProfile({
+      profile: { ...own, handle: args.handle } as never,
+      at: at(context),
+    }),
+  ]);
+  return args.handle;
+}
+
+const DELETABLE = new Set([
+  "ticket-landia/ticket",
+  "ticket-landia/plan",
+  "ticket-landia/initiative",
+  "ticket-landia/dashboard",
+  "ticket-landia/view",
+]);
+
+/** `deleteWorkspaceDocument`: the role rule of P18 for each kind, then the bot deletes it. */
+export async function deleteWorkspaceDocument(
+  context: AdminContext,
+  args: { workspaceId: string; documentId: string },
+) {
+  const { role } = await requireRole(context, args.workspaceId, "GUEST");
+  const driveId = await driveOf(context, args.workspaceId);
+  const document = await context.clients.read
+    .get(args.documentId)
+    .catch(() => undefined);
+  if (!document) return notFound("document");
+  const parent = await driveOf(context, args.documentId).catch(() => undefined);
+  if (parent !== driveId) return notFound("document");
+  const type = document.header.documentType;
+  if (!DELETABLE.has(type))
+    fail(
+      "DOCUMENT_KIND_UNSUPPORTED",
+      "This kind of document can't be deleted here.",
+    );
+  const quarantined = await context.index
+    .selectFrom("document_flags")
+    .select("document_id")
+    .where("document_id", "=", args.documentId)
+    .where("reason", "=", "OFF_TEMPLATE")
+    .executeTakeFirst();
+  const global = (
+    document.state as unknown as {
+      global: {
+        github?: unknown;
+        createdBy?: { address?: string | null };
+        private?: boolean;
+        ownerAddress?: string | null;
+      };
+    }
+  ).global;
+  const admin = RANK[role] >= RANK.ADMIN;
+  if (quarantined) {
+    if (!admin) forbidden("ADMIN");
+  } else if (type === "ticket-landia/ticket") {
+    if (global.github)
+      fail(
+        "TICKET_LINKED",
+        "Stop tracking the GitHub issue before deleting the ticket.",
+      );
+    const creator = String(global.createdBy?.address ?? "").toLowerCase();
+    if (!admin && !(role === "MEMBER" && creator === context.caller))
+      forbidden("ADMIN");
+  } else if (type === "ticket-landia/view" && global.private) {
+    if (String(global.ownerAddress ?? "").toLowerCase() !== context.caller)
+      forbidden("OWNER");
+  } else if (RANK[role] < RANK.MEMBER) forbidden("MEMBER");
+  // A reactor drive links its files by relationship; removing the node first
+  // keeps the drive from pointing at a deleted document.
+  const removed = await context.clients.write.drives
+    .removeNode(driveId, args.documentId)
+    .catch(() => undefined);
+  await removed?.readable.catch(() => undefined);
+  const deleted = await context.clients.write.deleteDocument(args.documentId);
+  await deleted.readable;
+  return true;
+}
+
+/** The operations a member's ticket may run, for tests that check the template. */
+export const memberTicketOperations = ticketOperations.member;

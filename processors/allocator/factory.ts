@@ -89,6 +89,18 @@ export async function retryProject(projectId: string) {
   return service.sweep({ projectId, graceMs: 0 });
 }
 
+let host: { key: string; address: string | null } | undefined;
+
+/**
+ * This Switchboard's own key and address (`module.host`), the identity the
+ * bot signs with: `createWorkspace` records it in `workspace.switchboard`.
+ */
+export function hostIdentity():
+  | { key: string; address: string | null }
+  | undefined {
+  return host;
+}
+
 /** Whether the allocator runs in this process; false on a Switchboard without it. */
 export function allocatorStarted(): boolean {
   return opened !== undefined;
@@ -98,6 +110,9 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
   module: IProcessorHostModule,
 ) => {
   const directory = new WorkspaceDirectory(documentViewReader(module));
+  host = module.host
+    ? { key: module.host.key, address: module.host.address }
+    : host;
   opened ??= (async () => {
     const db =
       await module.relationalDb.createNamespace<AllocatorDB>(NAMESPACE);

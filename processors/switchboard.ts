@@ -3,5 +3,10 @@
  * This file is auto-generated and updated by codegen
  */
 import type { ProcessorFactoryBuilder } from "@powerhousedao/reactor-browser";
+import { allocatorFactoryBuilder } from "./allocator/index.js";
+import { ticketIndexFactoryBuilder } from "./ticket-index/index.js";
 
-export const processorFactoryBuilders: ProcessorFactoryBuilder[] = [];
+export const processorFactoryBuilders: ProcessorFactoryBuilder[] = [
+  ticketIndexFactoryBuilder,
+  allocatorFactoryBuilder,
+];
