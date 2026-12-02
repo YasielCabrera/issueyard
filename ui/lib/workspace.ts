@@ -5,7 +5,7 @@
 import {
   useDocumentById,
   useDocumentsByIds,
-  useDriveById,
+  useDriveNodes,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
 import type { ActionOf, DocumentOf, PHDocument } from "document-model";
@@ -163,8 +163,8 @@ export type WorkspaceData = {
 export function useWorkspaceData(
   driveId: string,
 ): WorkspaceData | null | undefined {
-  const [drive] = useDriveById(driveId);
-  const nodes = (drive?.state.global.nodes ?? []) as FileNode[];
+  const listed = useDriveNodes(driveId) as FileNode[] | undefined;
+  const nodes = listed ?? [];
   const ids = (type: string) => filesOfType(nodes, type).map((n) => n.id);
   const workspaceId = ids(WORKSPACE_TYPE)[0];
   const [workspaceDocument] = useDocumentById(workspaceId);
@@ -187,6 +187,7 @@ export function useWorkspaceData(
   const { address } = useRenownAuth();
   const me = address?.toLowerCase();
   return useMemo(() => {
+    if (listed === undefined) return undefined;
     if (!workspaceId) return null;
     if (!workspace) return undefined;
     const members = (id: string) =>

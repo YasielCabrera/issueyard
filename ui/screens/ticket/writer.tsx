@@ -4,6 +4,7 @@
 // path"). Tests put a fake in its place.
 import {
   getFullReactorClient,
+  markLocalDriveWrite,
   useReactorClient,
 } from "@powerhousedao/reactor-browser";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
@@ -99,6 +100,7 @@ export function reactorWriter(client: Client): TicketWriter {
       );
       (draft.state as { auth?: unknown }).auth = policy;
       draft.header.name = input.name;
+      markLocalDriveWrite(input.driveId);
       const added = await client.write.drives.addFile(
         input.driveId,
         draft,
@@ -117,6 +119,7 @@ export function reactorWriter(client: Client): TicketWriter {
       check(await handle.readable);
     },
     async moveNode(driveId, nodeId, folderId) {
+      markLocalDriveWrite(driveId);
       const handle = await client.write.drives.moveNode(
         driveId,
         nodeId,

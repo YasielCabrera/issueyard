@@ -72,19 +72,6 @@ export function ProjectScope(props: {
   );
 }
 
-/**
- * A screen of a workspace route, or `placeholder` on a drive that isn't a
- * workspace, such as the standalone Connect's default drive.
- */
-export function workspaceScreen(
-  Screen: () => ReactNode,
-  placeholder: ReactNode,
-) {
-  return function WorkspaceScreen() {
-    return useOptionalWorkspace() ? <Screen /> : <>{placeholder}</>;
-  };
-}
-
 /** The project of the current route. Throws outside a project route. */
 export function useProject(): ProjectDocument {
   const project = useContext(ProjectContext);

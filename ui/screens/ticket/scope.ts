@@ -1,5 +1,11 @@
 import { Ticket } from "document-models/ticket";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
@@ -98,6 +104,10 @@ export function useTicketEdit(scope: TicketScope) {
   const { ticket, dispatch } = scope;
   const id = ticket.header.id;
   const revision = ticket.header.revision.global ?? 0;
+  const live = useRef(ticket);
+  useEffect(() => {
+    live.current = ticket;
+  });
   const stack = useSyncExternalStore(
     (listener) => undoStack.subscribe(listener),
     () => undoStack.snapshot(),
@@ -109,7 +119,10 @@ export function useTicketEdit(scope: TicketScope) {
 
   const undo = useCallback(
     async (gesture: Gesture | undefined = undoStack.top(id)) => {
-      if (!gesture || !canUndo(gesture, ticket.header.revision.global ?? 0))
+      if (
+        !gesture ||
+        !canUndo(gesture, live.current.header.revision.global ?? 0)
+      )
         return false;
       const inverses = gesture.inverses(at());
       journal.record(id, inverses);
