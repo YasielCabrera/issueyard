@@ -24,7 +24,7 @@ The jobs of `.github/workflows/ci.yml` run side by side; none waits for another:
 
 | Job | Runs | Budget |
 |---|---|---|
-| `checks` | `pnpm check` (`scripts/check.ts`): the type checks of the root, `hosts/` and `ui/routes/`, lint, format, `ph model check`, `ph host check` for every host, links, criteria, perf, topology; lists every failure | 90 s |
+| `checks` | `pnpm check` (`scripts/check.ts`): the type checks of the root, `hosts/` and `ui/routes/`, lint, format, `ph model check`, `ph host check` for every host, links, criteria, perf, topology; lists every failure | 50 s |
 | `node N` | Its share of the Vitest files that need no build | 110 s |
 | `browser N` | The Connect build, then its share of the Playwright files and of the Vitest files that read the build; a re-run of a tree CI already built restores the build instead | 155 s |
 
