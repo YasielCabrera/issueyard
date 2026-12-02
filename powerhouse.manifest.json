@@ -10,6 +10,10 @@
     {
       "id": "ticket-landia/workspace",
       "name": "Workspace"
+    },
+    {
+      "id": "ticket-landia/project",
+      "name": "Project"
     }
   ],
   "apps": [],
