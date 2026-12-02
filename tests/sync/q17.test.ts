@@ -5,8 +5,12 @@
 // with its error, and nothing is dead-lettered. If an upgrade changes that,
 // this suite fails and Q17 is run again.
 //
-// The default run uses a 1,000-operation registry document; TL_SYNC_FULL=1
-// runs the 10,000-operation one (about 8 more minutes).
+// Fixture 4 is a document whose state grows with every operation, the shape
+// the ticket-number registry had on the project document before README D9
+// moved it off (2026-12-02). No ticket-landia document grows that way now, so
+// the fixture tracks the platform limit: it merges at 1,000 operations (the
+// default run) and is dead-lettered at 10,000 (TL_SYNC_FULL=1, about 8 more
+// minutes).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   FULL_SIZES,
@@ -80,7 +84,7 @@ describe("Q17 fixtures on two reactors", () => {
     });
   }, 900_000);
 
-  it(`an offline edit of a ${sizes.registry}-operation document`, async () => {
+  it(`an offline edit of a document whose state grows with each of ${sizes.registry} operations`, async () => {
     const result = await registryDocument(run, SEED, sizes.registry);
     if (sizes.registry < 10_000) {
       expectCleanMerge(result);
