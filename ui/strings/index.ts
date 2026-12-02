@@ -1,9 +1,31 @@
 import { IntlMessageFormat } from "intl-messageformat";
-import type { MessageKey } from "./en.js";
 import { en } from "./en.js";
+import { onboardingStrings } from "./onboarding.js";
+import { settingsStrings } from "./settings.js";
+import { ticketStrings } from "./ticket.js";
 
-export type { MessageKey } from "./en.js";
 export { formatDate, formatRange, formatRelative } from "./dates.js";
+
+/**
+ * Every message, from the shell's `en.ts` and one file per area, so lanes
+ * that add screens at the same time don't edit one file. A key appears in
+ * one file only (ui/strings/areas.test.ts).
+ */
+export const messages = {
+  ...en,
+  ...onboardingStrings,
+  ...settingsStrings,
+  ...ticketStrings,
+} as const;
+
+export const AREAS = {
+  en,
+  onboarding: onboardingStrings,
+  settings: settingsStrings,
+  ticket: ticketStrings,
+};
+
+export type MessageKey = keyof typeof messages;
 
 type Values = Record<string, string | number | Date>;
 
@@ -13,7 +35,7 @@ const formats = new Map<MessageKey, IntlMessageFormat>();
 export function t(key: MessageKey, values?: Values): string {
   let format = formats.get(key);
   if (!format) {
-    format = new IntlMessageFormat(en[key], "en");
+    format = new IntlMessageFormat(messages[key], "en");
     formats.set(key, format);
   }
   return String(format.format(values));

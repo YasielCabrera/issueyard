@@ -71,7 +71,7 @@ test("a signed-out desktop shows the first-run page, not core's gate, in the dar
   await page.screenshot({ path: testInfo.outputPath("first-run.png") });
 });
 
-// AC 04-1, AC 15-3, AC 16-8
+// AC 04-1, AC 15-3, AC 16-8, AC 12-11
 test("signs in through Renown's redirect, claims the install and shows the signed-in shell", async ({
   page,
   desktop,

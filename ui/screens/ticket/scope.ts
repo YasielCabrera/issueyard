@@ -1,0 +1,225 @@
+import { Ticket } from "document-models/ticket";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import { toast } from "sonner";
+import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
+import { errorCodeOf, errorSentence } from "../../lib/errors.js";
+import type { IndexApi } from "../../lib/index-api.js";
+import {
+  atLeast,
+  ticketKey,
+  type ProjectDocument,
+  type Role,
+  type TicketAction,
+  type TicketDocument,
+  type TicketState,
+  type WorkspaceDocument,
+} from "../../lib/workspace.js";
+import { t } from "../../strings/index.js";
+import { journal } from "./journal.js";
+import { canUndo, inversesOf, undoStack, type Gesture } from "./undo.js";
+import type { TicketWriter } from "./writer.js";
+
+/** Everything a ticket screen reads: the ticket, its workspace and the caller. */
+export type TicketScope = {
+  ticket: TicketDocument;
+  dispatch: Dispatch<TicketAction>;
+  project: ProjectDocument | undefined;
+  projects: ProjectDocument[];
+  tickets: TicketDocument[];
+  workspace: WorkspaceDocument;
+  /** The URL's workspace segment. */
+  slug: string;
+  driveId: string;
+  folders: Map<string, { root?: string; tickets?: string }>;
+  me: string | undefined;
+  role: Role | null;
+  roleFor: (address: string) => Role | null;
+  writer: TicketWriter | undefined;
+  api: IndexApi | undefined;
+};
+
+/** The key of any ticket of the workspace (05 "Provisional key"). */
+export function keyOf(
+  scope: Pick<TicketScope, "projects">,
+  ticket: TicketDocument,
+) {
+  const project = scope.projects.find(
+    (p) => p.header.id === ticket.state.global.projectId,
+  );
+  return ticketKey(
+    project?.state.global.key,
+    ticket.state.global.number,
+    ticket.header.id,
+  );
+}
+
+/** What the caller may do on this ticket (04 "Role rules", 05 "Archive and restore"). */
+export function permissions(scope: TicketScope) {
+  const member = atLeast(scope.role, "member");
+  const archived = scope.ticket.state.global.archivedAt != null;
+  const projectArchived = scope.project?.state.global.archivedAt != null;
+  return {
+    /** Change fields, relations, links and attachments. */
+    edit: member && !archived && !projectArchived,
+    comment: scope.role !== null,
+    archive: member && !projectArchived,
+    admin: atLeast(scope.role, "admin"),
+    remove:
+      scope.ticket.state.global.github === null &&
+      (atLeast(scope.role, "admin") ||
+        (scope.me !== undefined &&
+          scope.ticket.state.global.createdBy.address?.toLowerCase() ===
+            scope.me)),
+  };
+}
+
+function reduceState(ticket: TicketDocument) {
+  return (state: TicketState, action: TicketAction) =>
+    Ticket.reducer(
+      {
+        ...ticket,
+        state: { ...ticket.state, global: state },
+      },
+      action,
+    ).state.global;
+}
+
+type EditOptions = {
+  /** Records a gesture for Undo (05 "Undo"). Default true. */
+  undoable?: boolean;
+  /** A toast with Undo after the change, as a control's change shows. */
+  toast?: string;
+};
+
+/**
+ * Dispatches a gesture to the ticket: records it in the journal of changes
+ * that didn't apply, records its inverses for Undo, and shows a refusal as a
+ * toast with its sentence.
+ */
+export function useTicketEdit(scope: TicketScope) {
+  const { ticket, dispatch } = scope;
+  const id = ticket.header.id;
+  const revision = ticket.header.revision.global ?? 0;
+  const live = useRef(ticket);
+  useEffect(() => {
+    live.current = ticket;
+  });
+  const stack = useSyncExternalStore(
+    (listener) => undoStack.subscribe(listener),
+    () => undoStack.snapshot(),
+  );
+  const top = useMemo(
+    () => stack.findLast((g) => g.ticketId === id),
+    [stack, id],
+  );
+
+  const undo = useCallback(
+    async (gesture: Gesture | undefined = undoStack.top(id)) => {
+      if (
+        !gesture ||
+        !canUndo(gesture, live.current.header.revision.global ?? 0)
+      )
+        return false;
+      const inverses = gesture.inverses(at());
+      journal.record(id, inverses);
+      let after = gesture.revisionAfter;
+      try {
+        await new Promise<void>((resolve, reject) =>
+          dispatch(
+            inverses,
+            (errors) => reject(errors[0] ?? new Error("rejected")),
+            (document, { rejected }) => {
+              after =
+                (document as TicketDocument | undefined)?.header.revision
+                  .global ?? after + inverses.length;
+              if (rejected.length) reject(rejected[0]);
+              else resolve();
+            },
+          ),
+        );
+      } catch (error) {
+        toast.error(errorSentence(errorCodeOf(error as Error)));
+        return false;
+      }
+      undoStack.undone(gesture, after);
+      return true;
+    },
+    [dispatch, id, ticket.header.revision.global],
+  );
+
+  const edit = useCallback(
+    async (
+      actions: TicketAction | TicketAction[],
+      options: EditOptions = {},
+    ) => {
+      const list = Array.isArray(actions) ? actions : [actions];
+      if (list.length === 0) return;
+      const before = ticket.state.global;
+      const revisionBefore = ticket.header.revision.global ?? 0;
+      journal.record(id, list);
+      let revisionAfter = revisionBefore + list.length;
+      try {
+        await new Promise<void>((resolve, reject) =>
+          dispatch(
+            list,
+            (errors) => {
+              for (const [i, error] of errors.entries()) {
+                const failed =
+                  list.find(
+                    (a) => a.id === (error as { actionId?: string }).actionId,
+                  ) ?? list[i];
+                if (failed) journal.fail(failed.id, errorCodeOf(error));
+              }
+              reject(errors[0] ?? new Error("rejected"));
+            },
+            (document, { rejected }) => {
+              const revisionNow = (document as TicketDocument | undefined)
+                ?.header.revision.global;
+              if (revisionNow !== undefined) revisionAfter = revisionNow;
+              if (rejected.length) reject(rejected[0]);
+              else resolve();
+            },
+          ),
+        );
+      } catch (error) {
+        toast.error(errorSentence(errorCodeOf(error as Error)));
+        throw error;
+      }
+      if (options.undoable === false) return;
+      const reduce = reduceState(ticket);
+      const gesture: Gesture = {
+        ticketId: id,
+        revisionBefore,
+        revisionAfter,
+        inverses: (now) => inversesOf(before, list, now, reduce),
+      };
+      if (gesture.inverses(at()).length === 0) return;
+      undoStack.push(gesture);
+      if (options.toast) {
+        toast(options.toast, {
+          duration: 8000,
+          action: {
+            label: t("ticket.undo"),
+            onClick: () => void undo(gesture),
+          },
+        });
+      }
+    },
+    [dispatch, id, ticket, undo],
+  );
+
+  return {
+    edit,
+    undo,
+    canUndo: canUndo(top, revision),
+    /** True when a gesture exists but someone changed the ticket after it. */
+    undoBlocked: top !== undefined && !canUndo(top, revision),
+    run: (action: TicketAction) => dispatchAsync(dispatch, action),
+  };
+}

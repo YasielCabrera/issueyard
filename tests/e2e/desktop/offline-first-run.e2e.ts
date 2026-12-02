@@ -7,7 +7,7 @@ import { expect, test } from "./fixture.js";
 
 test.use({ desktopOptions: { renownOnline: false } });
 
-// AC 04-2
+// AC 04-2, AC 12-11
 test("a first run without a network offers only Retry, and creates nothing", async ({
   page,
   desktop,

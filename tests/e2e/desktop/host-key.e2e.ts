@@ -74,7 +74,7 @@ test("the first run delegates the Switchboard's key, and the bot's writes then r
 
   // The approval: the console page the link opens, with the owner's wallet.
   await approveHostKey(page, "owner");
-  await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible();
+  await expect(page.getByText(t("onboarding.workspace.title"))).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("host-key-done.png") });
   expect(desktop.renown.consoleApprovals).toEqual([
     expect.objectContaining({

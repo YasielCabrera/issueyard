@@ -1,0 +1,199 @@
+// @vitest-environment happy-dom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { Workspace } from "document-models/workspace";
+import { afterEach, describe, expect, it } from "vitest";
+import { IndexApiProvider } from "../../lib/use-index-api.js";
+import type {
+  WorkspaceAction,
+  WorkspaceDocument,
+} from "../../lib/workspace.js";
+import { t } from "../../strings/index.js";
+import {
+  ALICE,
+  BOB,
+  documentStore,
+  project,
+  workspace,
+} from "../testing/documents.js";
+import { fakeIndexApi } from "../testing/fake-index-api.js";
+import { renderInRouter } from "../testing/render.js";
+import { WorkspaceGeneral } from "./workspace-general.js";
+import { WorkspaceMembers } from "./workspace-members.js";
+import { WorkspaceProjects } from "./workspace-projects.js";
+
+afterEach(cleanup);
+
+describe("Workspace → General", () => {
+  it("renames the workspace on Enter and shows Saved", async () => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace(),
+    );
+    render(
+      <WorkspaceGeneral
+        workspace={store.document}
+        projects={[]}
+        role="owner"
+        dispatch={store.dispatch}
+      />,
+    );
+    const name = screen.getByLabelText(t("settings.workspace.name"));
+    await userEvent.clear(name);
+    await userEvent.type(name, "Acme Labs{Enter}");
+    expect(store.dispatched.map((a) => a.type)).toEqual(["SET_WORKSPACE_NAME"]);
+    expect(store.document.state.global.name).toBe("Acme Labs");
+    expect(await screen.findByText(t("settings.saved"))).toBeTruthy();
+  });
+
+  it("shows the reducer's sentence when a name is refused", async () => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace(),
+    );
+    render(
+      <WorkspaceGeneral
+        workspace={store.document}
+        projects={[]}
+        role="admin"
+        dispatch={store.dispatch}
+      />,
+    );
+    const name = screen.getByLabelText(t("settings.workspace.name"));
+    fireEvent.change(name, { target: { value: "x".repeat(81) } });
+    fireEvent.blur(name);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      t("settings.retry"),
+    );
+  });
+
+  it("is read-only for a member", () => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace(),
+    );
+    render(
+      <WorkspaceGeneral
+        workspace={store.document}
+        projects={[]}
+        role="member"
+        dispatch={store.dispatch}
+      />,
+    );
+    expect(
+      screen
+        .getByLabelText(t("settings.workspace.name"))
+        .hasAttribute("disabled"),
+    ).toBe(true);
+    expect(screen.getByText(t("settings.adminsOnly"))).toBeTruthy();
+  });
+});
+
+describe("Workspace → Members", () => {
+  it("lists each member with the role the rosters give, and former members", () => {
+    const ws = workspace({
+      members: [
+        { address: ALICE, handle: "alice" },
+        { address: BOB, handle: "bob" },
+      ],
+    });
+    render(
+      <WorkspaceMembers
+        workspace={ws}
+        roleFor={(a) => (a === ALICE ? "owner" : null)}
+      />,
+    );
+    expect(screen.getByText(t("role.owner"))).toBeTruthy();
+    expect(screen.getByText(t("role.former"))).toBeTruthy();
+    expect(
+      screen.getByText(t("settings.workspace.members.moveToInvite")),
+    ).toBeTruthy();
+  });
+});
+
+describe("Workspace → Projects", () => {
+  it("creates a project with the suggested key", async () => {
+    const api = fakeIndexApi();
+    renderInRouter(
+      <IndexApiProvider api={api}>
+        <WorkspaceProjects
+          slug="acme"
+          workspaceId="ws"
+          projects={[project({ key: "TL" })]}
+          role="admin"
+          api={api}
+        />
+      </IndexApiProvider>,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: t("project.create.open") }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(t("project.create.name")),
+      "Gateway Ops",
+    );
+    expect(screen.getByDisplayValue("GO").id).toBe("project-key");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("project.create.submit") }),
+    );
+    await waitFor(() =>
+      expect(api.calls.at(-1)).toEqual({
+        method: "createProject",
+        input: { workspaceId: "ws", key: "GO", name: "Gateway Ops" },
+      }),
+    );
+  });
+
+  it("refuses a reserved key before submitting and shows DUPLICATE_KEY after", async () => {
+    const api = fakeIndexApi();
+    api.failNext("createProject", "DUPLICATE_KEY");
+    renderInRouter(
+      <WorkspaceProjects
+        slug="acme"
+        workspaceId="ws"
+        projects={[]}
+        role="owner"
+        api={api}
+      />,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: t("project.create.open") }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(t("project.create.name")),
+      "Mine",
+    );
+    const key = screen.getByLabelText(t("project.create.key"));
+    await userEvent.clear(key);
+    await userEvent.type(key, "my");
+    expect(screen.getByText(t("project.create.keyReserved"))).toBeTruthy();
+    await userEvent.clear(key);
+    await userEvent.type(key, "TL");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("project.create.submit") }),
+    );
+    expect((await screen.findByRole("alert")).textContent).not.toBe("");
+  });
+
+  it("offers New project to admins only", async () => {
+    renderInRouter(
+      <WorkspaceProjects
+        slug="acme"
+        workspaceId="ws"
+        projects={[]}
+        role="member"
+        api={undefined}
+      />,
+    );
+    await screen.findByText(t("settings.projects"));
+    expect(
+      screen.queryByRole("button", { name: t("project.create.open") }),
+    ).toBeNull();
+  });
+});

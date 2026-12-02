@@ -1,0 +1,289 @@
+// The ticket screens and the settings pages in the desktop Connect, over a
+// workspace seeded in Connect's own reactor (./seeded.ts), and the reference
+// captures of the ticket panel and Workspace → General (12 §8, 16
+// "Reference screenshots"). tests/e2e/references/README.md records their
+// approval.
+import type { Locator, Page } from "@playwright/test";
+import { t } from "../../../ui/strings/index.js";
+import { chooseTheme } from "../shell.js";
+import { expect, finishFirstRun, test } from "./fixture.js";
+import { seedWorkspace, type Seeded } from "./seeded.js";
+
+test.use({ desktopOptions: { renownOnline: true, name: "ticket-screens" } });
+test.describe.configure({ mode: "serial" });
+
+let seeded: Seeded;
+let page: Page;
+const panel = () => page.locator("[data-slot=ticket-panel]");
+const exact = { exact: true };
+
+async function pick(
+  scope: Locator,
+  property: string,
+  option: string | RegExp,
+  multi = false,
+) {
+  await scope
+    .getByRole("button", { name: property, ...exact })
+    .first()
+    .click();
+  await page.getByRole("option", { name: option }).first().click();
+  if (multi) await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+}
+
+// One page for the file: Connect's reactor, which holds the seeded
+// workspace, lives in the browser context's storage.
+test.beforeAll(async ({ browser, desktop }) => {
+  const context = await browser.newContext({
+    baseURL: desktop.stack.connectUrl,
+    viewport: { width: 1440, height: 900 },
+    serviceWorkers: "block",
+  });
+  page = await context.newPage();
+  await finishFirstRun(page, "owner");
+  seeded = await seedWorkspace(page, desktop.address.owner);
+});
+
+test.afterAll(async () => {
+  await page.context().close();
+});
+
+// The references come first, before any test edits the seeded tickets.
+for (const theme of ["light", "dark"] as const) {
+  test(`the ticket panel and Workspace → General, ${theme}`, async () => {
+    await page.goto(`/${seeded.driveId}/settings/general`);
+    await chooseTheme(page, theme);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { level: 1, name: t("settings.general") }),
+    ).toBeVisible();
+    await expect(page.getByLabel(t("settings.workspace.name"))).toHaveValue(
+      "Acme",
+    );
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
+    );
+    await page.mouse.move(720, 450);
+    await expect(page).toHaveScreenshot(`settings-general-${theme}.png`, {
+      animations: "disabled",
+    });
+
+    await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.sync}`);
+    await expect(panel().getByLabel(t("ticket.title"), exact)).toHaveValue(
+      "Fix label sync when the repository is archived",
+    );
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
+    );
+    await page.mouse.move(200, 450);
+    await expect(page).toHaveScreenshot(`ticket-panel-${theme}.png`, {
+      animations: "disabled",
+      mask: [
+        page.locator("time"),
+        page.locator("[data-ticket-key]"),
+        panel().locator("dd").first(),
+      ],
+    });
+  });
+}
+
+// AC 05-25
+test("the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand opens the page with the properties sidebar", async () => {
+  await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.login}`);
+  const detail = panel();
+  await expect(detail.getByLabel(t("ticket.title"), exact)).toHaveValue(
+    "Fix login redirect",
+  );
+  await expect
+    .poll(() => detail.evaluate((el) => el.getBoundingClientRect().width))
+    .toBe(720);
+  await page.locator("body").press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(page).not.toHaveURL(/ticket=/);
+
+  await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.login}`);
+  await expect(page).toHaveURL(/ticket=TL-/);
+  await detail.getByRole("button", { name: t("ticket.expand") }).click();
+  await expect(page).toHaveURL(/\/ticket\/TL-/);
+  const sidebar = page.locator("[data-slot=ticket-properties]");
+  await expect(sidebar).toBeVisible();
+  await expect
+    .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
+    .toBe(340);
+});
+
+test("a ticket is edited in the panel: fields, sub-ticket, relation, comment with a reply and a reaction, undo, archive and move", async () => {
+  const testInfo = test.info();
+  await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.docs}`);
+  const detail = panel();
+  await expect(detail.getByLabel(t("ticket.title"), exact)).toHaveValue(
+    "Write the docs",
+  );
+
+  const title = detail.getByLabel(t("ticket.title"), exact);
+  await title.fill("Write the setup docs");
+  await title.press("Enter");
+  await pick(detail, t("ticket.property.status"), "In Progress");
+  await pick(detail, t("ticket.property.priority"), t("priority.high"));
+  await pick(
+    detail,
+    t("ticket.property.assignees"),
+    t("ticket.assignee.me"),
+    true,
+  );
+  await pick(detail, t("ticket.property.labels"), "bug", true);
+  await detail
+    .getByRole("textbox", { name: t("ticket.description.label") })
+    .fill("Explain the redirect.");
+  await detail
+    .getByRole("textbox", { name: t("ticket.description.label") })
+    .blur();
+  const activity = detail.getByRole("region", {
+    name: t("ticket.activity.title"),
+  });
+  await expect(activity).toContainText(
+    t("ticket.activity.renamed", {
+      old: "Write the docs",
+      new: "Write the setup docs",
+    }),
+  );
+  await expect(activity).toContainText(
+    t("ticket.activity.moved", { from: "Todo", to: "In Progress" }),
+  );
+  await expect(activity).toContainText(t("ticket.activity.description"));
+
+  // Undo: Urgent, then ⌘Z back to High.
+  await pick(detail, t("ticket.property.priority"), t("priority.urgent"));
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(
+    detail.getByRole("button", {
+      name: t("ticket.property.priority"),
+      ...exact,
+    }),
+  ).toContainText(t("priority.high"));
+
+  // TL-1 as a sub-ticket, and blocked by TL-3.
+  await detail.getByRole("button", { name: t("ticket.add.subTicket") }).click();
+  await page
+    .getByRole("menuitem", { name: t("ticket.subTickets.addExisting") })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("ticket.subTickets.chooseTicket") })
+    .click();
+  await page.getByRole("option", { name: /Fix login redirect/ }).click();
+  await expect(
+    detail.getByRole("region", { name: t("ticket.section.subTickets") }),
+  ).toContainText("Fix login redirect");
+  await detail.getByRole("button", { name: t("ticket.add.relation") }).click();
+  await page.getByRole("menuitem", { name: t("ticket.relation.add") }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("ticket.relation.chooseTicket") })
+    .click();
+  await page.getByRole("option", { name: /Fix label sync/ }).click();
+  await expect(detail.getByText(/Blocked by TL-/)).toBeVisible();
+
+  // A comment, a reply and a reaction.
+  await detail
+    .getByLabel(t("ticket.comment.label"), { exact: true })
+    .last()
+    .fill("Draft is up.");
+  await detail
+    .getByLabel(t("ticket.comment.label"), { exact: true })
+    .last()
+    .press("ControlOrMeta+Enter");
+  const comment = activity
+    .locator("[data-comment]")
+    .filter({ hasText: "Draft is up." });
+  await comment
+    .getByRole("button", { name: t("ticket.comment.reply") })
+    .click();
+  await detail
+    .getByLabel(t("ticket.comment.label"), { exact: true })
+    .first()
+    .fill("Reviewing it now.");
+  await detail
+    .getByRole("button", { name: t("ticket.comment.reply") })
+    .last()
+    .click();
+  await expect(activity).toContainText("Reviewing it now.");
+  await comment.getByRole("button", { name: t("ticket.reaction.add") }).click();
+  await page
+    .getByRole("button", { name: t("ticket.reaction.react", { emoji: "🎉" }) })
+    .click();
+  await expect(
+    comment.getByRole("button", {
+      name: t("ticket.reaction.chip", { emoji: "🎉", count: 1 }),
+    }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("ticket-panel-edited.png"),
+  });
+
+  // Archive and restore, then move to OPS with its sub-ticket.
+  await detail.getByRole("button", { name: t("ticket.menu") }).click();
+  await page.getByRole("menuitem", { name: t("ticket.archive") }).click();
+  await expect(detail.getByText(/Archived on/)).toBeVisible();
+  await detail
+    .getByRole("button", { name: t("ticket.restore") })
+    .first()
+    .click();
+  await expect(detail.getByText(/Archived on/)).toHaveCount(0);
+  await detail.getByRole("button", { name: t("ticket.menu") }).click();
+  await page.getByRole("menuitem", { name: t("ticket.move.open") }).click();
+  const move = page.getByRole("dialog").filter({
+    has: page.getByRole("combobox", { name: t("ticket.move.target") }),
+  });
+  await expect(move).toContainText(t("ticket.move.subtree", { count: 1 }));
+  await move.getByRole("combobox", { name: t("ticket.move.target") }).click();
+  await page.getByRole("option", { name: /OPS/ }).click();
+  await expect(move.getByTestId("move-status")).toContainText("In Progress");
+  await move.getByRole("button", { name: t("ticket.move.submit") }).click();
+  await expect(
+    page.getByRole("combobox", { name: t("ticket.move.target") }),
+  ).toHaveCount(0);
+  await expect(
+    detail.locator("header [data-ticket-key^='OPS-']"),
+  ).toBeVisible();
+  await expect(
+    detail.getByRole("button", { name: t("ticket.property.status"), ...exact }),
+  ).toContainText("In Progress");
+  await page.screenshot({
+    path: testInfo.outputPath("ticket-panel-moved.png"),
+  });
+});
+
+test("the settings pages render and save in the desktop Connect", async () => {
+  const testInfo = test.info();
+  for (const [path, title] of [
+    ["settings/general", t("settings.general")],
+    ["settings/members", t("settings.members")],
+    ["settings/projects", t("settings.projects")],
+    ["settings/preferences", t("settings.preferences")],
+    ["settings/about", t("settings.about")],
+    ["TL/settings/general", t("settings.general")],
+    ["TL/settings/statuses", t("settings.statuses")],
+    ["TL/settings/labels", t("settings.labels")],
+    ["TL/settings/features", t("settings.features")],
+    ["TL/settings/automation", t("settings.automation")],
+  ] as const) {
+    await page.goto(`/${seeded.driveId}/${path}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: title }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath(`${path.replaceAll("/", "-")}.png`),
+    });
+  }
+  await page.goto(`/${seeded.driveId}/settings/general`);
+  const name = page.getByLabel(t("settings.workspace.name"));
+  await name.fill("Acme Labs");
+  await name.press("Enter");
+  await expect(page.getByText(t("settings.saved"))).toBeVisible();
+  await name.fill("Acme");
+  await name.press("Enter");
+  await expect(page.getByText(t("settings.saved"))).toBeVisible();
+});

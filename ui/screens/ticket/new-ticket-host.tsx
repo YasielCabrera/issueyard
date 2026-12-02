@@ -1,0 +1,180 @@
+import { useRouterState } from "@tanstack/react-router";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from "react";
+import { toast } from "sonner";
+import { Toaster } from "../../components/ui/sonner.js";
+import { useAccountPreferences } from "../../lib/account.js";
+import { AppLink, paths, useGo, withTicket } from "../../lib/links.js";
+import { useWorkspace } from "../../lib/workspace-context.js";
+import { t } from "../../strings/index.js";
+import { useAttachmentService } from "./attachments.js";
+import { NewTicketDialog, type NewTicketPrefill } from "./new-ticket-dialog.js";
+import { keyOf } from "./scope.js";
+import { TicketKey } from "./ticket-detail.js";
+import { useTicketWriter } from "./writer.js";
+
+type Open = (prefill?: NewTicketPrefill) => void;
+const NewTicketContext = createContext<Open>(() => undefined);
+
+/** Opens the new-ticket dialog of the current workspace. */
+export const useNewTicket = () => useContext(NewTicketContext);
+
+/**
+ * "TL-·k3f9 created · Open" (05 "What creation dispatches"). It reads the
+ * ticket from the workspace, so the key changes in place when the number
+ * arrives (05 "Provisional key").
+ */
+export function CreatedToast(props: {
+  id: string;
+  onOpen: (key: string) => void;
+}) {
+  const { tickets, projects } = useWorkspace();
+  const ticket = tickets.find((x) => x.header.id === props.id);
+  const key = ticket ? keyOf({ projects }, ticket) : undefined;
+  return (
+    <div
+      data-created-toast
+      className="flex w-[356px] items-center gap-2 rounded-lg border bg-popover px-4 py-3 text-sm text-popover-foreground elevation-overlay"
+    >
+      {key ? (
+        <TicketKey
+          ticketKey={key}
+          provisional={ticket?.state.global.number == null}
+        />
+      ) : null}
+      <span className="flex-1">{t("ticket.new.created")}</span>
+      {key && (
+        <button
+          type="button"
+          className="text-xs font-medium underline-offset-2 hover:underline"
+          onClick={() => props.onOpen(key)}
+        >
+          {t("ticket.new.open")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The workspace's new-ticket dialog and toasts. `?newTicket=1` opens the
+ * dialog on any workspace route with optional `project`, `title` and
+ * `description` (05 "Prefill"); `useNewTicket()` opens it from a control.
+ */
+export function NewTicketHost(props: { children: ReactNode }) {
+  const data = useWorkspace();
+  const location = useRouterState({ select: (s) => s.location });
+  const go = useGo();
+  const writer = useTicketWriter();
+  const service = useAttachmentService();
+  const { preferences } = useAccountPreferences();
+  const [opened, setOpened] = useState<{
+    prefill: NewTicketPrefill;
+    nonce: number;
+  } | null>(null);
+  const params = new URLSearchParams(location.searchStr);
+  const fromLink = params.get("newTicket") === "1";
+  const slug = data.slug;
+  const routeProject = (() => {
+    const segment = location.pathname.split("/")[2];
+    if (!segment) return undefined;
+    return data.projects.find(
+      (p) =>
+        (p.state.global.key ?? "").toUpperCase() ===
+        decodeURIComponent(segment).toUpperCase(),
+    );
+  })();
+
+  const open = useCallback<Open>(
+    (prefill = {}) =>
+      setOpened({
+        prefill: { projectId: routeProject?.header.id, ...prefill },
+        nonce: Date.now(),
+      }),
+    [routeProject],
+  );
+
+  const prefilled = ["project", "title", "description"].some((name) =>
+    params.has(name),
+  );
+  const linkPrefill: NewTicketPrefill | undefined = fromLink
+    ? {
+        fromLink: prefilled,
+        projectId:
+          data.projects.find(
+            (p) =>
+              (p.state.global.key ?? "").toUpperCase() ===
+              (params.get("project") ?? "").toUpperCase(),
+          )?.header.id ?? routeProject?.header.id,
+        title: params.get("title")?.slice(0, 500) ?? undefined,
+        description: params.get("description")?.slice(0, 20_000) ?? undefined,
+      }
+    : undefined;
+  const active =
+    opened ?? (linkPrefill ? { prefill: linkPrefill, nonce: 0 } : null);
+  const close = () => {
+    setOpened(null);
+    if (fromLink) {
+      const url = new URL(
+        `${location.pathname}${location.searchStr}`,
+        "http://x",
+      );
+      for (const name of ["newTicket", "project", "title", "description"])
+        url.searchParams.delete(name);
+      go(`${url.pathname}${url.search}`, { replace: true });
+    }
+  };
+  const openTicket = (key: string) => {
+    if (preferences["ticket.openMode"] === "page") go(paths.ticket(slug, key));
+    else go(withTicket(`${location.pathname}${location.searchStr}`, key));
+  };
+
+  return (
+    <NewTicketContext.Provider value={open}>
+      {props.children}
+      {active && (
+        <NewTicketDialog
+          key={active.nonce}
+          open
+          onOpenChange={(next) => !next && close()}
+          prefill={active.prefill}
+          workspace={data.workspace}
+          projects={data.projects}
+          tickets={data.tickets}
+          driveId={data.driveId}
+          folders={data.folders}
+          me={data.me}
+          writer={writer}
+          service={service}
+          onCreated={(created) =>
+            toast.custom(
+              () => <CreatedToast id={created.id} onOpen={openTicket} />,
+              { duration: 8000 },
+            )
+          }
+        />
+      )}
+      <Toaster position="bottom-right" visibleToasts={3} />
+    </NewTicketContext.Provider>
+  );
+}
+
+/** A link that opens the new-ticket dialog, for empty states. */
+export function NewTicketLink(props: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const location = useRouterState({ select: (s) => s.location });
+  const url = new URL(`${location.pathname}${location.searchStr}`, "http://x");
+  url.searchParams.set("newTicket", "1");
+  return (
+    <AppLink href={`${url.pathname}${url.search}`} className={props.className}>
+      {props.children}
+    </AppLink>
+  );
+}

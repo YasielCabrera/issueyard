@@ -25,6 +25,10 @@ import { Skeleton } from "../components/ui/skeleton.js";
 import type { MessageKey } from "../strings/index.js";
 import { t } from "../strings/index.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
+import {
+  SettingsNav,
+  useSettingsLocation,
+} from "../screens/settings/settings-nav.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.inbox", Inbox],
@@ -39,6 +43,7 @@ const mainItems: [MessageKey, LucideIcon][] = [
  * skeleton rows. */
 export function AppSidebar() {
   const drives = useDrives();
+  const inSettings = useSettingsLocation() !== null;
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -62,7 +67,13 @@ export function AppSidebar() {
       </SidebarHeader>
       <nav aria-label={t("sidebar.label")} className="contents">
         <SidebarContent>
-          {drives ? <NavItems /> : <NavSkeleton />}
+          {!drives ? (
+            <NavSkeleton />
+          ) : inSettings ? (
+            <SettingsNav />
+          ) : (
+            <NavItems />
+          )}
         </SidebarContent>
       </nav>
       <SidebarFooter>{drives && <Footer />}</SidebarFooter>
