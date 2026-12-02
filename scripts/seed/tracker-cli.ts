@@ -5,7 +5,7 @@
  * the host key on the Renown double's console page.
  */
 import { RenownDouble } from "../../tests/harness/renown/index.js";
-import { startTracker } from "../../tests/harness/tracker/index.js";
+import { startSeededTracker } from "../../tests/harness/seed/index.js";
 import {
   buildDesktopStack,
   startDesktopStack,
@@ -22,11 +22,19 @@ export async function runTrackerSeed(
 ): Promise<void> {
   const started = Date.now();
   if (!options.desktop) {
-    const tracker = await startTracker();
+    const tracker = await startSeededTracker(options.seed);
     try {
       const owner = await tracker.identity("alice");
       const result = await seedTracker(
-        { url: tracker.switchboard.url, owner, renown: tracker.renown },
+        {
+          url: tracker.switchboard.url,
+          owner,
+          renown: tracker.renown,
+          inProcess: {
+            client: tracker.switchboard.client,
+            timeline: tracker.timeline,
+          },
+        },
         options,
         log,
       );

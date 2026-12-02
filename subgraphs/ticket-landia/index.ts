@@ -446,6 +446,7 @@ export class TicketLandiaSubgraph extends Subgraph {
         .map((address) => address.trim().toLowerCase())
         .filter(Boolean),
       now: () => new Date(),
+      ids: admin.randomIds,
     };
   }
 

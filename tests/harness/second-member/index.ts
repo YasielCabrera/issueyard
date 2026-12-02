@@ -9,6 +9,7 @@
 import { generateId } from "document-model";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
 import type { TestIdentity } from "../renown/index.js";
+import type { SeedTimeline } from "../seed/timeline.js";
 
 const EXECUTE = `mutation ($id: String!, $actions: [ActionInput!]!) {
   execute(documentIdOrSlug: $id, actions: $actions) { id }
@@ -22,7 +23,15 @@ async function execute(
   documentId: string,
   type: string,
   input: Record<string, unknown>,
+  timeline?: SeedTimeline,
 ): Promise<void> {
+  const stamp = timeline?.action({
+    id: "",
+    type,
+    timestampUtcMs: "",
+    input,
+    scope: "global",
+  }) ?? { id: crypto.randomUUID(), timestampUtcMs: new Date().toISOString() };
   const response = await fetch(`${switchboardUrl}/graphql/r`, {
     method: "POST",
     headers: {
@@ -35,9 +44,9 @@ async function execute(
         id: documentId,
         actions: [
           {
-            id: crypto.randomUUID(),
+            id: stamp.id,
             type,
-            timestampUtcMs: new Date().toISOString(),
+            timestampUtcMs: stamp.timestampUtcMs,
             input,
             scope: "global",
           },
@@ -58,7 +67,10 @@ export async function addSecondMember(options: {
   rosters: RosterIds;
   member: TestIdentity;
   role?: MemberRole;
+  /** A seeded run's timeline, for the ids and times written. */
+  timeline?: SeedTimeline;
 }): Promise<void> {
+  const timeline = options.timeline;
   const address = options.member.address.toLowerCase();
   await execute(
     options.switchboardUrl,
@@ -66,8 +78,9 @@ export async function addSecondMember(options: {
     options.rosters[options.role ?? "members"],
     "ADD_MEMBER",
     { address },
+    timeline,
   );
-  const at = new Date().toISOString();
+  const at = (timeline?.tick() ?? new Date()).toISOString();
   await execute(
     options.switchboardUrl,
     options.admin,
@@ -75,7 +88,7 @@ export async function addSecondMember(options: {
     "UPSERT_MEMBER_PROFILE",
     {
       profile: {
-        id: generateId(),
+        id: timeline?.id() ?? generateId(),
         address,
         handle: `${options.member.name.toLowerCase()}-${address.slice(2, 6)}`,
         displayName: null,
@@ -87,5 +100,6 @@ export async function addSecondMember(options: {
       },
       at,
     },
+    timeline,
   );
 }

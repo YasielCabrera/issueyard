@@ -78,6 +78,9 @@ export type TrackerOptions = {
   auth?: TestSwitchboardOptions["auth"];
   dataDir?: string;
   keepData?: boolean;
+  /** Replaces entries of the project's own package, such as the seeded ones. */
+  package?: { subgraphs?: string; processors?: string };
+  keypairPath?: string;
 };
 
 const CREATE_WORKSPACE = `mutation ($name: String!, $slug: String!) {
@@ -116,7 +119,9 @@ export async function startTracker(
       documentModels: `${REPO_ROOT}/document-models/index.ts`,
       processors: `${REPO_ROOT}/processors/index.ts`,
       subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
+      ...options.package,
     },
+    ...(options.keypairPath ? { keypairPath: options.keypairPath } : {}),
     ...(options.plugins ? { plugins: options.plugins } : {}),
     ...(options.dataDir ? { dataDir: options.dataDir } : {}),
     ...(options.keepData ? { keepData: true } : {}),
