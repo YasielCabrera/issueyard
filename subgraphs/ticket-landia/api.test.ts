@@ -15,7 +15,7 @@ import {
 
 type Data = {
   createAccount: { address: string; documentId: string };
-  createWorkspace: { workspaceId: string };
+  createWorkspace: { workspaceId: string; driveId: string };
   createProject: { projectId: string };
   listTickets: {
     rows: { id: string; key: string | null; title: string }[];
@@ -158,6 +158,29 @@ describe("ticket-landia subgraph on a Switchboard", () => {
         owners.state as unknown as { global: { members: string[] } }
       ).global.members.map((a) => a.toLowerCase()),
     ).toEqual([alice.address.toLowerCase()]);
+
+    // This Switchboard is Alice's home, so the mutation recorded the
+    // membership in her account itself (02 "createWorkspace").
+    const mine = await call(
+      `{ account { memberships { workspaceId driveId slug name ownerUrl leftAt } } }`,
+      {},
+      alice,
+    );
+    expect(mine.errors).toEqual([]);
+    const memberships = (
+      mine.data as unknown as {
+        account: { memberships: Record<string, unknown>[] };
+      }
+    ).account.memberships;
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]).toMatchObject({
+      workspaceId,
+      driveId: created.data!.createWorkspace.driveId,
+      slug: "acme",
+      name: "Acme",
+      leftAt: null,
+    });
+    expect(typeof memberships[0].ownerUrl).toBe("string");
   }, 30_000);
 
   // AC 18-4

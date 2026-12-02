@@ -445,6 +445,22 @@ export async function createWorkspace(
         "WRITE",
         bot,
       );
+    // When this Switchboard is the caller's home, which it always is on a
+    // desktop, the membership goes into the account here (02, after step 8).
+    // It runs last, so a failure before it leaves no membership behind.
+    const home = await accountInfo(context);
+    if (home)
+      await run(context, home.documentId, [
+        Account.actions.addMembership({
+          id: generateId(),
+          workspaceId,
+          driveId,
+          ownerUrl: context.url,
+          slug: input.slug,
+          name,
+          at: at(context),
+        }),
+      ]);
   } catch (error) {
     await context.clients.write
       .deleteDocument(driveId, "cascade" as never)
