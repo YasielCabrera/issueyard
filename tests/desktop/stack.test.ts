@@ -235,7 +235,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/ticket-landia-public",
         );
         expect(log).toMatch(
-          /composition: 5 plugin\(s\) in order — ticket-landia-bootstrap, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives/,
+          /composition: 7 plugin\(s\) in order — ticket-landia-bootstrap, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-protect-drives/,
         );
       });
 
