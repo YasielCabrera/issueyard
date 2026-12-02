@@ -38,6 +38,8 @@ export type ViewApi = {
   /** Runs a plan with overlays, a result toast and one Undo. */
   apply(plan: EditPlan): Promise<void>;
   bulk(rows: readonly TicketRow[], change: BulkChange): Promise<void>;
+  /** The view's search text, debounced; titles mark its words. */
+  search: string;
   /** Nested sub-tickets and relation rows of the shown rows. */
   tree: Tree;
   /** Opens the Move to project or Delete dialog for `rows`. */

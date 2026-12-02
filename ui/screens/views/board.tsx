@@ -63,6 +63,7 @@ import {
   UpdatedLine,
 } from "./ticket-bits.js";
 import { TicketMenuItems } from "./ticket-menu.js";
+import { Hits } from "./search/hits.js";
 import { NestedChildren, RelationLines } from "./tree/nested.js";
 import { useView } from "./view-context.js";
 import { viewerClock } from "./model/query.js";
@@ -577,7 +578,9 @@ function CardBody(props: { row: TicketRow; selected?: boolean }) {
           </span>
         )}
       </div>
-      <p className="line-clamp-2 text-sm leading-snug">{row.title}</p>
+      <p className="line-clamp-2 text-sm leading-snug">
+        <Hits text={row.title} query={view.search} />
+      </p>
       <NestedChildren parent={row} />
       <RelationLines row={row} kinds={BOARD_RELATIONS} />
       <div className="flex min-h-[22px] flex-wrap items-center gap-1">

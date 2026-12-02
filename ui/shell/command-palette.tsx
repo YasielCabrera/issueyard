@@ -35,6 +35,7 @@ import { savedViewOf } from "../screens/views/model/view-state.js";
 import { isAdmin, ticketKey } from "../screens/views/model/workspace.js";
 import { t } from "../strings/index.js";
 import { useActionTarget } from "../screens/views/actions/action-target.js";
+import { Hits } from "../screens/views/search/hits.js";
 import {
   RecentTickets,
   TicketActionPage,
@@ -49,9 +50,6 @@ const listeners = new Set<() => void>();
 export function openPalette() {
   for (const listener of listeners) listener();
 }
-
-/** Strips the U+E000 and U+E001 hit marks of 18 into plain text. */
-export const unmark = (text: string) => text.replace(/[]/g, "");
 
 /** A query that looks like a reference `resolveRef` can answer (06 "Refs"). */
 export const looksLikeRef = (text: string) =>
@@ -256,8 +254,11 @@ function Palette(props: {
       }),
     } as never);
   };
-  const ticketItem = (row: TicketRow, marked?: string | null) =>
-    data && (
+  const ticketItem = (row: TicketRow, hit?: SearchHit) => {
+    if (!data) return null;
+    // Degraded search returns no marks; the client marks the query's words (06).
+    const degraded = !!hit && hit.titleMarked == null;
+    return (
       <CommandItem
         key={row.id}
         value={`ticket ${row.id} ${row.key ?? ""} ${row.title}`}
@@ -267,9 +268,25 @@ function Palette(props: {
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {ticketKey(row, data)}
         </span>
-        <span className="truncate">{marked ? unmark(marked) : row.title}</span>
+        <span className="flex min-w-0 flex-col">
+          <Hits
+            text={row.title}
+            marked={hit?.titleMarked}
+            query={degraded ? text : undefined}
+            className="truncate"
+          />
+          {hit?.snippet && (
+            <Hits
+              text={hit.snippet}
+              marked={degraded ? null : hit.snippet}
+              query={degraded ? text : undefined}
+              className="truncate text-xs text-muted-foreground"
+            />
+          )}
+        </span>
       </CommandItem>
     );
+  };
 
   const savedViews = views
     .map(savedViewOf)
@@ -328,12 +345,12 @@ function Palette(props: {
             {(hits.ref || hits.here.length > 0) && (
               <CommandGroup heading={t("palette.tickets")} forceMount>
                 {hits.ref && ticketItem(hits.ref)}
-                {hits.here.map((h) => ticketItem(h.row, h.titleMarked))}
+                {hits.here.map((h) => ticketItem(h.row, h))}
               </CommandGroup>
             )}
             {hits.elsewhere.length > 0 && (
               <CommandGroup heading={t("palette.otherProjects")} forceMount>
-                {hits.elsewhere.map((h) => ticketItem(h.row, h.titleMarked))}
+                {hits.elsewhere.map((h) => ticketItem(h.row, h))}
               </CommandGroup>
             )}
             {data && needle && (

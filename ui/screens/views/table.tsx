@@ -53,6 +53,7 @@ import {
   TicketStatusIcon,
 } from "./ticket-bits.js";
 import { TicketMenuItems } from "./ticket-menu.js";
+import { Hits } from "./search/hits.js";
 import { NestToggle } from "./tree/nested.js";
 import type { RelationRow } from "./tree/tree-reads.js";
 import { CHILDREN_SHOWN, relationFrom } from "./tree/use-tree.js";
@@ -585,7 +586,7 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {ticketKey(row, view.data)}
             </span>
-            <span className="truncate">{row.title}</span>
+            <Hits text={row.title} query={view.search} className="truncate" />
           </span>
           {view.display.table.properties.map((p) => (
             <span

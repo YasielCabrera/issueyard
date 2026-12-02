@@ -333,6 +333,7 @@ export function ViewScreen(props: ViewScreenProps) {
     apply: edits.apply,
     bulk: edits.bulk,
     tree,
+    search: debouncedSearch,
     ticketDialog: (kind, rows) => setTicketDialog({ kind, rows }),
     newTicketIn: (groupKey) =>
       void navigate({
