@@ -343,6 +343,73 @@ describe("ticket-landia subgraph on a Switchboard", () => {
     ).toBe("DOCUMENT_KIND_UNSUPPORTED");
   }, 30_000);
 
+  // AC 04-18
+  it("keeps a ticket born off its template out of lists, and lets an admin delete it", async () => {
+    const workspace = await switchboard.client.read.get(workspaceId);
+    const { rosters, switchboard: bot } = (
+      workspace.state as unknown as {
+        global: {
+          rosters: Parameters<typeof ticketPolicy>[0];
+          switchboard: { address: string };
+        };
+      }
+    ).global;
+    const policy = {
+      ...ticketPolicy(rosters, bot.address),
+      creator: { address: bob.address },
+    };
+    const ticket = await switchboard.client.read.newDocument(
+      "ticket-landia/ticket",
+      {
+        initialState: { auth: policy },
+      } as never,
+    );
+    (ticket.state as { auth?: unknown }).auth = policy;
+    const added = await switchboard.client.write.drives.addFile(
+      (await switchboard.client.read.get("acme")).header.id,
+      ticket,
+    );
+    await added.readable;
+    const project = await switchboard.client.read.get(projectId);
+    const statusId = (
+      project.state as unknown as { global: { statuses: { id: string }[] } }
+    ).global.statuses[1].id;
+    await (
+      await switchboard.client.write.execute(added.documentId, "main", [
+        Ticket.actions.initTicket({
+          projectId,
+          title: "Off template",
+          description: "",
+          revisionId: generateId(),
+          statusId,
+          sortKey: "b0",
+          priority: "NONE",
+          source: "NATIVE",
+          at: new Date().toISOString(),
+        } as never),
+      ])
+    ).readable;
+    const DELETE = `mutation ($workspaceId: PHID!, $documentId: PHID!) {
+      deleteWorkspaceDocument(workspaceId: $workspaceId, documentId: $documentId)
+    }`;
+    const refused = await until(
+      () => call(DELETE, { workspaceId, documentId: added.documentId }, bob),
+      (result) => codeOf(result) === "FORBIDDEN",
+      3000,
+    );
+    expect(codeOf(refused)).toBe("FORBIDDEN");
+    const listed = await call(LIST, { workspaceId, projectId }, alice);
+    expect(listed.data!.listTickets.rows.map((row) => row.id)).not.toContain(
+      added.documentId,
+    );
+    expect(
+      await call(DELETE, { workspaceId, documentId: added.documentId }, alice),
+    ).toEqual({
+      data: { deleteWorkspaceDocument: true },
+      errors: [],
+    });
+  }, 30_000);
+
   // AC 18-10
   it("shows a new indexStatus cursor within the polling interval after a change", async () => {
     const STATUS = `query ($workspaceId: PHID!) { indexStatus(workspaceId: $workspaceId) { cursor } }`;
