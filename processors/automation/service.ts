@@ -4,12 +4,13 @@
  * "Building and adopting a policy"), the cleanup after a status, a label or
  * a ticket is deleted (03 "Project"), clearing a parent that closes a loop
  * (05 "Sub-tickets"), and the daily auto-archive (05 "Archive"). Each
- * trigger is claimed by operation id, and each adoption by document id, so
- * a redelivery and a second drive's instance do nothing. Nothing escapes
+ * trigger is claimed by operation id, and each adoption by document id and
+ * template version, so a redelivery and a second drive's instance do nothing. Nothing escapes
  * `onOperations`.
  */
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import {
+  removeGrant,
   setGrant,
   type Action,
   type OperationWithContext,
@@ -24,11 +25,13 @@ import {
   authStateOf,
   globalStateOf,
   inputOf,
+  matchTemplate,
   messageOf,
-  onTemplate,
   signerOf,
   systemClock,
+  TEMPLATE_VERSIONS,
   type Clock,
+  type TemplateVersions,
   type WorkspaceInfo,
 } from "../shared/index.js";
 
@@ -39,6 +42,12 @@ export const FIRST_ARCHIVE_DELAY_MS = 60_000;
 
 export interface AutomationDB {
   automation_claims: { claim: string; claimed_at: Date };
+  /** The template version the bot last brought each document to. */
+  automation_adoptions: {
+    document_id: string;
+    version: number;
+    adopted_at: Date;
+  };
   automation_errors: { document_id: string; error: string; at: Date };
 }
 
@@ -128,6 +137,8 @@ export class AutomationService {
   private readonly index: IndexLookups;
   private readonly documents: Documents;
   private readonly clock: Clock;
+  private readonly templates: TemplateVersions;
+  private readonly currentVersion: number;
 
   constructor(
     db: Kysely<AutomationDB>,
@@ -136,6 +147,7 @@ export class AutomationService {
     index: IndexLookups,
     documents: Documents,
     clock: Clock = systemClock,
+    templates: TemplateVersions = TEMPLATE_VERSIONS,
   ) {
     this.db = db;
     this.dispatcher = dispatcher;
@@ -143,6 +155,8 @@ export class AutomationService {
     this.index = index;
     this.documents = documents;
     this.clock = clock;
+    this.templates = templates;
+    this.currentVersion = Math.max(...templates.keys());
   }
 
   async onOperations(entries: readonly OperationWithContext[]): Promise<void> {
@@ -408,9 +422,14 @@ export class AutomationService {
   }
 
   /**
-   * Adoption: a document whose `auth` scope has no operation yet, and whose
-   * policy is its type's template, gets every roster grant again from the
-   * bot. An off-template document is left alone; the index quarantines it.
+   * Adoption (04 "Building and adopting a policy"). A document whose `auth`
+   * scope has no operation yet, and whose policy is a template of its type
+   * that this release knows, gets every roster grant again from the bot. A
+   * document on an earlier template version, adopted or not, is then brought
+   * to the current version: the current template's grants are set and the
+   * earlier version's removed, so it ends with exactly the current template.
+   * The version reached is recorded per document, so each version is adopted
+   * once. An off-template document is left alone; the index quarantines it.
    */
   private async adopt(entry: OperationWithContext) {
     const raw = entry.context.resultingState;
@@ -418,39 +437,94 @@ export class AutomationService {
     const header = (
       JSON.parse(raw) as { header?: { revision?: Record<string, number> } }
     ).header;
-    if ((header?.revision?.auth ?? 0) > 0) return;
+    const authRevision = header?.revision?.auth ?? 0;
     const auth = authStateOf(entry);
     if (!auth) return;
-    // createWorkspace and createProject adopt what they create themselves.
+    // Most operations come after adoption to the current version, and a
+    // grant id names its version, so those stop here without a lookup.
+    const prefix = `tl${this.currentVersion}-`;
     if (
-      entry.context.documentType === DOCUMENT_TYPES.project &&
-      signerOf(entry).appKey === this.workspaces.hostKey
-    )
-      return;
-    const projectId =
-      entry.context.documentType === DOCUMENT_TYPES.project
-        ? entry.context.documentId
-        : globalStateOf<{ projectId?: string }>(entry)?.projectId;
-    if (!projectId) return;
-    const workspace =
-      entry.context.documentType === DOCUMENT_TYPES.project
-        ? await this.ownedProjectDocument(entry)
-        : await this.owned(projectId);
-    if (!workspace) return;
-    if (
-      !onTemplate(
-        entry.context.documentType,
-        auth,
-        workspace.rosters,
-        workspace.botAddresses,
+      authRevision > 0 &&
+      (auth.grants ?? []).every((grant) =>
+        String((grant as { id?: unknown }).id).startsWith(prefix),
       )
     )
       return;
-    if (!(await this.claim(`adopt:${entry.context.documentId}`))) return;
-    await this.send(
-      entry.context.documentId,
-      adoptionGrants(auth).map((grant) => setGrant({ grant }) as Action),
+    const { documentType, documentId } = entry.context;
+    const projectId =
+      documentType === DOCUMENT_TYPES.project
+        ? documentId
+        : globalStateOf<{ projectId?: string }>(entry)?.projectId;
+    if (!projectId) return;
+    const workspace =
+      documentType === DOCUMENT_TYPES.project
+        ? await this.ownedProjectDocument(entry)
+        : await this.owned(projectId);
+    if (!workspace) return;
+    const match = matchTemplate(
+      documentType,
+      auth,
+      workspace.rosters,
+      workspace.botAddresses,
+      this.templates,
     );
+    if (!match) return;
+    const upgrade = match.version !== this.currentVersion;
+    if (!upgrade && authRevision > 0) return;
+    // createWorkspace and createProject adopt what they create themselves.
+    if (
+      !upgrade &&
+      documentType === DOCUMENT_TYPES.project &&
+      signerOf(entry).appKey === this.workspaces.hostKey
+    )
+      return;
+    if (!(await this.recordAdoption(documentId))) return;
+    const actions: Action[] =
+      authRevision === 0
+        ? adoptionGrants(auth).map((grant) => setGrant({ grant }) as Action)
+        : [];
+    if (upgrade) {
+      const current = this.templates
+        .get(this.currentVersion)
+        ?.[documentType]?.(workspace.rosters, match.foundingBotAddress);
+      if (!current) return;
+      const keep = new Set(current.grants.map((grant) => grant.id));
+      // Setting first keeps an auth administrator in the policy while the
+      // earlier version's grants are removed.
+      actions.push(
+        ...current.grants.map((grant) => setGrant({ grant }) as Action),
+        ...((auth.grants ?? []) as { id: string }[])
+          .filter((grant) => !keep.has(grant.id))
+          .map((grant) => removeGrant({ id: grant.id }) as Action),
+      );
+    }
+    await this.send(documentId, actions);
+  }
+
+  /**
+   * Records that a document is adopted at the current version. Returns false
+   * when it already was, by a redelivery or another drive's instance.
+   */
+  private async recordAdoption(documentId: string): Promise<boolean> {
+    const row = await this.db
+      .insertInto("automation_adoptions")
+      .values({
+        document_id: documentId,
+        version: this.currentVersion,
+        adopted_at: this.clock.now(),
+      })
+      .onConflict((oc) =>
+        oc
+          .column("document_id")
+          .doUpdateSet((eb) => ({
+            version: eb.ref("excluded.version"),
+            adopted_at: eb.ref("excluded.adopted_at"),
+          }))
+          .where("automation_adoptions.version", "<", this.currentVersion),
+      )
+      .returning("document_id")
+      .executeTakeFirst();
+    return row !== undefined;
   }
 
   /** A project's own state names its workspace, before any index or cache has it. */

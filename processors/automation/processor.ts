@@ -12,6 +12,13 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .ifNotExists()
     .execute();
   await db.schema
+    .createTable("automation_adoptions")
+    .addColumn("document_id", "varchar(255)", (col) => col.primaryKey())
+    .addColumn("version", "integer", (col) => col.notNull())
+    .addColumn("adopted_at", "timestamptz", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+  await db.schema
     .createTable("automation_errors")
     .addColumn("document_id", "varchar(255)", (col) => col.notNull())
     .addColumn("error", "text", (col) => col.notNull())
