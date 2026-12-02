@@ -156,7 +156,7 @@ Core's sign-in gate (`BackendAuthGate` in `@powerhousedao/connect-core`) renders
 ### Also observed on the way
 
 - **The default drive never attaches.** Connect tries `/d/system` three times at boot, gets 404 while signed out, and doesn't try again after the sign-in or after a reload as the admin (`ph.drives` stays empty). M1 attaches the workspace drives itself, so nothing waits on it.
-- **The Switchboard's own writes are refused by Connect** until its key is delegated (bootstrap step 8, Q26): a drive the desktop Switchboard creates is signed by its key with no user, and a Connect-shaped reactor refuses it on load (`SIGNER_UNAUTHORIZED … may not sign as ""`). See [Q23](../q23/README.md#also-observed).
+- **The Switchboard's own writes are refused by Connect** until its key is delegated (bootstrap step 8, Q26): a drive the desktop Switchboard creates is signed by its key with no user, and a Connect-shaped reactor refuses it on load (`SIGNER_UNAUTHORIZED … may not sign as ""`). See [Q23](../q23/README.md#also-observed). Step 8 now does this: the first-run page asks the local Switchboard to start Renown's console session for its own key, and once the user approves it the Switchboard's writes carry the user's address ([15 "Desktop bootstrap"](../../docs/specs/15-deployment-and-operations.md#desktop-bootstrap), step 8).
 - **The page remembers the claim.** The first-run page stores the claimed address per browser and doesn't claim again. A claim needs the Switchboard to verify a token, and after an offline restart it can't ([Q23](../q23/README.md)).
 
 ## The second tab never boots: a Connect bug, no setting changes it
