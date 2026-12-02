@@ -42,7 +42,7 @@ function HeaderItems() {
         variant="outline"
         size="sm"
         disabled
-        className="w-full max-w-80 justify-start font-normal text-muted-foreground"
+        className="w-80 min-w-0 shrink justify-start font-normal text-muted-foreground"
       >
         <Search />
         <span className="flex-1 truncate text-start">{t("header.search")}</span>
