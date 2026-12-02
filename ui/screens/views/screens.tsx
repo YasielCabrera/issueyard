@@ -14,25 +14,8 @@ import {
   type FilterSet,
 } from "./model/filters.js";
 import { fixedBase } from "./model/view-state.js";
+import { useLastProject, useRememberProject } from "./prefs/account-prefs.js";
 import { ViewScreen, type FixedView } from "./view-screen.js";
-
-const LAST_PROJECT = "ticket-landia:last-project";
-
-/** Remembers the project last opened on this device, for `/$workspace` (12 §6). */
-export function rememberProject(workspaceSlug: string, key: string) {
-  try {
-    localStorage.setItem(`${LAST_PROJECT}:${workspaceSlug}`, key);
-  } catch {
-    // Storage may be off; the workspace then opens on My tickets.
-  }
-}
-export function lastProject(workspaceSlug: string): string | null {
-  try {
-    return localStorage.getItem(`${LAST_PROJECT}:${workspaceSlug}`);
-  } catch {
-    return null;
-  }
-}
 
 /** A screen of the open workspace, or `fallback` on a drive without one (the M0 stub). */
 function InWorkspace(props: {
@@ -70,9 +53,10 @@ function ProjectViews(props: { projectKey: string; viewId?: string }) {
   const project = data.projects.find(
     (p) => p.key.toLowerCase() === props.projectKey.toLowerCase(),
   );
+  const rememberProject = useRememberProject(data.workspaceId);
   useEffect(() => {
-    if (project) rememberProject(data.slug, project.key);
-  }, [data.slug, project]);
+    if (project) rememberProject(project.id);
+  }, [project, rememberProject]);
   const fixed = useMemo<FixedView[]>(
     () => [
       {
@@ -236,15 +220,15 @@ function MyTickets() {
   );
 }
 
-/** `/$workspace` itself: the last project's list, else My tickets (12 §6). */
+/** `/$workspace` itself: the account's last project, else My tickets (12 §6). */
 export function WorkspaceHome() {
   const data = useWorkspace();
   const loading = useWorkspaceLoading();
   const navigate = useNavigate();
+  const last = useLastProject(data?.workspaceId);
   useEffect(() => {
-    if (!data) return;
-    const key = lastProject(data.slug);
-    const project = data.projects.find((p) => p.key === key && !p.archived);
+    if (!data || last === undefined) return;
+    const project = data.projects.find((p) => p.id === last && !p.archived);
     if (project)
       void navigate({
         to: "/$workspace/$projectKey",
@@ -257,7 +241,7 @@ export function WorkspaceHome() {
         params: { workspace: data.slug },
         replace: true,
       });
-  }, [data, navigate]);
+  }, [data, last, navigate]);
   if (data || loading) return <ContentSkeleton />;
   return <ScreenPlaceholder screen="screen.workspace" />;
 }

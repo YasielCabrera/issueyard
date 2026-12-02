@@ -225,9 +225,10 @@ export function useRememberProject(workspaceId: string | undefined) {
   return useCallback(
     (projectId: string) => {
       if (!workspaceId) return;
-      if (session.lastProject.get(workspaceId) === projectId) return;
-      session.lastProject.set(workspaceId, projectId);
-      changed();
+      if (session.lastProject.get(workspaceId) !== projectId) {
+        session.lastProject.set(workspaceId, projectId);
+        changed();
+      }
       if (!client || !accountId || stored === projectId) return;
       throttled(`lastProject:${workspaceId}`, () =>
         setPreference(client, accountId, {
