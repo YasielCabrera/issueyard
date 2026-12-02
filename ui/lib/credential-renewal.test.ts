@@ -76,7 +76,7 @@ describe("credential renewal", () => {
     const first = expiry();
     const lookups = double.lookups.length;
     await advance(7 * DAY - RENEW_LEAD_MS - RETRY_MS);
-    expect(double.lookups.length).toBe(lookups);
+    expect(double.lookups).toHaveLength(lookups);
 
     // The person signed in at Renown again, which issued a new credential.
     await double.issue(alice.wallet, alice.appKey, alice.appName, {

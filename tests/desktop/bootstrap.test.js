@@ -199,7 +199,7 @@ describe("desktop bootstrap plugin", () => {
       const saved = process.env.DBUS_SESSION_BUS_ADDRESS;
       process.env.DBUS_SESSION_BUS_ADDRESS = "unix:path=/nonexistent";
       try {
-        expect(await keychainSecretStore(dir)).toBeNull();
+        await expect(keychainSecretStore(dir)).resolves.toBeNull();
       } finally {
         if (saved === undefined) delete process.env.DBUS_SESSION_BUS_ADDRESS;
         else process.env.DBUS_SESSION_BUS_ADDRESS = saved;

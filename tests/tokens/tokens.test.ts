@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 // AC 12-2: every token of 12 §3.1, §3.2 and §3.4 has its light value on
 // :root and, where its dark value differs, that value on :root.dark; no ui/
 // file uses a Tailwind palette color class.

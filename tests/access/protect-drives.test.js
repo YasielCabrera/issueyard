@@ -66,6 +66,7 @@ describe("protect-drives", () => {
       },
     });
   }, 120_000);
+
   afterAll(async () => {
     await sb?.stop();
     await renown?.stop();
@@ -74,13 +75,13 @@ describe("protect-drives", () => {
   // AC 14-25
   it("closes a drive it protected before the drive existed to everyone but ADMINS", async () => {
     await createDrive(sb, { id: DECLARED, slug: "declared" });
-    expect(await driveStatus(sb, "declared", mia)).toBe(404);
-    expect(await driveStatus(sb, "declared", operator)).toBe(200);
+    await expect(driveStatus(sb, "declared", mia)).resolves.toBe(404);
+    await expect(driveStatus(sb, "declared", operator)).resolves.toBe(200);
   });
 
   // AC 14-25
   it("leaves a drive nobody protected open to any signed-in caller", async () => {
     await createDrive(sb, { slug: "unprotected" });
-    expect(await driveStatus(sb, "unprotected", mia)).toBe(200);
+    await expect(driveStatus(sb, "unprotected", mia)).resolves.toBe(200);
   });
 });

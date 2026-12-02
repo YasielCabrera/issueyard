@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 // AC 12-3: the token pairs of 12 §8 criterion 3 meet the APCA targets of
 // 12 §1 in both themes.
 import type { Declarations } from "./css.js";

@@ -742,7 +742,13 @@
     "unicorn/switch-case-braces": "error",
     "unicorn/no-negated-condition": "error",
     "eslint/no-negated-condition": "error",
-    "eslint/no-implicit-coercion": "error"
+    "eslint/no-implicit-coercion": "error",
+    // Fixed with --fix when they were turned on: test files.
+    "vitest/consistent-test-it": "error",
+    "vitest/padding-around-after-all-blocks": "error",
+    "vitest/prefer-expect-resolves": "error",
+    "vitest/prefer-importing-vitest-globals": "error",
+    "vitest/prefer-to-have-length": "error"
   },
   "overrides": [
     {

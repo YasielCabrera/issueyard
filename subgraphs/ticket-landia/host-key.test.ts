@@ -4,7 +4,14 @@
 import { RenownBuilder, type Renown } from "@renown/sdk/node";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+} from "vitest";
 import { RenownDouble } from "../../tests/harness/renown/index.ts";
 import {
   handleHostKey,
@@ -26,6 +33,7 @@ beforeAll(async () => {
   owner = double.account("owner");
   other = double.account("other");
 });
+
 afterAll(() => double.stop());
 
 beforeEach(async () => {
@@ -67,7 +75,7 @@ async function settle(
   return status;
 }
 
-it("opens a console session for the host key and signs as the owner once approved", async () => {
+test("opens a console session for the host key and signs as the owner once approved", async () => {
   const subject = delegation();
   expect(subject.status(owner)).toEqual({ state: "none", did: renown.did });
   const started = subject.start(owner, false);
@@ -80,7 +88,7 @@ it("opens a console session for the host key and signs as the owner once approve
   expect(subject.start(owner, false)).toEqual(started);
 
   await approve(started.approveUrl, "owner");
-  expect(await settle(subject, owner)).toMatchObject({
+  await expect(settle(subject, owner)).resolves.toMatchObject({
     state: "delegated",
     did: renown.did,
     address: owner,
@@ -92,10 +100,10 @@ it("opens a console session for the host key and signs as the owner once approve
   expect(double.consoleApprovals).toHaveLength(1);
 });
 
-it("reports an approval nobody finished, and opens a new session when asked again", async () => {
+test("reports an approval nobody finished, and opens a new session when asked again", async () => {
   const subject = delegation(1000);
   const first = subject.start(owner, false);
-  expect(await settle(subject, owner)).toMatchObject({
+  await expect(settle(subject, owner)).resolves.toMatchObject({
     state: "unfinished",
     reason: "timed-out",
   });
@@ -108,12 +116,12 @@ it("reports an approval nobody finished, and opens a new session when asked agai
   expect((await settle(subject, owner)).state).toBe("delegated");
 });
 
-it("drops an approval made with another wallet", async () => {
+test("drops an approval made with another wallet", async () => {
   const subject = delegation();
   const started = subject.start(owner, false);
   if (started.state !== "pending") throw new Error(started.state);
   await approve(started.approveUrl, "other");
-  expect(await settle(subject, owner)).toEqual({
+  await expect(settle(subject, owner)).resolves.toEqual({
     state: "unfinished",
     did: renown.did,
     reason: "wrong-address",
@@ -124,7 +132,7 @@ it("drops an approval made with another wallet", async () => {
   expect(delegated).toBe(0);
 });
 
-it("restarts an approval under way when asked", async () => {
+test("restarts an approval under way when asked", async () => {
   const subject = delegation();
   const first = subject.start(owner, false);
   const second = subject.start(owner, true);
@@ -164,13 +172,13 @@ async function code(response: Response) {
   };
 }
 
-it("answers only the install's owner, from the Connect origin", async () => {
+test("answers only the install's owner, from the Connect origin", async () => {
   const claimed = routeDeps(owner.toUpperCase().replace("0X", "0x"));
-  expect(
-    await code(handleHostKey("start", ORIGIN, undefined, claimed)),
-  ).toEqual({ status: 401, code: "UNAUTHENTICATED" });
-  expect(
-    await code(
+  await expect(
+    code(handleHostKey("start", ORIGIN, undefined, claimed)),
+  ).resolves.toEqual({ status: 401, code: "UNAUTHENTICATED" });
+  await expect(
+    code(
       handleHostKey(
         "start",
         "http://evil.example",
@@ -178,17 +186,15 @@ it("answers only the install's owner, from the Connect origin", async () => {
         claimed,
       ),
     ),
-  ).toEqual({ status: 403, code: "ORIGIN_NOT_ALLOWED" });
-  expect(
-    await code(handleHostKey("start", ORIGIN, { address: other }, claimed)),
-  ).toEqual({ status: 403, code: "NOT_OWNER" });
-  expect(
-    await code(
-      handleHostKey("status", ORIGIN, { address: owner }, routeDeps()),
-    ),
-  ).toEqual({ status: 409, code: "NOT_CLAIMED" });
-  expect(
-    await code(
+  ).resolves.toEqual({ status: 403, code: "ORIGIN_NOT_ALLOWED" });
+  await expect(
+    code(handleHostKey("start", ORIGIN, { address: other }, claimed)),
+  ).resolves.toEqual({ status: 403, code: "NOT_OWNER" });
+  await expect(
+    code(handleHostKey("status", ORIGIN, { address: owner }, routeDeps())),
+  ).resolves.toEqual({ status: 409, code: "NOT_CLAIMED" });
+  await expect(
+    code(
       handleHostKey(
         "status",
         ORIGIN,
@@ -196,10 +202,13 @@ it("answers only the install's owner, from the Connect origin", async () => {
         { ...claimed, delegation: undefined },
       ),
     ),
-  ).toEqual({ status: 503, code: "HOST_IDENTITY_UNAVAILABLE" });
+  ).resolves.toEqual({ status: 503, code: "HOST_IDENTITY_UNAVAILABLE" });
 
   const status = handleHostKey("status", null, { address: owner }, claimed);
-  expect(await status.json()).toEqual({ state: "none", did: renown.did });
+  await expect(status.json()).resolves.toEqual({
+    state: "none",
+    did: renown.did,
+  });
   const started = handleHostKey("start", ORIGIN, { address: owner }, claimed);
-  expect(await started.json()).toMatchObject({ state: "pending" });
+  await expect(started.json()).resolves.toMatchObject({ state: "pending" });
 });

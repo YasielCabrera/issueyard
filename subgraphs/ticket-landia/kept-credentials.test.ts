@@ -43,6 +43,7 @@ beforeAll(async () => {
   double = await RenownDouble.start();
   double.account("owner");
 });
+
 afterAll(() => double.stop());
 
 beforeEach(async () => {
@@ -74,7 +75,7 @@ describe("while Renown answers", () => {
     expect((await lookup(owner)).rows).toEqual([]);
     expect(keep.get(owner.address, owner.appKey)).toEqual([]);
     await double.goOffline();
-    expect(await lookup(owner)).toEqual({ rows: [], from: "kept" });
+    await expect(lookup(owner)).resolves.toEqual({ rows: [], from: "kept" });
   });
 });
 
@@ -82,14 +83,17 @@ describe("while Renown is unreachable", () => {
   it("answers with the credential it kept for that address and key", async () => {
     const online = await lookup(owner);
     await double.goOffline();
-    expect(await lookup(owner)).toEqual({ rows: online.rows, from: "kept" });
+    await expect(lookup(owner)).resolves.toEqual({
+      rows: online.rows,
+      from: "kept",
+    });
   });
 
   it("answers nothing for a key it never verified, even of the same address", async () => {
     await lookup(owner);
     const otherKey = await double.identity("owner");
     await double.goOffline();
-    expect(await lookup(otherKey)).toEqual({ rows: [], from: "kept" });
+    await expect(lookup(otherKey)).resolves.toEqual({ rows: [], from: "kept" });
   });
 
   it("returns a kept credential past its expiry", async () => {
@@ -124,24 +128,32 @@ describe("what it keeps", () => {
   it("keeps only a credential whose proof the address signed for that key", async () => {
     const credential = await double.issue(owner.wallet, owner.appKey);
     const row = rowOf(credential, TEST_CHAIN_ID);
-    expect(await isKeepable(row, owner.address, owner.appKey)).toBe(true);
-    expect(await isKeepable(row, owner.address, "did:key:zOther")).toBe(false);
-    expect(
-      await isKeepable({ ...row, revoked: true }, owner.address, owner.appKey),
-    ).toBe(false);
+    await expect(isKeepable(row, owner.address, owner.appKey)).resolves.toBe(
+      true,
+    );
+    await expect(
+      isKeepable(row, owner.address, "did:key:zOther"),
+    ).resolves.toBe(false);
+    await expect(
+      isKeepable({ ...row, revoked: true }, owner.address, owner.appKey),
+    ).resolves.toBe(false);
     const forged = { ...row, credentialSubjectApp: "forged" };
-    expect(await isKeepable(forged, owner.address, owner.appKey)).toBe(false);
+    await expect(isKeepable(forged, owner.address, owner.appKey)).resolves.toBe(
+      false,
+    );
     const stranger = await double.identity("stranger");
-    expect(await isKeepable(row, stranger.address, owner.appKey)).toBe(false);
+    await expect(isKeepable(row, stranger.address, owner.appKey)).resolves.toBe(
+      false,
+    );
   });
 
   it("keeps a delegation the Switchboard verified itself, which then answers offline", async () => {
     const credential = await double.issue(owner.wallet, owner.appKey);
-    expect(await keepVerified(keep, credential, TEST_CHAIN_ID, now())).toBe(
-      true,
-    );
+    await expect(
+      keepVerified(keep, credential, TEST_CHAIN_ID, now()),
+    ).resolves.toBe(true);
     await double.goOffline();
-    expect(await lookup(owner)).toEqual({
+    await expect(lookup(owner)).resolves.toEqual({
       rows: [rowOf(credential, TEST_CHAIN_ID)],
       from: "kept",
     });
@@ -153,7 +165,9 @@ describe("what it keeps", () => {
       ...credential,
       credentialSubject: { ...credential.credentialSubject, app: "forged" },
     };
-    expect(await keepVerified(keep, forged, TEST_CHAIN_ID, now())).toBe(false);
+    await expect(
+      keepVerified(keep, forged, TEST_CHAIN_ID, now()),
+    ).resolves.toBe(false);
     expect(keep.get(owner.address, owner.appKey)).toEqual([]);
   });
 

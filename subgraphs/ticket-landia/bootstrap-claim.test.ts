@@ -74,7 +74,9 @@ describe("POST /api/ticket-landia/bootstrap/claim", () => {
   it("claims an unclaimed install, writes the record 0600, and applies the admin at once", async () => {
     const admins: string[] = [];
     const d = deps(admins);
-    expect(await body(handleClaim(ORIGIN, { address: OWNER }, d))).toEqual({
+    await expect(
+      body(handleClaim(ORIGIN, { address: OWNER }, d)),
+    ).resolves.toEqual({
       status: 200,
       json: { restart: false },
     });
@@ -112,9 +114,9 @@ describe("POST /api/ticket-landia/bootstrap/claim", () => {
   it("answers the claiming address again without a restart", async () => {
     const d = deps();
     handleClaim(ORIGIN, { address: OWNER }, d);
-    expect(
-      await body(handleClaim(ORIGIN, { address: OWNER.toLowerCase() }, d)),
-    ).toEqual({
+    await expect(
+      body(handleClaim(ORIGIN, { address: OWNER.toLowerCase() }, d)),
+    ).resolves.toEqual({
       status: 200,
       json: { restart: false },
     });

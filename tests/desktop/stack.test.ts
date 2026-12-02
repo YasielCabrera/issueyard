@@ -175,6 +175,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       renown.account("owner");
       renown.account("other");
     }, 600_000);
+
     afterAll(async () => {
       await renown.stop();
     });
@@ -188,6 +189,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       beforeAll(async () => {
         stack = await startDesktopStack({ ...ports, renownUrl: renown.url });
       }, START);
+
       afterAll(async () => {
         if (!stack) return;
         await running().stop();
@@ -208,8 +210,10 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       // AC 14-1
       it("can't be reached on the machine's network addresses", async () => {
         for (const address of lanAddresses()) {
-          expect(await reachable(address, switchboardPort)).toBe(false);
-          expect(await reachable(address, connectPort)).toBe(false);
+          await expect(reachable(address, switchboardPort)).resolves.toBe(
+            false,
+          );
+          await expect(reachable(address, connectPort)).resolves.toBe(false);
         }
       });
 
@@ -321,7 +325,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         const ownerToken = await owner.bearerToken();
         const otherToken = await other.bearerToken();
         const url = running().switchboardUrl;
-        expect(await systemDriveStatus(url, ownerToken)).toBe(404);
+        await expect(systemDriveStatus(url, ownerToken)).resolves.toBe(404);
 
         const foreign = await claim(
           running(),
@@ -335,7 +339,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
 
         const claimed = await claim(running(), ownerToken);
         expect(claimed.status).toBe(200);
-        expect(await claimed.json()).toEqual({ restart: false });
+        await expect(claimed.json()).resolves.toEqual({ restart: false });
         const record = JSON.parse(
           readFileSync(
             path.join(
@@ -350,17 +354,17 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(record.address).toBe(owner.address);
 
         // No restart: the admin list the services read changed in place.
-        expect(await systemDriveStatus(url, ownerToken)).toBe(200);
-        expect(await systemDriveStatus(url, otherToken)).toBe(404);
+        await expect(systemDriveStatus(url, ownerToken)).resolves.toBe(200);
+        await expect(systemDriveStatus(url, otherToken)).resolves.toBe(404);
 
         const second = await claim(running(), otherToken);
         expect(second.status).toBe(403);
-        expect(await second.json()).toMatchObject({
+        await expect(second.json()).resolves.toMatchObject({
           error: { code: "INSTALL_CLAIMED", owner: owner.address },
         });
-        expect(await systemDriveStatus(url, otherToken)).toBe(404);
+        await expect(systemDriveStatus(url, otherToken)).resolves.toBe(404);
         const again = await claim(running(), ownerToken);
-        expect(await again.json()).toEqual({ restart: false });
+        await expect(again.json()).resolves.toEqual({ restart: false });
       });
 
       // AC 14-24
@@ -387,15 +391,15 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(
           (await hostKeyRoute(url, undefined, "start", connect)).status,
         ).toBe(401);
-        expect(
-          await hostKeyRoute(url, ownerToken, "start", "http://evil.example"),
-        ).toMatchObject({
+        await expect(
+          hostKeyRoute(url, ownerToken, "start", "http://evil.example"),
+        ).resolves.toMatchObject({
           status: 403,
           body: { error: { code: "ORIGIN_NOT_ALLOWED" } },
         });
-        expect(
-          await hostKeyRoute(url, await other.bearerToken(), "start", connect),
-        ).toMatchObject({
+        await expect(
+          hostKeyRoute(url, await other.bearerToken(), "start", connect),
+        ).resolves.toMatchObject({
           status: 403,
           body: { error: { code: "NOT_OWNER" } },
         });
@@ -407,7 +411,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           `Switchboard identity initialized: ${hostKey}`,
         );
         const unsigned = await bot.botDrive(owner.address);
-        expect(await bot.signers(unsigned)).toContainEqual({
+        await expect(bot.signers(unsigned)).resolves.toContainEqual({
           address: "",
           key: hostKey,
         });
@@ -431,7 +435,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(renown.consoleApprovals.map((a) => a.appKey)).toEqual([hostKey]);
 
         const signed = await bot.botDrive(owner.address);
-        expect(await bot.signers(signed)).toContainEqual({
+        await expect(bot.signers(signed)).resolves.toContainEqual({
           address: owner.address,
           key: hostKey,
         });
@@ -523,20 +527,20 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             '"event":"admin_from_install_record","admins":1',
           );
           const url = second.switchboardUrl;
-          expect(await systemDriveStatus(url, await owner.bearerToken())).toBe(
-            200,
-          );
-          expect(await systemDriveStatus(url, await other.bearerToken())).toBe(
-            404,
-          );
+          await expect(
+            systemDriveStatus(url, await owner.bearerToken()),
+          ).resolves.toBe(200);
+          await expect(
+            systemDriveStatus(url, await other.bearerToken()),
+          ).resolves.toBe(404);
           // The Switchboard loads the stored credential at start.
           expect(
             (await hostKeyRoute(url, await owner.bearerToken(), "status")).body,
           ).toMatchObject({ state: "delegated", did: hostKey });
           const bot = switchboardGraphql(url, await owner.bearerToken());
-          expect(
-            await bot.signers(await bot.botDrive(owner.address)),
-          ).toContainEqual({ address: owner.address, key: hostKey });
+          await expect(
+            bot.signers(await bot.botDrive(owner.address)),
+          ).resolves.toContainEqual({ address: owner.address, key: hostKey });
         } finally {
           await second.stop();
           rmSync(dataDir, { recursive: true, force: true });
@@ -560,7 +564,9 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           expect(error.output).toContain(String(switchboardPort));
           expect(error.output).toMatch(/EADDRINUSE/);
           expect(error.output).not.toMatch(/Falling back to port/);
-          expect(await reachable("127.0.0.1", switchboardPort + 1)).toBe(false);
+          await expect(
+            reachable("127.0.0.1", switchboardPort + 1),
+          ).resolves.toBe(false);
         } finally {
           for (const socket of held) socket.destroy();
           await new Promise((resolve) => squatter.close(resolve));

@@ -1,3 +1,4 @@
+import { expect, describe, it } from "vitest";
 // 12 §6.1: a static route segment beside `$workspace` or `$projectKey` is a
 // name no workspace or project may take, so each one must be reserved.
 import { readdirSync } from "node:fs";

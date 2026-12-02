@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 // AC 12-4: one Tailwind build per page. No stylesheet imports a compiled
 // build, and the built page has one utilities layer.
 import { existsSync } from "node:fs";

@@ -7,6 +7,7 @@ describe("Renown double", () => {
   beforeAll(async () => {
     renown = await RenownDouble.start();
   });
+
   afterAll(async () => {
     await renown.stop();
   });
@@ -18,20 +19,20 @@ describe("Renown double", () => {
     });
     const policy = createRenownTrustPolicy({ renownUrl: renown.url });
     const user = { address: alice.address, networkId: "eip155", chainId: 1 };
-    expect(
-      await policy.authorizeSigner(
+    await expect(
+      policy.authorizeSigner(
         { user, app: { name: "x", key: alice.appKey } } as never,
         alice.appKey,
         "doc",
       ),
-    ).toBe(true);
-    expect(
-      await policy.authorizeSigner(
+    ).resolves.toBe(true);
+    await expect(
+      policy.authorizeSigner(
         { user, app: { name: "x", key: stranger.appKey } } as never,
         stranger.appKey,
         "doc",
       ),
-    ).toBe(false);
+    ).resolves.toBe(false);
     expect(renown.lookups.map((lookup) => lookup.found)).toEqual([true, false]);
   });
 
