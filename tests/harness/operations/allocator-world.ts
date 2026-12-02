@@ -5,7 +5,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action, OperationWithContext } from "document-model";
-import { afterEach } from "vitest";
+import { afterAll, beforeAll } from "vitest";
 import { ALICE, ALICE_KEY, BOT_KEY, fixture } from "./fixtures.js";
 import { up } from "../../../processors/allocator/migrations.js";
 import { Allocator } from "../../../processors/allocator/processor.js";
@@ -20,16 +20,27 @@ type DispatchedInput = { number: number; projectId: string; replaces?: number };
 export const TICKET = "ticket-landia/ticket";
 export const PROJECT = "ticket-landia/project";
 
+// One database per test file, booted once: a PGlite boot costs about a
+// second of CPU, and inside a test's timeout it is time the allocator under
+// test never gets. Each test opens its own namespace, which is its own
+// Postgres schema, so no test sees another's rows.
 let db: IRelationalDb | undefined;
+let opened = 0;
 
-afterEach(async () => {
+beforeAll(async () => {
+  db = createTestRelationalDb();
+  await db.createNamespace("boot");
+});
+
+afterAll(async () => {
   await db?.destroy();
   db = undefined;
 });
 
 export async function openDb() {
-  db = createTestRelationalDb();
-  const namespace = Allocator.getNamespace("drive");
+  db ??= createTestRelationalDb();
+  opened += 1;
+  const namespace = `${Allocator.getNamespace("drive")}-${opened}`;
   const handle = await db.createNamespace<AllocatorDB>(namespace);
   await up(handle);
   return handle;
