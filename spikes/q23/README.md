@@ -1,6 +1,6 @@
 # Q23: does the desktop start offline after one online sign-in?
 
-**Result on 6.3.0-dev.17: passed on 2026-12-02, with the desktop host reading credentials from its own Renown read model; failed on the stock stack on 2026-12-01.** Both runs use the Renown double. With `auth.renown.source: "self"` and the project's `renown-read-model` subgraph, which keeps the credentials it verified online, the stack restarts with Renown unreachable, an edit made in the real Connect with no online edit before it is kept across a reload and reaches the local Switchboard, and once Renown is back the two converge with no dead letter. A key the Switchboard never verified online is refused. The stock stack accepted no edit after an offline restart, with `auth.offlineCredentials` on or off.
+**Result on 6.3.0-dev.17: passed on 2026-12-02, with the desktop host reading credentials from its own Renown read model; failed on the stock stack on 2026-12-01.** Both runs use the Renown double. With `auth.renown.source: "self"` and the project's `renown-read-model` subgraph, which keeps the credentials it verified online, the stack restarts with Renown unreachable, an edit made in the real Connect with no online edit before it is kept across a reload and reaches the local Switchboard, and once Renown is back the two converge with no dead letter. A key the Switchboard never verified online is refused. Since the second run of 2026-12-02, Connect reads credentials from the same read model, so a write the local Switchboard signs as the bot while Renown is unreachable is applied in Connect while still offline. The stock stack accepted no edit after an offline restart, with `auth.offlineCredentials` on or off.
 
 The real-service variant is step 3 of the [wallet checklist](../wallet-checklist.md).
 
@@ -13,7 +13,8 @@ The product owner, on 2026-12-02: "the Powerhouse stack is local first, so we sh
 ## Run it
 
 ```sh
-pnpm e2e --project=desktop offline-start   # the result, on the real Connect
+pnpm e2e --project=desktop offline-start      # the result, on the real Connect
+pnpm e2e --project=desktop offline-bot-write  # the bot's write, on the real Connect
 pnpm spike:q23                             # the Node-peer runs, about ten minutes
 ```
 
@@ -31,6 +32,7 @@ pnpm spike:q23                             # the Node-peer runs, about ten minut
 2. The real Connect, on the stock stack with this test: after the offline restart and the reload, Connect is signed in and keeps its own edit, because its trust policy accepts its own key without a lookup. Its sync remote for the drive is gone, though: the Switchboard refused its token as Connect started, and Connect removed the remote. The edit stays in Connect, there is no dead letter on either side, and in the minute after the double came back nothing reached the Switchboard. Without the `source: "self"` line in `hosts/desktop/host.js`, the e2e test fails at the Switchboard read.
 3. The fix: a Switchboard reads credentials from its own Renown read model when `auth.renown.source` is `self`. Both checks then query the `renown-read-model` subgraph in process (`executeSubgraphQuery`), and that subgraph can be the project's own. Ours asks Renown, keeps what it verified, and answers from what it kept when Renown gives no answer.
 4. With it, the e2e test passes: the offline edit reaches the Switchboard from the kept credential, survives a reload, and converges with no dead letter, and a key the Switchboard never met online gets a 401.
+5. A write the Switchboard signs as the bot still failed in Connect offline ([`offline-bot-write.e2e.ts`](../../tests/e2e/desktop/offline-bot-write.e2e.ts) on the code before the change): Connect's worker logged `Dead letter (… ChannelError[inbox]: Failed to apply operations: Failed to fetch)` and kept the old drive name. Connect's trust policy asks `connect.renown.switchboardUrl` when it is set, else Renown. The desktop host now sets it to the read model, and the Switchboard serves that path without a token, because Connect sends none. The host key's delegation is kept when the owner approves it. With both, the test passes: the bot's offline write is applied in Connect in a few seconds, with no dead letter on either side.
 
 ## Observed
 
@@ -42,6 +44,16 @@ pnpm spike:q23                             # the Node-peer runs, about ten minut
 | First edit of the session, offline                                | In Connect, and still there after a reload; on the Switchboard, signed by Connect's key as the owner. The Switchboard logs `renown_unreachable_kept_credentials` |
 | Double back, one more edit                                        | Both folders on both sides; Connect's remote has empty inbox, outbox and dead letters; no `Dead letter` line in the Switchboard's log                            |
 | A key of the owner's that the Switchboard never verified, offline | `401` on `/graphql/r`; the read model returns no credential for it                                                                                               |
+
+### The bot's write, on the real Connect (2026-12-02)
+
+[`offline-bot-write.e2e.ts`](../../tests/e2e/desktop/offline-bot-write.e2e.ts): sign in, claim, approve the host key; Connect creates a drive and syncs it; the double goes offline and the stack restarts; the Switchboard renames the drive as the bot (`SET_DRIVE_NAME`, signed by the host key as the owner).
+
+| Setup                                                              | Seen in Connect, offline                                                                                                                      |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect asks Renown (before the change)                            | Old name after 30 s; `Dead letter (… ChannelError[inbox]: Failed to apply operations: Failed to fetch)` in the worker                         |
+| Connect asks the read model, host key's delegation not kept        | Old name after 30 s, no dead letter: the read model has no credential for the host key, so Connect refuses the operation and drops it on load |
+| Connect asks the read model, host key's delegation kept (the code) | New name in a few seconds; empty inbox, outbox and dead letters; after the double returns, one more edit reaches both sides                   |
 
 ### With the read model, the spike's Node peer (2026-12-02)
 
@@ -75,10 +87,11 @@ pnpm spike:q23                             # the Node-peer runs, about ten minut
 ## Options considered
 
 - **Our read model behind `auth.renown.source: "self"` (chosen).** It covers both of the Switchboard's checks with one store, through a seam the Switchboard documents in its own error message, and needs no Powerhouse change. Sign-in stays the redirect to Renown: the store fills from the checks the Switchboard makes anyway.
-- **`connect.renown.switchboardUrl` at the local Switchboard.** It would let Connect read the same store, which the bot-write gap below needs. It moves Connect's whole Renown client onto that endpoint: the credential fetch after sign-in, profile reads (`renownUsers`) and writes (`upsertUserProfile`), and in-page sign-in. The read model would have to become a full Renown read model, and the endpoint would need an anonymous exempt path. Not taken in M0.
+- **`connect.renown.switchboardUrl` at the local Switchboard (chosen for the bot's writes).** Connect sends three queries there, all without a token: the trust policy's `renownCredentials` with `includeRevoked: true`, the Renown client's `renownCredentials` with `includeRevoked: false` after a redirect sign-in and on revalidation, and `renownUsers` for the profile. The read model answers the first two from Renown or the kept rows and passes the third through to Renown's `/api/profile`. `upsertUserProfile` and `issueCredential` come only with in-page sign-in, which Connect turns on only when `connect.renown.adapters` names an adapter: with none, `useRenownAuth().login` finds no wallet activator and opens the redirect, so sign-in is unchanged (`first-run.e2e.ts`, `host-key.e2e.ts`). The path `/graphql/renown-read-model` joins the exempt list, because Connect sends no token.
 - **Our own trust policy from `hosts/desktop/`.** A plugin can't replace it: `transformServerOptions` returns the options view, and `initServer` builds the trust policy from `auth.renown` after the hooks. The `self` source is the supported way in.
 - **`auth.offlineCredentials`.** Keeps tokens valid offline, not operations (the stock table).
-- **Requeueing dead letters on reconnect.** With the read model, the edit never becomes a dead letter on the Switchboard. On the stock stack it wouldn't help either: Connect removed its remote, so nothing was dead-lettered. It remains the shape of the fix for the bot-write gap below.
+- **Requeueing dead letters on reconnect.** With the read model, the edit never becomes a dead letter on the Switchboard. On the stock stack it wouldn't help either: Connect removed its remote, so nothing was dead-lettered. For the bot's writes it would give "late, not lost" at best, and Connect asking the read model makes it unnecessary.
+- **A delegation statement carried in the bot's operations.** `@renown/sdk` verifies a signer that carries a `ph-delegation+jwt` statement from the statement alone, offline. In this version a statement may name only `PUBLISH_WORKFLOW` (`DELEGABLE_OPERATIONS`), so it can't carry `SET_DRIVE_NAME` or `ASSIGN_NUMBER`.
 - **A Powerhouse change.** Not needed for the user's edits. The issues found are in the report of this run.
 
 ## The rule offline
@@ -90,7 +103,8 @@ pnpm spike:q23                             # the Node-peer runs, about ten minut
 ## Decision
 
 - **Q23 passes** with the read model. README D13 holds without the fallback, and [04](../../docs/specs/04-identity-and-access.md#offline-and-credential-expiry) states the offline behavior.
-- **Open: writes the Switchboard signs.** Connect verifies every key but its own with Renown. An operation the local Switchboard signs as the bot while Renown is unreachable fails that lookup in Connect: `Job … failed with Failed to fetch`, then `Dead letter (… ChannelError[inbox]: Failed to apply operations: Failed to fetch)` in Connect's worker. Forty seconds after the double came back, Connect still showed the old name. M0 writes nothing as the bot. Before M1 does, Connect needs to read the kept credentials, or to requeue inbox dead letters whose lookup failed.
+- **Writes the Switchboard signs: closed.** Connect reads credentials from the read model through `connect.renown.switchboardUrl`, and the Switchboard keeps the host key's delegation at approval, so the bot's writes made offline are applied in Connect while offline ([04](../../docs/specs/04-identity-and-access.md#offline-and-credential-expiry), AC 04-21). Before, the lookup failed in Connect, `Dead letter (… ChannelError[inbox]: Failed to apply operations: Failed to fetch)` in its worker, and forty seconds after the double came back Connect still showed the old name.
+- **A key the read model has no credential for is dropped silently in Connect.** Connect refuses the operation on load, with no dead letter and no error, as 02 records for a refused signer. Only a key the Switchboard verified online or kept at approval passes offline; a key that is neither, offline, loses its operations in Connect.
 
 ## Also observed
 
