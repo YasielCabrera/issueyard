@@ -439,7 +439,7 @@ The dialog picks a target project (not archived, not restricted, not the current
 | Cycle | Cleared (cycles belong to a project). |
 | Initiative, relations, links, comments, attachments, plans, assignees | Kept. Plan refs follow the new key ([07](07-plans.md)). |
 
-- The client dispatches `MOVE_TO_PROJECT {projectId, statusId, labelIds, parentId}` to each ticket in the subtree, parent first, and moves each document into the target's `/<KEY>/tickets/` folder.
+- The client dispatches `MOVE_TO_PROJECT {projectId, statusId, labelIds, parentId}` to each ticket in the subtree, parent first. The documents stay where they are: every document of a workspace sits at the root of its drive ([02](02-architecture.md)).
 - **GitHub-linked tickets can't move in v1.** Their sync depends on the repository bound to their project. The menu item is disabled with "Tickets synced with GitHub stay in their repository's project. Stop tracking to move it." A subtree containing one is refused with the list.
 - **Restricted projects can't be a source or target in v1.** `MOVE_TO_PROJECT` works only between projects in the same drive, and a restricted project has its own drive. Restriction is chosen when a project is created and can't change ([04](04-identity-and-access.md#project-restriction)). On a ticket in a restricted project the menu item is disabled with "Tickets in restricted projects can't move to another project."
 - Text that mentions the old key isn't rewritten; the old key resolves to the new ticket.
