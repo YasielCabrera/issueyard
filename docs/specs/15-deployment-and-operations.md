@@ -26,7 +26,7 @@ The stock `Dockerfile` and `docker/` folder that `ph init` wrote do the opposite
 
 What `deploy/Dockerfile` does:
 
-1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `ph build`, in that order, because a Connect build empties `dist/`.
+1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `ph build`, in that order, because a Connect build empties `dist/`. `ph build` runs `tsc` through `pnpm`, so `pnpm` stays on the stage's `PATH` ([Q19](../../spikes/q19/README.md)).
 2. **`switchboard` target.** Copies the built project and `hosts/`, runs as a non-root user, sets `PH_USER_DATA_DIR=/data` and declares `/data` a volume. Its entrypoint runs `ph run switchboard migrate` and then `ph run switchboard`. The host file gives the port, so `PORT` doesn't apply.
 3. **`connect` target.** Copies the built site into a static web server that sends the CSP and the other headers of [14 §8](14-security.md#8-input-handling). Its entrypoint does the two things the stock files don't:
    - It merges `PH_CONNECT_CONFIG_JSON` into the built copy of `powerhouse.config.json`, the way the Connect image that Powerhouse publishes does. Connect reads no environment variables, so this is the one way to give a deployment its Renown settings without a rebuild.
