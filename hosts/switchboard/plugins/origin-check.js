@@ -46,14 +46,21 @@ export function originRefused(req, env) {
   return accepted !== null && !accepted.includes(origin);
 }
 
-const BODY = JSON.stringify({
-  errors: [
-    {
-      message: "This origin may not call this Switchboard.",
-      extensions: { code: "FORBIDDEN" },
-    },
-  ],
-});
+const MESSAGE = "This origin may not call this Switchboard.";
+
+/** The refusal in the shape each path answers errors in: routes or GraphQL. */
+/** @param {string} path */
+export function refusalBody(path) {
+  return path.startsWith("/api/")
+    ? JSON.stringify({
+        error: { code: "ORIGIN_NOT_ALLOWED", message: MESSAGE },
+      })
+    : JSON.stringify({
+        errors: [
+          { message: MESSAGE, extensions: { code: "ORIGIN_NOT_ALLOWED" } },
+        ],
+      });
+}
 
 /**
  * @param {import("node:http").Server} server
@@ -71,7 +78,7 @@ export function guardOrigins(server, env = process.env) {
             args[1]
           );
           res.writeHead(403, { "content-type": "application/json" });
-          res.end(BODY);
+          res.end(refusalBody(req.url ?? "/"));
         } else {
           const socket = /** @type {import("node:stream").Duplex} */ (args[1]);
           socket.end(

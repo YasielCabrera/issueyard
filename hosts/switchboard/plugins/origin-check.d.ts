@@ -9,6 +9,7 @@ export function originRefused(
   req: Pick<IncomingMessage, "url" | "headers">,
   env: Record<string, string | undefined>,
 ): boolean;
+export function refusalBody(path: string): string;
 export function guardOrigins(
   server: Server,
   env?: Record<string, string | undefined>,

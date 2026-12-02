@@ -51,6 +51,9 @@ describe("Origin check", () => {
   it("refuses a signed request from an origin outside the list with 403, and serves it without Origin", async () => {
     const refused = await post("/graphql/ticket-landia", EVIL);
     expect(refused.status).toBe(403);
+    expect(JSON.stringify(await refused.json())).toContain(
+      "ORIGIN_NOT_ALLOWED",
+    );
     const anonymousPage = await fetch(
       `${tracker.switchboard.url}/graphql/ticket-landia`,
       {
