@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../../shell/screen-placeholder.js";
+import { ProjectFeaturesRoute } from "../../../../../screens/settings/project-features.js";
 
 export const Route = createFileRoute(
   "/_app/$workspace/$projectKey/settings/features",
 )({
-  component: () => <ScreenPlaceholder screen="settings.features" />,
+  component: ProjectFeaturesRoute,
 });
