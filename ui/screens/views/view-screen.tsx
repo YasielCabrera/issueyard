@@ -250,9 +250,10 @@ export function ViewScreen(props: ViewScreenProps) {
     if (kept.length !== selection.ids.size) selection.set(kept);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order]);
+  const { rowOf, forget, extra } = matching;
   useEffect(() => {
-    if (selection.ids.size === 0 && matching.extra.size > 0) matching.forget();
-  }, [selection.ids.size, matching]);
+    if (selection.ids.size === 0 && extra.size > 0) forget();
+  }, [selection.ids.size, extra.size, forget]);
 
   const writer = canWrite(data.role);
   const edits = useViewEdits({ data, list, scope: props.scope });
@@ -270,9 +271,9 @@ export function ViewScreen(props: ViewScreenProps) {
   const selectedRows = useMemo(
     () =>
       [...selection.ids]
-        .map((id) => matching.rowOf(id))
+        .map((id) => rowOf(id))
         .filter((r): r is TicketRow => !!r),
-    [selection.ids, matching],
+    [selection.ids, rowOf],
   );
   useEffect(() => {
     const rows = selectedRows.length ? selectedRows : openRow ? [openRow] : [];
