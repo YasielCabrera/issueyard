@@ -28,6 +28,8 @@ export default {
     // `protect-drives` protects the declared drives, because the Switchboard
     // runs DEFAULT_PROTECTION off.
     plugins: [
+      // Before `attachments`: it wraps the routes that plugin mounts (14 §8).
+      "./hosts/switchboard/plugins/attachment-guard.js",
       "@powerhousedao/switchboard/plugins/attachments",
       "@powerhousedao/switchboard/plugins/privacy",
       "./hosts/switchboard/plugins/reactor-writes.js",

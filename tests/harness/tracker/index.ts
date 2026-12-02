@@ -1,0 +1,286 @@
+/**
+ * A Switchboard that runs the project's own package (models, processors and
+ * the index subgraph) with the hosted auth settings, and the product steps
+ * tests repeat: a workspace and a project through the index mutations, a
+ * ticket as a client creates one, and a second member written into a roster
+ * by the bot, as spec 16 "Several members before M8" says.
+ */
+import type { HostPlugin } from "@powerhousedao/host-core";
+import { generateId, type Action } from "document-model";
+import { Ticket } from "../../../document-models/ticket/index.js";
+import { ticketPolicy } from "../../../document-models/ticket/policy.js";
+import { Workspace } from "../../../document-models/workspace/index.js";
+import type { RosterIds } from "../../../document-models/shared/policy.js";
+import {
+  RenownDouble,
+  testWallet,
+  type TestIdentity,
+} from "../renown/index.js";
+import {
+  REPO_ROOT,
+  startTestSwitchboard,
+  type TestSwitchboard,
+  type TestSwitchboardOptions,
+} from "../switchboard/index.js";
+
+export type Role = "owners" | "admins" | "members" | "guests";
+
+export type GraphQLResult<T = Record<string, unknown>> = {
+  data: T | null;
+  errors: { message: string; extensions?: Record<string, unknown> }[];
+};
+
+export type TrackerWorkspace = {
+  workspaceId: string;
+  driveId: string;
+  slug: string;
+  rosters: RosterIds;
+  botAddress: string;
+};
+
+export type Tracker = {
+  renown: RenownDouble;
+  switchboard: TestSwitchboard;
+  /** A signed-in caller of the index subgraph, created once per name. */
+  identity(name: string): Promise<TestIdentity>;
+  call<T = Record<string, unknown>>(
+    query: string,
+    variables?: Record<string, unknown>,
+    caller?: TestIdentity,
+    headers?: Record<string, string>,
+  ): Promise<GraphQLResult<T>>;
+  createWorkspace(owner: TestIdentity, slug: string): Promise<TrackerWorkspace>;
+  createProject(
+    owner: TestIdentity,
+    workspace: TrackerWorkspace,
+    key: string,
+  ): Promise<string>;
+  /** A ticket as a client creates it: born with the template, then `INIT_TICKET`. */
+  createTicket(
+    workspace: TrackerWorkspace,
+    projectId: string,
+    title: string,
+    actions?: Action[],
+  ): Promise<string>;
+  /** The bot writes the address into a roster and gives it a profile. */
+  addMember(
+    workspace: TrackerWorkspace,
+    member: TestIdentity,
+    role?: Role,
+  ): Promise<void>;
+  stop(): Promise<void>;
+};
+
+export type TrackerOptions = {
+  /** The first ADMINS entry; the local user of a desktop is in ADMINS (14 §3). */
+  admins?: string[];
+  plugins?: Record<string, HostPlugin>;
+  auth?: TestSwitchboardOptions["auth"];
+  dataDir?: string;
+  keepData?: boolean;
+};
+
+const CREATE_WORKSPACE = `mutation ($name: String!, $slug: String!) {
+  createWorkspace(input: { name: $name, slug: $slug }) { workspaceId driveId slug }
+}`;
+const CREATE_PROJECT = `mutation ($workspaceId: PHID!, $key: String!) {
+  createProject(input: { workspaceId: $workspaceId, key: $key, name: $key }) { projectId }
+}`;
+
+function failed(step: string, result: GraphQLResult): never {
+  throw new Error(`${step}: ${JSON.stringify(result.errors)}`);
+}
+
+export async function startTracker(
+  options: TrackerOptions = {},
+): Promise<Tracker> {
+  const renown = await RenownDouble.start();
+  const switchboard = await startTestSwitchboard({
+    renown,
+    signInAs: "bot",
+    auth: {
+      enabled: true,
+      resolveIdentity: true,
+      requireAuthenticatedCaller: true,
+      requireAuthenticatedCallerExemptPaths: [
+        "/health",
+        "/ready",
+        "/graphql/ticket-landia-public",
+      ],
+      documentPermissions: { enabled: true },
+      defaultProtection: false,
+      admins: options.admins ?? [testWallet("alice").address],
+      ...options.auth,
+    },
+    package: {
+      documentModels: `${REPO_ROOT}/document-models/index.ts`,
+      processors: `${REPO_ROOT}/processors/index.ts`,
+      subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
+    },
+    ...(options.plugins ? { plugins: options.plugins } : {}),
+    ...(options.dataDir ? { dataDir: options.dataDir } : {}),
+    ...(options.keepData ? { keepData: true } : {}),
+  });
+  const identities = new Map<string, Promise<TestIdentity>>();
+  const identity = (name: string) => {
+    let known = identities.get(name);
+    if (!known) {
+      known = renown.identity(name, "user");
+      identities.set(name, known);
+    }
+    return known;
+  };
+
+  const call = async <T>(
+    query: string,
+    variables: Record<string, unknown> = {},
+    caller?: TestIdentity,
+    headers: Record<string, string> = {},
+  ): Promise<GraphQLResult<T>> => {
+    const all: Record<string, string> = {
+      "content-type": "application/json",
+      ...headers,
+    };
+    if (caller) all.authorization = `Bearer ${await caller.bearerToken()}`;
+    const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+      method: "POST",
+      headers: all,
+      body: JSON.stringify({ query, variables }),
+    });
+    const text = await response.text();
+    try {
+      const body = JSON.parse(text) as Partial<GraphQLResult<T>>;
+      return { data: body.data ?? null, errors: body.errors ?? [] };
+    } catch {
+      return {
+        data: null,
+        errors: [{ message: `HTTP ${response.status}: ${text}` }],
+      };
+    }
+  };
+
+  const run = async (documentId: string, actions: Action[]) => {
+    const job = await switchboard.client.write.execute(
+      documentId,
+      "main",
+      actions,
+    );
+    await job.readable;
+  };
+
+  return {
+    renown,
+    switchboard,
+    identity,
+    call,
+    async createWorkspace(owner, slug) {
+      await call(`mutation { createAccount { address } }`, {}, owner);
+      const created = await call<{
+        createWorkspace: { workspaceId: string; driveId: string };
+      }>(CREATE_WORKSPACE, { name: slug, slug }, owner);
+      if (!created.data) failed("createWorkspace", created);
+      const { workspaceId, driveId } = created.data.createWorkspace;
+      const workspace = await switchboard.client.read.get(workspaceId);
+      const state = (
+        workspace.state as unknown as {
+          global: { rosters: RosterIds; switchboard: { address: string } };
+        }
+      ).global;
+      return {
+        workspaceId,
+        driveId,
+        slug,
+        rosters: state.rosters,
+        botAddress: state.switchboard.address,
+      };
+    },
+    async createProject(owner, workspace, key) {
+      const created = await call<{ createProject: { projectId: string } }>(
+        CREATE_PROJECT,
+        { workspaceId: workspace.workspaceId, key },
+        owner,
+      );
+      if (!created.data) failed("createProject", created);
+      return created.data.createProject.projectId;
+    },
+    async createTicket(workspace, projectId, title, actions = []) {
+      const project = await switchboard.client.read.get(projectId);
+      const todo = (
+        project.state as unknown as {
+          global: { statuses: { id: string; category: string }[] };
+        }
+      ).global.statuses.find((status) => status.category === "UNSTARTED")!;
+      const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
+      const ticket = await switchboard.client.read.newDocument(
+        "ticket-landia/ticket",
+        { initialState: { auth: policy } },
+      );
+      (ticket.state as { auth?: unknown }).auth = policy;
+      const added = await switchboard.client.write.drives.addFile(
+        workspace.driveId,
+        ticket,
+      );
+      await added.readable;
+      await run(added.documentId, [
+        Ticket.actions.initTicket({
+          projectId,
+          title,
+          description: "",
+          revisionId: generateId(),
+          statusId: todo.id,
+          sortKey: `a${Date.now().toString(36)}`,
+          priority: "NONE",
+          source: "NATIVE",
+          at: new Date().toISOString(),
+        } as never),
+        ...actions,
+      ]);
+      return added.documentId;
+    },
+    async addMember(workspace, member, role = "members") {
+      const group = await switchboard.client.read.getDocumentModelModule(
+        "powerhouse/reactor-group",
+      );
+      const addMember = (
+        group.actions as Record<string, (input: object) => Action>
+      ).addMember;
+      const address = member.address.toLowerCase();
+      await run(workspace.rosters[role], [addMember({ address })]);
+      await run(workspace.workspaceId, [
+        Workspace.actions.upsertMemberProfile({
+          profile: {
+            id: generateId(),
+            address,
+            handle: address.slice(2, 8),
+            displayName: null,
+            avatarUrl: null,
+            githubLogin: null,
+            githubUserId: null,
+            autoWatch: null,
+            joinedAt: new Date().toISOString(),
+          },
+          at: new Date().toISOString(),
+        }),
+      ]);
+    },
+    async stop() {
+      await switchboard.stop();
+      await renown.stop();
+    },
+  };
+}
+
+/** Polls `read` every 100 ms until `done` or `ms` pass; returns the last value. */
+export async function until<T>(
+  read: () => Promise<T>,
+  done: (value: T) => boolean,
+  ms: number,
+): Promise<T> {
+  const deadline = Date.now() + ms;
+  let value = await read();
+  while (!done(value) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    value = await read();
+  }
+  return value;
+}
