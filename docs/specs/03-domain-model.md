@@ -612,7 +612,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 
 | Owner | Tables |
 |---|---|
-| allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
+| allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`, `allocator_claims`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
 | every processor factory that starts a timer | `processor_locks` (processor name, holder, heartbeat), the timer lock of [02](02-architecture.md#processor-instances). It never gates `onOperations` (Q31) |
 | github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
 | notifier | `notifier_ticket`, `notifier_plan`, `notifier_mentions`, `notifier_access`: snapshots for diffing and the mentions already notified; columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
@@ -634,7 +634,7 @@ Recovery, which a restore and a workspace move both use:
 | Issue link table | `Ticket.github` (`githubRepoId`, `number`) |
 | Comment map | `Comment.github` |
 
-Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
+Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
 
 ## Acceptance criteria
 
