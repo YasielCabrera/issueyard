@@ -1,0 +1,13 @@
+# Spike parts still open
+
+Each row is a part of a spike that has a recorded result but hasn't run in full. The test for [16](../docs/specs/16-testing-and-verification.md#acceptance-criteria) AC 16-6 (`scripts/criteria/spike-records.test.ts`) reads this table. It fails when a spike's README no longer contains the text in "README names", and when a README says a part is still open but has no row here. Delete a row when the part closes, in the same change that records its result.
+
+| Spike | Open part                                                                                                      | README names                       | Closes when                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------- |
+| Q8    | The run: the three credential lifetimes and a 90-day agent delegation on the real Renown                       | the run is open                    | Steps 1, 2 and 4 of the [wallet checklist](wallet-checklist.md) are recorded |
+| Q23   | The offline restart against the real Renown                                                                    | step 3 of the [wallet checklist]   | Step 3 of the wallet checklist is recorded                                   |
+| Q26   | The desktop Switchboard's key delegated through the real Renown                                                | step 4b of the [wallet checklist]  | Step 4b of the wallet checklist is recorded                                  |
+| Q28   | The page's CSP set at start in the Tauri window                                                                | needs the Tauri window             | Run at the start of M7 ([roadmap](../docs/roadmap.md))                       |
+| Q33   | Redirect sign-in and claim on the real Renown                                                                  | step 1 of the [wallet checklist]   | Step 1 of the wallet checklist is recorded                                   |
+| Q33   | The window part: sign-in into the Tauri window, the window's origin, the staged plugin, the port, the keychain | For chunk 5, with the Tauri window | Run at the start of M7 ([roadmap](../docs/roadmap.md))                       |
+| Q37   | What the real Renown answers for an expired credential                                                         | step 1d of the [wallet checklist]  | Step 1d of the wallet checklist is recorded, a week after step 1             |
