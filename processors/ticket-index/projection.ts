@@ -512,18 +512,22 @@ export class Projection {
             .execute(),
         }
       : null;
+    const isBot = signedByBot(signer, workspace.bot, at);
+    const input = inputOf<Record<string, unknown>>(entry);
     const activity = applied(entry)
       ? activityFor(
           {
             type,
-            input: inputOf<Record<string, unknown>>(entry),
+            input,
             signerAddress: signer.address,
+            // 05: the activity reads `reason` only from the bot.
+            reason:
+              isBot && typeof input.reason === "string" ? input.reason : null,
           },
           previous,
           after,
         )
       : null;
-    const isBot = signedByBot(signer, workspace.bot, at);
     const creator = creatorOf(state, type, signer, isBot, at);
     const key = state.number !== null ? `${project.key}-${state.number}` : null;
     const values = {

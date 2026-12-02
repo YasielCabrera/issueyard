@@ -5,6 +5,7 @@ import type {
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
+import type { Kysely } from "kysely";
 import { runRecovery } from "../shared/index.js";
 import { documentViewReader } from "../shared/index.js";
 import type { IndexResolver } from "./projection.js";
@@ -152,4 +153,55 @@ export const indexLookups = {
       .where("parent_id", "=", ticketId)
       .execute();
   },
+  async archiveCandidates() {
+    if (!opened) return [];
+    return archiveCandidates(await opened);
+  },
 };
+
+/**
+ * 05 "Archive": unarchived tickets in a closed category, with the later of
+ * entering their status (the open `status_history` row) and their last
+ * RESTORE (its `activity` row), which is when the auto-archive count starts.
+ */
+export async function archiveCandidates(db: Kysely<DB>) {
+  const rows = await db
+    .selectFrom("tickets")
+    .innerJoin("status_history", (join) =>
+      join
+        .onRef("status_history.ticket_id", "=", "tickets.id")
+        .on("status_history.left_at", "is", null),
+    )
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("activity")
+          .select(["ticket_id", (e) => e.fn.max("at").as("restored_at")])
+          .where("type", "=", "restore")
+          .groupBy("ticket_id")
+          .as("restores"),
+      (join) => join.onRef("restores.ticket_id", "=", "tickets.id"),
+    )
+    .select([
+      "tickets.id",
+      "tickets.project_id",
+      "tickets.status_category",
+      "status_history.entered_at",
+      "restores.restored_at",
+    ])
+    .where("tickets.archived_at", "is", null)
+    .where("tickets.status_category", "in", ["COMPLETED", "CANCELED"])
+    .execute();
+  return rows.map((row) => {
+    const entered = new Date(row.entered_at as unknown as string);
+    const restored = row.restored_at
+      ? new Date(row.restored_at as unknown as string)
+      : undefined;
+    return {
+      id: row.id,
+      project_id: row.project_id,
+      status_category: row.status_category,
+      since: restored && restored > entered ? restored : entered,
+    };
+  });
+}

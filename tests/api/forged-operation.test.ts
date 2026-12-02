@@ -86,6 +86,12 @@ describe("forged operations", () => {
         ticketsWithLabel: none,
         relationsTo: none,
         childrenOf: none,
+        archiveCandidates: none,
+      },
+      {
+        project: () => Promise.resolve(undefined),
+        parentOf: () => Promise.resolve(undefined),
+        lastParentChange: () => Promise.resolve(undefined),
       },
     );
     await index.onOperations([

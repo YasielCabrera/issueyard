@@ -15,8 +15,10 @@ import { up } from "./processor.js";
 import {
   AutomationService,
   type AutomationDB,
+  type Documents,
   type IndexLookups,
 } from "./service.js";
+import { systemClock, type Clock } from "../shared/index.js";
 
 let db: IRelationalDb | undefined;
 
@@ -31,7 +33,12 @@ const workspace = {
   rosters: ROSTERS,
 };
 
-function setup(lookups: Partial<IndexLookups> = {}, hostKey = BOT_KEY) {
+function setup(
+  lookups: Partial<IndexLookups> = {},
+  hostKey = BOT_KEY,
+  documents: Partial<Documents> = {},
+  clock: Clock = systemClock,
+) {
   const sent: {
     documentId: string;
     type: string;
@@ -66,8 +73,16 @@ function setup(lookups: Partial<IndexLookups> = {}, hostKey = BOT_KEY) {
           ticketsWithLabel: () => Promise.resolve([]),
           relationsTo: () => Promise.resolve([]),
           childrenOf: () => Promise.resolve([]),
+          archiveCandidates: () => Promise.resolve([]),
           ...lookups,
         },
+        {
+          project: () => Promise.resolve(undefined),
+          parentOf: () => Promise.resolve(undefined),
+          lastParentChange: () => Promise.resolve(undefined),
+          ...documents,
+        },
+        clock,
       );
     },
   };

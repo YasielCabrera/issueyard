@@ -5,10 +5,22 @@ import type {
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
-import { documentViewReader, WorkspaceDirectory } from "../shared/index.js";
+import {
+  applied,
+  documentViewReader,
+  globalOperations,
+  WorkspaceDirectory,
+  type DocumentReader,
+  type DocumentSource,
+} from "../shared/index.js";
 import { indexLookups } from "../ticket-index/index.js";
 import { Automation } from "./processor.js";
-import { AutomationService, type AutomationDB } from "./service.js";
+import {
+  AutomationService,
+  type AutomationDB,
+  type Documents,
+  type ProjectSettings,
+} from "./service.js";
 
 const NAMESPACE = Automation.getNamespace("");
 
@@ -19,10 +31,53 @@ let opened:
   | Promise<{ db: IRelationalDb<AutomationDB>; service: AutomationService }>
   | undefined;
 
+/** Stops the daily jobs of the store before a restart in the same process. */
+let stopDailyJobs: (() => void) | undefined;
+
+/** The jobs' reads of the documents, through the reactor's read models. */
+function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
+  const global = async <T>(id: string) =>
+    (await read(id))?.state.global as T | undefined;
+  return {
+    async project(projectId) {
+      const state = await global<{
+        statuses?: ProjectSettings["statuses"];
+        deletedStatuses?: ProjectSettings["deletedStatuses"];
+        automation?: { autoArchive?: ProjectSettings["autoArchive"] };
+      }>(projectId);
+      if (!state?.statuses || !state.automation?.autoArchive) return undefined;
+      return {
+        statuses: state.statuses,
+        deletedStatuses: state.deletedStatuses ?? [],
+        autoArchive: state.automation.autoArchive,
+      };
+    },
+    async parentOf(ticketId) {
+      return (await global<{ parentId?: string | null }>(ticketId))?.parentId;
+    },
+    async lastParentChange(ticketId) {
+      const operations = await globalOperations(source, ticketId).catch(
+        () => [],
+      );
+      const last = operations
+        .filter(
+          (operation) =>
+            operation.action.type === "SET_PARENT" &&
+            applied({ operation } as never),
+        )
+        .at(-1);
+      return last
+        ? { id: last.id, timestampUtcMs: last.timestampUtcMs }
+        : undefined;
+    },
+  };
+}
+
 export const automationFactoryBuilder: ProcessorFactoryBuilder = (
   module: IProcessorHostModule,
 ) => {
-  const directory = new WorkspaceDirectory(documentViewReader(module));
+  const reader = documentViewReader(module);
+  const directory = new WorkspaceDirectory(reader);
   if (openedFor !== module.relationalDb) {
     openedFor = module.relationalDb;
     opened = undefined;
@@ -42,7 +97,10 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
         info: (workspaceId) => directory.info(workspaceId),
       },
       indexLookups,
+      documentsOf(reader, module.read as unknown as DocumentSource),
     );
+    stopDailyJobs?.();
+    stopDailyJobs = service.startDailyJobs();
     return { db, service };
   })();
   opened.catch(() => undefined);
