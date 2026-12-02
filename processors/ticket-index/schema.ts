@@ -41,6 +41,17 @@ export interface ActivityTable {
   type: string;
 }
 
+export interface DocumentFlagsTable {
+  at: Timestamp;
+  document_id: string;
+  document_type: string;
+  drive_id: string;
+  operation_id: string;
+  reason: string;
+  signer_address: string | null;
+  signer_app_key: string | null;
+}
+
 export interface IndexChangesTable {
   at: Timestamp;
   drive_id: string;
@@ -48,6 +59,14 @@ export interface IndexChangesTable {
   kind: string;
   project_id: string | null;
   seq: Generated<Int8>;
+}
+
+export interface IndexErrorsTable {
+  at: Timestamp;
+  document_id: string;
+  drive_id: string;
+  error: string;
+  operation_id: string;
 }
 
 export interface LabelsTable {
@@ -190,9 +209,23 @@ export interface TicketWatchersTable {
   ticket_id: string;
 }
 
+export interface WorkspacesTable {
+  bot_addresses: Json;
+  bot_app_key: string;
+  drive_id: string;
+  former_bot_keys: Json;
+  head_operation_index: number;
+  id: string;
+  name: string;
+  rosters: Json;
+  slug: string;
+}
+
 export interface DB {
   activity: ActivityTable;
+  document_flags: DocumentFlagsTable;
   index_changes: IndexChangesTable;
+  index_errors: IndexErrorsTable;
   labels: LabelsTable;
   members: MembersTable;
   projects: ProjectsTable;
@@ -206,4 +239,5 @@ export interface DB {
   ticket_search_text: TicketSearchTextTable;
   ticket_watchers: TicketWatchersTable;
   tickets: TicketsTable;
+  workspaces: WorkspacesTable;
 }

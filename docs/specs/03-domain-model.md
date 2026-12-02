@@ -536,6 +536,9 @@ The list is complete: the subgraph reads no other table and no column that isn't
 
 | Table | Columns |
 |---|---|
+| `workspaces` | id, slug, name, bot_app_key, former_bot_keys (JSON: each former key with its `replacedAt`), bot_addresses (JSON: the addresses the bot signed in as, for the policy check), rosters (JSON), head_operation_index (from the workspace document; the bot key gives `ActorKind` and the forged-operation check) |
+| `document_flags` | document_id, reason (`OFF_TEMPLATE` or `FORGED_OPERATION`), document_type, operation_id, signer_address, signer_app_key, at. An `OFF_TEMPLATE` row is the quarantine of [04](04-identity-and-access.md#building-and-adopting-a-policy): the document has no other row in any table. A `FORGED_OPERATION` row marks a document that holds a bot-only operation its bot didn't sign ([14 §4](14-security.md#4-authorization-invariants)) |
+| `index_errors` | document_id, operation_id, error, at (an operation the processor couldn't index; `indexStatus.error` reads the newest) |
 | `projects` | id, workspace_id, key, name, restricted, archived_at, features (JSON), head_operation_index |
 | `statuses` | project_id, id, name, category, position (array index), color, is_default |
 | `labels` | project_id, id, name, color, group_id |
