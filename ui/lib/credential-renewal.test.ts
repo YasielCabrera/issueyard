@@ -29,6 +29,18 @@ describe("credential renewal", () => {
   let clock: TestClock;
   let statuses: RenewalStatus[];
   let cancel: () => void;
+  /** Renown calls the renewal started and that haven't settled yet. */
+  let inFlight = 0;
+  const tracked =
+    <T>(work: () => Promise<T>) =>
+    async (): Promise<T> => {
+      inFlight++;
+      try {
+        return await work();
+      } finally {
+        inFlight--;
+      }
+    };
 
   beforeEach(async () => {
     double = await RenownDouble.start({ lifetimeDays: 7 });
@@ -44,15 +56,16 @@ describe("credential renewal", () => {
     cancel = scheduleRenewal({
       clock,
       expiresAt: () => renown.user?.credential?.expirationDate,
-      fetchLatest: () =>
+      fetchLatest: tracked(() =>
         fetchLatestExpiry(
           double.url,
           { address: alice.address, chainId: 1 },
           alice.appKey,
         ),
-      adopt: async () => {
+      ),
+      adopt: tracked(async () => {
         await renown.login(alice.did);
-      },
+      }),
       onStatus: (status) => statuses.push(status),
     });
   });
@@ -64,11 +77,21 @@ describe("credential renewal", () => {
 
   const expiry = () =>
     Date.parse(renown.user?.credential?.expirationDate ?? "");
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  /**
+   * Waits until the renewal's Renown calls have settled. The renewal goes on
+   * in microtasks after a call settles, so one more tick lets it start its
+   * next call, or finish.
+   */
+  async function settled() {
+    do await tick();
+    while (inFlight > 0);
+  }
   /** Moves the clock by whole hours, letting each renewal's requests finish. */
   async function advance(ms: number) {
     for (let moved = 0; moved < ms; moved += RETRY_MS) {
       clock.advance(Math.min(RETRY_MS, ms - moved));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await settled();
     }
   }
 
