@@ -97,7 +97,7 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
         info: (workspaceId) => directory.info(workspaceId),
       },
       indexLookups,
-      documentsOf(reader, module.read as unknown as DocumentSource),
+      documentsOf(reader, module.read),
     );
     stopDailyJobs?.();
     stopDailyJobs = service.startDailyJobs();

@@ -193,10 +193,8 @@ export async function archiveCandidates(db: Kysely<DB>) {
     .where("tickets.status_category", "in", ["COMPLETED", "CANCELED"])
     .execute();
   return rows.map((row) => {
-    const entered = new Date(row.entered_at as unknown as string);
-    const restored = row.restored_at
-      ? new Date(row.restored_at as unknown as string)
-      : undefined;
+    const entered = new Date(row.entered_at);
+    const restored = row.restored_at ? new Date(row.restored_at) : undefined;
     return {
       id: row.id,
       project_id: row.project_id,

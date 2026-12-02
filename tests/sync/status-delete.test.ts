@@ -76,7 +76,7 @@ describe("deleting a status", () => {
         statusId,
         sortKey: "a1",
         at: new Date().toISOString(),
-      } as never);
+      });
     const listed: string[] = [];
     for (const title of ["One", "Two"]) {
       const id = await tracker.createTicket(workspace, projectId, title);

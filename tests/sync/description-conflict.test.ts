@@ -76,7 +76,7 @@ async function descriptionOn(client: ClientPeer["client"], id: string) {
 
 async function operationsOn(client: ClientPeer["client"], id: string) {
   const page = await client.read.getOperations(id, { scopes: ["global"] });
-  return page.results as Operation[];
+  return page.results;
 }
 
 beforeAll(async () => {

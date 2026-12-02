@@ -47,10 +47,10 @@ function record() {
     [process.stderr, "warn"],
   ] as const) {
     const original = stream.write.bind(stream);
-    stream.write = ((chunk: unknown, ...rest: unknown[]) => {
+    stream.write = (chunk: unknown, ...rest: unknown[]) => {
       recorded.push({ level, text: String(chunk) });
       return (original as (...a: unknown[]) => boolean)(chunk, ...rest);
-    }) as typeof stream.write;
+    };
     restore.push(() => (stream.write = original));
   }
 }

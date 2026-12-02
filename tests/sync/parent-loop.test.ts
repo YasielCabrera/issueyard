@@ -109,7 +109,7 @@ describe("a parent loop made offline", () => {
           Ticket.actions.setParent({
             parentId,
             at: new Date().toISOString(),
-          } as never),
+          }),
         ])
       ).readable;
     await set(laptop.peer, a, b);
