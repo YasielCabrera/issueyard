@@ -4,14 +4,7 @@
 import { RenownBuilder, type Renown } from "@renown/sdk/node";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  test,
-} from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { RenownDouble } from "../../tests/harness/renown/index.ts";
 import {
   handleHostKey,
@@ -28,15 +21,12 @@ let root: string;
 let renown: Renown;
 let delegated: number;
 
-beforeAll(async () => {
+// Each test gets its own double: it records every console approval, and a
+// test counts them.
+beforeEach(async () => {
   double = await RenownDouble.start();
   owner = double.account("owner");
   other = double.account("other");
-});
-
-afterAll(() => double.stop());
-
-beforeEach(async () => {
   mkdirSync(path.join(process.cwd(), ".ph"), { recursive: true });
   root = mkdtempSync(path.join(process.cwd(), ".ph", "host-key-test-"));
   renown = await new RenownBuilder("switchboard", {
@@ -46,8 +36,9 @@ beforeEach(async () => {
   }).build();
   delegated = 0;
 });
-afterEach(() => {
+afterEach(async () => {
   rmSync(root, { recursive: true, force: true });
+  await double.stop();
 });
 
 function delegation(timeoutMs?: number) {
