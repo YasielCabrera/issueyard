@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { atLeast, findTicket, roleOf, ticketKey } from "./workspace.js";
+import {
+  atLeast,
+  filesFromEdges,
+  findTicket,
+  roleOf,
+  ticketKey,
+} from "./workspace.js";
 import { project, ticket } from "../screens/testing/documents.js";
 
 const ALICE = "0xa11ce00000000000000000000000000000000001";
@@ -51,17 +57,30 @@ describe("ticket keys", () => {
   });
 });
 
-import { rosterFallback } from "./workspace.js";
-
-describe("roles without readable rosters", () => {
-  it("make the workspace's first member the owner and the others members", () => {
-    const members = [
-      { address: ALICE },
-      { address: "0xb0b0000000000000000000000000000000000002" },
-    ];
-    expect(rosterFallback(ALICE, ALICE, members)).toBe("owner");
-    expect(rosterFallback(members[1].address, ALICE, members)).toBe("member");
-    expect(rosterFallback("0xc0", ALICE, members)).toBeNull();
+describe("a drive's files from its relationships", () => {
+  it("reads a reactor-drive's types from the edges and a document-drive's from its documents", async () => {
+    const asked: string[][] = [];
+    const files = await filesFromEdges(
+      [
+        {
+          targetId: "b",
+          relationshipType: "drive/child",
+          metadata: { kind: "file", documentType: "ticket-landia/workspace" },
+        },
+        { targetId: "a", relationshipType: "child" },
+        { targetId: "c", relationshipType: "watches" },
+        { targetId: "d", relationshipType: "child" },
+      ],
+      async (ids) => {
+        asked.push(ids);
+        return new Map([["a", "ticket-landia/ticket"]]);
+      },
+    );
+    expect(asked).toEqual([["a", "d"]]);
+    expect(files.map((f) => [f.id, f.documentType])).toEqual([
+      ["a", "ticket-landia/ticket"],
+      ["b", "ticket-landia/workspace"],
+    ]);
   });
 });
 
@@ -72,5 +91,12 @@ describe("provisional keys after a move", () => {
     const moved = ticket({ projectId: ops.header.id, number: null });
     const key = `TL-·${moved.header.id.slice(0, 4)}`;
     expect(findTicket(key, [moved], [tl, ops])).toBe(moved);
+  });
+
+  it("still find the ticket once its number arrives", () => {
+    const ops = project({ key: "OPS" });
+    const numbered = ticket({ projectId: ops.header.id, number: 1 });
+    const key = `OPS-·${numbered.header.id.slice(0, 4)}`;
+    expect(findTicket(key, [numbered], [ops])).toBe(numbered);
   });
 });

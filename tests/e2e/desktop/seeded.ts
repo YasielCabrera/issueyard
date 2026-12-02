@@ -1,11 +1,9 @@
 // A workspace built inside Connect's own reactor, signed as the signed-in
-// user: a drive with the workspace document and two projects, as
-// createWorkspace and createProject leave them. It stands in
-// for those mutations while their documents don't reach Connect: on
-// 6.3.0-dev.17 a document they add to the reactor-drive is no child of the
-// drive, so the drive's sync never carries it. Nothing is synced to the
-// Switchboard; the ticket screens read and write the local copy, as 02
-// "Write path" has them do.
+// user: a drive with the rosters, the workspace document and two projects,
+// in the shape createWorkspace and createProject leave them. It gives the
+// ticket screens a workspace without a Switchboard round trip. Nothing is
+// synced to the Switchboard; the ticket screens read and write the local
+// copy, as 02 "Write path" has them do.
 import type { Page } from "@playwright/test";
 
 export type Seeded = {
@@ -94,14 +92,20 @@ export function seedWorkspace(page: Page, owner: string): Promise<Seeded> {
           ).readable;
         return added.documentId;
       };
-      // Connect has no powerhouse/reactor-group model, so the rosters are
-      // ids only; the UI then takes the workspace's first member as owner.
+      // The rosters are group documents, as createWorkspace makes them,
+      // and the UI reads every role from them (04 "Role rules").
+      const roster = (members: string[]) =>
+        add(
+          "powerhouse/reactor-group",
+          "roster",
+          members.map((address) => action("ADD_MEMBER", { address })),
+        );
       const rosters = {
-        owners: crypto.randomUUID(),
-        admins: crypto.randomUUID(),
-        members: crypto.randomUUID(),
-        guests: crypto.randomUUID(),
-        bots: crypto.randomUUID(),
+        owners: await roster([owner]),
+        admins: await roster([]),
+        members: await roster([]),
+        guests: await roster([]),
+        bots: await roster([]),
       };
       const workspaceId = await add("ticket-landia/workspace", "Acme", [
         action("INIT_WORKSPACE", {
