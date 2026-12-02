@@ -47,10 +47,12 @@ export const Route = createFileRoute("/_app/$workspace")({
 
 function WorkspaceLayout() {
   const { driveId } = Route.useLoaderData();
+  const { workspace: slug } = Route.useParams();
   return (
     <Suspense fallback={<ContentSkeleton />}>
       <WorkspaceScope
         driveId={driveId}
+        slug={slug}
         fallback={
           <LayoutOutlet
             index={<ScreenPlaceholder screen="screen.workspace" />}

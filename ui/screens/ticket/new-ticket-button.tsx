@@ -2,10 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { Button } from "../../components/ui/button.js";
 import { useGo } from "../../lib/links.js";
-import {
-  RESERVED_WORKSPACE_SLUGS,
-  WORKSPACE_SLUG,
-} from "../../lib/reserved-names.js";
+import { RESERVED_WORKSPACE_SLUGS } from "../../lib/reserved-names.js";
 import { t } from "../../strings/index.js";
 
 /**
@@ -17,7 +14,7 @@ export function NewTicketButton() {
   const go = useGo();
   const slug = location.pathname.split("/")[1] ?? "";
   const inWorkspace =
-    WORKSPACE_SLUG.test(slug) && !RESERVED_WORKSPACE_SLUGS.includes(slug);
+    slug !== "" && !RESERVED_WORKSPACE_SLUGS.includes(slug.toLowerCase());
   return (
     <Button
       variant="outline"

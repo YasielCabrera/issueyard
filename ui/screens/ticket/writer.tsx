@@ -11,7 +11,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { ticketPolicy } from "../../../document-models/ticket/policy.js";
 import type { Action } from "document-model";
 import type { TicketAction, WorkspaceState } from "../../lib/workspace.js";
-import { TICKET_TYPE } from "../../lib/workspace.js";
+import { TICKET_TYPE, notifyDriveChanged } from "../../lib/workspace.js";
 
 /** A write the reducer or the policy refused; `code` names the error. */
 export class WriteRejected extends Error {
@@ -113,6 +113,7 @@ export function reactorWriter(client: Client): TicketWriter {
         input.actions,
       );
       check(await handle.readable);
+      notifyDriveChanged(input.driveId);
     },
     async execute(documentId, actions) {
       const handle = await client.write.execute(documentId, "main", actions);

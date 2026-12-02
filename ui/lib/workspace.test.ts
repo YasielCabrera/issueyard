@@ -50,3 +50,27 @@ describe("ticket keys", () => {
     expect(findTicket("TL-43", tickets, projects)).toBeUndefined();
   });
 });
+
+import { rosterFallback } from "./workspace.js";
+
+describe("roles without readable rosters", () => {
+  it("make the workspace's first member the owner and the others members", () => {
+    const members = [
+      { address: ALICE },
+      { address: "0xb0b0000000000000000000000000000000000002" },
+    ];
+    expect(rosterFallback(ALICE, ALICE, members)).toBe("owner");
+    expect(rosterFallback(members[1].address, ALICE, members)).toBe("member");
+    expect(rosterFallback("0xc0", ALICE, members)).toBeNull();
+  });
+});
+
+describe("provisional keys after a move", () => {
+  it("still find the ticket under the old project's key", () => {
+    const tl = project({ key: "TL" });
+    const ops = project({ key: "OPS" });
+    const moved = ticket({ projectId: ops.header.id, number: null });
+    const key = `TL-·${moved.header.id.slice(0, 4)}`;
+    expect(findTicket(key, [moved], [tl, ops])).toBe(moved);
+  });
+});

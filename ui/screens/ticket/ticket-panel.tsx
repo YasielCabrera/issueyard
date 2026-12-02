@@ -36,6 +36,7 @@ export function useTicketScope(ticket: TicketDocument): TicketScope {
     projects: data.projects,
     tickets: data.tickets,
     workspace: data.workspace,
+    slug: data.slug,
     driveId: data.driveId,
     folders: data.folders,
     me: data.me,
@@ -138,7 +139,7 @@ export function TicketPanelHost() {
   const remote = useRemoteRef(ref, ticket !== undefined);
   const current = `${location.pathname}${location.searchStr}`;
   const close = () => go(withTicket(current, undefined));
-  const slug = workspace.state.global.slug;
+  const { slug } = useWorkspace();
   const canonical = ticket ? keyOf({ projects }, ticket) : undefined;
 
   useEffect(() => {
@@ -247,7 +248,7 @@ export function TicketPage(props: { ticketKey: string }) {
   const wide = useMinWidth(1280);
   const ticket = findTicket(props.ticketKey, tickets, projects);
   const remote = useRemoteRef(props.ticketKey, ticket !== undefined);
-  const slug = workspace.state.global.slug;
+  const { slug } = useWorkspace();
   const canonical = ticket ? keyOf({ projects }, ticket) : undefined;
   useEffect(() => {
     if (canonical && canonical !== props.ticketKey)

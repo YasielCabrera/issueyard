@@ -33,6 +33,8 @@ export type TicketScope = {
   projects: ProjectDocument[];
   tickets: TicketDocument[];
   workspace: WorkspaceDocument;
+  /** The URL's workspace segment. */
+  slug: string;
   driveId: string;
   folders: Map<string, { root?: string; tickets?: string }>;
   me: string | undefined;

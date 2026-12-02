@@ -28,11 +28,10 @@ export function homeProject(
  * project"; with one, its board.
  */
 export function WorkspaceHome() {
-  const { workspace, projects, role } = useWorkspace();
+  const { workspace, projects, role, slug } = useWorkspace();
   const api = useIndexApi();
   const go = useGo();
   const [creating, setCreating] = useState(false);
-  const slug = workspace.state.global.slug;
   const target = homeProject(
     projects,
     workspace.state.global.settings.defaultProjectId ?? null,

@@ -79,7 +79,7 @@ export function NewTicketHost(props: { children: ReactNode }) {
   } | null>(null);
   const params = new URLSearchParams(location.searchStr);
   const fromLink = params.get("newTicket") === "1";
-  const slug = data.workspace.state.global.slug;
+  const slug = data.slug;
   const routeProject = (() => {
     const segment = location.pathname.split("/")[2];
     if (!segment) return undefined;
@@ -99,9 +99,12 @@ export function NewTicketHost(props: { children: ReactNode }) {
     [routeProject],
   );
 
+  const prefilled = ["project", "title", "description"].some((name) =>
+    params.has(name),
+  );
   const linkPrefill: NewTicketPrefill | undefined = fromLink
     ? {
-        fromLink: true,
+        fromLink: prefilled,
         projectId:
           data.projects.find(
             (p) =>

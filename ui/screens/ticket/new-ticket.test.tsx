@@ -167,6 +167,7 @@ describe("the provisional key", () => {
     await screen.findByRole("region", { name: t("ticket.activity.title") });
     const data = (): WorkspaceData => ({
       driveId: "drive",
+      slug: "acme",
       workspace: ws,
       projects: [tl],
       tickets: h.tickets(),

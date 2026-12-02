@@ -38,18 +38,25 @@ export const useOptionalWorkspace = () => useContext(WorkspaceContext);
  */
 export function WorkspaceScope(props: {
   driveId: string;
+  /** The URL's workspace segment. */
+  slug: string;
   children: ReactNode;
   /** What a drive with no workspace document shows. */
   fallback: ReactNode;
 }) {
   const data = useWorkspaceData(props.driveId);
-  const slug = data?.workspace.state.global.slug;
+  const slug = props.slug;
+  const found = data !== null && data !== undefined;
   useEffect(() => {
-    if (slug) rememberWorkspace(slug);
-  }, [slug]);
+    if (found) rememberWorkspace(slug);
+  }, [found, slug]);
   if (data === null) return <>{props.fallback}</>;
   if (!data) return <ContentSkeleton />;
-  return <WorkspaceProvider data={data}>{props.children}</WorkspaceProvider>;
+  return (
+    <WorkspaceProvider data={{ ...data, slug }}>
+      {props.children}
+    </WorkspaceProvider>
+  );
 }
 
 const ProjectContext = createContext<ProjectDocument | null>(null);

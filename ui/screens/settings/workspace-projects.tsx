@@ -15,10 +15,10 @@ import { CreateProjectDialog } from "../project/create-project-dialog.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 
 export function WorkspaceProjectsRoute() {
-  const { workspace, projects, role } = useWorkspace();
+  const { workspace, projects, role, slug } = useWorkspace();
   return (
     <WorkspaceProjects
-      slug={workspace.state.global.slug}
+      slug={slug}
       workspaceId={workspace.header.id}
       projects={projects}
       role={role}

@@ -83,7 +83,7 @@ function TicketRow(props: {
       )}
       {status && <StatusIcon category={status.category} color={status.color} />}
       <AppLink
-        href={withTicket(`/${scope.workspace.state.global.slug}`, key)}
+        href={withTicket(`/${scope.slug}`, key)}
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         <span className="text-xs text-muted-foreground tabular-nums">

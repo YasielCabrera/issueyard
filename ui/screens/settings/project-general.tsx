@@ -44,7 +44,7 @@ const NO_LEAD = "none";
 
 export function ProjectGeneralRoute() {
   const project = useProject();
-  const { workspace, role } = useWorkspace();
+  const { workspace, role, slug } = useWorkspace();
   const [, dispatch] = useDispatch(project);
   const go = useGo();
   return (
@@ -56,7 +56,7 @@ export function ProjectGeneralRoute() {
       dispatch={dispatch}
       api={useIndexApi()}
       onKeyChanged={(key) =>
-        go(paths.projectSettings(workspace.state.global.slug, key), {
+        go(paths.projectSettings(slug, key), {
           replace: true,
         })
       }

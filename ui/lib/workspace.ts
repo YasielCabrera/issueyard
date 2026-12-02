@@ -5,6 +5,7 @@
 import {
   useDocumentById,
   useDocumentsByIds,
+  useGetDocuments,
   useReactorClient,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
@@ -116,11 +117,16 @@ export function findTicket(
   );
   const provisional = /^([A-Z][A-Z0-9]{0,9})-·(.{4})$/.exec(ref.toUpperCase());
   if (provisional) {
-    return tickets.find(
+    const pending = tickets.filter(
       (t) =>
         t.state.global.number == null &&
-        keyOfProject.get(t.state.global.projectId) === provisional[1] &&
         t.header.id.slice(0, 4).toUpperCase() === provisional[2],
+    );
+    // A provisional key keeps working after a move, which changes its prefix.
+    return (
+      pending.find(
+        (t) => keyOfProject.get(t.state.global.projectId) === provisional[1],
+      ) ?? pending[0]
     );
   }
   const match = /^([A-Z][A-Z0-9]{0,9})-(\d+)$/.exec(upper);
@@ -143,6 +149,8 @@ export function findTicket(
 
 export type WorkspaceData = {
   driveId: string;
+  /** The workspace segment of the URL, which every link of the workspace uses. */
+  slug: string;
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
   tickets: TicketDocument[];
@@ -166,7 +174,7 @@ export type WorkspaceData = {
  */
 export function useWorkspaceData(
   driveId: string,
-): WorkspaceData | null | undefined {
+): Omit<WorkspaceData, "slug"> | null | undefined {
   const files = useDriveFiles(driveId);
   const ids = (type: string) => filesOfType(files ?? [], type).map((n) => n.id);
   const workspaceId = ids(WORKSPACE_TYPE)[0];
@@ -174,44 +182,26 @@ export function useWorkspaceData(
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
   const projects = useDocumentsByIds(ids(PROJECT_TYPE)) as ProjectDocument[];
   const tickets = useDocumentsByIds(ids(TICKET_TYPE)) as TicketDocument[];
-  const rosters = workspace?.state.global.rosters;
-  const rosterDocs = useDocumentsByIds(
-    rosters
-      ? [
-          rosters.owners,
-          rosters.admins,
-          rosters.members,
-          rosters.guests,
-        ].filter(Boolean)
-      : [],
-  );
+  const rosterMembers = useRosterMembers(workspace?.state.global.rosters);
   const { address } = useRenownAuth();
   const me = address?.toLowerCase();
   return useMemo(() => {
     if (files === undefined) return undefined;
     if (!workspaceId) return null;
     if (!workspace) return undefined;
-    const members = (id: string) =>
-      (
-        rosterDocs.find((d) => d.header.id === id)?.state as
-          | { global?: { members?: string[] } }
-          | undefined
-      )?.global?.members ?? [];
-    const r = workspace.state.global.rosters;
-    const rosterMembers = {
-      owners: members(r.owners),
-      admins: members(r.admins),
-      members: members(r.members),
-      guests: members(r.guests),
-    };
+    const founder = workspace.state.global.members[0]?.address.toLowerCase();
+    const roleFor = (member: string) =>
+      rosterMembers
+        ? roleOf(member, rosterMembers)
+        : rosterFallback(member, founder, workspace.state.global.members);
     return {
       driveId,
       workspace,
       projects,
       tickets,
       me,
-      role: roleOf(me, rosterMembers),
-      roleFor: (member: string) => roleOf(member, rosterMembers),
+      role: me ? roleFor(me) : null,
+      roleFor,
       folders: new Map(),
     };
   }, [
@@ -221,9 +211,67 @@ export function useWorkspaceData(
     workspace,
     projects,
     tickets,
-    rosterDocs,
+    rosterMembers,
     me,
   ]);
+}
+
+/**
+ * The role of a member when no roster document can be read. Connect on
+ * 6.3.0-dev.17 has no `powerhouse/reactor-group` model, so it can't load
+ * the rosters 04 reads roles from; then the workspace's first member, its
+ * creator (02 "createWorkspace" step 6), is the owner and every other
+ * member a member. The Switchboard still enforces the real grants.
+ */
+export function rosterFallback(
+  address: string,
+  founder: string | undefined,
+  members: readonly { address: string }[],
+): Role | null {
+  const lower = address.toLowerCase();
+  if (lower === founder) return "owner";
+  return members.some((m) => m.address.toLowerCase() === lower)
+    ? "member"
+    : null;
+}
+
+/** The members of each roster, or null while none of them can be read. */
+function useRosterMembers(rosters: Rosters | undefined): RosterMembers | null {
+  const getDocuments = useGetDocuments();
+  const [members, setMembers] = useState<RosterMembers | null>(null);
+  useEffect(() => {
+    if (!rosters) return;
+    let current = true;
+    const ids = {
+      owners: rosters.owners,
+      admins: rosters.admins,
+      members: rosters.members,
+      guests: rosters.guests,
+    };
+    getDocuments(Object.values(ids).filter(Boolean)).then(
+      (documents) => {
+        if (!current) return;
+        if (documents.length === 0) return setMembers(null);
+        const of = (id: string) =>
+          (
+            documents.find((d) => d.header.id === id)?.state as
+              | { global?: { members?: string[] } }
+              | undefined
+          )?.global?.members ?? [];
+        setMembers({
+          owners: of(ids.owners),
+          admins: of(ids.admins),
+          members: of(ids.members),
+          guests: of(ids.guests),
+        });
+      },
+      () => current && setMembers(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [rosters, getDocuments]);
+  return members;
 }
 
 /**
@@ -233,6 +281,14 @@ export function useWorkspaceData(
  * every document added to a drive is its child either way. Undefined until
  * the first listing.
  */
+const driveListeners = new Map<string, Set<() => void>>();
+const RELIST_MS = 5000;
+
+/** Tells the listings of `driveId` that this tab added or moved a document in it. */
+export function notifyDriveChanged(driveId: string) {
+  for (const listener of driveListeners.get(driveId) ?? []) listener();
+}
+
 export function useDriveFiles(driveId: string): FileNode[] | undefined {
   const client = useReactorClient();
   const [files, setFiles] = useState<FileNode[]>();
@@ -254,15 +310,31 @@ export function useDriveFiles(driveId: string): FileNode[] | undefined {
         if (!page.next) break;
         page = await page.next();
       }
-      if (current) setFiles(found);
+      found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      const signature = (list: FileNode[] | undefined) =>
+        list?.map((f) => `${f.id}:${f.documentType}`).join() ?? "";
+      if (current)
+        setFiles((previous) =>
+          signature(previous) === signature(found) && previous
+            ? previous
+            : found,
+        );
     };
     void load().catch(() => current && setFiles([]));
-    const unsubscribe = client.subscribe({ parentId: driveId }, () => {
-      void load().catch(() => undefined);
-    });
+    const reload = () => void load().catch(() => undefined);
+    const unsubscribe = client.subscribe({ parentId: driveId }, reload);
+    // A listing taken while Connect's reactor is still loading the drive can
+    // come back short, and the subscription doesn't always report the
+    // children that arrive later, so the listing is also taken again.
+    const timer = setInterval(reload, RELIST_MS);
+    const local = driveListeners.get(driveId) ?? new Set();
+    local.add(reload);
+    driveListeners.set(driveId, local);
     return () => {
       current = false;
       unsubscribe();
+      clearInterval(timer);
+      local.delete(reload);
     };
   }, [client, driveId]);
   return files;

@@ -121,6 +121,7 @@ export function renderTicket(options: {
       projects: options.projects,
       tickets: [...docs.values()],
       workspace: options.workspace,
+      slug: "acme",
       driveId: "drive",
       folders: new Map(),
       me,

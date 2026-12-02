@@ -29,7 +29,7 @@ async function pick(
 }
 
 async function createProject(page: Page, name: string, key: string) {
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: t("project.create.title") });
   await dialog.getByLabel(t("project.create.name")).fill(name);
   await dialog.getByLabel(t("project.create.key")).fill(key);
   await dialog
@@ -39,7 +39,7 @@ async function createProject(page: Page, name: string, key: string) {
 }
 
 async function newTicket(page: Page, title: string) {
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
   await dialog.getByLabel(t("ticket.title"), { exact: true }).fill(title);
   await dialog.getByLabel(t("ticket.title"), { exact: true }).press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -111,7 +111,9 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   await detail
     .getByLabel(t("ticket.description.label"))
     .fill("Steps: open /login, sign in, land on /.");
-  await detail.getByLabel(t("ticket.description.label")).blur();
+  await detail
+    .getByRole("textbox", { name: t("ticket.description.label") })
+    .blur();
   await pick(page, detail, t("ticket.property.status"), "In Progress");
   await pick(page, detail, t("ticket.property.priority"), t("priority.high"));
   await pick(
@@ -204,7 +206,9 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   ).toContainText("acme/api#30");
 
   // A comment with a reply and a reaction.
-  const composer = detail.getByLabel(t("ticket.comment.label")).last();
+  const composer = detail
+    .getByLabel(t("ticket.comment.label"), { exact: true })
+    .last();
   await composer.fill("Reproduced on staging.");
   await composer.press("ControlOrMeta+Enter");
   const comment = activity
@@ -215,7 +219,7 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
     .getByRole("button", { name: t("ticket.comment.reply") })
     .click();
   await detail
-    .getByRole("textbox", { name: t("ticket.comment.label") })
+    .getByRole("textbox", { name: t("ticket.comment.label"), exact: true })
     .first()
     .fill("Fixed in the next build.");
   await detail
@@ -258,7 +262,9 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   // Move to OPS with its sub-ticket; the old key still opens it.
   await detail.getByRole("button", { name: t("ticket.menu") }).click();
   await page.getByRole("menuitem", { name: t("ticket.move.open") }).click();
-  const moveDialog = page.getByRole("dialog");
+  const moveDialog = page.getByRole("dialog").filter({
+    has: page.getByRole("combobox", { name: t("ticket.move.target") }),
+  });
   await expect(moveDialog).toContainText(
     t("ticket.move.subtree", { count: 1 }),
   );

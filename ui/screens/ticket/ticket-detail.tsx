@@ -140,7 +140,7 @@ export function TicketDetail(props: DetailProps) {
   const state = scope.ticket.state.global;
   const key = keyOf(scope, scope.ticket);
   const provisional = state.number == null;
-  const slug = scope.workspace.state.global.slug;
+  const slug = scope.slug;
   const subTickets = scope.project?.state.global.features.subTickets ?? true;
   const estimates = scope.project?.state.global.features.estimates ?? false;
 
