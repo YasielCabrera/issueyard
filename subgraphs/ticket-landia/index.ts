@@ -86,7 +86,7 @@ function packageVersion(): string {
   return "0.0.0";
 }
 
-/** `serverInfo`, served by both subgraphs. */
+/** `serverInfo`, and `publicServerInfo` of the public subgraph. */
 export function serverInfo() {
   return {
     version: packageVersion(),
