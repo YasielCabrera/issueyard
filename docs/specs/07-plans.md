@@ -67,7 +67,7 @@ The ref is never stored. It is formatted from the ticket's current key and the p
 | Edit title or body | `UPDATE_PLAN` | Members, agents | [Revisions](#revisions-and-concurrency). |
 | Archive | `UPDATE_PLAN {status: ARCHIVED}` | Members, agents | Locks title and body. Review status and comments can still change. |
 | Restore | `UPDATE_PLAN {status: ACTIVE}` | Members, agents | The same operation may also change content. |
-| Delete | The `deleteDocument` mutation checks the caller (a member or admin, P18) and deletes the plan document; the allocator then dispatches `UNREGISTER_PLAN` to the ticket ([02](02-architecture.md#allocator-protocol)). | Members and admins | Confirm dialog: "Delete TL-42/P1? Its comments are deleted too. Files it uses stay on the ticket." Agents cannot delete plans. |
+| Delete | The `deleteWorkspaceDocument` mutation checks the caller (a member or admin, P18) and deletes the plan document; the allocator then dispatches `UNREGISTER_PLAN` to the ticket ([02](02-architecture.md#allocator-protocol)). | Members and admins | Confirm dialog: "Delete TL-42/P1? Its comments are deleted too. Files it uses stay on the ticket." Agents cannot delete plans. |
 
 An archived plan refuses `title`, `body` and `edits` with `PlanArchived` unless the same operation sets `status: ACTIVE`. Comments can be added to an archived plan.
 

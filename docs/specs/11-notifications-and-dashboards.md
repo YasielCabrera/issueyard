@@ -227,7 +227,7 @@ A dashboard is a `ticket-landia/dashboard` document. `scope` is `WORKSPACE` or `
 | `SET_DASHBOARD_POSITION` | `position` | Drag to reorder tabs |
 | `SET_LAYOUT` | `widgets, expectedRevision` | Replaces all widgets. `StaleRevision`, `InvalidWidgetGeometry`. |
 
-Deleting a dashboard goes through the `deleteDocument` mutation (members, P18) and deletes its document. Members, admins and owners edit dashboards; guests view them.
+Deleting a dashboard goes through the `deleteWorkspaceDocument` mutation (members, P18) and deletes its document. Members, admins and owners edit dashboards; guests view them.
 
 ### Widget config
 

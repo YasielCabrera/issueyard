@@ -240,7 +240,7 @@ type RepoConflictCount { projectId: PHID! githubRepo: String! linked: Int! confl
 
 # ---- Accounts, members and the server (02, 04, 10, 15) ----
 
-type Account {
+type AccountInfo {               # not Account: the account document model generates that type name
   address: EthereumAddress! homeUrl: URL! driveId: PHID! documentId: PHID!
   memberships: [Membership!]! devices: [Device!]! createdAt: DateTime!
 }
@@ -311,7 +311,7 @@ type Query {
   githubConflictCounts(workspaceId: PHID!, projectIds: [PHID!]): [RepoConflictCount!]!
 
   # Accounts, members and the server
-  account: Account                                              # the caller's account on this home; null when it has none
+  account: AccountInfo                                           # the caller's account on this home; null when it has none
   myMemberships: [OwnerMembership!]!                            # workspaces this Switchboard owns whose rosters hold the caller
   membershipStatus(workspaceId: PHID!): MembershipStatus!       # answers a non-member too
   myDevices: [OwnerDevice!]!                                    # the caller's rows in this owner's devices table
@@ -404,10 +404,10 @@ enum NotificationBulkKind { READ COMPLETED_TICKETS }
 
 type Mutation {
   # Account registry (home)
-  createAccount(import: AccountImport): Account!
-  changeHome(homeUrl: URL!): Account!                            # on the old home
-  addMembership(input: MembershipInput!): Account!
-  removeMembership(workspaceId: PHID!): Account!
+  createAccount(import: AccountImport): AccountInfo!
+  changeHome(homeUrl: URL!): AccountInfo!                            # on the old home
+  addMembership(input: MembershipInput!): AccountInfo!
+  removeMembership(workspaceId: PHID!): AccountInfo!
   registerDevice(input: DeviceInput!): Boolean!
   revokeDevice(switchboardKey: String!): Boolean!
 
@@ -422,7 +422,7 @@ type Mutation {
   moveWorkspace(workspaceId: PHID!, phase: MovePhase!, peerUrl: URL!): MoveStatus!
   createProject(input: CreateProjectInput!): CreateProjectResult!
   setProjectKey(workspaceId: PHID!, projectId: PHID!, key: String!): String!
-  deleteDocument(workspaceId: PHID!, documentId: PHID!): Boolean!
+  deleteWorkspaceDocument(workspaceId: PHID!, documentId: PHID!): Boolean!   # not deleteDocument: the host's reactor subgraph owns that root field
 
   # Members (owner)
   setHandle(workspaceId: PHID!, handle: String!): String!
@@ -473,10 +473,10 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `createWorkspace` | Name, slug | Account; allowlisted on a hosted Switchboard | The steps of [02](02-architecture.md#creating-workspaces-and-projects). When this Switchboard is also the caller's home, it records the membership itself; otherwise Connect calls `addMembership` on the home. Returns ids and slug. | `NAME_INVALID`, `SLUG_INVALID`, `SLUG_TAKEN`, `ACCOUNT_NOT_ALLOWED` | M1 |
 | `setWorkspaceSlug` | Slug | Admin | Reserves the slug (`reserveSlug`), dispatches `SET_WORKSPACE_SLUG`, releases the old slug after 30 days. Returns the slug. | `SLUG_INVALID`, `SLUG_TAKEN` | M8 |
 | `deleteWorkspace` | The slug, typed | Owner | [04](04-identity-and-access.md#deleting-a-workspace). | `CONFIRMATION_MISMATCH` | M8 |
-| `moveWorkspace` | Phase, the other Switchboard's URL | Owner of the workspace; on the cloud home the address must pass the allowlist | One step of the move in [02](02-architecture.md) (D20). `PREPARE` on the cloud home starts replication and returns the identity to put in `SET_SWITCHBOARD`. `FREEZE` on the desktop stops its authoritative jobs. `FINALIZE` on the cloud home, after `SET_SWITCHBOARD` has replicated, rebuilds the private tables and takes ownership. `CANCEL` undoes `PREPARE` and `FREEZE`. | `ACCOUNT_NOT_ALLOWED`, `SLUG_TAKEN`, `MOVE_NOT_READY` (pending sync, or `SET_SWITCHBOARD` missing), `MOVE_FINAL` (`CANCEL` after `SET_SWITCHBOARD`) | M8 |
+| `moveWorkspace` | Phase, the other Switchboard's URL | Owner of the workspace; on the cloud home the address must pass the allowlist | One step of the move in [02](02-architecture.md) (D20). `PREPARE` on the cloud home starts replication and returns the identity to put in `SET_SWITCHBOARD`. `FREEZE` on the desktop stops its authoritative jobs. `FINALIZE` on the cloud home, after `SET_SWITCHBOARD` has replicated, rebuilds the private tables and takes ownership. `CANCEL` undoes `PREPARE` and `FREEZE`. | `ACCOUNT_NOT_ALLOWED`, `SLUG_TAKEN`, `MOVE_NOT_READY` (pending sync, or the switchboard change missing), `MOVE_FINAL` (a cancel after the switchboard change) | M8 |
 | `createProject` | Key, name, restricted | Admin | The steps of [02](02-architecture.md#creating-workspaces-and-projects). | `KEY_INVALID`, `DUPLICATE_KEY`, `NAME_INVALID`, `RESTRICTED_UNAVAILABLE` (before M8, and in trusted-team mode) | M1 |
 | `setProjectKey` | Key | Admin | Reserves the key, dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`. Returns the key. | `KEY_INVALID`, `DUPLICATE_KEY`, `KEY_FIXED` | M1 |
-| `deleteDocument` | Document id | By kind (P18): a ticket's creator or an admin; members for plans, initiatives, dashboards and shared views; the owner of a private view | Deletes the document and removes its file node. Refuses a ticket whose `github` is set: a linked ticket stops tracking first ([05](05-tickets.md#delete)). | `DOCUMENT_KIND_UNSUPPORTED` (any other type), `TICKET_LINKED` (from M3) | M1 |
+| `deleteWorkspaceDocument` | Document id | By kind (P18): a ticket's creator or an admin; members for plans, initiatives, dashboards and shared views; the owner of a private view | Deletes the document and removes its file node. Refuses a ticket whose `github` is set: a linked ticket stops tracking first ([05](05-tickets.md#delete)). | `DOCUMENT_KIND_UNSUPPORTED` (any other type), `TICKET_LINKED` (from M3) | M1 |
 | `setHandle` | Handle | Any member, for their own profile | `UPSERT_MEMBER_PROFILE`. Returns the handle. | `HANDLE_INVALID`, `DUPLICATE_HANDLE` | M1 |
 | `setAutoWatch` | `true`, `false` or `null` | Any member, for their own profile | `UPSERT_MEMBER_PROFILE` with `autoWatch` (D22). Returns the stored value. | — | M6 |
 | `setMemberGitHub` | A connection id, or `null` to clear | A member with their own connection; an admin may only clear another member's mapping | `SET_MEMBER_GITHUB` with the login and user id GitHub reports for that connection. They never come from arguments. | `CONNECTION_NOT_FOUND`, `MEMBER_NOT_FOUND` | M3 |
@@ -490,10 +490,10 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `revokeAgent` | Agent id | The agent's member, or an admin | `REVOKE_AGENT`, `invalidateCredential`, drops prepared batches. | `AGENT_NOT_FOUND` | M4 |
 | `addGitHubConnection` | Connection id, grant id | Any member, for a grant they completed; an admin for an app installation | `ADD_GITHUB_CONNECTION` with host, kind, login and `secretRef` taken from the grant ([08](08-github-sync.md#authentication)). No token travels in GraphQL. | `GRANT_NOT_FOUND`, `DUPLICATE_CONNECTION` | M3 |
 | `removeGitHubConnection` | Connection id | The connection's owner, or an admin | `REMOVE_GITHUB_CONNECTION`; drops the token when no other connection uses it. Repositories bound through it pause ([08](08-github-sync.md#authentication)). | `CONNECTION_NOT_FOUND` | M3 |
-| `clearDeadLetter` | Remote name, dead letter id | An address in `ADMINS` | `this.syncManager.clearDeadLetter` ([14 §10](14-security.md#10-sync-safety)). | `DEAD_LETTER_NOT_FOUND` | M1 if Q17 finds the dead-letter model, because [05](05-tickets.md#changes-that-didnt-apply) then needs it; otherwise M6, with the `sync_stuck` notification that offers it |
+| `clearDeadLetter` | Remote name, dead letter id | An address in `ADMINS` | `this.syncManager.clearDeadLetter` ([14 §10](14-security.md#10-sync-safety)). | `DEAD_LETTER_NOT_FOUND` | M1: Q17 found the dead-letter model, which [05](05-tickets.md#changes-that-didnt-apply) needs |
 | `setNotificationsRead`, `markAllNotificationsRead`, `snoozeNotifications`, `deleteNotifications`, `deleteNotificationsWhere` | See the SDL | Any member; they touch only the caller's rows, and ids of other people's rows are skipped | [11](11-notifications-and-dashboards.md#inbox). Delete is soft. Return the number of rows changed. | `LIMIT_EXCEEDED`, `INVALID_INPUT` (`until` in the past) | M6 |
-| `editComment`, `deleteComment` | Ticket, comment id, body | The comment's author. Only if [Q18](13-open-questions.md#powerhouse-behavior-to-verify) fails. | Bot-signed `EDIT_COMMENT` or `DELETE_COMMENT` after the author check ([05](05-tickets.md#comments)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR`, `COMMENT_EMPTY`, `COMMENT_TOO_LONG` | M1 |
-| `deletePlanComment` | Plan, comment id | The comment's author. Only if Q18 fails. | Bot-signed `DELETE_PLAN_COMMENT` ([07](07-plans.md)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR` | M4 |
+| `editComment`, `deleteComment` | Ticket, comment id, body | The comment's author. Only if [Q18](13-open-questions.md#powerhouse-behavior-to-verify) fails. | Bot-signed `EDIT_COMMENT` or `DELETE_COMMENT` after the author check ([05](05-tickets.md#comments)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR`, `COMMENT_EMPTY`, `COMMENT_TOO_LONG` | Not built: Q18's failing part doesn't touch them ([13](13-open-questions.md#spike-outcomes-and-what-ships)) |
+| `deletePlanComment` | Plan, comment id | The comment's author. Only if Q18 fails. | Bot-signed `DELETE_PLAN_COMMENT` ([07](07-plans.md)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR` | Not built, as `editComment` |
 
 A mutation that dispatches waits for `write.readable`, so a document read sent after it returns sees the change. Processor tables are eventually consistent and `readable` doesn't wait for them (docs, How the reactor stores documents), so the mutation then waits for the index too: it polls `head_operation_index` on the main row of each document it created or changed, for at most 2 seconds, and returns either way. A query sent after the mutation returns therefore finds the new project or workspace in the index in the normal case, and `indexStatus` brings a list up to date in the rare case that the wait ran out. Operations a client dispatches itself carry no such wait; lists pick them up through the refresh rules of [06](06-views-and-navigation.md#live-refresh). When a reducer refuses the operation, the mutation fails with the reducer error's own code.
 
@@ -534,7 +534,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 | Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedTicketIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
 | Inbox: `inbox`, `inboxCount`, `inboxChanged`, the notification mutations | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |
-| Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
+| Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
 | `myMemberships`, `membershipStatus`, `myDevices`, `invite`, `acceptInvite` | Each owner in the registry (for an invite, the owner in the link) | Skipped; retried at the next start | — |
 | Account registry: `account`, `createAccount`, `changeHome`, `addMembership`, `removeMembership` | Home | Reads come from the replicated home drive; writes are disabled | "Connect to *home* to change this." |
 | `registerDevice`, `revokeDevice` | Home, then every owner in the registry | Unreached owners are retried at each start until they answer | "Sign-out hasn't reached *host* yet." |
@@ -552,7 +552,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 
 1. [M1] The SDL that the `ticket-landia` subgraph's `getSchema` produces equals the SDL blocks of this spec, compared after parsing and sorting, for the fields at or below the current milestone; no field outside this spec exists.
 2. [M1] Through `subgraph.relationalDb`, every resolver reads only tables listed in [03](03-domain-model.md#index-tables), plus `agent_calls` for `agents.lastUsedAt`; a query against any other table fails the api tests. The other reads are the ones listed under [Reads outside the index tables](#reads-outside-the-index-tables).
-3. [M1] `createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteDocument` and `setHandle` refuse an unauthenticated caller with `UNAUTHENTICATED` and a caller below the role in the table with `FORBIDDEN`, and each error in their rows has an api test.
+3. [M1] `createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteWorkspaceDocument` and `setHandle` refuse an unauthenticated caller with `UNAUTHENTICATED` and a caller below the role in the table with `FORBIDDEN`, and each error in their rows has an api test.
 4. [M1] `createWorkspace` called twice with the same slug returns `SLUG_TAKEN` the second time; `createProject` with a key that differs only in case returns `DUPLICATE_KEY`.
 5. [M1] `resolveRef` for a ticket in a workspace the caller can't read returns `NOT_FOUND`, and `listTickets` for that workspace returns `NOT_FOUND`, never `FORBIDDEN`.
 6. [M1] A mutation resolves after its change is readable and indexed: `listTickets` for the new project, sent right after `createProject` returns, answers an empty list and not `NOT_FOUND`. A ticket created with `INIT_TICKET` from Connect appears in `listTickets` within 2 seconds on the reference machine.

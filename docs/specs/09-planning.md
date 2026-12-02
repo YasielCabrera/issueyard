@@ -249,7 +249,7 @@ The author rule compares the signer's address with the update's `author.address`
 
 A ticket joins or leaves an initiative with the ticket operation `SET_INITIATIVE {initiativeId}`, where `null` clears it. Its input and errors are in [05](05-tickets.md#operation-inputs-and-errors). The ticket reducer can't read the initiative document, so it doesn't check the id; an `initiativeId` that matches no initiative the viewer can read counts as "No initiative".
 
-Deleting an initiative goes through the `deleteDocument` mutation (members, P18) and deletes its document. Automation then dispatches `SET_INITIATIVE {initiativeId: null}` to its tickets (PL4).
+Deleting an initiative goes through the `deleteWorkspaceDocument` mutation (members, P18) and deletes its document. Automation then dispatches `SET_INITIATIVE {initiativeId: null}` to its tickets (PL4).
 
 ### Tickets and projects
 
