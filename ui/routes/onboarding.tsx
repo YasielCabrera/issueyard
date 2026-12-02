@@ -9,7 +9,6 @@ import {
 } from "@powerhousedao/reactor-browser";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  Building2,
   Check,
   KeyRound,
   Laptop,
@@ -35,13 +34,14 @@ import {
 import { shortAddress } from "../shell/account-menu.js";
 import { CredentialBanner } from "../shell/credential-banner.js";
 import { EmptyState } from "../shell/empty-state.js";
+import { AccountStep } from "../screens/onboarding/account-step.js";
+import { switchboardOrigin } from "../lib/use-index-api.js";
 import { t } from "../strings/index.js";
 
 // The first run (04 "First run", 12 §5.10), a full page without the shell:
 // the connection check, sign-in with Renown, then on a desktop the install
 // claim and the delegation of the local Switchboard's key (15 "Desktop
-// bootstrap", steps 6 and 8). M0 ends on a placeholder; M1 puts the account
-// and the first workspace after them (see AccountStep).
+// bootstrap", steps 6 and 8), then the account and the first workspace.
 export const Route = createFileRoute("/onboarding")({
   component: Onboarding,
 });
@@ -49,7 +49,9 @@ export const Route = createFileRoute("/onboarding")({
 function Onboarding() {
   useTheme();
   const auth = useRenownAuthAsync();
-  const switchboard = localSwitchboardOrigin(useDefaultDrivesUrl());
+  const drivesUrl = useDefaultDrivesUrl();
+  const switchboard = localSwitchboardOrigin(drivesUrl);
+  const home = switchboardOrigin(drivesUrl) ?? "";
   let step: ReactNode;
   if (auth.state === "resolving") {
     step = <Progress label={t("onboarding.signingIn")} />;
@@ -58,7 +60,7 @@ function Onboarding() {
   } else if (switchboard && auth.address) {
     step = <ClaimStep switchboard={switchboard} address={auth.address} />;
   } else {
-    step = <AccountStep />;
+    step = <AccountStep origin={home} />;
   }
   return (
     <main className="flex min-h-svh flex-col bg-background text-foreground">
@@ -291,7 +293,7 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
   if (!result) return <Progress label={t("onboarding.hostKey.checking")} />;
   switch (result.kind) {
     case "delegated":
-      return <AccountStep />;
+      return <AccountStep origin={switchboard} />;
     case "pending":
       return (
         <div className="flex flex-col items-center gap-4 text-center">
@@ -362,22 +364,6 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
         reason: result.kind === "failed" ? result.reason : result.kind,
       })}
       action={tryAgain}
-    />
-  );
-}
-
-/**
- * The M1 seam. M1 calls `createAccount` on the local Switchboard here (04
- * "First run", step 4), then shows the create-workspace page to an account
- * with no membership (step 7). M0 has neither, so it shows the placeholder
- * of 12 §4.2.
- */
-function AccountStep() {
-  return (
-    <EmptyState
-      icon={Building2}
-      title={t("onboarding.noWorkspace.title")}
-      description={t("onboarding.noWorkspace.body")}
     />
   );
 }

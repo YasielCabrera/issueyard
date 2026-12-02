@@ -1,0 +1,22 @@
+// The first run after sign-in: the account and the first workspace (04 "First run", 12 §5.10).
+export const onboardingStrings = {
+  "onboarding.account.loading": "Setting up your account…",
+  "onboarding.account.failed.title": "Your account couldn't be set up",
+  "onboarding.workspace.title": "Create your workspace",
+  "onboarding.workspace.body":
+    "A workspace holds your projects and their tickets.",
+  "onboarding.workspace.name": "Workspace name",
+  "onboarding.workspace.namePlaceholder": "Acme",
+  "onboarding.workspace.slug": "Workspace URL",
+  "onboarding.workspace.slugHint":
+    "2 to 40 lowercase letters, digits or dashes, starting with a letter.",
+  "onboarding.workspace.slugReserved":
+    "This word is reserved by the app. Choose another.",
+  "onboarding.workspace.create": "Create workspace",
+  "onboarding.workspace.creating": "Creating your workspace…",
+  "onboarding.workspace.opening": "Opening your workspace…",
+  "error.denied": "This change was refused because your role doesn't allow it.",
+  "error.unknown": "Something went wrong. Try again.",
+  "error.network":
+    "The Switchboard can't be reached. Check that the app is running and try again.",
+} as const;
