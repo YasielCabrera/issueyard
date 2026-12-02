@@ -1,17 +1,27 @@
 // An in-memory IndexClient for the list screens' tests: one project, status
 // or priority groups, keyset-like pages by offset, and a change feed the
-// test pushes.
+// test pushes. It also answers the tree reads (children and relations).
 import type {
   ChangeBatch,
   IndexClient,
+  RefResult,
+  SearchHit,
   TicketGroup,
   TicketQuery,
   TicketRow,
 } from "../../ui/lib/index-client.js";
 import { IndexError } from "../../ui/lib/index-client.js";
+import type {
+  RelationRow,
+  TreeReads,
+} from "../../ui/screens/views/tree/tree-reads.js";
 
-export class FakeIndex implements IndexClient {
+export class FakeIndex implements IndexClient, TreeReads {
   rows: TicketRow[] = [];
+  /** Ids of rows the view's filters exclude: lists skip them, children don't. */
+  unmatched = new Set<string>();
+  relations: RelationRow[] = [];
+  hits: SearchHit[] = [];
   calls: { name: string; args: unknown[] }[] = [];
   groupLimit = 500;
   private feeds: ((batch: ChangeBatch) => void)[] = [];
@@ -22,10 +32,13 @@ export class FakeIndex implements IndexClient {
     return `status:${row.statusId}`;
   }
 
-  private sorted() {
-    return [...this.rows].sort((a, b) =>
-      a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0,
-    );
+  private sorted(query?: TicketQuery) {
+    return [...this.rows]
+      .filter((r) => !query || !this.unmatched.has(r.id))
+      .filter((r) => query?.subTickets !== "TOP_LEVEL" || !r.parentId)
+      .sort((a, b) =>
+        a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0,
+      );
   }
 
   async ticketGroups(
@@ -34,7 +47,7 @@ export class FakeIndex implements IndexClient {
   ): Promise<TicketGroup[]> {
     this.calls.push({ name: "ticketGroups", args: [query, firstPerGroup] });
     const cells = new Map<string, TicketRow[]>();
-    for (const row of this.sorted()) {
+    for (const row of this.sorted(query)) {
       const key = this.keyOf(row, query.group);
       const sub =
         query.subGroup === "NONE" ? "" : `|${this.keyOf(row, query.subGroup)}`;
@@ -74,7 +87,7 @@ export class FakeIndex implements IndexClient {
     } = {},
   ) {
     this.calls.push({ name: "listTickets", args: [query, args] });
-    const rows = this.sorted().filter(
+    const rows = this.sorted(query).filter(
       (r) => !args.groupKey || this.keyOf(r, query.group) === args.groupKey,
     );
     const start = Number(args.after ?? 0);
@@ -86,20 +99,50 @@ export class FakeIndex implements IndexClient {
     };
   }
 
-  async listTicketIds() {
-    return this.rows.map((r) => r.id);
+  async listTicketIds(query: TicketQuery, limit = 5000) {
+    this.calls.push({ name: "listTicketIds", args: [query, limit] });
+    return this.sorted(query)
+      .slice(0, limit)
+      .map((r) => r.id);
   }
   async ticketsByIds(_workspaceId: string, ids: string[]) {
+    this.calls.push({ name: "ticketsByIds", args: [ids] });
     return this.rows.filter((r) => ids.includes(r.id));
   }
-  async searchTickets() {
-    return [];
+  async searchTickets(...args: unknown[]) {
+    this.calls.push({ name: "searchTickets", args });
+    return this.hits;
   }
-  async resolveRef() {
-    return { kind: "NOT_FOUND" as const };
+  async ticketChildren(
+    _workspaceId: string,
+    parentIds: string[],
+    includeArchived: boolean,
+  ) {
+    this.calls.push({ name: "ticketChildren", args: [parentIds] });
+    return this.sorted()
+      .filter((r) => parentIds.includes(r.parentId ?? ""))
+      .filter((r) => includeArchived || !r.archivedAt);
   }
-  async firstSortKey() {
-    return this.sorted()[0]?.sortKey ?? null;
+  async ticketRelations(_workspaceId: string, ticketIds: string[]) {
+    this.calls.push({ name: "ticketRelations", args: [ticketIds] });
+    return this.relations.filter(
+      (r) => ticketIds.includes(r.source.id) || ticketIds.includes(r.target.id),
+    );
+  }
+  async resolveRef(_workspaceId: string, ref: string): Promise<RefResult> {
+    const row = this.rows.find(
+      (r) => r.key?.toLowerCase() === ref.toLowerCase() || r.id === ref,
+    );
+    return row
+      ? { kind: "TICKET", ticketId: row.id, projectId: row.projectId }
+      : { kind: "NOT_FOUND" };
+  }
+  async firstSortKey(
+    _workspaceId: string,
+    _projectId: string,
+    statusId: string,
+  ) {
+    return this.sorted().find((r) => r.statusId === statusId)?.sortKey ?? null;
   }
   async indexStatus() {
     return {
