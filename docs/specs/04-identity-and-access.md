@@ -164,8 +164,6 @@ A roster's policy can't name a roster, so the roster documents grant `read` to `
 
 The bot is recognized by its app key ([Who did what](#who-did-what)), and named in policies through the bots roster, never by address. Changing the bot is therefore one `SET_SWITCHBOARD` operation, one `ADD_MEMBER` on the bots roster and one `SET_GRANT` on each roster's own policy, which the owner's Connect and the old bot dispatch in the same step; no other document changes ([Moving a workspace to a cloud home](#moving-a-workspace-to-a-cloud-home)). A workspace born on a solo desktop carries the bots roster from its first day for this reason (Q38).
 
-The owner's bot also checks each document's policy against the template when it adopts it. A member's client chooses the initial state of a document it creates, so it can write another policy, or name its own key as `creator`, which may always rewrite that policy. The platform stores such a document everywhere and reports nothing; the bot marks it forged ([14 §4](14-security.md#4-authorization-invariants)).
-
 The bot's own writes pass because each policy grants the bots roster: a processor's `module.dispatch` and a mutation's `request.clients.write` sign as the Switchboard and are decided by the document's policy, never by the permission tables (Q20).
 
 **Configuration operations** are admin-only: on the project, `SET_PROJECT_DETAILS`, `SET_FEATURES`, `ARCHIVE_PROJECT`, `RESTORE_PROJECT`, `SET_AUTOMATION`, and all status, label and repository operations; on the workspace, `SET_WORKSPACE_NAME`, `SET_WORKSPACE_APPEARANCE`, `SET_WORKSPACE_SETTINGS` and `REMOVE_MEMBER_PROFILE`; on tickets, `REDACT_COMMENT` ([05](05-tickets.md#comments), P27). Cycle operations are member-level. `SET_SWITCHBOARD` is owner-only.
@@ -173,6 +171,24 @@ The bot's own writes pass because each policy grants the bots roster: a processo
 The bot-only list also includes `INIT_WORKSPACE`, `INIT_PROJECT`, `REGISTER_PROJECT`, `UPDATE_PROJECT_ENTRY`, `SET_PROJECT_KEY`, `SET_WORKSPACE_SLUG`, `UPSERT_MEMBER_PROFILE`, `SET_MEMBER_GITHUB`, `ADD_GITHUB_CONNECTION`, `REMOVE_GITHUB_CONNECTION`, `REGISTER_AGENT`, `UPDATE_AGENT`, `REVOKE_AGENT`, `IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT`, `APPLY_REMOTE_COMMENT_DELETE`, every roster operation, and the account document's operations other than `SET_PREFERENCE`. Rules that depend on the caller rather than the operation ("your own profile", "your own agent", "your own connection", "your own comment", "your private view") can't be expressed as grants. They are checked by the mutation that dispatches the bot operation ([03](03-domain-model.md#workspace-ticket-landiaworkspace)), or by the reducer comparing the signer with state (comment `author.address`, view `ownerAddress`).
 
 A **roster sync** job on the owner mirrors roster membership into the Switchboard permission tables, so the drive gate follows the same roles, and keeps owners and admins in every restricted project's roster when roles change. It runs after every roster operation the bot signed and once a minute. It applies only roster operations signed by the bot; a roster operation from any other signer is forged ([14 §4](14-security.md#4-authorization-invariants)) and admits nobody. In M1 the job runs on the desktop for the one account; across members it arrives in M8.
+
+#### Building and adopting a policy
+
+What M1 implements, as Q38 ran it ([`spikes/q38/lib.ts`](../../spikes/q38/lib.ts)), so no spike runs again:
+
+1. **One template per document type**, built from the workspace's roster ids and the founding bot's address. Each model exports its own from `document-models/<model>/policy.ts`, so Connect, `createWorkspace`, `createProject` and the bot build the same grants. Grant ids are fixed strings that start with the template version (`tl1-guests-read`, `tl1-members-edit`, …). Execute grants list operations by name, as the table above does.
+2. **Born with it.** The creating client drafts the document, puts the template in its initial state (`state.auth`) and stores it; the creating `UPGRADE_DOCUMENT` carries it. The drive model drops `initialState.auth`, so for a drive the policy goes on the drafted document's state instead ([02](02-architecture.md#creating-workspaces-and-projects)). Rosters are born with the roster policy, which names addresses only, and are never adopted.
+3. **Adoption** is one job of the bot, in the bot's own `execute`: a `SET_GRANT` for every grant of the policy that names a roster, unchanged and in the policy's order. It always comes before any other operation in the document's `auth` scope. `createWorkspace` and `createProject` adopt what they create. On the owner, an adoption job ([02](02-architecture.md#side-effects)) adopts every document in a workspace drive whose `auth` scope has no operation yet; the job is keyed by document id, so a document is adopted once.
+4. **The check before adoption.** The job compares the document's policy with the template of its type: the same grants, in the same order, with the same ids, principals and capabilities, and no `creator`. A template of an earlier version that this release still knows counts as equal; after adoption the bot brings it to the current version with further `SET_GRANT`s. Anything else is **off-template**.
+
+A member's client chooses the initial state of a document it creates, so it can write another policy, or name its own key as `creator`, which may always rewrite that policy. The platform stores such a document everywhere and reports nothing (Q38). No setting or plugin can refuse it on push without refusing the rest of that push (Q27), so it is detected and quarantined, never prevented. An off-template document:
+
+- is not adopted, and the bot writes nothing else to it;
+- is kept out of `ticket-index`: it appears in no list, search, view, dashboard, inbox or MCP answer, and the index records it as quarantined with its creator's address and app key;
+- produces a `forged_operation` notification to owners and admins from M6 ([11](11-notifications-and-dashboards.md#event-types));
+- can be deleted by an owner or admin through `deleteDocument`.
+
+Its creator's own device still holds it, as it holds anything it syncs. The harm is bounded to that one document: the creator's key gets no grant on any other document, roster or drive, because only the bot holds `execute` on `auth` in a template, and a member's `SET_GRANT` on someone else's document is refused at dispatch (Q38).
 
 ### Role rules
 
@@ -330,6 +346,9 @@ Criteria about guests, restricted projects and denied operations don't apply to 
 14. [M8] In trusted-team mode, the mutations and the UI refuse admin-only actions to members, invites offer no guest role, `createProject` refuses `restricted: true`, Settings → Members shows the advisory banner, and no address other than the local user or an operator is in `ADMINS`.
 15. [M8] Changing home to a hosted Switchboard whose `TICKET_LANDIA_ALLOWED_ACCOUNTS` doesn't list the address is refused by its `createAccount` and changes nothing. After a successful change, the old home answers `addMembership` with `NOT_HOME`, and a second device that still points at the old home follows `homeUrl` at its next start.
 16. [M8] **Move workspace to a cloud home** is offered only to an owner on the desktop that owns the workspace. After the move, the desktop syncs the workspace as a replica and dispatches no bot operation to it.
+17. [M1] A ticket a member's Connect creates offline carries the ticket template from its creating operation. After it syncs, the owner's bot adopts it before any other `auth` operation, and a later `SET_GRANT` by the bot leaves the same policy and state on the Switchboard and on every peer.
+18. [M1] A ticket a raw client creates with another policy, or with the member's key as `creator`, is not adopted, appears in no list, search or view, is recorded as quarantined in the index, and can be deleted by an admin. The same ticket created with the template is listed.
+19. [M1] A ticket created with the previous template version, from a fixture, is adopted and then carries the current template.
 
 ## Later
 
