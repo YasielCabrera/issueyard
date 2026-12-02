@@ -66,9 +66,15 @@ runs:
         key: modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.node }}-${{ steps.versions.outputs.manifest }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc') }}
     - if: steps.modules.outputs.cache-hit != 'true'
       shell: bash
-      run: pnpm install --frozen-lockfile
+      run: |
+        echo "INSTALL_START=$(date +%s)" >> "$GITHUB_ENV"
+        pnpm install --frozen-lockfile
     - if: steps.modules.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
         path: node_modules
         key: ${{ steps.modules.outputs.cache-primary-key }}
+    # The budget step allows a cold install its own time, once per lockfile.
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: echo "INSTALL_SECONDS=$(($(date +%s) - INSTALL_START))" >> "$GITHUB_ENV"
