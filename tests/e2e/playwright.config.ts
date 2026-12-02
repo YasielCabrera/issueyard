@@ -13,7 +13,11 @@ const config = JSON.parse(
     "utf8",
   ),
 ) as { studio: { port: number } };
-const port = config.studio.port;
+// TICKET_LANDIA_TEST_STANDALONE_PORT moves the standalone Connect, for a run
+// beside another stack on the configured port.
+const port = Number(
+  process.env.TICKET_LANDIA_TEST_STANDALONE_PORT ?? config.studio.port,
+);
 
 export default defineConfig({
   testDir: ".",
@@ -43,7 +47,7 @@ export default defineConfig({
     { name: "desktop", testMatch: "desktop/**/*.e2e.ts" },
   ],
   webServer: {
-    command: "pnpm exec ph-cli run connect serve",
+    command: `pnpm exec ph-cli run connect serve --port ${port}`,
     cwd: "../..",
     url: `http://localhost:${port}/`,
     reuseExistingServer: !process.env.CI,
