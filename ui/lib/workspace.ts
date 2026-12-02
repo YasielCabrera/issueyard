@@ -149,6 +149,8 @@ export type WorkspaceData = {
   /** The signed-in address, lowercase. */
   me: string | undefined;
   role: Role | null;
+  /** The role the rosters give `address`. */
+  roleFor: (address: string) => Role | null;
   /** The project folder ids by project id: `/<KEY>/` and its `tickets/`. */
   folders: Map<string, { root?: string; tickets?: string }>;
 };
@@ -187,12 +189,14 @@ export function useWorkspaceData(driveId: string): WorkspaceData | undefined {
           | undefined
       )?.global?.members ?? [];
     const r = workspace.state.global.rosters;
-    const role = roleOf(me, {
+    const rosterMembers = {
       owners: members(r.owners),
       admins: members(r.admins),
       members: members(r.members),
       guests: members(r.guests),
-    });
+    };
+    const roleFor = (address: string) => roleOf(address, rosterMembers);
+    const role = roleOf(me, rosterMembers);
     const folders = new Map<string, { root?: string; tickets?: string }>();
     for (const project of projects) {
       const key = project.state.global.key;
@@ -219,6 +223,7 @@ export function useWorkspaceData(driveId: string): WorkspaceData | undefined {
       tickets,
       me,
       role,
+      roleFor,
       folders,
     };
   }, [driveId, workspace, projects, tickets, rosterDocs, me, nodes]);

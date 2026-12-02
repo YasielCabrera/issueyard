@@ -172,3 +172,40 @@ export function ticketStore(initial: TicketDocument, address = ALICE) {
     },
   };
 }
+
+/** A store for any model: dispatch applies each action with the model's reducer. */
+export function documentStore<D, A>(
+  model: { reducer: (d: never, a: never) => unknown },
+  initial: D,
+  address = ALICE,
+) {
+  let document = initial;
+  const dispatched: A[] = [];
+  const dispatch = (
+    action: A | A[],
+    onErrors?: (errors: Error[]) => void,
+    onSuccess?: (d: unknown, outcome: { rejected: Error[] }) => void,
+  ) => {
+    const rejected: Error[] = [];
+    for (const a of Array.isArray(action) ? action : [action]) {
+      dispatched.push(a);
+      document = model.reducer(
+        document as never,
+        signed(a, address) as never,
+      ) as D;
+      const last = (
+        document as { operations: { global: { error?: string }[] } }
+      ).operations.global.at(-1);
+      if (last?.error) rejected.push(new Error(last.error));
+    }
+    if (rejected.length > 0) onErrors?.(rejected);
+    onSuccess?.(document, { rejected });
+  };
+  return {
+    get document() {
+      return document;
+    },
+    dispatched,
+    dispatch,
+  };
+}

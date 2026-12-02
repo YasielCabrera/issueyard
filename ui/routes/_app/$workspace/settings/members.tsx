@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../shell/screen-placeholder.js";
+import { WorkspaceMembersRoute } from "../../../../screens/settings/workspace-members.js";
 
 export const Route = createFileRoute("/_app/$workspace/settings/members")({
-  component: () => <ScreenPlaceholder screen="settings.members" />,
+  component: WorkspaceMembersRoute,
 });

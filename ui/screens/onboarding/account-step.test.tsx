@@ -41,9 +41,7 @@ describe("the first run after sign-in", () => {
     );
     const name = await screen.findByLabelText(t("onboarding.workspace.name"));
     await userEvent.type(name, "Acme Labs");
-    expect(screen.getByLabelText(t("onboarding.workspace.slug")).value).toBe(
-      "acme-labs",
-    );
+    expect(screen.getByDisplayValue("acme-labs").id).toBe("workspace-slug");
     await userEvent.click(
       screen.getByRole("button", { name: t("onboarding.workspace.create") }),
     );

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../shell/screen-placeholder.js";
+import { AccountPreferencesRoute } from "../../../../screens/settings/account-preferences.js";
 
 export const Route = createFileRoute("/_app/$workspace/settings/preferences")({
-  component: () => <ScreenPlaceholder screen="settings.preferences" />,
+  component: AccountPreferencesRoute,
 });
