@@ -137,15 +137,29 @@ function run(args: string[]): void {
   }
 }
 
+/** What the Switchboard of the desktop host loads from the package build. */
+const PACKAGE_ENTRY = path.join(
+  projectRoot,
+  "dist",
+  "node",
+  "subgraphs",
+  "index.mjs",
+);
+
 /**
- * `ph run connect build`, then `ph build`, in that order, because a Connect
- * build empties `dist/`. Skipped while the build is fresh, unless forced.
+ * `ph run connect build`, which also builds the package into `dist/`: on
+ * 6.3.0-dev.17 a `ph build` after it writes the same 407 files, byte for
+ * byte, so it isn't run again. Skipped while the build is fresh, unless
+ * forced.
  */
 export function buildDesktopStack(force = false): boolean {
   if (!force && !buildIsStale()) return false;
   rmSync(STAMP, { force: true });
   run(["run", "connect", "build"]);
-  run(["build"]);
+  if (!existsSync(PACKAGE_ENTRY))
+    throw new Error(
+      `ph run connect build left no ${path.relative(projectRoot, PACKAGE_ENTRY)}; run ph build after it again`,
+    );
   mkdirSync(path.dirname(STAMP), { recursive: true });
   writeFileSync(STAMP, `${new Date().toISOString()}\n`);
   return true;
