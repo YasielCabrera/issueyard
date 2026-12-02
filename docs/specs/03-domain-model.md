@@ -102,7 +102,7 @@ type MemberProfile {
                                 # Changed through the `setAutoWatch` mutation (P37)
   joinedAt: DateTime!
 }
-type Rosters { owners: PHID! admins: PHID! members: PHID! guests: PHID! }
+type Rosters { owners: PHID! admins: PHID! members: PHID! guests: PHID! bots: PHID! }   # bots: the addresses the workspace's bot signs with, past and present
 type AgentEntry {
   id: OID! label: String! appKey: String! onBehalfOf: EthereumAddress!
   access: AgentAccess!          # READ_ONLY | TICKETS

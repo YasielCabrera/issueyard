@@ -487,6 +487,8 @@ An operation can be accepted locally and fail later: it was made offline or at t
 
 **When a peer can't apply an operation.** The operation never enters the receiving peer's copy of the document. It sits in the dead letter of the channel between this device and the owner, the document's sync status is `ERROR`, and the operations received for it afterwards are held back until the dead letter is retried or cleared. The pill reads the remote's dead letters (`useSync().listDeadLetters`) and matches them against the journal. Dismissing a change, or applying it again, first clears its dead letter, which releases the held operations. A member's own device clears its own dead letters. One stuck on the owner is cleared with the `clearDeadLetter` mutation ([18](18-index-api.md#administrative-mutations)), which is open to callers in `ADMINS` only: the local user on a desktop, an operator on a hosted Switchboard. A document left in `ERROR` for an hour raises `sync_stuck` ([11](11-notifications-and-dashboards.md)).
 
+**When the owner refuses a push.** The owner's drive gate refuses an operation from a device whose table row was removed. It waits in that device's dead letter like the case above, and the device shows `ERROR`. A denial after sync, by contrast, arrives with no dead letter and status `SYNCED`: the operation is stored with `deniedReason` on every peer, and the app finds it by matching its journal against operations that carry `deniedReason` as well as `error` (Q6, Q38).
+
 - The app keeps a local journal of the user's own dispatched operations (operation id, document, action type, input, time) for 14 days. A rejection at dispatch arrives through the `dispatch` callbacks (`onErrors`, with `OperationRejectedError.kind` `reducer-error` or `denied`); a rejection after sync doesn't, so the app finds it by the match described above. Both become unapplied changes.
 - The ticket header shows an amber pill "2 changes didn't apply". Its popover lists each change in plain words ("Set status to Done"), when it was made, and why: the error mapped to a sentence (`StaleRevision`: "Someone else edited the description first"; denied: "This change was reverted because your access changed").
 - Actions per item: **Apply again** re-dispatches the same input with a new timestamp (for the description, it opens the conflict banner first); **Copy text** for descriptions and comments; **Dismiss**.
@@ -495,6 +497,8 @@ An operation can be accepted locally and fail later: it was made offline or at t
 ## Guests
 
 Guests exist from M8, and not in trusted-team mode (D21, [04](04-identity-and-access.md)). Guests can read, comment, reply, edit and delete their own comments, react, watch and unwatch themselves, copy, and open links and attachments. They can't create tickets, change fields, attach files (`ADD_ATTACHMENT` isn't in their grants, see [04](04-identity-and-access.md#roles-as-rosters)), add links or relations, archive, delete, move, drag, or bulk edit.
+
+A guest's Connect refuses a new ticket at dispatch, because the drive's policy lets only members, admins and owners add a file to it ([04](04-identity-and-access.md#roles-as-rosters)).
 
 For guests the UI shows properties as plain values without pickers or hover states, hides New ticket buttons and shortcuts, renders the description read-only with disabled checkboxes, and limits the context menu to Open, Copy and Watch. A denied operation shows "Guests can comment and react only."
 
