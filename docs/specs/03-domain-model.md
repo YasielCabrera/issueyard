@@ -537,6 +537,9 @@ The list is complete: the subgraph reads no other table and no column that isn't
 
 | Table | Columns |
 |---|---|
+| `workspaces` | id, slug, name, bot_app_key, former_bot_keys (JSON: each former key with its `replacedAt`), bot_addresses (JSON: the addresses the bot signed in as, for the policy check), rosters (JSON), head_operation_index (from the workspace document; the bot key gives `ActorKind` and the forged-operation check) |
+| `document_flags` | document_id, reason (`OFF_TEMPLATE` or `FORGED_OPERATION`), document_type, operation_id, signer_address, signer_app_key, at. An `OFF_TEMPLATE` row is the quarantine of [04](04-identity-and-access.md#building-and-adopting-a-policy): the document has no other row in any table. A `FORGED_OPERATION` row marks a document that holds a bot-only operation its bot didn't sign ([14 §4](14-security.md#4-authorization-invariants)) |
+| `index_errors` | document_id, operation_id, error, at (an operation the processor couldn't index; `indexStatus.error` reads the newest) |
 | `projects` | id, workspace_id, key, name, restricted, archived_at, features (JSON), head_operation_index |
 | `statuses` | project_id, id, name, category, position (array index), color, is_default |
 | `labels` | project_id, id, name, color, group_id |
@@ -613,7 +616,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 
 | Owner | Tables |
 |---|---|
-| allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
+| allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`, `allocator_claims`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
 | every processor factory that starts a timer | `processor_locks` (processor name, holder, heartbeat), the timer lock of [02](02-architecture.md#processor-instances). It never gates `onOperations` (Q31) |
 | github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
 | notifier | `notifier_ticket`, `notifier_plan`, `notifier_mentions`, `notifier_access`: snapshots for diffing and the mentions already notified; columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
@@ -635,7 +638,7 @@ Recovery, which a restore and a workspace move both use:
 | Issue link table | `Ticket.github` (`githubRepoId`, `number`) |
 | Comment map | `Comment.github` |
 
-Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
+Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
 
 ## Acceptance criteria
 
