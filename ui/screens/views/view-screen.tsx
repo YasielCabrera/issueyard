@@ -435,11 +435,14 @@ export function ViewScreen(props: ViewScreenProps) {
     if (key === "ArrowDown") next = Math.min(order.length - 1, index + 1);
     else if (key === "ArrowUp") next = Math.max(0, index - 1);
     else if (layout === "board") {
-      const column = groups.findIndex((g) =>
+      // Columns with a shown card, in board order; empty and collapsed ones are skipped.
+      const shown = new Set(order.map((r) => r.id));
+      const columns = groups.filter((g) => g.rows.some((r) => shown.has(r.id)));
+      const column = columns.findIndex((g) =>
         g.rows.some((r) => r.id === selection.focused),
       );
-      const target = groups[column + (key === "ArrowRight" ? 1 : -1)];
-      const row = target?.rows[0];
+      const target = columns[column + (key === "ArrowRight" ? 1 : -1)];
+      const row = target?.rows.find((r) => shown.has(r.id));
       if (row) next = order.findIndex((r) => r.id === row.id);
     } else return false;
     const row = order[Math.max(0, next)];

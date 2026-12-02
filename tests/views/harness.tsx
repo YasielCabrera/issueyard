@@ -40,22 +40,22 @@ const ALL: FixedView[] = [
 ];
 
 /** Stubs the layout APIs happy-dom lacks, so virtualized lists render rows. */
-export function stubLayout() {
+export function stubLayout(height = 800) {
   Object.defineProperty(Element.prototype, "scrollIntoView", {
     value: () => undefined,
     configurable: true,
   });
   for (const [name, value] of [
-    ["offsetHeight", 800],
+    ["offsetHeight", height],
     ["offsetWidth", 1200],
-    ["clientHeight", 800],
+    ["clientHeight", height],
   ] as const)
     Object.defineProperty(HTMLElement.prototype, name, {
       configurable: true,
       get: () => value,
     });
   HTMLElement.prototype.getBoundingClientRect = function () {
-    return DOMRect.fromRect({ x: 0, y: 0, width: 1200, height: 800 });
+    return DOMRect.fromRect({ x: 0, y: 0, width: 1200, height });
   };
 }
 
@@ -104,6 +104,11 @@ export function renderView(options: {
     </WorkspaceProvider>
   );
   const root = createRootRoute();
+  const project = createRoute({
+    getParentRoute: () => root,
+    path: "$workspace/$projectKey",
+    component: page,
+  });
   const any = createRoute({
     getParentRoute: () => root,
     path: "$",
@@ -115,7 +120,7 @@ export function renderView(options: {
     component: page,
   });
   const router = createRouter({
-    routeTree: root.addChildren([index, any]),
+    routeTree: root.addChildren([index, project, any]),
     history: createMemoryHistory({
       initialEntries: [options.path ?? "/acme/TL"],
     }),

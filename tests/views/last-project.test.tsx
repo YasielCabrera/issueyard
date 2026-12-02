@@ -16,7 +16,7 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(stubLayout);
+beforeAll(() => stubLayout());
 afterEach(() => {
   cleanup();
   resetReactor();
