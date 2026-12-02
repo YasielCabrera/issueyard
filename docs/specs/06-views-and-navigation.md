@@ -462,6 +462,14 @@ Measured on the seeded workspaces of [16](16-testing-and-verification.md#shared-
 | First sync of a 10,000-ticket workspace into a fresh device (browser or desktop replica), to the first list | ≤ 60 s on a 50 Mbit/s connection (P19; Q25 measures it) | Manual |
 | Browser storage after that sync | ≤ 500 MB (P19) | Manual |
 
+What 6.3.0-dev.17 doesn't meet today, measured by Q24 on a laptop ([02 "Drives"](02-architecture.md#drives)):
+
+- **First sync.** A cold sync of a workspace drive into a fresh Connect-built reactor took 42 to 123 s at 500 documents and 2 to 4 minutes at 1,000, so the 60 s budget fails from about 500 documents, far below 10,000 tickets.
+- **Building the 10,000-ticket dataset.** Bulk creation slows as the drive grows (about 1.1 s per document at 2,000 with 8 creations in flight), and a 10,000-document drive wasn't built within 30 minutes. Building it for every `perf` run doesn't fit a CI job.
+- **Storage** after a 10,000-ticket sync hasn't been measured (Q25).
+
+The index-query rows are unmeasured; nothing measured so far says they fail. The product owner kept every budget on 2026-12-02 and accepted the first-sync risk (P19). The budgets stay the target, and the gap goes to Powerhouse.
+
 ## Acceptance criteria
 
 Each criterion starts with the milestone that delivers it ([build order](README.md#build-order)); `[manual]` marks one that can't run in CI.
