@@ -106,6 +106,19 @@
   --sidebar-ring: oklch(0.62 0 0);
 }
 
+/* Tailwind 4's preflight leaves border-color at currentColor, so a bare
+   `border` or `border-b` drew in the text colour. Every border is a hairline
+   unless a utility names another colour (12 §3.1). */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--border);
+  }
+}
+
 /* Global rules, outside any @layer so they beat Connect's layered CSS. */
 html {
   font-feature-settings:
