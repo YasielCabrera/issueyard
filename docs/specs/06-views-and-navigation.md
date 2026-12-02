@@ -364,6 +364,7 @@ Full-text search needs `tsvector` on the read model: PGlite on a desktop, Postgr
 - **Match**: each word must appear, ignoring case, as a substring (`ILIKE`) of the key, the title, a label name, the description or the comment text (`tickets.key`, `ticket_search_text`, `labels.name`). Words are AND-ed, a quoted phrase matches as one substring, and `-word` excludes. A word matches anywhere, not only at the start: `log` also finds "catalog".
 - **Rank**: by the best tier a ticket reaches, in the order key, title, labels, description, comments. Inside a tier, the most recently updated comes first (`tickets.updated_at`). An exact key match is still first.
 - **Marking**: the server returns no marks. `titleMarked` is null and `snippet` is a plain excerpt of 160 characters around the first match in the description or a comment. The client marks the query's words in both.
+- **Detection**: the index tries `to_tsvector` when it migrates. Without it, `tickets` has no `search` column and no GIN index, and `searchTickets` answers in this mode. `markHits` and `parseSearch` in `@ticket-landia/filters` are the client's marking and the shared query reading.
 - **Scope**: the mode belongs to the Switchboard that answers, so a desktop and a hosted owner can differ. The view search field and the palette behave the same in both modes.
 - **Criteria and budgets**: criterion 19 holds in both modes. The `searchTickets` server budget applies to full-text search only; degraded search has p95 ≤ 300 ms on 10,000 tickets, and results appear ≤ 500 ms after the last keystroke.
 

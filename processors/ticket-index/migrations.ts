@@ -1,5 +1,6 @@
 import type { IRelationalDb } from "@powerhousedao/reactor-browser";
 import { sql } from "kysely";
+import { probeFullText } from "./full-text.js";
 
 /**
  * The `ticket-index` tables of 03 "Index tables" that M1 and M2 use (02 "Read
@@ -33,6 +34,7 @@ const ID = "varchar(255)";
 const DAY = "varchar(10)";
 
 export async function up(db: IRelationalDb<any>): Promise<void> {
+  const fullText = await probeFullText(db);
   await db.schema
     .createTable("workspaces")
     .addColumn("id", ID, (col) => col.primaryKey())
@@ -157,7 +159,9 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("plan_count", "integer", (col) => col.notNull())
     .addColumn("open_plan_comment_count", "integer", (col) => col.notNull())
     .addColumn("head_operation_index", "integer", (col) => col.notNull())
-    .addColumn("search", sql`tsvector`)
+    .$call((table) =>
+      fullText ? table.addColumn("search", sql`tsvector`) : table,
+    )
     .ifNotExists()
     .execute();
   await db.schema
@@ -172,13 +176,14 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .column("parent_id")
     .ifNotExists()
     .execute();
-  await db.schema
-    .createIndex("tickets_search_idx")
-    .on("tickets")
-    .using("gin")
-    .column("search")
-    .ifNotExists()
-    .execute();
+  if (fullText)
+    await db.schema
+      .createIndex("tickets_search_idx")
+      .on("tickets")
+      .using("gin")
+      .column("search")
+      .ifNotExists()
+      .execute();
 
   // No unique constraint on (project_id, number): two tickets with one number
   // both get a row until the duplicate is repaired (02 "Duplicate numbers").

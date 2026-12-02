@@ -3,6 +3,7 @@
  * state. `head_operation_index` on a document's main row makes a redelivery
  * and a second instance harmless (02 "Processor instances").
  */
+import { fullTextAvailable } from "./full-text.js";
 import type { OperationWithContext } from "document-model";
 import { sql, type Kysely } from "kysely";
 import {
@@ -599,6 +600,7 @@ export class Projection {
     state: TicketGlobal,
     key: string | null,
   ): Promise<void> {
+    if (!fullTextAvailable()) return;
     const labelNames = state.labelIds.length
       ? (
           await this.db

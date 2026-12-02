@@ -12,6 +12,7 @@ import {
   lookupNumber,
 } from "../../processors/allocator/index.js";
 import {
+  fullTextAvailable,
   indexErrors,
   onIndexChanged,
   TicketIndex,
@@ -182,6 +183,7 @@ export class TicketLandiaSubgraph extends Subgraph {
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args,
+            fullTextAvailable() ? "full-text" : "degraded",
           ) as never,
       }),
       schema.query("resolveRef", {

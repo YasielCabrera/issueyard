@@ -4,3 +4,4 @@
  */
 export * from "./factory.js";
 export * from "./processor.js";
+export { fullTextAvailable } from "./full-text.js";
