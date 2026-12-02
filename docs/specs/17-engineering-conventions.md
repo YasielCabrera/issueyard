@@ -55,12 +55,12 @@ The scaffold's `Dockerfile` and `docker/` folder are removed in M0 ([02](02-arch
 
 | Tool | Version | Where it is pinned |
 |---|---|---|
-| Node | 24 | `engines.node: ">=24 <25"` in `package.json`, `.node-version`, and the base image in `deploy/Dockerfile`. `engine-strict=true` in `.npmrc` makes an install on another major fail |
-| pnpm | One exact version | `packageManager` in `package.json`, run through corepack. No other package manager writes the lockfile |
+| Node | 24 or later | Powerhouse `6.3.0-dev.17` needs Node 24 or later, and so does this repository: `engines.node` and `devEngines.runtime` in `package.json` both say `>=24`. `devEngines.runtime.onFail: "error"` makes `pnpm install` fail on an older Node; pnpm 12 doesn't fail an install on `engines.node`, with or without `engine-strict`. CI and the base image in `deploy/Dockerfile` run the oldest supported major, 24, from `.node-version` |
+| pnpm | One exact version | `packageManager` in `package.json`. Node 25 and later ship no corepack, so a developer installs that pnpm version directly, and CI installs it with `pnpm/action-setup`, which reads `packageManager`. No other package manager writes the lockfile |
 | Powerhouse | `6.3.0-dev.17`, exact | `package.json` ([02](02-architecture.md#versioning)) |
 | Rust and the Tauri CLI | Stable | Needed only for `ph run desktop dev` and `ph run desktop build`; CI installs them in the desktop job |
 
-`package.json` has neither `engines` nor `packageManager` today; M0 adds both. A new checkout runs `corepack enable`, `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check` and `pnpm test:coverage`, which is what the `check` and `unit` jobs run.
+A new checkout runs `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check` and `pnpm test:coverage`, which is what the `check` and `unit` jobs run.
 
 Before changing code, read the Powerhouse docs installed with the project (`node_modules/@powerhousedao/ph-cli/dist/docs/README.md`), as `AGENTS.md` says. Where they differ from these specs on how the platform behaves, the docs win and the spec gets a fix in the same pull request.
 
@@ -213,7 +213,7 @@ Nothing from this repository is embedded in another product (D24). The bridge (`
 
 ## Acceptance criteria
 
-1. [M0] `pnpm install` on a Node major other than 24 fails, and `corepack pnpm --version` in a checkout prints the version in `packageManager`.
+1. [M0] `pnpm install` on a Node major below 24 fails, and `pnpm --version` in a checkout prints the version in `packageManager`.
 2. [M0] `pnpm build` builds the root and `pnpm -r --if-present build` builds every package under `packages/`; with no package yet, the second command does nothing and succeeds.
 3. [M4] The bridge runs with `npx ticket-landia-mcp --help`.
 4. [M0] The `criteria` job fails on a `.tsx` file outside `ui/strings/` that holds a JSX string literal longer than one character.

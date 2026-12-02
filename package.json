@@ -198,6 +198,16 @@
     "rolldown": "$rolldown",
     "vite": "$vite"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24",
+      "onFail": "error"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@12.8.1",
   "trustedDependencies": [
     "@apollo/protobufjs",
