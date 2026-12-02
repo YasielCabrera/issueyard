@@ -611,7 +611,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         });
         try {
           expect(host.log()).toMatch(
-            /composition: 5 plugin\(s\) in order — ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives\n/,
+            /composition: 6 plugin\(s\) in order — ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-protect-drives\n/,
           );
           const claim = await fetch(
             `${url}/api/ticket-landia/bootstrap/claim`,

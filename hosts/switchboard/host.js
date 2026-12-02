@@ -33,6 +33,8 @@ export default {
       "@powerhousedao/switchboard/plugins/attachments",
       "@powerhousedao/switchboard/plugins/privacy",
       "./hosts/switchboard/plugins/reactor-writes.js",
+      // Refuses pages outside the accepted origins (14 §2).
+      "./hosts/switchboard/plugins/origin-check.js",
       {
         module: "./hosts/switchboard/plugins/protect-drives.js",
         config: { driveIds: [SYSTEM_DRIVE.id] },
