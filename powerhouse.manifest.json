@@ -6,7 +6,12 @@
     "name": "",
     "url": ""
   },
-  "documentModels": [],
+  "documentModels": [
+    {
+      "id": "ticket-landia/workspace",
+      "name": "Workspace"
+    }
+  ],
   "apps": [],
   "editors": [],
   "processors": [],

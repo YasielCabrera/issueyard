@@ -3,5 +3,8 @@
  * This file is auto-generated and updated by codegen
  */
 import type { UpgradeManifest } from "document-model";
+import * as codeFirstSource0 from "./workspace/index.js";
 
-export const upgradeManifests: UpgradeManifest<readonly number[]>[] = [];
+export const upgradeManifests: UpgradeManifest<readonly number[]>[] = [
+  codeFirstSource0.workspaceUpgradeManifest,
+];
