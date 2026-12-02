@@ -322,13 +322,14 @@ All in the allocator's namespace, private to the owner ([03](03-domain-model.md#
 
 | Table | Columns | Constraints |
 |---|---|---|
-| `project_counters` | `project_id`, `next_number`, `floor` (the highest `numberFloor` the allocator has asked the project document for) | Primary key `project_id` |
-| `ticket_numbers` | `project_id`, `number`, `ticket_id`, `state` (`ACTIVE`, `MOVED_OUT`, `DELETED`), `assigned_at` (the timestamp of the operation that gave the ticket the number), `dispatched_at` | Unique (`project_id`, `number`); at most one `ACTIVE` row per (`ticket_id`, `project_id`) |
+| `project_counters` | `project_id`, `next_number`, `floor` (the highest `numberFloor` the allocator has asked the project document for), `shown_floor` (the project document's `numberFloor` as the allocator last saw it; the sweep repeats `RAISE_NUMBER_FLOOR` while it is below `floor`) | Primary key `project_id` |
+| `ticket_numbers` | `project_id`, `number`, `ticket_id`, `state` (`ACTIVE`, `MOVED_OUT`, `DELETED`), `assigned_at` (the timestamp of the operation that gave the ticket the number; the time the number was taken until that operation is stored), `dispatched_at`, `replaces` (set on a number taken to repair a duplicate: the number its `RENUMBER` replaces) | Unique (`project_id`, `number`); at most one `ACTIVE` row per (`ticket_id`, `project_id`) |
 | `plan_numbers` | `ticket_id`, `number`, `plan_id`, `dispatched_at` | Unique (`ticket_id`, `number`); unique `plan_id` |
 | `plan_counters` | `ticket_id`, `next_number` | Primary key `ticket_id` |
 | `key_reservations` | `workspace_id`, `key_ci` (the key in lowercase), `project_id`, `reserved_at` | Unique (`workspace_id`, `key_ci`) |
 | `slug_reservations` | `slug`, `workspace_id`, `released_at` | Unique `slug`. A deleted workspace's row keeps the slug for 30 days after `released_at` |
 | `allocator_errors` | `document_id`, `error`, `at` | None |
+| `allocator_claims` | `operation_id`, `claimed_at` | Primary key `operation_id`. The claim of [Processor instances](#processor-instances): a trigger that takes a number or marks a deletion inserts it in the same transaction, so one instance answers each trigger once |
 
 ### Functions other code calls
 

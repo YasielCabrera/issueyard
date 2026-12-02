@@ -9,6 +9,9 @@ import { sql } from "kysely";
  * are `YYYY-MM-DD` text, so they compare as strings and never shift by zone.
  */
 export const TABLES = [
+  "workspaces",
+  "document_flags",
+  "index_errors",
   "projects",
   "statuses",
   "labels",
@@ -30,6 +33,44 @@ const ID = "varchar(255)";
 const DAY = "varchar(10)";
 
 export async function up(db: IRelationalDb<any>): Promise<void> {
+  await db.schema
+    .createTable("workspaces")
+    .addColumn("id", ID, (col) => col.primaryKey())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("slug", "text", (col) => col.notNull())
+    .addColumn("name", "text", (col) => col.notNull())
+    .addColumn("bot_app_key", "text", (col) => col.notNull())
+    .addColumn("former_bot_keys", "jsonb", (col) => col.notNull())
+    .addColumn("bot_addresses", "jsonb", (col) => col.notNull())
+    .addColumn("rosters", "jsonb", (col) => col.notNull())
+    .addColumn("head_operation_index", "integer", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("document_flags")
+    .addColumn("document_id", ID, (col) => col.notNull())
+    .addColumn("reason", "text", (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("document_type", "text", (col) => col.notNull())
+    .addColumn("operation_id", "text", (col) => col.notNull())
+    .addColumn("signer_address", "text")
+    .addColumn("signer_app_key", "text")
+    .addColumn("at", "timestamptz", (col) => col.notNull())
+    .addPrimaryKeyConstraint("document_flags_pk", ["document_id", "reason"])
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("index_errors")
+    .addColumn("document_id", ID, (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("operation_id", "text", (col) => col.notNull())
+    .addColumn("error", "text", (col) => col.notNull())
+    .addColumn("at", "timestamptz", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
   await db.schema
     .createTable("projects")
     .addColumn("id", ID, (col) => col.primaryKey())
