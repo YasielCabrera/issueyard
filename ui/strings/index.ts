@@ -2,8 +2,9 @@ import { IntlMessageFormat } from "intl-messageformat";
 import { en } from "./en.js";
 import { palette } from "./palette.js";
 import { views } from "./views.js";
+import { viewsActions } from "./views-actions.js";
 
-const messages = { ...en, ...views, ...palette };
+const messages = { ...en, ...views, ...viewsActions, ...palette };
 export type MessageKey = keyof typeof messages;
 export { formatDate, formatRange, formatRelative } from "./dates.js";
 

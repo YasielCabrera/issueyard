@@ -9,11 +9,10 @@ import { Button } from "../../components/ui/button.js";
 import type { TicketRow } from "../../lib/index-client.js";
 import { cn } from "../../lib/utils.js";
 import { useWorkspace } from "../../lib/workspace-root.js";
-import { isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
+import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
 import { Board } from "./board.js";
 import { BulkBar } from "./bulk-bar.js";
-import { useRunEdits } from "./data/dispatch.js";
 import {
   tabScopeKey,
   useSavedViewActions,
@@ -32,12 +31,6 @@ import {
   type Display,
   type ListLayout,
 } from "./model/display.js";
-import {
-  planBulk,
-  type BulkChange,
-  type EditPlan,
-  type TicketEdit,
-} from "./model/edits.js";
 import type { FilterSet, MatchContext } from "./model/filters.js";
 import { collapsedByDefault, isCollapsed, type Scope } from "./model/groups.js";
 import { buildQuery, viewerClock } from "./model/query.js";
@@ -49,6 +42,7 @@ import {
   ticketKey,
 } from "./model/workspace.js";
 import { ListState } from "./states.js";
+import { useViewEdits } from "./undo/use-view-edits.js";
 import { Table } from "./table.js";
 import { ViewProvider, useSelection, type ViewApi } from "./view-context.js";
 import {
@@ -88,7 +82,6 @@ export function ViewScreen(props: ViewScreenProps) {
   const navigate = useNavigate();
   const scopeViews = useScopeViews(props.tabScope);
   const viewActions = useSavedViewActions();
-  const runEdits = useRunEdits();
   const allViews = [...scopeViews.visible, ...scopeViews.hidden];
   const saved = props.savedViewId
     ? allViews.find((v) => v.id === props.savedViewId)
@@ -113,10 +106,6 @@ export function ViewScreen(props: ViewScreenProps) {
     | { kind: "delete"; view: SavedView }
     | null
   >(null);
-  const [progress, setProgress] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fixedFilters = saved ? NO_FILTERS : fixed.fixedFilters;
   const filterSets = useMemo(
@@ -248,6 +237,7 @@ export function ViewScreen(props: ViewScreenProps) {
   }, [order]);
 
   const writer = canWrite(data.role);
+  const edits = useViewEdits({ data, list, scope: props.scope });
 
   const openTicket = useCallback(
     (row: TicketRow, mode: "default" | "page" | "tab" = "default") => {
@@ -275,108 +265,6 @@ export function ViewScreen(props: ViewScreenProps) {
     [data, navigate],
   );
 
-  const runPlan = useCallback(
-    async (
-      plan: EditPlan,
-      message: (done: number, total: number) => string,
-    ) => {
-      for (const skipped of plan.skipped)
-        toast.error(
-          skipped.reason.kind === "missingStatus"
-            ? t("views.drop.missingStatus", {
-                project: skipped.reason.project,
-                status: skipped.reason.status,
-              })
-            : skipped.reason.kind === "missingLabel"
-              ? t("views.bulk.missingLabel", {
-                  key: ticketKey(skipped.row, data),
-                  label: skipped.reason.label,
-                })
-              : t("views.drop.notDroppable"),
-        );
-      if (plan.edits.length === 0) return;
-      list.overlay(
-        plan.edits.map((e) => ({
-          row: { ...e.row, ...e.patch },
-          operations: e.actions.length,
-        })),
-      );
-      setProgress({ done: 0, total: plan.edits.length });
-      const result = await runEdits(plan.edits, "actions", (done) =>
-        setProgress({ done, total: plan.edits.length }),
-      );
-      setProgress(null);
-      if (result.failed.length) {
-        list.dropOverlay(result.failed.map((f) => f.edit.ticketId));
-        toast.error(t("views.bulk.failed", { count: result.failed.length }), {
-          description: [...new Set(result.failed.map((f) => f.reason))].join(
-            "; ",
-          ),
-        });
-      }
-      if (result.done.length === 0) return;
-      const done = result.done;
-      toast(message(done.length, plan.edits.length), {
-        action: {
-          label: t("views.undo"),
-          onClick: () => void undo(done),
-        },
-      });
-    },
-    // undo is stable through list and runEdits.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, list, runEdits],
-  );
-
-  const undo = async (edits: TicketEdit[]) => {
-    // Undo applies only where the batch is still what the ticket shows (05 "Undo").
-    const current = (id: string) => list.rowsById.get(id);
-    const undoable = edits.filter((e) => {
-      const row = current(e.ticketId);
-      return (
-        !row ||
-        Object.entries(e.patch).every(
-          ([k, v]) =>
-            JSON.stringify((row as Record<string, unknown>)[k]) ===
-            JSON.stringify(v),
-        )
-      );
-    });
-    list.overlay(
-      undoable.map((e) => ({ row: e.row, operations: e.undo.length })),
-    );
-    const result = await runEdits(undoable, "undo");
-    const rest = edits.length - result.done.length;
-    if (rest > 0) toast(t("views.undo.partial", { count: rest }));
-  };
-
-  const apply = useCallback(
-    (plan: EditPlan) =>
-      runPlan(plan, (done) => {
-        const first = plan.edits[0];
-        if (done === 1 && first.patch.statusId) {
-          const status = data.projects
-            .find((p) => p.id === first.row.projectId)
-            ?.statuses.find((s) => s.id === first.patch.statusId);
-          return t("views.drop.moved", {
-            key: ticketKey(first.row, data),
-            target: status?.name ?? "",
-          });
-        }
-        return t("views.bulk.updated", { done, total: plan.edits.length });
-      }),
-    [runPlan, data],
-  );
-
-  const bulk = useCallback(
-    (rows: readonly TicketRow[], change: BulkChange) =>
-      runPlan(
-        planBulk(rows, change, props.scope.kind === "workspace", data),
-        (done, total) => t("views.bulk.updated", { done, total }),
-      ),
-    [runPlan, props.scope.kind, data],
-  );
-
   const setDisplay = useCallback(
     (display: Display) => state.change({ display }),
     [state],
@@ -398,8 +286,8 @@ export function ViewScreen(props: ViewScreenProps) {
     canEdit: writer,
     filterSets,
     openTicket,
-    apply,
-    bulk,
+    apply: edits.apply,
+    bulk: edits.bulk,
     newTicketIn: (groupKey) =>
       void navigate({
         to: ".",
@@ -419,6 +307,16 @@ export function ViewScreen(props: ViewScreenProps) {
           return true;
         }
         return false;
+      }
+      if (
+        isMod(event) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "z"
+      ) {
+        if (!isSingleKeyTarget(event.target)) return false;
+        edits.undoLast();
+        return true;
       }
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -693,7 +591,7 @@ export function ViewScreen(props: ViewScreenProps) {
           >
             {layout === "board" ? <Board /> : <Table />}
           </ListState>
-          <BulkBar progress={progress} />
+          <BulkBar progress={edits.progress} />
         </div>
       </div>
       {dialog?.kind === "create" && (

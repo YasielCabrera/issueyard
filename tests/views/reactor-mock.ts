@@ -36,6 +36,23 @@ export class FakeReactor {
     this.operations.set(documentId, list);
   }
 
+  /** The operations a ticket already had, up to its index row's head. */
+  seed(row: { id: string; headOperationIndex: number }) {
+    this.operations.set(
+      row.id,
+      Array.from({ length: row.headOperationIndex + 1 }, (_, index) => ({
+        index,
+        action: {
+          id: `${row.id}-seed-${index}`,
+          type: "SEED",
+          input: {},
+          scope: "global",
+          timestampUtcMs: "0",
+        },
+      })),
+    );
+  }
+
   /** Another member's operation on a document, as sync would store it. */
   foreign(documentId: string, action: Action, signer: string) {
     this.append(documentId, [action], signer);
