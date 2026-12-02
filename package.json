@@ -153,6 +153,7 @@
     "graphql-tag": "2.12.6",
     "inter-ui": "^4.1.1",
     "intl-messageformat": "^12.2.1",
+    "kysely": "0.28.16",
     "lucide-react": "1.84.0",
     "oxfmt": "0.68.0",
     "oxlint": "1.83.0",
@@ -178,6 +179,7 @@
     "document-model": "6.3.0-dev.17",
     "graphql": "^16",
     "graphql-tag": "^2",
+    "kysely": "^0.28",
     "react": "^19",
     "react-dom": "^19",
     "zod": "^4"

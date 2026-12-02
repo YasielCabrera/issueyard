@@ -294,6 +294,9 @@ importers:
       intl-messageformat:
         specifier: ^12.2.1
         version: 12.2.1
+      kysely:
+        specifier: 0.28.16
+        version: 0.28.16
       lucide-react:
         specifier: 1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.2.6)
