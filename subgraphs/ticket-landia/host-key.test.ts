@@ -38,7 +38,9 @@ beforeEach(async () => {
   }).build();
   delegated = 0;
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
 
 function delegation(timeoutMs?: number) {
   return new HostKeyDelegation(renown, {

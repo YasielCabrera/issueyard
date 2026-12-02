@@ -99,7 +99,9 @@ export class HostKeyDelegation {
     this.#deps.log("host_key_approval_started", { did: this.#renown.did });
     void login.then(
       (user) => this.#settle(attempt, owner, user.address),
-      (error: unknown) => this.#fail(attempt, error),
+      (error: unknown) => {
+        this.#fail(attempt, error);
+      },
     );
     return this.status(owner);
   }
@@ -249,16 +251,16 @@ export function desktopDelegation(
           user.credential,
           user.chainId,
           new Date(),
-        ).catch((error: unknown) =>
+        ).catch((error: unknown) => {
           console.warn(
             logLine("host_key_not_kept", user.address.toLowerCase(), {
               message: error instanceof Error ? error.message : String(error),
             }),
-          ),
-        );
+          );
+        });
       }
     },
-    log: (event, fields) =>
+    log: (event, fields) => {
       console.info(
         JSON.stringify({
           ts: new Date().toISOString(),
@@ -267,7 +269,8 @@ export function desktopDelegation(
           event,
           ...fields,
         }),
-      ),
+      );
+    },
   });
 }
 

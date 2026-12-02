@@ -163,7 +163,11 @@ function waitForExit(child: ChildProcess): Promise<number | null> {
   if (child.exitCode !== null || child.signalCode !== null) {
     return Promise.resolve(child.exitCode);
   }
-  return new Promise((resolve) => child.once("exit", (code) => resolve(code)));
+  return new Promise((resolve) =>
+    child.once("exit", (code) => {
+      resolve(code);
+    }),
+  );
 }
 
 export type RunningHost = {

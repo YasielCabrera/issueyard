@@ -72,7 +72,9 @@ function reachable(host: string, port: number): Promise<boolean> {
       socket.destroy();
       resolve(true);
     });
-    socket.once("error", () => resolve(false));
+    socket.once("error", () => {
+      resolve(false);
+    });
     socket.once("timeout", () => {
       socket.destroy();
       resolve(false);

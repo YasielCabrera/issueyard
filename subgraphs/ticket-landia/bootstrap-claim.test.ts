@@ -25,7 +25,9 @@ beforeEach(() => {
   root = mkdtempSync(path.join(process.cwd(), ".ph", "claim-test-"));
   warnings = [];
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
 
 function deps(admins: string[] = []): ClaimDeps {
   return {

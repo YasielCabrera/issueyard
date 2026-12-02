@@ -107,7 +107,9 @@ export function fileSecretStore(dir) {
   return {
     kind: "file",
     get: (item) => read()[item] ?? null,
-    set: (item, value) => writePrivateJson(file, { ...read(), [item]: value }),
+    set: (item, value) => {
+      writePrivateJson(file, { ...read(), [item]: value });
+    },
   };
 }
 
@@ -138,7 +140,9 @@ export async function keychainSecretStore(dir) {
   return {
     kind: "keychain",
     get: (item) => entry(item).getPassword(),
-    set: (item, value) => entry(item).setPassword(value),
+    set: (item, value) => {
+      entry(item).setPassword(value);
+    },
   };
 }
 

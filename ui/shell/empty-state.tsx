@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 /** A screen with nothing to show (12 §4.5): centered icon, line, one more
  * line and at most one button, the screen's main action. */
 export function EmptyState(props: {
-  icon: LucideIcon;
-  title: string;
-  description: string;
-  action?: ReactNode;
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly description: string;
+  readonly action?: ReactNode;
 }) {
   const Icon = props.icon;
   return (

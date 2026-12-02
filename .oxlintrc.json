@@ -725,7 +725,12 @@
     "vitest/no-conditional-expect": "off",
     "vitest/require-to-throw-message": "off",
     "unicorn/no-new-array": "off",
-    "jsx-a11y/prefer-tag-over-role": "off"
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Fixed with --fix when they were turned on: type-level rewrites.
+    "typescript/no-confusing-void-expression": "error",
+    "typescript/prefer-includes": "error",
+    "typescript/prefer-readonly": "error",
+    "react/prefer-read-only-props": "error"
   },
   "overrides": [
     {

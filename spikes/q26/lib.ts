@@ -190,8 +190,8 @@ export async function pullUntil<T>(
  * has no `fetchFn`, which is the case for a remote added through a subgraph.
  */
 export class OriginGate {
-  #original = globalThis.fetch;
-  #blocked = new Set<string>();
+  readonly #original = globalThis.fetch;
+  readonly #blocked = new Set<string>();
   blockedRequests = 0;
 
   constructor() {

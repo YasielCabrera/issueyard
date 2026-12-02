@@ -30,7 +30,7 @@ export class TicketLandiaSubgraph extends Subgraph {
     ];
   }
 
-  private routes: ScopedRouteHandle[] = [];
+  private readonly routes: ScopedRouteHandle[] = [];
 
   override onSetup(): Promise<void> {
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
@@ -45,7 +45,9 @@ export class TicketLandiaSubgraph extends Subgraph {
             allowedOrigin,
             admins: this.authorizationService.config.admins,
             now: () => new Date(),
-            warn: (line) => console.warn(line),
+            warn: (line) => {
+              console.warn(line);
+            },
           }),
       ),
     );
@@ -53,7 +55,9 @@ export class TicketLandiaSubgraph extends Subgraph {
       dir: installDir(),
       allowedOrigin,
       delegation: desktopDelegation(hostRenown()),
-      warn: (line: string) => console.warn(line),
+      warn: (line: string) => {
+        console.warn(line);
+      },
     };
     this.routes.push(
       this.http.get(

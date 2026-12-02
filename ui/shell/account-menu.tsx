@@ -33,7 +33,7 @@ export function useAccount() {
   return { address, short, name: displayName ?? short };
 }
 
-export function Avatar(props: { label: string | undefined }) {
+export function Avatar(props: { readonly label: string | undefined }) {
   return (
     <span
       aria-hidden
@@ -50,8 +50,8 @@ export function Avatar(props: { label: string | undefined }) {
 
 /** The account menu, opened from the sidebar footer and the header avatar. */
 export function AccountMenu(props: {
-  trigger: ReactNode;
-  align?: "start" | "end";
+  readonly trigger: ReactNode;
+  readonly align?: "start" | "end";
 }) {
   const account = useAccount();
   const { openProfile } = useRenownAuth();
@@ -88,7 +88,11 @@ export function AccountMenu(props: {
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
               {t("account.signedOut")}
             </DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => showPHModal({ type: "login" })}>
+            <DropdownMenuItem
+              onSelect={() => {
+                showPHModal({ type: "login" });
+              }}
+            >
               {t("account.signIn")}
             </DropdownMenuItem>
           </>

@@ -95,7 +95,9 @@ function Q29() {
     const timer = setInterval(() => {
       if (getFullReactorClient()) setReady(true);
     }, 250);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+    };
   }, []);
   return h("main", { id: "q29", "data-ready": String(ready) }, "q29");
 }

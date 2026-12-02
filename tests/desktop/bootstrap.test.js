@@ -26,7 +26,9 @@ beforeEach(() => {
   root = mkdtempSync(path.join(process.cwd(), ".ph", "bootstrap-test-"));
   dir = path.join(root, ".ph", "ticket-landia");
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
 
 /**
  * @param {{ keychain?: import("../../hosts/desktop/plugins/bootstrap.js").SecretStore | null, env?: NodeJS.ProcessEnv, port?: number }} options

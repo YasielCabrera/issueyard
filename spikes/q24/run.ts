@@ -208,7 +208,9 @@ async function coldSync(
     configureReactor: (builder) => {
       builder.withGroupCommitPGlite({
         pg: new PGlite(),
-        onUnrecoverable: (cause) => console.error("peer store:", cause.message),
+        onUnrecoverable: (cause) => {
+          console.error("peer store:", cause.message);
+        },
       });
     },
   });
@@ -499,7 +501,7 @@ if (process.env.Q24_ONE) {
   );
   const before = machineFacts();
   const records: Record<string, unknown>[] = [];
-  const write = () =>
+  const write = () => {
     writeFileSync(
       outFile,
       `${JSON.stringify(
@@ -525,6 +527,7 @@ if (process.env.Q24_ONE) {
         2,
       )}\n`,
     );
+  };
   for (const [n, spec] of plan.entries()) {
     console.log(
       `[${n + 1}/${plan.length}] ${spec.drive} with ${spec.size} documents`,

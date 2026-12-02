@@ -682,11 +682,9 @@ try {
 } finally {
   gate.restore();
   for (const thing of [...started].reverse()) {
-    await thing
-      .stop()
-      .catch((error: unknown) =>
-        console.error("stop failed:", errorText(error)),
-      );
+    await thing.stop().catch((error: unknown) => {
+      console.error("stop failed:", errorText(error));
+    });
   }
   for (const dir of dirs) removeDir(dir);
   await renown.stop();

@@ -20,6 +20,8 @@ describe("TestClock", () => {
 
   it("refuses to go back", () => {
     const clock = new TestClock("2026-03-01T09:00:00.000Z");
-    expect(() => clock.set("2026-02-01T00:00:00.000Z")).toThrow();
+    expect(() => {
+      clock.set("2026-02-01T00:00:00.000Z");
+    }).toThrow();
   });
 });

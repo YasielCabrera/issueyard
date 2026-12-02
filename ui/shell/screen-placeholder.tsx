@@ -4,7 +4,7 @@ import { t } from "../strings/index.js";
 import { EmptyState } from "./empty-state.js";
 
 /** Where a screen arrives in a later milestone. */
-export function ScreenPlaceholder(props: { screen: MessageKey }) {
+export function ScreenPlaceholder(props: { readonly screen: MessageKey }) {
   return (
     <EmptyState
       icon={Construction}

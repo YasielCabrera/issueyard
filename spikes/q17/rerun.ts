@@ -145,11 +145,15 @@ function timeLoadJobs(peer: ClientPeer, documentId: () => string | undefined) {
   );
   peer.eventBus.subscribe<JobCompletedEvent>(
     JobExecutorEventTypes.JOB_COMPLETED,
-    (_, event) => finish(event.job.id, event.result.success !== false),
+    (_, event) => {
+      finish(event.job.id, event.result.success !== false);
+    },
   );
   peer.eventBus.subscribe<{ job: { id: string } }>(
     JobExecutorEventTypes.JOB_FAILED,
-    (_, event) => finish(event.job.id, false),
+    (_, event) => {
+      finish(event.job.id, false);
+    },
   );
   return { durations, failed: () => failed };
 }
@@ -451,13 +455,13 @@ async function runOne(spec: RunSpec): Promise<RunResult> {
         }
       }
       progress(`requeued ${requeued}`);
-      const beat = setInterval(
-        () =>
-          progress(`after requeue, ${summarizeJobs(timers).count} load jobs`),
-        5_000,
-      );
+      const beat = setInterval(() => {
+        progress(`after requeue, ${summarizeJobs(timers).count} load jobs`);
+      }, 5_000);
       await waitForState([alice, bob], documentId, written, 300_000).finally(
-        () => clearInterval(beat),
+        () => {
+          clearInterval(beat);
+        },
       );
       await settleOrRecord(
         pair,
@@ -613,7 +617,7 @@ if (process.env.Q17R_ONE) {
       ? (JSON.parse(readFileSync(outFile, "utf8")) as { records: unknown[] })
           .records
       : [];
-  const write = () =>
+  const write = () => {
     writeFileSync(
       outFile,
       `${JSON.stringify(
@@ -636,6 +640,7 @@ if (process.env.Q17R_ONE) {
         2,
       )}\n`,
     );
+  };
   for (const [n, spec] of plan.entries()) {
     const file = join(OUT_DIR, `run-${n}.json`);
     const started = Date.now();

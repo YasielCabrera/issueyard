@@ -237,7 +237,9 @@ export async function run(
     const receipt = await Promise.race([
       handle.readable,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("not readable after 20 s")), 20_000),
+        setTimeout(() => {
+          reject(new Error("not readable after 20 s"));
+        }, 20_000),
       ),
     ]);
     const outcomes = (receipt.job.result?.actions ?? []) as {

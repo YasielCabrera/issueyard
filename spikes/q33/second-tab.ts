@@ -71,7 +71,7 @@ try {
         tab1: await snapshot(first),
         tab2: await snapshot(second),
         workers: targetInfos
-          .filter((t) => /worker/.test(t.type))
+          .filter((t) => t.type.includes("worker"))
           .map(
             (t) =>
               `${t.type} ${t.title} ${t.url.replace(stack.connectUrl, "")}`,

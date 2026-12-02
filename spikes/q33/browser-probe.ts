@@ -51,7 +51,9 @@ const endpoint = await new Promise<string>((resolve, reject) => {
     const match = /DevTools listening on (ws:\/\/\S+)/.exec(buffer);
     if (match?.[1]) resolve(match[1]);
   });
-  chrome.once("exit", (code) => reject(new Error(`chromium exited ${code}`)));
+  chrome.once("exit", (code) => {
+    reject(new Error(`chromium exited ${code}`));
+  });
 });
 
 const port = new URL(endpoint).port;
@@ -62,7 +64,9 @@ const page = targets.find((t) => t.type === "page");
 if (!page) throw new Error("no page target");
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve) => socket.addEventListener("open", resolve));
+await new Promise((resolve) => {
+  socket.addEventListener("open", resolve);
+});
 let nextId = 0;
 const pending = new Map<number, (value: unknown) => void>();
 function send(method: string, params: Record<string, unknown> = {}) {

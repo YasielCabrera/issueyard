@@ -308,11 +308,15 @@ export async function runVetra() {
       });
       let out = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-      child.on("close", () => resolve(out.trim()));
+      child.on("close", () => {
+        resolve(out.trim());
+      });
     });
     if (vetra.exitCode === null) {
       const exited = new Promise<void>((resolve) =>
-        vetra.once("exit", () => resolve()),
+        vetra.once("exit", () => {
+          resolve();
+        }),
       );
       vetra.kill("SIGTERM");
       const timer = setTimeout(() => vetra.kill("SIGKILL"), 15_000);

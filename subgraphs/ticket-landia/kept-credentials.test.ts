@@ -51,7 +51,9 @@ beforeEach(async () => {
   mkdirSync(path.join(process.cwd(), ".ph"), { recursive: true });
   root = mkdtempSync(path.join(process.cwd(), ".ph", "kept-credentials-"));
   keep = new CredentialKeep(path.join(root, "kept-credentials.json"));
-  return () => rmSync(root, { recursive: true, force: true });
+  return () => {
+    rmSync(root, { recursive: true, force: true });
+  };
 });
 
 describe("while Renown answers", () => {

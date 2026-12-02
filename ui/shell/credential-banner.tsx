@@ -18,7 +18,13 @@ export function CredentialBanner() {
     >
       <KeyRound aria-hidden className="size-3.5 text-warning" />
       <span className="flex-1">{t("banner.renewalFailed")}</span>
-      <Button variant="ghost" size="sm" onClick={() => openRenown()}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          openRenown();
+        }}
+      >
         {t("banner.signInAgain")}
       </Button>
     </div>

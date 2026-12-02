@@ -89,14 +89,17 @@ async function graphqlOverWebSocket(sb, query, variables, caller) {
   return new Promise((resolve, reject) => {
     /** @type {string[]} */
     const errors = [];
-    const timer = setTimeout(() => reject(new Error("no answer")), 10_000);
-    socket.onopen = () =>
+    const timer = setTimeout(() => {
+      reject(new Error("no answer"));
+    }, 10_000);
+    socket.onopen = () => {
       socket.send(
         JSON.stringify({
           type: "connection_init",
           payload: { authorization: `Bearer ${token}` },
         }),
       );
+    };
     socket.onmessage = (event) => {
       const message = JSON.parse(String(event.data));
       if (message.type === "connection_ack") {
@@ -120,7 +123,9 @@ async function graphqlOverWebSocket(sb, query, variables, caller) {
         resolve(errors);
       }
     };
-    socket.onerror = () => reject(new Error("WebSocket failed"));
+    socket.onerror = () => {
+      reject(new Error("WebSocket failed"));
+    };
   });
 }
 

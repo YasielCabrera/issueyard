@@ -62,7 +62,9 @@ export function useCredentialRenewal(clock: Clock = systemClock) {
       adopt: async () => {
         await renown.login(did);
       },
-      onStatus: (status) => setRenewal({ did, status }),
+      onStatus: (status) => {
+        setRenewal({ did, status });
+      },
     });
   }, [did, renownUrl, clock]);
   return renewal && renewal.did === did ? renewal.status : "current";
