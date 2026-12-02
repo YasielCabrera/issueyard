@@ -38,6 +38,9 @@ const HTML = new TextEncoder().encode("<html><script>alert(1)</script></html>");
 const SVG = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
 );
+const SVG_AS_PNG = new TextEncoder().encode(
+  '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(2)"></svg>',
+);
 
 const hashOf = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -191,6 +194,7 @@ describe("attachment service", () => {
     expect(upload.status).toBe(413);
   }, 60_000);
 
+  // AC 14-11
   it("serves a raster image inline as the type its bytes are", async () => {
     const ticketId = await attach(PNG, "image/png", "dot.png");
     const response = await until(
@@ -205,10 +209,13 @@ describe("attachment service", () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
   }, 30_000);
 
+  // AC 14-11
   it("serves HTML declared as an image and SVG as downloads that can't run as script", async () => {
     for (const [bytes, declared, name] of [
       [HTML, "image/png", "fake.png"],
       [SVG, "image/svg+xml", "logo.svg"],
+      // An SVG uploaded under a raster type is still never shown inline.
+      [SVG_AS_PNG, "image/png", "logo.png"],
     ] as const) {
       const ticketId = await attach(bytes, declared, name);
       const response = await until(

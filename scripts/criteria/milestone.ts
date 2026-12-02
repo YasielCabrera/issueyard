@@ -5,10 +5,17 @@ export const CI_CONFIG = ".github/workflows/ci.yml";
 
 const SETTING = /^\s*MILESTONE:\s*["']?([^"'\s#]*)["']?\s*(?:#.*)?$/;
 
+/**
+ * The milestone of the tuning pass (docs/roadmap.md "Tuning pass"). It comes
+ * after M9 because budgets are measured and tuned once every feature exists,
+ * so the criteria that are only a time or size budget carry this tag.
+ */
+export const TUNING_MILESTONE = 10;
+
 function parseMilestone(value: string, source: string): number {
-  if (!/^\d$/.test(value)) {
+  if (!/^(?:\d|10)$/.test(value)) {
     throw new Error(
-      `${source}: MILESTONE is "${value}"; it must be a number from 0 to 9`,
+      `${source}: MILESTONE is "${value}"; it must be a number from 0 to ${TUNING_MILESTONE}`,
     );
   }
   return Number(value);

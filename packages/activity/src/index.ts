@@ -49,6 +49,12 @@ export type ActivityOperation = {
   input: Record<string, unknown>;
   /** The signer's address, for the watcher rule. */
   signerAddress: string | null;
+  /**
+   * The operation's `reason` (05 "Operation inputs"), passed only when the
+   * workspace's bot signed it; the entry names the rule from it, such as
+   * "Parent removed: it would have made a loop".
+   */
+  reason?: string | null;
 };
 
 const FIELD_OPERATIONS: Record<string, (keyof TicketFields)[]> = {
@@ -112,8 +118,10 @@ export function activityFor(
     return {
       type: snake(type),
       family: "FIELDS",
-      summary:
+      summary: withReason(
         type === "SET_DESCRIPTION" ? { field: "description" } : { changes },
+        operation,
+      ),
     };
   }
 
@@ -123,7 +131,10 @@ export function activityFor(
       return {
         type: "set_status",
         family: "STATUS",
-        summary: { from: before?.statusId ?? null, to: after.statusId },
+        summary: withReason(
+          { from: before?.statusId ?? null, to: after.statusId },
+          operation,
+        ),
       };
     case "MOVE_TO_PROJECT":
       return {
@@ -188,10 +199,20 @@ export function activityFor(
 
   const family = FAMILY[type];
   if (!family) return null;
+  // A `reason` in the input counts only from the bot (`operation.reason`).
   const summary = Object.fromEntries(
-    Object.entries(input).filter(([key]) => key !== "at" && key !== "body"),
+    Object.entries(input).filter(
+      ([key]) => key !== "at" && key !== "body" && key !== "reason",
+    ),
   );
-  return { type: snake(type), family, summary };
+  return { type: snake(type), family, summary: withReason(summary, operation) };
+}
+
+function withReason(
+  summary: Record<string, unknown>,
+  operation: ActivityOperation,
+): Record<string, unknown> {
+  return operation.reason ? { ...summary, reason: operation.reason } : summary;
 }
 
 /** Operations whose entry is visible move `tickets.updated_at` (03 "Index tables"). */

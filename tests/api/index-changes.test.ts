@@ -132,4 +132,24 @@ describe("indexStatus", () => {
     expect(status.data!.indexStatus.total).toBe(tickets);
     expect(status.data!.indexStatus.indexed).toBe(tickets);
   }, 30_000);
+
+  it("frees the connection as soon as a client completes its subscription", async () => {
+    const connection = await openSubscriptions(tracker.switchboard.url, alice);
+    try {
+      const variables = { workspaceId: workspace.workspaceId, cursor: "0" };
+      connection.subscribe("e", CHANGES, variables);
+      await connection.next((m) => m.id === "e" && m.type === "next");
+      // The subscription now waits for the index's next wake-up, which
+      // nothing here causes; the complete must not wait for it.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const started = Date.now();
+      connection.complete("e");
+      connection.subscribe("f", CHANGES, variables);
+      const next = await connection.next((m) => m.id === "f");
+      expect(next.type).toBe("next");
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      connection.close();
+    }
+  }, 30_000);
 });

@@ -99,6 +99,7 @@ Every acceptance criterion starts with the milestone that delivers it, for examp
 | M7 Desktop release | The first release, local only: one person, one machine, the desktop's own Switchboard as home. Desktop installers, OS code signing and signed updates; the production GitHub App's client id in the build; the model upgrade path; the client version check; the release checklist | 03, 08, 14, 15, 16, 17 |
 | M8 Accounts and sharing | Self-hosted home Switchboard and its image; account registry across devices; desktop replicas; devices; invitations; guests and restricted projects, or trusted-team mode (D21); roster sync; GitHub App installation tokens and webhooks; "Move workspace to a cloud home" (D20) | 02, 03, 04, 08, 12, 14, 15 |
 | M9 Hosted release | Hardened hosted images, backup and restore drill, monitoring, the [Run your own home](15-deployment-and-operations.md#run-your-own-home) walk-through, the release checklist again | 15, 16 |
+| M10 Tuning | The [tuning pass](../roadmap.md#tuning-pass): the criteria whose whole content is a time or size budget, measured and tuned once every feature exists | 06, 16 |
 
 ## Prerequisites
 

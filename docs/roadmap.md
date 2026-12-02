@@ -9,11 +9,12 @@ The six chunks replace a pull request per topic. The milestones, their acceptanc
 | # | Chunk | Milestones | Branch | Criteria | Waits for |
 |---|---|---|---|---|---|
 | 1 | Foundation and spikes | M0 | `m0/foundation` | 32 | The approver of the reference screenshots |
-| 2 | Core tracker | M1, M2 | `m2/core-tracker` | 110 | Chunk 1 merged, the spike decisions taken |
+| 2 | Core tracker | M1, M2 | `m2/core-tracker` | 108 | Chunk 1 merged, the spike decisions taken |
 | 3 | GitHub, plans and agents | M3, M4 | `m4/integrations` | 98 | Chunk 2, the development GitHub App and sandbox organization, the plan-anchor sources |
 | 4 | Planning, inbox and dashboards | M5, M6 | `m6/planning-inbox-dashboards` | 57 | Chunk 2 |
 | 5 | Desktop release | M7 | `m7/desktop-release` | 5 | Chunks 3 and 4, Rust and the Tauri CLI, the production GitHub App, the app identifier, the signing certificates |
 | 6 | Sharing and hosted release | M8, M9 | `m9/sharing-and-hosted` | 56 | Chunk 5, a domain with TLS, Postgres and S3 |
+| - | [Tuning pass](#tuning-pass) | M10 | - | 2 | Every feature of the specification |
 
 The Criteria column counts the numbered acceptance criteria tagged with the chunk's milestones, 358 in total. The `criteria` job prints the count per milestone:
 
@@ -124,15 +125,15 @@ The Models lane goes first and is short. The Ticket screens and the Views lanes 
 
 Two decisions of 2026-12-02 shape this chunk. Ticket numbers follow README D9: the allocator's table and each ticket's own numbers hold the registry, the project document has no entry per ticket, and the Index and API lane builds `ticket_keys`, `RENUMBER` and the rebuild of [02 "Allocator protocol"](specs/02-architecture.md#allocator-protocol). And one document per ticket in one drive per workspace stays, although Q24 measured the first sync of a drive missing its budget from about 500 documents ([02 "Drives"](specs/02-architecture.md#drives)). The Data and budgets lane keeps the budgets of 06 and reports what the platform misses; it doesn't shrink the datasets to pass.
 
-A third decision of 2026-12-02 sets this chunk's priorities: features first. The chunk builds every M1 and M2 feature with its functional tests, sized for one person working across several projects. Measuring and tuning wait until every feature of the specification exists. So the `perf` suites on 2,000 and 10,000 tickets, the Q16 measurement and any work on platform limits are deferred, and the acceptance criteria that state a budget are retagged to the tuning pass when this chunk closes. Lanes still choose designs that scale in the obvious ways (an index per list query, one query per page), and the Data and budgets lane still builds the seed datasets, the second-member harness and the reference screenshots.
+A third decision of 2026-12-02 sets this chunk's priorities: features first. The chunk builds every M1 and M2 feature with its functional tests, sized for one person working across several projects. Measuring and tuning wait until every feature of the specification exists. So the `perf` suites on 2,000 and 10,000 tickets, the Q16 measurement and any work on platform limits are deferred, and the acceptance criteria whose whole content is a budget are retagged to M10, the [tuning pass](#tuning-pass). A criterion that mixes a budget with behaviour keeps its milestone. Lanes still choose designs that scale in the obvious ways (an index per list query, one query per page), and the Data and budgets lane still builds the seed datasets, the second-member harness and the reference screenshots.
 
 The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs a ticket-landia model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
 
 Entry: chunk 1 merged and the spike decisions recorded.
 
-Exit: the reference screenshots of the ticket panel, the General settings page and the board are approved, `pnpm test` runs the unit, api and sync layers in under 10 minutes, and `MILESTONE` is 2.
+Exit: the reference screenshots of the ticket panel, the General settings page and the board are approved, and `MILESTONE` is 2. The 10-minute budget of `pnpm test` moved to the tuning pass.
 
-Walk-through: create a workspace and a project, create and edit tickets with sub-tickets, relations, comments and attachments, undo an edit, then run `pnpm seed --tickets 2000 --projects 1 --seed 7` and use the board, the table, a saved view, search and the command palette within the [budgets of 06](specs/06-views-and-navigation.md#performance-budgets).
+Walk-through: create a workspace and a project, create and edit tickets with sub-tickets, relations, comments and attachments, undo an edit, then run `pnpm seed --tickets 2000 --projects 1 --seed 7` and use the board, the table, a saved view, search and the command palette. The [budgets of 06](specs/06-views-and-navigation.md#performance-budgets) are measured at the [tuning pass](#tuning-pass).
 
 ## Chunk 3: GitHub, plans and agents
 
@@ -229,6 +230,14 @@ Lanes, for the case where every spike passes:
 Entry: Q22, Q25, Q35 and Q36 have results. A domain, a certificate, Postgres and an S3 bucket exist for the reference deployment.
 
 Exit: the seven `[manual]` and `[staging]` criteria of M8 and the three of M9 pass, and `MILESTONE` is 9.
+
+## Tuning pass
+
+Measures and tunes the budgets once every feature of the specification exists (the third decision of 2026-12-02, under chunk 2). It is milestone M10, after M9, so the `criteria` job enforces its criteria only when `MILESTONE` is 10.
+
+M10 holds only the criteria whose whole content is a time or size budget: [06 criterion 26](specs/06-views-and-navigation.md#acceptance-criteria), the `perf` job, and [16 criterion 1](specs/16-testing-and-verification.md#acceptance-criteria), the 10-minute `pnpm test`. A criterion that mixes a budget with behaviour keeps its own milestone.
+
+Exit: the `perf` job passes every CI budget, `pnpm test` runs in under 10 minutes on the reference machine, and `MILESTONE` is 10.
 
 ## Order and overlap
 

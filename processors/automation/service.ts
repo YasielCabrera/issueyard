@@ -1,10 +1,12 @@
 /**
- * The M1 jobs of the automation processor (02 "Side effects"): adopting the
- * documents of the workspaces this Switchboard owns (04 "Building and
- * adopting a policy"), and the cleanup after a status, a label or a ticket
- * is deleted (03 "Project"). Each trigger is claimed by operation id, and
- * each adoption by document id, so a redelivery and a second drive's
- * instance do nothing. Nothing escapes `onOperations`.
+ * The M1 and M2 jobs of the automation processor (02 "Side effects"):
+ * adopting the documents of the workspaces this Switchboard owns (04
+ * "Building and adopting a policy"), the cleanup after a status, a label or
+ * a ticket is deleted (03 "Project"), clearing a parent that closes a loop
+ * (05 "Sub-tickets"), and the daily auto-archive (05 "Archive"). Each
+ * trigger is claimed by operation id, and each adoption by document id, so
+ * a redelivery and a second drive's instance do nothing. Nothing escapes
+ * `onOperations`.
  */
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import {
@@ -25,8 +27,15 @@ import {
   messageOf,
   onTemplate,
   signerOf,
+  systemClock,
+  type Clock,
   type WorkspaceInfo,
 } from "../shared/index.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The first auto-archive run after a start, so a Switchboard that was off catches up. */
+export const FIRST_ARCHIVE_DELAY_MS = 60_000;
 
 export interface AutomationDB {
   automation_claims: { claim: string; claimed_at: Date };
@@ -46,6 +55,34 @@ export type IndexLookups = {
     ticketId: string,
   ): Promise<{ ticket_id: string; id: string; project_id: string }[]>;
   childrenOf(ticketId: string): Promise<{ id: string; project_id: string }[]>;
+  /**
+   * Unarchived tickets in a COMPLETED or CANCELED status, with the later of
+   * entering that status and their last RESTORE.
+   */
+  archiveCandidates(): Promise<
+    { id: string; project_id: string; status_category: string; since: Date }[]
+  >;
+};
+
+/** What the jobs read of a project's own document. */
+export type ProjectSettings = {
+  statuses: { id: string }[];
+  deletedStatuses: { id: string; reassignTo: string }[];
+  autoArchive: { completedDays: number; canceledDays: number };
+};
+
+/**
+ * Reads of the documents themselves, which are ahead of the index: the
+ * loop check walks parents a moment after another device's SET_PARENT
+ * arrived, before the index may have it.
+ */
+export type Documents = {
+  project(projectId: string): Promise<ProjectSettings | undefined>;
+  parentOf(ticketId: string): Promise<string | null | undefined>;
+  /** The id and timestamp of the ticket's latest applied SET_PARENT. */
+  lastParentChange(
+    ticketId: string,
+  ): Promise<{ id: string; timestampUtcMs: string } | undefined>;
 };
 
 export type Workspaces = {
@@ -68,24 +105,43 @@ const ADOPTED = new Set<string>([
   DOCUMENT_TYPES.project,
 ]);
 
+/** The operations that can leave a ticket in a status its project deleted. */
+const STATUS_SETTERS = new Set([
+  "INIT_TICKET",
+  "SET_STATUS",
+  "MOVE_TO_PROJECT",
+]);
+
+/** A walk longer than any tree 05 allows (8 levels) is a loop or a bad chain. */
+const MAX_WALK = 64;
+
+function timeOf(timestampUtcMs: string): number {
+  return /^\d+$/.test(timestampUtcMs)
+    ? Number(timestampUtcMs)
+    : Date.parse(timestampUtcMs);
+}
+
 export class AutomationService {
   private readonly db: Kysely<AutomationDB>;
   private readonly dispatcher: Dispatcher;
   private readonly workspaces: Workspaces;
   private readonly index: IndexLookups;
-  private readonly clock: () => Date;
+  private readonly documents: Documents;
+  private readonly clock: Clock;
 
   constructor(
     db: Kysely<AutomationDB>,
     dispatcher: Dispatcher,
     workspaces: Workspaces,
     index: IndexLookups,
-    clock: () => Date = () => new Date(),
+    documents: Documents,
+    clock: Clock = systemClock,
   ) {
     this.db = db;
     this.dispatcher = dispatcher;
     this.workspaces = workspaces;
     this.index = index;
+    this.documents = documents;
     this.clock = clock;
   }
 
@@ -106,7 +162,7 @@ export class AutomationService {
         .values({
           document_id: documentId,
           error: messageOf(error),
-          at: this.clock(),
+          at: this.clock.now(),
         })
         .execute();
     } catch {
@@ -117,7 +173,7 @@ export class AutomationService {
   private async claim(key: string): Promise<boolean> {
     const row = await this.db
       .insertInto("automation_claims")
-      .values({ claim: key, claimed_at: this.clock() })
+      .values({ claim: key, claimed_at: this.clock.now() })
       .onConflict((oc) => oc.column("claim").doNothing())
       .returning("claim")
       .executeTakeFirst();
@@ -154,9 +210,13 @@ export class AutomationService {
     }
     if (entry.context.scope !== "global" || !applied(entry)) return;
     if (ADOPTED.has(documentType)) await this.adopt(entry);
+    if (documentType === DOCUMENT_TYPES.ticket) {
+      await this.ticketChanged(entry);
+      return;
+    }
     if (documentType !== DOCUMENT_TYPES.project) return;
     const type = actionType(entry);
-    const at = this.clock().toISOString();
+    const at = this.clock.now().toISOString();
     if (type === "DELETE_STATUS") {
       const input = inputOf<{ id: string; reassignTo: string }>(entry);
       if (
@@ -193,6 +253,138 @@ export class AutomationService {
     }
   }
 
+  /**
+   * A ticket operation the jobs answer: a status the project deleted, which
+   * a ticket can still get from an offline change made before the delete
+   * arrived (05 "Status settings"), and a parent that closes a loop.
+   */
+  private async ticketChanged(entry: OperationWithContext) {
+    const type = actionType(entry);
+    if (!STATUS_SETTERS.has(type) && type !== "SET_PARENT") return;
+    const state = globalStateOf<{
+      projectId?: string;
+      statusId?: string;
+      sortKey?: string;
+      parentId?: string | null;
+    }>(entry);
+    if (!state?.projectId || !(await this.owned(state.projectId))) return;
+    const ticketId = entry.context.documentId;
+    if (STATUS_SETTERS.has(type) && state.statusId)
+      await this.reassignDeletedStatus(entry, state.projectId, {
+        statusId: state.statusId,
+        sortKey: state.sortKey ?? "",
+      });
+    if (type === "SET_PARENT" && state.parentId)
+      await this.breakLoop(ticketId, state.parentId);
+  }
+
+  private async reassignDeletedStatus(
+    entry: OperationWithContext,
+    projectId: string,
+    ticket: { statusId: string; sortKey: string },
+  ) {
+    const project = await this.documents.project(projectId);
+    if (!project || project.statuses.some((s) => s.id === ticket.statusId))
+      return;
+    const replacement = project.deletedStatuses.find(
+      (deleted) => deleted.id === ticket.statusId,
+    )?.reassignTo;
+    if (!replacement || !(await this.claim(`restatus:${entry.operation.id}`)))
+      return;
+    await this.send(entry.context.documentId, [
+      Ticket.actions.setStatus({
+        statusId: replacement,
+        sortKey: ticket.sortKey,
+        reason: "STATUS_DELETED",
+        at: this.clock.now().toISOString(),
+      } as never),
+    ]);
+  }
+
+  /**
+   * 05 "Sub-tickets": two offline SET_PARENT operations can close a loop
+   * that neither device could see. Walks up from the ticket; when the walk
+   * returns to it, the loop member whose latest SET_PARENT is the later one
+   * loses its parent, with reason LOOP. Both operations of the loop reach
+   * this check, and the claim on the chosen operation makes one dispatch.
+   */
+  private async breakLoop(ticketId: string, parentId: string) {
+    const members = [ticketId];
+    let current: string | null | undefined = parentId;
+    while (current && current !== ticketId) {
+      // A loop further up that this ticket isn't part of is its own
+      // operations' to break.
+      if (members.includes(current) || members.length > MAX_WALK) return;
+      members.push(current);
+      current = await this.documents.parentOf(current);
+    }
+    if (current !== ticketId) return;
+    let latest: { ticketId: string; id: string; at: number } | undefined;
+    for (const member of members) {
+      const change = await this.documents.lastParentChange(member);
+      if (!change) continue;
+      const at = timeOf(change.timestampUtcMs);
+      if (
+        !latest ||
+        at > latest.at ||
+        (at === latest.at && member > latest.ticketId)
+      )
+        latest = { ticketId: member, id: change.id, at };
+    }
+    const loser = latest ?? { ticketId, id: "self" };
+    if (!(await this.claim(`loop:${loser.ticketId}:${loser.id}`))) return;
+    await this.send(loser.ticketId, [
+      Ticket.actions.setParent({
+        parentId: null,
+        reason: "LOOP",
+        at: this.clock.now().toISOString(),
+      } as never),
+    ]);
+  }
+
+  /**
+   * 05 "Archive": archives each ticket of an owned workspace whose status
+   * category has been COMPLETED for `autoArchive.completedDays` or CANCELED
+   * for `autoArchive.canceledDays`, counted from the later of entering the
+   * status and its last RESTORE. Returns the tickets it archived.
+   */
+  async autoArchive(): Promise<string[]> {
+    const now = this.clock.nowMs();
+    const archived: string[] = [];
+    for (const ticket of await this.index.archiveCandidates()) {
+      const project = await this.documents.project(ticket.project_id);
+      const days =
+        ticket.status_category === "COMPLETED"
+          ? project?.autoArchive.completedDays
+          : project?.autoArchive.canceledDays;
+      if (!days || now - ticket.since.getTime() < days * DAY_MS) continue;
+      if (!(await this.owned(ticket.project_id))) continue;
+      const key = `archive:${ticket.id}:${ticket.since.toISOString()}`;
+      if (!(await this.claim(key))) continue;
+      await this.send(ticket.id, [
+        Ticket.actions.archive({
+          reason: "AUTO_ARCHIVE",
+          at: this.clock.now().toISOString(),
+        } as never),
+      ]);
+      archived.push(ticket.id);
+    }
+    return archived;
+  }
+
+  /** The daily timer of 02 "Side effects": a first run soon after start, then every 24 hours. */
+  startDailyJobs(): () => void {
+    let cancel: () => void;
+    const run = () => {
+      cancel = this.clock.after(DAY_MS, run);
+      this.autoArchive().catch((error: unknown) =>
+        this.fail("auto-archive", error),
+      );
+    };
+    cancel = this.clock.after(FIRST_ARCHIVE_DELAY_MS, run);
+    return () => cancel();
+  }
+
   /** A deleted ticket: relations pointing at it go, and its children become top-level. */
   private async ticketDeleted(entry: OperationWithContext, ticketId: string) {
     const relations = await this.index.relationsTo(ticketId);
@@ -200,7 +392,7 @@ export class AutomationService {
     const projectId = relations[0]?.project_id ?? children[0]?.project_id;
     if (!projectId || !(await this.owned(projectId))) return;
     if (!(await this.claim(entry.operation.id))) return;
-    const at = this.clock().toISOString();
+    const at = this.clock.now().toISOString();
     for (const relation of relations)
       await this.send(relation.ticket_id, [
         Ticket.actions.removeRelation({ id: relation.id, at }),
