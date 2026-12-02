@@ -5,6 +5,7 @@ allowBuilds:
   "@datadog/pprof": true
   "@parcel/watcher": true
   "@reown/appkit": true
+  bun: true
   bufferutil: true
   esbuild: true
   keccak: true

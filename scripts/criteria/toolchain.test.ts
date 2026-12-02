@@ -8,6 +8,7 @@ type Manifest = {
   packageManager: string;
   engines: { node: string };
   devEngines: { runtime: Runtime };
+  devDependencies: Record<string, string>;
 };
 
 const manifest = JSON.parse(readFileSync("package.json", "utf8")) as Manifest;
@@ -55,5 +56,22 @@ describe("toolchain pins", () => {
   it("runs the pnpm version that packageManager names", () => {
     const version = execFileSync("pnpm", ["--version"], { encoding: "utf8" });
     expect(manifest.packageManager).toBe(`pnpm@${version.trim()}`);
+  });
+
+  // AC 17-1
+  it("runs the exact bun canary that devDependencies pins", () => {
+    const pinned = manifest.devDependencies.bun;
+    expect(pinned).toMatch(/^\d+\.\d+\.\d+-canary\.\d{8}\.\d+$/);
+    // npm publishes each canary as <pin>+<commit>.
+    const installed = JSON.parse(
+      readFileSync("node_modules/bun/package.json", "utf8"),
+    ) as { version: string };
+    const [version, commit] = installed.version.split("+");
+    expect(version).toBe(pinned);
+    expect(commit).toMatch(/^[0-9a-f]{7,}$/);
+    const revision = execFileSync("node_modules/.bin/bun", ["--revision"], {
+      encoding: "utf8",
+    });
+    expect(revision.trim().split("+")[1]).toMatch(new RegExp(`^${commit}`));
   });
 });

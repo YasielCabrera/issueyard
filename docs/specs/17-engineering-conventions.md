@@ -59,9 +59,15 @@ The scaffold's `Dockerfile` and `docker/` folder are removed in M0 ([02](02-arch
 | Node | 24 or later | Powerhouse `6.3.0-dev.17` needs Node 24 or later, and so does this repository: `engines.node` and `devEngines.runtime` in `package.json` both say `>=24`. `devEngines.runtime.onFail: "error"` makes `pnpm install` fail on an older Node; pnpm 12 doesn't fail an install on `engines.node`, with or without `engine-strict`. CI and the base image in `deploy/Dockerfile` run the oldest supported major, 24, from `.node-version` |
 | pnpm | One exact version | `packageManager` in `package.json`. Node 25 and later ship no corepack, so a developer installs that pnpm version directly, and CI installs it with `pnpm/action-setup`, which reads `packageManager`. No other package manager writes the lockfile |
 | Powerhouse | `6.3.0-dev.17`, exact | `package.json` ([02](02-architecture.md#versioning)) |
+| bun | One exact canary, `1.4.5-canary.20261202.1` | `devDependencies` in `package.json`, so the lockfile pins it with its integrity hash and `pnpm install` puts it in `node_modules/.bin`. It type-checks (`bun check`, a port of TypeScript 7.0.2 that reports what `tsc` reports) and lints (`bun lint`, which reads `.oxlintrc.json`). `bun lint` is in canary builds only. bun neither installs packages nor runs tests here: `bun install` ignores `devEngines.runtime`, `engines` and `packageManager`, and `bun test` runs Switchboard on bun instead of Node |
+| oxfmt | One exact version | `devDependencies`. `bun fmt` runs the `fmt` script, which runs oxfmt: bun's own formatter leaves single-quoted strings in CSS custom properties that oxfmt and Prettier rewrite |
+| Vitest | One exact version | `devDependencies`. Tests run on Node, the runtime the hosts ship on |
+| hk | `2.15.0` or later | `min_hk_version` in `hk.pkl`. Not an npm package, so each developer installs it once (`mise use -g hk@2.15.0`); `pnpm install` runs `hk install` through the `prepare` script and fails without it, except in CI |
 | Rust and the Tauri CLI | Stable | Needed only for `ph run desktop dev` and `ph run desktop build`; CI installs them in the desktop job |
 
-A new checkout runs `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check` and `pnpm test:coverage`, which is what the `check` and `unit` jobs run.
+A new checkout runs `pnpm install`, which also installs the git hooks, then `pnpm check` and `pnpm test:coverage`, which is what the `check` and `unit` jobs run. `pnpm check` (`scripts/check.ts`) writes the route trees, then runs side by side the type checks of the root, `hosts/` and `ui/routes/`, the lint, the format check, `ph model check`, `ph host check` for every host and the link check. With bun installed globally, `bun check`, `bun lint` and `bun fmt` run the scripts of the same name.
+
+The hooks are in `hk.pkl`. Pre-commit formats the staged files, stages the result and lints them; pre-push runs `pnpm check`. Never skip them with `--no-verify`.
 
 Before changing code, read the Powerhouse docs installed with the project (`node_modules/@powerhousedao/ph-cli/dist/docs/README.md`), as `AGENTS.md` says. Where they differ from these specs on how the platform behaves, the docs win and the spec gets a fix in the same pull request.
 
@@ -205,7 +211,7 @@ Each `tl_*` tool's `description` is written in `packages/agent-client/src/tools.
 
 ## Code style
 
-TypeScript strict, oxlint and oxfmt as scaffolded. No comments that narrate what the code does; a comment states a constraint the code can't express. Reducers are pure; every id, timestamp and random value comes from the input ([02](02-architecture.md#rules-every-reducer-follows)). Shared logic between client and server (filters, activity mapping, anchors, error catalog) lives in `packages/*` and is imported by both, never duplicated.
+TypeScript strict, `bun lint` with the rules of `.oxlintrc.json`, and oxfmt. No comments that narrate what the code does; a comment states a constraint the code can't express. Reducers are pure; every id, timestamp and random value comes from the input ([02](02-architecture.md#rules-every-reducer-follows)). Shared logic between client and server (filters, activity mapping, anchors, error catalog) lives in `packages/*` and is imported by both, never duplicated.
 
 ## Licence
 
@@ -215,7 +221,7 @@ Nothing from this repository is embedded in another product (D24). The bridge (`
 
 ## Acceptance criteria
 
-1. [M0] `pnpm install` on a Node major below 24 fails, and `pnpm --version` in a checkout prints the version in `packageManager`.
+1. [M0] `pnpm install` on a Node major below 24 fails, `pnpm --version` in a checkout prints the version in `packageManager`, and `bun --revision` from `node_modules/.bin` prints the commit of the bun canary that `devDependencies` pins.
 2. [M0] `pnpm build` builds the root and `pnpm -r --if-present build` builds every package under `packages/`; with no package yet, the second command does nothing and succeeds.
 3. [M4] The bridge runs with `npx ticket-landia-mcp --help`.
 4. [M0] The `criteria` job fails on a `.tsx` file outside `ui/strings/` that holds a JSX string literal longer than one character.
