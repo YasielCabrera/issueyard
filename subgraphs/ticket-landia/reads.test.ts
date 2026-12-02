@@ -511,4 +511,31 @@ describe("index reads", () => {
       snippet: "the \uE000deploy\uE001 failed again",
     });
   });
+
+  // AC 14-17
+  it("refuses listTickets(first: 10000) and the 61st searchTickets in a minute", async () => {
+    const { store, scope } = await seeded(1);
+    expect(
+      await code(reads.listTickets(store, scope, query(), { first: 10000 })),
+    ).toBe("LIMIT_EXCEEDED");
+    const searcher = {
+      ...scope,
+      viewer: "0x00000000000000000000000000000000000000c2",
+    };
+    for (let call = 0; call < 60; call += 1)
+      await reads.searchTickets(store, searcher, {
+        text: "ticket",
+        includeArchived: false,
+        first: 1,
+      });
+    expect(
+      await code(
+        reads.searchTickets(store, searcher, {
+          text: "ticket",
+          includeArchived: false,
+          first: 1,
+        }),
+      ),
+    ).toBe("RATE_LIMITED");
+  });
 });

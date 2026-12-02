@@ -948,6 +948,7 @@ export async function searchTickets(
 ) {
   limit("text", args.text.length, 200);
   limit("first", args.first, 50);
+  rateLimit(`searchTickets:${scope.viewer}`, 60, 60_000);
   const ts = tsQuery(args.text);
   if (!ts) return [];
   const query = sql`to_tsquery('simple', ${ts})`;

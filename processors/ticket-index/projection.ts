@@ -179,8 +179,9 @@ export class Projection {
     if (head && entry.operation.index <= head.head_operation_index) return;
     const state = globalStateOf<WorkspaceGlobal>(entry);
     if (!state?.switchboard.appKey) return;
+    const known = await this.workspaceRow(id);
+    if (known && (await this.forged(entry, known, known.drive_id))) return;
     const row = await this.upsertWorkspace(id, state, entry.operation.index);
-    await this.checkForged(entry, row, row.drive_id);
     await this.change(row.drive_id, "member", id, null);
   }
 
@@ -294,17 +295,22 @@ export class Projection {
     return false;
   }
 
-  private async checkForged(
+  /**
+   * 14 §4: a bot-only operation its bot didn't sign changes no row; the
+   * document is marked instead. Returns true for such an operation.
+   */
+  private async forged(
     entry: OperationWithContext,
     workspace: WorkspaceRow,
     driveId: string,
-  ): Promise<void> {
-    if (!applied(entry)) return;
+  ): Promise<boolean> {
+    if (!applied(entry)) return false;
     const botOnly = BOT_ONLY[entry.context.documentType] ?? [];
-    if (!botOnly.includes(actionType(entry))) return;
+    if (!botOnly.includes(actionType(entry))) return false;
     const signer = signerOf(entry);
-    if (signedByBot(signer, workspace.bot, operationTime(entry))) return;
+    if (signedByBot(signer, workspace.bot, operationTime(entry))) return false;
     await this.flag(entry, "FORGED_OPERATION", driveId, signer);
+    return true;
   }
 
   private async flag(
@@ -348,7 +354,7 @@ export class Projection {
       ? ((await this.resolver.driveOf(id)) ?? workspace.drive_id)
       : workspace.drive_id;
     if (!(await this.admit(entry, workspace, driveId))) return;
-    await this.checkForged(entry, workspace, driveId);
+    if (await this.forged(entry, workspace, driveId)) return;
     await this.upsertProject(id, state, driveId, entry.operation.index);
     await this.change(driveId, "project", id, id);
   }
@@ -471,7 +477,7 @@ export class Projection {
       );
     const driveId = project.drive_id;
     if (!(await this.admit(entry, workspace, driveId))) return;
-    await this.checkForged(entry, workspace, driveId);
+    if (await this.forged(entry, workspace, driveId)) return;
 
     const at = operationTime(entry);
     const signer = signerOf(entry);
