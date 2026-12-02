@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-01T18:43:35.626Z",
+  "ranAt": "2026-12-02T14:53:03.499Z",
   "powerhouse": "6.3.0-dev.17",
   "results": [
     {
@@ -11,38 +11,38 @@
         "folder": "online",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20083
+        "afterMs": 20057
       },
-      "startedOfflineMs": 3766,
+      "startedOfflineMs": 3530,
       "connectOffline": {
         "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
         "text": "ticket-landia No workspace yet Workspaces arrive in the next milestone."
       },
-      "tokenOffline": 401,
+      "tokenOffline": 200,
       "offline": {
         "folder": "offline",
         "writeError": null,
-        "syncStatus": "ERROR",
-        "afterMs": 777
+        "syncStatus": "OUTGOING",
+        "afterMs": 20048
       },
-      "offlineLog": [],
-      "offlineDeadLetters": [
-        "ChannelError[outbox]: GraphQL request failed: 401 Unauthorized"
+      "offlineLog": [
+        "{\"ts\":\"2026-12-02T14:49:57.011Z\",\"level\":\"warn\",\"component\":\"renown-read-model\",\"event\":\"renown_unreachable_kept_credentials\",\"address\":\"0xaaae306d38cd98627d0ab5c6aa5fd3b4aa9f2c74\",\"kept\":1}"
       ],
-      "offlineEditOnSwitchboardWhileOffline": false,
+      "offlineDeadLetters": [],
+      "offlineEditOnSwitchboardWhileOffline": true,
       "afterReconnect": {
-        "offlineEditReachedSwitchboard": false,
-        "afterMs": 60055,
-        "syncStatus": "ERROR",
-        "deadLetters": [
-          "ChannelError[outbox]: GraphQL request failed: 401 Unauthorized"
-        ],
-        "log": []
+        "offlineEditReachedSwitchboard": true,
+        "afterMs": 50,
+        "syncStatus": "OUTGOING",
+        "deadLetters": [],
+        "log": [
+          "{\"ts\":\"2026-12-02T14:49:57.011Z\",\"level\":\"warn\",\"component\":\"renown-read-model\",\"event\":\"renown_unreachable_kept_credentials\",\"address\":\"0xaaae306d38cd98627d0ab5c6aa5fd3b4aa9f2c74\",\"kept\":1}"
+        ]
       },
       "switchboardHasFolders": {
         "status": 200,
         "online": true,
-        "offline": false
+        "offline": true
       }
     },
     {
@@ -54,9 +54,9 @@
         "folder": "online",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20083
+        "afterMs": 20056
       },
-      "startedOfflineMs": 3386,
+      "startedOfflineMs": 3428,
       "connectOffline": {
         "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
         "text": "ticket-landia No workspace yet Workspaces arrive in the next milestone."
@@ -66,28 +66,26 @@
         "folder": "offline",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20056
+        "afterMs": 20054
       },
       "offlineLog": [
-        "[switchboard][reactor] Job 9367a10f-30ce-426c-9fbf-2afd600f1e1a for document jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU failed with fetch failed",
-        "[switchboard][reactor] Dead letter (c34809f7-e32a-4bb5-b947-360bc20fe886, jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU, 0, ChannelError[inbox]: Failed to apply operations: fetch failed, [])"
+        "{\"ts\":\"2026-12-02T14:50:55.182Z\",\"level\":\"warn\",\"component\":\"renown-read-model\",\"event\":\"renown_unreachable_kept_credentials\",\"address\":\"0xaaae306d38cd98627d0ab5c6aa5fd3b4aa9f2c74\",\"kept\":1}"
       ],
       "offlineDeadLetters": [],
-      "offlineEditOnSwitchboardWhileOffline": false,
+      "offlineEditOnSwitchboardWhileOffline": true,
       "afterReconnect": {
-        "offlineEditReachedSwitchboard": false,
-        "afterMs": 60016,
+        "offlineEditReachedSwitchboard": true,
+        "afterMs": 55,
         "syncStatus": "OUTGOING",
         "deadLetters": [],
         "log": [
-          "[switchboard][reactor] Job 9367a10f-30ce-426c-9fbf-2afd600f1e1a for document jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU failed with fetch failed",
-          "[switchboard][reactor] Dead letter (c34809f7-e32a-4bb5-b947-360bc20fe886, jH2VeVMbeWfnKd2XCM1NHvqDxDJaxgmwbPq_m0xclpU, 0, ChannelError[inbox]: Failed to apply operations: fetch failed, [])"
+          "{\"ts\":\"2026-12-02T14:50:55.182Z\",\"level\":\"warn\",\"component\":\"renown-read-model\",\"event\":\"renown_unreachable_kept_credentials\",\"address\":\"0xaaae306d38cd98627d0ab5c6aa5fd3b4aa9f2c74\",\"kept\":1}"
         ]
       },
       "switchboardHasFolders": {
         "status": 200,
         "online": true,
-        "offline": false
+        "offline": true
       }
     },
     {
@@ -99,7 +97,7 @@
         "folder": "online",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20078
+        "afterMs": 20053
       },
       "connectOffline": {
         "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
@@ -110,14 +108,14 @@
         "folder": "offline",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20051
+        "afterMs": 20048
       },
       "offlineLog": [],
       "offlineDeadLetters": [],
       "offlineEditOnSwitchboardWhileOffline": true,
       "afterReconnect": {
         "offlineEditReachedSwitchboard": true,
-        "afterMs": 81,
+        "afterMs": 34,
         "syncStatus": "OUTGOING",
         "deadLetters": [],
         "log": []
@@ -137,7 +135,7 @@
         "folder": "online",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20078
+        "afterMs": 20060
       },
       "connectOffline": {
         "user": "0xAaAE306D38CD98627d0Ab5c6aa5Fd3B4aA9f2C74",
@@ -148,14 +146,14 @@
         "folder": "offline",
         "writeError": null,
         "syncStatus": "OUTGOING",
-        "afterMs": 20060
+        "afterMs": 20054
       },
       "offlineLog": [],
       "offlineDeadLetters": [],
       "offlineEditOnSwitchboardWhileOffline": true,
       "afterReconnect": {
         "offlineEditReachedSwitchboard": true,
-        "afterMs": 26,
+        "afterMs": 41,
         "syncStatus": "OUTGOING",
         "deadLetters": [],
         "log": []
