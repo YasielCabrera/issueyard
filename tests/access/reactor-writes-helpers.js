@@ -154,16 +154,20 @@ export function permissionService(sb) {
   return service;
 }
 
+let drives = 0;
+
 /**
- * A protected drive the Switchboard creates, with the member admitted with
+ * A protected drive the Switchboard creates, a new one on each call so each
+ * test owns its drive, with the member admitted with
  * WRITE in the tables, as createWorkspace leaves a workspace drive.
  * @param {TestSwitchboard} sb
  * @param {string} member
  */
 export async function workspaceDrive(sb, member) {
+  drives += 1;
   const drive = await sb.client.write.drives.create({
     global: { name: "workspace" },
-    slug: "workspace",
+    slug: `workspace-${drives}`,
   });
   await drive.readable;
   const tables = permissionService(sb);

@@ -1,7 +1,7 @@
 // The plugin under the hosted auth settings. reactor-writes-helpers.js says what
 // the suite covers.
 import { setDriveName } from "@powerhousedao/shared/document-drive";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { REFUSAL } from "../../hosts/switchboard/plugins/reactor-writes.js";
 import { startTestSwitchboard } from "../harness/switchboard/index.ts";
 import { startClientPeer } from "../harness/two-reactors/index.ts";
@@ -49,10 +49,14 @@ describe("reactor subgraph writes", () => {
         auth: hostedAuth(operator.address),
         plugins: PLUGIN,
       });
-      id = await workspaceDrive(sb, mia.address);
     }, 120_000);
 
     afterAll(() => sb?.stop());
+
+    // Each test renames its own drive.
+    beforeEach(async () => {
+      id = await workspaceDrive(sb, mia.address);
+    });
 
     // AC 14-24
     it("refuses a member's write mutations on /graphql/r, the supergraph and the WebSocket", async () => {
