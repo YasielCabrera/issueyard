@@ -1,6 +1,7 @@
 import { RelationalDbProcessor } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import { ROSTER_TYPE, rosterOperated } from "../shared/index.js";
 import type { AutomationDB, AutomationService } from "./service.js";
 
 export async function up(db: IRelationalDb<any>): Promise<void> {
@@ -24,7 +25,14 @@ export class Automation extends RelationalDbProcessor<AutomationDB> {
   service: AutomationService | undefined;
 
   override onOperations(operations: OperationWithContext[]): Promise<void> {
-    return this.service?.onOperations(operations) ?? Promise.resolve();
+    const rosters = new Set<string>();
+    const rest = operations.filter((entry) => {
+      if (entry.context.documentType !== ROSTER_TYPE) return true;
+      rosters.add(entry.context.documentId);
+      return false;
+    });
+    for (const rosterId of rosters) rosterOperated(rosterId);
+    return this.service?.onOperations(rest) ?? Promise.resolve();
   }
 
   override onDisconnect(): Promise<void> {

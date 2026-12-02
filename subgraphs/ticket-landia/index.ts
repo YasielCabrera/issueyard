@@ -12,11 +12,18 @@ import {
   lookupNumber,
 } from "../../processors/allocator/index.js";
 import {
+  fullTextAvailable,
   indexErrors,
   onIndexChanged,
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
+import { onRosterOperation } from "../../processors/shared/index.js";
 import * as admin from "./admin.js";
+import {
+  RosterSync,
+  type OwnedWorkspace,
+  type RosterOperation,
+} from "./roster-sync.js";
 import { fail, unauthenticated } from "./errors.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
@@ -89,6 +96,13 @@ export function serverInfo() {
     trustedTeamMode: false,
   };
 }
+
+/** Connections with an `indexChanges` subscription open. */
+const openChanges = new WeakSet<object>();
+
+let rosterSync:
+  | { job: RosterSync; tables: unknown; unsubscribe: () => void }
+  | undefined;
 
 /**
  * The index subgraph of spec 18: the desktop's first-run routes, the install
@@ -172,6 +186,7 @@ export class TicketLandiaSubgraph extends Subgraph {
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args,
+            fullTextAvailable() ? "full-text" : "degraded",
           ) as never,
       }),
       schema.query("resolveRef", {
@@ -219,7 +234,7 @@ export class TicketLandiaSubgraph extends Subgraph {
           return (await reads.indexStatus(
             subgraph.index(),
             scope,
-            undefined,
+            await subgraph.ticketNodes(request, scope),
             error,
           )) as never;
         },
@@ -358,9 +373,53 @@ export class TicketLandiaSubgraph extends Subgraph {
   /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
   async scope(request: unknown, workspaceId: string): Promise<reads.Scope> {
     const caller = callerOf(request as Request);
-    return reads.scopeOf(this.index(), workspaceId, caller, (driveId) =>
-      this.indexAccess(request as never, driveId),
-    );
+    return reads.scopeOf(this.index(), workspaceId, caller, async (driveId) => {
+      const filter = await this.indexAccess(request as never, driveId);
+      if (filter.kind !== "none") return filter;
+      // On 6.3.0-dev.17 the readable-documents read model behind
+      // indexAccess never starts, so it serves only ADMINS. The drive's
+      // table row is what roster sync gives a member, and every document
+      // of a workspace drive grants read to every roster (04).
+      const level = await this.documentPermissionService
+        ?.getUserPermission(driveId, caller)
+        .catch(() => null);
+      return level ? { kind: "all" } : filter;
+    });
+  }
+
+  /**
+   * `indexStatus.total`: the ticket file nodes of the scope's drives, read
+   * as the caller (18 "Where each field reads"). Undefined when a drive
+   * can't be listed, and the status then counts only indexed rows.
+   */
+  async ticketNodes(
+    request: unknown,
+    scope: reads.Scope,
+  ): Promise<number | undefined> {
+    const drives = this.clientsOf(request as never).read.drives;
+    let total = 0;
+    try {
+      for (const { driveId } of scope.drives) {
+        let cursor = "";
+        for (;;) {
+          const page = await drives.listNodes(driveId, undefined, {
+            cursor,
+            limit: 1000,
+          });
+          total += page.results.filter(
+            (node) =>
+              node.kind === "file" &&
+              (node as { documentType?: string }).documentType ===
+                "ticket-landia/ticket",
+          ).length;
+          if (!page.nextCursor) break;
+          cursor = page.nextCursor;
+        }
+      }
+    } catch {
+      return undefined;
+    }
+    return total;
   }
 
   adminContext(request: unknown): admin.AdminContext {
@@ -393,6 +452,31 @@ export class TicketLandiaSubgraph extends Subgraph {
    * subscription starts.
    */
   async *changes(request: unknown, workspaceId: string, cursor: string | null) {
+    // The headers object belongs to the connection: graphql-ws builds it
+    // once from the connection's params, and every subscription on that
+    // connection receives the same one (14 §9: one per connection).
+    const connection =
+      (request as { headers?: object } | undefined)?.headers ??
+      (request as object);
+    if (openChanges.has(connection))
+      fail(
+        "LIMIT_EXCEEDED",
+        "This connection already has an indexChanges subscription.",
+        { argument: "indexChanges", limit: 1 },
+      );
+    openChanges.add(connection);
+    try {
+      yield* this.changesOf(request, workspaceId, cursor);
+    } finally {
+      openChanges.delete(connection);
+    }
+  }
+
+  private async *changesOf(
+    request: unknown,
+    workspaceId: string,
+    cursor: string | null,
+  ) {
     const scope = await this.scope(request, workspaceId);
     const db = this.index();
     let position = cursor ?? (await reads.newestCursor(db, scope));
@@ -416,7 +500,88 @@ export class TicketLandiaSubgraph extends Subgraph {
 
   private routes: ScopedRouteHandle[] = [];
 
+  /** Starts the process's one roster sync job, when the tables exist. */
+  private startRosterSync(): void {
+    const tables = this.documentPermissionService;
+    if (!tables || rosterSync?.tables === tables) return;
+    // A restart in one process brings new tables; the old job stops.
+    rosterSync?.job.stop();
+    rosterSync?.unsubscribe();
+    const read = this.readClient;
+    const index = () => this.index();
+    const job = new RosterSync({
+      tables,
+      warn: (line) => console.warn(line),
+      async ownedWorkspaces() {
+        const host = hostIdentity();
+        if (!host) return [];
+        const rows = await index()
+          .selectFrom("workspaces")
+          .select(["id", "drive_id"])
+          .execute();
+        const owned: OwnedWorkspace[] = [];
+        for (const row of rows) {
+          const document = await read.get(row.id).catch(() => undefined);
+          const state = (
+            document?.state as
+              | {
+                  global?: {
+                    switchboard?: { appKey?: string; address?: string };
+                    formerSwitchboards?: {
+                      appKey: string;
+                      replacedAt: string;
+                      address?: string | null;
+                    }[];
+                    rosters?: OwnedWorkspace["rosters"];
+                  };
+                }
+              | undefined
+          )?.global;
+          if (state?.switchboard?.appKey !== host.key || !state.rosters)
+            continue;
+          const former = state.formerSwitchboards ?? [];
+          owned.push({
+            workspaceId: row.id,
+            driveId: row.drive_id,
+            rosters: state.rosters,
+            bot: { current: host.key, former },
+            botAddresses: [
+              state.switchboard.address,
+              ...former.map((f) => f.address),
+            ].filter((a): a is string => !!a),
+          });
+        }
+        return owned;
+      },
+      async operations(rosterId) {
+        const all: RosterOperation[] = [];
+        let cursor = "";
+        for (;;) {
+          const page = (await read.getOperations(
+            rosterId,
+            { branch: "main", scopes: ["global"] },
+            undefined,
+            { cursor, limit: 500 },
+          )) as unknown as {
+            results: RosterOperation[];
+            nextCursor?: string | null;
+          };
+          all.push(...page.results);
+          if (!page.nextCursor || page.results.length === 0) return all;
+          cursor = page.nextCursor;
+        }
+      },
+    });
+    rosterSync = {
+      job,
+      tables,
+      unsubscribe: onRosterOperation(() => void job.request()),
+    };
+    job.start();
+  }
+
   override onSetup(): Promise<void> {
+    this.startRosterSync();
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
     const allowedOrigin = `http://127.0.0.1:${process.env.TICKET_LANDIA_CONNECT_PORT}`;
     this.routes.push(

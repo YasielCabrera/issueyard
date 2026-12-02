@@ -3,6 +3,8 @@
 `pnpm seed` builds a dataset from a seed number into an in-process Switchboard. The same seed gives the same document ids on every machine. It grows with the milestones ([16 "Shared harnesses"](../../docs/specs/16-testing-and-verification.md#shared-harnesses)); at M0 it has the throwaway datasets the spikes need.
 
 ```sh
+pnpm seed --tickets 200 --projects 2 --seed 7                 # the tracker dataset, in-process Switchboard
+pnpm seed --tickets 200 --projects 2 --seed 7 --desktop       # the same in a desktop stack in CI mode
 pnpm seed --dataset documents --count 10000 --seed 7 --data-dir tests/.data/q24   # Q24: one drive, 10,000 documents
 pnpm seed --dataset registry --count 10000 --seed 7                              # one document, 10,000 registry operations
 ```
@@ -16,6 +18,12 @@ It prints the drive id, the first document ids, `idsDigest` (sha256 over every i
 | `--count`    | `10000`                     | Documents, or registry operations.                                     |
 | `--data-dir` | a temporary dir, removed    | Keep the stores here, for a later `startTestSwitchboard({ dataDir })`. |
 | `--package`  | `spikes/q18/model/index.ts` | The model package the Switchboard loads.                               |
+
+## The tracker dataset
+
+`--tickets` switches to the tracker dataset of 16 "Seed datasets": one workspace `seed-<seed>`, `--projects` projects (keys `SA`, `SB`, …) and `--tickets` tickets spread over them, plus `--members` (default 1) extra members. Everything goes through the product: `createAccount`, `createWorkspace` and `createProject` on the index subgraph; each ticket born with the ticket template and given `INIT_TICKET` through the reactor subgraph by the owner, who is in `ADMINS`, so the Switchboard signs it; the allocator numbers it. Extra members are written into the members roster as the bot with `addSecondMember` (`tests/harness/second-member/`), which UI tests use for a second browser context. Titles and priorities come from the seed. The command waits until `listTickets` lists every ticket with a number and prints the ids, the listed and numbered counts and the time.
+
+`--desktop` starts the Renown double and a desktop stack on random ports, claims the install as `owner`, approves the host key on the double's console page, then seeds it. `--keep` keeps the stack's data dir.
 
 ## Use it from code
 

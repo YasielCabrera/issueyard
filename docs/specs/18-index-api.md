@@ -514,7 +514,7 @@ One convention for every field:
 | `FORBIDDEN` | The caller can read the target but lacks the role | `requiredRole` |
 | `NOT_FOUND` | The target doesn't exist or the caller can't read it | `kind` |
 | `INVALID_INPUT` | An argument is malformed: a filter set that isn't an object, a cursor from other arguments, `subGroup` equal to `group`, a `BurnupSource` without its id | `argument` |
-| `LIMIT_EXCEEDED` | An argument is over its limit (`first`, `ids`, `text`, `filters`, `firstPerGroup`, `limit`) | `argument`, `limit` |
+| `LIMIT_EXCEEDED` | An argument is over its limit (`first`, `ids`, `text`, `filters`, `firstPerGroup`, `limit`), or a connection that already has an `indexChanges` subscription opens a second (`argument: "indexChanges"`, `limit: 1`) | `argument`, `limit` |
 | `RATE_LIMITED` | Over a rate limit of [14 §9](14-security.md#9-api-limits) | `retryAfter` (seconds) |
 | `QUERY_TIMEOUT` | The index query passed the 5 s statement timeout | — |
 | `NOT_OWNER` | The field needs the workspace's owner and this Switchboard replicates it | `ownerUrl` |

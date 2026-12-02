@@ -5,9 +5,11 @@ import type {
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
+import { runRecovery } from "../shared/index.js";
 import { documentViewReader } from "../shared/index.js";
 import type { IndexResolver } from "./projection.js";
 import { TicketIndex } from "./processor.js";
+import { indexLost, rebuildFromDocuments } from "./rebuild.js";
 import type { DB } from "./schema.js";
 
 type DocumentIndexer = {
@@ -39,6 +41,9 @@ function resolverOf(module: IProcessorHostModule): IndexResolver {
 const NAMESPACE = TicketIndex.getNamespace("");
 
 let opened: Promise<IRelationalDb<DB>> | undefined;
+let rebuilt: Promise<void> | undefined;
+/** The store `opened` belongs to: a restart in one process brings a new one. */
+let openedFor: unknown;
 
 /** The read side's status for `indexStatus`: errors the processor recorded. */
 export async function indexErrors(documentIds?: readonly string[]) {
@@ -56,6 +61,11 @@ export async function indexErrors(documentIds?: readonly string[]) {
 
 export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
   (module: IProcessorHostModule) => async (driveHeader: PHDocumentHeader) => {
+    if (openedFor !== module.relationalDb) {
+      openedFor = module.relationalDb;
+      opened = undefined;
+      rebuilt = undefined;
+    }
     opened ??= module.relationalDb.createNamespace<DB>(NAMESPACE);
     const store = await opened;
     // Scope "document" carries DELETE_DOCUMENT and PURGE_DOCUMENT.
@@ -77,6 +87,15 @@ export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
       resolverOf(module),
     );
     await processor.initAndUpgrade();
+    // Once per process (02 "Recovery").
+    // In the background: deliveries meanwhile are newer than the state the
+    // rebuild writes, and a row's head index keeps the newer one.
+    rebuilt ??= runRecovery(async () => {
+      if (await indexLost(store, module.read))
+        await rebuildFromDocuments(module.read, processor);
+    }).catch((error: unknown) =>
+      console.warn(`Index rebuild from documents failed: ${String(error)}`),
+    );
     return [
       {
         processor,

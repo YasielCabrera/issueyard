@@ -5,8 +5,13 @@ import type {
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
+import { runRecovery } from "../shared/index.js";
 import { documentViewReader, WorkspaceDirectory } from "../shared/index.js";
+import { TicketIndex } from "../ticket-index/index.js";
+import type { DB as IndexDB } from "../ticket-index/index.js";
+import { up } from "./migrations.js";
 import { Allocator } from "./processor.js";
+import { recoverIfLost, type DeletedKey } from "./recovery.js";
 import type { AllocatorDB } from "./schema.js";
 import { AllocatorService, REDISPATCH_AFTER_MS } from "./service.js";
 import * as store from "./store.js";
@@ -21,6 +26,8 @@ let opened:
   | Promise<{ db: IRelationalDb<AllocatorDB>; service: AllocatorService }>
   | undefined;
 let sweepTimer: ReturnType<typeof setInterval> | undefined;
+/** The store `opened` belongs to: a restart in one process brings a new one. */
+let openedFor: unknown;
 
 async function allocator() {
   if (!opened)
@@ -108,11 +115,41 @@ export function allocatorStarted(): boolean {
   return opened !== undefined;
 }
 
+/** This Switchboard's `ticket_keys` rows of deleted tickets, when the index has them. */
+async function deletedKeys(
+  module: IProcessorHostModule,
+): Promise<DeletedKey[]> {
+  try {
+    const index = await module.relationalDb.createNamespace<IndexDB>(
+      TicketIndex.getNamespace(""),
+    );
+    const rows = await index
+      .selectFrom("ticket_keys")
+      .select(["project_id", "number", "ticket_id", "assigned_at"])
+      .where("state", "=", "DELETED")
+      .execute();
+    return rows.map((row) => ({
+      projectId: row.project_id,
+      number: row.number,
+      ticketId: row.ticket_id,
+      assignedAt: new Date(row.assigned_at as unknown as string),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
   module: IProcessorHostModule,
 ) => {
   const directory = new WorkspaceDirectory(documentViewReader(module));
   hostModule = module;
+  if (openedFor !== module.relationalDb) {
+    openedFor = module.relationalDb;
+    opened = undefined;
+    clearInterval(sweepTimer);
+    sweepTimer = undefined;
+  }
   opened ??= (async () => {
     const db =
       await module.relationalDb.createNamespace<AllocatorDB>(NAMESPACE);
@@ -120,6 +157,19 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
       hostKey: module.host?.key,
       botKeysOfProject: (projectId) => directory.botKeysOfProject(projectId),
     });
+    // Before any operation is handled: a lost table would otherwise give a
+    // new ticket a number another ticket carries (02 "Recovery").
+    const hostKey = module.host?.key;
+    if (hostKey) {
+      await up(db);
+      const repairs = await runRecovery(() =>
+        recoverIfLost(db, module.read, hostKey, () => deletedKeys(module)),
+      ).catch((error: unknown) => {
+        console.warn(`Allocator recovery failed: ${String(error)}`);
+        return null;
+      });
+      if (repairs) await service.dispatchRepairs(repairs);
+    }
     return { db, service };
   })();
   opened.catch(() => undefined);

@@ -5,6 +5,8 @@
  */
 import {
   compileFilterSet,
+  excerpt,
+  parseSearch,
   readFilterSet,
   type FilterContext,
   type FilterSet,
@@ -936,19 +938,27 @@ export async function ticketCounts(
 
 // ---- Search ----
 
+type SearchArgs = {
+  text: string;
+  projectId?: string | null;
+  includeArchived: boolean;
+  first: number;
+};
+
+/**
+ * `searchTickets`: full text where the read model has `tsvector`, the
+ * degraded mode of 06 otherwise. `mode` defaults to what the index found.
+ */
 export async function searchTickets(
   db: IndexReader,
   scope: Scope,
-  args: {
-    text: string;
-    projectId?: string | null;
-    includeArchived: boolean;
-    first: number;
-  },
+  args: SearchArgs,
+  mode: "full-text" | "degraded" = "full-text",
 ) {
   limit("text", args.text.length, 200);
   limit("first", args.first, 50);
   rateLimit(`searchTickets:${scope.viewer}`, 60, 60_000);
+  if (mode === "degraded") return degradedSearch(db, scope, args);
   const ts = tsQuery(args.text);
   if (!ts) return [];
   const query = sql`to_tsquery('simple', ${ts})`;
@@ -1011,6 +1021,108 @@ export async function searchTickets(
         ? "COMMENT"
         : null,
   }));
+}
+
+/** `%term%` for ILIKE, with the pattern characters escaped. */
+const like = (term: string) => `%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
+/**
+ * 06 "Degraded search": every required word or phrase is a substring of
+ * the key, the title, a label name, the description or the comments, and
+ * no excluded one is. Hits rank by the best field they reach, then by
+ * update; the server marks nothing and the client marks the hits.
+ */
+async function degradedSearch(db: IndexReader, scope: Scope, args: SearchArgs) {
+  const { required, excluded } = parseSearch(args.text);
+  if (required.length === 0) return [];
+  type SearchEB = ExpressionBuilder<
+    DB & {
+      tickets: DB["tickets"];
+      ticket_search_text: DB["ticket_search_text"];
+    },
+    "tickets" | "ticket_search_text"
+  >;
+  const fields = (eb: SearchEB, term: string) => {
+    const pattern = like(term);
+    return [
+      eb("tickets.key", "ilike", pattern),
+      eb("tickets.title", "ilike", pattern),
+      eb.exists(
+        eb
+          .selectFrom("ticket_labels")
+          .innerJoin("labels", (join) =>
+            join
+              .onRef("labels.id", "=", "ticket_labels.label_id")
+              .onRef("labels.project_id", "=", "tickets.project_id"),
+          )
+          .select(eb.lit(1).as("one"))
+          .whereRef("ticket_labels.ticket_id", "=", "tickets.id")
+          .where("labels.name", "ilike", pattern),
+      ),
+      eb("ticket_search_text.description", "ilike", pattern),
+      eb("ticket_search_text.comment_text", "ilike", pattern),
+    ];
+  };
+  const tier = (eb: SearchEB) =>
+    sql<number>`least(${sql.join(
+      fields(eb, required[0]).map(
+        (match, position) =>
+          sql`case when ${match} then ${position} else 5 end`,
+      ),
+    )})`;
+  let q = rowQuery(db, scope)
+    .innerJoin(
+      "ticket_search_text",
+      "ticket_search_text.ticket_id",
+      "tickets.id",
+    )
+    .where((eb) =>
+      eb.and([
+        ...required.map((term) => eb.or(fields(eb as SearchEB, term))),
+        ...excluded.map((term) =>
+          eb.not(
+            eb.fn.coalesce(eb.or(fields(eb as SearchEB, term)), eb.lit(false)),
+          ),
+        ),
+      ]),
+    )
+    .select((eb) => [
+      tier(eb as SearchEB).as("tier"),
+      "ticket_search_text.description as search_description",
+      "ticket_search_text.comment_text as search_comments",
+    ]);
+  if (args.projectId) q = q.where("tickets.project_id", "=", args.projectId);
+  if (!args.includeArchived) q = q.where("tickets.archived_at", "is", null);
+  const rows = await q
+    .orderBy(
+      sql`case when upper(tickets.key) = ${args.text.trim().toUpperCase()} then 0 else 1 end`,
+    )
+    .orderBy("tier")
+    .orderBy("tickets.updated_at", "desc")
+    .limit(args.first)
+    .execute();
+  const ticketRows = await withParents(db, scope, rows.map(toRow));
+  const contains = (text: string | null) =>
+    !!text && required.some((term) => text.toLowerCase().includes(term));
+  return rows.map((row, index) => {
+    const inDescription = contains(row.search_description);
+    const inComments = !inDescription && contains(row.search_comments);
+    return {
+      row: ticketRows[index],
+      rank: 5 - Number(row.tier),
+      titleMarked: null,
+      snippet: inDescription
+        ? excerpt(row.search_description, args.text)
+        : inComments
+          ? excerpt(row.search_comments, args.text)
+          : null,
+      snippetSource: inDescription
+        ? "DESCRIPTION"
+        : inComments
+          ? "COMMENT"
+          : null,
+    };
+  });
 }
 
 // ---- resolveRef ----
