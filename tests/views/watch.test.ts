@@ -11,7 +11,9 @@ function fakeFetch(cursors: string[]) {
     auth: string | null;
   }[] = [];
   const fetchFn = (async (url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as (typeof sent)[number]["body"];
+    const body = JSON.parse(
+      init.body as string,
+    ) as (typeof sent)[number]["body"];
     sent.push({
       url,
       body,
@@ -59,7 +61,7 @@ describe("the index client", () => {
       url: "http://127.0.0.1:4001/graphql/ticket-landia",
       auth: "Bearer tok",
     });
-    expect(sent[0]!.body.variables).toEqual({ workspaceId: "workspace-1" });
+    expect(sent[0].body.variables).toEqual({ workspaceId: "workspace-1" });
   });
 
   it("polls a hosted Switchboard every 3 seconds", async () => {
@@ -75,7 +77,7 @@ describe("the index client", () => {
     expect(sent).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(600);
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.auth).toBeNull();
+    expect(sent[0].auth).toBeNull();
     stop();
   });
 

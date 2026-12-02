@@ -65,12 +65,12 @@ describe("dropping cards on the board", () => {
   // AC 06-14
   it("reorders within a column only in manual ordering, and moves across columns in any ordering", () => {
     const reorder = plan([c], "status:tl-todo", a.id, manual)!;
-    expect(types(reorder.edits[0]!.actions)).toEqual(["SET_SORT_KEY"]);
-    expect(reorder.edits[0]!.patch.sortKey! < a.sortKey).toBe(true);
+    expect(types(reorder.edits[0].actions)).toEqual(["SET_SORT_KEY"]);
+    expect(reorder.edits[0].patch.sortKey! < a.sortKey).toBe(true);
     expect(plan([c], "status:tl-todo", a.id, byPriority)).toBeNull();
     const across = plan([a], "status:tl-done", undefined, byPriority)!;
-    expect(types(across.edits[0]!.actions)).toEqual(["SET_STATUS"]);
-    expect(across.edits[0]!.actions[0]!.input).toMatchObject({
+    expect(types(across.edits[0].actions)).toEqual(["SET_STATUS"]);
+    expect(across.edits[0].actions[0].input).toMatchObject({
       statusId: "tl-done",
       sortKey: a.sortKey,
     });
@@ -81,15 +81,15 @@ describe("dropping cards on the board", () => {
     const moved = plan([a, b, c], "status:tl-done", done.id, manual)!;
     expect(moved.edits).toHaveLength(3);
     const keys = moved.edits.map(
-      (e) => (e.actions[0]!.input as { sortKey: string }).sortKey,
+      (e) => (e.actions[0].input as { sortKey: string }).sortKey,
     );
     expect(
       moved.edits.every((e) => types(e.actions).join() === "SET_STATUS"),
     ).toBe(true);
     expect([...keys].sort()).toEqual(keys);
     expect(keys.at(-1)! < done.sortKey).toBe(true);
-    expect(moved.edits.map((e) => e.undo[0]!.input)).toEqual(
-      [a, b, c].map((r) =>
+    expect(moved.edits.map((e) => e.undo[0].input)).toEqual(
+      [a, b, c].map((r): unknown =>
         expect.objectContaining({ statusId: "tl-todo", sortKey: r.sortKey }),
       ),
     );
@@ -112,12 +112,12 @@ describe("dropping cards on the board", () => {
       data: workspace,
     })!;
     expect(moved.edits).toHaveLength(1);
-    expect(types(moved.edits[0]!.actions)).toEqual([
+    expect(types(moved.edits[0].actions)).toEqual([
       "SET_STATUS",
       "SET_PRIORITY",
     ]);
-    expect(types(moved.edits[0]!.undo)).toEqual(["SET_PRIORITY", "SET_STATUS"]);
-    expect(moved.edits[0]!.undo[0]!.input).toMatchObject({ priority: "HIGH" });
+    expect(types(moved.edits[0].undo)).toEqual(["SET_PRIORITY", "SET_STATUS"]);
+    expect(moved.edits[0].undo[0].input).toMatchObject({ priority: "HIGH" });
   });
 });
 
@@ -154,7 +154,7 @@ describe("workspace scope", () => {
       workspaceScope: true,
       data: workspace,
     })!;
-    expect(moved.edits.map((e) => e.actions[0]!.input)).toEqual([
+    expect(moved.edits.map((e) => e.actions[0].input)).toEqual([
       expect.objectContaining({ statusId: "tl-review" }),
     ]);
     expect(moved.skipped).toEqual([

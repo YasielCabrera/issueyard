@@ -1,7 +1,7 @@
 import { useTheme } from "@powerhousedao/reactor-browser";
 import { useRouterState } from "@tanstack/react-router";
 import { Toaster } from "../components/ui/sonner.js";
-import { WorkspaceRoot } from "../lib/workspace.js";
+import { WorkspaceRoot } from "../lib/workspace-root.js";
 import { CommandLayer } from "./command-palette.js";
 import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";

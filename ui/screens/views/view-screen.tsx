@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
 import type { TicketRow } from "../../lib/index-client.js";
 import { cn } from "../../lib/utils.js";
-import { useWorkspace } from "../../lib/workspace.js";
+import { useWorkspace } from "../../lib/workspace-root.js";
 import { isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
 import { Board } from "./board.js";

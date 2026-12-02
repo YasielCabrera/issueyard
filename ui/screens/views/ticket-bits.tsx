@@ -8,8 +8,7 @@ import {
 } from "lucide-react";
 import { GitHubMark } from "../../components/github-mark.js";
 import type { ReactNode } from "react";
-import { PriorityIcon } from "../../components/priority-icon.js";
-import { StatusIcon } from "../../components/status-icon.js";
+import { PriorityIcon, StatusIcon } from "./marks.js";
 import type { TicketRow } from "../../lib/index-client.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";

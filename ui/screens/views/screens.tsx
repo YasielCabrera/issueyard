@@ -2,7 +2,7 @@
 // (the All tab), All tickets and My tickets, each with its saved views.
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useWorkspace, useWorkspaceLoading } from "../../lib/workspace.js";
+import { useWorkspace, useWorkspaceLoading } from "../../lib/workspace-root.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
 import { NotFound } from "../../shell/not-found.js";
 import { ScreenPlaceholder } from "../../shell/screen-placeholder.js";

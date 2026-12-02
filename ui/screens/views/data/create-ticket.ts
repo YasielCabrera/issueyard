@@ -11,7 +11,7 @@ import {
   type Priority,
   type TicketRow,
 } from "../../../lib/index-client.js";
-import { useWorkspace } from "../../../lib/workspace.js";
+import { useWorkspace } from "../../../lib/workspace-root.js";
 import type { GroupBy } from "../model/display.js";
 import type { FilterSet } from "../model/filters.js";
 import { isEffective } from "../model/filters.js";

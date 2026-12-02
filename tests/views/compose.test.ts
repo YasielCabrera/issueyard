@@ -102,9 +102,9 @@ describe("the local overlay", () => {
     });
     const overlays = new Map([[created.id, { row: created, expectHead: 0 }]]);
     const shown = compose(server, overlays);
-    expect(shown[0]!.count).toBe(3);
-    expect(shown[0]!.rows[0]!.id).toBe(created.id);
-    expect(compose(server, new Map())[0]!.count).toBe(2);
+    expect(shown[0].count).toBe(3);
+    expect(shown[0].rows[0].id).toBe(created.id);
+    expect(compose(server, new Map())[0].count).toBe(2);
   });
 
   it("drops an overlay row that no longer matches the filters", () => {
@@ -119,7 +119,7 @@ describe("the local overlay", () => {
       new Map([[todo.id, { row: high, expectHead: 9 }]]),
       [onlyLow],
     );
-    expect(shown[0]!.rows.map((r) => r.id)).toEqual([other.id]);
+    expect(shown[0].rows.map((r) => r.id)).toEqual([other.id]);
   });
 });
 

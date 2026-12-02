@@ -29,7 +29,7 @@ import {
   type SearchHit,
   type TicketRow,
 } from "../lib/index-client.js";
-import { useWorkspace, useWorkspaceViews } from "../lib/workspace.js";
+import { useWorkspace, useWorkspaceViews } from "../lib/workspace-root.js";
 import { useDebounced } from "../screens/views/hooks.js";
 import { savedViewOf } from "../screens/views/model/view-state.js";
 import { isAdmin, ticketKey } from "../screens/views/model/workspace.js";

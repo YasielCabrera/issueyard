@@ -24,7 +24,7 @@ import {
 import { Skeleton } from "../components/ui/skeleton.js";
 import type { MessageKey } from "../strings/index.js";
 import { t } from "../strings/index.js";
-import { useWorkspace } from "../lib/workspace.js";
+import { useWorkspace } from "../lib/workspace-root.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { WorkspaceNav } from "./sidebar-workspace.js";
 

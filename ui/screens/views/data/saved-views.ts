@@ -6,8 +6,11 @@ import type { Action } from "document-model";
 import { useCallback, useMemo } from "react";
 import { AccountV1, ViewV1 } from "../../../../document-models/index.js";
 import { useIndexClient } from "../../../lib/index-client.js";
-import { useWorkspace, useWorkspaceViews } from "../../../lib/workspace.js";
-import { useAccount } from "../../../lib/account.js";
+import {
+  useWorkspace,
+  useWorkspaceViews,
+} from "../../../lib/workspace-root.js";
+import { useAccount } from "./use-account.js";
 import type { Layout } from "../model/display.js";
 import {
   savedViewOf,

@@ -45,7 +45,7 @@ describe("loading a board", () => {
     const { result } = setup(index, query());
     await waitFor(() => expect(result.current.status.kind).toBe("ready"));
     expect(index.calls.map((c) => c.name)).toEqual(["ticketGroups"]);
-    expect(index.calls[0]!.args[1]).toBe(50);
+    expect(index.calls[0].args[1]).toBe(50);
     const todo = result.current.groups.find((g) => g.key === "status:tl-todo")!;
     expect([todo.count, todo.rows.length, todo.hasMore]).toEqual([
       60,
@@ -68,11 +68,12 @@ describe("loading a board", () => {
     index.rows = [row({ priority: "HIGH" }), row({ priority: "LOW" })];
     const lanes = setup(index, query({ subGroup: "PRIORITY" }));
     await waitFor(() => expect(lanes.result.current.status.kind).toBe("ready"));
-    expect(index.calls[0]!.args[1]).toBe(20);
-    expect(lanes.result.current.groups.map((g) => g.subKey).sort()).toEqual([
-      "priority:HIGH",
-      "priority:LOW",
-    ]);
+    expect(index.calls[0].args[1]).toBe(20);
+    expect(
+      lanes.result.current.groups
+        .map((g) => g.subKey ?? "")
+        .sort((a, b) => a.localeCompare(b)),
+    ).toEqual(["priority:HIGH", "priority:LOW"]);
     index.groupLimit = 1;
     const refused = setup(index, query({ subGroup: "PRIORITY", search: "x" }));
     await waitFor(() =>

@@ -27,6 +27,6 @@ describe("sort keys", () => {
     const keys = keysBetween("a0", "a1", 3);
     expect(keys).toHaveLength(3);
     expect([...keys].sort()).toEqual(keys);
-    expect(keys[0]! > "a0" && keys[2]! < "a1").toBe(true);
+    expect(keys[0] > "a0" && keys[2] < "a1").toBe(true);
   });
 });

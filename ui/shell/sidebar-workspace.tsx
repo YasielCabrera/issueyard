@@ -23,7 +23,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "../components/ui/sidebar.js";
-import { useWorkspace } from "../lib/workspace.js";
+import { useWorkspace } from "../lib/workspace-root.js";
 import { useFavoriteViews } from "../screens/views/data/saved-views.js";
 import { ViewIconGlyph } from "../screens/views/view-tabs.js";
 import { t } from "../strings/index.js";

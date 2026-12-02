@@ -49,7 +49,7 @@ export class FakeIndex implements IndexClient {
       const [key, subKey] = id.split("|");
       const page = rows.slice(0, firstPerGroup);
       return {
-        key: key!,
+        key: key,
         subKey: subKey ?? null,
         count: rows.length,
         estimateSum: null,

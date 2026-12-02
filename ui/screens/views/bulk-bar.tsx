@@ -10,8 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import { PriorityIcon } from "../../components/priority-icon.js";
-import { StatusIcon } from "../../components/status-icon.js";
+import { PriorityIcon, StatusIcon } from "./marks.js";
 import type { TicketRow } from "../../lib/index-client.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";

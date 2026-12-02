@@ -19,7 +19,7 @@ describe("a saved view's local overlay", () => {
 
   // AC 06-30
   it("replaces the saved set when a condition is removed, and drops the dot when it's restored by hand", () => {
-    const id = base.filters.conditions[0]!.id;
+    const id = base.filters.conditions[0].id;
     const overlay = changeOverlay(base, undefined, {
       filters: removeCondition(base.filters, id),
     });

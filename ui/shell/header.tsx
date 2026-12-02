@@ -4,7 +4,7 @@ import { Button } from "../components/ui/button.js";
 import { Separator } from "../components/ui/separator.js";
 import { useSidebar } from "../components/ui/sidebar.js";
 import { t } from "../strings/index.js";
-import { useWorkspace } from "../lib/workspace.js";
+import { useWorkspace } from "../lib/workspace-root.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { openPalette } from "./command-palette.js";
 import { ThemeMenu } from "./theme-menu.js";

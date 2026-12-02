@@ -43,7 +43,7 @@ describe("bulk edit", () => {
       ["ADD_ASSIGNEE"],
       ["ADD_ASSIGNEE"],
     ]);
-    expect(assign.edits[0]!.undo.map((x) => x.type)).toEqual([
+    expect(assign.edits[0].undo.map((x) => x.type)).toEqual([
       "REMOVE_ASSIGNEE",
     ]);
   });
