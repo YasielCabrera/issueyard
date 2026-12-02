@@ -3,7 +3,6 @@
 // ticket and leaves out the single-ticket items.
 import { Check } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
-import { toast } from "sonner";
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -23,12 +22,8 @@ import type { TicketRow } from "../../lib/index-client.js";
 import { t } from "../../strings/index.js";
 import type { BulkChange } from "./model/edits.js";
 import { PRIORITIES, statusesInScope } from "./model/groups.js";
-import {
-  canWrite,
-  memberName,
-  projectById,
-  ticketKey,
-} from "./model/workspace.js";
+import { canWrite, memberName, projectById } from "./model/workspace.js";
+import { copyText, copyToClipboard, type CopyKind } from "./actions/copy.js";
 import { isGitHubLinked } from "./actions/move-plan.js";
 import { useView } from "./view-context.js";
 import { resolveDay } from "./model/filters.js";
@@ -63,13 +58,6 @@ const dropdownParts: Parts = {
   SubContent: DropdownMenuSubContent,
 };
 
-const slug = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 48);
-
 export function TicketMenuItems(props: {
   row: TicketRow;
   kind: "context" | "dropdown";
@@ -89,12 +77,10 @@ export function TicketMenuItems(props: {
   const writer = canWrite(data.role);
   const workspaceScope = view.scope.kind === "workspace";
   const change = (c: BulkChange) => void view.bulk(rows, c);
-  const key = ticketKey(props.row, data);
-  const copy = async (text: string) => {
-    await navigator.clipboard?.writeText(text).catch(() => undefined);
-    toast(t("views.menu.copied"));
-  };
-  const ids = rows.map((r) => ticketKey(r, data)).join(", ");
+  const copy = (kind: CopyKind) =>
+    void copyToClipboard(
+      copyText(kind, kind === "id" ? rows : [props.row], data),
+    );
   const project = projectById(data, props.row.projectId);
   const labels = workspaceScope
     ? [
@@ -262,38 +248,19 @@ export function TicketMenuItems(props: {
       <Sub>
         <SubTrigger>{t("views.menu.copy")}</SubTrigger>
         <SubContent>
-          <Item onSelect={() => void copy(ids)}>{t("views.menu.copyId")}</Item>
+          <Item onSelect={() => copy("id")}>{t("views.menu.copyId")}</Item>
           {single && (
             <>
-              <Item
-                onSelect={() =>
-                  void copy(
-                    `${window.location.origin}/${data.slug}/ticket/${key}`,
-                  )
-                }
-              >
+              <Item onSelect={() => copy("link")}>
                 {t("views.menu.copyLink")}
               </Item>
-              <Item onSelect={() => void copy(props.row.title)}>
+              <Item onSelect={() => copy("title")}>
                 {t("views.menu.copyTitle")}
               </Item>
-              <Item
-                onSelect={() =>
-                  void copy(`${key.toLowerCase()}-${slug(props.row.title)}`)
-                }
-              >
+              <Item onSelect={() => copy("branch")}>
                 {t("views.menu.copyBranch")}
               </Item>
-              <Item
-                onSelect={() =>
-                  void copy(
-                    t("views.menu.agentPrompt", {
-                      key,
-                      title: props.row.title,
-                    }),
-                  )
-                }
-              >
+              <Item onSelect={() => copy("prompt")}>
                 {t("views.menu.copyPrompt")}
               </Item>
             </>

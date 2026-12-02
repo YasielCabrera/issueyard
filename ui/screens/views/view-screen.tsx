@@ -1,7 +1,7 @@
 // One ticket view (06 "Where tickets are listed"): the view row with tabs
 // and toolbar, the filter pills, the edit bar of unsaved changes, the board
 // or table, the bulk bar, and the view's keyboard shortcuts.
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, Rows3, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -11,7 +11,10 @@ import { cn } from "../../lib/utils.js";
 import { useWorkspace } from "../../lib/workspace-root.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
+import { publishActionTarget } from "./actions/action-target.js";
+import { useOpenTicketRow } from "./actions/open-ticket.js";
 import { TicketDialogs, type TicketDialog } from "./actions/ticket-dialogs.js";
+import { useRecordRecentTicket } from "./prefs/account-prefs.js";
 import { Board } from "./board.js";
 import { BulkBar } from "./bulk-bar.js";
 import {
@@ -240,6 +243,38 @@ export function ViewScreen(props: ViewScreenProps) {
   const writer = canWrite(data.role);
   const edits = useViewEdits({ data, list, scope: props.scope });
   const [ticketDialog, setTicketDialog] = useState<TicketDialog>(null);
+  const openRef = useSearch({
+    strict: false,
+    select: (search: Record<string, unknown>) =>
+      typeof search.ticket === "string" ? search.ticket : undefined,
+  });
+  const openRow = useOpenTicketRow(openRef, list.rowsById, data.workspaceId);
+  const recordRecent = useRecordRecentTicket(data.workspaceId);
+  useEffect(() => {
+    if (openRow) recordRecent(openRow.id);
+  }, [openRow?.id, recordRecent]);
+  const selectedRows = useMemo(
+    () =>
+      [...selection.ids]
+        .map((id) => list.rowsById.get(id))
+        .filter((r): r is TicketRow => !!r),
+    [selection.ids, list.rowsById],
+  );
+  useEffect(() => {
+    const rows = selectedRows.length ? selectedRows : openRow ? [openRow] : [];
+    publishActionTarget(
+      rows.length
+        ? {
+            rows,
+            data,
+            scope: props.scope,
+            bulk: edits.bulk,
+            dialog: (kind, target) => setTicketDialog({ kind, rows: target }),
+          }
+        : null,
+    );
+  }, [selectedRows, openRow, data, props.scope, edits.bulk]);
+  useEffect(() => () => publishActionTarget(null), []);
 
   const openTicket = useCallback(
     (row: TicketRow, mode: "default" | "page" | "tab" = "default") => {
