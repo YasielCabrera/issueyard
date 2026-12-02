@@ -305,6 +305,7 @@ function main(): number {
       "run",
       "--reporter=default",
       "--reporter=./scripts/ci/vitest-reporter.ts",
+      "--reporter=./tests/harness/seed-reporter.ts",
     ];
     if (coverage) {
       args.push("--coverage", "--passWithNoTests");

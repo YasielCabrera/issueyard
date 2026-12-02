@@ -5,6 +5,11 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // Files and the tests in each file run in a random order, so a test that
+    // depends on another's state fails. The seed reporter prints the seed of
+    // a failed run; --sequence.seed replays it.
+    sequence: { shuffle: { files: true, tests: true } },
+    reporters: ["default", "./tests/harness/seed-reporter.ts"],
     coverage: {
       provider: "v8",
       include: [

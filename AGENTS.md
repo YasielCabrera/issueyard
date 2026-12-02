@@ -33,6 +33,7 @@ The last step of each job, `scripts/ci/budget.sh`, fails the job when it ran lon
 Adding a test:
 
 - Keep each test file under 20 s on a CI runner. Split a longer file; a shard can't split a file. A single test that takes longer on its own (the Q17 fixtures, the offline e2e flows, the claim chain of `first-run.e2e.ts`) sets the floor of its shard: don't add to it, and make it faster rather than longer.
+- Vitest runs the files, and the tests in each file, in a random order. A test sets up or resets every piece of state it reads, and never counts on another test running first. A failed run prints its seed last; `pnpm test --sequence.seed=<seed>` replays that order.
 - A Vitest file that reads the build (`.ph/connect-build`, `dist/`) starts with the line `// ci: needs the build`, so a browser shard runs it. Stack tests also need fixed ports, so browser shards run their Vitest files one at a time.
 - Reducer tests live under `document-models/`; `node 1` runs them with coverage, apart from the rest.
 - The split comes from the per-file times the newest successful push run on `main` recorded (its `timings-*` artifacts), over `scripts/ci/timings.json` for files it didn't time. Every shard plans the same split and fails when the split leaves a file out or runs one twice, or when it didn't run exactly its own files.
