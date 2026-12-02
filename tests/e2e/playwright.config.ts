@@ -29,7 +29,11 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.005 } },
+  // Connect's first paint in a new browser context takes about 3 s on a
+  // developer machine and longer on a two-core CI runner, so the default 5 s
+  // is too short for an assertion that waits for the shell.
+  timeout: 90_000,
+  expect: { timeout: 20_000, toHaveScreenshot: { maxDiffPixelRatio: 0.005 } },
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 1440, height: 900 },
