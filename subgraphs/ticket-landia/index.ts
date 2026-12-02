@@ -100,6 +100,9 @@ export function serverInfo() {
 /** Connections with an `indexChanges` subscription open. */
 const openChanges = new WeakSet<object>();
 
+/** Shared by an `indexChanges` iterator and its loop, so return() can stop the loop. */
+type Control = { stopped: boolean; owned: boolean; wake?: () => void };
+
 let rosterSync:
   | { job: RosterSync; tables: unknown; unsubscribe: () => void }
   | undefined;
@@ -451,13 +454,58 @@ export class TicketLandiaSubgraph extends Subgraph {
    * the cursor that the caller can read. The scope is checked once, when the
    * subscription starts.
    */
-  async *changes(request: unknown, workspaceId: string, cursor: string | null) {
+  changes(
+    request: unknown,
+    workspaceId: string,
+    cursor: string | null,
+  ): AsyncIterableIterator<unknown> {
     // The headers object belongs to the connection: graphql-ws builds it
     // once from the connection's params, and every subscription on that
     // connection receives the same one (14 §9: one per connection).
     const connection =
       (request as { headers?: object } | undefined)?.headers ??
       (request as object);
+    const control: Control = { stopped: false, owned: false };
+    const inner = this.changesOf(
+      request,
+      workspaceId,
+      cursor,
+      connection,
+      control,
+    );
+    // A client's complete calls return() while the generator waits for the
+    // next wake-up, and a generator's return() waits for that await to end,
+    // up to five seconds. Freeing the slot and waking the loop here lets the
+    // connection open its next subscription at once.
+    const release = () => {
+      control.stopped = true;
+      if (control.owned) openChanges.delete(connection);
+      control.owned = false;
+      control.wake?.();
+    };
+    return {
+      next: () => inner.next(),
+      return: () => {
+        release();
+        return inner.return(undefined);
+      },
+      throw: (error?: unknown) => {
+        release();
+        return inner.throw(error);
+      },
+      [Symbol.asyncIterator]() {
+        return this;
+      },
+    };
+  }
+
+  private async *changesOf(
+    request: unknown,
+    workspaceId: string,
+    cursor: string | null,
+    connection: object,
+    control: Control,
+  ) {
     if (openChanges.has(connection))
       fail(
         "LIMIT_EXCEEDED",
@@ -465,36 +513,31 @@ export class TicketLandiaSubgraph extends Subgraph {
         { argument: "indexChanges", limit: 1 },
       );
     openChanges.add(connection);
+    control.owned = true;
+    const stop = onIndexChanged(() => control.wake?.());
     try {
-      yield* this.changesOf(request, workspaceId, cursor);
-    } finally {
-      openChanges.delete(connection);
-    }
-  }
-
-  private async *changesOf(
-    request: unknown,
-    workspaceId: string,
-    cursor: string | null,
-  ) {
-    const scope = await this.scope(request, workspaceId);
-    const db = this.index();
-    let position = cursor ?? (await reads.newestCursor(db, scope));
-    let wake: (() => void) | undefined;
-    const stop = onIndexChanged(() => wake?.());
-    try {
-      for (;;) {
+      const scope = await this.scope(request, workspaceId);
+      const db = this.index();
+      let position = cursor ?? (await reads.newestCursor(db, scope));
+      while (!control.stopped) {
         const batch = await reads.changesAfter(db, scope, position);
         position = batch.cursor;
         if (batch.reset || batch.changes.length > 0)
           yield { indexChanges: batch };
+        if (control.stopped) break;
         await new Promise<void>((resolve) => {
-          wake = resolve;
-          setTimeout(resolve, 5_000);
+          const timer = setTimeout(resolve, 5_000);
+          control.wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
         });
       }
     } finally {
       stop();
+      control.wake = undefined;
+      if (control.owned) openChanges.delete(connection);
+      control.owned = false;
     }
   }
 
