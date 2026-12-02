@@ -1,6 +1,14 @@
 // @ts-check
 import config from "../../powerhouse.config.json" with { type: "json" };
 
+// The one declared drive. Its id is fixed so protect-drives can protect it in
+// the permission tables before the runner creates it (spec 14 §3).
+const SYSTEM_DRIVE = {
+  id: "ticket-landia-system",
+  slug: "system",
+  name: "ticket-landia system",
+};
+
 /** @satisfies {PHHost} */
 export default {
   name: "ticket-landia-switchboard",
@@ -14,10 +22,19 @@ export default {
     // No `mcp`: the stock reactor-mcp signs writes as the Switchboard and has
     // no domain rules (vetra adds it back for development). No `workflows`:
     // unused, and it creates a public Workflows drive. `privacy` stays inert
-    // until PH_PRIVACY_ENABLED and its secret are set.
+    // until PH_PRIVACY_ENABLED and its secret are set. `reactor-writes`
+    // refuses the reactor subgraph's write mutations to callers outside
+    // ADMINS (spec 14 §3); it is inert when auth is off, as in vetra and dev.
+    // `protect-drives` protects the declared drives, because the Switchboard
+    // runs DEFAULT_PROTECTION off.
     plugins: [
       "@powerhousedao/switchboard/plugins/attachments",
       "@powerhousedao/switchboard/plugins/privacy",
+      "./hosts/switchboard/plugins/reactor-writes.js",
+      {
+        module: "./hosts/switchboard/plugins/protect-drives.js",
+        config: { driveIds: [SYSTEM_DRIVE.id] },
+      },
     ],
   },
 
@@ -32,6 +49,6 @@ export default {
     // One declared drive keeps the default drive away: with none declared,
     // Switchboard creates its own. `system` holds no documents; ticket-landia
     // creates its workspace drives at runtime.
-    drives: [{ slug: "system", name: "ticket-landia system" }],
+    drives: [SYSTEM_DRIVE],
   },
 };

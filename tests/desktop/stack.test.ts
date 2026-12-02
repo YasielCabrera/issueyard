@@ -235,7 +235,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/ticket-landia-public",
         );
         expect(log).toMatch(
-          /composition: 3 plugin\(s\) in order — ticket-landia-bootstrap, switchboard-attachments, switchboard-privacy/,
+          /composition: 5 plugin\(s\) in order — ticket-landia-bootstrap, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives/,
         );
       });
 
@@ -305,7 +305,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(graphql.status).toBe(200);
       });
 
-      // AC 15-3
+      // AC 15-3, AC 14-25
       it("claims the install with a double token: the address is the only admin at once", async () => {
         const ownerToken = await owner.bearerToken();
         const otherToken = await other.bearerToken();
@@ -350,6 +350,20 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(await systemDriveStatus(url, otherToken)).toBe(404);
         const again = await claim(running(), ownerToken);
         expect(await again.json()).toEqual({ restart: false });
+      });
+
+      // AC 14-24
+      it("refuses a write mutation on /graphql/r to a signed-in caller who isn't the admin", async () => {
+        expect(running().log()).toContain(
+          "Reactor subgraph write mutations are refused to callers outside ADMINS",
+        );
+        const outsider = switchboardGraphql(
+          running().switchboardUrl,
+          await other.bearerToken(),
+        );
+        await expect(outsider.nameDrive("system", "renamed")).rejects.toThrow(
+          "Forbidden: insufficient permissions to write through the reactor subgraph: only the Switchboard's ADMINS may",
+        );
       });
 
       // AC 15-16
@@ -588,7 +602,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         });
         try {
           expect(host.log()).toMatch(
-            /composition: 2 plugin\(s\) in order — switchboard-attachments, switchboard-privacy\n/,
+            /composition: 4 plugin\(s\) in order — switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives\n/,
           );
           const claim = await fetch(
             `${url}/api/ticket-landia/bootstrap/claim`,

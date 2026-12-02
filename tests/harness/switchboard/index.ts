@@ -4,6 +4,7 @@ import {
   type SwitchboardReactor,
 } from "@powerhousedao/switchboard/server";
 import type { SwitchboardConfigInput } from "@powerhousedao/switchboard/config";
+import type { HostPlugin } from "@powerhousedao/host-core";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -58,6 +59,11 @@ export type TestSwitchboardOptions = {
   /** Created under tests/.data/ when omitted; removed on stop unless `keepData`. */
   dataDir?: string;
   keepData?: boolean;
+  /**
+   * Switchboard plugins to boot, by their module path, as a host file's
+   * `runner.plugins` lists them. Only these run: no built-in plugin.
+   */
+  plugins?: Record<string, HostPlugin>;
   logLevel?: "verbose" | "debug" | "info" | "warn" | "error";
 };
 
@@ -147,10 +153,24 @@ export async function startTestSwitchboard(
       renown: { url: options.renown?.url, ...options.auth?.renown },
     },
     packages: { disableLocal: true, list: packages },
-    features: { mcp: false, workflows: false },
+    features: {
+      mcp: false,
+      workflows: false,
+      ...(options.plugins ? { pluginHost: true } : {}),
+    },
     inspection: { enabled: true },
   };
-  const handle = await startSwitchboard(config, { signalHandlers: false });
+  const pluginComposition = Object.entries(options.plugins ?? {}).map(
+    ([module, plugin]) => ({
+      entry: { module, enabled: true, verbs: "*" as const, config: {} },
+      plugin,
+      provenance: "local" as const,
+    }),
+  );
+  const handle = await startSwitchboard(config, {
+    signalHandlers: false,
+    ...(options.plugins ? { pluginComposition } : {}),
+  });
   const renown = handle.renown;
   if (options.signInAs) {
     if (!renown || !options.renown) {

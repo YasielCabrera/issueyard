@@ -83,7 +83,8 @@ export default {
               "/graphql/ticket-landia-public",
             ],
             documentPermissions: { enabled: true },
-            defaultProtection: true,
+            // Off, as hosted: drives are protected explicitly (14 §3).
+            defaultProtection: false,
             attachmentReadsFollowDocumentPolicy: true,
           },
           inspection: { enabled: false, admin: true },
