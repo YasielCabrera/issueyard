@@ -251,8 +251,22 @@ export { expect };
 /** Signs the owner in, attaches the workspace drive, and opens `path` under the workspace. */
 export async function openWorkspace(page: Page, world: World, path = "") {
   await signIn(page, "owner");
+  await page.waitForFunction(
+    () =>
+      !!(window as unknown as { ph?: { reactorClientModule?: unknown } }).ph
+        ?.reactorClientModule,
+  );
   await attachDrive(page, world.switchboardUrl, world.driveId);
+  await page.waitForFunction(
+    (id) =>
+      (
+        window as unknown as { ph?: { drives?: { header: { id: string } }[] } }
+      ).ph?.drives?.some((drive) => drive.header.id === id),
+    world.driveId,
+    { timeout: 60_000 },
+  );
   await page.goto(`/${SLUG}${path}`);
+
   await expect(
     page
       .getByRole("navigation", { name: t("sidebar.label") })

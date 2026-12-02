@@ -7,13 +7,20 @@ import {
   makeDriveSlug,
   useDefaultDrivesUrl,
   useDocumentsByIds,
+  useDriveNodes,
   useDrives,
-  useReactorClient,
   useUser,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocument } from "document-model";
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import type { WorkspaceV1 } from "../../document-models/index.js";
 import {
   agentsOf,
@@ -33,38 +40,30 @@ type WorkspaceGlobal = PHDocument["state"] & {
   global: ReturnType<typeof WorkspaceV1.utils.createState>["global"];
 };
 
+type FileNode = { id: string; kind: string; documentType?: string };
+
 /**
- * The documents of one type in a drive, live: `find` by parent, refreshed by
- * the reactor's change events for that type.
+ * The documents of one type in a drive, live: a workspace drive is a
+ * reactor-drive, whose file nodes live in the read model behind
+ * `useDriveNodes`, and the reactor client loads each document by id.
+ * Undefined until the node listing has loaded.
  */
 export function useDriveDocuments(
   driveId: string | undefined,
   documentType: string,
 ): PHDocument[] | undefined {
-  const client = useReactorClient();
-  const [documents, setDocuments] = useState<PHDocument[]>();
-  useEffect(() => {
-    if (!client || !driveId) return;
-    let live = true;
-    const load = async () => {
-      try {
-        const page = await client.find({
-          type: documentType,
-          parentId: driveId,
-        });
-        if (live) setDocuments(page.results);
-      } catch {
-        if (live) setDocuments([]);
-      }
-    };
-    void load();
-    const stop = client.subscribe({ type: documentType }, () => void load());
-    return () => {
-      live = false;
-      stop();
-    };
-  }, [client, driveId, documentType]);
-  return documents;
+  const nodes = useDriveNodes(driveId) as FileNode[] | undefined;
+  const ids = useMemo(
+    () =>
+      (nodes ?? [])
+        .filter(
+          (node) => node.kind === "file" && node.documentType === documentType,
+        )
+        .map((node) => node.id),
+    [nodes, documentType],
+  );
+  const documents = useDocumentsByIds(ids);
+  return nodes ? documents : undefined;
 }
 
 /** The drive whose slug is `slug`, once drives have arrived. */
@@ -194,18 +193,63 @@ export function WorkspaceRoot(props: {
   );
 }
 
+type Loaded = ReturnType<typeof useWorkspaceDataFor>;
+
+/**
+ * Reads the workspace in a child of its own: the reactor's document hooks
+ * suspend while a document loads, and a new document (a view someone just
+ * saved) must not blank the shell. The shell keeps the last data meanwhile.
+ */
+function WorkspaceLoader(props: {
+  slug: string;
+  onLoad: (loaded: Loaded) => void;
+}) {
+  const loaded = useWorkspaceDataFor(props.slug);
+  const { onLoad } = props;
+  useEffect(
+    () => onLoad(loaded),
+    // The fields stand for the object, which is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loaded.data, loaded.views, loaded.loading, onLoad],
+  );
+  return null;
+}
+
 function WorkspaceRootFor(props: { slug: string; children: ReactNode }) {
-  const { data, views, loading } = useWorkspaceDataFor(props.slug);
+  const [loaded, setLoaded] = useState<Loaded>({
+    data: null,
+    views: [],
+    loading: true,
+  });
+  const { data, views, loading } = loaded;
+  const loader = (
+    <Suspense fallback={null}>
+      <WorkspaceLoader key={props.slug} slug={props.slug} onLoad={setLoaded} />
+    </Suspense>
+  );
   const content = (
     <LoadingContext.Provider value={loading}>
       {props.children}
     </LoadingContext.Provider>
   );
-  if (!data) return content;
+  if (!data || data.slug !== props.slug)
+    return (
+      <>
+        {loader}
+        <LoadingContext.Provider
+          value={loading || (!!data && data.slug !== props.slug)}
+        >
+          {props.children}
+        </LoadingContext.Provider>
+      </>
+    );
   return (
-    <WorkspaceProvider data={data} views={views}>
-      {content}
-    </WorkspaceProvider>
+    <>
+      {loader}
+      <WorkspaceProvider data={data} views={views}>
+        {content}
+      </WorkspaceProvider>
+    </>
   );
 }
 
