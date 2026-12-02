@@ -96,7 +96,9 @@ export function serverInfo() {
   };
 }
 
-let rosterSync: RosterSync | undefined;
+let rosterSync:
+  | { job: RosterSync; tables: unknown; unsubscribe: () => void }
+  | undefined;
 
 /**
  * The index subgraph of spec 18: the desktop's first-run routes, the install
@@ -436,10 +438,13 @@ export class TicketLandiaSubgraph extends Subgraph {
   /** Starts the process's one roster sync job, when the tables exist. */
   private startRosterSync(): void {
     const tables = this.documentPermissionService;
-    if (rosterSync || !tables) return;
+    if (!tables || rosterSync?.tables === tables) return;
+    // A restart in one process brings new tables; the old job stops.
+    rosterSync?.job.stop();
+    rosterSync?.unsubscribe();
     const read = this.readClient;
     const index = () => this.index();
-    rosterSync = new RosterSync({
+    const job = new RosterSync({
       tables,
       warn: (line) => console.warn(line),
       async ownedWorkspaces() {
@@ -502,8 +507,12 @@ export class TicketLandiaSubgraph extends Subgraph {
         }
       },
     });
-    onRosterOperation(() => void rosterSync?.request());
-    rosterSync.start();
+    rosterSync = {
+      job,
+      tables,
+      unsubscribe: onRosterOperation(() => void job.request()),
+    };
+    job.start();
   }
 
   override onSetup(): Promise<void> {

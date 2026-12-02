@@ -12,6 +12,9 @@ import { AutomationService, type AutomationDB } from "./service.js";
 
 const NAMESPACE = Automation.getNamespace("");
 
+/** The store `opened` belongs to: a restart in one process brings a new one. */
+let openedFor: unknown;
+
 let opened:
   | Promise<{ db: IRelationalDb<AutomationDB>; service: AutomationService }>
   | undefined;
@@ -20,6 +23,10 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
   module: IProcessorHostModule,
 ) => {
   const directory = new WorkspaceDirectory(documentViewReader(module));
+  if (openedFor !== module.relationalDb) {
+    openedFor = module.relationalDb;
+    opened = undefined;
+  }
   opened ??= (async () => {
     const db =
       await module.relationalDb.createNamespace<AutomationDB>(NAMESPACE);

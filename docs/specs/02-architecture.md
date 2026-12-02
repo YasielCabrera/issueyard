@@ -388,7 +388,7 @@ The tables can be rebuilt from documents, after a restore or on the cloud side o
 - `DELETED` rows come back from this Switchboard's `ticket_keys` index rows, when it has them. Without them a deleted ticket's key resolves to `NOT_FOUND` instead of `DELETED`; its number is still never given again, because `numberFloor` covers it.
 - Plan numbers come from `Ticket.plans`, key reservations from `ProjectEntry.key` and `project.key`, slug reservations from `workspace.slug`.
 
-A number that was taken in SQL and lost with the table before its dispatch may be given again. No ticket ever carried it. The rest of the procedure and its limits are in [03](03-domain-model.md#switchboard-private-tables).
+A number that was taken in SQL and lost with the table before its dispatch may be given again. No ticket ever carried it. The allocator runs this rebuild by itself at start, before it handles any operation, when `project_counters` is empty while a workspace it owns exists or a document shows a number was given. The index keeps its cursor in the reactor store, so its tables lost alone never replay: at start, when it holds no workspace row while the reactor holds workspace documents, it feeds each workspace, project and ticket to its projection once, as its last global operation with its current state. Activity and status history need every operation's own state and restart from that point. The rest of the procedure and its limits are in [03](03-domain-model.md#switchboard-private-tables).
 
 ## Creating workspaces and projects
 
