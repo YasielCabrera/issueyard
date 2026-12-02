@@ -11,8 +11,10 @@ This tutorial will guide you through the process of creating a new document mode
 <summary>Available NPM commands</summary>
 
 - `generate`: Updates the generated code according to the JSON spec and GraphQL schema of your document model, made in Connect.
-- `lint`: Checks for errors with oxlint, including type-aware rules and TypeScript type checking.
-- `format`: Formats the code using oxfmt.
+- `check`: Runs every check of the CI `checks` job and lists every failure.
+- `typecheck`: Type-checks with `bun check`.
+- `lint`: Lints with `bun lint`, including type-aware rules.
+- `fmt`: Formats the code using oxfmt; `fmt --check` only checks.
 - `build`: Builds the library project using Vite.
 - `connect`: Runs the project's `connect` host (`ph run connect`): Connect in Studio Mode.
 - `vetra`: Runs the project's `vetra` host (`ph run vetra`): Vetra Studio and a Switchboard.

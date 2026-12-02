@@ -14,7 +14,7 @@ import {
   startPhRun,
 } from "../../tests/desktop/stack.ts";
 
-const port = Number(process.argv[2] ?? 17879);
+const port = Number(process.argv[2] ?? 17_879);
 const hostDir = path.join(projectRoot, "hosts", "q33-probe");
 mkdirSync(hostDir, { recursive: true });
 writeFileSync(

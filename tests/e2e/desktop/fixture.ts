@@ -16,10 +16,10 @@ import { RenownDouble } from "../../harness/renown/index.js";
 
 /** The stack's ports, which TICKET_LANDIA_TEST_SWITCHBOARD_PORT and TICKET_LANDIA_TEST_CONNECT_PORT move. */
 export const SWITCHBOARD_PORT = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17_879,
 );
 export const CONNECT_PORT = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
+  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16_879,
 );
 
 /** The accounts the double's sign-in page offers. */
@@ -60,7 +60,9 @@ export const test = base.extend<
         intruder: renown.account("intruder", ACCOUNTS.intruder),
       };
       const renownUrl = renown.url;
-      if (!desktopOptions.renownOnline) await renown.goOffline();
+      if (!desktopOptions.renownOnline) {
+        await renown.goOffline();
+      }
       const dataDir = freshDataDir(desktopOptions.name ?? "e2e");
       const start = () =>
         startDesktopStack({
@@ -141,6 +143,8 @@ export async function finishFirstRun(page: Page, account: AccountName) {
     name: t("onboarding.hostKey.approve"),
   });
   await expect(done.or(approve)).toBeVisible({ timeout: 30_000 });
-  if (await approve.isVisible()) await approveHostKey(page, account);
+  if (await approve.isVisible()) {
+    await approveHostKey(page, account);
+  }
   await expect(done).toBeVisible();
 }

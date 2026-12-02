@@ -82,7 +82,7 @@ Every run is the full suite, on every pull request, every push to `main`, the me
 
 | Check | Runs in | Runs | Fails when |
 |---|---|---|---|
-| `check` | `checks` | `pnpm tsc` (the root, `hosts/` and, after `ph run connect build` has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `ph host check` for every host, link and anchor check over `docs/specs/` | Any error; a broken anchor |
+| `check` | `checks` | `pnpm check`, which also runs `criteria`, `perf` and `topology` below: `bun check` on the root, `hosts/` and `ui/routes/` (after writing the route trees), `bun lint`, `oxfmt --check`, `ph model check`, `ph host check` for every host, link and anchor check over `docs/specs/`. The git pre-push hook runs the same script | Any error; a broken anchor |
 | `unit` | `node` shards | Reducer and processor tests. The reducer tests run in `node 1` with coverage | A failure, or reducer coverage under 95% |
 | `desktop` | From M7, its own job | `ph run connect build`, `ph build`, `ph run desktop build` on Windows, macOS and Linux runners with Rust and the Tauri CLI. Before M7 no job needs the native shell: the `browser` shards run the `desktop` host headless | A build failure |
 | `api` | `node` shards | Subgraph, route and MCP tests, filter parity | A failure |

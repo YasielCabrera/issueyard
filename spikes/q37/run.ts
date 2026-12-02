@@ -40,8 +40,11 @@ const offset = () => clock.nowMs() - started;
 // moved it. Dates built from a value are left alone.
 class ShiftedDate extends RealDate {
   constructor(...args: unknown[]) {
-    if (args.length === 0) super(RealDate.now() + offset());
-    else super(...(args as [number]));
+    if (args.length === 0) {
+      super(RealDate.now() + offset());
+    } else {
+      super(...(args as [number]));
+    }
   }
   static override now() {
     return RealDate.now() + offset();
@@ -156,7 +159,7 @@ async function scenario(
     };
 
     pair.peer.link.online = false;
-    clock.advance(1 * DAY);
+    clock.advance(Number(DAY));
     await write(1);
     clock.advance(7 * DAY);
     await write(100);
@@ -195,7 +198,9 @@ async function scenario(
       const op = receiver?.operations.find(
         (o) => o.type === "INCREMENT" && (o.input as { by: number }).by === by,
       );
-      if (!op) return "missing";
+      if (!op) {
+        return "missing";
+      }
       return op.error ? `stored with error: ${op.error}` : "accepted";
     };
     return {
@@ -222,13 +227,15 @@ async function scenario(
 const results: Result[] = [];
 const only = process.argv[2];
 for (const signer of ["user", "device", "bot"] as const) {
-  if (only && only !== signer) continue;
+  if (only && only !== signer) {
+    continue;
+  }
   for (const expiredLookup of ["hide", "serve", "renewed"] as const) {
     for (const auth of ["off", "on+offlineCredentials"] as const) {
       const result = await scenario(signer, expiredLookup, auth);
       results.push(result);
       console.log(
-        `${signer.padEnd(6)} ${expiredLookup.padEnd(5)} ${auth.padEnd(22)} before: ${result.beforeExpiry}; after: ${result.afterExpiry}${result.deadLetters.length ? `; dead letters: ${result.deadLetters.join(" | ")}` : ""}${result.refusals.length ? `; log: ${result.refusals.join(" | ")}` : ""}`,
+        `${signer.padEnd(6)} ${expiredLookup.padEnd(5)} ${auth.padEnd(22)} before: ${result.beforeExpiry}; after: ${result.afterExpiry}${result.deadLetters.length > 0 ? `; dead letters: ${result.deadLetters.join(" | ")}` : ""}${result.refusals.length > 0 ? `; log: ${result.refusals.join(" | ")}` : ""}`,
       );
     }
   }

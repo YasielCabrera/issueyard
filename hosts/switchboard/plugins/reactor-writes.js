@@ -40,7 +40,9 @@ const CLOSED = Symbol.for("ticket-landia.reactor-writes-closed");
  * @param {ReactorSubgraphLike} reactor
  */
 export function closeReactorWrites(reactor) {
-  if (Reflect.get(reactor, CLOSED)) return;
+  if (Reflect.get(reactor, CLOSED)) {
+    return;
+  }
   for (const name of REACTOR_WRITE_CHECKS) {
     const check = Reflect.get(reactor, name);
     if (typeof check !== "function") {

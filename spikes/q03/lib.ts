@@ -47,7 +47,9 @@ export async function graphql(
   const headers: Record<string, string> = {
     "content-type": "application/json",
   };
-  if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
+  if (caller) {
+    headers.authorization = `Bearer ${await caller.bearerToken()}`;
+  }
   const response = await fetch(url, {
     method: "POST",
     headers,
@@ -71,7 +73,9 @@ export async function graphql(
 export function firstMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const quoted = /"message":\s*"((?:[^"\\]|\\.)*)"/.exec(raw)?.[1];
-  if (quoted === undefined) return raw.slice(0, 200);
+  if (quoted === undefined) {
+    return raw.slice(0, 200);
+  }
   let message = quoted;
   // The message can sit in JSON inside JSON; unescape until it is plain.
   while (message.includes("\\")) {
@@ -136,8 +140,12 @@ export async function waitFor<T>(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = await probe();
-    if (value !== undefined) return value;
-    if (Date.now() > deadline) return undefined;
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      return undefined;
+    }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
@@ -165,7 +173,7 @@ export async function pullAndReport(
   peer: ClientPeer,
   remote: string,
   want: Record<string, number>,
-  timeoutMs = 8_000,
+  timeoutMs = 8000,
 ): Promise<PeerSyncView> {
   const read = async () => {
     const counts: Record<string, number | null> = {};
@@ -259,9 +267,9 @@ export async function createViaSync(
         .catch(() => undefined))
         ? true
         : undefined,
-    8_000,
+    8000,
   );
-  const view = await pullAndReport(peer, remote, {}, 1_000);
+  const view = await pullAndReport(peer, remote, {}, 1000);
   return {
     documentId: write.documentId,
     storedOnSwitchboard: stored ?? false,

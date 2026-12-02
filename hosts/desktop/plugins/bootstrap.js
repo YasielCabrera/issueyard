@@ -71,7 +71,9 @@ export function installDir(env = process.env) {
  */
 export function readInstallRecord(dir) {
   const file = path.join(dir, "install.json");
-  if (!existsSync(file)) return null;
+  if (!existsSync(file)) {
+    return null;
+  }
   const parsed = JSON.parse(readFileSync(file, "utf8"));
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error(`${file} is not a JSON object`);
@@ -107,7 +109,9 @@ export function fileSecretStore(dir) {
   return {
     kind: "file",
     get: (item) => read()[item] ?? null,
-    set: (item, value) => writePrivateJson(file, { ...read(), [item]: value }),
+    set: (item, value) => {
+      writePrivateJson(file, { ...read(), [item]: value });
+    },
   };
 }
 
@@ -138,7 +142,9 @@ export async function keychainSecretStore(dir) {
   return {
     kind: "keychain",
     get: (item) => entry(item).getPassword(),
-    set: (item, value) => entry(item).setPassword(value),
+    set: (item, value) => {
+      entry(item).setPassword(value);
+    },
   };
 }
 
@@ -150,7 +156,9 @@ export async function keychainSecretStore(dir) {
 export function restrictIdentityFiles(phDir) {
   for (const name of [".keypair.json", ".renown.json"]) {
     const file = path.join(phDir, name);
-    if (existsSync(file)) chmodSync(file, 0o600);
+    if (existsSync(file)) {
+      chmodSync(file, 0o600);
+    }
   }
 }
 
@@ -164,7 +172,9 @@ export function ensureSecrets(store, fresh) {
   /** @param {{ item: string, bytes: number }} secret */
   const ensure = ({ item, bytes }) => {
     const existing = fresh ? null : store.get(item);
-    if (existing) return existing;
+    if (existing) {
+      return existing;
+    }
     const created = randomBytes(bytes).toString("base64");
     store.set(item, created);
     return created;
@@ -186,7 +196,7 @@ export function requestedPort(env, record) {
   const fromEnv = env.TICKET_LANDIA_SWITCHBOARD_PORT;
   if (fromEnv !== undefined && fromEnv !== "") {
     const port = Number(fromEnv);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    if (!Number.isInteger(port) || port < 1 || port > 65_535) {
       throw new Error(
         `TICKET_LANDIA_SWITCHBOARD_PORT must be a port number, not "${fromEnv}"`,
       );
@@ -289,7 +299,7 @@ function log(logger, level, event, fields) {
  */
 
 export const configSchema = z.strictObject({
-  connectPort: z.number().int().min(1).max(65535),
+  connectPort: z.number().int().min(1).max(65_535),
 });
 
 /** @typedef {import("zod").infer<typeof configSchema>} BootstrapPluginConfig */
@@ -318,7 +328,9 @@ export default (config) => ({
         options: ctx.options,
         logger: ctx.logger,
       });
-      if (ctx.renown) Reflect.set(globalThis, HOST_RENOWN, ctx.renown);
+      if (ctx.renown) {
+        Reflect.set(globalThis, HOST_RENOWN, ctx.renown);
+      }
       return options;
     },
   },

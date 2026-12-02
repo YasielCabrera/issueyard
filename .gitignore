@@ -8,3 +8,4 @@ node_modules
 .ph
 backup-documents
 projects-import.js
+.tools/

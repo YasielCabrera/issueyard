@@ -35,8 +35,12 @@ export const configSchema = z.strictObject({
  * @returns {Promise<string[]>} the ids it protected
  */
 export async function protectDrives(service, driveIds) {
-  if (!service) return [];
-  for (const id of driveIds) await service.setDocumentProtection(id, true);
+  if (!service) {
+    return [];
+  }
+  for (const id of driveIds) {
+    await service.setDocumentProtection(id, true);
+  }
   return driveIds;
 }
 

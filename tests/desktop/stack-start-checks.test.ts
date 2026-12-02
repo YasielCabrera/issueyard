@@ -61,9 +61,13 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
         expect(error.output).toContain(String(switchboardPort));
         expect(error.output).toMatch(/EADDRINUSE/);
         expect(error.output).not.toMatch(/Falling back to port/);
-        expect(await reachable("127.0.0.1", switchboardPort + 1)).toBe(false);
+        await expect(reachable("127.0.0.1", switchboardPort + 1)).resolves.toBe(
+          false,
+        );
       } finally {
-        for (const socket of held) socket.destroy();
+        for (const socket of held) {
+          socket.destroy();
+        }
         await new Promise((resolve) => squatter.close(resolve));
       }
     },

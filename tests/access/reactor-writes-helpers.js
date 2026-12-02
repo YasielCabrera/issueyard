@@ -85,14 +85,17 @@ export async function graphqlOverWebSocket(sb, query, variables, caller) {
   return new Promise((resolve, reject) => {
     /** @type {string[]} */
     const errors = [];
-    const timer = setTimeout(() => reject(new Error("no answer")), 10_000);
-    socket.onopen = () =>
+    const timer = setTimeout(() => {
+      reject(new Error("no answer"));
+    }, 10_000);
+    socket.onopen = () => {
       socket.send(
         JSON.stringify({
           type: "connection_init",
           payload: { authorization: `Bearer ${token}` },
         }),
       );
+    };
     socket.onmessage = (event) => {
       const message = JSON.parse(String(event.data));
       if (message.type === "connection_ack") {
@@ -108,7 +111,9 @@ export async function graphqlOverWebSocket(sb, query, variables, caller) {
           errors.push(error.message);
         }
       } else if (message.type === "error") {
-        for (const error of message.payload) errors.push(error.message);
+        for (const error of message.payload) {
+          errors.push(error.message);
+        }
       }
       if (message.type === "complete" || message.type === "error") {
         clearTimeout(timer);
@@ -116,7 +121,9 @@ export async function graphqlOverWebSocket(sb, query, variables, caller) {
         resolve(errors);
       }
     };
-    socket.onerror = () => reject(new Error("WebSocket failed"));
+    socket.onerror = () => {
+      reject(new Error("WebSocket failed"));
+    };
   });
 }
 
@@ -127,7 +134,9 @@ export async function graphqlOverWebSocket(sb, query, variables, caller) {
 export async function eventually(condition, what, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error(`timed out: ${what}`);
+    if (Date.now() > deadline) {
+      throw new Error(`timed out: ${what}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
@@ -139,7 +148,9 @@ export function permissionService(sb) {
     setDocumentProtection(id: string, on: boolean): Promise<unknown>,
   } } }} */ (/** @type {unknown} */ (sb.handle)).api;
   const service = api?.documentPermissionService;
-  if (!service) throw new Error("No documentPermissionService on the API");
+  if (!service) {
+    throw new Error("No documentPermissionService on the API");
+  }
   return service;
 }
 
@@ -185,9 +196,12 @@ export function useIdentities() {
       mia: await renown.identity("reactor-writes-mia"),
     };
   });
+
   afterAll(() => ids?.renown.stop());
   return () => {
-    if (!ids) throw new Error("the Renown double did not start");
+    if (!ids) {
+      throw new Error("the Renown double did not start");
+    }
     return ids;
   };
 }

@@ -9,7 +9,9 @@ function meminfo() {
       encoding: "utf8",
     }).split("\n")) {
       const match = /^(\w+):\s+(\d+) kB/.exec(line);
-      if (match?.[1] && match[2]) fields[match[1]] = Number(match[2]) * 1024;
+      if (match?.[1] && match[2]) {
+        fields[match[1]] = Number(match[2]) * 1024;
+      }
     }
   } catch {
     // Not Linux: the os module's numbers stand alone.
@@ -31,7 +33,7 @@ function busiest() {
       .split("\n")
       .filter(Boolean)
       .slice(0, 6)
-      .map((line) => line.trim().replace(/\s+/g, " "));
+      .map((line) => line.trim().replaceAll(/\s+/g, " "));
   } catch {
     return [];
   }

@@ -1,6 +1,7 @@
 // ci: needs the build
 // AC 12-4: one Tailwind build per page. No stylesheet imports a compiled
 // build, and the built page has one utilities layer.
+import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { read, root } from "./css.js";
@@ -17,7 +18,9 @@ describe("stylesheet imports", () => {
     (file) => {
       const imports = read(file).match(/@import[^;]+;/g) ?? [];
       for (const line of imports) {
-        for (const compiled of COMPILED) expect(line).not.toMatch(compiled);
+        for (const compiled of COMPILED) {
+          expect(line).not.toMatch(compiled);
+        }
       }
     },
   );
@@ -52,6 +55,8 @@ describe.runIf(built || process.env.CI)("the built page", () => {
     ];
     const page = sheets.find((css) => count(css) === 1)!;
     expect(inline.map(count).reduce((a, b) => a + b, 0)).toBe(1);
-    for (const css of inline) expect(order(css)).toEqual(order(page));
+    for (const css of inline) {
+      expect(order(css)).toEqual(order(page));
+    }
   });
 });

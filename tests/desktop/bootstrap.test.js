@@ -26,7 +26,9 @@ beforeEach(() => {
   root = mkdtempSync(path.join(process.cwd(), ".ph", "bootstrap-test-"));
   dir = path.join(root, ".ph", "ticket-landia");
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
 
 /**
  * @param {{ keychain?: import("../../hosts/desktop/plugins/bootstrap.js").SecretStore | null, env?: NodeJS.ProcessEnv, port?: number }} options
@@ -167,7 +169,7 @@ describe("desktop bootstrap plugin", () => {
   });
 
   it("points attachment URLs at the loopback address the Switchboard binds", () => {
-    expect(start({ port: 17879 }).serverOptions.attachmentServiceUrl).toBe(
+    expect(start({ port: 17_879 }).serverOptions.attachmentServiceUrl).toBe(
       "http://127.0.0.1:17879",
     );
   });
@@ -197,10 +199,13 @@ describe("desktop bootstrap plugin", () => {
       const saved = process.env.DBUS_SESSION_BUS_ADDRESS;
       process.env.DBUS_SESSION_BUS_ADDRESS = "unix:path=/nonexistent";
       try {
-        expect(await keychainSecretStore(dir)).toBeNull();
+        await expect(keychainSecretStore(dir)).resolves.toBeNull();
       } finally {
-        if (saved === undefined) delete process.env.DBUS_SESSION_BUS_ADDRESS;
-        else process.env.DBUS_SESSION_BUS_ADDRESS = saved;
+        if (saved === undefined) {
+          delete process.env.DBUS_SESSION_BUS_ADDRESS;
+        } else {
+          process.env.DBUS_SESSION_BUS_ADDRESS = saved;
+        }
       }
     },
   );

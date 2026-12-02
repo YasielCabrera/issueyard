@@ -28,7 +28,7 @@ export type DB = {
 
 const NAMESPACE = "Q31Work";
 const LOCK_NAME = "q31";
-const LOCK_TTL_MS = 2_000;
+const LOCK_TTL_MS = 2000;
 const DRIVE_TYPES = ["child", "drive/child"];
 
 async function up(db: IRelationalDb<DB>): Promise<void> {
@@ -198,7 +198,9 @@ export class Q31Work extends RelationalDbProcessor<DB> {
         return;
       }
       for (const { operation, context } of operations) {
-        if (context.documentType !== "ticket-landia/spike") continue;
+        if (context.documentType !== "ticket-landia/spike") {
+          continue;
+        }
         const drive = await this.driveOf(context.documentId);
         const claimed = await this.relationalDb
           .transaction()
@@ -209,7 +211,9 @@ export class Q31Work extends RelationalDbProcessor<DB> {
               .onConflict((oc) => oc.column("operation_id").doNothing())
               .returning("operation_id")
               .executeTakeFirst();
-            if (!claim) return false;
+            if (!claim) {
+              return false;
+            }
             await trx
               .insertInto("work")
               .values({
@@ -223,8 +227,11 @@ export class Q31Work extends RelationalDbProcessor<DB> {
               .execute();
             return true;
           });
-        if (claimed) log.claimed += 1;
-        else log.alreadyClaimed += 1;
+        if (claimed) {
+          log.claimed += 1;
+        } else {
+          log.alreadyClaimed += 1;
+        }
       }
     } catch (error) {
       // Never throw: an escaping error marks the processor errored for good.

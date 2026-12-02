@@ -47,7 +47,7 @@ type Variant = keyof typeof VARIANTS;
 
 function configureClient(variant: Variant) {
   switch (variant) {
-    case "connect-storage":
+    case "connect-storage": {
       return (builder: ReactorBuilder) => {
         builder.withGroupCommitPGlite({
           pg: new PGlite(),
@@ -56,16 +56,20 @@ function configureClient(variant: Variant) {
           },
         });
       };
-    case "timeout-270s":
+    }
+    case "timeout-270s": {
       return (builder: ReactorBuilder) => {
         builder.withExecutorConfig({ jobTimeoutMs: 270_000 });
       };
-    case "keyframe-1000":
+    }
+    case "keyframe-1000": {
       return (builder: ReactorBuilder) => {
         builder.withKeyframes({ default: { interval: 1000 } });
       };
-    default:
+    }
+    default: {
       return undefined;
+    }
   }
 }
 
@@ -119,7 +123,9 @@ type RunResult = RunSpec & {
 const SEED = 17;
 
 function percentile(sorted: number[], p: number) {
-  if (sorted.length === 0) return 0;
+  if (sorted.length === 0) {
+    return 0;
+  }
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
 }
 
@@ -130,26 +136,35 @@ function timeLoadJobs(peer: ClientPeer, documentId: () => string | undefined) {
   let failed = 0;
   const finish = (jobId: string, ok: boolean) => {
     const start = started.get(jobId);
-    if (start === undefined) return;
+    if (start === undefined) {
+      return;
+    }
     started.delete(jobId);
     durations.push(Date.now() - start);
-    if (!ok) failed++;
+    if (!ok) {
+      failed++;
+    }
   };
   peer.eventBus.subscribe<JobStartedEvent>(
     JobExecutorEventTypes.JOB_STARTED,
     (_, event) => {
-      if (event.job.kind !== "load" || event.job.documentId !== documentId())
+      if (event.job.kind !== "load" || event.job.documentId !== documentId()) {
         return;
+      }
       started.set(event.job.id, Date.now());
     },
   );
   peer.eventBus.subscribe<JobCompletedEvent>(
     JobExecutorEventTypes.JOB_COMPLETED,
-    (_, event) => finish(event.job.id, event.result.success !== false),
+    (_, event) => {
+      finish(event.job.id, event.result.success !== false);
+    },
   );
   peer.eventBus.subscribe<{ job: { id: string } }>(
     JobExecutorEventTypes.JOB_FAILED,
-    (_, event) => finish(event.job.id, false),
+    (_, event) => {
+      finish(event.job.id, false);
+    },
   );
   return { durations, failed: () => failed };
 }
@@ -179,8 +194,11 @@ async function outcomeOf(
       undefined,
       100,
     );
-    for (const letter of page.results)
-      if (letter.documentId === documentId) errors.push(letter.errorMessage);
+    for (const letter of page.results) {
+      if (letter.documentId === documentId) {
+        errors.push(letter.errorMessage);
+      }
+    }
   }
   return {
     revision: document?.header.revision.global ?? 0,
@@ -231,8 +249,9 @@ async function waitForState(
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     for (const peer of peers) {
-      for (const remote of peer.syncManager.list())
+      for (const remote of peer.syncManager.list()) {
         peer.syncManager.triggerPull(remote.meta.name);
+      }
     }
     const states = await Promise.all(
       peers.map((peer) =>
@@ -244,24 +263,27 @@ async function waitForState(
           .catch(() => undefined),
       ),
     );
-    if (states.every((state) => state !== undefined && done(state)))
+    if (states.every((state) => state !== undefined && done(state))) {
       return Date.now() - start;
+    }
     if (
       peers.some(
         (peer) =>
           peer.syncManager.getSyncStatus(documentId) === SyncStatus.Error,
       ) &&
       Date.now() - start > 120_000
-    )
+    ) {
       return null;
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   return null;
 }
 
 function operationsFor(spec: RunSpec): Action[][] {
-  if (VARIANTS[spec.variant].ops === "registry")
+  if (VARIANTS[spec.variant].ops === "registry") {
     return [...registryBatches(SEED, spec.size)];
+  }
   const batches: Action[][] = [];
   for (let start = 0; start < spec.size; start += 250) {
     const n = Math.min(250, spec.size - start);
@@ -284,7 +306,9 @@ async function runOne(spec: RunSpec): Promise<RunResult> {
   const partial: Record<string, unknown> = {};
   const progress = (step: string, add: Record<string, unknown> = {}) => {
     Object.assign(partial, add);
-    if (!process.env.Q17R_PROGRESS) return;
+    if (!process.env.Q17R_PROGRESS) {
+      return;
+    }
     writeFileSync(
       process.env.Q17R_PROGRESS,
       JSON.stringify({
@@ -318,7 +342,9 @@ async function runOne(spec: RunSpec): Promise<RunResult> {
       global: { name: "q17" },
     });
     await drive.readable;
-    for (const peer of pair.peers) await peer.attachDrive(drive.documentId);
+    for (const peer of pair.peers) {
+      await peer.attachDrive(drive.documentId);
+    }
     await pair.settle([drive.documentId]);
 
     let documentId: string | undefined;
@@ -340,7 +366,9 @@ async function runOne(spec: RunSpec): Promise<RunResult> {
     documentId = created.documentId;
     const syncStart = Date.now();
     for (const [b, batch] of operationsFor(spec).entries()) {
-      if (b % 8 === 0) progress(`seeding batch ${b}`);
+      if (b % 8 === 0) {
+        progress(`seeding batch ${b}`);
+      }
       const handle = await switchboard.client.write.execute(
         documentId,
         "main",
@@ -451,13 +479,13 @@ async function runOne(spec: RunSpec): Promise<RunResult> {
         }
       }
       progress(`requeued ${requeued}`);
-      const beat = setInterval(
-        () =>
-          progress(`after requeue, ${summarizeJobs(timers).count} load jobs`),
-        5_000,
-      );
+      const beat = setInterval(() => {
+        progress(`after requeue, ${summarizeJobs(timers).count} load jobs`);
+      }, 5000);
       await waitForState([alice, bob], documentId, written, 300_000).finally(
-        () => clearInterval(beat),
+        () => {
+          clearInterval(beat);
+        },
       );
       await settleOrRecord(
         pair,
@@ -516,8 +544,9 @@ const OUT_DIR = join(TEST_DATA_ROOT, `q17-rerun-${process.pid}`);
 function parsePlan(plan: string): RunSpec[] {
   return plan.split(",").flatMap((entry) => {
     const match = /^([a-z0-9-]+):(\d+)(?:x(\d+))?$/.exec(entry.trim());
-    if (!match || !(match[1] in VARIANTS))
+    if (!match || !(match[1] in VARIANTS)) {
       throw new Error(`bad Q17R_PLAN entry: ${entry}`);
+    }
     const reps = Number(match[3] ?? 1);
     return Array.from({ length: reps }, (_, rep) => ({
       variant: match[1] as Variant,
@@ -560,7 +589,9 @@ function runChild(spec: RunSpec, file: string) {
     let tail = "";
     child.stderr.on("data", (chunk: Buffer) => {
       const text = chunk.toString();
-      if (head.length < 1500) head += text;
+      if (head.length < 1500) {
+        head += text;
+      }
       tail = (tail + text).slice(-2500);
     });
     const reached = () => {
@@ -573,9 +604,11 @@ function runChild(spec: RunSpec, file: string) {
     const timer = setTimeout(() => child.kill("SIGKILL"), RUN_CAP_MS);
     child.on("exit", (code, signal) => {
       clearTimeout(timer);
-      if (signal === "SIGKILL")
+      if (signal === "SIGKILL") {
         resolve({ killed: "stopped at the 30-minute cap", reached: reached() });
-      else if (code !== 0)
+      } else if (code === 0) {
+        resolve(JSON.parse(readFileSync(file, "utf8")) as RunResult);
+      } else {
         resolve({
           crashed: `exit ${code}`,
           stderrHead: head.slice(0, 1500),
@@ -585,7 +618,7 @@ function runChild(spec: RunSpec, file: string) {
             .join("\n"),
           reached: reached(),
         });
-      else resolve(JSON.parse(readFileSync(file, "utf8")) as RunResult);
+      }
     });
   });
 }
@@ -613,7 +646,7 @@ if (process.env.Q17R_ONE) {
       ? (JSON.parse(readFileSync(outFile, "utf8")) as { records: unknown[] })
           .records
       : [];
-  const write = () =>
+  const write = () => {
     writeFileSync(
       outFile,
       `${JSON.stringify(
@@ -636,6 +669,7 @@ if (process.env.Q17R_ONE) {
         2,
       )}\n`,
     );
+  };
   for (const [n, spec] of plan.entries()) {
     const file = join(OUT_DIR, `run-${n}.json`);
     const started = Date.now();
@@ -657,7 +691,9 @@ if (process.env.Q17R_ONE) {
 }
 
 function summaryLine(record: Partial<RunResult> & Record<string, unknown>) {
-  if (!record.fixture) return JSON.stringify(record).slice(0, 300);
+  if (!record.fixture) {
+    return JSON.stringify(record).slice(0, 300);
+  }
   const s = (ms: number | null | undefined) =>
     ms == null ? "never" : `${(ms / 1000).toFixed(1)} s`;
   const peers = record.fixture.peers;

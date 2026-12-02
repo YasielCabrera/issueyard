@@ -28,7 +28,7 @@ export type SpecErrors = {
 };
 
 export function screamingCase(pascal: string): string {
-  return pascal.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
+  return pascal.replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
 }
 
 function columnSpans(
@@ -38,10 +38,13 @@ function columnSpans(
   const found: { line: number; span: string }[] = [];
   for (const table of tables(lines)) {
     const index = table.header.findIndex(column);
-    if (index < 0) continue;
+    if (index === -1) {
+      continue;
+    }
     for (const row of table.rows) {
-      for (const span of codeSpans(row.cells[index] ?? ""))
+      for (const span of codeSpans(row.cells[index] ?? "")) {
         found.push({ line: row.line, span });
+      }
     }
   }
   return found;
@@ -59,15 +62,19 @@ export function specErrors(root: string): SpecErrors {
 
   for (const number of [...REDUCER_SPECS, "18"]) {
     const spec = readSpec(root, number);
-    if (!spec) continue;
+    if (!spec) {
+      continue;
+    }
     for (const { line, span } of columnSpans(
       proseLines(spec.text),
       isErrorsColumn,
     )) {
       const where = `${spec.file}:${line}`;
-      if (PASCAL.test(span)) result.codes.set(screamingCase(span), where);
-      else if (number === "18" && SCREAMING.test(span))
+      if (PASCAL.test(span)) {
+        result.codes.set(screamingCase(span), where);
+      } else if (number === "18" && SCREAMING.test(span)) {
         result.codes.set(span, where);
+      }
     }
   }
 
@@ -79,8 +86,9 @@ export function specErrors(root: string): SpecErrors {
       graphqlErrors.body,
       (h) => h === "Code",
     )) {
-      if (SCREAMING.test(span))
+      if (SCREAMING.test(span)) {
         result.codes.set(span, `${graphql.file}:${line}`);
+      }
     }
   }
 
@@ -92,7 +100,9 @@ export function specErrors(root: string): SpecErrors {
       mcpErrors.body,
       (h) => h === "Code",
     )) {
-      if (SNAKE.test(span)) result.mcp.set(span, `${agents.file}:${line}`);
+      if (SNAKE.test(span)) {
+        result.mcp.set(span, `${agents.file}:${line}`);
+      }
     }
   }
   return result;
@@ -105,13 +115,15 @@ export function parseCatalog(json: unknown): CatalogEntry[] | string {
   const list: unknown = Array.isArray(json)
     ? json
     : (json as { errors?: unknown } | null)?.errors;
-  if (!Array.isArray(list))
+  if (!Array.isArray(list)) {
     return "expected an array of entries, or an object with an errors array";
+  }
   const entries: CatalogEntry[] = [];
   for (const [index, item] of list.entries()) {
     const entry = item as { code?: unknown; mcp?: unknown } | null;
-    if (typeof entry?.code !== "string")
+    if (typeof entry?.code !== "string") {
       return `entry ${index} has no string code`;
+    }
     const mcp =
       typeof entry.mcp === "string"
         ? entry.mcp
@@ -132,10 +144,11 @@ export function compareCatalog(
   const codes = new Set(entries.map((e) => e.code));
   const mapped = new Set(entries.flatMap((e) => (e.mcp ? [e.mcp] : [])));
   for (const [code, where] of specs.codes) {
-    if (!codes.has(code))
+    if (!codes.has(code)) {
       failures.push(
         `${where}: ${code} is in a spec table and not in ${ERRORS_JSON}`,
       );
+    }
   }
   for (const [code, where] of specs.mcp) {
     if (!codes.has(code) && !mapped.has(code)) {

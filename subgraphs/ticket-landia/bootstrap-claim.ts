@@ -62,7 +62,9 @@ export function claimInstall(
     linkSync(temporary, file);
     return { kind: "claimed", record };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      throw error;
+    }
     const existing = readRecord(file);
     return existing.address.toLowerCase() === claimant
       ? { kind: "same", record: existing }
@@ -134,10 +136,16 @@ export function handleClaim(
       { owner: outcome.record.address },
     );
   }
-  if (outcome.kind === "same") return Response.json({ restart: false });
+  if (outcome.kind === "same") {
+    return Response.json({ restart: false });
+  }
   const admins = deps.admins;
-  if (!admins) return Response.json({ restart: true });
-  if (!admins.includes(actor)) admins.push(actor);
+  if (!admins) {
+    return Response.json({ restart: true });
+  }
+  if (!admins.includes(actor)) {
+    admins.push(actor);
+  }
   return Response.json({ restart: false });
 }
 

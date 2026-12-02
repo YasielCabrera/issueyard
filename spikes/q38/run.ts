@@ -122,8 +122,12 @@ async function stopPeer(peer: ClientPeer) {
   live.peers = live.peers.filter((entry) => entry !== peer);
 }
 async function stopAll() {
-  for (const peer of live.peers) await peer.stop().catch(() => undefined);
-  for (const sb of live.switchboards) await sb.stop().catch(() => undefined);
+  for (const peer of live.peers) {
+    await peer.stop().catch(() => undefined);
+  }
+  for (const sb of live.switchboards) {
+    await sb.stop().catch(() => undefined);
+  }
   live.peers = [];
   live.switchboards = [];
 }
@@ -258,8 +262,9 @@ async function recipe() {
   const rexPeer = await peerOf(sb, rex, "rex");
   const team = [oliviaPeer, adamPeer, miaPeer, gusPeer, ritaPeer, rexPeer];
   const attached: Record<string, string> = {};
-  for (const peer of team)
+  for (const peer of team) {
     attached[peer.name] = (await attach(peer, ws.driveId)).outcome;
+  }
   const ottoPeer = await peerOf(sb, otto, "otto");
   attached.otto = (await attach(ottoPeer, ws.driveId)).outcome;
   await stopPeer(ottoPeer);
@@ -765,9 +770,10 @@ async function recipe() {
     [T1],
     30_000,
   );
-  for (const remote of rexPeer.syncManager.list())
+  for (const remote of rexPeer.syncManager.list()) {
     rexPeer.syncManager.triggerPull(remote.meta.name);
-  await new Promise((resolve) => setTimeout(resolve, 3_000));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 3000));
   membership.rexAfterRevoke = {
     commentAttempt: await run(rexPeer.client, T1, [
       Spike.actions.addItem({
@@ -803,8 +809,9 @@ async function recipe() {
     ]),
   };
   ninaPeer.link.online = true;
-  for (const remote of ninaPeer.syncManager.list())
+  for (const remote of ninaPeer.syncManager.list()) {
     ninaPeer.syncManager.triggerPull(remote.meta.name);
+  }
   await settle(
     sb,
     team.filter((peer) => peer !== rexPeer),

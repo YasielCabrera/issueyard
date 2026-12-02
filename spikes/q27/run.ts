@@ -71,7 +71,9 @@ const report: Record<string, unknown> = {
 
 async function rowsOf(hostKey: string) {
   const db = indexDb(hostKey);
-  if (!db) return null;
+  if (!db) {
+    return null;
+  }
   return db
     .selectFrom("documents")
     .selectAll()
@@ -238,7 +240,9 @@ async function runVariant(variant: Variant) {
       for (const id of [docA, docB]) {
         const a = await counterOf(owner.client, id);
         const b = await counterOf(replica.client, id);
-        if (a === null || a !== b) return null;
+        if (a === null || a !== b) {
+          return null;
+        }
       }
       const answered = async (client: typeof owner.client, id: string) => {
         const document = await client.read.get(id).catch(() => undefined);
@@ -276,7 +280,9 @@ async function runVariant(variant: Variant) {
             };
           }
         )?.global;
-        if (!state) continue;
+        if (!state) {
+          continue;
+        }
         rows.push({
           document_id: id,
           counter: state.counter,
@@ -374,11 +380,9 @@ async function runVariant(variant: Variant) {
   } finally {
     gate.restore();
     for (const thing of started.reverse()) {
-      await thing
-        .stop()
-        .catch((error: unknown) =>
-          console.error("stop failed:", errorText(error)),
-        );
+      await thing.stop().catch((error: unknown) => {
+        console.error("stop failed:", errorText(error));
+      });
     }
     removeDir(replicaDir);
     await renown.stop();

@@ -44,29 +44,45 @@ export function scheduleRenewal(deps: RenewalDeps): () => void {
   // A long delay is split into waits of at most RETRY_MS: setTimeout fires at
   // once for a delay above 2^31 ms, and the credential may change meanwhile.
   const wait = (delayMs: number) => {
-    if (stopped()) return;
+    if (stopped()) {
+      return;
+    }
     cancelTimer = deps.clock.after(Math.min(delayMs, RETRY_MS), () => {
       void check();
     });
   };
 
   const check = async () => {
-    if (stopped()) return;
+    if (stopped()) {
+      return;
+    }
     const current = deps.expiresAt();
-    if (!current) return;
+    if (!current) {
+      return;
+    }
     const dueMs = Date.parse(current) - leadMs;
     const now = deps.clock.nowMs();
-    if (dueMs > now) return wait(dueMs - now);
+    if (dueMs > now) {
+      wait(dueMs - now);
+      return;
+    }
     const latest = await deps.fetchLatest();
-    if (stopped()) return;
-    if (!latest.reachable) return wait(RETRY_MS);
+    if (stopped()) {
+      return;
+    }
+    if (!latest.reachable) {
+      wait(RETRY_MS);
+      return;
+    }
     const next = latest.expiresAt;
     if (next && Date.parse(next) > Date.parse(current)) {
       const adopted = await deps.adopt().then(
         () => deps.expiresAt() === next,
         () => false,
       );
-      if (stopped()) return;
+      if (stopped()) {
+        return;
+      }
       if (adopted) {
         deps.onStatus("current");
         return void check();

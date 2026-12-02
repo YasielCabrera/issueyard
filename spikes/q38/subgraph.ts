@@ -41,7 +41,9 @@ export class Q38Subgraph extends Subgraph {
               mayCreate = true;
             }
           }
-          if (!mayCreate) throw new Error("Only members create documents");
+          if (!mayCreate) {
+            throw new Error("Only members create documents");
+          }
           const document = await request.clients.read.newDocument(
             Spike.documentModel.global.id,
             {

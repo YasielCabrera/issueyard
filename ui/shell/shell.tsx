@@ -8,12 +8,14 @@ import { Header } from "./header.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {
-  if (typeof document === "undefined") return true;
+  if (typeof document === "undefined") {
+    return true;
+  }
   return !document.cookie.split("; ").includes("sidebar_state=false");
 }
 
 /** The app shell (12 §4): sidebar, header, and the page in `main`. */
-export function Shell(props: { children: ReactNode }) {
+export function Shell(props: { readonly children: ReactNode }) {
   // useTheme() applies the stored theme and follows other tabs' choices; the
   // header's menu mounts only once drives arrive, so the shell calls it too.
   useTheme();

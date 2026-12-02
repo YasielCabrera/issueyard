@@ -3,9 +3,9 @@
 // hosts/connect/routes/; the connect host's `runner.routes` is ui/routes/.
 import { realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const projectRoot = resolve(import.meta.dirname, "..");
 // builder-tools is ph-cli's dependency, not ours, so it is not hoisted.
 const phCli = realpathSync(
   join(projectRoot, "node_modules/@powerhousedao/ph-cli"),

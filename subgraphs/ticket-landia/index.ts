@@ -30,10 +30,12 @@ export class TicketLandiaSubgraph extends Subgraph {
     ];
   }
 
-  private routes: ScopedRouteHandle[] = [];
+  private readonly routes: ScopedRouteHandle[] = [];
 
   override onSetup(): Promise<void> {
-    if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
+    if (process.env.TICKET_LANDIA_DESKTOP !== "1") {
+      return Promise.resolve();
+    }
     const allowedOrigin = `http://127.0.0.1:${process.env.TICKET_LANDIA_CONNECT_PORT}`;
     this.routes.push(
       this.http.post(
@@ -45,7 +47,9 @@ export class TicketLandiaSubgraph extends Subgraph {
             allowedOrigin,
             admins: this.authorizationService.config.admins,
             now: () => new Date(),
-            warn: (line) => console.warn(line),
+            warn: (line) => {
+              console.warn(line);
+            },
           }),
       ),
     );
@@ -53,7 +57,9 @@ export class TicketLandiaSubgraph extends Subgraph {
       dir: installDir(),
       allowedOrigin,
       delegation: desktopDelegation(hostRenown()),
-      warn: (line: string) => console.warn(line),
+      warn: (line: string) => {
+        console.warn(line);
+      },
     };
     this.routes.push(
       this.http.get(
@@ -85,7 +91,9 @@ export class TicketLandiaSubgraph extends Subgraph {
   }
 
   override onDisconnect(): Promise<void> {
-    for (const route of this.routes.splice(0)) route.dispose();
+    for (const route of this.routes.splice(0)) {
+      route.dispose();
+    }
     return Promise.resolve();
   }
 }

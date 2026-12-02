@@ -54,20 +54,20 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
           '"event":"admin_from_install_record","admins":1',
         );
         const url = second.switchboardUrl;
-        expect(await systemDriveStatus(url, await owner.bearerToken())).toBe(
-          200,
-        );
-        expect(await systemDriveStatus(url, await other.bearerToken())).toBe(
-          404,
-        );
+        await expect(
+          systemDriveStatus(url, await owner.bearerToken()),
+        ).resolves.toBe(200);
+        await expect(
+          systemDriveStatus(url, await other.bearerToken()),
+        ).resolves.toBe(404);
         // The Switchboard loads the stored credential at start.
         expect(
           (await hostKeyRoute(url, await owner.bearerToken(), "status")).body,
         ).toMatchObject({ state: "delegated", did: hostKey });
         const bot = switchboardGraphql(url, await owner.bearerToken());
-        expect(
-          await bot.signers(await bot.botDrive(owner.address)),
-        ).toContainEqual({ address: owner.address, key: hostKey });
+        await expect(
+          bot.signers(await bot.botDrive(owner.address)),
+        ).resolves.toContainEqual({ address: owner.address, key: hostKey });
       } finally {
         await second.stop();
         rmSync(dataDir, { recursive: true, force: true });

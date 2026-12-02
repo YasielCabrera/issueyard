@@ -22,7 +22,9 @@ export function testReferencesIn(file: string, source: string): TestReferences {
   const parsed = parse(file, source);
   const result: TestReferences = { references: [], problems: [] };
   for (const comment of parsed.comments) {
-    if (comment.type !== "Line") continue;
+    if (comment.type !== "Line") {
+      continue;
+    }
     const line = parsed.lineAt(comment.start);
     const ids = [...comment.value.matchAll(ID)].map(
       (m) => `AC ${m[1]}-${m[2]}`,

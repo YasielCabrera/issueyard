@@ -32,8 +32,11 @@ describe("the CI shard split", () => {
         shards.map((s) => s.files.map((f) => f.path)),
       ),
     ).toEqual({ missing: [], extra: [], repeated: [] });
-    for (const shard of shards)
-      for (const file of shard.files) expect(file.kind).toBe(shard.kind);
+    for (const shard of shards) {
+      for (const file of shard.files) {
+        expect(file.kind).toBe(shard.kind);
+      }
+    }
   });
 
   it("puts the longest file first onto the least loaded shard", () => {

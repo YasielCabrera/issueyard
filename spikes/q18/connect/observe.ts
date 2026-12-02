@@ -28,11 +28,13 @@ async function freePort(): Promise<number> {
     const server = createServer();
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address
-          ? resolve(address.port)
-          : reject(new Error("no port")),
-      );
+      server.close(() => {
+        if (typeof address === "object" && address) {
+          resolve(address.port);
+        } else {
+          reject(new Error("no port"));
+        }
+      });
     });
   });
 }
@@ -106,8 +108,9 @@ export async function observeInConnect(options: {
     const page = await browser.newPage();
     const consoleErrors: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error")
+      if (message.type() === "error") {
         consoleErrors.push(message.text().slice(0, 400));
+      }
     });
     page.on("pageerror", (error) =>
       consoleErrors.push(String(error).slice(0, 400)),
@@ -128,9 +131,11 @@ export async function observeInConnect(options: {
     // that visit's dynamic imports; a reload then loads the optimized ones.
     let ready = false;
     for (let attempt = 0; attempt < 3 && !ready; attempt++) {
-      if (attempt === 0)
+      if (attempt === 0) {
         await page.goto(url, { waitUntil: "domcontentloaded" });
-      else await page.reload({ waitUntil: "domcontentloaded" });
+      } else {
+        await page.reload({ waitUntil: "domcontentloaded" });
+      }
       ready = await page
         .waitForFunction(
           (expected) => {

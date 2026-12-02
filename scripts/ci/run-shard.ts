@@ -51,7 +51,7 @@ function readTimings(dir: string | undefined): Timings {
     for (const name of readdirSync(dir, { recursive: true })
       .map(String)
       .sort((a, b) => a.localeCompare(b))) {
-      if (name.endsWith(".json"))
+      if (name.endsWith(".json")) {
         pieces.push(
           (
             JSON.parse(readFileSync(join(dir, name), "utf8")) as {
@@ -59,6 +59,7 @@ function readTimings(dir: string | undefined): Timings {
             }
           ).files,
         );
+      }
     }
   }
   return mergeTimings(pieces);
@@ -66,10 +67,11 @@ function readTimings(dir: string | undefined): Timings {
 
 function count(name: string): number {
   const value = Number(process.env[name]);
-  if (!Number.isInteger(value) || value < 0)
+  if (!Number.isInteger(value) || value < 0) {
     throw new Error(
       `${name} must be a whole number, and it is "${process.env[name]}"`,
     );
+  }
   return value;
 }
 
@@ -100,7 +102,9 @@ function awaitBuild(dir: string): boolean {
   const started = Date.now();
   const status = join(dir, "status");
   const pause = new Int32Array(new SharedArrayBuffer(4));
-  while (!existsSync(status)) Atomics.wait(pause, 0, 0, 200);
+  while (!existsSync(status)) {
+    Atomics.wait(pause, 0, 0, 200);
+  }
   const code = readFileSync(status, "utf8").trim();
   console.log(
     "\n$ node tests/desktop/stack.ts --build-only (in the background)",
@@ -122,7 +126,9 @@ function vitestRan(report: string): Ran {
   >;
   const ran: Ran = { files: [], timings: {}, tests: {} };
   for (const [path, file] of Object.entries(parsed)) {
-    if (file.ran) ran.files.push(path);
+    if (file.ran) {
+      ran.files.push(path);
+    }
     ran.timings[path] = file.seconds;
     ran.tests[path] = file.tests;
   }
@@ -164,8 +170,12 @@ function playwrightRan(report: string): Ran {
     const all = specs(suite).flatMap((spec) =>
       spec.tests.flatMap((test) => test.results),
     );
-    if (all.some((result) => result.status !== "skipped")) ran.files.push(path);
-    if (all.length === 0) continue;
+    if (all.some((result) => result.status !== "skipped")) {
+      ran.files.push(path);
+    }
+    if (all.length === 0) {
+      continue;
+    }
     spans.push({
       path,
       start: Math.min(...all.map((r) => Date.parse(r.startTime))),
@@ -201,29 +211,34 @@ function main(): number {
   const [kindArg, indexArg] = process.argv.slice(2);
   const timingsAt = process.argv.indexOf("--timings");
   const timingsDir = timingsAt === -1 ? undefined : process.argv[timingsAt + 1];
-  if (kindArg !== "node" && kindArg !== "browser")
+  if (kindArg !== "node" && kindArg !== "browser") {
     throw new Error(
       "usage: run-shard.ts <node|browser> <index> [--timings <dir>]",
     );
+  }
   const kind: Kind = kindArg;
   const index = Number(indexArg);
   const counts = {
     node: count("NODE_SHARDS"),
     browser: count("BROWSER_SHARDS"),
   };
-  if (!(index >= 1 && index <= counts[kind]))
+  if (!(index >= 1 && index <= counts[kind])) {
     throw new Error(`${kind} shard ${indexArg} is outside 1..${counts[kind]}`);
+  }
   const total = process.env.SHARD_TOTAL;
-  if (total !== undefined && Number(total) !== counts[kind])
+  if (total !== undefined && Number(total) !== counts[kind]) {
     throw new Error(
       `the matrix has ${total} ${kind} shards and ${kind === "node" ? "NODE" : "BROWSER"}_SHARDS says ${counts[kind]}`,
     );
+  }
 
   const files = discover(projectRoot);
   const timings = readTimings(timingsDir);
   const shards = plan(files, timings, counts);
   console.log("The split of this run:");
-  for (const shard of shards) console.log(`  ${describeShard(shard)}`);
+  for (const shard of shards) {
+    console.log(`  ${describeShard(shard)}`);
+  }
   const split = coverageGaps(
     files.map((file) => file.path),
     shards.map((shard) => shard.files.map((file) => file.path)),
@@ -238,13 +253,15 @@ function main(): number {
 
   const shard = shards.find((s) => s.kind === kind && s.index === index)!;
   console.log(`\nThis shard, ${describeShard(shard)}:`);
-  for (const file of shard.files) console.log(`  ${file.path}`);
+  for (const file of shard.files) {
+    console.log(`  ${file.path}`);
+  }
 
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const bin = (name: string) => join(projectRoot, "node_modules", ".bin", name);
   const ran: Ran = { files: [], timings: {}, tests: {} };
-  const vitest = shard.files.filter((f) => f.runner === "vitest");
+  const vitestFiles = shard.files.filter((f) => f.runner === "vitest");
   const playwright = shard.files.filter((f) => f.runner === "playwright");
 
   if (kind === "browser") {
@@ -289,9 +306,14 @@ function main(): number {
       "--reporter=default",
       "--reporter=./scripts/ci/vitest-reporter.ts",
     ];
-    if (coverage) args.push("--coverage", "--passWithNoTests");
-    if (kind === "browser") args.push("--no-file-parallelism");
-    else args.push(`--maxWorkers=${availableParallelism()}`);
+    if (coverage) {
+      args.push("--coverage", "--passWithNoTests");
+    }
+    if (kind === "browser") {
+      args.push("--no-file-parallelism");
+    } else {
+      args.push(`--maxWorkers=${availableParallelism()}`);
+    }
     // With no file named, Vitest would run every file; --dir keeps an empty
     // reducer group to the folder where reducer tests live.
     args.push(
@@ -311,10 +333,14 @@ function main(): number {
       Object.assign(ran.tests, result.tests);
     }
   };
-  const reducers = vitest.filter((f) => inCoverageGroup(f.path));
-  const others = vitest.filter((f) => !inCoverageGroup(f.path));
-  if (shard.coverage) runVitest("vitest-coverage", reducers, true);
-  if (others.length > 0) runVitest("vitest", others, false);
+  const reducers = vitestFiles.filter((f) => inCoverageGroup(f.path));
+  const others = vitestFiles.filter((f) => !inCoverageGroup(f.path));
+  if (shard.coverage) {
+    runVitest("vitest-coverage", reducers, true);
+  }
+  if (others.length > 0) {
+    runVitest("vitest", others, false);
+  }
 
   const own = coverageGaps(
     shard.files.map((f) => f.path),

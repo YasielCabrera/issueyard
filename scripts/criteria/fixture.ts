@@ -47,7 +47,9 @@ export function makeRepo(files: Record<string, string>): {
   }
   return {
     root,
-    cleanup: () => rmSync(root, { recursive: true, force: true }),
+    cleanup: () => {
+      rmSync(root, { recursive: true, force: true });
+    },
   };
 }
 

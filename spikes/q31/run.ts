@@ -78,7 +78,9 @@ async function workRows(): Promise<WorkRow[]> {
 /** The namespace's tables, read through the handle the factory opened. */
 async function queryNamespace(table: string) {
   const db = namespaceHandle();
-  if (!db) return [];
+  if (!db) {
+    return [];
+  }
   return db
     .selectFrom(table as never)
     .selectAll()
@@ -105,7 +107,9 @@ async function settleClaims(timeoutMs = 60_000) {
     if (marker !== last) {
       last = marker;
       stableSince = Date.now();
-    } else if (Date.now() - stableSince > 3_000) return true;
+    } else if (Date.now() - stableSince > 3000) {
+      return true;
+    }
     await sleep(250);
   }
   return false;
@@ -132,8 +136,9 @@ async function tally(
 ) {
   const rows = await workRows();
   const perOperation: Record<string, number> = {};
-  for (const row of rows)
+  for (const row of rows) {
     perOperation[row.operation_id] = (perOperation[row.operation_id] ?? 0) + 1;
+  }
   const operations: {
     documentId: string;
     type: string;
@@ -195,7 +200,9 @@ function snapshotLogs(names: Record<string, string>) {
 
 function resetLogs() {
   const logs = instanceLogs();
-  for (const key of Object.keys(logs)) delete logs[key];
+  for (const key of Object.keys(logs)) {
+    delete logs[key];
+  }
 }
 
 async function runMode(renown: RenownDouble, mode: Mode) {
@@ -221,7 +228,9 @@ async function runMode(renown: RenownDouble, mode: Mode) {
       );
     const names: Record<string, string> = {};
     drives.forEach((d, i) => (names[d.id] = `drive${i + 1} (${d.type})`));
-    for (const id of allDrives) names[id] ??= `default drive ${id}`;
+    for (const id of allDrives) {
+      names[id] ??= `default drive ${id}`;
+    }
     result.drives = names;
 
     // Phase 1: one document per drive, all instances alive.
@@ -244,7 +253,7 @@ async function runMode(renown: RenownDouble, mode: Mode) {
     const deleted = await client.write.deleteDocument(holder);
     await deleted.readable;
     const inWindow = await createDocuments(client, remaining);
-    await sleep(3_000);
+    await sleep(3000);
     const afterTtl = await createDocuments(client, remaining);
     result.phase2Settled = await settleClaims();
     const lock2 = await lockHolder();

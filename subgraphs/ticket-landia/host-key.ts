@@ -66,7 +66,9 @@ export class HostKeyDelegation {
   status(owner: string): HostKeyStatus {
     const did = this.#renown.did;
     const delegated = this.#delegatedTo(owner);
-    if (delegated) return delegated;
+    if (delegated) {
+      return delegated;
+    }
     if (this.#attempt) {
       return { state: "pending", did, approveUrl: this.#attempt.approveUrl };
     }
@@ -78,8 +80,12 @@ export class HostKeyDelegation {
    * `restart` drops the one under way, for an approval the owner abandoned.
    */
   start(owner: string, restart: boolean): HostKeyStatus {
-    if (this.#delegatedTo(owner)) return this.status(owner);
-    if (this.#attempt && !restart) return this.status(owner);
+    if (this.#delegatedTo(owner)) {
+      return this.status(owner);
+    }
+    if (this.#attempt && !restart) {
+      return this.status(owner);
+    }
     this.#attempt?.abort.abort(new Error("restarted"));
     this.#unfinished = undefined;
 
@@ -99,7 +105,9 @@ export class HostKeyDelegation {
     this.#deps.log("host_key_approval_started", { did: this.#renown.did });
     void login.then(
       (user) => this.#settle(attempt, owner, user.address),
-      (error: unknown) => this.#fail(attempt, error),
+      (error: unknown) => {
+        this.#fail(attempt, error);
+      },
     );
     return this.status(owner);
   }
@@ -131,7 +139,9 @@ export class HostKeyDelegation {
   }
 
   #fail(attempt: Attempt, error: unknown) {
-    if (this.#attempt !== attempt) return;
+    if (this.#attempt !== attempt) {
+      return;
+    }
     this.#attempt = undefined;
     const message = error instanceof Error ? error.message : String(error);
     this.#unfinished = {
@@ -146,8 +156,12 @@ export class HostKeyDelegation {
   #delegatedTo(owner: string): HostKeyStatus | undefined {
     const user = this.#renown.user;
     const credential = user?.credential;
-    if (!user || !credential || user.address.toLowerCase() !== owner) return;
-    if (credential.credentialSubject.id !== this.#renown.did) return;
+    if (!user || !credential || user.address.toLowerCase() !== owner) {
+      return;
+    }
+    if (credential.credentialSubject.id !== this.#renown.did) {
+      return;
+    }
     const expiresAt = credential.expirationDate;
     if (expiresAt && Date.parse(expiresAt) <= this.#deps.now().getTime()) {
       return;
@@ -231,7 +245,9 @@ export function desktopDelegation(
   renown: Renown | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): HostKeyDelegation | undefined {
-  if (!renown) return undefined;
+  if (!renown) {
+    return undefined;
+  }
   const credentialFile = path.join(
     path.dirname(installDir(env)),
     ".renown.json",
@@ -239,7 +255,9 @@ export function desktopDelegation(
   return new HostKeyDelegation(renown, {
     now: () => new Date(),
     onDelegated: () => {
-      if (existsSync(credentialFile)) chmodSync(credentialFile, 0o600);
+      if (existsSync(credentialFile)) {
+        chmodSync(credentialFile, 0o600);
+      }
       // Connect verifies the bot's writes through the read model; keeping
       // the delegation now lets it answer for the host key offline.
       const user = renown.user;
@@ -249,16 +267,16 @@ export function desktopDelegation(
           user.credential,
           user.chainId,
           new Date(),
-        ).catch((error: unknown) =>
+        ).catch((error: unknown) => {
           console.warn(
             logLine("host_key_not_kept", user.address.toLowerCase(), {
               message: error instanceof Error ? error.message : String(error),
             }),
-          ),
-        );
+          );
+        });
       }
     },
-    log: (event, fields) =>
+    log: (event, fields) => {
       console.info(
         JSON.stringify({
           ts: new Date().toISOString(),
@@ -267,7 +285,8 @@ export function desktopDelegation(
           event,
           ...fields,
         }),
-      ),
+      );
+    },
   });
 }
 

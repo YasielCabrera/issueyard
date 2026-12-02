@@ -19,13 +19,17 @@ if (!url) {
 }
 
 function defaultBinary(): string {
-  if (process.env.CHROMIUM) return process.env.CHROMIUM;
+  if (process.env.CHROMIUM) {
+    return process.env.CHROMIUM;
+  }
   const root = path.join(homedir(), ".cache", "ms-playwright");
   const shell = readdirSync(root)
     .filter((name) => name.startsWith("chromium_headless_shell-"))
     .sort()
     .at(-1);
-  if (!shell) throw new Error(`no headless shell under ${root}`);
+  if (!shell) {
+    throw new Error(`no headless shell under ${root}`);
+  }
   const dir = path.join(root, shell);
   const platform = readdirSync(dir).find((name) => name.startsWith("chrome-"));
   return path.join(dir, platform ?? "", "chrome-headless-shell");
@@ -49,9 +53,13 @@ const endpoint = await new Promise<string>((resolve, reject) => {
   chrome.stderr.on("data", (chunk: Buffer) => {
     buffer += chunk.toString();
     const match = /DevTools listening on (ws:\/\/\S+)/.exec(buffer);
-    if (match?.[1]) resolve(match[1]);
+    if (match?.[1]) {
+      resolve(match[1]);
+    }
   });
-  chrome.once("exit", (code) => reject(new Error(`chromium exited ${code}`)));
+  chrome.once("exit", (code) => {
+    reject(new Error(`chromium exited ${code}`));
+  });
 });
 
 const port = new URL(endpoint).port;
@@ -59,10 +67,14 @@ const targets = (await (
   await fetch(`http://127.0.0.1:${port}/json/list`)
 ).json()) as { type: string; webSocketDebuggerUrl: string }[];
 const page = targets.find((t) => t.type === "page");
-if (!page) throw new Error("no page target");
+if (!page) {
+  throw new Error("no page target");
+}
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve) => socket.addEventListener("open", resolve));
+await new Promise((resolve) => {
+  socket.addEventListener("open", resolve);
+});
 let nextId = 0;
 const pending = new Map<number, (value: unknown) => void>();
 function send(method: string, params: Record<string, unknown> = {}) {
@@ -101,7 +113,7 @@ socket.addEventListener("message", (event) => {
   const p = message.params ?? {};
   const request = requests.get(p.requestId ?? "");
   switch (message.method) {
-    case "Runtime.consoleAPICalled":
+    case "Runtime.consoleAPICalled": {
       report.push(
         `console.${p.type}: ${(p.args ?? [])
           .map((a) => a.description ?? JSON.stringify(a.value))
@@ -109,25 +121,31 @@ socket.addEventListener("message", (event) => {
           .slice(0, 400)}`,
       );
       break;
-    case "Runtime.exceptionThrown":
+    }
+    case "Runtime.exceptionThrown": {
       report.push(
         `exception: ${(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text ?? "").slice(0, 400)}`,
       );
       break;
-    case "Network.requestWillBeSent":
+    }
+    case "Network.requestWillBeSent": {
       requests.set(p.requestId ?? "", `${p.request?.method} ${p.request?.url}`);
       break;
-    case "Network.responseReceived":
+    }
+    case "Network.responseReceived": {
       if ((p.response?.status ?? 0) >= 400) {
         report.push(`http ${p.response?.status}: ${request}`);
       }
       break;
-    case "Network.loadingFailed":
+    }
+    case "Network.loadingFailed": {
       report.push(`failed (${p.errorText}): ${request}`);
       break;
-    case "Target.attachedToTarget":
+    }
+    case "Target.attachedToTarget": {
       report.push(`target: ${p.targetInfo?.type} ${p.targetInfo?.url}`);
       break;
+    }
   }
 });
 

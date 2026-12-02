@@ -18,13 +18,13 @@ import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import { type HostKeyBody, hostKeyRoute } from "./switchboard-client.ts";
 
 /** Whether this run starts stacks: `pnpm test:desktop` and the CI browser shards set it. */
-export const stackTests = !!process.env.TICKET_LANDIA_STACK_TESTS;
+export const stackTests = Boolean(process.env.TICKET_LANDIA_STACK_TESTS);
 
 export const switchboardPort = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17_879,
 );
 export const connectPort = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
+  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16_879,
 );
 export const ports = { switchboardPort, connectPort };
 export const START = 180_000;
@@ -34,17 +34,21 @@ export function listeners(port: number): string[] {
   const hexPort = port.toString(16).toUpperCase().padStart(4, "0");
   const found: string[] = [];
   for (const file of ["/proc/net/tcp", "/proc/net/tcp6"]) {
-    if (!existsSync(file)) continue;
+    if (!existsSync(file)) {
+      continue;
+    }
     for (const line of readFileSync(file, "utf8").split("\n").slice(1)) {
       const fields = line.trim().split(/\s+/);
       const local = fields[1] ?? "";
-      if (fields[3] !== "0A" || !local.endsWith(`:${hexPort}`)) continue;
+      if (fields[3] !== "0A" || !local.endsWith(`:${hexPort}`)) {
+        continue;
+      }
       const hex = local.split(":")[0] ?? "";
       found.push(
         hex.length === 8
           ? (hex.match(/../g) ?? [])
               .reverse()
-              .map((b) => parseInt(b, 16))
+              .map((b) => Number.parseInt(b, 16))
               .join(".")
           : `[${hex}]`,
       );
@@ -61,7 +65,9 @@ export function reachable(host: string, port: number): Promise<boolean> {
       socket.destroy();
       resolve(true);
     });
-    socket.once("error", () => resolve(false));
+    socket.once("error", () => {
+      resolve(false);
+    });
     socket.once("timeout", () => {
       socket.destroy();
       resolve(false);
@@ -100,7 +106,9 @@ export function specReactorBlock(): unknown {
   );
   const section = spec.slice(spec.indexOf("## 3. Settings per shape"));
   const json = /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
-  if (!json) throw new Error("spec 14 §3 has no JSON block");
+  if (!json) {
+    throw new Error("spec 14 §3 has no JSON block");
+  }
   return (JSON.parse(json) as { connect: { reactor: unknown } }).connect
     .reactor;
 }
@@ -163,8 +171,7 @@ export type Doubles = {
  */
 export function useDoubles(): () => Doubles {
   let doubles: Doubles | undefined;
-  beforeAll(async () => {
-    buildDesktopStack();
+  beforeAllBuilt(async () => {
     const renown = await RenownDouble.start();
     doubles = {
       renown,
@@ -173,19 +180,27 @@ export function useDoubles(): () => Doubles {
     };
     renown.account("owner");
     renown.account("other");
-  }, 600_000);
+  });
+
   afterAll(async () => {
     await doubles?.renown.stop();
   });
   return () => {
-    if (!doubles) throw new Error("the Renown double did not start");
+    if (!doubles) {
+      throw new Error("the Renown double did not start");
+    }
     return doubles;
   };
 }
 
 /** Builds once before the file's tests. */
 export function useBuild(): void {
-  beforeAll(() => {
+  beforeAllBuilt(async () => {});
+}
+
+function beforeAllBuilt(setup: () => Promise<void>): void {
+  beforeAll(async () => {
     buildDesktopStack();
+    await setup();
   }, 600_000);
 }

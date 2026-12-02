@@ -7,7 +7,9 @@ import { checkJsxLiterals } from "./jsx-literals.ts";
 
 let cleanups: (() => void)[] = [];
 afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
+  for (const cleanup of cleanups) {
+    cleanup();
+  }
   cleanups = [];
 });
 

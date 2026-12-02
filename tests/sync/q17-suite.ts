@@ -19,7 +19,7 @@ import {
 export const sizes =
   process.env.TL_SYNC_FULL === "1"
     ? FULL_SIZES
-    : { ...FULL_SIZES, registry: 1_000 };
+    : { ...FULL_SIZES, registry: 1000 };
 export const SEED = 17;
 
 export function expectCleanMerge(result: FixtureResult) {
@@ -27,8 +27,9 @@ export function expectCleanMerge(result: FixtureResult) {
   expect(result.converged).toBe(true);
   expect(result.anyDeadLetter).toBe(false);
   expect(result.anyPeerInErrorStatus).toBe(false);
-  for (const peer of Object.values(result.peers))
+  for (const peer of Object.values(result.peers)) {
     expect(peer.syncStatus).toBe("SYNCED");
+  }
 }
 
 /** Starts the reactors before the file's tests and stops them after. */
@@ -37,11 +38,14 @@ export function useQ17Run(): () => Q17Run {
   beforeAll(async () => {
     run = await startQ17(SEED);
   }, 120_000);
+
   afterAll(async () => {
     await run?.stop();
   });
   return () => {
-    if (!run) throw new Error("the Q17 reactors did not start");
+    if (!run) {
+      throw new Error("the Q17 reactors did not start");
+    }
     return run;
   };
 }

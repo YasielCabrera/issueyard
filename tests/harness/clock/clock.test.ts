@@ -5,11 +5,11 @@ describe("TestClock", () => {
   it("runs due callbacks in order, each at its own time", () => {
     const clock = new TestClock("2026-03-01T09:00:00.000Z");
     const fired: string[] = [];
-    clock.after(2_000, () => fired.push(`b ${clock.iso()}`));
-    clock.after(1_000, () => fired.push(`a ${clock.iso()}`));
-    const cancel = clock.after(1_500, () => fired.push("cancelled"));
+    clock.after(2000, () => fired.push(`b ${clock.iso()}`));
+    clock.after(1000, () => fired.push(`a ${clock.iso()}`));
+    const cancel = clock.after(1500, () => fired.push("cancelled"));
     cancel();
-    clock.advance(5_000);
+    clock.advance(5000);
     expect(fired).toEqual([
       "a 2026-03-01T09:00:01.000Z",
       "b 2026-03-01T09:00:02.000Z",
@@ -20,6 +20,8 @@ describe("TestClock", () => {
 
   it("refuses to go back", () => {
     const clock = new TestClock("2026-03-01T09:00:00.000Z");
-    expect(() => clock.set("2026-02-01T00:00:00.000Z")).toThrow();
+    expect(() => {
+      clock.set("2026-02-01T00:00:00.000Z");
+    }).toThrow();
   });
 });

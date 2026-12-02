@@ -1,6 +1,6 @@
 {
   // Type-checks ui/routes/ against the route tree of the connect host, which
-  // ui/route-tree.mjs (run by `pnpm tsc`) and `ph run connect build` write.
+  // ui/route-tree.mjs (run by `pnpm check` and `pnpm typecheck`) and `ph run connect build` write.
   // The root tsconfig.json excludes this folder: its tree types hosts/connect/routes/.
   "extends": "../../tsconfig.json",
   "compilerOptions": {

@@ -46,7 +46,9 @@ class NumberingProcessor implements IProcessor {
     for (const { context } of operations) {
       log.seen++;
       const id = context.documentId;
-      if (!log.probes.has(id) || log.numbered.has(id)) continue;
+      if (!log.probes.has(id) || log.numbered.has(id)) {
+        continue;
+      }
       const entry = {
         at: Date.now(),
         jobId: null as string | null,

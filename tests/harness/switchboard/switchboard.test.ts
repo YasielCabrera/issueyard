@@ -41,7 +41,9 @@ describe("in-process Switchboard harness", () => {
       Spike.actions.increment({ by: 2 }),
     ]);
     const updated = await handle.document();
-    if (!Spike.utils.isDocumentOfType(updated)) throw new Error("not a spike");
+    if (!Spike.utils.isDocumentOfType(updated)) {
+      throw new Error("not a spike");
+    }
     expect(updated.state.global.counter).toBe(2);
     expect(switchboard.identity.address).toBe(
       renown.lookups.find((l) => l.found)?.address,

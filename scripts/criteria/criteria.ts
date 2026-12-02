@@ -19,8 +19,11 @@ export function evaluate(
   const unknownReferences: TestReference[] = [];
   for (const reference of references) {
     const tests = testsById.get(reference.id);
-    if (tests) tests.push(reference);
-    else unknownReferences.push(reference);
+    if (tests) {
+      tests.push(reference);
+    } else {
+      unknownReferences.push(reference);
+    }
   }
   return {
     testsById,
@@ -88,6 +91,8 @@ export function renderChecklist(criteria: Criterion[]): string {
       `- [ ] ${criterion.id} (M${criterion.milestone}, ${criterion.file}, criterion ${criterion.number}): ${criterion.text}`,
     );
   }
-  if (manual.length === 0) lines.push("No `[manual]` criteria.");
+  if (manual.length === 0) {
+    lines.push("No `[manual]` criteria.");
+  }
   return `${lines.join("\n")}\n`;
 }

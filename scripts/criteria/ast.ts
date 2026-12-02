@@ -19,7 +19,9 @@ export function parse(path: string, source: string): Parsed {
   const result = parseSync(path, source);
   const lineStarts = [0];
   for (let i = 0; i < source.length; i++) {
-    if (source[i] === "\n") lineStarts.push(i + 1);
+    if (source[i] === "\n") {
+      lineStarts.push(i + 1);
+    }
   }
   return {
     program: result.program as unknown as AstNode,
@@ -30,8 +32,11 @@ export function parse(path: string, source: string): Parsed {
       let high = lineStarts.length - 1;
       while (low < high) {
         const middle = (low + high + 1) >> 1;
-        if (lineStarts[middle] <= offset) low = middle;
-        else high = middle - 1;
+        if (lineStarts[middle] <= offset) {
+          low = middle;
+        } else {
+          high = middle - 1;
+        }
       }
       return low + 1;
     },
@@ -59,7 +64,11 @@ export function walk(
   visit(node, parent);
   for (const value of Object.values(node)) {
     if (Array.isArray(value)) {
-      for (const item of value) if (isNode(item)) walk(item, visit, node);
+      for (const item of value) {
+        if (isNode(item)) {
+          walk(item, visit, node);
+        }
+      }
     } else if (isNode(value)) {
       walk(value, visit, node);
     }
@@ -105,7 +114,9 @@ export function isImportMetaEnv(node: AstNode | null): boolean {
 /** The name a member expression reads, or null when it is computed from a non-literal. */
 export function propertyName(member: AstNode): string | null {
   const property = child(member, "property");
-  if (member.computed) return stringValue(property);
+  if (member.computed) {
+    return stringValue(property);
+  }
   return property?.type === "Identifier" ||
     property?.type === "PrivateIdentifier"
     ? (property.name as string)

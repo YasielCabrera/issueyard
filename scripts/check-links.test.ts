@@ -3,7 +3,9 @@ import { checkLinks, slug } from "./check-links.ts";
 import { makeRepo } from "./criteria/fixture.ts";
 
 let cleanup = () => {};
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+});
 
 describe("checkLinks", () => {
   it("computes GitHub's anchors", () => {

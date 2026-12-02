@@ -31,8 +31,8 @@ import { startSpikeConnect } from "./connect/start.js";
 import { runnerOutputsAcrossRestart } from "./runner-outputs.js";
 
 const SUBGRAPH = join(REPO_ROOT, "spikes/q29/subgraph.ts");
-const CONNECT_PORT = 37291;
-const RUNNER_PORT = 37292;
+const CONNECT_PORT = 37_291;
+const RUNNER_PORT = 37_292;
 
 const report: Record<string, unknown> = {
   question: "Q29",
@@ -83,7 +83,9 @@ async function driveFacts(
     .then((page) => page.results.map((node) => node.id))
     .catch((error: Error) => `listNodes failed: ${error.message}`);
   const headers: Record<string, string> = {};
-  if (who) headers.authorization = `Bearer ${await who.bearerToken()}`;
+  if (who) {
+    headers.authorization = `Bearer ${await who.bearerToken()}`;
+  }
   const served = await fetch(switchboard.driveUrl(id), { headers })
     .then(async (response) => ({
       status: response.status,
@@ -187,7 +189,9 @@ async function enforcedPart(renown: RenownDouble) {
     });
     peers.push(peer);
     for (const [label, drive] of Object.entries(drives)) {
-      if (!drive) continue;
+      if (!drive) {
+        continue;
+      }
       fromMutation[label] = await call(switchboard, operator, ADD_FILE, {
         driveId: drive.id,
         type: spikeDocumentType,
@@ -228,18 +232,22 @@ async function enforcedPart(renown: RenownDouble) {
     part.addFileFromConnectStylePeer = fromPeer;
     const before: Record<string, unknown> = {};
     for (const [label, drive] of Object.entries(drives)) {
-      if (drive)
+      if (drive) {
         before[label] = await driveFacts(switchboard, drive.id, operator);
+      }
     }
     part.beforeRestart = before;
 
-    for (const p of peers.splice(0)) await p.stop();
+    for (const p of peers.splice(0)) {
+      await p.stop();
+    }
     await switchboard.stop();
     switchboard = await start();
     const after: Record<string, unknown> = {};
     for (const [label, drive] of Object.entries(drives)) {
-      if (drive)
+      if (drive) {
         after[label] = await driveFacts(switchboard, drive.id, operator);
+      }
     }
     part.afterRestart = after;
     part.reactorDrivesFoundByType = (
@@ -247,7 +255,9 @@ async function enforcedPart(renown: RenownDouble) {
     ).results.map((document) => document.header.id);
     return { part, drives };
   } finally {
-    for (const p of peers) await p.stop().catch(() => undefined);
+    for (const p of peers) {
+      await p.stop().catch(() => undefined);
+    }
     await switchboard.stop().catch(() => undefined);
     rmSync(dataDir, { recursive: true, force: true });
   }
@@ -303,7 +313,9 @@ async function connectPart(
         (window as unknown as { ph?: { renown?: { did?: string } } }).ph?.renown
           ?.did ?? null,
     );
-    if (!appKey) throw new Error("Connect has no Renown app key");
+    if (!appKey) {
+      throw new Error("Connect has no Renown app key");
+    }
     await renown.issue(user.wallet, appKey, "connect");
     part.signIn = await page.evaluate(async (did) => {
       const ph = (
@@ -365,7 +377,9 @@ async function connectPart(
           Boolean(
             await switchboard.client.read.get(documentId).catch(() => null),
           );
-        if (!onSwitchboard) await new Promise((r) => setTimeout(r, 500));
+        if (!onSwitchboard) {
+          await new Promise((r) => setTimeout(r, 500));
+        }
       }
       results[label] = {
         drive,
@@ -398,7 +412,9 @@ async function connectPart(
   } catch (error) {
     part.error =
       error instanceof Error ? (error.stack ?? error.message) : String(error);
-    if (connect) part.consoleErrors = connect.consoleErrors.slice(-12);
+    if (connect) {
+      part.consoleErrors = connect.consoleErrors.slice(-12);
+    }
   } finally {
     await connect?.stop();
     await switchboard.stop().catch(() => undefined);
@@ -412,10 +428,12 @@ try {
   const parts = (
     process.env.Q29_PARTS ?? "enforced,worker,inprocess,runner"
   ).split(",");
-  if (parts.includes("enforced"))
+  if (parts.includes("enforced")) {
     report.enforced = (await enforcedPart(renown)).part;
-  if (parts.includes("worker"))
+  }
+  if (parts.includes("worker")) {
     report.connectWorker = await connectPart(renown, "worker", "open");
+  }
   if (parts.includes("inprocess")) {
     report.connectInProcessOpen = await connectPart(
       renown,
@@ -428,8 +446,9 @@ try {
       "enforced",
     );
   }
-  if (parts.includes("runner"))
+  if (parts.includes("runner")) {
     report.runnerOutputs = await runnerOutputsAcrossRestart(RUNNER_PORT);
+  }
 } catch (error) {
   report.fatal =
     error instanceof Error ? (error.stack ?? error.message) : String(error);

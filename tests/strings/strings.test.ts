@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 // 17 "UI strings": keyed ICU messages and one module for dates.
 import {
   formatDate,

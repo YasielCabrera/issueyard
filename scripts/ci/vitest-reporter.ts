@@ -23,7 +23,9 @@ export default class ShardReporter implements Reporter {
     let ran = false;
     for (const test of module.children.allTests()) {
       const state = test.result().state;
-      if (state === "passed" || state === "failed") ran = true;
+      if (state === "passed" || state === "failed") {
+        ran = true;
+      }
       tests[test.fullName] = seconds(test.diagnostic()?.duration ?? 0);
     }
     this.#files[relative(process.cwd(), module.moduleId)] = {
@@ -41,6 +43,8 @@ export default class ShardReporter implements Reporter {
 
   onTestRunEnd() {
     const out = process.env.CI_VITEST_REPORT;
-    if (out) writeFileSync(out, `${JSON.stringify(this.#files, null, 2)}\n`);
+    if (out) {
+      writeFileSync(out, `${JSON.stringify(this.#files, null, 2)}\n`);
+    }
   }
 }

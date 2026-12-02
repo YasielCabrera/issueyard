@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 // AC 12-2: every token of 12 §3.1, §3.2 and §3.4 has its light value on
 // :root and, where its dark value differs, that value on :root.dark; no ui/
 // file uses a Tailwind palette color class.
@@ -23,9 +24,13 @@ const SAME = /^(same|same formula|—)$/;
 
 /** The dark value a cell gives: undefined when it is the light one. */
 function darkOf(cell: string, light: string): string | undefined {
-  if (SAME.test(cell)) return undefined;
+  if (SAME.test(cell)) {
+    return undefined;
+  }
   const percent = /^same with (\d+%)$/.exec(cell);
-  if (percent) return light.replace(/\d+%/, percent[1]);
+  if (percent) {
+    return light.replace(/\d+%/, percent[1]);
+  }
   const value = normalize(codeSpans(cell)[0] ?? cell);
   return value === light ? undefined : value;
 }
@@ -101,8 +106,9 @@ describe("token coverage (12 §3)", () => {
       const onDark = declarationsOf(css, ":root.dark");
       expect(onRoot.get(token), `${token} on :root in ${file}`).toBe(light);
       if (dark === undefined) {
-        if (onDark.has(token))
+        if (onDark.has(token)) {
           expect(onDark.get(token), `${token} on :root.dark`).toBe(light);
+        }
       } else {
         expect(onDark.get(token), `${token} on :root.dark in ${file}`).toBe(
           dark,
@@ -122,7 +128,7 @@ describe("token coverage (12 §3)", () => {
   });
 
   it("gives each shadow its elevation utility", () => {
-    const css = read("style.css").replace(/\s+/g, " ");
+    const css = read("style.css").replaceAll(/\s+/g, " ");
     for (const [cell] of shadowRows) {
       const [token, utility] = codeSpans(cell);
       expect(css).toContain(
@@ -138,7 +144,9 @@ const PALETTE =
 function sourcesIn(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourcesIn(path);
+    if (entry.isDirectory()) {
+      return sourcesIn(path);
+    }
     return /\.(tsx?|css)$/.test(entry.name) ? [path] : [];
   });
 }

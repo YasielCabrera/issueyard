@@ -50,8 +50,9 @@ export function discover(root: string): TestFile[] {
   return listFiles(root, isTestFile)
     .filter((path) => !OWNED_ELSEWHERE.some((owned) => owned.test(path)))
     .map((path): TestFile => {
-      if (path.endsWith(".e2e.ts"))
+      if (path.endsWith(".e2e.ts")) {
         return { path, runner: "playwright", kind: "browser" };
+      }
       const needsBuild = readFileSync(join(root, path), "utf8")
         .split("\n", 20)
         .includes(NEEDS_BUILD);
@@ -79,8 +80,14 @@ export function plan(
     const grouped = own.filter(
       (file) => kind === "node" && COVERAGE_GROUP.test(file.path),
     );
-    if (grouped.length > 0) units.push(grouped);
-    for (const file of own) if (!grouped.includes(file)) units.push([file]);
+    if (grouped.length > 0) {
+      units.push(grouped);
+    }
+    for (const file of own) {
+      if (!grouped.includes(file)) {
+        units.push([file]);
+      }
+    }
     const cost = (unit: TestFile[]) =>
       unit.reduce((sum, file) => sum + secondsOf(file, timings), 0);
     units.sort(
@@ -96,22 +103,19 @@ export function plan(
         seconds: 0,
       }),
     );
-    if (kindShards.length === 0 && units.length > 0)
+    if (kindShards.length === 0 && units.length > 0) {
       throw new Error(
         `${units.length} ${kind} test file(s) and no ${kind} shard`,
       );
+    }
     for (const unit of units) {
-      const target =
-        unit === grouped
-          ? kindShards[0]
-          : kindShards.reduce((least, shard) =>
-              shard.seconds < least.seconds ? shard : least,
-            );
+      const target = unit === grouped ? kindShards[0] : leastLoaded(kindShards);
       target.files.push(...unit);
       target.seconds += cost(unit);
     }
-    for (const shard of kindShards)
+    for (const shard of kindShards) {
       shard.files.sort((a, b) => a.path.localeCompare(b.path));
+    }
     shards.push(...kindShards);
   }
   return shards;
@@ -121,6 +125,16 @@ export function plan(
  * The files that no shard runs, and the files more than one shard runs,
  * against `expected`. Both are empty for a split that runs everything once.
  */
+function leastLoaded(shards: Shard[]): Shard {
+  let least = shards[0];
+  for (const shard of shards) {
+    if (shard.seconds < least.seconds) {
+      least = shard;
+    }
+  }
+  return least;
+}
+
 export function coverageGaps(
   expected: string[],
   ran: string[][],

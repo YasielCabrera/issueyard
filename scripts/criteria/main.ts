@@ -66,8 +66,9 @@ export function runCriteriaJob(
   output.push(...listing(specs.criteria, evaluation, milestone), "");
 
   const perMilestone = new Map<number, number>();
-  for (const c of specs.criteria)
+  for (const c of specs.criteria) {
     perMilestone.set(c.milestone, (perMilestone.get(c.milestone) ?? 0) + 1);
+  }
   const count = (cls: string) =>
     specs.criteria.filter((c) => c.class === cls).length;
   output.push(
@@ -100,7 +101,7 @@ export function runCriteriaJob(
 
 function checklistArgument(args: string[]): string | undefined {
   const index = args.indexOf("--checklist");
-  return index >= 0 ? args[index + 1] : undefined;
+  return index === -1 ? undefined : args[index + 1];
 }
 
 if (import.meta.main) {

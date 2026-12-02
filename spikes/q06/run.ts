@@ -186,7 +186,9 @@ try {
     },
   });
   peers.push(alicePeer, rawPeer);
-  for (const peer of peers) await peer.attachDrive(driveId);
+  for (const peer of peers) {
+    await peer.attachDrive(driveId);
+  }
   await settle(switchboard, peers, [driveId, openId, guardedId]);
   await write(
     "alice: INCREMENT 10 (granted, applies)",
@@ -213,7 +215,7 @@ try {
   let seen = -1;
   while (Date.now() < deadline && deliveries().length !== seen) {
     seen = deliveries().length;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 
   report.stored = {
@@ -229,7 +231,9 @@ try {
   const text = shorten(report);
   writeFileSync(join(REPO_ROOT, "spikes/q06/last-run.json"), `${text}\n`);
   console.log(text);
-  for (const peer of peers) await peer.stop().catch(() => undefined);
+  for (const peer of peers) {
+    await peer.stop().catch(() => undefined);
+  }
   await switchboard.stop().catch(() => undefined);
   await renown.stop().catch(() => undefined);
 }

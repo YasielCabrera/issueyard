@@ -71,7 +71,9 @@ export async function reserve(
         .select("key")
         .where("key", "=", key)
         .executeTakeFirst();
-      if (taken) throw new Error(`Key ${key} is taken.`);
+      if (taken) {
+        throw new Error(`Key ${key} is taken.`);
+      }
       await trx
         .insertInto("q30_reservations")
         .values({ key, source, reserved_at: new Date().toISOString() })

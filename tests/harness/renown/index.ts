@@ -73,12 +73,14 @@ export type DoubleOptions = {
 };
 
 function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return text.replaceAll(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 async function formBody(request: IncomingMessage): Promise<URLSearchParams> {
   let body = "";
-  for await (const chunk of request) body += String(chunk);
+  for await (const chunk of request) {
+    body += String(chunk);
+  }
   return new URLSearchParams(body);
 }
 
@@ -120,11 +122,11 @@ export class RenownDouble {
     session: string;
   }[] = [];
   /** Console sessions the page completed, by session id: the approver's `did:pkh`. */
-  #sessions = new Map<string, string>();
-  #credentials = new Map<string, PowerhouseVerifiableCredential>();
-  #accounts = new Map<string, TestProfile>();
-  #options: Required<DoubleOptions>;
-  #server: Server;
+  readonly #sessions = new Map<string, string>();
+  readonly #credentials = new Map<string, PowerhouseVerifiableCredential>();
+  readonly #accounts = new Map<string, TestProfile>();
+  readonly #options: Required<DoubleOptions>;
+  readonly #server: Server;
   #url = "";
   #port = 0;
 
@@ -183,7 +185,9 @@ export class RenownDouble {
     }
     if (url.pathname === "/api/profile" && request.method === "POST") {
       let body = "";
-      for await (const chunk of request) body += String(chunk);
+      for await (const chunk of request) {
+        body += String(chunk);
+      }
       const { ethAddress } = JSON.parse(body) as { ethAddress?: string };
       const found = [...this.#accounts].find(
         ([name]) =>
@@ -350,13 +354,21 @@ ${buttons}
    * its credentials. `goOnline()` listens again on the same URL.
    */
   async goOffline(): Promise<void> {
-    if (!this.online) return;
+    if (!this.online) {
+      return;
+    }
     this.#server.closeAllConnections();
-    await new Promise<void>((resolve) => this.#server.close(() => resolve()));
+    await new Promise<void>((resolve) =>
+      this.#server.close(() => {
+        resolve();
+      }),
+    );
   }
 
   async goOnline(): Promise<void> {
-    if (!this.online) await this.#listen(this.#port);
+    if (!this.online) {
+      await this.#listen(this.#port);
+    }
   }
 
   /**

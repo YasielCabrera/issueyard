@@ -34,14 +34,19 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
   describe("a fresh install", () => {
     let stack: DesktopStack | undefined;
     const running = (): DesktopStack => {
-      if (!stack) throw new Error("the stack did not start");
+      if (!stack) {
+        throw new Error("the stack did not start");
+      }
       return stack;
     };
     beforeAll(async () => {
       stack = await startDesktopStack({ ...ports, renownUrl: renown.url });
     }, START);
+
     afterAll(async () => {
-      if (!stack) return;
+      if (!stack) {
+        return;
+      }
       await running().stop();
       expect(running().log()).toContain(
         "[switchboard][reactor] Shutdown complete",
@@ -60,8 +65,8 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
     // AC 14-1
     it("can't be reached on the machine's network addresses", async () => {
       for (const address of lanAddresses()) {
-        expect(await reachable(address, switchboardPort)).toBe(false);
-        expect(await reachable(address, connectPort)).toBe(false);
+        await expect(reachable(address, switchboardPort)).resolves.toBe(false);
+        await expect(reachable(address, connectPort)).resolves.toBe(false);
       }
     });
 
@@ -173,7 +178,7 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       const ownerToken = await owner.bearerToken();
       const otherToken = await other.bearerToken();
       const url = running().switchboardUrl;
-      expect(await systemDriveStatus(url, ownerToken)).toBe(404);
+      await expect(systemDriveStatus(url, ownerToken)).resolves.toBe(404);
 
       const foreign = await claim(running(), ownerToken, "http://evil.example");
       expect(foreign.status).toBe(403);
@@ -183,7 +188,7 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
 
       const claimed = await claim(running(), ownerToken);
       expect(claimed.status).toBe(200);
-      expect(await claimed.json()).toEqual({ restart: false });
+      await expect(claimed.json()).resolves.toEqual({ restart: false });
       const record = JSON.parse(
         readFileSync(
           path.join(running().dataDir, ".ph", "ticket-landia", "install.json"),
@@ -193,17 +198,17 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       expect(record.address).toBe(owner.address);
 
       // No restart: the admin list the services read changed in place.
-      expect(await systemDriveStatus(url, ownerToken)).toBe(200);
-      expect(await systemDriveStatus(url, otherToken)).toBe(404);
+      await expect(systemDriveStatus(url, ownerToken)).resolves.toBe(200);
+      await expect(systemDriveStatus(url, otherToken)).resolves.toBe(404);
 
       const second = await claim(running(), otherToken);
       expect(second.status).toBe(403);
-      expect(await second.json()).toMatchObject({
+      await expect(second.json()).resolves.toMatchObject({
         error: { code: "INSTALL_CLAIMED", owner: owner.address },
       });
-      expect(await systemDriveStatus(url, otherToken)).toBe(404);
+      await expect(systemDriveStatus(url, otherToken)).resolves.toBe(404);
       const again = await claim(running(), ownerToken);
-      expect(await again.json()).toEqual({ restart: false });
+      await expect(again.json()).resolves.toEqual({ restart: false });
     });
 
     // AC 14-24
@@ -230,15 +235,15 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       expect(
         (await hostKeyRoute(url, undefined, "start", connect)).status,
       ).toBe(401);
-      expect(
-        await hostKeyRoute(url, ownerToken, "start", "http://evil.example"),
-      ).toMatchObject({
+      await expect(
+        hostKeyRoute(url, ownerToken, "start", "http://evil.example"),
+      ).resolves.toMatchObject({
         status: 403,
         body: { error: { code: "ORIGIN_NOT_ALLOWED" } },
       });
-      expect(
-        await hostKeyRoute(url, await other.bearerToken(), "start", connect),
-      ).toMatchObject({
+      await expect(
+        hostKeyRoute(url, await other.bearerToken(), "start", connect),
+      ).resolves.toMatchObject({
         status: 403,
         body: { error: { code: "NOT_OWNER" } },
       });
@@ -250,7 +255,7 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
         `Switchboard identity initialized: ${hostKey}`,
       );
       const unsigned = await bot.botDrive(owner.address);
-      expect(await bot.signers(unsigned)).toContainEqual({
+      await expect(bot.signers(unsigned)).resolves.toContainEqual({
         address: "",
         key: hostKey,
       });
@@ -272,7 +277,7 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       expect(renown.consoleApprovals.map((a) => a.appKey)).toEqual([hostKey]);
 
       const signed = await bot.botDrive(owner.address);
-      expect(await bot.signers(signed)).toContainEqual({
+      await expect(bot.signers(signed)).resolves.toContainEqual({
         address: owner.address,
         key: hostKey,
       });

@@ -38,8 +38,9 @@ const run = gh(
   "--jq",
   ".[0].databaseId // empty",
 );
-if (!run)
+if (!run) {
   throw new Error("no successful push run on main to read timings from");
+}
 const dir = mkdtempSync(join(tmpdir(), "ci-timings-"));
 try {
   gh("run", "download", run, "-p", "timings-*", "-D", dir);
@@ -48,8 +49,8 @@ try {
   ];
   for (const name of readdirSync(dir, { recursive: true })
     .map(String)
-    .sort((a, b) => a.localeCompare(b)))
-    if (name.endsWith(".json"))
+    .sort((a, b) => a.localeCompare(b))) {
+    if (name.endsWith(".json")) {
       pieces.push(
         (
           JSON.parse(readFileSync(join(dir, name), "utf8")) as {
@@ -57,6 +58,8 @@ try {
           }
         ).files,
       );
+    }
+  }
   const merged = mergeTimings(pieces);
   const sorted = Object.fromEntries(
     Object.entries(merged).sort(([a], [b]) => a.localeCompare(b)),

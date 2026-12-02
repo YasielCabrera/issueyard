@@ -37,7 +37,7 @@ type RunSpec = { drive: DriveType; size: number };
 const SEED = 24;
 const PROBES = 3;
 /** Creation is timed each time the drive reaches one of these sizes. */
-const CHECKPOINTS = [500, 1_000, 2_000, 3_000, 5_000, 7_500];
+const CHECKPOINTS = [500, 1000, 2000, 3000, 5000, 7500];
 /** Probe documents take seed indices far from the seeded ones. */
 const PROBE_INDEX = 1_000_000;
 
@@ -49,10 +49,10 @@ type Checkpoint = {
   numberedMs: Timing;
 };
 /** Three cold syncs, or one above 2,500 documents, where each can take minutes. */
-const coldSyncsFor = (size: number) => (size > 2_500 ? 1 : 3);
+const coldSyncsFor = (size: number) => (size > 2500 ? 1 : 3);
 /** A cold sync is stopped here and records how many documents arrived. */
 const COLD_SYNC_CAP_MS = 600_000;
-const BUDGET = { numberedMs: 1_000, coldSyncMs: 60_000 };
+const BUDGET = { numberedMs: 1000, coldSyncMs: 60_000 };
 
 type Timing = { ms: number[]; min: number; median: number; max: number };
 
@@ -111,7 +111,9 @@ async function driveStorage(client: IReactorClient, driveId: string) {
       { cursor, limit: 500 },
     );
     childEdges += page.results.length;
-    if (!page.nextCursor || page.results.length === 0) break;
+    if (!page.nextCursor || page.results.length === 0) {
+      break;
+    }
     cursor = page.nextCursor;
   }
   const state = drive.state as Record<string, unknown>;
@@ -141,7 +143,9 @@ async function waitFor<T>(
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     const value = await probe();
-    if (value !== undefined) return value;
+    if (value !== undefined) {
+      return value;
+    }
     await new Promise((resolve) => setTimeout(resolve, everyMs));
   }
   return undefined;
@@ -159,7 +163,7 @@ async function counterOf(client: IReactorClient, id: string) {
 async function processorQuiet() {
   let last = -1;
   let since = Date.now();
-  while (Date.now() - since < 2_000) {
+  while (Date.now() - since < 2000) {
     const seen = q24Log().seen;
     if (seen !== last) {
       last = seen;
@@ -208,7 +212,9 @@ async function coldSync(
     configureReactor: (builder) => {
       builder.withGroupCommitPGlite({
         pg: new PGlite(),
-        onUnrecoverable: (cause) => console.error("peer store:", cause.message),
+        onUnrecoverable: (cause) => {
+          console.error("peer store:", cause.message);
+        },
       });
     },
   });
@@ -216,8 +222,9 @@ async function coldSync(
   try {
     await peer.attachDrive(driveId);
     const pull = () => {
-      for (const remote of peer.syncManager.list())
+      for (const remote of peer.syncManager.list()) {
         peer.syncManager.triggerPull(remote.meta.name);
+      }
     };
     // The newest document is the last to arrive; then check that all did.
     const lastArrived = await waitFor(
@@ -235,7 +242,7 @@ async function coldSync(
       Date.now() - started < COLD_SYNC_CAP_MS
     ) {
       pull();
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       count = await held(peer.client, ids);
     }
     const ms = count === ids.length ? Date.now() - started : null;
@@ -314,7 +321,9 @@ async function runOne(spec: RunSpec, progressFile: string) {
         start: seededTo,
         count: at - seededTo,
         onProgress: (created) => {
-          if (created % 200 === 0) progress(`seeded ${created}`);
+          if (created % 200 === 0) {
+            progress(`seeded ${created}`);
+          }
         },
       });
       ids.push(...seeded.ids);
@@ -365,7 +374,9 @@ async function runOne(spec: RunSpec, progressFile: string) {
     }
     const seedMs = Date.now() - seedStart;
     const last = checkpoints.at(-1);
-    if (!last) throw new Error("no checkpoint");
+    if (!last) {
+      throw new Error("no checkpoint");
+    }
     const storage = await driveStorage(switchboard.client, driveId);
     const allIds = [...ids, ...probeIds];
 
@@ -451,18 +462,19 @@ function runChild(spec: RunSpec, out: string, progressFile: string) {
           return null;
         }
       })();
-      if (signal === "SIGKILL")
+      if (signal === "SIGKILL") {
         resolve({ ...spec, stopped: "at the 30-minute cap", reached });
-      else if (code !== 0)
+      } else if (code === 0) {
+        resolve(
+          JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>,
+        );
+      } else {
         resolve({
           ...spec,
           crashed: `exit ${code}: ${stderr.slice(-600)}`,
           reached,
         });
-      else
-        resolve(
-          JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>,
-        );
+      }
     });
   });
 }
@@ -486,8 +498,9 @@ if (process.env.Q24_ONE) {
     .split(",")
     .map((entry) => {
       const [drive, size] = entry.trim().split(":");
-      if (drive !== "reactor-drive" && drive !== "document-drive")
+      if (drive !== "reactor-drive" && drive !== "document-drive") {
         throw new Error(`bad Q24_PLAN entry: ${entry}`);
+      }
       return { drive, size: Number(size) };
     });
   const work = join(TEST_DATA_ROOT, `q24-runs-${process.pid}`);
@@ -499,7 +512,7 @@ if (process.env.Q24_ONE) {
   );
   const before = machineFacts();
   const records: Record<string, unknown>[] = [];
-  const write = () =>
+  const write = () => {
     writeFileSync(
       outFile,
       `${JSON.stringify(
@@ -525,6 +538,7 @@ if (process.env.Q24_ONE) {
         2,
       )}\n`,
     );
+  };
   for (const [n, spec] of plan.entries()) {
     console.log(
       `[${n + 1}/${plan.length}] ${spec.drive} with ${spec.size} documents`,
@@ -543,7 +557,9 @@ if (process.env.Q24_ONE) {
 }
 
 function summary(record: Record<string, unknown>) {
-  if (!("numberedMs" in record)) return JSON.stringify(record).slice(0, 400);
+  if (!("numberedMs" in record)) {
+    return JSON.stringify(record).slice(0, 400);
+  }
   const r = record as unknown as {
     seedMs: number;
     storedMs: Timing;

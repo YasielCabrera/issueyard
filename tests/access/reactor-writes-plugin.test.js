@@ -51,6 +51,7 @@ describe("reactor subgraph writes", () => {
       });
       id = await workspaceDrive(sb, mia.address);
     }, 120_000);
+
     afterAll(() => sb?.stop());
 
     // AC 14-24
@@ -62,9 +63,9 @@ describe("reactor subgraph writes", () => {
         const result = await graphql(url, EXECUTE, variables, mia);
         expect(result.errors, path).toEqual([refusal]);
       }
-      expect(await graphqlOverWebSocket(sb, EXECUTE, variables, mia)).toEqual([
-        refusal,
-      ]);
+      await expect(
+        graphqlOverWebSocket(sb, EXECUTE, variables, mia),
+      ).resolves.toEqual([refusal]);
       const deleted = await graphql(`${sb.url}/graphql/r`, DELETE, { id }, mia);
       expect(deleted.errors).toEqual([refusal]);
       const created = await graphql(
@@ -74,7 +75,7 @@ describe("reactor subgraph writes", () => {
         mia,
       );
       expect(created.errors).toEqual([refusal]);
-      expect(await driveName(sb, id)).toBe("workspace");
+      await expect(driveName(sb, id)).resolves.toBe("workspace");
     });
 
     // AC 14-24
@@ -86,7 +87,7 @@ describe("reactor subgraph writes", () => {
         operator,
       );
       expect(result.errors).toEqual([]);
-      expect(await driveName(sb, id)).toBe("renamed by the operator");
+      await expect(driveName(sb, id)).resolves.toBe("renamed by the operator");
     });
 
     // AC 14-24

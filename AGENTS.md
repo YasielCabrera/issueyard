@@ -24,7 +24,7 @@ The jobs of `.github/workflows/ci.yml` run side by side; none waits for another:
 
 | Job | Runs | Budget |
 |---|---|---|
-| `checks` | `scripts/ci/checks.ts`: tsc, lint, format, `ph model check`, `ph host check` for every host, links, criteria, perf, topology; lists every failure | 90 s |
+| `checks` | `pnpm check` (`scripts/check.ts`): the type checks of the root, `hosts/` and `ui/routes/`, lint, format, `ph model check`, `ph host check` for every host, links, criteria, perf, topology; lists every failure | 90 s |
 | `node N` | Its share of the Vitest files that need no build | 110 s |
 | `browser N` | The Connect build, then its share of the Playwright files and of the Vitest files that read the build; a re-run of a tree CI already built restores the build instead | 155 s |
 
@@ -40,6 +40,12 @@ Adding a test:
 
 Run the same checks locally:
 
-- `pnpm ci:checks`: everything the `checks` job runs.
+- `pnpm check`: everything the `checks` job runs. The pre-push hook runs it too.
 - `pnpm test`, `pnpm test:desktop` (builds first) and `pnpm e2e`: every test file.
 - `NODE_SHARDS=5 BROWSER_SHARDS=13 pnpm ci:shard node 1`: one CI shard, as CI splits it.
+
+### Hooks and toolchain
+
+- `pnpm install` installs git hooks with hk (`hk.pkl`), except when `CI` is set. Pre-commit formats the staged files with oxfmt, stages the result and lints them with `bun lint`. Pre-push runs `pnpm check`. Never commit or push with `--no-verify`; fix what the hook reports.
+- pnpm installs, Vitest tests on Node, oxfmt formats. `bun check` type-checks and `bun lint` lints, from the exact bun canary pinned in `devDependencies`, because `bun lint` exists only in canaries. Spec 17 "Toolchain" has the measured reasons for each choice.
+- `pnpm typecheck`, `pnpm lint`, `pnpm lint:fix`, `pnpm fmt` and `pnpm fmt --check` run one check each. With a global bun, `bun check`, `bun lint` and `bun fmt` run the scripts of the same name.

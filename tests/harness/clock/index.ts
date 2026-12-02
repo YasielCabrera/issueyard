@@ -15,7 +15,9 @@ export const systemClock: Clock = {
   nowMs: () => Date.now(),
   after(delayMs, callback) {
     const timer = setTimeout(callback, delayMs);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   },
 };
 
@@ -66,7 +68,9 @@ export class TestClock implements Clock {
       const next = this.#pending
         .filter((pending) => pending.dueMs <= target)
         .sort((a, b) => a.dueMs - b.dueMs || a.seq - b.seq)[0];
-      if (!next) break;
+      if (!next) {
+        break;
+      }
       this.#pending = this.#pending.filter((pending) => pending !== next);
       this.#nowMs = next.dueMs;
       next.callback();

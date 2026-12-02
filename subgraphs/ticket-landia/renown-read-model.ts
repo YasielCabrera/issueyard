@@ -62,13 +62,17 @@ async function fetchProfile(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ethAddress: address }),
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return null;
+    }
     const { profile } = (await response.json()) as {
       profile?: Partial<Profile> | null;
     };
-    if (!profile?.documentId) return null;
+    if (!profile?.documentId) {
+      return null;
+    }
     return {
       documentId: profile.documentId,
       username: profile.username ?? null,
@@ -150,7 +154,9 @@ export class RenownReadModelSubgraph extends Subgraph {
         }),
         resolve: async ({ args, subgraph }) => {
           const { input } = args;
-          if (!input.did) return [];
+          if (!input.did) {
+            return [];
+          }
           const { rows, from } = await lookupCredentials(
             { ...input, did: input.did },
             subgraph.deps(),

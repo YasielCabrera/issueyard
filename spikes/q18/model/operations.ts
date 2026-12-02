@@ -20,7 +20,9 @@ function seenOf(action: Action): SeenEntry {
 
 function record(state: { seen: SeenEntry[] }, action: Action) {
   state.seen.push(seenOf(action));
-  if (state.seen.length > SEEN_LIMIT) state.seen.shift();
+  if (state.seen.length > SEEN_LIMIT) {
+    state.seen.shift();
+  }
 }
 
 export const spikeOperations = spikeModel.module("spike", {
@@ -58,7 +60,9 @@ export const spikeOperations = spikeModel.module("spike", {
       errors: { ItemNotFound: { code: "ITEM_NOT_FOUND" } },
       reduce(state, input, { errors, action }) {
         const item = state.items.find((entry) => entry.id === input.id);
-        if (!item) throw new errors.ItemNotFound(`No item ${input.id}.`);
+        if (!item) {
+          throw new errors.ItemNotFound(`No item ${input.id}.`);
+        }
         item.label = input.label;
         record(state, action);
       },

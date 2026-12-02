@@ -61,7 +61,9 @@ async function write(
     const receipt = await Promise.race([
       handle.readable,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("not readable after 20 s")), 20_000),
+        setTimeout(() => {
+          reject(new Error("not readable after 20 s"));
+        }, 20_000),
       ),
     ]);
     const outcome = {
@@ -533,7 +535,9 @@ try {
   const text = shorten(report);
   writeFileSync(join(REPO_ROOT, "spikes/q02/last-run.json"), `${text}\n`);
   console.log(text);
-  for (const peer of peers) await peer.stop().catch(() => undefined);
+  for (const peer of peers) {
+    await peer.stop().catch(() => undefined);
+  }
   await switchboard.stop().catch(() => undefined);
   await renown.stop().catch(() => undefined);
 }

@@ -98,7 +98,9 @@ function writeTestPackage(dir: string, pkg: TestPackage): string {
   ];
   for (const [key, subPath] of entries) {
     const source = pkg[key];
-    if (!source) continue;
+    if (!source) {
+      continue;
+    }
     const target = join(root, "dist/node", subPath);
     mkdirSync(target, { recursive: true });
     writeFileSync(
@@ -197,7 +199,9 @@ export async function startTestSwitchboard(
     },
     driveUrl: (slugOrId) => `${url}/d/${slugOrId}`,
     async stop() {
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       stopped = true;
       await handle.shutdown();
       if (!options.keepData && !options.dataDir) {

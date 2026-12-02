@@ -8,9 +8,13 @@ const TEXT_ATTRIBUTES = new Set(["title", "placeholder", "alt", "aria-label"]);
 
 /** The string literals an expression can evaluate to: `"a"`, `` `a` ``, `x ? "a" : "b"`, `x || "a"`. */
 function literals(node: AstNode | null): string[] {
-  if (!node) return [];
+  if (!node) {
+    return [];
+  }
   const value = stringValue(node);
-  if (value !== null) return [value];
+  if (value !== null) {
+    return [value];
+  }
   if (node.type === "ConditionalExpression") {
     return [
       ...literals(child(node, "consequent")),
@@ -27,11 +31,11 @@ function literals(node: AstNode | null): string[] {
 }
 
 function tooLong(text: string): boolean {
-  return text.replace(/\s+/g, " ").trim().length > 1;
+  return text.replaceAll(/\s+/g, " ").trim().length > 1;
 }
 
 function quote(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = text.replaceAll(/\s+/g, " ").trim();
   return JSON.stringify(flat.length > 40 ? `${flat.slice(0, 40)}…` : flat);
 }
 
@@ -55,21 +59,26 @@ export function jsxLiteralsIn(file: string, source: string): string[] {
       );
     } else if (node.type === "JSXExpressionContainer" && inChildren) {
       for (const text of literals(child(node, "expression"))) {
-        if (tooLong(text))
+        if (tooLong(text)) {
           fail(node.start, `JSX string literal ${quote(text)}`);
+        }
       }
     } else if (node.type === "JSXAttribute") {
       const name = child(node, "name");
       const attribute =
         name?.type === "JSXIdentifier" ? (name.name as string) : null;
-      if (!attribute || !TEXT_ATTRIBUTES.has(attribute)) return;
+      if (!attribute || !TEXT_ATTRIBUTES.has(attribute)) {
+        return;
+      }
       const value = child(node, "value");
       const texts =
         value?.type === "JSXExpressionContainer"
           ? literals(child(value, "expression"))
           : literals(value);
       for (const text of texts) {
-        if (tooLong(text)) fail(node.start, `${attribute}=${quote(text)}`);
+        if (tooLong(text)) {
+          fail(node.start, `${attribute}=${quote(text)}`);
+        }
       }
     }
   });
@@ -105,6 +114,8 @@ export function checkJsxLiterals(root: string): CheckResult {
 
 if (import.meta.main) {
   const result = checkJsxLiterals(process.cwd());
-  for (const failure of result.failures) console.error(failure);
+  for (const failure of result.failures) {
+    console.error(failure);
+  }
   process.exitCode = result.failures.length > 0 ? 1 : 0;
 }

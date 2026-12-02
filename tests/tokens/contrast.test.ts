@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 // AC 12-3: the token pairs of 12 §8 criterion 3 meet the APCA targets of
 // 12 §1 in both themes.
 import type { Declarations } from "./css.js";
@@ -9,9 +10,14 @@ function theme(dark: boolean): Declarations {
   const tokens: Declarations = new Map();
   for (const file of ["style.css", "ui/style.css"]) {
     const css = read(file);
-    for (const [k, v] of declarationsOf(css, ":root")) tokens.set(k, v);
-    if (dark)
-      for (const [k, v] of declarationsOf(css, ":root.dark")) tokens.set(k, v);
+    for (const [k, v] of declarationsOf(css, ":root")) {
+      tokens.set(k, v);
+    }
+    if (dark) {
+      for (const [k, v] of declarationsOf(css, ":root.dark")) {
+        tokens.set(k, v);
+      }
+    }
   }
   return tokens;
 }

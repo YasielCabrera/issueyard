@@ -108,6 +108,7 @@ const index = path.join(
 );
 const source = readFileSync(index, "utf8").split("\n");
 source.forEach((line, i) => {
-  if (line.includes("setupMiddleware("))
+  if (line.includes("setupMiddleware(")) {
     console.log(`${index}:${i + 1}: ${line.trim()}`);
+  }
 });

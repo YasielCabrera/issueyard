@@ -13,7 +13,9 @@ const plugin = {
     /** @param {any} options @param {any} ctx */
     transformServerOptions: (options, ctx) => {
       const port = Number(process.env.Q33_TRY_PORT);
-      if (!port) return options;
+      if (!port) {
+        return options;
+      }
       ctx.config.server.port = port;
       return { ...options, port };
     },

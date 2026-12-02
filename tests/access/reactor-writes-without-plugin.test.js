@@ -43,7 +43,7 @@ describe("reactor subgraph writes", () => {
         mia,
       );
       expect(result.errors).toEqual([]);
-      expect(await driveName(sb, id)).toBe("renamed by mia");
+      await expect(driveName(sb, id)).resolves.toBe("renamed by mia");
     } finally {
       await sb.stop();
     }

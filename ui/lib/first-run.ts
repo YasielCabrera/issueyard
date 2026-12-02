@@ -15,14 +15,18 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 export function localSwitchboardOrigin(
   defaultDrivesUrl: string | undefined,
 ): string | undefined {
-  if (!defaultDrivesUrl) return undefined;
+  if (!defaultDrivesUrl) {
+    return undefined;
+  }
   let url: URL;
   try {
     url = new URL(defaultDrivesUrl);
   } catch {
     return undefined;
   }
-  if (!LOOPBACK_HOSTS.has(url.hostname)) return undefined;
+  if (!LOOPBACK_HOSTS.has(url.hostname)) {
+    return undefined;
+  }
   url.hostname = "127.0.0.1";
   return url.origin;
 }
@@ -74,8 +78,9 @@ export async function claimInstall(
   const body = (await response.json().catch(() => undefined)) as
     | { restart?: boolean; error?: { code?: string; owner?: string } }
     | undefined;
-  if (response.ok)
+  if (response.ok) {
     return body?.restart ? { kind: "restart" } : { kind: "claimed" };
+  }
   if (body?.error?.code === "INSTALL_CLAIMED") {
     return { kind: "taken", owner: body.error.owner };
   }
@@ -168,18 +173,22 @@ export async function hostKey(
     };
   }
   switch (body.state) {
-    case "delegated":
+    case "delegated": {
       return { kind: "delegated" };
-    case "pending":
+    }
+    case "pending": {
       return { kind: "pending", approveUrl: body.approveUrl ?? "" };
-    case "unfinished":
+    }
+    case "unfinished": {
       return {
         kind: "unfinished",
         reason: body.reason ?? "failed",
         address: body.address,
       };
-    default:
+    }
+    default: {
       return { kind: "none" };
+    }
   }
 }
 
