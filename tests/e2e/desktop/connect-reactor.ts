@@ -51,6 +51,15 @@ type PageReactor = {
             collectionId: { key: string },
             channel: object,
           ): Promise<unknown>;
+          list(): {
+            meta: { collectionId: { key: string } };
+            channel: {
+              inbox: { items: unknown[] };
+              outbox: { items: unknown[] };
+              deadLetter: { items: unknown[] };
+            };
+          }[];
+          getSyncStatus(documentId: string): string | undefined;
         };
       };
     };
@@ -78,6 +87,40 @@ export async function attachDrive(
     },
     { driveId, url: `${switchboardUrl}/graphql/r` },
   );
+}
+
+/**
+ * Connect's sync status for a document: `SYNCED` once the Switchboard has
+ * acknowledged everything Connect sent for it.
+ */
+export function syncStatusInConnect(page: Page, documentId: string) {
+  return page.evaluate(
+    (id) =>
+      (
+        window as unknown as { ph: PageReactor }
+      ).ph.reactorClientModule.reactorModule.syncModule.syncManager.getSyncStatus(
+        id,
+      ) ?? null,
+    documentId,
+  );
+}
+
+/** What waits in the mailboxes of Connect's remote for drive `driveId`, or null without one. */
+export function mailboxesInConnect(page: Page, driveId: string) {
+  return page.evaluate((key) => {
+    const remote = (
+      window as unknown as { ph: PageReactor }
+    ).ph.reactorClientModule.reactorModule.syncModule.syncManager
+      .list()
+      .find((candidate) => candidate.meta.collectionId.key === key);
+    if (!remote) return null;
+    const { inbox, outbox, deadLetter } = remote.channel;
+    return {
+      inbox: inbox.items.length,
+      outbox: outbox.items.length,
+      deadLetter: deadLetter.items.length,
+    };
+  }, `drive.main.${driveId}`);
 }
 
 export type ConnectDrive = {

@@ -291,8 +291,10 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
 
       // AC 16-8
       it("accepts a test identity from the Renown double", async () => {
+        // The Switchboard verifies through its own read model, which asks
+        // the double (04 "Offline and credential expiry").
         expect(running().log()).toContain(
-          `Renown credentials will be verified against ${renown.url}`,
+          "Renown credentials will be verified against this switchboard's own renown read model",
         );
         const graphql = await fetch(`${running().switchboardUrl}/graphql`, {
           method: "POST",
@@ -303,6 +305,13 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           body: JSON.stringify({ query: "{ __typename }" }),
         });
         expect(graphql.status).toBe(200);
+        expect(renown.lookups).toContainEqual(
+          expect.objectContaining({
+            appKey: owner.appKey,
+            found: true,
+            client: "node",
+          }),
+        );
       });
 
       // AC 15-3, AC 14-25

@@ -34,7 +34,12 @@ import {
   type ClientPeer,
 } from "../../tests/harness/two-reactors/index.ts";
 
-const ports = { switchboardPort: 17879, connectPort: 16879 };
+const ports = {
+  switchboardPort: Number(
+    process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  ),
+  connectPort: Number(process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879),
+};
 const probeDir = path.join(projectRoot, "hosts", "q23-probe");
 
 function writeProbeHost() {
@@ -191,7 +196,18 @@ async function variant(offlineCredentials: boolean, restart: boolean) {
     await page.goto(`${stack.connectUrl}/onboarding`);
     await page.getByRole("button", { name: "Sign in with Renown" }).click();
     await page.getByRole("button", { name: "Sign in as owner" }).click();
-    await page.getByText("No workspace yet").waitFor({ timeout: 60_000 });
+    // The first run also delegates the Switchboard's key (15 "Desktop
+    // bootstrap", step 8): approve it as the owner on the double's console.
+    const done = page.getByText("No workspace yet");
+    const approve = page.getByRole("link", { name: "Approve on Renown" });
+    await done.or(approve).waitFor({ timeout: 60_000 });
+    if (await approve.isVisible()) {
+      await renown.approveConsole(
+        (await approve.getAttribute("href")) ?? "",
+        "owner",
+      );
+    }
+    await done.waitFor({ timeout: 60_000 });
     // The peer creates the drive, as M1's Connect would create a workspace
     // drive, and pushes it. Base-reducer 2: the desktop Switchboard
     // advertises base-reducers 1 and 2, and the peer holds a base-reducer 3

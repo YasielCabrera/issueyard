@@ -1,98 +1,177 @@
 // Working offline after one online sign-in (04 "Offline and credential
-// expiry"), within what Q23 recorded (spikes/q23): the local Switchboard
-// accepts an edit offline from a key it verified online since it started,
-// and an offline restart starts with Connect still signed in.
+// expiry"; spikes/q23): the desktop restarts with Renown unreachable, the
+// real Connect makes an edit with no online edit before it, the local
+// Switchboard accepts it from the credential it kept online, and the two
+// converge with no dead letter once Renown is back. A key the Switchboard
+// never verified online is still refused offline.
 import { t } from "../../../ui/strings/index.js";
-import { startClientPeer } from "../../harness/two-reactors/index.js";
+import { switchboardGraphql } from "../../desktop/switchboard-client.js";
+import {
+  addFolderInConnect,
+  attachDrive,
+  connectKey,
+  createDriveInConnect,
+  driveInConnect,
+  mailboxesInConnect,
+  syncStatusInConnect,
+} from "./connect-reactor.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
 
-async function switchboardHolds(
-  graphqlUrl: string,
+test.use({ desktopOptions: { renownOnline: true, name: "offline-start" } });
+
+/** What the desktop Switchboard's read model answers for one key. */
+async function readModelRows(
+  switchboardUrl: string,
   token: string,
-  driveId: string,
-  text: string,
+  address: string,
+  appKey: string,
 ) {
-  const response = await fetch(`${graphqlUrl}/r`, {
+  const response = await fetch(`${switchboardUrl}/graphql/renown-read-model`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
-      query: `{ document(idOrSlug: "${driveId}") { document { state } } }`,
+      query: `query ($input: RenownCredentialsInput!) {
+        renownCredentials(input: $input) { credentialSubjectId }
+      }`,
+      variables: {
+        input: {
+          driveId: `renown-${address}`,
+          ethAddress: address,
+          did: appKey,
+        },
+      },
     }),
   });
-  return (await response.text()).includes(text);
+  const body = (await response.json()) as {
+    data?: { renownCredentials: { credentialSubjectId: string }[] };
+  };
+  return body.data?.renownCredentials;
 }
 
-// AC 04-2
-test("after one online sign-in, an edit reaches the Switchboard offline, and the stack starts offline signed in", async ({
-  page,
-  desktop,
-}) => {
-  await finishFirstRun(page, "owner");
+const deadLetterLines = (log: string) =>
+  log.split("\n").filter((line) => line.includes("Dead letter"));
 
-  // A Connect-shaped reactor signed as the same account makes the edit;
-  // M0's Connect has no workspace drive to edit yet. It runs the project's
-  // flags, so it creates base-reducer 3 documents, which the desktop
-  // Switchboard accepts (spikes/q23, "Also observed").
-  const owner = await desktop.renown.identity("owner");
-  const graphqlUrl = `${desktop.stack.switchboardUrl}/graphql`;
-  const peer = await startClientPeer({
-    name: "connect",
-    identity: owner,
-    renown: desktop.renown,
-    switchboard: { graphqlUrl },
-    documentModels: [],
-  });
-  try {
-    const drive = await peer.client.write.drives.create({
-      global: { name: "offline" },
-    });
-    await drive.readable;
-    await peer.attachDrive(drive.documentId);
-    const token = await owner.bearerToken();
-    await expect
-      .poll(() =>
-        switchboardHolds(graphqlUrl, token, drive.documentId, drive.documentId),
-      )
-      .toBe(true);
+test.describe.serial("a restart without a network", () => {
+  // AC 04-2
+  test("Connect's offline edit reaches the local Switchboard, survives a reload, and converges when Renown returns", async ({
+    page,
+    desktop,
+  }) => {
+    test.setTimeout(300_000);
+    await finishFirstRun(page, "owner");
+    const switchboardUrl = desktop.stack.switchboardUrl;
+    // The test reads the Switchboard as the owner with a key of its own,
+    // which the Switchboard verifies, and keeps, while online.
+    const reader = await desktop.renown.identity("owner");
+    const switchboard = switchboardGraphql(
+      switchboardUrl,
+      await reader.bearerToken(),
+    );
 
-    // The Switchboard keeps the signer verdicts it got online in memory; a
-    // key it first meets offline is refused (spikes/q23).
-    await peer.client.write.drives.addFolder(drive.documentId, "online");
+    const driveId = await createDriveInConnect(page, "offline");
+    await attachDrive(page, switchboardUrl, driveId);
     await expect
-      .poll(() =>
-        switchboardHolds(graphqlUrl, token, drive.documentId, '"online"'),
-      )
-      .toBe(true);
+      .poll(() => switchboard.state(driveId), { timeout: 30_000 })
+      .toContain('"offline"');
+    // Connect keeps a remote it added across a reload only once the
+    // Switchboard acknowledged it; a reload before that drops the remote
+    // (spikes/q23, "Also observed").
+    await expect
+      .poll(() => syncStatusInConnect(page, driveId), { timeout: 30_000 })
+      .toBe("SYNCED");
+    const connectSigner = {
+      address: desktop.address.owner,
+      key: await connectKey(page),
+    };
 
     await desktop.renown.goOffline();
-    await peer.client.write.drives.addFolder(
-      drive.documentId,
-      "written-offline",
+    await desktop.restart();
+    await page.reload();
+    await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible(
+      { timeout: 30_000 },
+    );
+    await expect(page.getByText(t("onboarding.offline.title"))).toHaveCount(0);
+
+    // The first edit of this session, made offline.
+    await addFolderInConnect(page, driveId, "written-offline");
+    await expect
+      .poll(async () => (await driveInConnect(page, driveId))?.folders)
+      .toContain("written-offline");
+    await expect
+      .poll(() => switchboard.state(driveId), { timeout: 30_000 })
+      .toContain('"written-offline"');
+    expect(await switchboard.signers(driveId)).toContainEqual(connectSigner);
+    expect(desktop.stack.log()).toContain(
+      "renown_unreachable_kept_credentials",
     );
     await expect
-      .poll(
-        () =>
-          switchboardHolds(
-            graphqlUrl,
-            token,
-            drive.documentId,
-            "written-offline",
-          ),
-        { timeout: 30_000 },
-      )
-      .toBe(true);
-  } finally {
-    await peer.stop();
-  }
+      .poll(() => syncStatusInConnect(page, driveId), { timeout: 30_000 })
+      .toBe("SYNCED");
+    await page.reload();
+    await expect
+      .poll(async () => (await driveInConnect(page, driveId))?.folders, {
+        timeout: 30_000,
+      })
+      .toContain("written-offline");
 
-  await desktop.restart();
-  await page.reload();
-  await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible({
-    timeout: 30_000,
+    // Renown returns: one more edit, and both sides hold both folders.
+    await desktop.renown.goOnline();
+    await addFolderInConnect(page, driveId, "written-online");
+    await expect
+      .poll(() => switchboard.state(driveId), { timeout: 30_000 })
+      .toContain('"written-online"');
+    expect((await driveInConnect(page, driveId))?.folders.toSorted()).toEqual([
+      "written-offline",
+      "written-online",
+    ]);
+    await expect
+      .poll(() => mailboxesInConnect(page, driveId), { timeout: 30_000 })
+      .toEqual({ inbox: 0, outbox: 0, deadLetter: 0 });
+    expect(deadLetterLines(desktop.stack.log())).toEqual([]);
   });
-  await expect(page.getByText(t("onboarding.offline.title"))).toHaveCount(0);
-  await desktop.renown.goOnline();
+
+  // AC 04-20
+  test("a key the Switchboard never verified online is refused offline", async ({
+    desktop,
+  }) => {
+    test.setTimeout(180_000);
+    const switchboardUrl = desktop.stack.switchboardUrl;
+    const reader = await desktop.renown.identity("owner");
+    expect(
+      await readModelRows(
+        switchboardUrl,
+        await reader.bearerToken(),
+        reader.address,
+        reader.appKey,
+      ),
+    ).toEqual([{ credentialSubjectId: reader.appKey }]);
+    // Renown holds a credential for this key, for the same address, but the
+    // Switchboard never met the key before Renown went away.
+    const unseen = await desktop.renown.identity("owner");
+
+    await desktop.renown.goOffline();
+    await desktop.restart();
+    const response = await fetch(`${switchboardUrl}/graphql/r`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${await unseen.bearerToken()}`,
+      },
+      body: JSON.stringify({ query: "{ __typename }" }),
+    });
+    expect(response.status).toBe(401);
+    // The trust policy reads the same read model, which has nothing for it.
+    expect(
+      await readModelRows(
+        switchboardUrl,
+        await reader.bearerToken(),
+        unseen.address,
+        unseen.appKey,
+      ),
+    ).toEqual([]);
+    await desktop.renown.goOnline();
+  });
 });
