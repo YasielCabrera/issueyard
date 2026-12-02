@@ -1,0 +1,536 @@
+// The command palette (06 "Command palette") and the global shortcuts of 06
+// "Keyboard shortcuts", mounted once in the shell.
+import { useTheme } from "@powerhousedao/reactor-browser";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import {
+  FolderKanban,
+  LayoutGrid,
+  ListTodo,
+  Monitor,
+  Moon,
+  Plus,
+  Rows3,
+  Sun,
+  Ticket,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from "../components/ui/command.js";
+import { useSidebar } from "../components/ui/sidebar.js";
+import {
+  useOptionalIndexClient,
+  type SearchHit,
+  type TicketRow,
+} from "../lib/index-client.js";
+import { useWorkspace, useWorkspaceViews } from "../lib/workspace-root.js";
+import { useDebounced } from "../screens/views/hooks.js";
+import { savedViewOf } from "../screens/views/model/view-state.js";
+import { isAdmin, ticketKey } from "../screens/views/model/workspace.js";
+import { t } from "../strings/index.js";
+import { useActionTarget } from "../screens/views/actions/action-target.js";
+import { Hits } from "../screens/views/search/hits.js";
+import {
+  RecentTickets,
+  TicketActionPage,
+  TicketActions,
+  type ActionPage,
+} from "./palette-tickets.js";
+import { ShortcutsDialog } from "./shortcuts-dialog.js";
+import { isMod, isSingleKeyTarget, onShortcut } from "./shortcuts.js";
+
+const listeners = new Set<() => void>();
+/** Opens the palette from anywhere, such as the header's search button. */
+export function openPalette() {
+  for (const listener of listeners) listener();
+}
+
+/** A query that looks like a reference `resolveRef` can answer (06 "Refs"). */
+export const looksLikeRef = (text: string) =>
+  /^[A-Za-z][A-Za-z0-9]{0,9}-(·?[0-9A-Za-z]+)$/.test(text.trim()) ||
+  /^[\w.-]+\/[\w.-]+#\d+$/.test(text.trim()) ||
+  /^https?:\/\/github\.com\//.test(text.trim());
+
+export function CommandLayer() {
+  const [open, setOpen] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const data = useWorkspace();
+  const navigate = useNavigate();
+  const params = useParams({ strict: false }) as { projectKey?: string };
+  const { toggleSidebar } = useSidebar();
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    listeners.add(show);
+    return () => {
+      listeners.delete(show);
+    };
+  }, []);
+
+  useEffect(
+    () =>
+      onShortcut((event) => {
+        const key = event.key.toLowerCase();
+        if (isMod(event) && !event.altKey && key === "k") {
+          setOpen((v) => !v);
+          return true;
+        }
+        if (!data) return false;
+        const newTicket = () =>
+          void navigate({
+            to: ".",
+            search: (prev: Record<string, unknown>) => ({
+              ...prev,
+              newTicket: "1",
+            }),
+          } as never);
+        if (
+          isMod(event) &&
+          event.altKey &&
+          (key === "k" || event.code === "KeyK")
+        ) {
+          newTicket();
+          return true;
+        }
+        if (
+          !isSingleKeyTarget(event.target) ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey
+        )
+          return false;
+        if (event.key === "?") {
+          setShortcuts(true);
+          return true;
+        }
+        if (event.shiftKey) return false;
+        if (key === "n") {
+          newTicket();
+          return true;
+        }
+        if (key === "s" && params.projectKey && isAdmin(data.role)) {
+          void navigate({
+            to: "/$workspace/$projectKey/settings",
+            params: { workspace: data.slug, projectKey: params.projectKey },
+          } as never);
+          return true;
+        }
+        if (key === "b" && isAdmin(data.role)) {
+          void navigate({
+            to: "/$workspace/settings/projects",
+            params: { workspace: data.slug },
+          } as never);
+          return true;
+        }
+        return false;
+      }),
+    [data, navigate, params.projectKey],
+  );
+
+  return (
+    <>
+      <CommandDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("palette.title")}
+        description={t("palette.description")}
+        className="top-[20%] max-w-[512px] translate-y-0 sm:max-w-[512px]"
+        showCloseButton={false}
+      >
+        {open && (
+          <Palette
+            close={() => setOpen(false)}
+            toggleSidebar={toggleSidebar}
+            showShortcuts={() => {
+              setOpen(false);
+              setShortcuts(true);
+            }}
+          />
+        )}
+      </CommandDialog>
+      <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+    </>
+  );
+}
+
+function Palette(props: {
+  close: () => void;
+  toggleSidebar: () => void;
+  showShortcuts: () => void;
+}) {
+  const data = useWorkspace();
+  const views = useWorkspaceViews();
+  const index = useOptionalIndexClient();
+  const navigate = useNavigate();
+  const params = useParams({ strict: false }) as { projectKey?: string };
+  const { setTheme } = useTheme();
+  const inProject = data?.projects.find(
+    (p) => p.key.toLowerCase() === params.projectKey?.toLowerCase(),
+  );
+  const [input, setInput] = useState("");
+  const [page, setPage] = useState<ActionPage | null>(null);
+  const target = useActionTarget();
+  const [thisProject, setThisProject] = useState(!!inProject);
+  const text = useDebounced(input.trim(), 150);
+  const [found, setFound] = useState<{
+    key: string;
+    ref: TicketRow | null;
+    here: SearchHit[];
+    elsewhere: SearchHit[];
+  } | null>(null);
+  const searchable =
+    !page && !!data && !!index && (text.length >= 2 || looksLikeRef(text));
+  const searchKey = `${text}|${thisProject}`;
+  const hits =
+    searchable && found?.key === searchKey
+      ? found
+      : { ref: null, here: [], elsewhere: [] };
+
+  useEffect(() => {
+    if (!searchable || !data || !index) return;
+    let live = true;
+    const scoped = thisProject && inProject ? inProject.id : null;
+    void (async () => {
+      const [ref, here, all] = await Promise.all([
+        looksLikeRef(text)
+          ? index.resolveRef(data.workspaceId, text).catch(() => null)
+          : null,
+        index
+          .searchTickets(data.workspaceId, text, {
+            projectId: scoped,
+            first: 8,
+          })
+          .catch(() => []),
+        scoped
+          ? index
+              .searchTickets(data.workspaceId, text, { first: 13 })
+              .catch(() => [])
+          : [],
+      ]);
+      const refRow =
+        ref?.ticketId && (ref.kind === "TICKET" || ref.kind === "MOVED")
+          ? ((
+              await index
+                .ticketsByIds(data.workspaceId, [ref.ticketId])
+                .catch(() => [])
+            )[0] ?? null)
+          : null;
+      if (!live) return;
+      const skip = new Set([refRow?.id]);
+      setFound({
+        key: searchKey,
+        ref: refRow,
+        here: here.filter((h) => !skip.has(h.row.id)),
+        elsewhere: all
+          .filter((h) => h.row.projectId !== scoped && !skip.has(h.row.id))
+          .slice(0, 5),
+      });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [searchable, searchKey, data, index, text, thisProject, inProject]);
+
+  const go = (to: string, extra: Record<string, string> = {}) => {
+    props.close();
+    void navigate({
+      to,
+      params: { workspace: data?.slug ?? "", ...extra },
+    } as never);
+  };
+  const openTicket = (row: TicketRow) => {
+    props.close();
+    void navigate({
+      to: ".",
+      search: (prev: Record<string, unknown>) => ({
+        ...prev,
+        ticket: row.key ?? row.id,
+      }),
+    } as never);
+  };
+  const ticketItem = (row: TicketRow, hit?: SearchHit) => {
+    if (!data) return null;
+    // Degraded search returns no marks; the client marks the query's words (06).
+    const degraded = !!hit && hit.titleMarked == null;
+    return (
+      <CommandItem
+        key={row.id}
+        value={`ticket ${row.id} ${row.key ?? ""} ${row.title}`}
+        onSelect={() => openTicket(row)}
+      >
+        <Ticket />
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {ticketKey(row, data)}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <Hits
+            text={row.title}
+            marked={hit?.titleMarked}
+            query={degraded ? text : undefined}
+            className="truncate"
+          />
+          {hit?.snippet && (
+            <Hits
+              text={hit.snippet}
+              marked={degraded ? null : hit.snippet}
+              query={degraded ? text : undefined}
+              className="truncate text-xs text-muted-foreground"
+            />
+          )}
+        </span>
+      </CommandItem>
+    );
+  };
+
+  const savedViews = views
+    .map(savedViewOf)
+    .filter((v) => v && (!v.private || v.ownerAddress === data?.viewer));
+  const needle = input.trim().toLowerCase();
+
+  return (
+    <>
+      <div className="relative">
+        <CommandInput
+          value={input}
+          onValueChange={setInput}
+          placeholder={t("palette.placeholder")}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" && page && input === "") {
+              event.preventDefault();
+              setPage(null);
+              return;
+            }
+            if (event.key === "Tab" && inProject) {
+              event.preventDefault();
+              setThisProject((v) => !v);
+            }
+          }}
+        />
+        {inProject && (
+          <button
+            type="button"
+            onClick={() => setThisProject((v) => !v)}
+            className="absolute end-3 top-1/2 -translate-y-1/2 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+          >
+            {thisProject ? t("palette.scope.project") : t("palette.scope.all")}
+          </button>
+        )}
+      </div>
+      <CommandList className="max-h-[420px]">
+        <CommandEmpty>{t("palette.empty")}</CommandEmpty>
+        {page && target && (
+          <TicketActionPage target={target} page={page} close={props.close} />
+        )}
+        {!page && target && (
+          <TicketActions
+            target={target}
+            close={props.close}
+            onPage={(next) => {
+              setInput("");
+              setPage(next);
+            }}
+          />
+        )}
+        {!page && data && !needle && (
+          <RecentTickets data={data} onOpen={openTicket} />
+        )}
+        {!page && (
+          <>
+            {(hits.ref || hits.here.length > 0) && (
+              <CommandGroup heading={t("palette.tickets")} forceMount>
+                {hits.ref && ticketItem(hits.ref)}
+                {hits.here.map((h) => ticketItem(h.row, h))}
+              </CommandGroup>
+            )}
+            {hits.elsewhere.length > 0 && (
+              <CommandGroup heading={t("palette.otherProjects")} forceMount>
+                {hits.elsewhere.map((h) => ticketItem(h.row, h))}
+              </CommandGroup>
+            )}
+            {data && needle && (
+              <CommandGroup heading={t("palette.viewsAndProjects")}>
+                {data.projects
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <CommandItem
+                      key={p.id}
+                      value={`project ${p.name} ${p.key}`}
+                      onSelect={() =>
+                        go("/$workspace/$projectKey", { projectKey: p.key })
+                      }
+                    >
+                      <FolderKanban />
+                      {p.name}
+                      <CommandShortcut>{p.key}</CommandShortcut>
+                    </CommandItem>
+                  ))}
+                {savedViews.map(
+                  (v) =>
+                    v && (
+                      <CommandItem
+                        key={v.id}
+                        value={`view ${v.name}`}
+                        onSelect={() => {
+                          const project = data.projects.find(
+                            (p) => p.id === v.scope.projectId,
+                          );
+                          if (project)
+                            go("/$workspace/$projectKey/view/$viewId", {
+                              projectKey: project.key,
+                              viewId: v.id,
+                            });
+                          else
+                            go("/$workspace/all/view/$viewId", {
+                              viewId: v.id,
+                            });
+                        }}
+                      >
+                        <LayoutGrid />
+                        {v.name}
+                      </CommandItem>
+                    ),
+                )}
+              </CommandGroup>
+            )}
+            <CommandGroup heading={t("palette.commands")}>
+              {data && (
+                <CommandItem
+                  value={t("palette.cmd.newTicket")}
+                  onSelect={() => {
+                    props.close();
+                    void navigate({
+                      to: ".",
+                      search: (prev: Record<string, unknown>) => ({
+                        ...prev,
+                        newTicket: "1",
+                      }),
+                    } as never);
+                  }}
+                >
+                  <Plus />
+                  {t("palette.cmd.newTicket")}
+                  <CommandShortcut>{t("palette.key.n")}</CommandShortcut>
+                </CommandItem>
+              )}
+              <CommandItem
+                value={t("palette.cmd.board")}
+                onSelect={() => pressKey("1", props.close)}
+              >
+                <LayoutGrid />
+                {t("palette.cmd.board")}
+                <CommandShortcut>{t("palette.key.1")}</CommandShortcut>
+              </CommandItem>
+              <CommandItem
+                value={t("palette.cmd.table")}
+                onSelect={() => pressKey("2", props.close)}
+              >
+                <Rows3 />
+                {t("palette.cmd.table")}
+                <CommandShortcut>{t("palette.key.2")}</CommandShortcut>
+              </CommandItem>
+              <CommandItem
+                value={t("palette.cmd.sidebar")}
+                onSelect={() => {
+                  props.close();
+                  props.toggleSidebar();
+                }}
+              >
+                {t("palette.cmd.sidebar")}
+              </CommandItem>
+              <CommandItem
+                value={t("palette.cmd.light")}
+                onSelect={() => (setTheme("light"), props.close())}
+              >
+                <Sun />
+                {t("palette.cmd.light")}
+              </CommandItem>
+              <CommandItem
+                value={t("palette.cmd.dark")}
+                onSelect={() => (setTheme("dark"), props.close())}
+              >
+                <Moon />
+                {t("palette.cmd.dark")}
+              </CommandItem>
+              <CommandItem
+                value={t("palette.cmd.system")}
+                onSelect={() => (setTheme("system"), props.close())}
+              >
+                <Monitor />
+                {t("palette.cmd.system")}
+              </CommandItem>
+              <CommandItem
+                value={t("palette.cmd.shortcuts")}
+                onSelect={props.showShortcuts}
+              >
+                {t("palette.cmd.shortcuts")}
+                <CommandShortcut>{t("palette.key.question")}</CommandShortcut>
+              </CommandItem>
+            </CommandGroup>
+            {data && (
+              <CommandGroup heading={t("palette.navigate")}>
+                <CommandItem
+                  value={t("sidebar.nav.myTickets")}
+                  onSelect={() => go("/$workspace/my")}
+                >
+                  <ListTodo />
+                  {t("sidebar.nav.myTickets")}
+                </CommandItem>
+                <CommandItem
+                  value={t("sidebar.nav.allTickets")}
+                  onSelect={() => go("/$workspace/all")}
+                >
+                  <Rows3 />
+                  {t("sidebar.nav.allTickets")}
+                </CommandItem>
+                <CommandItem
+                  value={t("sidebar.nav.inbox")}
+                  onSelect={() => go("/$workspace/inbox")}
+                >
+                  {t("sidebar.nav.inbox")}
+                </CommandItem>
+                <CommandItem
+                  value={t("sidebar.settings")}
+                  onSelect={() => go("/$workspace/settings")}
+                >
+                  {t("sidebar.settings")}
+                </CommandItem>
+                {data.projects
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <CommandItem
+                      key={p.id}
+                      value={`go ${p.name}`}
+                      onSelect={() =>
+                        go("/$workspace/$projectKey", { projectKey: p.key })
+                      }
+                    >
+                      <FolderKanban />
+                      {t("palette.goTo", { name: p.name })}
+                    </CommandItem>
+                  ))}
+              </CommandGroup>
+            )}
+          </>
+        )}
+      </CommandList>
+    </>
+  );
+}
+
+/** Runs a view shortcut once the palette has closed, through the same handler. */
+function pressKey(key: string, close: () => void) {
+  close();
+  setTimeout(
+    () =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      ),
+    0,
+  );
+}

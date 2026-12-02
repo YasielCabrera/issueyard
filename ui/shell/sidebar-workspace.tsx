@@ -1,0 +1,222 @@
+// The sidebar of an open workspace (12 §4.1): the main items, favorite
+// workspace views, and the projects with their Board, favorite views and
+// Cycles. Which projects are expanded is kept per device.
+import { Link, useLocation } from "@tanstack/react-router";
+import {
+  ChevronRight,
+  Gauge,
+  Inbox,
+  ListTodo,
+  RefreshCw,
+  Rows3,
+  Settings,
+} from "lucide-react";
+import { useState } from "react";
+import {
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+} from "../components/ui/sidebar.js";
+import { useWorkspace } from "../lib/workspace-root.js";
+import { useFavoriteViews } from "../screens/views/data/saved-views.js";
+import { ViewIconGlyph } from "../screens/views/view-tabs.js";
+import { t } from "../strings/index.js";
+
+const EXPANDED = "ticket-landia:expanded-projects";
+
+function useExpanded() {
+  const [expanded, setExpanded] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(EXPANDED) ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = current.includes(id)
+        ? current.filter((x) => x !== id)
+        : [...current, id];
+      try {
+        localStorage.setItem(EXPANDED, JSON.stringify(next));
+      } catch {
+        // Per-device convenience only.
+      }
+      return next;
+    });
+  return { expanded, toggle };
+}
+
+export function WorkspaceNav() {
+  const data = useWorkspace()!;
+  const favorites = useFavoriteViews();
+  const { pathname } = useLocation();
+  const { expanded, toggle } = useExpanded();
+  const at = (path: string) => pathname.toLowerCase() === path.toLowerCase();
+  const ws = { workspace: data.slug };
+  const projects = data.projects
+    .filter((p) => !p.archived)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const workspaceFavorites = favorites.filter(
+    (v) => v.scope.kind === "WORKSPACE",
+  );
+  return (
+    <>
+      <SidebarGroup>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={at(`/${data.slug}/inbox`)}>
+              <Link to="/$workspace/inbox" params={ws}>
+                <Inbox />
+                <span>{t("sidebar.nav.inbox")}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={at(`/${data.slug}/my`)}>
+              <Link to="/$workspace/my" params={ws}>
+                <ListTodo />
+                <span>{t("sidebar.nav.myTickets")}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={at(`/${data.slug}/all`)}>
+              <Link to="/$workspace/all" params={ws}>
+                <Rows3 />
+                <span>{t("sidebar.nav.allTickets")}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          {workspaceFavorites.map((view) => (
+            <SidebarMenuItem key={view.id}>
+              <SidebarMenuButton
+                asChild
+                isActive={at(`/${data.slug}/all/view/${view.id}`)}
+                className="ps-6"
+              >
+                <Link
+                  to="/$workspace/all/view/$viewId"
+                  params={{ ...ws, viewId: view.id }}
+                >
+                  <ViewIconGlyph icon={view.icon} />
+                  <span>{view.name}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <Link to="/$workspace/dashboards" params={ws}>
+                <Gauge />
+                <span>{t("sidebar.nav.dashboards")}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroup>
+      <SidebarGroup>
+        <SidebarGroupLabel>{t("sidebar.projects")}</SidebarGroupLabel>
+        <SidebarMenu aria-label={t("sidebar.projects")}>
+          {projects.map((project) => {
+            const open = expanded.includes(project.id);
+            const params = { ...ws, projectKey: project.key };
+            const views = favorites.filter(
+              (v) => v.scope.projectId === project.id,
+            );
+            return (
+              <SidebarMenuItem key={project.id}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={at(`/${data.slug}/${project.key}`)}
+                >
+                  <Link to="/$workspace/$projectKey" params={params}>
+                    <span
+                      aria-hidden
+                      className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted font-mono text-[10px] font-semibold uppercase"
+                    >
+                      {project.key.slice(0, 3)}
+                    </span>
+                    <span className="truncate">{project.name}</span>
+                  </Link>
+                </SidebarMenuButton>
+                <SidebarMenuAction
+                  aria-label={t("sidebar.expandProject", {
+                    name: project.name,
+                  })}
+                  aria-expanded={open}
+                  onClick={() => toggle(project.id)}
+                >
+                  <ChevronRight className={open ? "rotate-90" : undefined} />
+                </SidebarMenuAction>
+                {open && (
+                  <SidebarMenuSub>
+                    <SidebarMenuSubItem>
+                      <SidebarMenuSubButton
+                        asChild
+                        isActive={at(`/${data.slug}/${project.key}`)}
+                      >
+                        <Link to="/$workspace/$projectKey" params={params}>
+                          {t("sidebar.board")}
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                    {views.map((view) => (
+                      <SidebarMenuSubItem key={view.id}>
+                        <SidebarMenuSubButton
+                          asChild
+                          isActive={at(
+                            `/${data.slug}/${project.key}/view/${view.id}`,
+                          )}
+                        >
+                          <Link
+                            to="/$workspace/$projectKey/view/$viewId"
+                            params={{ ...params, viewId: view.id }}
+                          >
+                            <ViewIconGlyph icon={view.icon} />
+                            <span>{view.name}</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                    {project.features.cycles && (
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild>
+                          <Link
+                            to="/$workspace/$projectKey/cycles"
+                            params={params}
+                          >
+                            <RefreshCw />
+                            {t("sidebar.cycles")}
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    )}
+                  </SidebarMenuSub>
+                )}
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroup>
+      <SidebarGroup>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <Link to="/$workspace/settings" params={ws}>
+                <Settings />
+                <span>{t("sidebar.settings")}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroup>
+    </>
+  );
+}

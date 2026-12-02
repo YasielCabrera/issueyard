@@ -1,0 +1,156 @@
+// Reads the open workspace once for the whole shell. The sidebar, the header
+// and the command palette sit outside the `$workspace` route's component, yet
+// they show the same projects, views and role as the page, so the shell
+// provides workspace-context's WorkspaceProvider itself, from the drive id the
+// `$workspace` route's loader resolved. The route then only gates its pages on
+// the workspace having loaded (WorkspaceGate).
+import { useDocumentsByIds } from "@powerhousedao/reactor-browser";
+import type { PHDocument } from "document-model";
+import { useRouterState } from "@tanstack/react-router";
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { ContentSkeleton } from "../shell/content-skeleton.js";
+import { rememberWorkspace } from "./links.js";
+import {
+  filesOfType,
+  useDriveFiles,
+  useWorkspaceData,
+  type WorkspaceData,
+} from "./workspace.js";
+import { WorkspaceProvider } from "./workspace-context.js";
+
+export const VIEW_TYPE = "ticket-landia/view";
+
+type Loaded = {
+  /** The drive the data was read from. */
+  driveId: string;
+  data: Omit<WorkspaceData, "slug"> | null | undefined;
+  views: PHDocument[];
+};
+
+/** `loading` until the workspace document arrives; `missing` on a drive without one. */
+export type WorkspaceStatus = "none" | "loading" | "missing" | "ready";
+
+const StatusContext = createContext<WorkspaceStatus>("none");
+const ViewsContext = createContext<PHDocument[]>([]);
+
+/** The saved view documents of the open workspace's drive (06 "Saved views"). */
+export const useWorkspaceViews = () => useContext(ViewsContext);
+
+/** Whether the route's workspace has loaded, is loading or isn't one. */
+export const useWorkspaceStatus = () => useContext(StatusContext);
+
+/** The `$workspace` route's slug and the drive id its loader resolved. */
+function useWorkspaceRoute() {
+  return useRouterState({
+    select: (state) => {
+      const match = state.matches.find(
+        (m) => m.routeId === "/_app/$workspace",
+      );
+      if (!match) return undefined;
+      const driveId = (match.loaderData as { driveId?: string } | undefined)
+        ?.driveId;
+      const slug = (match.params as { workspace?: string }).workspace;
+      return driveId && slug ? `${driveId}\n${slug}` : undefined;
+    },
+  });
+}
+
+/**
+ * Reads the workspace in a child of its own: the reactor's document hooks
+ * suspend while a document loads, and a document that arrives later (a view
+ * someone just saved) must not blank the shell, which keeps the last data.
+ */
+function WorkspaceLoader(props: {
+  driveId: string;
+  onLoad: (loaded: Loaded) => void;
+}) {
+  const data = useWorkspaceData(props.driveId);
+  const files = useDriveFiles(props.driveId);
+  const viewIds = useMemo(
+    () => filesOfType(files ?? [], VIEW_TYPE).map((node) => node.id),
+    [files],
+  );
+  const views = useDocumentsByIds(viewIds);
+  const { onLoad, driveId } = props;
+  useEffect(
+    () => onLoad({ driveId, data, views }),
+    [onLoad, driveId, data, views],
+  );
+  return null;
+}
+
+/** Provides the workspace of the URL's `$workspace` to everything in the shell. */
+export function ShellWorkspace(props: { children: ReactNode }) {
+  const route = useWorkspaceRoute();
+  const [driveId, slug] = route ? route.split("\n") : [];
+  const [loaded, setLoaded] = useState<Loaded>();
+  const current = loaded && loaded.driveId === driveId ? loaded : undefined;
+  const found = !!current?.data;
+  useEffect(() => {
+    if (found && slug) rememberWorkspace(slug);
+  }, [found, slug]);
+  if (!driveId || !slug)
+    return (
+      <StatusContext.Provider value="none">{props.children}</StatusContext.Provider>
+    );
+  const loader = (
+    <Suspense fallback={null}>
+      <WorkspaceLoader key={driveId} driveId={driveId} onLoad={setLoaded} />
+    </Suspense>
+  );
+  const status: WorkspaceStatus =
+    current?.data === null ? "missing" : current?.data ? "ready" : "loading";
+  if (!current?.data)
+    return (
+      <StatusContext.Provider value={status}>
+        {loader}
+        {props.children}
+      </StatusContext.Provider>
+    );
+  return (
+    <StatusContext.Provider value={status}>
+      {loader}
+      <WorkspaceProvider data={{ ...current.data, slug }}>
+        <ViewsContext.Provider value={current.views}>
+          {props.children}
+        </ViewsContext.Provider>
+      </WorkspaceProvider>
+    </StatusContext.Provider>
+  );
+}
+
+/** Saved view documents for tests, which render screens without the shell. */
+export function WorkspaceViewsProvider(props: {
+  views: PHDocument[];
+  children: ReactNode;
+}) {
+  return (
+    <StatusContext.Provider value="ready">
+      <ViewsContext.Provider value={props.views}>
+        {props.children}
+      </ViewsContext.Provider>
+    </StatusContext.Provider>
+  );
+}
+
+/**
+ * A workspace page: the skeleton while the workspace loads, `fallback` on a
+ * drive that isn't a workspace, else the page.
+ */
+export function WorkspaceGate(props: {
+  fallback: ReactNode;
+  children: ReactNode;
+}) {
+  const status = useWorkspaceStatus();
+  if (status === "missing") return <>{props.fallback}</>;
+  if (status !== "ready") return <ContentSkeleton />;
+  return <>{props.children}</>;
+}
