@@ -17,6 +17,7 @@ import type { BulkChange, EditPlan } from "./model/edits.js";
 import type { Scope } from "./model/groups.js";
 import type { LoadedGroup } from "./model/compose.js";
 import type { WorkspaceData } from "./model/workspace.js";
+import type { Tree } from "./tree/use-tree.js";
 
 export type ViewApi = {
   data: WorkspaceData;
@@ -37,6 +38,8 @@ export type ViewApi = {
   /** Runs a plan with overlays, a result toast and one Undo. */
   apply(plan: EditPlan): Promise<void>;
   bulk(rows: readonly TicketRow[], change: BulkChange): Promise<void>;
+  /** Nested sub-tickets and relation rows of the shown rows. */
+  tree: Tree;
   /** Opens the Move to project or Delete dialog for `rows`. */
   ticketDialog(kind: "move" | "delete", rows: TicketRow[]): void;
   newTicketIn(groupKey: string): void;

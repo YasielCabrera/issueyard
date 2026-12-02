@@ -46,6 +46,7 @@ import {
   ticketKey,
 } from "./model/workspace.js";
 import { ListState } from "./states.js";
+import { useTree } from "./tree/use-tree.js";
 import { useViewEdits } from "./undo/use-view-edits.js";
 import { Table } from "./table.js";
 import { ViewProvider, useSelection, type ViewApi } from "./view-context.js";
@@ -226,6 +227,12 @@ export function ViewScreen(props: ViewScreenProps) {
     myTickets,
   ]);
   const selection = useSelection(order);
+  const tree = useTree({
+    rows: order,
+    display: listDisplay,
+    showArchived: effective.display.showArchived,
+    workspaceId: data.workspaceId,
+  });
 
   useEffect(() => {
     selection.clear();
@@ -325,6 +332,7 @@ export function ViewScreen(props: ViewScreenProps) {
     openTicket,
     apply: edits.apply,
     bulk: edits.bulk,
+    tree,
     ticketDialog: (kind, rows) => setTicketDialog({ kind, rows }),
     newTicketIn: (groupKey) =>
       void navigate({

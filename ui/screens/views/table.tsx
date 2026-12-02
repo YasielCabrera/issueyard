@@ -53,6 +53,9 @@ import {
   TicketStatusIcon,
 } from "./ticket-bits.js";
 import { TicketMenuItems } from "./ticket-menu.js";
+import { NestToggle } from "./tree/nested.js";
+import type { RelationRow } from "./tree/tree-reads.js";
+import { CHILDREN_SHOWN, relationFrom } from "./tree/use-tree.js";
 import { useView } from "./view-context.js";
 
 const ROW = 40;
@@ -89,6 +92,13 @@ const WIDTH: Partial<Record<Property, number>> = {
 type Item =
   | { kind: "header"; group: LoadedGroup; id: string }
   | { kind: "row"; row: TicketRow; group: LoadedGroup }
+  | { kind: "child"; row: TicketRow; group: LoadedGroup }
+  | {
+      kind: "relation";
+      relation: RelationRow;
+      of: TicketRow;
+      group: LoadedGroup;
+    }
   | { kind: "more"; group: LoadedGroup }
   | { kind: "add"; group: LoadedGroup };
 
@@ -127,7 +137,17 @@ export function Table() {
         );
       if (!flat) list.push({ kind: "header", group, id });
       if (collapsed) continue;
-      for (const row of group.rows) list.push({ kind: "row", row, group });
+      for (const row of group.rows) {
+        list.push({ kind: "row", row, group });
+        for (const relation of view.tree.relationsOf(row.id))
+          list.push({ kind: "relation", relation, of: row, group });
+        if (view.tree.nested && row.childCount > 0 && view.tree.isOpen(row.id))
+          for (const child of (view.tree.childrenOf(row.id) ?? []).slice(
+            0,
+            CHILDREN_SHOWN,
+          ))
+            list.push({ kind: "child", row: child, group });
+      }
       if (group.hasMore && group.rows.length < group.count)
         list.push({ kind: "more", group });
       if (view.canEdit) list.push({ kind: "add", group });
@@ -139,6 +159,7 @@ export function Table() {
     view.scope,
     view.myTickets,
     view.canEdit,
+    view.tree,
     display,
     flat,
   ]);
@@ -222,6 +243,16 @@ export function Table() {
               )}
               {item.kind === "row" && (
                 <Row row={item.row} template={template} />
+              )}
+              {item.kind === "child" && (
+                <Row row={item.row} template={template} nested />
+              )}
+              {item.kind === "relation" && (
+                <RelationRowLine
+                  relation={item.relation}
+                  of={item.of}
+                  template={template}
+                />
               )}
               {item.kind === "more" && (
                 <Button
@@ -389,7 +420,32 @@ function GroupHeader(props: { group: LoadedGroup; template: string }) {
   );
 }
 
-function Row(props: { row: TicketRow; template: string }) {
+function RelationRowLine(props: {
+  relation: RelationRow;
+  of: TicketRow;
+  template: string;
+}) {
+  const { label, other } = relationFrom(props.relation, props.of.id);
+  return (
+    <div
+      role="row"
+      data-testid="relation-row"
+      className="grid h-10 min-w-fit items-center border-b border-border/60 text-xs text-muted-foreground"
+      style={{ gridTemplateColumns: props.template }}
+    >
+      <span />
+      <span className="flex min-w-0 items-center gap-1.5 ps-8 pe-2">
+        <span className="shrink-0">{t(`views.relation.${label}`)}</span>
+        <span className="shrink-0 tabular-nums text-foreground">
+          {other.key ?? ""}
+        </span>
+        <span className="truncate">{other.title}</span>
+      </span>
+    </div>
+  );
+}
+
+function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
   const view = useView();
   const { row } = props;
   const selected = view.selection.ids.has(row.id);
@@ -479,7 +535,7 @@ function Row(props: { row: TicketRow; template: string }) {
         <div
           role="row"
           tabIndex={0}
-          data-testid="ticket-row"
+          data-testid={props.nested ? "nested-row" : "ticket-row"}
           data-ticket={row.key ?? row.id}
           aria-selected={selected}
           onFocus={() => view.selection.setFocused(row.id)}
@@ -516,7 +572,15 @@ function Row(props: { row: TicketRow; template: string }) {
               )}
             />
           </span>
-          <span className="flex min-w-0 items-center gap-2 px-2">
+          <span
+            className={cn(
+              "flex min-w-0 items-center gap-2 px-2",
+              props.nested && "ps-8",
+            )}
+          >
+            {!props.nested && view.tree.nested && row.childCount > 0 && (
+              <NestToggle row={row} className="-ms-1" />
+            )}
             <TicketStatusIcon row={row} data={view.data} />
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {ticketKey(row, view.data)}

@@ -46,4 +46,15 @@ export const viewsActions = {
   "views.deleteTickets.done":
     "Deleted {count, plural, one {# ticket} other {# tickets}}",
   "views.deleteTickets.failedTickets": "Couldn't delete {keys}",
+
+  "views.tree.progress": "{done} / {total} done",
+  "views.tree.open": "Show the sub-tickets of {key}",
+  "views.tree.fold": "Fold the sub-tickets of {key}",
+  "views.tree.showAll": "Show all {count}",
+  "views.display.subTicketsCollapsed": "Start nested lists folded",
+  "views.relation.blocks": "Blocks",
+  "views.relation.blockedBy": "Blocked by",
+  "views.relation.duplicateOf": "Duplicate of",
+  "views.relation.duplicatedBy": "Duplicated by",
+  "views.relation.relatedTo": "Related to",
 } as const;

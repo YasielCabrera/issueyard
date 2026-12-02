@@ -63,8 +63,12 @@ import {
   UpdatedLine,
 } from "./ticket-bits.js";
 import { TicketMenuItems } from "./ticket-menu.js";
+import { NestedChildren, RelationLines } from "./tree/nested.js";
 import { useView } from "./view-context.js";
 import { viewerClock } from "./model/query.js";
+
+/** Cards list blocking and duplicate relations (06 "Board"). */
+const BOARD_RELATIONS = ["BLOCKS", "DUPLICATES"] as const;
 
 const has = (properties: readonly Property[], p: Property) =>
   properties.includes(p);
@@ -574,6 +578,8 @@ function CardBody(props: { row: TicketRow; selected?: boolean }) {
         )}
       </div>
       <p className="line-clamp-2 text-sm leading-snug">{row.title}</p>
+      <NestedChildren parent={row} />
+      <RelationLines row={row} kinds={BOARD_RELATIONS} />
       <div className="flex min-h-[22px] flex-wrap items-center gap-1">
         {has(properties, "project") && <Pill>{project?.key}</Pill>}
         {has(properties, "statusAge") && <StatusAgePill row={row} now={now} />}
@@ -587,7 +593,7 @@ function CardBody(props: { row: TicketRow; selected?: boolean }) {
         {has(properties, "estimate") && row.estimate != null && (
           <Pill>{row.estimate}</Pill>
         )}
-        {has(properties, "subTicketProgress") && (
+        {has(properties, "subTicketProgress") && !view.tree.nested && (
           <SubTicketProgress row={row} />
         )}
         {has(properties, "pullRequests") && <PullRequestPills row={row} />}

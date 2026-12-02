@@ -163,6 +163,15 @@ export function DisplayPanel(props: { onReset: () => void }) {
               set({ subTickets: { ...list.subTickets, nested: v } })
             }
           />
+          {list.subTickets.nested && (
+            <Toggle
+              label={t("views.display.subTicketsCollapsed")}
+              checked={list.subTickets.collapsed}
+              onChange={(v) =>
+                set({ subTickets: { ...list.subTickets, collapsed: v } })
+              }
+            />
+          )}
           <Toggle
             label={t("views.display.relations")}
             checked={list.showRelations}
