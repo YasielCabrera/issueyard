@@ -5,6 +5,7 @@ import {
   ReactorBuilder,
   ReactorClientBuilder,
   type DeadLetterPage,
+  type IEventBus,
   type IReactorClient,
   type ISyncAdmin,
   type ISyncInspector,
@@ -68,6 +69,8 @@ export type ClientPeer = {
   identity: TestIdentity;
   client: IReactorClient;
   syncManager: SyncManager;
+  /** The reactor's event bus, for job timings (`JobExecutorEventTypes`). */
+  eventBus: IEventBus;
   link: Link;
   /** Adds a `gql` remote for the drive, as Connect's `addRemoteDrive` does. */
   attachDrive(driveId: string): Promise<string>;
@@ -83,6 +86,11 @@ export type ClientPeerOptions = {
   /** Model modules such as `Spike`; materialized versions type-check as `object`. */
   documentModels: object[];
   featureFlags?: Partial<FeatureFlags>;
+  /**
+   * Changes the reactor builder after the harness has set it up, e.g. to
+   * store through `withGroupCommitPGlite` as Connect does, or to set keyframes.
+   */
+  configureReactor?: (builder: ReactorBuilder) => void;
 };
 
 function syncManagerOf(module: { reactorModule?: unknown }): SyncManager {
@@ -122,6 +130,7 @@ export async function startClientPeer(
     // Switchboard's verifier refuses a token that carries an audience.
     .withJwtHandler(() => identity.bearerToken())
     .withChannelScheme(ChannelScheme.CONNECT);
+  options.configureReactor?.(reactorBuilder);
   const module = await new ReactorClientBuilder()
     .withSigner(
       trustPolicy
@@ -138,6 +147,7 @@ export async function startClientPeer(
     identity,
     client: module.client,
     syncManager,
+    eventBus: (module.reactorModule as { eventBus: IEventBus }).eventBus,
     link,
     async attachDrive(driveId) {
       const remoteName = `${options.name}-${driveId}`;
@@ -312,6 +322,7 @@ export async function startTwoReactors(options: {
   documentModels: object[];
   switchboard?: Omit<TestSwitchboardOptions, "renown">;
   featureFlags?: Partial<FeatureFlags>;
+  configureReactor?: ClientPeerOptions["configureReactor"];
 }): Promise<TwoReactors> {
   const switchboard = await startTestSwitchboard({
     renown: options.renown,
@@ -328,6 +339,7 @@ export async function startTwoReactors(options: {
       switchboard,
       documentModels: options.documentModels,
       featureFlags: options.featureFlags,
+      configureReactor: options.configureReactor,
     });
     peers.push(peer);
     return peer;

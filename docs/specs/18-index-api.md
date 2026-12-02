@@ -354,7 +354,7 @@ Every other field reads only the tables of [03](03-domain-model.md#index-tables)
 |---|---|---|
 | `agents` (`lastUsedAt`) | `agent_calls`, the MCP server's table | A function of the agent-gateway module. Null on a replica, which has no such table. |
 | `resolveRef` | `numbers` of the project document, for a moved number and a deleted number. The `tickets` table holds only current keys. | `request.clients.read`, only when the `tickets` table has no match |
-| `indexStatus` | The `ticket-index` processor's lock and error rows for `state` and `error`; the ticket file nodes of the workspace's drives for `total` | The processor module's status function; `request.clients.read` |
+| `indexStatus` | The `ticket-index` processor's error rows and its progress against the documents it has claimed for `state` and `error`; no lock gates `onOperations` ([02](02-architecture.md#processor-instances), Q31); the ticket file nodes of the workspace's drives for `total` | The processor module's status function; `request.clients.read` |
 | `account` | The caller's account document | `request.clients.read` |
 | `myMemberships`, `membershipStatus` | Workspace documents and rosters; for `DELETED`, the slug reservation | `request.clients.read`; the allocator module |
 | `myDevices` | The owner's `devices` table | The devices module |

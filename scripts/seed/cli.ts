@@ -65,7 +65,7 @@ try {
           seed,
           count,
           onProgress: progress,
-        })
+        }).then(({ ids: _ids, ...printed }) => printed)
       : await seedRegistryDocument(switchboard.client, {
           driveId,
           seed,

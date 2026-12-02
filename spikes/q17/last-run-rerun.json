@@ -1,0 +1,1521 @@
+{
+  "question": "Q17, fixture 4 re-run",
+  "powerhouse": "6.3.0-dev.17",
+  "records": [
+    {
+      "variant": "baseline",
+      "size": 10000,
+      "rep": 1,
+      "elapsedMs": 1795566,
+      "crashed": "exit null",
+      "stderrHead": "[16:05:34.99] [switchboard][attachments] PH_ATTACHMENT_URL_SIGNING_SECRET is not set: signing attachment download URLs with a per-process secret\n[16:08:31.16] [reactor] Job d7dc31b4-0bdb-4a75-9e7c-11356fcac228 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:08:31.16] [reactor] Dead letter added for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o on channel 82fd5159-1f3f-47b9-8cc1-fbf0adfeceb6\n[16:08:31.17] [reactor] Dead letter (peer-Eilwnw4yAqzN80EjBdlnLwXLmnM1xyIdOylTb_maMgE, yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o, 53f534d2-513b-4f57-81ae-dd8ac9ea2eca__p0, ChannelError[inbox]: Failed to apply operations: The operation was aborted due to timeout, [])\n[16:08:32.74] [reactor] Job 33866fc2-3914-4872-a623-abaa31c83ebe for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:08:32.74] [reactor] Dead letter added for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o on channel 4b12bc66-d562-4c0c-b879-13ec415af9d9\n[16:08:32.74] [reactor] Dead letter (bob-Eilwnw4yAqzN80EjBdlnLwXLmnM1xyIdOylTb_maMgE, yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o, 93c6747e-a0a4-4d0b-8a9e-2b0da9f6bdd8__p0, ChannelError[inbox]: Failed to apply operations: The operation was aborted due to timeout, [])\n[16:09:01.93] [reactor] Job ac6b5608-e99d-4a25-a75a-a0d8eed5e747 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout",
+      "stderrTail": "significant divergence between local and incoming operations., [])\n[16:31:14.38] [reactor] Job e5590481-1fd2-43db-ab57-9f8d7a031e77 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:33:40.01] [reactor] Job 1bef7a69-7f4c-4a99-80cc-eb7ce7457162 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:34:06.16] [reactor] Job 2290481c-fbc7-40d6-8ff2-9bc32508ad67 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:34:36.25] [reactor] Job 9bbac805-27dd-465c-8c99-b884ec8fdb3a for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:34:37.77] [reactor] Job 97085524-46d8-4f77-92dd-6da2dd09a360 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n[16:35:06.48] [reactor] Job 6c62a3f8-51ea-439f-ae7f-870c1e7c6af0 for document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o failed with The operation was aborted due to timeout\n\n<--- Last few GCs --->\n\n[2929707:0x1e56b000]  1793735 ms: Mark-Compact 1980.5 (2094.7) -> 1948.6 (2094.7) MB, pooled: 1.2 MB, 85.32 / 0.00 ms (average mu = 0.295, current mu = 0.268) allocation failure; scavenge might not succeed\n[2929707:0x1e56b000]  1793840 ms: Mark-Compact 1980.6 (2095.0) -> 1948.9 (2095.0) MB, pooled: 1.0 MB, 77.28 / 0.00 ms (average mu = 0.281, current mu = 0.266) allocation failure; scavenge might not succeed\n\nFATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\n----- Native stack trace -----\n\n",
+      "reached": {
+        "step": "after requeue, 56 load jobs",
+        "atMs": 1208987,
+        "heapMb": 701,
+        "rssMb": 2999
+      },
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 2727,
+        "swapUsedMb": 6740,
+        "loadAverage": [
+          0.71,
+          0.94,
+          1.27
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4456 ps",
+          "11.9 34452 rustdesk",
+          "3.6 3280 systemd-logind",
+          "2.2 130368 vetra-code",
+          "1.6 16648 Xorg",
+          "1.3 15524 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "connect-storage",
+      "size": 10000,
+      "rep": 1,
+      "elapsedMs": 1800347,
+      "killed": "stopped at the 30-minute cap",
+      "reached": {
+        "step": "cold join",
+        "atMs": 1728054,
+        "heapMb": 458,
+        "rssMb": 1816
+      },
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 2727,
+        "swapUsedMb": 6740,
+        "loadAverage": [
+          0.71,
+          0.94,
+          1.27
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4456 ps",
+          "11.9 34452 rustdesk",
+          "3.6 3280 systemd-logind",
+          "2.2 130368 vetra-code",
+          "1.6 16648 Xorg",
+          "1.3 15524 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "small-state",
+      "size": 10000,
+      "rep": 1,
+      "seedMs": 38087,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 11073,
+            "state": "alice offline|10000|1",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 36573,
+            "state": "alice offline|10000|1",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 36573,
+            "state": "alice offline|10000|1",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 226,
+        "failed": 0,
+        "p50Ms": 3137,
+        "p95Ms": 7575,
+        "maxMs": 10894
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": null,
+        "outcome": {
+          "revision": 33761,
+          "state": "|9465|0",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 96,
+          "failed": 0,
+          "p50Ms": 1627,
+          "p95Ms": 3773,
+          "maxMs": 5272
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 2047,
+      "peakHeapMb": 795,
+      "elapsedMs": 1305231,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 2727,
+        "swapUsedMb": 6740,
+        "loadAverage": [
+          0.71,
+          0.94,
+          1.27
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4456 ps",
+          "11.9 34452 rustdesk",
+          "3.6 3280 systemd-logind",
+          "2.2 130368 vetra-code",
+          "1.6 16648 Xorg",
+          "1.3 15524 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 2500,
+      "rep": 1,
+      "seedMs": 11280,
+      "liveSyncMs": 160368,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 2503,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 5515,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 5516,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 57,
+        "failed": 0,
+        "p50Ms": 2986,
+        "p95Ms": 7816,
+        "maxMs": 12061
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 71362,
+        "outcome": {
+          "revision": 5465,
+          "state": "alice offline|0|2501",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 27,
+          "failed": 0,
+          "p50Ms": 1754,
+          "p95Ms": 4036,
+          "maxMs": 4053
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 2208,
+      "peakHeapMb": 626,
+      "elapsedMs": 252240,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4336,
+        "swapUsedMb": 7886,
+        "loadAverage": [
+          1.4,
+          1.48,
+          1.5
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4504 ps",
+          "11.8 34420 rustdesk",
+          "3.6 3296 systemd-logind",
+          "3.0 61460 chrome",
+          "2.1 132220 vetra-code",
+          "1.7 16392 Xorg"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 5000,
+      "rep": 1,
+      "seedMs": 38766,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5000,
+            "state": "|0|5000",
+            "syncStatus": "OUTGOING",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 12018,
+            "state": "alice offline|0|4896",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 12018,
+            "state": "|0|4897",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 102,
+        "failed": 2,
+        "p50Ms": 8597,
+        "p95Ms": 28034,
+        "maxMs": 30236
+      },
+      "requeue": {
+        "requeued": 2,
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5000,
+            "state": "|0|5000",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 12023,
+            "state": "alice offline|0|4900",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 12023,
+            "state": "|0|4901",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          }
+        }
+      },
+      "coldJoin": {
+        "ms": 371997,
+        "outcome": {
+          "revision": 12245,
+          "state": "|0|5000",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 52,
+          "failed": 0,
+          "p50Ms": 4302,
+          "p95Ms": 14638,
+          "maxMs": 17196
+        }
+      },
+      "stuck": [
+        "settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle offline: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "final settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5"
+      ],
+      "peakRssMb": 2364,
+      "peakHeapMb": 1111,
+      "elapsedMs": 1455205,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4336,
+        "swapUsedMb": 7886,
+        "loadAverage": [
+          1.4,
+          1.48,
+          1.5
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4504 ps",
+          "11.8 34420 rustdesk",
+          "3.6 3296 systemd-logind",
+          "3.0 61460 chrome",
+          "2.1 132220 vetra-code",
+          "1.7 16392 Xorg"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 7500,
+      "rep": 1,
+      "seedMs": 74401,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 7500,
+            "state": "|0|7500",
+            "syncStatus": "OUTGOING",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 378,
+            "state": "alice offline|0|300",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 378,
+            "state": "|0|301",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 10,
+        "failed": 2,
+        "p50Ms": 2559,
+        "p95Ms": 30499,
+        "maxMs": 30499
+      },
+      "requeue": {
+        "requeued": 2,
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 7500,
+            "state": "|0|7500",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: Excessive reshuffle detected: 7227 operations in scope \"global\" of document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o exceeds the threshold of 1000. This indicates a significant divergence between local and incoming operations."
+            ]
+          },
+          "alice": {
+            "revision": 7300,
+            "state": "alice offline|0|1100",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 6909,
+            "state": "|0|1150",
+            "syncStatus": "ERROR",
+            "deadLetters": 9,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout",
+              "ChannelError[inbox]: Failed to apply operations: Excessive reshuffle detected: 7227 operations in scope \"global\" of document yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o exceeds the threshold of 1000. This indicates a significant divergence between local and incoming operations."
+            ]
+          }
+        }
+      },
+      "coldJoin": {
+        "ms": null,
+        "outcome": {
+          "revision": 14799,
+          "state": "|0|4474",
+          "syncStatus": "OUTGOING_AND_INCOMING",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 66,
+          "failed": 0,
+          "p50Ms": 6597,
+          "p95Ms": 20613,
+          "maxMs": 23068
+        }
+      },
+      "stuck": [
+        "settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":7500,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle offline: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":7500,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "final settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":7500,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle after requeue: settle timed out: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":7500,\"local\":0}:ERROR|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M"
+      ],
+      "peakRssMb": 3532,
+      "peakHeapMb": 1811,
+      "elapsedMs": 1570141,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4336,
+        "swapUsedMb": 7886,
+        "loadAverage": [
+          1.4,
+          1.48,
+          1.5
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4504 ps",
+          "11.8 34420 rustdesk",
+          "3.6 3296 systemd-logind",
+          "3.0 61460 chrome",
+          "2.1 132220 vetra-code",
+          "1.7 16392 Xorg"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 2500,
+      "rep": 1,
+      "seedMs": 11325,
+      "liveSyncMs": 177232,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 2503,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 6469,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 6470,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 57,
+        "failed": 0,
+        "p50Ms": 3054,
+        "p95Ms": 8098,
+        "maxMs": 15617
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 79801,
+        "outcome": {
+          "revision": 6419,
+          "state": "alice offline|0|2501",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 27,
+          "failed": 0,
+          "p50Ms": 1790,
+          "p95Ms": 4422,
+          "maxMs": 4536
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 2816,
+      "peakHeapMb": 516,
+      "elapsedMs": 277681,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 2500,
+      "rep": 2,
+      "seedMs": 11045,
+      "liveSyncMs": 172352,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 2503,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 6155,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 6155,
+            "state": "alice offline|0|2501",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 57,
+        "failed": 0,
+        "p50Ms": 3068,
+        "p95Ms": 8020,
+        "maxMs": 15204
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 77508,
+        "outcome": {
+          "revision": 6104,
+          "state": "alice offline|0|2501",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 27,
+          "failed": 0,
+          "p50Ms": 1684,
+          "p95Ms": 4408,
+          "maxMs": 4531
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 2701,
+      "peakHeapMb": 619,
+      "elapsedMs": 273094,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 5000,
+      "rep": 1,
+      "seedMs": 36100,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5001,
+            "state": "|0|5001",
+            "syncStatus": "OUTGOING",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 12180,
+            "state": "alice offline|0|4896",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 12620,
+            "state": "|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 103,
+        "failed": 1,
+        "p50Ms": 9147,
+        "p95Ms": 21583,
+        "maxMs": 30049
+      },
+      "requeue": {
+        "requeued": 1,
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 5387,
+            "state": "alice offline|0|5001",
+            "syncStatus": "OUTGOING",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 12624,
+            "state": "alice offline|0|5001",
+            "syncStatus": "ERROR",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 13006,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "coldJoin": {
+        "ms": 369731,
+        "outcome": {
+          "revision": 12520,
+          "state": "|0|5001",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 52,
+          "failed": 0,
+          "p50Ms": 4901,
+          "p95Ms": 15578,
+          "maxMs": 17927
+        }
+      },
+      "stuck": [
+        "settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "final settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5001,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle after requeue: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5387,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5"
+      ],
+      "peakRssMb": 3502,
+      "peakHeapMb": 1194,
+      "elapsedMs": 1445430,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 5000,
+      "rep": 2,
+      "seedMs": 35887,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5001,
+            "state": "alice offline|0|5000",
+            "syncStatus": "OUTGOING",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 12572,
+            "state": "alice offline|0|5000",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 10909,
+            "state": "|0|4497",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 99,
+        "failed": 1,
+        "p50Ms": 8496,
+        "p95Ms": 26412,
+        "maxMs": 30218
+      },
+      "requeue": {
+        "requeued": 1,
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5001,
+            "state": "alice offline|0|5000",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "alice": {
+            "revision": 12572,
+            "state": "alice offline|0|5000",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 12067,
+            "state": "alice offline|0|4901",
+            "syncStatus": "ERROR",
+            "deadLetters": 100,
+            "deadLetterErrors": [
+              "ChannelError[inbox]: Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          }
+        }
+      },
+      "coldJoin": {
+        "ms": 372762,
+        "outcome": {
+          "revision": 12472,
+          "state": "alice offline|0|5000",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 52,
+          "failed": 0,
+          "p50Ms": 4494,
+          "p95Ms": 15611,
+          "maxMs": 16220
+        }
+      },
+      "stuck": [
+        "settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle offline: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "final settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5001,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle after requeue: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5001,\"local\":0}:ERROR|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ"
+      ],
+      "peakRssMb": 3557,
+      "peakHeapMb": 1073,
+      "elapsedMs": 1466618,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "timeout-270s",
+      "size": 5000,
+      "rep": 1,
+      "seedMs": 36031,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 5003,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 11901,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 11902,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 107,
+        "failed": 0,
+        "p50Ms": 7902,
+        "p95Ms": 24250,
+        "maxMs": 49318
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 353002,
+        "outcome": {
+          "revision": 11801,
+          "state": "alice offline|0|5001",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 52,
+          "failed": 0,
+          "p50Ms": 4415,
+          "p95Ms": 14900,
+          "maxMs": 15942
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 3529,
+      "peakHeapMb": 1205,
+      "elapsedMs": 1162754,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "keyframe-1000",
+      "size": 5000,
+      "rep": 1,
+      "seedMs": 35893,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5001,
+            "state": "|0|5001",
+            "syncStatus": "OUTGOING",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 10889,
+            "state": "alice offline|0|4496",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 12588,
+            "state": "|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 99,
+        "failed": 1,
+        "p50Ms": 7860,
+        "p95Ms": 19105,
+        "maxMs": 30063
+      },
+      "requeue": {
+        "requeued": 1,
+        "converged": false,
+        "peers": {
+          "switchboard": {
+            "revision": 5001,
+            "state": "|0|5001",
+            "syncStatus": "ERROR",
+            "deadLetters": 1,
+            "deadLetterErrors": [
+              "Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "alice": {
+            "revision": 12044,
+            "state": "alice offline|0|4901",
+            "syncStatus": "ERROR",
+            "deadLetters": 100,
+            "deadLetterErrors": [
+              "ChannelError[inbox]: Failed to apply operations: The operation was aborted due to timeout"
+            ]
+          },
+          "bob": {
+            "revision": 12588,
+            "state": "|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "coldJoin": {
+        "ms": 360766,
+        "outcome": {
+          "revision": 12488,
+          "state": "|0|5001",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 52,
+          "failed": 0,
+          "p50Ms": 4183,
+          "p95Ms": 15209,
+          "maxMs": 17059
+        }
+      },
+      "stuck": [
+        "settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "final settle: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5001,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5",
+        "settle after requeue: settle stalled for 60000 ms: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":5001,\"local\":0}:ERROR|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ"
+      ],
+      "peakRssMb": 3555,
+      "peakHeapMb": 1286,
+      "elapsedMs": 1369759,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "connect-storage",
+      "size": 5000,
+      "rep": 1,
+      "seedMs": 35598,
+      "liveSyncMs": null,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 5003,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 11954,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 11955,
+            "state": "alice offline|0|5001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 107,
+        "failed": 0,
+        "p50Ms": 7880,
+        "p95Ms": 23912,
+        "maxMs": 40997
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 353687,
+        "outcome": {
+          "revision": 11854,
+          "state": "alice offline|0|5001",
+          "syncStatus": "SYNCED",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 52,
+          "failed": 0,
+          "p50Ms": 4281,
+          "p95Ms": 14738,
+          "maxMs": 16151
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 3591,
+      "peakHeapMb": 1257,
+      "elapsedMs": 1158498,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4191,
+        "swapUsedMb": 7434,
+        "loadAverage": [
+          1.37,
+          1.49,
+          1.46
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.6 34572 rustdesk",
+          "3.6 3044 systemd-logind",
+          "2.6 62460 chrome",
+          "2.0 256824 vetra-code",
+          "1.7 16276 Xorg",
+          "1.3 15932 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "connect-storage",
+      "size": 10000,
+      "rep": 1,
+      "elapsedMs": 1800362,
+      "killed": "stopped at the 30-minute cap",
+      "reached": {
+        "seedMs": 126876,
+        "liveSyncMs": null,
+        "loadJobsSoFar": {
+          "count": 114,
+          "failed": 0,
+          "p50Ms": 10226,
+          "p95Ms": 35621,
+          "maxMs": 65207
+        },
+        "fixture": {
+          "converged": false,
+          "peers": {
+            "switchboard": {
+              "revision": 10000,
+              "state": "|0|10000",
+              "syncStatus": "OUTGOING",
+              "deadLetters": 0,
+              "deadLetterErrors": []
+            },
+            "alice": {
+              "revision": 15813,
+              "state": "alice offline|0|6396",
+              "syncStatus": "OUTGOING",
+              "deadLetters": 0,
+              "deadLetterErrors": []
+            },
+            "bob": {
+              "revision": 18282,
+              "state": "|0|7045",
+              "syncStatus": "OUTGOING_AND_INCOMING",
+              "deadLetters": 0,
+              "deadLetterErrors": []
+            }
+          }
+        },
+        "loadJobs": {
+          "count": 140,
+          "failed": 0,
+          "p50Ms": 13992,
+          "p95Ms": 48211,
+          "maxMs": 65207
+        },
+        "stuck": [
+          "settle: settle timed out: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj",
+          "settle offline: settle timed out: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj",
+          "final settle: settle timed out: switchboard:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj1F3M6JeYA1o:{\"document\":2,\"global\":10000,\"local\":0}:OUTGOING|peer:yV3cJrI1qdBMPVa-2oZ7A5InQ2qDwQMj"
+        ],
+        "step": "cold join",
+        "atMs": 1779541,
+        "heapMb": 729,
+        "rssMb": 3521
+      },
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 4417,
+        "swapUsedMb": 7525,
+        "loadAverage": [
+          1.57,
+          1.53,
+          1.48
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "11.5 34328 rustdesk",
+          "3.6 3168 systemd-logind",
+          "2.0 271492 vetra-code",
+          "1.7 16332 Xorg",
+          "1.3 15032 ChatGPT",
+          "0.9 18968 rustdesk"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 1000,
+      "rep": 1,
+      "seedMs": 2905,
+      "liveSyncMs": 34115,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 1003,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 2033,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 2033,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 27,
+        "failed": 0,
+        "p50Ms": 1165,
+        "p95Ms": 3057,
+        "maxMs": 3139
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 14309,
+        "outcome": {
+          "revision": 2012,
+          "state": "alice offline|0|1001",
+          "syncStatus": "OUTGOING",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 12,
+          "failed": 0,
+          "p50Ms": 712,
+          "p95Ms": 1474,
+          "maxMs": 1474
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 1730,
+      "peakHeapMb": 426,
+      "elapsedMs": 61650,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 1810,
+        "swapUsedMb": 7586,
+        "loadAverage": [
+          0.81,
+          0.63,
+          0.71
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "125 266552 node-MainThread",
+          "11.1 34680 rustdesk",
+          "3.7 3228 systemd-logind",
+          "1.8 271716 vetra-code",
+          "1.7 15344 Xorg",
+          "1.3 15600 ChatGPT"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 1000,
+      "rep": 2,
+      "seedMs": 2726,
+      "liveSyncMs": 31845,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 1003,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 1884,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 1884,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 27,
+        "failed": 0,
+        "p50Ms": 1020,
+        "p95Ms": 3710,
+        "maxMs": 5262
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 13559,
+        "outcome": {
+          "revision": 1863,
+          "state": "alice offline|0|1001",
+          "syncStatus": "OUTGOING",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 12,
+          "failed": 0,
+          "p50Ms": 654,
+          "p95Ms": 1547,
+          "maxMs": 1547
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 1680,
+      "peakHeapMb": 374,
+      "elapsedMs": 58796,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 2302,
+        "swapUsedMb": 7629,
+        "loadAverage": [
+          1.44,
+          0.85,
+          0.78
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4500 ps",
+          "11.1 34576 rustdesk",
+          "3.7 3228 systemd-logind",
+          "2.4 266676 node-MainThread",
+          "1.8 267268 vetra-code",
+          "1.7 15340 Xorg"
+        ]
+      }
+    },
+    {
+      "variant": "baseline",
+      "size": 1000,
+      "rep": 3,
+      "seedMs": 3036,
+      "liveSyncMs": 35118,
+      "fixture": {
+        "converged": true,
+        "peers": {
+          "switchboard": {
+            "revision": 1003,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "alice": {
+            "revision": 2157,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          },
+          "bob": {
+            "revision": 2157,
+            "state": "alice offline|0|1001",
+            "syncStatus": "SYNCED",
+            "deadLetters": 0,
+            "deadLetterErrors": []
+          }
+        }
+      },
+      "loadJobs": {
+        "count": 27,
+        "failed": 0,
+        "p50Ms": 1281,
+        "p95Ms": 3769,
+        "maxMs": 4031
+      },
+      "requeue": null,
+      "coldJoin": {
+        "ms": 15388,
+        "outcome": {
+          "revision": 2136,
+          "state": "alice offline|0|1001",
+          "syncStatus": "OUTGOING",
+          "deadLetters": 0,
+          "deadLetterErrors": []
+        },
+        "loadJobs": {
+          "count": 12,
+          "failed": 0,
+          "p50Ms": 802,
+          "p95Ms": 1514,
+          "maxMs": 1514
+        }
+      },
+      "stuck": [],
+      "peakRssMb": 1703,
+      "peakHeapMb": 358,
+      "elapsedMs": 64132,
+      "machine": {
+        "cpu": "Intel(R) Core(TM) 7 150U",
+        "logicalCores": 12,
+        "ramMb": 7627,
+        "availableMb": 2421,
+        "swapUsedMb": 7644,
+        "loadAverage": [
+          1.24,
+          0.91,
+          0.81
+        ],
+        "node": "v26.13.1",
+        "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+        "busiestProcesses": [
+          "100 4500 ps",
+          "11.1 34576 rustdesk",
+          "3.7 3228 systemd-logind",
+          "1.8 266928 vetra-code",
+          "1.7 15324 Xorg",
+          "1.4 198876 node-MainThread"
+        ]
+      }
+    }
+  ]
+}

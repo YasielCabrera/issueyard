@@ -1,0 +1,1311 @@
+{
+  "question": "Q24",
+  "powerhouse": "6.3.0-dev.17",
+  "budgets": {
+    "numberedMs": 1000,
+    "coldSyncMs": 60000
+  },
+  "machine": {
+    "cpu": "Intel(R) Core(TM) 7 150U",
+    "logicalCores": 12,
+    "ramMb": 7627,
+    "availableMb": 2027,
+    "swapUsedMb": 7590,
+    "loadAverage": [
+      1.51,
+      1.47,
+      1.47
+    ],
+    "node": "v26.13.1",
+    "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+    "busiestProcesses": [
+      "113 264344 node-MainThread",
+      "100 4500 ps",
+      "11.3 34560 rustdesk",
+      "3.7 3212 systemd-logind",
+      "3.1 25572 pnpm",
+      "1.9 265012 vetra-code"
+    ]
+  },
+  "plan": "default",
+  "records": [
+    {
+      "drive": "reactor-drive",
+      "size": 10000,
+      "stopped": "at the 30-minute cap",
+      "reached": {
+        "checkpoints": [
+          {
+            "documents": 500,
+            "seedPerDocumentMs": 108.8,
+            "storedMs": {
+              "ms": [
+                65,
+                73,
+                80
+              ],
+              "min": 65,
+              "median": 73,
+              "max": 80
+            },
+            "numberedMs": {
+              "ms": [
+                102,
+                101,
+                110
+              ],
+              "min": 101,
+              "median": 102,
+              "max": 110
+            }
+          },
+          {
+            "documents": 1000,
+            "seedPerDocumentMs": 359.9,
+            "storedMs": {
+              "ms": [
+                76,
+                85,
+                77
+              ],
+              "min": 76,
+              "median": 77,
+              "max": 85
+            },
+            "numberedMs": {
+              "ms": [
+                104,
+                113,
+                105
+              ],
+              "min": 104,
+              "median": 105,
+              "max": 113
+            }
+          },
+          {
+            "documents": 2000,
+            "seedPerDocumentMs": 1092.1,
+            "storedMs": {
+              "ms": [
+                76,
+                84,
+                71
+              ],
+              "min": 71,
+              "median": 76,
+              "max": 84
+            },
+            "numberedMs": {
+              "ms": [
+                106,
+                112,
+                99
+              ],
+              "min": 99,
+              "median": 106,
+              "max": 112
+            }
+          }
+        ],
+        "step": "seeded 2200",
+        "at": 1768770
+      }
+    },
+    {
+      "drive": "document-drive",
+      "size": 10000,
+      "stopped": "at the 30-minute cap",
+      "reached": {
+        "checkpoints": [
+          {
+            "documents": 500,
+            "seedPerDocumentMs": 87.6,
+            "storedMs": {
+              "ms": [
+                85,
+                111,
+                81
+              ],
+              "min": 81,
+              "median": 85,
+              "max": 111
+            },
+            "numberedMs": {
+              "ms": [
+                118,
+                142,
+                112
+              ],
+              "min": 112,
+              "median": 118,
+              "max": 142
+            }
+          },
+          {
+            "documents": 1000,
+            "seedPerDocumentMs": 137.3,
+            "storedMs": {
+              "ms": [
+                88,
+                110,
+                86
+              ],
+              "min": 86,
+              "median": 88,
+              "max": 110
+            },
+            "numberedMs": {
+              "ms": [
+                120,
+                163,
+                125
+              ],
+              "min": 120,
+              "median": 125,
+              "max": 163
+            }
+          },
+          {
+            "documents": 2000,
+            "seedPerDocumentMs": 228.2,
+            "storedMs": {
+              "ms": [
+                106,
+                92,
+                94
+              ],
+              "min": 92,
+              "median": 94,
+              "max": 106
+            },
+            "numberedMs": {
+              "ms": [
+                157,
+                128,
+                130
+              ],
+              "min": 128,
+              "median": 130,
+              "max": 157
+            }
+          },
+          {
+            "documents": 3000,
+            "seedPerDocumentMs": 367.2,
+            "storedMs": {
+              "ms": [
+                138,
+                110,
+                114
+              ],
+              "min": 110,
+              "median": 114,
+              "max": 138
+            },
+            "numberedMs": {
+              "ms": [
+                183,
+                150,
+                155
+              ],
+              "min": 150,
+              "median": 155,
+              "max": 183
+            }
+          }
+        ],
+        "step": "seeded 4600",
+        "at": 1779887
+      }
+    },
+    {
+      "drive": "reactor-drive",
+      "size": 1000,
+      "seedMs": 221804,
+      "checkpoints": [
+        {
+          "documents": 500,
+          "seedPerDocumentMs": 97.5,
+          "storedMs": {
+            "ms": [
+              94,
+              61,
+              71
+            ],
+            "min": 61,
+            "median": 71,
+            "max": 94
+          },
+          "numberedMs": {
+            "ms": [
+              136,
+              90,
+              101
+            ],
+            "min": 90,
+            "median": 101,
+            "max": 136
+          }
+        },
+        {
+          "documents": 1000,
+          "seedPerDocumentMs": 312.4,
+          "storedMs": {
+            "ms": [
+              66,
+              63,
+              82
+            ],
+            "min": 63,
+            "median": 66,
+            "max": 82
+          },
+          "numberedMs": {
+            "ms": [
+              97,
+              91,
+              110
+            ],
+            "min": 91,
+            "median": 97,
+            "max": 110
+          }
+        }
+      ],
+      "storedMs": {
+        "ms": [
+          66,
+          63,
+          82
+        ],
+        "min": 63,
+        "median": 66,
+        "max": 82
+      },
+      "numberedMs": {
+        "ms": [
+          97,
+          91,
+          110
+        ],
+        "min": 91,
+        "median": 97,
+        "max": 110
+      },
+      "coldSyncMs": {
+        "ms": [
+          213351,
+          176674,
+          117530
+        ],
+        "min": 117530,
+        "median": 176674,
+        "max": 213351
+      },
+      "coldSyncs": [
+        {
+          "ms": 213351,
+          "ranMs": 213352,
+          "documents": 1006,
+          "expected": 1006,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "allNodes is not iterable"
+        },
+        {
+          "ms": 176674,
+          "ranMs": 176675,
+          "documents": 1006,
+          "expected": 1006,
+          "driveStatus": "SYNCED",
+          "deadLetters": 0,
+          "listNodes": "allNodes is not iterable"
+        },
+        {
+          "ms": 117530,
+          "ranMs": 117531,
+          "documents": 1006,
+          "expected": 1006,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "allNodes is not iterable"
+        }
+      ],
+      "storage": {
+        "documentType": "powerhouse/reactor-drive",
+        "revisions": {
+          "document": 2085,
+          "global": 0,
+          "local": 0
+        },
+        "stateBytesByScope": {
+          "auth": 25,
+          "document": 61,
+          "global": 23,
+          "local": 50
+        },
+        "globalOperations": 0,
+        "globalStateKeys": [
+          "icon",
+          "name"
+        ],
+        "nodesInState": null,
+        "globalStateBytes": 23,
+        "childEdges": 1006
+      },
+      "storeBytes": 111170824,
+      "peakRssMb": 1385,
+      "budgets": {
+        "numberedWithin1s": true,
+        "coldSyncWithin60s": false
+      },
+      "elapsedMs": 736275
+    },
+    {
+      "drive": "document-drive",
+      "size": 1000,
+      "seedMs": 133864,
+      "checkpoints": [
+        {
+          "documents": 500,
+          "seedPerDocumentMs": 88,
+          "storedMs": {
+            "ms": [
+              84,
+              83,
+              98
+            ],
+            "min": 83,
+            "median": 84,
+            "max": 98
+          },
+          "numberedMs": {
+            "ms": [
+              117,
+              113,
+              129
+            ],
+            "min": 113,
+            "median": 117,
+            "max": 129
+          }
+        },
+        {
+          "documents": 1000,
+          "seedPerDocumentMs": 146.2,
+          "storedMs": {
+            "ms": [
+              78,
+              109,
+              88
+            ],
+            "min": 78,
+            "median": 88,
+            "max": 109
+          },
+          "numberedMs": {
+            "ms": [
+              118,
+              143,
+              124
+            ],
+            "min": 118,
+            "median": 124,
+            "max": 143
+          }
+        }
+      ],
+      "storedMs": {
+        "ms": [
+          78,
+          109,
+          88
+        ],
+        "min": 78,
+        "median": 88,
+        "max": 109
+      },
+      "numberedMs": {
+        "ms": [
+          118,
+          143,
+          124
+        ],
+        "min": 118,
+        "median": 124,
+        "max": 143
+      },
+      "coldSyncMs": {
+        "ms": [
+          168357,
+          188924,
+          155770
+        ],
+        "min": 155770,
+        "median": 168357,
+        "max": 188924
+      },
+      "coldSyncs": [
+        {
+          "ms": 168357,
+          "ranMs": 168358,
+          "documents": 1006,
+          "expected": 1006,
+          "driveStatus": "SYNCED",
+          "deadLetters": 0,
+          "listNodes": "ok"
+        },
+        {
+          "ms": 188924,
+          "ranMs": 188935,
+          "documents": 1006,
+          "expected": 1006,
+          "driveStatus": "SYNCED",
+          "deadLetters": 0,
+          "listNodes": "ok"
+        },
+        {
+          "ms": 155770,
+          "ranMs": 155770,
+          "documents": 1006,
+          "expected": 1006,
+          "driveStatus": "SYNCED",
+          "deadLetters": 0,
+          "listNodes": "ok"
+        }
+      ],
+      "storage": {
+        "documentType": "powerhouse/document-drive",
+        "revisions": {
+          "document": 1008,
+          "global": 2339,
+          "local": 0
+        },
+        "stateBytesByScope": {
+          "auth": 25,
+          "document": 61,
+          "global": 146799,
+          "local": 79
+        },
+        "globalOperations": 2339,
+        "globalStateKeys": [
+          "icon",
+          "name",
+          "nodes"
+        ],
+        "nodesInState": 1006,
+        "globalStateBytes": 146799,
+        "childEdges": 1006
+      },
+      "storeBytes": 278795528,
+      "peakRssMb": 1644,
+      "budgets": {
+        "numberedWithin1s": true,
+        "coldSyncWithin60s": false
+      },
+      "elapsedMs": 653670
+    },
+    {
+      "drive": "reactor-drive",
+      "size": 500,
+      "seedMs": 63790,
+      "checkpoints": [
+        {
+          "documents": 500,
+          "seedPerDocumentMs": 110.9,
+          "storedMs": {
+            "ms": [
+              70,
+              74,
+              77
+            ],
+            "min": 70,
+            "median": 74,
+            "max": 77
+          },
+          "numberedMs": {
+            "ms": [
+              107,
+              104,
+              106
+            ],
+            "min": 104,
+            "median": 106,
+            "max": 107
+          }
+        }
+      ],
+      "storedMs": {
+        "ms": [
+          70,
+          74,
+          77
+        ],
+        "min": 70,
+        "median": 74,
+        "max": 77
+      },
+      "numberedMs": {
+        "ms": [
+          107,
+          104,
+          106
+        ],
+        "min": 104,
+        "median": 106,
+        "max": 107
+      },
+      "coldSyncMs": {
+        "ms": [
+          86768,
+          67641,
+          41865
+        ],
+        "min": 41865,
+        "median": 67641,
+        "max": 86768
+      },
+      "coldSyncs": [
+        {
+          "ms": 86768,
+          "ranMs": 86769,
+          "documents": 503,
+          "expected": 503,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "allNodes is not iterable"
+        },
+        {
+          "ms": 67641,
+          "ranMs": 67642,
+          "documents": 503,
+          "expected": 503,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "allNodes is not iterable"
+        },
+        {
+          "ms": 41865,
+          "ranMs": 41865,
+          "documents": 503,
+          "expected": 503,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "allNodes is not iterable"
+        }
+      ],
+      "storage": {
+        "documentType": "powerhouse/reactor-drive",
+        "revisions": {
+          "document": 1119,
+          "global": 0,
+          "local": 0
+        },
+        "stateBytesByScope": {
+          "auth": 25,
+          "document": 61,
+          "global": 23,
+          "local": 50
+        },
+        "globalOperations": 0,
+        "globalStateKeys": [
+          "icon",
+          "name"
+        ],
+        "nodesInState": null,
+        "globalStateBytes": 23,
+        "childEdges": 503
+      },
+      "storeBytes": 82875656,
+      "peakRssMb": 1344,
+      "budgets": {
+        "numberedWithin1s": true,
+        "coldSyncWithin60s": false
+      },
+      "elapsedMs": 266462
+    },
+    {
+      "drive": "document-drive",
+      "size": 500,
+      "seedMs": 51932,
+      "checkpoints": [
+        {
+          "documents": 500,
+          "seedPerDocumentMs": 87,
+          "storedMs": {
+            "ms": [
+              100,
+              82,
+              91
+            ],
+            "min": 82,
+            "median": 91,
+            "max": 100
+          },
+          "numberedMs": {
+            "ms": [
+              167,
+              113,
+              121
+            ],
+            "min": 113,
+            "median": 121,
+            "max": 167
+          }
+        }
+      ],
+      "storedMs": {
+        "ms": [
+          100,
+          82,
+          91
+        ],
+        "min": 82,
+        "median": 91,
+        "max": 100
+      },
+      "numberedMs": {
+        "ms": [
+          167,
+          113,
+          121
+        ],
+        "min": 113,
+        "median": 121,
+        "max": 167
+      },
+      "coldSyncMs": {
+        "ms": [
+          90019,
+          52863,
+          51047
+        ],
+        "min": 51047,
+        "median": 52863,
+        "max": 90019
+      },
+      "coldSyncs": [
+        {
+          "ms": 90019,
+          "ranMs": 90020,
+          "documents": 503,
+          "expected": 503,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "ok"
+        },
+        {
+          "ms": 52863,
+          "ranMs": 52863,
+          "documents": 503,
+          "expected": 503,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "ok"
+        },
+        {
+          "ms": 51047,
+          "ranMs": 51048,
+          "documents": 503,
+          "expected": 503,
+          "driveStatus": "OUTGOING",
+          "deadLetters": 0,
+          "listNodes": "ok"
+        }
+      ],
+      "storage": {
+        "documentType": "powerhouse/document-drive",
+        "revisions": {
+          "document": 505,
+          "global": 1111,
+          "local": 0
+        },
+        "stateBytesByScope": {
+          "auth": 25,
+          "document": 61,
+          "global": 73361,
+          "local": 79
+        },
+        "globalOperations": 1111,
+        "globalStateKeys": [
+          "icon",
+          "name",
+          "nodes"
+        ],
+        "nodesInState": 503,
+        "globalStateBytes": 73361,
+        "childEdges": 503
+      },
+      "storeBytes": 124335368,
+      "peakRssMb": 1315,
+      "budgets": {
+        "numberedWithin1s": true,
+        "coldSyncWithin60s": false
+      },
+      "elapsedMs": 252239
+    }
+  ],
+  "earlierRuns": {
+    "note": "Runs of the same script on the same day before the checkpoint timing was added; their seeding was one step and their storage report covered the global scope only. Kept for the spread of the cold syncs.",
+    "records": [
+      {
+        "drive": "reactor-drive",
+        "size": 10000,
+        "stopped": "at the 30-minute cap",
+        "reached": {
+          "step": "seeded 2000",
+          "at": 1415242
+        },
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2159,
+          "swapUsedMb": 7423,
+          "loadAverage": [
+            1.03,
+            1.45,
+            1.48
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "141 266912 node-MainThread",
+            "11.5 38216 rustdesk",
+            "3.6 3260 systemd-logind",
+            "2.0 282204 vetra-code",
+            "1.7 16820 Xorg",
+            "1.3 16776 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "document-drive",
+        "size": 10000,
+        "stopped": "at the 30-minute cap",
+        "reached": {
+          "step": "seeded 4000",
+          "at": 1304595
+        },
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2159,
+          "swapUsedMb": 7423,
+          "loadAverage": [
+            1.03,
+            1.45,
+            1.48
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "141 266912 node-MainThread",
+            "11.5 38216 rustdesk",
+            "3.6 3260 systemd-logind",
+            "2.0 282204 vetra-code",
+            "1.7 16820 Xorg",
+            "1.3 16776 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "reactor-drive",
+        "size": 1000,
+        "seedMs": 232519,
+        "seedPerDocumentMs": 232.5,
+        "storedMs": {
+          "ms": [
+            63,
+            62,
+            61
+          ],
+          "min": 61,
+          "median": 62,
+          "max": 63
+        },
+        "numberedMs": {
+          "ms": [
+            102,
+            92,
+            90
+          ],
+          "min": 90,
+          "median": 92,
+          "max": 102
+        },
+        "coldSyncMs": {
+          "ms": [
+            115523,
+            168176,
+            215620
+          ],
+          "min": 115523,
+          "median": 168176,
+          "max": 215620
+        },
+        "coldSyncs": [
+          {
+            "ms": 115523,
+            "ranMs": 115524,
+            "documents": 1003,
+            "expected": 1003,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "allNodes is not iterable"
+          },
+          {
+            "ms": 168176,
+            "ranMs": 168177,
+            "documents": 1003,
+            "expected": 1003,
+            "driveStatus": "OUTGOING",
+            "deadLetters": 0,
+            "listNodes": "allNodes is not iterable"
+          },
+          {
+            "ms": 215620,
+            "ranMs": 215621,
+            "documents": 1003,
+            "expected": 1003,
+            "driveStatus": "OUTGOING",
+            "deadLetters": 0,
+            "listNodes": "allNodes is not iterable"
+          }
+        ],
+        "storage": {
+          "documentType": "powerhouse/reactor-drive",
+          "globalOperations": 0,
+          "globalStateKeys": [
+            "icon",
+            "name"
+          ],
+          "nodesInState": null,
+          "globalStateBytes": 23,
+          "childEdges": 1003
+        },
+        "storeBytes": 111351048,
+        "peakRssMb": 1370,
+        "budgets": {
+          "numberedWithin1s": true,
+          "coldSyncWithin60s": false
+        },
+        "elapsedMs": 746991,
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2159,
+          "swapUsedMb": 7423,
+          "loadAverage": [
+            1.03,
+            1.45,
+            1.48
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "141 266912 node-MainThread",
+            "11.5 38216 rustdesk",
+            "3.6 3260 systemd-logind",
+            "2.0 282204 vetra-code",
+            "1.7 16820 Xorg",
+            "1.3 16776 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "document-drive",
+        "size": 1000,
+        "seedMs": 116208,
+        "seedPerDocumentMs": 116.2,
+        "storedMs": {
+          "ms": [
+            76,
+            116,
+            83
+          ],
+          "min": 76,
+          "median": 83,
+          "max": 116
+        },
+        "numberedMs": {
+          "ms": [
+            116,
+            166,
+            115
+          ],
+          "min": 115,
+          "median": 116,
+          "max": 166
+        },
+        "coldSyncMs": {
+          "ms": [
+            230624,
+            162484,
+            159905
+          ],
+          "min": 159905,
+          "median": 162484,
+          "max": 230624
+        },
+        "coldSyncs": [
+          {
+            "ms": 230624,
+            "ranMs": 230625,
+            "documents": 1003,
+            "expected": 1003,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "ok"
+          },
+          {
+            "ms": 162484,
+            "ranMs": 162485,
+            "documents": 1003,
+            "expected": 1003,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "ok"
+          },
+          {
+            "ms": 159905,
+            "ranMs": 159906,
+            "documents": 1003,
+            "expected": 1003,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "ok"
+          }
+        ],
+        "storage": {
+          "documentType": "powerhouse/document-drive",
+          "globalOperations": 2302,
+          "globalStateKeys": [
+            "icon",
+            "name",
+            "nodes"
+          ],
+          "nodesInState": 1003,
+          "globalStateBytes": 146349,
+          "childEdges": 1003
+        },
+        "storeBytes": 273093896,
+        "peakRssMb": 1584,
+        "budgets": {
+          "numberedWithin1s": true,
+          "coldSyncWithin60s": false
+        },
+        "elapsedMs": 684608,
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2159,
+          "swapUsedMb": 7423,
+          "loadAverage": [
+            1.03,
+            1.45,
+            1.48
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "141 266912 node-MainThread",
+            "11.5 38216 rustdesk",
+            "3.6 3260 systemd-logind",
+            "2.0 282204 vetra-code",
+            "1.7 16820 Xorg",
+            "1.3 16776 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "reactor-drive",
+        "size": 500,
+        "seedMs": 55425,
+        "seedPerDocumentMs": 110.9,
+        "storedMs": {
+          "ms": [
+            63,
+            61,
+            61
+          ],
+          "min": 61,
+          "median": 61,
+          "max": 63
+        },
+        "numberedMs": {
+          "ms": [
+            100,
+            89,
+            89
+          ],
+          "min": 89,
+          "median": 89,
+          "max": 100
+        },
+        "coldSyncMs": {
+          "ms": [
+            54700,
+            113714,
+            122898
+          ],
+          "min": 54700,
+          "median": 113714,
+          "max": 122898
+        },
+        "coldSyncs": [
+          {
+            "ms": 54700,
+            "ranMs": 54700,
+            "documents": 503,
+            "expected": 503,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "allNodes is not iterable"
+          },
+          {
+            "ms": 113714,
+            "ranMs": 113715,
+            "documents": 503,
+            "expected": 503,
+            "driveStatus": "OUTGOING",
+            "deadLetters": 0,
+            "listNodes": "allNodes is not iterable"
+          },
+          {
+            "ms": 122898,
+            "ranMs": 122899,
+            "documents": 503,
+            "expected": 503,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "allNodes is not iterable"
+          }
+        ],
+        "storage": {
+          "documentType": "powerhouse/reactor-drive",
+          "globalOperations": 0,
+          "globalStateKeys": [
+            "icon",
+            "name"
+          ],
+          "nodesInState": null,
+          "globalStateBytes": 23,
+          "childEdges": 503
+        },
+        "storeBytes": 84538632,
+        "peakRssMb": 1267,
+        "budgets": {
+          "numberedWithin1s": true,
+          "coldSyncWithin60s": false
+        },
+        "elapsedMs": 361577,
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2136,
+          "swapUsedMb": 7525,
+          "loadAverage": [
+            1.16,
+            1.45,
+            1.44
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "119 265876 node-MainThread",
+            "11.4 36124 rustdesk",
+            "3.7 3240 systemd-logind",
+            "1.9 274336 vetra-code",
+            "1.7 16408 Xorg",
+            "1.3 15176 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "document-drive",
+        "size": 500,
+        "seedMs": 44483,
+        "seedPerDocumentMs": 89,
+        "storedMs": {
+          "ms": [
+            86,
+            69,
+            69
+          ],
+          "min": 69,
+          "median": 69,
+          "max": 86
+        },
+        "numberedMs": {
+          "ms": [
+            120,
+            100,
+            100
+          ],
+          "min": 100,
+          "median": 100,
+          "max": 120
+        },
+        "coldSyncMs": {
+          "ms": [
+            75975,
+            51186,
+            55037
+          ],
+          "min": 51186,
+          "median": 55037,
+          "max": 75975
+        },
+        "coldSyncs": [
+          {
+            "ms": 75975,
+            "ranMs": 75976,
+            "documents": 503,
+            "expected": 503,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "ok"
+          },
+          {
+            "ms": 51186,
+            "ranMs": 51187,
+            "documents": 503,
+            "expected": 503,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "ok"
+          },
+          {
+            "ms": 55037,
+            "ranMs": 55038,
+            "documents": 503,
+            "expected": 503,
+            "driveStatus": "SYNCED",
+            "deadLetters": 0,
+            "listNodes": "ok"
+          }
+        ],
+        "storage": {
+          "documentType": "powerhouse/document-drive",
+          "revisions": {
+            "document": 505,
+            "global": 1089,
+            "local": 0
+          },
+          "stateBytesByScope": {
+            "auth": 25,
+            "document": 61,
+            "global": 73349,
+            "local": 79
+          },
+          "globalOperations": 1089,
+          "globalStateKeys": [
+            "icon",
+            "name",
+            "nodes"
+          ],
+          "nodesInState": 503,
+          "globalStateBytes": 73349,
+          "childEdges": 503
+        },
+        "storeBytes": 122967304,
+        "peakRssMb": 1445,
+        "budgets": {
+          "numberedWithin1s": true,
+          "coldSyncWithin60s": false
+        },
+        "elapsedMs": 241524,
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2136,
+          "swapUsedMb": 7525,
+          "loadAverage": [
+            1.16,
+            1.45,
+            1.44
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "119 265876 node-MainThread",
+            "11.4 36124 rustdesk",
+            "3.7 3240 systemd-logind",
+            "1.9 274336 vetra-code",
+            "1.7 16408 Xorg",
+            "1.3 15176 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "reactor-drive",
+        "size": 2500,
+        "stopped": "at the 30-minute cap",
+        "reached": {
+          "step": "seeded 2000",
+          "at": 1334303
+        },
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2136,
+          "swapUsedMb": 7525,
+          "loadAverage": [
+            1.16,
+            1.45,
+            1.44
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "119 265876 node-MainThread",
+            "11.4 36124 rustdesk",
+            "3.7 3240 systemd-logind",
+            "1.9 274336 vetra-code",
+            "1.7 16408 Xorg",
+            "1.3 15176 ChatGPT"
+          ]
+        }
+      },
+      {
+        "drive": "document-drive",
+        "size": 2500,
+        "stopped": "at the 30-minute cap",
+        "reached": {
+          "step": "cold sync 3",
+          "at": 1774472
+        },
+        "machine": {
+          "cpu": "Intel(R) Core(TM) 7 150U",
+          "logicalCores": 12,
+          "ramMb": 7627,
+          "availableMb": 2136,
+          "swapUsedMb": 7525,
+          "loadAverage": [
+            1.16,
+            1.45,
+            1.44
+          ],
+          "node": "v26.13.1",
+          "store": "PGlite (in-process; Switchboard on disk, client peers in memory)",
+          "busiestProcesses": [
+            "119 265876 node-MainThread",
+            "11.4 36124 rustdesk",
+            "3.7 3240 systemd-logind",
+            "1.9 274336 vetra-code",
+            "1.7 16408 Xorg",
+            "1.3 15176 ChatGPT"
+          ]
+        }
+      }
+    ]
+  }
+}

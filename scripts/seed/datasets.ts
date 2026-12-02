@@ -39,6 +39,8 @@ export function seedHeader(
 export type DocumentsInDriveResult = {
   count: number;
   firstIds: string[];
+  /** Every id, in creation order. */
+  ids: string[];
   /** sha256 over every id in creation order: equal digests mean equal ids. */
   idsDigest: string;
 };
@@ -53,6 +55,8 @@ export async function seedDocumentsInDrive(
     driveId: string;
     seed: number;
     count: number;
+    /** The first index, to seed a drive in several steps. */
+    start?: number;
     documentType?: string;
     concurrency?: number;
     onProgress?: (created: number) => void;
@@ -62,8 +66,10 @@ export async function seedDocumentsInDrive(
   const firstIds: string[] = [];
   const concurrency = options.concurrency ?? 8;
   const ids: string[] = new Array<string>(concurrency);
-  for (let start = 0; start < options.count; start += concurrency) {
-    const end = Math.min(start + concurrency, options.count);
+  const all: string[] = [];
+  const last = (options.start ?? 0) + options.count;
+  for (let start = options.start ?? 0; start < last; start += concurrency) {
+    const end = Math.min(start + concurrency, last);
     const created = await Promise.all(
       Array.from({ length: end - start }, async (_, offset) => {
         const index = start + offset;
@@ -87,12 +93,18 @@ export async function seedDocumentsInDrive(
     );
     created.forEach((id, offset) => {
       ids[offset] = id;
+      all.push(id);
       digest.update(`${id}\n`);
       if (firstIds.length < 5) firstIds.push(id);
     });
     options.onProgress?.(end);
   }
-  return { count: options.count, firstIds, idsDigest: digest.digest("hex") };
+  return {
+    count: options.count,
+    firstIds,
+    ids: all,
+    idsDigest: digest.digest("hex"),
+  };
 }
 
 /** Registry entries, as the throwaway model's ADD_ITEM inputs, in batches. */

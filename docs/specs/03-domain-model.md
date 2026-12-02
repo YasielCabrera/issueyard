@@ -551,7 +551,7 @@ The list is complete: the subgraph reads no other table and no column that isn't
 Column rules that more than one spec depends on:
 
 - `tickets.updated_at` is the time of the last operation on the ticket that produces an activity entry ([05](05-tickets.md#activity-timeline)), whoever signed it. Hidden operations (`SET_SORT_KEY`, `ASSIGN_NUMBER`, `MARK_PUSHED`, reactions, watching) don't move it.
-- `head_operation_index` is the index of the last operation applied to the row's document. The processor skips an operation at or below it, which makes a second instance and a redelivery harmless.
+- `head_operation_index` is the index of the last operation applied to the row's document. The processor skips an operation at or below it, which makes a second instance and a redelivery harmless. A merge delivers an operation again with its id at a new index, so an operation above `head_operation_index` is applied even when its id was seen before; claims by id alone lose it ([02](02-architecture.md#processor-instances), Q27).
 - `index_changes.kind` is one of `ticket`, `project`, `plan`, `cycle`, `initiative`, `member`, `notification`. A subscriber whose cursor is older than the 24-hour prune gets a reset and refetches what it shows ([18](18-index-api.md#schema)).
 - `agents` has no `last_used_at`. The `agents` query in 18 reads it from the agent gateway's `agent_calls` table. The subgraph reads a Switchboard-private table only through a function of the module that owns it (Q30), only on the owner, and only for these fields of 18: `agents.lastUsedAt` (`agent_calls`), `myDevices` (`devices`), `invites` and `invite` (`invites`).
 
