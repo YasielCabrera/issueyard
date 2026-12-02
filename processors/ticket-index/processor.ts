@@ -5,10 +5,12 @@ import {
   type ProcessorFilter,
 } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
-import { messageOf, operationTime } from "../shared/index.js";
+import { messageOf } from "../shared/index.js";
 import { up } from "./migrations.js";
 import { NO_RESOLVER, Projection, type IndexResolver } from "./projection.js";
 import type { DB } from "./schema.js";
+
+export type { DB } from "./schema.js";
 
 /** `index_changes` keeps a day of changes (03 "Index tables"). */
 export const CHANGE_RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -45,7 +47,6 @@ export class TicketIndex extends RelationalDbProcessor<DB> {
           await this.projection.deleteDocument(
             deleted,
             entry.context.documentType,
-            operationTime(entry),
           );
         else await this.projection.apply(entry);
       } catch (error) {

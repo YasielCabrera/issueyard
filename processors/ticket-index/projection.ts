@@ -178,7 +178,7 @@ export class Projection {
     if (!state?.switchboard.appKey) return;
     const row = await this.upsertWorkspace(id, state, entry.operation.index);
     await this.checkForged(entry, row, row.drive_id);
-    await this.change(row.drive_id, "member", id, null, operationTime(entry));
+    await this.change(row.drive_id, "member", id, null);
   }
 
   private async upsertWorkspace(
@@ -347,7 +347,7 @@ export class Projection {
     if (!(await this.admit(entry, workspace, driveId))) return;
     await this.checkForged(entry, workspace, driveId);
     await this.upsertProject(id, state, driveId, entry.operation.index);
-    await this.change(driveId, "project", id, id, operationTime(entry));
+    await this.change(driveId, "project", id, id);
   }
 
   private async upsertProject(
@@ -582,7 +582,7 @@ export class Projection {
         .onConflict((oc) => oc.column("id").doNothing())
         .execute();
     }
-    await this.change(driveId, "ticket", id, state.projectId, at);
+    await this.change(driveId, "ticket", id, state.projectId);
   }
 
   private async indexSearch(
@@ -828,8 +828,8 @@ export class Projection {
     kind: string,
     entityId: string,
     projectId: string | null,
-    at: Date,
   ): Promise<void> {
+    // The feed is for live refresh, so a change is stamped when it is indexed.
     await this.db
       .insertInto("index_changes")
       .values({
@@ -837,7 +837,7 @@ export class Projection {
         kind,
         entity_id: entityId,
         project_id: projectId,
-        at,
+        at: new Date(),
       })
       .execute();
   }
@@ -851,7 +851,6 @@ export class Projection {
   async deleteDocument(
     documentId: string,
     documentType: string,
-    at: Date,
   ): Promise<void> {
     const ticket = await this.db
       .selectFrom("tickets")
@@ -865,7 +864,6 @@ export class Projection {
         "ticket",
         documentId,
         ticket.project_id,
-        at,
       );
   }
 
