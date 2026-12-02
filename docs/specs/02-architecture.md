@@ -155,7 +155,7 @@ How the desktop gets its per-install secrets, its `ADMINS` value and its first s
 | Restricted project drive (M8) | `powerhouse/reactor-drive` | One restricted `project` document with its tickets, plans, and project-scoped views and dashboards. |
 | Home drive | `powerhouse/reactor-drive` | One `account` document per account, on the account's home Switchboard; readable and writable by that address only. |
 
-Workspace drives are created at runtime by `createWorkspace`. The docs give `write.drives.create` only `global.name`, `id`, `slug`, `preferredEditor` and `global.icon`, and they document a drive type only for the drives a host declares in `reactor.drives`. Whether a subgraph mutation can create a `powerhouse/reactor-drive` at runtime, and whether Connect can attach it, is Q29. If it can't, workspaces use the default drive type.
+Workspace drives are created at runtime by `createWorkspace`. `write.drives.create` always creates a `powerhouse/document-drive` and ignores `slug`, so the mutation builds the drive with `read.newDocument("powerhouse/reactor-drive")`, sets its name, slug and `preferredEditor`, and stores it with `write.create`. Connect attaches a drive created this way at runtime without a restart, but can't list its nodes with `read.drives.listNodes` ([Q29](../../spikes/q29/README.md)); ticket-landia reads lists from the index, not from drive nodes.
 
 Whether a project is restricted is chosen when it is created and can't change in v1, because changing it would mean copying every document to another drive with new ids and losing their operation history.
 
@@ -367,7 +367,7 @@ Both need the owning Switchboard, because they create drives, rosters and unique
 
 1. Check the caller. On a desktop, the caller is the signed-in account. On a hosted Switchboard, `TICKET_LANDIA_ALLOWED_ACCOUNTS` is empty or lists the caller's address (D19).
 2. Reserve the slug (`reserveSlug`, [Allocator protocol](#allocator-protocol)).
-3. Create the drive with `write.drives.create`: the name, the slug, and `preferredEditor` naming the drive app. The drive is a `powerhouse/reactor-drive` (Q29).
+3. Create the drive: build it with `read.newDocument("powerhouse/reactor-drive")` with the name, the slug, and `preferredEditor` naming the drive app, and store it with `write.create`. `write.drives.create` would make a `powerhouse/document-drive` ([Q29](../../spikes/q29/README.md)).
 4. Create the four rosters (`powerhouse/reactor-group`) in the drive, with the caller in `owners`.
 5. Create the `workspace` document with `INIT_WORKSPACE`, which records the rosters and the Switchboard's own signer in `switchboard`.
 6. Add the caller's `MemberProfile` with `UPSERT_MEMBER_PROFILE`. The handle follows P21: the Renown username, else the short address.
