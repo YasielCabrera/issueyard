@@ -118,7 +118,7 @@ Lanes:
 | Ticket screens | `ui/screens/`, `editors/` | Onboarding with create workspace, workspace and project settings, the ticket panel and page, the description editor, comments, activity, attachments, relations, archive, delete, move, undo, changes that didn't apply |
 | Views | `ui/screens/`, `ui/shell/` | Board, table, filters, display options, saved views, search, the command palette, shortcuts, bulk edit, the context menu |
 | Data and budgets | `scripts/seed/`, `tests/perf/`, `tests/e2e/` | The M1 seed datasets, the second-member harness, the `perf` job on 2,000 and 10,000 tickets, the three reference screenshots |
-| Later spikes | `spikes/` | Q7, Q19, Q34 and Q5 on the throwaway model, and Q16 once the M1 index runs |
+| Later spikes | `spikes/` | Q16 once the M1 index runs. Q7, Q19, Q34 and Q5 ran on the throwaway model on 2026-12-02 and all passed |
 
 The Models lane goes first and is short. The Ticket screens and the Views lanes both write under `ui/screens/`, so give each its own subfolders when the chunk starts.
 
@@ -157,7 +157,7 @@ Entry:
 
 - The development GitHub App and the sandbox organization exist. The recorded double is made from them, so the GitHub lane can't start without them.
 - The plan-anchor sources and their tests are in `tests/fixtures/plan-anchors/` with a `SOURCE` file.
-- Q19, Q7 and Q34 have results.
+- Q19, Q7 and Q34 have results. All three passed on 2026-12-02.
 
 Exit: the three `[M3][staging]` criteria pass in the `nightly` job against the sandbox organization, their recordings replay in CI without network access, and `MILESTONE` is 4.
 
@@ -179,7 +179,7 @@ Lanes:
 
 The three lanes share nothing but the index and the subgraph, which the contracts cover.
 
-Entry: Q5 and the browser part of Q13 have results.
+Entry: Q5 and the browser part of Q13 have results. Q5 passed on 2026-12-02.
 
 Exit: the one `[M6][manual]` criterion, the app icon badge, is ticked in the browsers where `navigator.setAppBadge` works, and `MILESTONE` is 6. The same check in the Tauri shell goes on the release checklist of chunk 5.
 

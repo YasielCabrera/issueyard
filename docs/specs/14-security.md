@@ -29,21 +29,21 @@ Even on loopback a web page can reach the Switchboard (DNS rebinding, CSRF). So 
 
 ### Callers without a token
 
-`REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` lists the paths that stay open. Each entry is matched against the whole path, so a prefix exempts nothing below it, and one field of a GraphQL endpoint can't be exempted alone.
+`REQUIRE_AUTHENTICATED_CALLER` guards GraphQL only: the supergraph, every subgraph path and its SSE handler. A package route, a webhook endpoint and a drive endpoint (`/d/<id>`) are outside it, and each decides by its own `auth` or by the drive's protection ([Q34](../../spikes/q34/README.md)). `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` lists the GraphQL paths that stay open. Each entry is matched against the whole path, so a prefix exempts nothing below it, and one field of a GraphQL endpoint can't be exempted alone.
 
 | Path | Caller | How it stays reachable |
 |---|---|---|
-| `/health`, `/ready` | Probes | On the exempt list, in every shape |
-| `POST /api/ticket-landia/agents/pair`, `GET /api/ticket-landia/agents/pair/<id>` | The bridge, before the agent has a delegation ([10](10-agent-api.md#pairing)) | Q34 |
-| `/webhooks/<token>` | GitHub ([08](08-github-sync.md#hosted-switchboards)) | Q34 |
+| `/health`, `/ready` | Probes | Outside the setting; they are on the exempt list too, in every shape |
+| `POST /api/ticket-landia/agents/pair`, `GET /api/ticket-landia/agents/pair/<id>` | The bridge, before the agent has a delegation ([10](10-agent-api.md#pairing)) | Package routes with `auth: "public"`, outside the setting ([Q34](../../spikes/q34/README.md)) |
+| `/webhooks/<token>` | GitHub ([08](08-github-sync.md#hosted-switchboards)) | Switchboard serves webhook endpoints as public routes, outside the setting ([Q34](../../spikes/q34/README.md)) |
 | `/graphql/renown-read-model`, the desktop Switchboard's Renown read model | Connect's trust policy and Renown client, which send no token ([04](04-identity-and-access.md#offline-and-credential-expiry)) | On the desktop's exempt list only. It answers credential and profile reads, which Renown serves to anyone; it takes nothing a caller writes, and what it keeps comes from Renown and passes the proof check. |
 | The `serverInfo` and `invite` fields of the index subgraph, which [18](18-index-api.md#schema) serves without sign-in | Connect, before the user signs in | A second subgraph, `ticket-landia-public` at `/graphql/ticket-landia-public`, serves these two fields and nothing else, and that path is exempt in every shape. The path of the index subgraph itself is never exempt, because that would leave every other field to its resolver's own check. |
 
-Whether a package route meant for an unauthenticated caller is reachable at all with the setting on is Q34. If it isn't, exactly those paths join the exempt list, and the pairing id moves from the path into the request body so the entry can match. Nothing else is ever exempted. The routes behind an exempt path carry their own proof, or serve only what Renown already makes public: the pairing code and its attempt limits ([§5](#5-identity-agents-and-devices)), the webhook's HMAC, and for `invite` the 128-bit token.
+Nothing else is reachable without a token. The routes and paths in this table carry their own proof, or serve only what Renown already makes public: the pairing code and its attempt limits ([§5](#5-identity-agents-and-devices)), the webhook's HMAC, and for `invite` the 128-bit token.
 
 ### Route authentication
 
-Every ticket-landia route that needs a caller uses one mode: `auth: "renown"`, the documented default. With `AUTH_ENABLED` on, which is every shape, the Switchboard verifies the Renown bearer token and answers `401` without one; the handler reads the caller from `ctx.user` and refuses a request whose `ctx.user` is missing. No route uses a function for `auth`: the docs name no way for a function to verify a token, and with a function `ctx.user` is `undefined`. The routes for callers without a token (the two pairing routes, the webhooks) use `auth: "public"` and carry their own proof ([above](#callers-without-a-token)). `ctx.user` on a route carries the app key as `request.user` does in a resolver (`appKey`, Q33). This holds on a desktop too: the local routes require the token of the account that claimed the install ([15](15-deployment-and-operations.md#desktop-bootstrap)).
+Every ticket-landia route that needs a caller uses one mode: `auth: "renown"`, the documented default. That mode is the route's only protection, because `REQUIRE_AUTHENTICATED_CALLER` doesn't cover package routes, so no route uses `renown-optional`, which admits a caller without a token. With `AUTH_ENABLED` on, which is every shape, the Switchboard verifies the Renown bearer token and answers `401` without one; the handler reads the caller from `ctx.user` and refuses a request whose `ctx.user` is missing. No route uses a function for `auth`: the docs name no way for a function to verify a token, and with a function `ctx.user` is `undefined`. The routes for callers without a token (the two pairing routes, the webhooks) use `auth: "public"` and carry their own proof ([above](#callers-without-a-token)). `ctx.user` on a route carries the app key as `request.user` does in a resolver (`appKey`, Q33). This holds on a desktop too: the local routes require the token of the account that claimed the install ([15](15-deployment-and-operations.md#desktop-bootstrap)).
 
 ### Origin
 
@@ -238,13 +238,11 @@ Each row is a spike in [13](13-open-questions.md#powerhouse-behavior-to-verify).
 | Q2: in-document grants with roster principals | M1. With Q3 and Q20 it decides between enforced roles and trusted-team mode at M0 exit | Enforced-looking roles over grants that don't hold: guests or restricted projects offered in trusted-team mode, or the consumer-side checks of [§4](#4-authorization-invariants) dropped. |
 | Q3: a grant API for the permission tables | M1, because `createWorkspace` writes the grants; it also decides the shared feature set at M0 exit | Members in `ADMINS`, or a shared drive with no per-member gate. If no address can be admitted to one drive, there is no safe shared workspace, and the product owner decides ([13](13-open-questions.md#spike-outcomes-and-what-ships)). |
 | Q38: a policy a member's client writes into a document it creates | M1 | Serving an off-template document like any other because the platform stored it, or trying to refuse it on push, which dead-letters the rest of that push (Q27). The write mutations Q38 also found open are closed by the `reactor-writes` plugin ([§3](#3-settings-per-shape)). |
-| Q7: pre-signed agent actions | M4 | A Switchboard-signed fallback whose `agentId` input is trusted without the route's audit trail. |
 | Q18: a verified signer in reducers, processors and the history | M1 | An `actor` input accepted without comparing it with the operation's signer; an unverified address shown as a verified author. |
 | Q20: bot writes under enforcement | M1 | The bot's address in `ADMINS`. |
 | Q26: device key delegation | M8; it runs in M0 | The desktop Switchboard reusing the user's Connect credential, so devices can't be signed out one by one. |
 | Q28: CORS and `Origin` control on Switchboard | M0 | Relying on loopback alone. |
 | Q33: desktop bootstrap | M0 | A desktop Switchboard that starts without `REQUIRE_AUTHENTICATED_CALLER` or without an admin check "until the user signs in". |
-| Q34: unauthenticated package routes | M4 pairing, M8 webhooks | Exempting a path prefix or the index subgraph's path instead of the exact paths. |
 | Q36: refusing a revoked device on the sync path | M8 | Presenting sign-out as immediate when a revoked device can sync until the next credential check. |
 | Q37: offline and credential expiry | M0 | Operations signed after expiry accepted without limit, or offline work dropped without telling its author. |
 

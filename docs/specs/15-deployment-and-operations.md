@@ -26,7 +26,7 @@ The stock `Dockerfile` and `docker/` folder that `ph init` wrote do the opposite
 
 What `deploy/Dockerfile` does:
 
-1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `ph build`, in that order, because a Connect build empties `dist/`.
+1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `ph build`, in that order, because a Connect build empties `dist/`. `ph build` runs `tsc` through `pnpm`, so `pnpm` stays on the stage's `PATH` ([Q19](../../spikes/q19/README.md)).
 2. **`switchboard` target.** Copies the built project and `hosts/`, runs as a non-root user, sets `PH_USER_DATA_DIR=/data` and declares `/data` a volume. Its entrypoint runs `ph run switchboard migrate` and then `ph run switchboard`. The host file gives the port, so `PORT` doesn't apply.
 3. **`connect` target.** Copies the built site into a static web server that sends the CSP and the other headers of [14 §8](14-security.md#8-input-handling). Its entrypoint does the two things the stock files don't:
    - It merges `PH_CONNECT_CONFIG_JSON` into the built copy of `powerhouse.config.json`, the way the Connect image that Powerhouse publishes does. Connect reads no environment variables, so this is the one way to give a deployment its Renown settings without a rebuild.
@@ -197,7 +197,7 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | `DOCUMENT_PERMISSIONS_ENABLED` | `true` | `true` | |
 | `DEFAULT_PROTECTION` | `false` | `false` | Each drive is protected explicitly when it is created ([14 §3](14-security.md#3-settings-per-shape)) |
 | `REQUIRE_AUTHENTICATED_CALLER` | `true` | `true` | |
-| `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` | `/health,/ready,/graphql/ticket-landia-public,/graphql/renown-read-model`, set by the host file (`auth.requireAuthenticatedCallerExemptPaths`) | `/health,/ready,/graphql/ticket-landia-public` | Plus the exact paths of Q34 if its fallback applies ([14 §2](14-security.md#2-network-exposure)). The read model's path is exempt on a desktop only, for Connect's credential reads ([04](04-identity-and-access.md#offline-and-credential-expiry)) |
+| `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` | `/health,/ready,/graphql/ticket-landia-public,/graphql/renown-read-model`, set by the host file (`auth.requireAuthenticatedCallerExemptPaths`) | `/health,/ready,/graphql/ticket-landia-public` | Only GraphQL paths need an entry; package routes and webhooks are outside the setting ([14 §2](14-security.md#2-network-exposure)). The read model's path is exempt on a desktop only, for Connect's credential reads ([04](04-identity-and-access.md#offline-and-credential-expiry)) |
 | `ADMINS` | The address in the install record, set by the bootstrap plugin | The operators' addresses | Never the bot, never a member |
 | `ATTACHMENT_READS_FOLLOW_DOCUMENT_POLICY` | `true`; unset in trusted-team mode | `true`; unset in trusted-team mode | Needs `authEnforcement`, or the Switchboard refuses to start |
 | `REACTOR_DOCUMENT_DECISIONS`, `REACTOR_AUTH_ENFORCEMENT`, `REACTOR_AUTH_GROUPS`, `REACTOR_AUTH_CONDITIONS`, `CREATE_SIGNATURE_POLICY`, `REACTOR_UNSUPPORTED_STORED_DOCUMENTS` | Unset | Unset | Set in `connect.reactor` of `powerhouse.config.json`; a contradicting variable fails the start |
