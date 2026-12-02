@@ -15,3 +15,11 @@ export const ProjectV1 = codeFirstSource1.Project;
 export const TicketV1 = codeFirstSource2.Ticket;
 export const ViewV1 = codeFirstSource3.View;
 export const WorkspaceV1 = codeFirstSource4.Workspace;
+
+// Not codegen's: keep this export when codegen rewrites the file. Connect's
+// reactor on 6.3.0-dev.17 registers the reactor-drive model but not the
+// group model every Switchboard loads, and a workspace's rosters and the
+// grants that name them need it. Connect's worker registers every model this
+// module exports, so the group model ships here; tests/sync/connect-models
+// fails when it goes missing.
+export { ReactorGroupV1 } from "@powerhousedao/reactor-group";

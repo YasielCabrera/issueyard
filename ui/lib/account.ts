@@ -1,6 +1,9 @@
 // The signed-in account's document on its home (03 "Account"): the
 // per-person preferences that follow the account to every device.
-import { useDocumentById } from "@powerhousedao/reactor-browser";
+import {
+  useDocumentById,
+  useGetDocument,
+} from "@powerhousedao/reactor-browser";
 import { Account } from "document-models/account";
 import type { ActionOf, DocumentOf } from "document-model";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -22,6 +25,7 @@ const accountIds = new WeakMap<IndexApi, Promise<string | undefined>>();
 /** The account document's id, asked of the home once per client. */
 function useAccountDocumentId(api: IndexApi | undefined) {
   const [id, setId] = useState<string>();
+  const getDocument = useGetDocument();
   useEffect(() => {
     if (!api) return;
     let promise = accountIds.get(api);
@@ -33,11 +37,22 @@ function useAccountDocumentId(api: IndexApi | undefined) {
       accountIds.set(api, promise);
     }
     let current = true;
-    void promise.then((value) => current && setId(value));
+    // The id is published once the document is in the cache, so reading it
+    // never suspends: a suspended read swaps the workspace for the route's
+    // skeleton and hides any dialog open in it.
+    void promise
+      .then(async (value) => {
+        if (value) await getDocument(value);
+        return value;
+      })
+      .then(
+        (value) => current && setId(value),
+        () => undefined,
+      );
     return () => {
       current = false;
     };
-  }, [api]);
+  }, [api, getDocument]);
   return id;
 }
 

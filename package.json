@@ -133,6 +133,7 @@
     "@powerhousedao/reactor": "6.3.0-dev.17",
     "@powerhousedao/reactor-api": "6.3.0-dev.17",
     "@powerhousedao/reactor-browser": "6.3.0-dev.17",
+    "@powerhousedao/reactor-group": "6.3.0-dev.17",
     "@powerhousedao/shared": "6.3.0-dev.17",
     "@powerhousedao/switchboard": "6.3.0-dev.17",
     "@powerhousedao/vetra-studio": "6.3.0-dev.17",

@@ -89,16 +89,15 @@ export function MoveDialog(props: {
         );
       }
       const targetState = { ...target.state.global, id: target.header.id };
-      const folder = scope.folders.get(target.header.id)?.tickets;
+      // Tickets sit at the workspace drive's root (02 "createProject"), so a
+      // move changes no node; Connect can't move a reactor-drive's nodes.
       for (const { ticketId, action } of moveActions(
         subtree,
         source,
         targetState,
         at(),
-      )) {
+      ))
         await scope.writer.execute(ticketId, [action]);
-        await scope.writer.moveNode(scope.driveId, ticketId, folder);
-      }
       props.onOpenChange(false);
       props.onMoved?.();
     } catch (error) {

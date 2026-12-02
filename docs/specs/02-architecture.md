@@ -163,7 +163,7 @@ A workspace drive is a hot document. Q24 measured both drive types on 6.3.0-dev.
 
 The workspace drive is the unit of sharing and sync. A restricted project needs its own drive because anyone who can read a protected drive receives every document in it during sync ([identity spec](04-identity-and-access.md#project-restriction)).
 
-Inside a drive, documents are organized in folders per project (`/<KEY>/tickets/`, `/<KEY>/plans/`) so the `dev` host's drive explorer stays usable. The app never depends on folder layout; it uses the `projectId` and `ticketId` fields.
+Inside a drive, every document sits at the root, with no folder per project, because Connect can't list a reactor-drive's folders on 6.3.0-dev.17 (`createProject` step 5). The app never depends on folder layout; it uses the `projectId` and `ticketId` fields.
 
 ## Document models
 
@@ -413,13 +413,13 @@ A failure after step 2 deletes what the mutation created and releases the slug, 
 2. Reserve the key (`reserveKey`): unique per workspace, case-insensitive, not on the reserved list ([12 §6.1](12-design-system.md)).
 3. For a restricted project, create its own drive and roster as `createWorkspace` creates the workspace drive: the drive's id protected first, each document born with its policy and adopted, table rows last. The creator, the owners and the admins go in the roster. Restricted projects exist from M8 and never in trusted-team mode (D21).
 4. Create the `project` document in the drive with `INIT_PROJECT`: the default statuses, features and automation of [03](03-domain-model.md#project-ticket-landiaproject).
-5. Create the folders `/<KEY>/tickets/` and `/<KEY>/plans/`.
+5. Create no folders: the project's tickets and plans go at the drive's root. On 6.3.0-dev.17 a reactor-drive's folders are drive-scoped actions that only the Switchboard can list; Connect's `read.drives.listNodes` throws on a reactor-drive (`allNodes is not iterable`, [Q29](../../spikes/q29/README.md)), because only the Switchboard registers its node source. Connect reads a workspace drive's documents from the drive's `drive/child` relationships, which carry each document's type but nothing a folder could be listed from in Connect, and nothing in the app reads folders.
 6. Dispatch `REGISTER_PROJECT` on the workspace document. Its `DuplicateKey` error is the second guard on key uniqueness.
 7. Return the project id.
 
 **`setProjectKey`**
 
-Until the first ticket is numbered, an admin can change the key. The mutation checks the caller, reserves the new key and releases the old one (`reserveKey`, which refuses once the project's first number is taken), dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`, and renames the project's folder. Once the project document's `numberFloor` is above 0, which the first number makes it, the reducer answers `KeyFixed`.
+Until the first ticket is numbered, an admin can change the key. The mutation checks the caller, reserves the new key and releases the old one (`reserveKey`, which refuses once the project's first number is taken) and dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`. Once the project document's `numberFloor` is above 0, which the first number makes it, the reducer answers `KeyFixed`.
 
 ## Secrets
 

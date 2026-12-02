@@ -1,8 +1,9 @@
 // A workspace as Connect holds it: one drive with the workspace document, a
-// project document per project and the ticket documents in each project's
-// `/<KEY>/tickets/` folder (02 "Drives"), plus the five rosters that give the
-// caller a role (04 "Roles as rosters").
+// project document per project and the ticket documents, all at the drive's
+// root (02 "createProject"), plus the five rosters that give the caller a
+// role (04 "Roles as rosters").
 import {
+  getFullReactorClient,
   useDocumentById,
   useDocumentsByIds,
   useGetDocuments,
@@ -117,16 +118,20 @@ export function findTicket(
   );
   const provisional = /^([A-Z][A-Z0-9]{0,9})-·(.{4})$/.exec(ref.toUpperCase());
   if (provisional) {
-    const pending = tickets.filter(
-      (t) =>
-        t.state.global.number == null &&
-        t.header.id.slice(0, 4).toUpperCase() === provisional[2],
+    // A provisional key names the document (05 "Provisional key"), so it
+    // keeps working once the number arrives, as in a `?ticket=` taken while
+    // the ticket waited for it, and after a move, which changes its prefix.
+    const named = tickets.filter(
+      (t) => t.header.id.slice(0, 4).toUpperCase() === provisional[2],
     );
-    // A provisional key keeps working after a move, which changes its prefix.
+    const inProject = (t: TicketDocument) =>
+      keyOfProject.get(t.state.global.projectId) === provisional[1];
+    const pending = (t: TicketDocument) => t.state.global.number == null;
     return (
-      pending.find(
-        (t) => keyOfProject.get(t.state.global.projectId) === provisional[1],
-      ) ?? pending[0]
+      named.find((t) => pending(t) && inProject(t)) ??
+      named.find(pending) ??
+      named.find(inProject) ??
+      named[0]
     );
   }
   const match = /^([A-Z][A-Z0-9]{0,9})-(\d+)$/.exec(upper);
@@ -160,17 +165,17 @@ export type WorkspaceData = {
   /** The role the rosters give `address`. */
   roleFor: (address: string) => Role | null;
   /**
-   * The project folder ids by project id: `/<KEY>/` and its `tickets/`.
-   * Empty while folders can't be listed (useDriveFiles); tickets then go to
-   * the drive's root.
+   * The project folder ids by project id. Always empty: a workspace drive
+   * keeps its documents at the root (02 "createProject"), so new tickets go
+   * there too.
    */
   folders: Map<string, { root?: string; tickets?: string }>;
 };
 
 /**
  * Every document of the workspace drive `driveId` that the screens read:
- * undefined while the workspace document loads, null for a drive that has
- * none (a drive that isn't a workspace).
+ * undefined while the workspace document or its rosters load, null for a
+ * drive that has none (a drive that isn't a workspace).
  */
 export function useWorkspaceData(
   driveId: string,
@@ -182,18 +187,17 @@ export function useWorkspaceData(
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
   const projects = useDocumentsByIds(ids(PROJECT_TYPE)) as ProjectDocument[];
   const tickets = useDocumentsByIds(ids(TICKET_TYPE)) as TicketDocument[];
-  const rosterMembers = useRosterMembers(workspace?.state.global.rosters);
+  const rosterMembers = useRosterMembers(
+    workspace?.state.global.rosters,
+    ids(ROSTER_TYPE),
+  );
   const { address } = useRenownAuth();
   const me = address?.toLowerCase();
   return useMemo(() => {
     if (files === undefined) return undefined;
     if (!workspaceId) return null;
-    if (!workspace) return undefined;
-    const founder = workspace.state.global.members[0]?.address.toLowerCase();
-    const roleFor = (member: string) =>
-      rosterMembers
-        ? roleOf(member, rosterMembers)
-        : rosterFallback(member, founder, workspace.state.global.members);
+    if (!workspace || !rosterMembers) return undefined;
+    const roleFor = (member: string) => roleOf(member, rosterMembers);
     return {
       driveId,
       workspace,
@@ -216,101 +220,138 @@ export function useWorkspaceData(
   ]);
 }
 
-/**
- * The role of a member when no roster document can be read. Connect on
- * 6.3.0-dev.17 has no `powerhouse/reactor-group` model, so it can't load
- * the rosters 04 reads roles from; then the workspace's first member, its
- * creator (02 "createWorkspace" step 6), is the owner and every other
- * member a member. The Switchboard still enforces the real grants.
- */
-export function rosterFallback(
-  address: string,
-  founder: string | undefined,
-  members: readonly { address: string }[],
-): Role | null {
-  const lower = address.toLowerCase();
-  if (lower === founder) return "owner";
-  return members.some((m) => m.address.toLowerCase() === lower)
-    ? "member"
-    : null;
-}
+const ROLE_ROSTERS = ["owners", "admins", "members", "guests"] as const;
 
-/** The members of each roster, or null while none of them can be read. */
-function useRosterMembers(rosters: Rosters | undefined): RosterMembers | null {
-  const getDocuments = useGetDocuments();
-  const [members, setMembers] = useState<RosterMembers | null>(null);
-  useEffect(() => {
-    if (!rosters) return;
-    let current = true;
-    const ids = {
-      owners: rosters.owners,
-      admins: rosters.admins,
-      members: rosters.members,
-      guests: rosters.guests,
-    };
-    getDocuments(Object.values(ids).filter(Boolean)).then(
-      (documents) => {
-        if (!current) return;
-        if (documents.length === 0) return setMembers(null);
-        const of = (id: string) =>
-          (
-            documents.find((d) => d.header.id === id)?.state as
-              | { global?: { members?: string[] } }
-              | undefined
-          )?.global?.members ?? [];
-        setMembers({
-          owners: of(ids.owners),
-          admins: of(ids.admins),
-          members: of(ids.members),
-          guests: of(ids.guests),
-        });
-      },
-      () => current && setMembers(null),
+/**
+ * The members of each roster that gives a role, kept current as rosters
+ * change. Null until every one of them is in the drive: the rosters arrive
+ * with the drive's sync, before the workspace document that names them
+ * (02 "createWorkspace" steps 4 and 5).
+ */
+function useRosterMembers(
+  rosters: Rosters | undefined,
+  inDrive: readonly string[],
+): RosterMembers | null {
+  const wanted = useMemo(
+    () => (rosters ? ROLE_ROSTERS.map((name) => rosters[name]) : []),
+    [rosters],
+  );
+  const ready = wanted.length > 0 && wanted.every((id) => inDrive.includes(id));
+  const documents = useDocumentsByIds(ready ? wanted : null);
+  return useMemo(() => {
+    if (!ready || documents.length < wanted.length) return null;
+    const of = (id: string) =>
+      (
+        documents.find((d) => d.header.id === id)?.state as
+          | { global?: { members?: string[] } }
+          | undefined
+      )?.global?.members ?? [];
+    return Object.fromEntries(
+      ROLE_ROSTERS.map((name, index) => [name, of(wanted[index])]),
     );
-    return () => {
-      current = false;
-    };
-  }, [rosters, getDocuments]);
-  return members;
+  }, [wanted, ready, documents]);
 }
 
+/** The relationship a drive holds each of its documents by. */
+export const DRIVE_CHILD = "drive/child";
+
+export type DriveEdge = {
+  targetId: string;
+  relationshipType: string;
+  metadata?: unknown;
+};
+
 /**
- * The documents a drive holds, from their "child" relationships to the
- * drive. A workspace drive is a reactor-drive, whose nodes Connect can't
- * list (Q29), so neither its folders nor `useDriveNodes` are available;
- * every document added to a drive is its child either way. Undefined until
- * the first listing.
+ * The file nodes of a drive from its outgoing relationships. A
+ * reactor-drive links each document as `drive/child` with the document type
+ * in the edge's metadata; a document-drive links it as `child` with none,
+ * and `typeOf` supplies it then. Sorted by id, so a listing that didn't
+ * change compares equal.
  */
+export async function filesFromEdges(
+  edges: readonly DriveEdge[],
+  typeOf: (ids: string[]) => Promise<Map<string, string>>,
+): Promise<FileNode[]> {
+  const children = edges.filter(
+    (edge) =>
+      edge.relationshipType === DRIVE_CHILD ||
+      edge.relationshipType === "child",
+  );
+  const declared = (edge: DriveEdge) => {
+    const type = (edge.metadata as { documentType?: unknown } | undefined)
+      ?.documentType;
+    return typeof type === "string" ? type : undefined;
+  };
+  const missing = children.filter((edge) => !declared(edge));
+  const looked = missing.length
+    ? await typeOf(missing.map((edge) => edge.targetId))
+    : new Map<string, string>();
+  const byId = new Map<string, FileNode>();
+  for (const edge of children) {
+    const documentType = declared(edge) ?? looked.get(edge.targetId);
+    if (!documentType) continue;
+    byId.set(edge.targetId, {
+      id: edge.targetId,
+      name: edge.targetId,
+      kind: "file",
+      documentType,
+    });
+  }
+  return [...byId.values()].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+}
+
 const driveListeners = new Map<string, Set<() => void>>();
-const RELIST_MS = 5000;
 
 /** Tells the listings of `driveId` that this tab added or moved a document in it. */
 export function notifyDriveChanged(driveId: string) {
   for (const listener of driveListeners.get(driveId) ?? []) listener();
 }
 
+/**
+ * The documents a drive holds, read from the drive's outgoing
+ * relationships. On 6.3.0-dev.17 a workspace drive is a reactor-drive,
+ * whose files are `drive/child` edges, and Connect can list them neither
+ * through `find({ parentId })`, which follows only `child` edges, nor
+ * through `drives.listNodes`, which needs a node source only the Switchboard
+ * registers (Q29). The relationship subscription reports edges of every
+ * type, so it keeps the listing current. Undefined until the first listing.
+ */
 export function useDriveFiles(driveId: string): FileNode[] | undefined {
-  const client = useReactorClient();
+  // The hook's client narrows the reads to the hooks' own; the full client
+  // is the same reactor, with the relationship reads.
+  const browserClient = useReactorClient();
+  const getDocuments = useGetDocuments();
   const [files, setFiles] = useState<FileNode[]>();
   useEffect(() => {
+    const client = browserClient && getFullReactorClient();
     if (!client) return;
     let current = true;
+    const typeOf = async (ids: string[]) => {
+      const types = new Map<string, string>();
+      for (const id of ids) {
+        const document = await client.get(id).catch(() => undefined);
+        if (document) types.set(id, document.header.documentType);
+      }
+      return types;
+    };
     const load = async () => {
-      const found: FileNode[] = [];
-      let page = await client.find({ parentId: driveId });
+      const edges: DriveEdge[] = [];
+      let page = await client.getOutgoingRelationshipEdges(driveId);
       for (;;) {
-        for (const document of page.results) {
-          found.push({
-            id: document.header.id,
-            name: document.header.name,
-            kind: "file",
-            documentType: document.header.documentType,
-          });
-        }
+        edges.push(...page.results);
         if (!page.next) break;
         page = await page.next();
       }
-      found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      const found = await filesFromEdges(edges, typeOf);
+      // The cache holds every listed document before its id is published, so
+      // the suspending reads below never wait on one. A read that waits
+      // swaps the whole workspace for the route's Suspense skeleton and
+      // remounts every dialog open in it; deferring the list doesn't prevent
+      // it, because a cache change during the deferred render makes React
+      // redo that render synchronously.
+      await getDocuments(found.map((file) => file.id)).catch(() => undefined);
       const signature = (list: FileNode[] | undefined) =>
         list?.map((f) => `${f.id}:${f.documentType}`).join() ?? "";
       if (current)
@@ -323,19 +364,14 @@ export function useDriveFiles(driveId: string): FileNode[] | undefined {
     void load().catch(() => current && setFiles([]));
     const reload = () => void load().catch(() => undefined);
     const unsubscribe = client.subscribe({ parentId: driveId }, reload);
-    // A listing taken while Connect's reactor is still loading the drive can
-    // come back short, and the subscription doesn't always report the
-    // children that arrive later, so the listing is also taken again.
-    const timer = setInterval(reload, RELIST_MS);
     const local = driveListeners.get(driveId) ?? new Set();
     local.add(reload);
     driveListeners.set(driveId, local);
     return () => {
       current = false;
       unsubscribe();
-      clearInterval(timer);
       local.delete(reload);
     };
-  }, [client, driveId]);
+  }, [browserClient, getDocuments, driveId]);
   return files;
 }
