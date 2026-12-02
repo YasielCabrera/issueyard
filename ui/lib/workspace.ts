@@ -5,14 +5,14 @@
 import {
   useDocumentById,
   useDocumentsByIds,
-  useDriveNodes,
+  useReactorClient,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
 import type { ActionOf, DocumentOf, PHDocument } from "document-model";
 import type { Project } from "document-models/project";
 import type { Ticket } from "document-models/ticket";
 import type { Workspace } from "document-models/workspace";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export const WORKSPACE_TYPE = "ticket-landia/workspace";
 export const PROJECT_TYPE = "ticket-landia/project";
@@ -151,7 +151,11 @@ export type WorkspaceData = {
   role: Role | null;
   /** The role the rosters give `address`. */
   roleFor: (address: string) => Role | null;
-  /** The project folder ids by project id: `/<KEY>/` and its `tickets/`. */
+  /**
+   * The project folder ids by project id: `/<KEY>/` and its `tickets/`.
+   * Empty while folders can't be listed (useDriveFiles); tickets then go to
+   * the drive's root.
+   */
   folders: Map<string, { root?: string; tickets?: string }>;
 };
 
@@ -163,16 +167,13 @@ export type WorkspaceData = {
 export function useWorkspaceData(
   driveId: string,
 ): WorkspaceData | null | undefined {
-  const listed = useDriveNodes(driveId) as FileNode[] | undefined;
-  const nodes = listed ?? [];
-  const ids = (type: string) => filesOfType(nodes, type).map((n) => n.id);
+  const files = useDriveFiles(driveId);
+  const ids = (type: string) => filesOfType(files ?? [], type).map((n) => n.id);
   const workspaceId = ids(WORKSPACE_TYPE)[0];
   const [workspaceDocument] = useDocumentById(workspaceId);
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
-  const projectIds = ids(PROJECT_TYPE);
-  const ticketIds = ids(TICKET_TYPE);
-  const projects = useDocumentsByIds(projectIds) as ProjectDocument[];
-  const tickets = useDocumentsByIds(ticketIds) as TicketDocument[];
+  const projects = useDocumentsByIds(ids(PROJECT_TYPE)) as ProjectDocument[];
+  const tickets = useDocumentsByIds(ids(TICKET_TYPE)) as TicketDocument[];
   const rosters = workspace?.state.global.rosters;
   const rosterDocs = useDocumentsByIds(
     rosters
@@ -187,7 +188,7 @@ export function useWorkspaceData(
   const { address } = useRenownAuth();
   const me = address?.toLowerCase();
   return useMemo(() => {
-    if (listed === undefined) return undefined;
+    if (files === undefined) return undefined;
     if (!workspaceId) return null;
     if (!workspace) return undefined;
     const members = (id: string) =>
@@ -203,45 +204,66 @@ export function useWorkspaceData(
       members: members(r.members),
       guests: members(r.guests),
     };
-    const roleFor = (address: string) => roleOf(address, rosterMembers);
-    const role = roleOf(me, rosterMembers);
-    const folders = new Map<string, { root?: string; tickets?: string }>();
-    for (const project of projects) {
-      const key = project.state.global.key;
-      const root = nodes.find(
-        (n) => n.kind === "folder" && n.name === key && !n.parentFolder,
-      );
-      const ticketsFolder = root
-        ? nodes.find(
-            (n) =>
-              n.kind === "folder" &&
-              n.name === "tickets" &&
-              n.parentFolder === root.id,
-          )
-        : undefined;
-      folders.set(project.header.id, {
-        root: root?.id,
-        tickets: ticketsFolder?.id,
-      });
-    }
     return {
       driveId,
       workspace,
       projects,
       tickets,
       me,
-      role,
-      roleFor,
-      folders,
+      role: roleOf(me, rosterMembers),
+      roleFor: (member: string) => roleOf(member, rosterMembers),
+      folders: new Map(),
     };
   }, [
     driveId,
+    files,
     workspaceId,
     workspace,
     projects,
     tickets,
     rosterDocs,
     me,
-    nodes,
   ]);
+}
+
+/**
+ * The documents a drive holds, from their "child" relationships to the
+ * drive. A workspace drive is a reactor-drive, whose nodes Connect can't
+ * list (Q29), so neither its folders nor `useDriveNodes` are available;
+ * every document added to a drive is its child either way. Undefined until
+ * the first listing.
+ */
+export function useDriveFiles(driveId: string): FileNode[] | undefined {
+  const client = useReactorClient();
+  const [files, setFiles] = useState<FileNode[]>();
+  useEffect(() => {
+    if (!client) return;
+    let current = true;
+    const load = async () => {
+      const found: FileNode[] = [];
+      let page = await client.find({ parentId: driveId });
+      for (;;) {
+        for (const document of page.results) {
+          found.push({
+            id: document.header.id,
+            name: document.header.name,
+            kind: "file",
+            documentType: document.header.documentType,
+          });
+        }
+        if (!page.next) break;
+        page = await page.next();
+      }
+      if (current) setFiles(found);
+    };
+    void load().catch(() => current && setFiles([]));
+    const unsubscribe = client.subscribe({ parentId: driveId }, () => {
+      void load().catch(() => undefined);
+    });
+    return () => {
+      current = false;
+      unsubscribe();
+    };
+  }, [client, driveId]);
+  return files;
 }

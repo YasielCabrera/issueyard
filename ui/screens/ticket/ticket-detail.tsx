@@ -51,7 +51,7 @@ import {
   t,
   type MessageKey,
 } from "../../strings/index.js";
-import { ActivityView } from "./activity-view.js";
+import { ActivityView, useFailureMatching } from "./activity-view.js";
 import type { Operation } from "./activity.js";
 import {
   AttachmentsSection,
@@ -129,6 +129,7 @@ const typing = (target: EventTarget | null) =>
 export function TicketDetail(props: DetailProps) {
   const { scope } = props;
   const edit = useTicketEdit(scope);
+  useFailureMatching(props.operations);
   const can = permissions(scope);
   const [note, setNote] = useState<SaveNote>("saved");
   const [dialog, setDialog] = useState<

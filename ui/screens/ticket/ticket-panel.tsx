@@ -16,7 +16,7 @@ import {
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
-import { useFailureMatching, useTicketOperations } from "./activity-view.js";
+import { useTicketOperations } from "./activity-view.js";
 import { useNewTicket } from "./new-ticket-host.js";
 import { keyOf, type TicketScope } from "./scope.js";
 import { TicketDetail } from "./ticket-detail.js";
@@ -98,7 +98,6 @@ export function ResolvedTicket(props: {
 }) {
   const scope = useTicketScope(props.ticket);
   const operations = useTicketOperations(props.ticket.header.id);
-  useFailureMatching(operations);
   const { preferences, set } = useAccountPreferences();
   const open = useNewTicket();
   return (

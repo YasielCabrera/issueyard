@@ -1,6 +1,7 @@
 // 05 "Changes that didn't apply": a local journal of the user's own
 // dispatched operations, kept 14 days, matched against the operations a
 // document stores with an error or a denial after sync.
+import { errorCodeOf } from "../../lib/errors.js";
 import type { TicketAction } from "../../lib/workspace.js";
 
 export type JournalEntry = {
@@ -109,7 +110,10 @@ export function matchFailures(
     if (!id || !journal.has(id)) continue;
     if (operation.deniedReason) failed.push({ actionId: id, code: "DENIED" });
     else if (operation.error)
-      failed.push({ actionId: id, code: operation.error });
+      failed.push({
+        actionId: id,
+        code: errorCodeOf({ message: operation.error }),
+      });
   }
   return failed;
 }

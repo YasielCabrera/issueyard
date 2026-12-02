@@ -91,14 +91,12 @@ describe("undo", () => {
 
     const state = harness.ticket().state.global;
     const reduce = (s: TicketState, a: Parameters<typeof Ticket.reducer>[1]) =>
-      (
-        Ticket.reducer(
-          {
-            ...harness.ticket(),
-            state: { ...harness.ticket().state, global: s },
-          },
-          a,
-        )
+      Ticket.reducer(
+        {
+          ...harness.ticket(),
+          state: { ...harness.ticket().state, global: s },
+        },
+        a,
       ).state.global;
     const inverses = inversesOf(
       state,
