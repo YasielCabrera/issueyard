@@ -20,6 +20,7 @@ function clockAt(start: number) {
 }
 
 describe("allocator", () => {
+  // AC 02-3 (the reducer's NumberAlreadyAssigned is document-models/ticket/v1/tests/system.test.ts)
   it("numbers tickets 1 to n once each while every operation reaches three instances twice", async () => {
     const handle = await openDb();
     const world = new World();
@@ -43,6 +44,12 @@ describe("allocator", () => {
     expect(world.count("RAISE_NUMBER_FLOOR")).toBe(1);
     const assigned = world.dispatched.filter((d) => d.type === "ASSIGN_NUMBER");
     expect(new Set(assigned.map((d) => d.documentId)).size).toBe(100);
+    // A sweep finds every number stored, so no numbered ticket gets another.
+    expect(await instances[0].sweep({ graceMs: 0 })).toEqual({
+      numbers: 0,
+      floors: 0,
+    });
+    expect(world.count("ASSIGN_NUMBER")).toBe(100);
   });
 
   it("never returns one number to two concurrent takers", async () => {
