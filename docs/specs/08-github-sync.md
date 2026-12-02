@@ -126,7 +126,7 @@ A GitHub App has one webhook URL, so the team's app has **one endpoint per Switc
 
 **Repository webhooks made by hand.** A hosted Switchboard without its own app can still receive deliveries. The repository row offers **Webhook URL**, which is `endpointFor("repo:<repositoryId>")` in the same family, to paste into the repository's webhook settings on GitHub with the same secret. A delivery to such an endpoint is acted on only when its `repository.id` equals that repository's `githubRepoId`; it needs no `installation.id`. **Rotate** on the row replaces the URL. These are the only per-repository endpoints.
 
-Webhook URLs take no bearer token. Whether `/webhooks/*` stays reachable under `REQUIRE_AUTHENTICATED_CALLER` is [Q34](13-open-questions.md#powerhouse-behavior-to-verify). If it doesn't, each endpoint's exact path is added to `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` ([14 §2](14-security.md#2-network-exposure)). That list is an environment variable, so a new or rotated endpoint then works from the next Switchboard start.
+Webhook URLs take no bearer token. Switchboard serves them as public routes, which `REQUIRE_AUTHENTICATED_CALLER` doesn't cover, so a new or rotated endpoint works at once and none is added to the exempt list ([Q34](../../spikes/q34/README.md), [14 §2](14-security.md#2-network-exposure)). The HMAC is each delivery's proof.
 
 ### Permissions and token choice
 
