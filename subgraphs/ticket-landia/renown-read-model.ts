@@ -23,6 +23,72 @@ const RenownCredentialsInput = ph.input("RenownCredentialsInput", {
   },
 });
 
+const RenownUsersInput = ph.input("RenownUsersInput", {
+  fields: {
+    driveId: ph.String(),
+    ethAddresses: ph.list(ph.String({ required: true })),
+  },
+});
+
+const RenownUser = ph.object("RenownUser", {
+  fields: {
+    documentId: ph.String({ required: true }),
+    username: ph.String(),
+    ethAddress: ph.String({ required: true }),
+    userImage: ph.String(),
+    createdAt: ph.String(),
+    updatedAt: ph.String(),
+  },
+});
+
+const MAX_PROFILES_PER_QUERY = 10;
+
+type Profile = {
+  documentId: string;
+  username: string | null;
+  ethAddress: string;
+  userImage: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+/** Renown's profile of `address` from `/api/profile`, as the SDK's own fetcher asks; null when it has none or can't be reached. */
+async function fetchProfile(
+  renownUrl: string,
+  address: string,
+): Promise<Profile | null> {
+  try {
+    const response = await fetch(new URL("/api/profile", renownUrl), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ethAddress: address }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) return null;
+    const { profile } = (await response.json()) as {
+      profile?: Partial<Profile> | null;
+    };
+    if (!profile?.documentId) return null;
+    return {
+      documentId: profile.documentId,
+      username: profile.username ?? null,
+      ethAddress: profile.ethAddress ?? address,
+      userImage: profile.userImage ?? null,
+      createdAt: profile.createdAt ?? null,
+      updatedAt: profile.updatedAt ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The credentials the desktop Switchboard keeps, in its install folder. */
+export function desktopCredentialKeep(env = process.env): CredentialKeep {
+  return new CredentialKeep(
+    path.join(installDir(env), "kept-credentials.json"),
+  );
+}
+
 const strings = () =>
   ph.list(ph.String({ required: true }), { required: true });
 
@@ -54,15 +120,21 @@ const RenownCredential = ph.object("RenownCredential", {
   },
 });
 
+type ReadModelDeps = Parameters<typeof lookupCredentials>[1] & {
+  renownUrl: string;
+};
+
 /**
  * The desktop Switchboard's Renown read model (spec 04 "Offline and
  * credential expiry"). The desktop host sets `auth.renown.source` to
  * `self`, so the Switchboard's trust policy and its bearer-token check both
- * read credentials through this subgraph, in process. Each query asks Renown
- * first and keeps what it verified; when Renown gives no answer, the kept
- * credentials answer, so a restart without a network still accepts the
- * signers this install verified online. Off a desktop it refuses every
- * query.
+ * read credentials through this subgraph, in process, and it points
+ * Connect's `renown.switchboardUrl` here, so Connect's trust policy and
+ * Renown client read them over HTTP, without a token. Each credential query
+ * asks Renown first and keeps what it verified; when Renown gives no answer,
+ * the kept credentials answer, so a restart without a network still accepts
+ * the signers this install verified online, the bot's host key among them.
+ * Profiles pass through to Renown. Off a desktop it refuses every query.
  */
 export class RenownReadModelSubgraph extends Subgraph {
   static override readonly subgraphName = "renown-read-model";
@@ -98,25 +170,42 @@ export class RenownReadModelSubgraph extends Subgraph {
           return rows;
         },
       }),
+      schema.query("renownUsers", {
+        args: { input: ph.ref(RenownUsersInput, { required: true }) },
+        type: ph.list(ph.ref(RenownUser, { required: true }), {
+          required: true,
+        }),
+        resolve: async ({ args, subgraph }) => {
+          const { renownUrl } = subgraph.deps();
+          // The path takes callers without a token; Connect asks for one.
+          const addresses = (args.input.ethAddresses ?? []).slice(
+            0,
+            MAX_PROFILES_PER_QUERY,
+          );
+          const profiles = await Promise.all(
+            addresses.map((address) => fetchProfile(renownUrl, address)),
+          );
+          return profiles.filter((profile) => profile !== null);
+        },
+      }),
     ];
   }
 
-  #deps: Parameters<typeof lookupCredentials>[1] | undefined;
+  #deps: ReadModelDeps | undefined;
 
-  deps(): Parameters<typeof lookupCredentials>[1] {
+  deps(): ReadModelDeps {
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") {
       throw new GraphQLError(
         "The Renown read model serves the desktop Switchboard only.",
         { extensions: { code: "NOT_A_DESKTOP" } },
       );
     }
+    const renownUrl =
+      process.env.TICKET_LANDIA_RENOWN_URL || DEFAULT_RENOWN_URL;
     this.#deps ??= {
-      upstream: renownUpstream(
-        process.env.TICKET_LANDIA_RENOWN_URL || DEFAULT_RENOWN_URL,
-      ),
-      keep: new CredentialKeep(
-        path.join(installDir(), "kept-credentials.json"),
-      ),
+      renownUrl,
+      upstream: renownUpstream(renownUrl),
+      keep: desktopCredentialKeep(),
       now: () => new Date(),
     };
     return this.#deps;
