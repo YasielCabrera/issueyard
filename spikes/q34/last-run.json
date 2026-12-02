@@ -1,0 +1,284 @@
+{
+  "question": "Q34",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-02T19:05:38.440Z",
+  "settings": "PGlite; four flags on; AUTH_ENABLED, RESOLVE_CALLER_IDENTITY, DOCUMENT_PERMISSIONS_ENABLED, DEFAULT_PROTECTION off, REQUIRE_AUTHENTICATED_CALLER; one operator in ADMINS",
+  "withoutExemptions": {
+    "exempt": [],
+    "webhookPath": "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5",
+    "rows": [
+      {
+        "probe": "pair",
+        "path": "/api/ticket-landia-test-package/agents/pair",
+        "anonymous": "201 {\"pairingId\":\"p-1\"}",
+        "withToken": "201 {\"pairingId\":\"p-1\"}"
+      },
+      {
+        "probe": "pair poll, id in the path",
+        "path": "/api/ticket-landia-test-package/agents/pair/3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e",
+        "anonymous": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "pair poll, another id",
+        "path": "/api/ticket-landia-test-package/agents/pair/another-pairing-id",
+        "anonymous": "200 {\"pairingId\":\"another-pairing-id\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"another-pairing-id\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "pair poll, id in the body",
+        "path": "/api/ticket-landia-test-package/agents/pair/status",
+        "anonymous": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "webhook endpoint",
+        "path": "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5",
+        "anonymous": "202 {\"ok\":true}",
+        "withToken": "202 {\"ok\":true}"
+      },
+      {
+        "probe": "webhook, unknown token",
+        "path": "/webhooks/not-a-token",
+        "anonymous": "404 {\"error\":\"Unknown endpoint\"}",
+        "withToken": "404 {\"error\":\"Unknown endpoint\"}"
+      },
+      {
+        "probe": "pairings (renown route)",
+        "path": "/api/ticket-landia-test-package/agents/pairings",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "201 {\"caller\":\"0x3881d3e805f1d6105566da256fb28426627fa428\"}"
+      },
+      {
+        "probe": "whoami (renown-optional route)",
+        "path": "/api/ticket-landia-test-package/agents/whoami",
+        "anonymous": "200 {\"caller\":null}",
+        "withToken": "200 {\"caller\":\"0x3881d3e805f1d6105566da256fb28426627fa428\"}"
+      },
+      {
+        "probe": "health",
+        "path": "/health",
+        "anonymous": "200 OK",
+        "withToken": "200 OK"
+      },
+      {
+        "probe": "ready",
+        "path": "/ready",
+        "anonymous": "200 OK",
+        "withToken": "200 OK"
+      },
+      {
+        "probe": "graphql",
+        "path": "/graphql",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "200 {\"data\":{\"__typename\":\"Query\"}}\n"
+      },
+      {
+        "probe": "drive endpoint, unprotected drive",
+        "path": "/d/VgTS-pw8jEAQBdIAQvv8tY3i93VCiCjfqZgqJl1aIQs",
+        "anonymous": "200 {\"id\":\"VgTS-pw8jEAQBdIAQvv8tY3i93VCiCjfqZgqJl1aIQs\",\"slug\":\"VgTS-pw8jEAQBdIAQvv8tY3i93VCiC",
+        "withToken": "200 {\"id\":\"VgTS-pw8jEAQBdIAQvv8tY3i93VCiCjfqZgqJl1aIQs\",\"slug\":\"VgTS-pw8jEAQBdIAQvv8tY3i93VCiC"
+      },
+      {
+        "probe": "drive endpoint, protected drive",
+        "path": "/d/8hwTJFlbm_hnbu8jEyQYhv-gyiIyxEeiitP_s_lczAw",
+        "anonymous": "404 {\"error\":\"Drive not found\"}",
+        "withToken": "200 {\"id\":\"8hwTJFlbm_hnbu8jEyQYhv-gyiIyxEeiitP_s_lczAw\",\"slug\":\"8hwTJFlbm_hnbu8jEyQYhv-gyiIyxE"
+      },
+      {
+        "probe": "graphql/r",
+        "path": "/graphql/r",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "200 {\"data\":{\"__typename\":\"Query\"}}\n"
+      }
+    ]
+  },
+  "withExactExemptions": {
+    "exempt": [
+      "/api/ticket-landia-test-package/agents/pair",
+      "/api/ticket-landia-test-package/agents/pair/3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e",
+      "/api/ticket-landia-test-package/agents/pair/status",
+      "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5"
+    ],
+    "webhookPath": "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5",
+    "rows": [
+      {
+        "probe": "pair",
+        "path": "/api/ticket-landia-test-package/agents/pair",
+        "anonymous": "201 {\"pairingId\":\"p-1\"}",
+        "withToken": "201 {\"pairingId\":\"p-1\"}"
+      },
+      {
+        "probe": "pair poll, id in the path",
+        "path": "/api/ticket-landia-test-package/agents/pair/3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e",
+        "anonymous": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "pair poll, another id",
+        "path": "/api/ticket-landia-test-package/agents/pair/another-pairing-id",
+        "anonymous": "200 {\"pairingId\":\"another-pairing-id\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"another-pairing-id\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "pair poll, id in the body",
+        "path": "/api/ticket-landia-test-package/agents/pair/status",
+        "anonymous": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "webhook endpoint",
+        "path": "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5",
+        "anonymous": "202 {\"ok\":true}",
+        "withToken": "202 {\"ok\":true}"
+      },
+      {
+        "probe": "webhook, unknown token",
+        "path": "/webhooks/not-a-token",
+        "anonymous": "404 {\"error\":\"Unknown endpoint\"}",
+        "withToken": "404 {\"error\":\"Unknown endpoint\"}"
+      },
+      {
+        "probe": "pairings (renown route)",
+        "path": "/api/ticket-landia-test-package/agents/pairings",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "201 {\"caller\":\"0x3881d3e805f1d6105566da256fb28426627fa428\"}"
+      },
+      {
+        "probe": "whoami (renown-optional route)",
+        "path": "/api/ticket-landia-test-package/agents/whoami",
+        "anonymous": "200 {\"caller\":null}",
+        "withToken": "200 {\"caller\":\"0x3881d3e805f1d6105566da256fb28426627fa428\"}"
+      },
+      {
+        "probe": "health",
+        "path": "/health",
+        "anonymous": "200 OK",
+        "withToken": "200 OK"
+      },
+      {
+        "probe": "ready",
+        "path": "/ready",
+        "anonymous": "200 OK",
+        "withToken": "200 OK"
+      },
+      {
+        "probe": "graphql",
+        "path": "/graphql",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "200 {\"data\":{\"__typename\":\"Query\"}}\n"
+      },
+      {
+        "probe": "drive endpoint, unprotected drive",
+        "path": "/d/FQyFS5OHofYZptxjnbzYJmywdypyr5GHhk-USb7NzGc",
+        "anonymous": "200 {\"id\":\"FQyFS5OHofYZptxjnbzYJmywdypyr5GHhk-USb7NzGc\",\"slug\":\"FQyFS5OHofYZptxjnbzYJmywdypyr5",
+        "withToken": "200 {\"id\":\"FQyFS5OHofYZptxjnbzYJmywdypyr5GHhk-USb7NzGc\",\"slug\":\"FQyFS5OHofYZptxjnbzYJmywdypyr5"
+      },
+      {
+        "probe": "drive endpoint, protected drive",
+        "path": "/d/UomzBlBiX0F1gXkmTdQFHpB2AsfStL3DsQvNlk5TNRk",
+        "anonymous": "404 {\"error\":\"Drive not found\"}",
+        "withToken": "200 {\"id\":\"UomzBlBiX0F1gXkmTdQFHpB2AsfStL3DsQvNlk5TNRk\",\"slug\":\"UomzBlBiX0F1gXkmTdQFHpB2AsfStL"
+      },
+      {
+        "probe": "graphql/r",
+        "path": "/graphql/r",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "200 {\"data\":{\"__typename\":\"Query\"}}\n"
+      }
+    ]
+  },
+  "withPrefixExemptions": {
+    "exempt": [
+      "/api/ticket-landia-test-package/agents/pair/",
+      "/webhooks"
+    ],
+    "webhookPath": "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5",
+    "rows": [
+      {
+        "probe": "pair",
+        "path": "/api/ticket-landia-test-package/agents/pair",
+        "anonymous": "201 {\"pairingId\":\"p-1\"}",
+        "withToken": "201 {\"pairingId\":\"p-1\"}"
+      },
+      {
+        "probe": "pair poll, id in the path",
+        "path": "/api/ticket-landia-test-package/agents/pair/3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e",
+        "anonymous": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "pair poll, another id",
+        "path": "/api/ticket-landia-test-package/agents/pair/another-pairing-id",
+        "anonymous": "200 {\"pairingId\":\"another-pairing-id\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"another-pairing-id\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "pair poll, id in the body",
+        "path": "/api/ticket-landia-test-package/agents/pair/status",
+        "anonymous": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}",
+        "withToken": "200 {\"pairingId\":\"3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e\",\"status\":\"pending\"}"
+      },
+      {
+        "probe": "webhook endpoint",
+        "path": "/webhooks/8f81dc93d66db9fd9a88f1a8a1d1c2d5",
+        "anonymous": "202 {\"ok\":true}",
+        "withToken": "202 {\"ok\":true}"
+      },
+      {
+        "probe": "webhook, unknown token",
+        "path": "/webhooks/not-a-token",
+        "anonymous": "404 {\"error\":\"Unknown endpoint\"}",
+        "withToken": "404 {\"error\":\"Unknown endpoint\"}"
+      },
+      {
+        "probe": "pairings (renown route)",
+        "path": "/api/ticket-landia-test-package/agents/pairings",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "201 {\"caller\":\"0x3881d3e805f1d6105566da256fb28426627fa428\"}"
+      },
+      {
+        "probe": "whoami (renown-optional route)",
+        "path": "/api/ticket-landia-test-package/agents/whoami",
+        "anonymous": "200 {\"caller\":null}",
+        "withToken": "200 {\"caller\":\"0x3881d3e805f1d6105566da256fb28426627fa428\"}"
+      },
+      {
+        "probe": "health",
+        "path": "/health",
+        "anonymous": "200 OK",
+        "withToken": "200 OK"
+      },
+      {
+        "probe": "ready",
+        "path": "/ready",
+        "anonymous": "200 OK",
+        "withToken": "200 OK"
+      },
+      {
+        "probe": "graphql",
+        "path": "/graphql",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "200 {\"data\":{\"__typename\":\"Query\"}}\n"
+      },
+      {
+        "probe": "drive endpoint, unprotected drive",
+        "path": "/d/7ptSkhHM4J6luqgihye6T6SxgVtGGQn36gDELwzOiw8",
+        "anonymous": "200 {\"id\":\"7ptSkhHM4J6luqgihye6T6SxgVtGGQn36gDELwzOiw8\",\"slug\":\"7ptSkhHM4J6luqgihye6T6SxgVtGGQ",
+        "withToken": "200 {\"id\":\"7ptSkhHM4J6luqgihye6T6SxgVtGGQn36gDELwzOiw8\",\"slug\":\"7ptSkhHM4J6luqgihye6T6SxgVtGGQ"
+      },
+      {
+        "probe": "drive endpoint, protected drive",
+        "path": "/d/KYn8TICgGMhVwWM_qBtmacxIUnukGAyxeXY-ghkO8nw",
+        "anonymous": "404 {\"error\":\"Drive not found\"}",
+        "withToken": "200 {\"id\":\"KYn8TICgGMhVwWM_qBtmacxIUnukGAyxeXY-ghkO8nw\",\"slug\":\"KYn8TICgGMhVwWM_qBtmacxIUnukGA"
+      },
+      {
+        "probe": "graphql/r",
+        "path": "/graphql/r",
+        "anonymous": "401 {\"error\":\"Authentication required\"}",
+        "withToken": "200 {\"data\":{\"__typename\":\"Query\"}}\n"
+      }
+    ]
+  }
+}

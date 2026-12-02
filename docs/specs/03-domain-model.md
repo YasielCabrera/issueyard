@@ -389,7 +389,7 @@ type ViewState {
   layout: Layout!                      # BOARD | TABLE | TIMELINE | CALENDAR
   filters: JSONText!                   # schema in 06
   display: JSONText!                   # schema in 06
-  private: Boolean! ownerAddress: EthereumAddress
+  private: Boolean! ownerAddress: EthereumAddress   # the address that signed INIT_VIEW
   position: Float!                     # tab order across documents; a field because an array can't order documents
 }
 
@@ -401,6 +401,8 @@ type DashboardState {
 }
 type Widget { id: OID! type: String! title: String x: Int! y: Int! w: Int! h: Int! config: JSONText! }   # 12-column grid
 ```
+
+A view or dashboard `icon` names an icon of the UI's fixed set: a kebab-case name (`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`) of at most 40 characters. The reducer checks that form and answers `IconInvalid` otherwise; the UI offers only names from its set.
 
 `SET_LAYOUT` checks a counter, not a revision id: two offline layout saves can collide and the later one wins. A lost dashboard layout is cheap to redo, so v1 accepts that.
 
@@ -487,7 +489,7 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `ASSIGN_PLAN_NUMBER` (bot) | `number` | `NumberAlreadyAssigned` |
 | `REGISTER_PLAN` (bot) | `planId, number` | `DuplicatePlanNumber` |
 | `UNREGISTER_PLAN` (bot) | `planId, number` | `PlanNotFound` |
-| `INIT_VIEW` | `name (1–60), icon?, scope, layout, filters, display, private, ownerAddress?, position` | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` (malformed `JSONText`; unknown keys are dropped on read, [06](06-views-and-navigation.md#filter-schema)) |
+| `INIT_VIEW` | `name (1–60), icon?, scope, layout, filters, display, private, position`; `ownerAddress` is the signer's address, never an input ([02](02-architecture.md#rules-every-reducer-follows)) | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` (malformed `JSONText`; unknown keys are dropped on read, [06](06-views-and-navigation.md#filter-schema)) |
 | `SET_VIEW_NAME` | `name` (1–60) | `NameInvalid` |
 | `SET_VIEW_ICON` | `icon?` | `IconInvalid` |
 | `SET_VIEW_LAYOUT` | `layout` | — |
@@ -511,7 +513,6 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 
 - v1 models change in place until the first install outside the team, which is the desktop release (M7) at the latest. From then on every change is an `upgrades/` transition, and the owner runs `upgradeDocument` only after every registered device runs code that reads the new shape ([15](15-deployment-and-operations.md#upgrades-and-version-skew)).
 - Fields expected to change, each with the spike that decides it:
-  - If Q7 fails, `Actor` gains `agentId` and `onBehalfOf`, set from bot-only inputs on every operation an agent can cause ([10](10-agent-api.md#signing-writes)).
   - If Q18 fails, `INIT_TICKET`, `ADD_COMMENT`, `ADD_REACTION` and `ADD_LINK` gain an `actor` input, `REMOVE_REACTION` gains one too so the reducer knows whose reaction to remove, and comment edit and delete become bot operations behind the `editComment` and `deleteComment` mutations ([05](05-tickets.md#if-reducers-cant-read-the-signer)).
   - If Q31 shows that a processor can't read a document's drive, initiative, view and dashboard state gain a `workspaceId` set at creation ([02](02-architecture.md#processor-instances)).
 - Growth budget per document, measured by the Q17 fixtures in [16](16-testing-and-verification.md#shared-harnesses): a ticket stays under 2,000 operations in normal use (a 500-autosave editing session, 1,000 imported comments, reactions, link snapshots); a project under 2,000, none of them per ticket created and at most one `RAISE_NUMBER_FLOOR` per deleted ticket (D9); an account under 5,000 operations a year ([Account preferences](#account-preferences)). A document over its budget is a finding, not an error. The budgets count stored operations, and a merge stores every operation it re-applies again ([02](02-architecture.md#concurrency)). On 6.3.0-dev.17 a document whose state grew with each of 5,000 operations went to the dead letter under a 30-second job timeout, and took about 6 minutes to reach a new device under Connect's (Q17). Every budget here is below that, and no model has a field that grows with the number of tickets in its project or workspace.

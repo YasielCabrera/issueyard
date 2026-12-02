@@ -151,8 +151,3 @@ export const at = () => ph.DateTime({ required: true });
 
 /** The placeholder `DateTime` that only an `INIT_*` replaces (03 Conventions). */
 export const EPOCH = "1970-01-01T00:00:00.000Z";
-
-/** The reducer of a declared operation that the Models lane has not written yet. */
-export function notImplemented(): never {
-  throw new Error("Not implemented");
-}

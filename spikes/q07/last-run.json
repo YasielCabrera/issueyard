@@ -1,0 +1,398 @@
+{
+  "question": "Q7",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-02T19:01:45.914Z",
+  "settings": "PGlite; four flags on; createSignaturePolicy default; signed in as q07-bot; routes on module.http, writes through module.dispatch",
+  "flagsOnly": {
+    "variant": "flags-only",
+    "bot": {
+      "address": "0x421367074eb1c6d73caf18b48385e87501f512df",
+      "key": "did:key:zDnaeqxRKKNxKLh3SAz9pA9kbtryXqGF6eHmYeAe6caEXFsT3"
+    },
+    "agent": {
+      "address": "0xb3ec6741eb64dfe9084c1330baaeef4c1d3a0f53",
+      "key": "did:key:zDnaeT5ZtNV3Reqj9jUG2fHMg7gHT6Nc3xJq7S1B2DQwBXQBL"
+    },
+    "stranger": {
+      "address": "0x98f108c1ed3916de333e1f80a398ef2a5ef53f95",
+      "key": "did:key:zDnaeqeaokfVvkcokeaUjKYTY1oemVchcenSt1mrADL2su65v"
+    },
+    "documentSignaturePolicy": "v2-required",
+    "documentProtocolVersions": {
+      "signature": 2,
+      "base-reducer": 3
+    },
+    "cases": [
+      {
+        "case": "agent-signed, nothing between",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "347151f6-3c6c-4e7b-b6c7-775863b89e64",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "READ_READY",
+          "error": null
+        },
+        "stored": {
+          "index": 0,
+          "skip": 0,
+          "operationId": "d95689462f96d888568592eaade262c1",
+          "type": "INCREMENT",
+          "actionId": "01a23822-6e39-7320-824c-1a9bc199ecb2",
+          "timestamp": "2026-12-02T19:01:50.265Z",
+          "signerAddress": "0xb3ec6741eb64dfe9084c1330baaeef4c1d3a0f53",
+          "signerKey": "did:key:zDnaeT5ZtNV3Reqj9jUG2fHMg7gHT6Nc3xJq7S1B2DQwBXQBL",
+          "signatureScheme": "v2",
+          "error": null
+        }
+      },
+      {
+        "case": "agent-signed, 2 bot operations between prepare and submit",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "f0f13d8a-dd60-41eb-9e1c-c2d020c429db",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "READ_READY",
+          "error": null
+        },
+        "stored": {
+          "index": 3,
+          "skip": 2,
+          "operationId": "0ed71867060bc260e5ed2989b0c27f54",
+          "type": "INCREMENT",
+          "actionId": "01a23822-6e6c-71c7-bf73-b360d9adfbec",
+          "timestamp": "2026-12-02T19:01:50.316Z",
+          "signerAddress": "0xb3ec6741eb64dfe9084c1330baaeef4c1d3a0f53",
+          "signerKey": "did:key:zDnaeT5ZtNV3Reqj9jUG2fHMg7gHT6Nc3xJq7S1B2DQwBXQBL",
+          "signatureScheme": "v2",
+          "error": null
+        },
+        "landedBetween": [
+          {
+            "index": 1,
+            "skip": 0,
+            "operationId": "3cbc02ba714f9df4951a301e11f631c8",
+            "type": "INCREMENT",
+            "actionId": "01a23822-6e6d-718e-ace4-84f7fd51028f",
+            "timestamp": "2026-12-02T19:01:50.317Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaeqxRKKNxKLh3SAz9pA9kbtryXqGF6eHmYeAe6caEXFsT3",
+            "signatureScheme": "v2",
+            "error": null
+          },
+          {
+            "index": 2,
+            "skip": 0,
+            "operationId": "9da27d326fe15bab605bbf445e8041ee",
+            "type": "INCREMENT",
+            "actionId": "01a23822-6e7f-75fb-81a7-adcb4a53f9f9",
+            "timestamp": "2026-12-02T19:01:50.335Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaeqxRKKNxKLh3SAz9pA9kbtryXqGF6eHmYeAe6caEXFsT3",
+            "signatureScheme": "v2",
+            "error": null
+          },
+          {
+            "index": 4,
+            "skip": 0,
+            "operationId": "3cbc02ba714f9df4951a301e11f631c8",
+            "type": "INCREMENT",
+            "actionId": "01a23822-6e6d-718e-ace4-84f7fd51028f",
+            "timestamp": "2026-12-02T19:01:50.317Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaeqxRKKNxKLh3SAz9pA9kbtryXqGF6eHmYeAe6caEXFsT3",
+            "signatureScheme": "v2",
+            "error": null
+          },
+          {
+            "index": 5,
+            "skip": 0,
+            "operationId": "9da27d326fe15bab605bbf445e8041ee",
+            "type": "INCREMENT",
+            "actionId": "01a23822-6e7f-75fb-81a7-adcb4a53f9f9",
+            "timestamp": "2026-12-02T19:01:50.335Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaeqxRKKNxKLh3SAz9pA9kbtryXqGF6eHmYeAe6caEXFsT3",
+            "signatureScheme": "v2",
+            "error": null
+          }
+        ]
+      },
+      {
+        "case": "control: agent-signed, input changed after signing",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "b25f96ea-659c-4971-af3e-8eb53cfafa48",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "FAILED",
+          "error": "Invalid signature in document XTHId5kKkmgFMX15mMtdr8kPS5tQfcYtZc2eLEYHdVk [HASH_MISMATCH]: action 01a23822-6eca-70d1-a118-c3a284982e4d does not match the hash its signature covers"
+        },
+        "stored": null
+      },
+      {
+        "case": "control: signed by a key Renown has no credential for",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "7d8b9933-1933-4af7-8bfa-0c57f059b394",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "FAILED",
+          "error": "Invalid signature in document XTHId5kKkmgFMX15mMtdr8kPS5tQfcYtZc2eLEYHdVk [SIGNER_UNAUTHORIZED]: action 01a23822-6eda-7277-a11a-be75de7290e5: key did:key:zDnaeqeaokfVvkcokeaUjKYTY1oemVchcenSt1mrADL2su65v may not sign as 0x98f108c1ed3916de333e1f80a398ef2a5ef53f95"
+        },
+        "stored": null
+      },
+      {
+        "case": "control: unsigned, the Switchboard signs",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "d3f30b08-d1e1-478f-978f-a8d87c6287ce",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "READ_READY",
+          "error": null
+        },
+        "stored": {
+          "index": 6,
+          "skip": 0,
+          "operationId": "b37791536ac16023e56d26f4e5aac22d",
+          "type": "INCREMENT",
+          "actionId": "01a23822-6eec-7274-a8d3-e25d444a7c1c",
+          "timestamp": "2026-12-02T19:01:50.444Z",
+          "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+          "signerKey": "did:key:zDnaeqxRKKNxKLh3SAz9pA9kbtryXqGF6eHmYeAe6caEXFsT3",
+          "signatureScheme": "v2",
+          "error": null
+        }
+      }
+    ],
+    "finalCounter": 215
+  },
+  "hosted": {
+    "variant": "hosted",
+    "bot": {
+      "address": "0x421367074eb1c6d73caf18b48385e87501f512df",
+      "key": "did:key:zDnaejDRVKJgVMq8tNbisEuCZPdTKVyxVuVdxs2A6ng8Ecy54"
+    },
+    "agent": {
+      "address": "0xb3ec6741eb64dfe9084c1330baaeef4c1d3a0f53",
+      "key": "did:key:zDnaeeckB5pf3Jbbrfi8LB4AEN2w6PfdxPiVF7fhvDjaExUhA"
+    },
+    "stranger": {
+      "address": "0x98f108c1ed3916de333e1f80a398ef2a5ef53f95",
+      "key": "did:key:zDnaeTUuLEnheo1QxJRD5342fqDsvPmUy79wt3Jhbr2X9nRWx"
+    },
+    "documentSignaturePolicy": "v2-required",
+    "documentProtocolVersions": {
+      "signature": 2,
+      "base-reducer": 3
+    },
+    "cases": [
+      {
+        "case": "agent-signed, nothing between",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "34ed1c21-a92c-4176-bd34-77a5ec474f25",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "READ_READY",
+          "error": null
+        },
+        "stored": {
+          "index": 0,
+          "skip": 0,
+          "operationId": "a7150a36853457cb77ecfd3425fd2140",
+          "type": "INCREMENT",
+          "actionId": "01a23822-8d91-729e-81a2-39f4ddfea98b",
+          "timestamp": "2026-12-02T19:01:58.289Z",
+          "signerAddress": "0xb3ec6741eb64dfe9084c1330baaeef4c1d3a0f53",
+          "signerKey": "did:key:zDnaeeckB5pf3Jbbrfi8LB4AEN2w6PfdxPiVF7fhvDjaExUhA",
+          "signatureScheme": "v2",
+          "error": null
+        }
+      },
+      {
+        "case": "agent-signed, 2 bot operations between prepare and submit",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "76a2fc0e-838f-45ea-9c86-06b8c5730231",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "READ_READY",
+          "error": null
+        },
+        "stored": {
+          "index": 3,
+          "skip": 2,
+          "operationId": "a3c06960d1e15f802e8ef29f09deedbe",
+          "type": "INCREMENT",
+          "actionId": "01a23822-8dc9-7767-bd8c-834de5fb23d8",
+          "timestamp": "2026-12-02T19:01:58.345Z",
+          "signerAddress": "0xb3ec6741eb64dfe9084c1330baaeef4c1d3a0f53",
+          "signerKey": "did:key:zDnaeeckB5pf3Jbbrfi8LB4AEN2w6PfdxPiVF7fhvDjaExUhA",
+          "signatureScheme": "v2",
+          "error": null
+        },
+        "landedBetween": [
+          {
+            "index": 1,
+            "skip": 0,
+            "operationId": "9275b6b75b3a41dfd4698cb2689c8d8f",
+            "type": "INCREMENT",
+            "actionId": "01a23822-8dc9-7768-a09e-4c98038f2182",
+            "timestamp": "2026-12-02T19:01:58.345Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaejDRVKJgVMq8tNbisEuCZPdTKVyxVuVdxs2A6ng8Ecy54",
+            "signatureScheme": "v2",
+            "error": null
+          },
+          {
+            "index": 2,
+            "skip": 0,
+            "operationId": "57944e43349d02e49e56cc9d9982b96a",
+            "type": "INCREMENT",
+            "actionId": "01a23822-8dd8-7056-976f-8f33deb02d54",
+            "timestamp": "2026-12-02T19:01:58.360Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaejDRVKJgVMq8tNbisEuCZPdTKVyxVuVdxs2A6ng8Ecy54",
+            "signatureScheme": "v2",
+            "error": null
+          },
+          {
+            "index": 4,
+            "skip": 0,
+            "operationId": "9275b6b75b3a41dfd4698cb2689c8d8f",
+            "type": "INCREMENT",
+            "actionId": "01a23822-8dc9-7768-a09e-4c98038f2182",
+            "timestamp": "2026-12-02T19:01:58.345Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaejDRVKJgVMq8tNbisEuCZPdTKVyxVuVdxs2A6ng8Ecy54",
+            "signatureScheme": "v2",
+            "error": null
+          },
+          {
+            "index": 5,
+            "skip": 0,
+            "operationId": "57944e43349d02e49e56cc9d9982b96a",
+            "type": "INCREMENT",
+            "actionId": "01a23822-8dd8-7056-976f-8f33deb02d54",
+            "timestamp": "2026-12-02T19:01:58.360Z",
+            "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+            "signerKey": "did:key:zDnaejDRVKJgVMq8tNbisEuCZPdTKVyxVuVdxs2A6ng8Ecy54",
+            "signatureScheme": "v2",
+            "error": null
+          }
+        ]
+      },
+      {
+        "case": "control: agent-signed, input changed after signing",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "7533f365-7bc9-42eb-8b1d-9e59ea2fe90a",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "FAILED",
+          "error": "Invalid signature in document UMtLeSv9Vl19aDed-zuTsfMrZ1oYBAChnmPv_yMw4zo [HASH_MISMATCH]: action 01a23822-8e31-743f-9b48-092e07aaa8b1 does not match the hash its signature covers"
+        },
+        "stored": null
+      },
+      {
+        "case": "control: signed by a key Renown has no credential for",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "66bc8fa0-be39-4ec7-8530-aa2d705c6f1d",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "FAILED",
+          "error": "Invalid signature in document UMtLeSv9Vl19aDed-zuTsfMrZ1oYBAChnmPv_yMw4zo [SIGNER_UNAUTHORIZED]: action 01a23822-8e43-72a1-82d7-436fe908d275: key did:key:zDnaeTUuLEnheo1QxJRD5342fqDsvPmUy79wt3Jhbr2X9nRWx may not sign as 0x98f108c1ed3916de333e1f80a398ef2a5ef53f95"
+        },
+        "stored": null
+      },
+      {
+        "case": "control: unsigned, the Switchboard signs",
+        "prepare": 200,
+        "submit": {
+          "status": 200,
+          "body": {
+            "job": {
+              "id": "71376e6d-9eb8-4475-b2be-7f1f9522bfcc",
+              "status": "PENDING"
+            }
+          }
+        },
+        "job": {
+          "status": "READ_READY",
+          "error": null
+        },
+        "stored": {
+          "index": 6,
+          "skip": 0,
+          "operationId": "83b1fff6342fe158a455896682c341c7",
+          "type": "INCREMENT",
+          "actionId": "01a23822-8e58-72e4-ae8e-0cf41108ec65",
+          "timestamp": "2026-12-02T19:01:58.488Z",
+          "signerAddress": "0x421367074EB1C6D73cAf18b48385E87501f512Df",
+          "signerKey": "did:key:zDnaejDRVKJgVMq8tNbisEuCZPdTKVyxVuVdxs2A6ng8Ecy54",
+          "signatureScheme": "v2",
+          "error": null
+        }
+      }
+    ],
+    "finalCounter": 215
+  }
+}

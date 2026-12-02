@@ -118,11 +118,13 @@ Lanes:
 | Ticket screens | `ui/screens/`, `editors/` | Onboarding with create workspace, workspace and project settings, the ticket panel and page, the description editor, comments, activity, attachments, relations, archive, delete, move, undo, changes that didn't apply |
 | Views | `ui/screens/`, `ui/shell/` | Board, table, filters, display options, saved views, search, the command palette, shortcuts, bulk edit, the context menu |
 | Data and budgets | `scripts/seed/`, `tests/perf/`, `tests/e2e/` | The M1 seed datasets, the second-member harness, the `perf` job on 2,000 and 10,000 tickets, the three reference screenshots |
-| Later spikes | `spikes/` | Q7, Q19, Q34 and Q5 on the throwaway model, and Q16 once the M1 index runs |
+| Later spikes | `spikes/` | Q16 once the M1 index runs. Q7, Q19, Q34 and Q5 ran on the throwaway model on 2026-12-02 and all passed |
 
 The Models lane goes first and is short. The Ticket screens and the Views lanes both write under `ui/screens/`, so give each its own subfolders when the chunk starts.
 
 Two decisions of 2026-12-02 shape this chunk. Ticket numbers follow README D9: the allocator's table and each ticket's own numbers hold the registry, the project document has no entry per ticket, and the Index and API lane builds `ticket_keys`, `RENUMBER` and the rebuild of [02 "Allocator protocol"](specs/02-architecture.md#allocator-protocol). And one document per ticket in one drive per workspace stays, although Q24 measured the first sync of a drive missing its budget from about 500 documents ([02 "Drives"](specs/02-architecture.md#drives)). The Data and budgets lane keeps the budgets of 06 and reports what the platform misses; it doesn't shrink the datasets to pass.
+
+A third decision of 2026-12-02 sets this chunk's priorities: features first. The chunk builds every M1 and M2 feature with its functional tests, sized for one person working across several projects. Measuring and tuning wait until every feature of the specification exists. So the `perf` suites on 2,000 and 10,000 tickets, the Q16 measurement and any work on platform limits are deferred, and the acceptance criteria that state a budget are retagged to the tuning pass when this chunk closes. Lanes still choose designs that scale in the obvious ways (an index per list query, one query per page), and the Data and budgets lane still builds the seed datasets, the second-member harness and the reference screenshots.
 
 The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs a ticket-landia model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
 
@@ -157,7 +159,7 @@ Entry:
 
 - The development GitHub App and the sandbox organization exist. The recorded double is made from them, so the GitHub lane can't start without them.
 - The plan-anchor sources and their tests are in `tests/fixtures/plan-anchors/` with a `SOURCE` file.
-- Q19, Q7 and Q34 have results.
+- Q19, Q7 and Q34 have results. All three passed on 2026-12-02.
 
 Exit: the three `[M3][staging]` criteria pass in the `nightly` job against the sandbox organization, their recordings replay in CI without network access, and `MILESTONE` is 4.
 
@@ -179,7 +181,7 @@ Lanes:
 
 The three lanes share nothing but the index and the subgraph, which the contracts cover.
 
-Entry: Q5 and the browser part of Q13 have results.
+Entry: Q5 and the browser part of Q13 have results. Q5 passed on 2026-12-02.
 
 Exit: the one `[M6][manual]` criterion, the app icon badge, is ticked in the browsers where `navigator.setAppBadge` works, and `MILESTONE` is 6. The same check in the Tauri shell goes on the release checklist of chunk 5.
 

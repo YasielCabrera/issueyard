@@ -192,6 +192,19 @@ A member's client chooses the initial state of a document it creates, so it can 
 
 Its creator's own device still holds it, as it holds anything it syncs. The harm is bounded to that one document: the creator's key gets no grant on any other document, roster or drive, because only the bot holds `execute` on `auth` in a template, and a member's `SET_GRANT` on someone else's document is refused at dispatch (Q38).
 
+#### The account document
+
+The account document lives in the account's home drive, which belongs to no workspace ([02](02-architecture.md#the-account-registry)), so no roster can name who writes it. Its template, `accountPolicy(accountAddress, homeBotAddress)` in `document-models/account/policy.ts`, names two addresses instead:
+
+| Principal | Grant |
+|---|---|
+| The account's address | `read` on all scopes, and `execute` limited to `SET_PREFERENCE`, which the account's own Connect dispatches |
+| The home's bot: the address the home Switchboard signs with | `read` and `execute` on all scopes, and `execute` on `auth`. It runs `INIT_ACCOUNT`, `SET_HOME`, the membership operations and, from M8, the device operations, through the home's mutations |
+
+- `createAccount` writes the template into the document's initial state, as for every other document ([Building and adopting a policy](#building-and-adopting-a-policy)). No grant names a roster, so there is nothing to adopt, and the adoption job, which looks only at workspace drives, never touches it.
+- The bot is named by address here, not through a bots roster. An account document never changes home: changing home creates a new account document on the new home, born with that home's bot address, and the old home only runs `SET_HOME` on its own copy ([Changing home](#changing-home)).
+- In the solo shape the home Switchboard's key is delegated to the user's own address ([Devices](#devices)), so both principals are one address and the account's own Connect may run every account operation. That is no wider than the home drive gate, which admits only that address anyway. On a hosted home the bot has an address of its own, and the account runs only `SET_PREFERENCE`.
+
 ### Role rules
 
 One row per action. "Own" means the caller's own profile, agent, connection, comment or private view. An agent is also capped by its human's role, so a guest's agent can do no more than a guest. A replica Switchboard has no role: it forwards what Connect signed and never writes to a drive it doesn't own.

@@ -8,9 +8,22 @@ import {
   TicketSource,
   at,
   calendarDate,
-  notImplemented,
 } from "../../../shared/types.js";
+import { ACTOR_LABEL_MAX, actorOf } from "../../../shared/rules.js";
 import { ticketModel } from "../definition.js";
+import {
+  ASSIGNEE_MAX,
+  DESCRIPTION_MAX,
+  LABEL_MAX,
+  assigneeOf,
+  datesInOrder,
+  isEstimate,
+  isInitialized,
+  isSortKey,
+  sameAssignee,
+  titleOf,
+  unique,
+} from "../rules.js";
 
 const SortKeyInvalid = { code: "SORT_KEY_INVALID" };
 const AssigneeInvalid = { code: "ASSIGNEE_INVALID" };
@@ -67,7 +80,59 @@ export const ticketCore = ticketModel.module("core", {
         DatesOutOfOrder: { code: "DATES_OUT_OF_ORDER" },
         InvalidInput: { code: "INVALID_INPUT" },
       },
-      reduce: notImplemented,
+      reduce(state, input, { errors, action }) {
+        if (isInitialized(state)) throw new errors.AlreadyInitialized();
+        const title = titleOf(input.title);
+        if (title === null) throw new errors.TitleInvalid();
+        if (input.description.length > DESCRIPTION_MAX) {
+          throw new errors.DescriptionTooLong();
+        }
+        if (!isSortKey(input.sortKey)) throw new errors.SortKeyInvalid();
+        const assignees: NonNullable<ReturnType<typeof assigneeOf>>[] = [];
+        for (const value of input.assignees ?? []) {
+          const assignee = assigneeOf(value);
+          if (assignee === null) throw new errors.AssigneeInvalid();
+          if (!assignees.some((a) => sameAssignee(a, assignee))) {
+            assignees.push(assignee);
+          }
+        }
+        if (assignees.length > ASSIGNEE_MAX) throw new errors.AssigneeLimit();
+        const labelIds = unique(input.labelIds ?? []);
+        if (labelIds.length > LABEL_MAX) throw new errors.LabelLimit();
+        if (!isEstimate(input.estimate)) throw new errors.EstimateInvalid();
+        if (!datesInOrder(input.startDate, input.dueDate)) {
+          throw new errors.DatesOutOfOrder();
+        }
+        if ((input.actorLabel?.length ?? 0) > ACTOR_LABEL_MAX) {
+          throw new errors.InvalidInput();
+        }
+        state.projectId = input.projectId;
+        state.source = input.source;
+        state.title = title;
+        state.description = input.description;
+        state.descriptionRevision = 1;
+        state.descriptionRevisionId = input.revisionId;
+        state.statusId = input.statusId;
+        state.sortKey = input.sortKey;
+        state.priority = input.priority;
+        state.assignees = assignees;
+        state.labelIds = labelIds;
+        state.estimate = input.estimate ?? null;
+        state.startDate = input.startDate ?? null;
+        state.dueDate = input.dueDate ?? null;
+        state.cycleId = input.cycleId ?? null;
+        state.initiativeId = input.initiativeId ?? null;
+        state.parentId = input.parentId ?? null;
+        state.createdAt = input.createdAt ?? input.at;
+        state.createdBy = input.createdBy
+          ? {
+              address: input.createdBy.address ?? null,
+              appKey: input.createdBy.appKey ?? null,
+              label: input.createdBy.label ?? null,
+              githubLogin: input.createdBy.githubLogin ?? null,
+            }
+          : actorOf(action, input.actorLabel);
+      },
     }),
 
     setTitle: global({
@@ -75,7 +140,11 @@ export const ticketCore = ticketModel.module("core", {
         fields: { title: ph.String({ required: true }), at: at() },
       }),
       errors: { TitleInvalid: { code: "TITLE_INVALID" } },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        const title = titleOf(input.title);
+        if (title === null) throw new errors.TitleInvalid();
+        state.title = title;
+      },
     }),
 
     setDescription: global({
@@ -91,7 +160,17 @@ export const ticketCore = ticketModel.module("core", {
         DescriptionTooLong: { code: "DESCRIPTION_TOO_LONG" },
         StaleRevision: { code: "STALE_REVISION" },
       },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (input.description.length > DESCRIPTION_MAX) {
+          throw new errors.DescriptionTooLong();
+        }
+        if (input.expectedRevisionId !== state.descriptionRevisionId) {
+          throw new errors.StaleRevision();
+        }
+        state.description = input.description;
+        state.descriptionRevision += 1;
+        state.descriptionRevisionId = input.revisionId;
+      },
     }),
 
     setStatus: global({
@@ -106,7 +185,11 @@ export const ticketCore = ticketModel.module("core", {
         },
       }),
       errors: { SortKeyInvalid },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (!isSortKey(input.sortKey)) throw new errors.SortKeyInvalid();
+        state.statusId = input.statusId;
+        state.sortKey = input.sortKey;
+      },
     }),
 
     setSortKey: global({
@@ -114,26 +197,45 @@ export const ticketCore = ticketModel.module("core", {
         fields: { sortKey: ph.String({ required: true }), at: at() },
       }),
       errors: { SortKeyInvalid },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (!isSortKey(input.sortKey)) throw new errors.SortKeyInvalid();
+        state.sortKey = input.sortKey;
+      },
     }),
 
     setPriority: global({
       input: ph.input({
         fields: { priority: ph.ref(Priority, { required: true }), at: at() },
       }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.priority = input.priority;
+      },
     }),
 
     addAssignee: global({
       input: ph.input({ fields: assigneeFields() }),
       errors: { AssigneeInvalid, AssigneeLimit },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        const assignee = assigneeOf(input);
+        if (assignee === null) throw new errors.AssigneeInvalid();
+        if (state.assignees.some((a) => sameAssignee(a, assignee))) return;
+        if (state.assignees.length >= ASSIGNEE_MAX) {
+          throw new errors.AssigneeLimit();
+        }
+        state.assignees.push(assignee);
+      },
     }),
 
     removeAssignee: global({
       input: ph.input({ fields: assigneeFields() }),
       errors: { AssigneeInvalid },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        const assignee = assigneeOf(input);
+        if (assignee === null) throw new errors.AssigneeInvalid();
+        state.assignees = state.assignees.filter(
+          (a) => !sameAssignee(a, assignee),
+        );
+      },
     }),
 
     setAgent: global({
@@ -144,12 +246,20 @@ export const ticketCore = ticketModel.module("core", {
           at: at(),
         },
       }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.agent = {
+          agentId: input.agentId,
+          since: input.at,
+          note: input.note ?? null,
+        };
+      },
     }),
 
     clearAgent: global({
       input: ph.input({ fields: { at: at() } }),
-      reduce: notImplemented,
+      reduce(state) {
+        state.agent = null;
+      },
     }),
 
     addLabel: global({
@@ -157,20 +267,29 @@ export const ticketCore = ticketModel.module("core", {
         fields: { labelId: ph.OID({ required: true }), at: at() },
       }),
       errors: { LabelLimit },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (state.labelIds.includes(input.labelId)) return;
+        if (state.labelIds.length >= LABEL_MAX) throw new errors.LabelLimit();
+        state.labelIds.push(input.labelId);
+      },
     }),
 
     removeLabel: global({
       input: ph.input({
         fields: { labelId: ph.OID({ required: true }), at: at() },
       }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.labelIds = state.labelIds.filter((id) => id !== input.labelId);
+      },
     }),
 
     setEstimate: global({
       input: ph.input({ fields: { estimate: ph.Float(), at: at() } }),
       errors: { EstimateInvalid: { code: "ESTIMATE_INVALID" } },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (!isEstimate(input.estimate)) throw new errors.EstimateInvalid();
+        state.estimate = input.estimate ?? null;
+      },
     }),
 
     setDates: global({
@@ -182,17 +301,27 @@ export const ticketCore = ticketModel.module("core", {
         },
       }),
       errors: { DatesOutOfOrder: { code: "DATES_OUT_OF_ORDER" } },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (!datesInOrder(input.startDate, input.dueDate)) {
+          throw new errors.DatesOutOfOrder();
+        }
+        state.startDate = input.startDate ?? null;
+        state.dueDate = input.dueDate ?? null;
+      },
     }),
 
     setCycle: global({
       input: ph.input({ fields: { cycleId: ph.OID(), at: at() } }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.cycleId = input.cycleId ?? null;
+      },
     }),
 
     setInitiative: global({
       input: ph.input({ fields: { initiativeId: ph.PHID(), at: at() } }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.initiativeId = input.initiativeId ?? null;
+      },
     }),
 
     setParent: global({
@@ -205,7 +334,9 @@ export const ticketCore = ticketModel.module("core", {
           at: at(),
         },
       }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.parentId = input.parentId ?? null;
+      },
     }),
 
     addRelation: global({
@@ -217,14 +348,30 @@ export const ticketCore = ticketModel.module("core", {
           at: at(),
         },
       }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        const exists = state.relations.some(
+          (r) =>
+            r.id === input.id ||
+            (r.kind === input.kind &&
+              r.targetTicketId === input.targetTicketId),
+        );
+        if (exists) return;
+        state.relations.push({
+          id: input.id,
+          kind: input.kind,
+          targetTicketId: input.targetTicketId,
+          createdAt: input.at,
+        });
+      },
     }),
 
     removeRelation: global({
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      reduce: notImplemented,
+      reduce(state, input) {
+        state.relations = state.relations.filter((r) => r.id !== input.id);
+      },
     }),
 
     archive: global({
@@ -237,13 +384,19 @@ export const ticketCore = ticketModel.module("core", {
         },
       }),
       errors: { AlreadyArchived: { code: "ALREADY_ARCHIVED" } },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (state.archivedAt != null) throw new errors.AlreadyArchived();
+        state.archivedAt = input.at;
+      },
     }),
 
     restore: global({
       input: ph.input({ fields: { at: at() } }),
       errors: { NotArchived: { code: "NOT_ARCHIVED" } },
-      reduce: notImplemented,
+      reduce(state, _input, { errors }) {
+        if (state.archivedAt == null) throw new errors.NotArchived();
+        state.archivedAt = null;
+      },
     }),
 
     moveToProject: global({
@@ -257,7 +410,26 @@ export const ticketCore = ticketModel.module("core", {
         },
       }),
       errors: { InvalidInput: { code: "INVALID_INPUT" }, LabelLimit },
-      reduce: notImplemented,
+      reduce(state, input, { errors }) {
+        if (input.projectId === state.projectId) {
+          throw new errors.InvalidInput();
+        }
+        const labelIds = unique(input.labelIds);
+        if (labelIds.length > LABEL_MAX) throw new errors.LabelLimit();
+        if (state.number != null) {
+          state.formerNumbers.push({
+            projectId: state.projectId,
+            number: state.number,
+            reason: "MOVED",
+          });
+        }
+        state.number = null;
+        state.cycleId = null;
+        state.projectId = input.projectId;
+        state.statusId = input.statusId;
+        state.labelIds = labelIds;
+        state.parentId = input.parentId ?? null;
+      },
     }),
   }),
 });
