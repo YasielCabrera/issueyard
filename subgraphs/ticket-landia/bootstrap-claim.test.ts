@@ -2,7 +2,7 @@
 // token before the handler runs (`auth: "renown"`), so these tests pass the
 // caller the way `ctx.user` would. The token-carrying test, a real Renown
 // token against the running desktop stack, belongs with the Renown double
-// (tests/desktop/stack.test.ts, the `it.todo` for spec 15 criterion 3).
+// (tests/desktop/stack-*.test.ts, the `it.todo` for spec 15 criterion 3).
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import path from "node:path";

@@ -1,6 +1,6 @@
 // The Q17 fixtures (16 "Spikes", AC 16-5): concurrent offline edits run on a
 // Switchboard and two client peers, and what each side ends up holding.
-// Shared by tests/sync/q17.test.ts and spikes/q17/run.ts.
+// Shared by the tests/sync/q17-*.test.ts suite and spikes/q17/run.ts.
 import { SyncStatus } from "@powerhousedao/reactor";
 import type { Action } from "document-model";
 import {

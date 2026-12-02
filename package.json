@@ -88,7 +88,7 @@
     "test:perf": "vitest run --passWithNoTests tests/perf/",
     "test:topology": "vitest run --passWithNoTests tests/topology/",
     "test:staging": "vitest run --passWithNoTests .staging.",
-    "test:desktop": "TICKET_LANDIA_STACK_TESTS=1 vitest run tests/desktop/",
+    "test:desktop": "TICKET_LANDIA_STACK_TESTS=1 vitest run --no-file-parallelism tests/desktop/",
     "desktop:ci": "node tests/desktop/stack.ts",
     "check:links": "node scripts/check-links.ts docs/specs",
     "criteria": "node scripts/criteria/main.ts",

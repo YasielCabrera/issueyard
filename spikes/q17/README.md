@@ -16,7 +16,7 @@ Q17_SIZES=small pnpm spike:q17 # 50 autosaves, 100 comments, 1,000 registry oper
 Q17_ONLY=4 pnpm spike:q17      # one fixture; writes last-run-fixture-4.json
 ```
 
-The fixtures live in [`tests/sync/q17-fixtures.ts`](../../tests/sync/q17-fixtures.ts); the permanent suite [`tests/sync/q17.test.ts`](../../tests/sync/q17.test.ts) (`// AC 16-5`) runs them in `pnpm test`, with a 1,000-operation registry document unless `TL_SYNC_FULL=1`.
+The fixtures live in [`tests/sync/q17-fixtures.ts`](../../tests/sync/q17-fixtures.ts); the permanent suite, one file per fixture in `tests/sync/q17-*.test.ts` with the setup in [`tests/sync/q17-suite.ts`](../../tests/sync/q17-suite.ts) (`// AC 16-5`), runs them in `pnpm test`, with a 1,000-operation registry document unless `TL_SYNC_FULL=1`.
 
 ## Setup
 

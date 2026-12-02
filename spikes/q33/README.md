@@ -10,7 +10,7 @@ Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host i
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `node spikes/q33/hook-experiment.ts [port]`                | What `transformServerOptions` may change. It writes a throwaway host, `hosts/q33-probe/host.js`, which is the desktop Switchboard member plus `observe-plugin.js`. It starts the host twice and removes the host file. |
 | `node spikes/q33/browser-probe.ts <url> [seconds]`         | What a signed-out browser sees: console lines, exceptions, failed requests, workers, and the page text.                                                                                                                |
-| `pnpm test:desktop`                                        | The stack tests in `tests/desktop/stack.test.ts`, which start the stack the same way, now with the Renown double: the claim with a real token.                                                                         |
+| `pnpm test:desktop`                                        | The stack tests in `tests/desktop/stack-*.test.ts`, which start the stack the same way, now with the Renown double: the claim with a real token.                                                                       |
 | `pnpm exec playwright test -c tests/e2e --project=desktop` | The first run in a browser: redirect sign-in through the double, the claim, the signed-in shell, a second account, the offline first run and the offline start (`tests/e2e/desktop/`).                                 |
 | `pnpm spike:q33-route-user`                                | What `ctx.user` holds on a package route with `auth: "renown"`: an in-process Switchboard with auth on and a throwaway subgraph, [`route-user-subgraph.ts`](route-user-subgraph.ts).                                   |
 | `pnpm spike:q33-second-tab`                                | Two Connect tabs in one browser context on the desktop stack: each tab's Web Locks, banner and the worker targets.                                                                                                     |
@@ -113,7 +113,7 @@ Both members read the double from `RENOWN_URL`. Connect's runner writes it into 
 
 ### The claim with a real token: shown, without a restart
 
-`tests/desktop/stack.test.ts` claims with a double identity's bearer token and reads the admin through `GET /d/system`, which answers `404` to a caller who may not read the drive:
+`tests/desktop/stack-*.test.ts` claims with a double identity's bearer token and reads the admin through `GET /d/system`, which answers `404` to a caller who may not read the drive:
 
 | Request                                            | Answer                                                   |
 | -------------------------------------------------- | -------------------------------------------------------- |
