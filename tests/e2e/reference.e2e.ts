@@ -5,6 +5,7 @@ import { test, expect } from "@playwright/test";
 import { chooseTheme, openShell } from "./shell.js";
 
 for (const theme of ["light", "dark"] as const) {
+  // AC 16-7
   test(`the empty shell, ${theme}`, async ({ page }) => {
     await openShell(page);
     await chooseTheme(page, theme);

@@ -1,0 +1,24 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const DIR = "tests/e2e/references";
+
+/** The cells of the README's row for `file`. */
+function row(file: string): string[] {
+  const line = readFileSync(`${DIR}/README.md`, "utf8")
+    .split("\n")
+    .find((l) => l.startsWith(`| \`${file}\``));
+  expect(line, `no row for ${file}`).toBeDefined();
+  return line!.split("|").map((cell) => cell.trim());
+}
+
+describe("reference screenshots", () => {
+  // AC 16-7
+  it.each(["shell-light.png", "shell-dark.png"])(
+    "%s is committed with the product owner's approval and its date",
+    (file) => {
+      expect(existsSync(`${DIR}/${file}`)).toBe(true);
+      expect(row(file)[4]).toMatch(/^\d{4}-\d{2}-\d{2}, by the product owner$/);
+    },
+  );
+});
