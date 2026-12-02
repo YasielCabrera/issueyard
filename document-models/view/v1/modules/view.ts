@@ -2,6 +2,7 @@ import { ph } from "document-model";
 import { Layout, ScopeInput, at, jsonText } from "../../../shared/types.js";
 import {
   parseJsonObject,
+  sameAddress,
   signerOf,
   trimmedLengthWithin,
 } from "../../../shared/rules.js";
@@ -23,6 +24,14 @@ const NameInvalid = { code: "NAME_INVALID" };
 const IconInvalid = { code: "ICON_INVALID" };
 const FiltersInvalid = { code: "FILTERS_INVALID" };
 const DisplayInvalid = { code: "DISPLAY_INVALID" };
+const NotViewOwner = { code: "NOT_VIEW_OWNER" };
+
+/** 04 and 06: a private view is written by its owner only; a shared view by any writer. */
+const mayWrite = (
+  state: { private: boolean; ownerAddress?: string | null },
+  action: Parameters<typeof signerOf>[0],
+) =>
+  !state.private || sameAddress(signerOf(action).address, state.ownerAddress);
 
 export const viewOperations = viewModel.module("view", {
   operations: ({ global }) => ({
@@ -72,8 +81,9 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { name: ph.String({ required: true }), at: at() },
       }),
-      errors: { NameInvalid },
-      reduce(state, input, { errors }) {
+      errors: { NameInvalid, NotViewOwner },
+      reduce(state, input, { errors, action }) {
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isViewName(input.name)) throw new errors.NameInvalid();
         state.name = input.name.trim();
       },
@@ -81,8 +91,9 @@ export const viewOperations = viewModel.module("view", {
 
     setViewIcon: global({
       input: ph.input({ fields: { icon: ph.String(), at: at() } }),
-      errors: { IconInvalid },
-      reduce(state, input, { errors }) {
+      errors: { IconInvalid, NotViewOwner },
+      reduce(state, input, { errors, action }) {
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isIcon(input.icon)) throw new errors.IconInvalid();
         state.icon = input.icon ?? null;
       },
@@ -92,7 +103,9 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { layout: ph.ref(Layout, { required: true }), at: at() },
       }),
-      reduce(state, input) {
+      errors: { NotViewOwner },
+      reduce(state, input, { errors, action }) {
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         state.layout = input.layout;
       },
     }),
@@ -101,8 +114,9 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { filters: jsonText({ required: true }), at: at() },
       }),
-      errors: { FiltersInvalid },
-      reduce(state, input, { errors }) {
+      errors: { FiltersInvalid, NotViewOwner },
+      reduce(state, input, { errors, action }) {
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isJsonObject(input.filters)) throw new errors.FiltersInvalid();
         state.filters = input.filters;
       },
@@ -112,8 +126,9 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { display: jsonText({ required: true }), at: at() },
       }),
-      errors: { DisplayInvalid },
-      reduce(state, input, { errors }) {
+      errors: { DisplayInvalid, NotViewOwner },
+      reduce(state, input, { errors, action }) {
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isJsonObject(input.display)) throw new errors.DisplayInvalid();
         state.display = input.display;
       },
@@ -123,16 +138,19 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { position: ph.Float({ required: true }), at: at() },
       }),
-      reduce(state, input) {
+      errors: { NotViewOwner },
+      reduce(state, input, { errors, action }) {
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         state.position = input.position;
       },
     }),
 
     shareView: global({
       input: ph.input({ fields: { at: at() } }),
-      errors: { AlreadyShared: { code: "ALREADY_SHARED" } },
-      reduce(state, _input, { errors }) {
+      errors: { AlreadyShared: { code: "ALREADY_SHARED" }, NotViewOwner },
+      reduce(state, _input, { errors, action }) {
         if (!state.private) throw new errors.AlreadyShared();
+        if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         state.private = false;
       },
     }),

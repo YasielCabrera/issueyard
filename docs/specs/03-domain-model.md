@@ -408,7 +408,7 @@ A view or dashboard `icon` names an icon of the UI's fixed set: a kebab-case nam
 
 View operations: `INIT_VIEW`, `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SET_VIEW_FILTERS`, `SET_VIEW_DISPLAY`, `SET_VIEW_POSITION`, `SHARE_VIEW` (private to shared, one way). Dashboard operations: `INIT_DASHBOARD`, `SET_DASHBOARD_DETAILS`, `SET_DASHBOARD_POSITION`, `SET_LAYOUT {widgets, expectedRevision}`.
 
-Project-scoped views and dashboards live in their project's drive, so a restricted project's views don't reach people outside it. A private view is a document only its owner may write. It still syncs to everyone who can read its drive, so its name and filters are not secret.
+Project-scoped views and dashboards live in their project's drive, so a restricted project's views don't reach people outside it. A private view is a document only its owner may write: every view operation after `INIT_VIEW` throws `NotViewOwner` when the view is private and the signer isn't `ownerAddress`. It still syncs to everyone who can read its drive, so its name and filters are not secret.
 
 ## Account (`ticket-landia/account`)
 
@@ -490,13 +490,13 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `REGISTER_PLAN` (bot) | `planId, number` | `DuplicatePlanNumber` |
 | `UNREGISTER_PLAN` (bot) | `planId, number` | `PlanNotFound` |
 | `INIT_VIEW` | `name (1–60), icon?, scope, layout, filters, display, private, position`; `ownerAddress` is the signer's address, never an input ([02](02-architecture.md#rules-every-reducer-follows)) | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` (malformed `JSONText`; unknown keys are dropped on read, [06](06-views-and-navigation.md#filter-schema)) |
-| `SET_VIEW_NAME` | `name` (1–60) | `NameInvalid` |
-| `SET_VIEW_ICON` | `icon?` | `IconInvalid` |
-| `SET_VIEW_LAYOUT` | `layout` | — |
-| `SET_VIEW_FILTERS` | `filters` | `FiltersInvalid` |
-| `SET_VIEW_DISPLAY` | `display` | `DisplayInvalid` |
-| `SET_VIEW_POSITION` | `position` | — |
-| `SHARE_VIEW` | — | `AlreadyShared` |
+| `SET_VIEW_NAME` | `name` (1–60) | `NameInvalid`, `NotViewOwner` |
+| `SET_VIEW_ICON` | `icon?` | `IconInvalid`, `NotViewOwner` |
+| `SET_VIEW_LAYOUT` | `layout` | `NotViewOwner` |
+| `SET_VIEW_FILTERS` | `filters` | `FiltersInvalid`, `NotViewOwner` |
+| `SET_VIEW_DISPLAY` | `display` | `DisplayInvalid`, `NotViewOwner` |
+| `SET_VIEW_POSITION` | `position` | `NotViewOwner` |
+| `SHARE_VIEW` | — | `AlreadyShared`, `NotViewOwner` |
 | `INIT_DASHBOARD`, `SET_DASHBOARD_DETAILS`, `SET_DASHBOARD_POSITION` | [11](11-notifications-and-dashboards.md#model) | `AlreadyInitialized` (`INIT_DASHBOARD`), `NameInvalid`, `InvalidWidgetGeometry` |
 | `SET_LAYOUT` | `widgets, expectedRevision` | `StaleRevision`, `InvalidWidgetGeometry`, `TooManyWidgets` (50), `ConfigTooLarge` (16 KB) |
 | `INIT_ACCOUNT` (bot) | `address, homeUrl` | `AlreadyInitialized` |
