@@ -173,8 +173,10 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       );
     });
 
-    // AC 15-3, AC 14-25
-    it("claims the install with a double token: the address is the only admin at once", async () => {
+    // One test, because the delegation needs the claim before it, on the
+    // same start of the Switchboard.
+    // AC 15-3, AC 14-25, AC 15-16
+    it("claims the install with a double token, then delegates its own key to the owner through Renown's console, without a restart", async () => {
       const ownerToken = await owner.bearerToken();
       const otherToken = await other.bearerToken();
       const url = running().switchboardUrl;
@@ -209,27 +211,8 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       await expect(systemDriveStatus(url, otherToken)).resolves.toBe(404);
       const again = await claim(running(), ownerToken);
       await expect(again.json()).resolves.toEqual({ restart: false });
-    });
 
-    // AC 14-24
-    it("refuses a write mutation on /graphql/r to a signed-in caller who isn't the admin", async () => {
-      expect(running().log()).toContain(
-        "Reactor subgraph write mutations are refused to callers outside ADMINS",
-      );
-      const outsider = switchboardGraphql(
-        running().switchboardUrl,
-        await other.bearerToken(),
-      );
-      await expect(outsider.nameDrive("system", "renamed")).rejects.toThrow(
-        "Forbidden: insufficient permissions to write through the reactor subgraph: only the Switchboard's ADMINS may",
-      );
-    });
-
-    // AC 15-16
-    it("delegates its own key to the owner through Renown's console, without a restart", async () => {
-      const url = running().switchboardUrl;
       const connect = running().connectUrl;
-      const ownerToken = await owner.bearerToken();
       const bot = switchboardGraphql(url, ownerToken);
 
       expect(
@@ -283,6 +266,20 @@ describe.skipIf(!stackTests)("the desktop host in CI mode", () => {
       });
       const credential = path.join(running().dataDir, ".ph", ".renown.json");
       expect(statSync(credential).mode & 0o777).toBe(0o600);
+    });
+
+    // AC 14-24
+    it("refuses a write mutation on /graphql/r to a signed-in caller who isn't the admin", async () => {
+      expect(running().log()).toContain(
+        "Reactor subgraph write mutations are refused to callers outside ADMINS",
+      );
+      const outsider = switchboardGraphql(
+        running().switchboardUrl,
+        await other.bearerToken(),
+      );
+      await expect(outsider.nameDrive("system", "renamed")).rejects.toThrow(
+        "Forbidden: insufficient permissions to write through the reactor subgraph: only the Switchboard's ADMINS may",
+      );
     });
   });
 });
