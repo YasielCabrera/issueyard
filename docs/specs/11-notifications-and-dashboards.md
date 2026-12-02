@@ -289,7 +289,7 @@ The last column names the index field a widget reads; signatures are in [18](18-
 | `recent_tickets` | Latest tickets | `sort`: `CREATED` or `UPDATED`; `limit` 5–50 (10); `filters` | 6×7 | `listTickets` ([views](06-views-and-navigation.md#index-queries)) |
 | `activity_feed` | Latest activity rows | `limit` (20); `actor` (anyone); `types` (all); `filters` | 6×7 | `activityFeed`, over `activity` joined to `tickets`, keyset on `(at, id)` |
 | `initiative_progress` | Initiatives with progress bar and health | `initiativeIds` (empty: Planned and Active ones in scope); `sort`: `TARGET`, `PROGRESS`, `HEALTH` | 6×6 | `initiatives` ([planning](09-planning.md#progress-and-health)) |
-| `github_sync_health` | Per bound repository: mode, last sync, last error, open issues, tickets with conflicts | `projectIds` (all, workspace scope) | 6×5 | `Project.repositories` and `Project.syncStatus` from the local project documents, plus `githubConflictCounts`, over `tickets.has_conflict` |
+| `github_sync_health` | Per bound repository: mode, last sync, last error, open issues, tickets with conflicts | `projectIds` (all, workspace scope) | 6×5 | `Project.repositories` and `Project.syncStatus` from the local project documents for mode and last error; last sync and open issues from the github-sync status route when the owner is reachable, else as of the last error change ([08](08-github-sync.md#idempotency)); plus `githubConflictCounts`, over `tickets.has_conflict` |
 
 Rules per widget:
 

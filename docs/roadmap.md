@@ -9,13 +9,13 @@ The six chunks replace a pull request per topic. The milestones, their acceptanc
 | # | Chunk | Milestones | Branch | Criteria | Waits for |
 |---|---|---|---|---|---|
 | 1 | Foundation and spikes | M0 | `m0/foundation` | 27 | The approver of the reference screenshots |
-| 2 | Core tracker | M1, M2 | `m2/core-tracker` | 101 | Chunk 1 merged, the spike decisions taken |
+| 2 | Core tracker | M1, M2 | `m2/core-tracker` | 107 | Chunk 1 merged, the spike decisions taken |
 | 3 | GitHub, plans and agents | M3, M4 | `m4/integrations` | 98 | Chunk 2, the development GitHub App and sandbox organization, the plan-anchor sources |
 | 4 | Planning, inbox and dashboards | M5, M6 | `m6/planning-inbox-dashboards` | 57 | Chunk 2 |
 | 5 | Desktop release | M7 | `m7/desktop-release` | 5 | Chunks 3 and 4, Rust and the Tauri CLI, the production GitHub App, the app identifier, the signing certificates |
-| 6 | Sharing and hosted release | M8, M9 | `m9/sharing-and-hosted` | 55 | Chunk 5, a domain with TLS, Postgres and S3 |
+| 6 | Sharing and hosted release | M8, M9 | `m9/sharing-and-hosted` | 56 | Chunk 5, a domain with TLS, Postgres and S3 |
 
-The Criteria column counts the numbered acceptance criteria tagged with the chunk's milestones, 343 in total. The `criteria` job prints the count per milestone:
+The Criteria column counts the numbered acceptance criteria tagged with the chunk's milestones, 350 in total. The `criteria` job prints the count per milestone:
 
 ```sh
 pnpm criteria
@@ -121,6 +121,8 @@ Lanes:
 | Later spikes | `spikes/` | Q7, Q19, Q34 and Q5 on the throwaway model, and Q16 once the M1 index runs |
 
 The Models lane goes first and is short. The Ticket screens and the Views lanes both write under `ui/screens/`, so give each its own subfolders when the chunk starts.
+
+Two decisions of 2026-12-02 shape this chunk. Ticket numbers follow README D9: the allocator's table and each ticket's own numbers hold the registry, the project document has no entry per ticket, and the Index and API lane builds `ticket_keys`, `RENUMBER` and the rebuild of [02 "Allocator protocol"](specs/02-architecture.md#allocator-protocol). And one document per ticket in one drive per workspace stays, although Q24 measured the first sync of a drive missing its budget from about 500 documents ([02 "Drives"](specs/02-architecture.md#drives)). The Data and budgets lane keeps the budgets of 06 and reports what the platform misses; it doesn't shrink the datasets to pass.
 
 The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs a ticket-landia model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
 

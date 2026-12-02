@@ -27,7 +27,7 @@ Every field is edited by one operation on the ticket document. Reducers validate
 | `attachments` | `ADD_ATTACHMENT`, `REMOVE_ATTACHMENT` | At most 100; size limits in [Attachments](#attachments) | `AttachmentLimit`, `AttachmentTooLarge`, `AttachmentEmpty` |
 | `watchers` | `WATCH`, `UNWATCH` | See [notifications](11-notifications-and-dashboards.md) | — |
 | `archivedAt` | `ARCHIVE`, `RESTORE` | Not already in that state | `AlreadyArchived`, `NotArchived` |
-| `number` | `ASSIGN_NUMBER` (bot) | Once, and only for the project the ticket is in | `NumberAlreadyAssigned`, `ProjectMismatch` |
+| `number`, `formerNumbers` | `ASSIGN_NUMBER` (bot); `RENUMBER` (bot) after a duplicate ([02](02-architecture.md#duplicate-numbers)); `MOVE_TO_PROJECT` moves the number into `formerNumbers` | `ASSIGN_NUMBER` once, and only for the project the ticket is in; `RENUMBER` only from the number the ticket has | `NumberAlreadyAssigned`, `ProjectMismatch`, `NumberMismatch` |
 | `github` | github module | See [GitHub sync](08-github-sync.md) | — |
 
 `projectId` changes only through `MOVE_TO_PROJECT`. `source`, `createdAt`, `plans` and `descriptionRevision` are never edited directly. `createdBy` is set once, from the signer, and `createdAt` from the operation time. Imports pass the bot-only `createdBy` and `createdAt` inputs instead ([03](03-domain-model.md#ticket-ticket-landiaticket)).
@@ -134,7 +134,8 @@ Until the allocator dispatches `ASSIGN_NUMBER`, the ticket shows the provisional
 - References, `?ticket=` and MCP accept the provisional key as the document id.
 - "Copy ID" copies the provisional key and warns "This ID changes when the ticket gets its number".
 - "Copy branch name" is disabled until the ticket has a number, because branch linking matches the real key.
-- On a device offline from the workspace's owner, the key stays provisional until it reconnects (every shape but solo, [02](02-architecture.md#deployment-shapes)).
+- On a device offline from the workspace's owner, the key stays provisional until it reconnects (every shape but solo, [02](02-architecture.md#deployment-shapes)). On reconnection the creation reaches the owner, the allocator numbers it, and the number syncs back. Tickets created offline are numbered in the order they reach the owner.
+- Nothing on the device guesses a number. Only the owner's allocator gives one, so two devices offline at the same time can't produce the same key ([02](02-architecture.md#identifiers-and-the-allocator)).
 
 ## Editing
 
@@ -357,6 +358,7 @@ The timeline reads the `activity` rows that the `ticket-index` processor writes,
 | `ADD_ATTACHMENT`, `REMOVE_ATTACHMENT` | "attached design.png", "removed design.png" |
 | `ARCHIVE`, `RESTORE` | "archived", "restored"; the bot's version reads "archived automatically after 28 days in Done" |
 | `MOVE_TO_PROJECT` | "moved from TL-42 to OPS-7" (the new key fills in when numbered) |
+| `RENUMBER` | "renumbered from TL-42 to TL-57 because another ticket already had TL-42" (bot) |
 | `APPLY_REMOTE` | One entry listing the changed fields: "GitHub: title and labels changed" |
 | Other github operations | Entries defined in [08](08-github-sync.md) |
 | `SET_SORT_KEY`, `ASSIGN_NUMBER`, `MARK_PUSHED`, `EDIT_COMMENT`, `DELETE_COMMENT`, reactions | Hidden (edits and deletions show on the comment itself) |
@@ -416,7 +418,7 @@ Filter tabs: All, Comments, History. Order is oldest first with the composer at 
 - Only tickets with `github` null can be deleted: native tickets that were never published or linked. For GitHub-linked tickets the menu offers "Stop tracking" instead (`STOP_TRACKING`), which never deletes the issue ([08](08-github-sync.md)).
 - Who: the ticket's creator and admins. A solo user is the owner of their workspace, so the rule lets them delete every ticket in it. Deletion goes through the `deleteDocument` mutation on the index subgraph, which checks that rule before deleting; Connect and MCP never delete documents directly, so a client that bypasses the UI can't delete another person's ticket (P18). The mutation runs on the workspace's owner, so deleting needs a connection to it.
 - The confirmation dialog shows the key and title and lists what happens: plans are deleted, sub-tickets lose their parent, relations to it are removed, attachment bytes remain. It offers "Archive instead".
-- The mutation removes the ticket document from the drive. The allocator marks its number `DELETED` (`MARK_NUMBER_DELETED`). The number is never reused; the key resolves to "deleted" and shows "TL-42 was deleted".
+- The mutation removes the ticket document from the drive. The allocator marks its number `DELETED` in its table and raises the project's `numberFloor` when needed ([02](02-architecture.md#allocator-protocol)); the index keeps the key's row as `DELETED`. The number is never reused; the key resolves to "deleted" and shows "TL-42 was deleted".
 - The automation job (bot) then dispatches `REMOVE_RELATION` to tickets with relations pointing at it and `SET_PARENT` null with `reason: PARENT_DELETED` to its children, and deletes its plans ([03](03-domain-model.md#project-ticket-landiaproject)).
 - Delete can't be undone.
 - In a bulk selection, only deletable tickets are deleted, and the dialog says so: "3 of 5 can be deleted. 2 are linked to GitHub."
@@ -431,7 +433,7 @@ The dialog picks a target project (not archived, not restricted, not the current
 |---|---|
 | Status | The target status with the same name, ignoring case; otherwise the target's default status of the same category. Shown as "QA → In Progress (default)". |
 | Labels | Matched by name, ignoring case. Unmatched labels are dropped and listed. Admins get "Create missing labels in OPS", which creates them before the move. |
-| Number | `MOVE_TO_PROJECT` clears it; the allocator assigns the next number in the target and marks the old one `MOVED_OUT`. The old key keeps resolving. The provisional key shows until then. |
+| Number | `MOVE_TO_PROJECT` moves it into the ticket's `formerNumbers` and clears it; the allocator assigns the next number in the target. The old key keeps resolving to the ticket, from the ticket itself, on every device that holds it. The number stays used in the old project. The provisional key shows until the new number arrives. |
 | Sub-tickets | The whole subtree moves, because parents and children share a project. The dialog shows the count. |
 | Parent | The `parentId` input: the parent's id when the parent is in the same move, else null. |
 | Cycle | Cleared (cycles belong to a project). |
@@ -464,7 +466,7 @@ The agent prompt is plain text in three parts: an instruction ("Work on TL-42. R
 - In rendered Markdown (descriptions, comments, plans, initiative text), a token `KEY-n` whose key is a project key of this workspace becomes a chip: status icon plus key, with a hover card showing title, status and assignees. Matching is on uppercase tokens (`\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b`) so ordinary words with a hyphen and number stay text.
 - `KEY-n/Pm` links to the plan ([07](07-plans.md)). `owner/repo#n` links to the ticket linked to that issue, otherwise to GitHub.
 - Tokens inside code spans, code blocks, links and URLs aren't linked.
-- Resolution uses the index's `resolveRef` ([06](06-views-and-navigation.md#index-queries)): case-insensitive, following `MOVED_OUT` numbers. Unknown keys and keys of tickets the reader can't see stay plain text, so a restricted ticket's existence isn't revealed.
+- Resolution uses the index's `resolveRef` ([18](18-index-api.md#schema)): case-insensitive, following a moved ticket's former numbers. Unknown keys and keys of tickets the reader can't see stay plain text, so a restricted ticket's existence isn't revealed.
 - Stored text never changes. In Write mode the editor shows the same chips as decorations.
 - Text pushed to GitHub keeps the plain key ([08](08-github-sync.md)).
 
@@ -574,6 +576,8 @@ Each criterion starts with the milestone that delivers it ([16](16-testing-and-v
 30. [M1] A `sortKey` outside `^[0-9A-Za-z]{1,64}$` fails with `SortKeyInvalid`. Creating 100 tickets at the top of one status gives 100 distinct keys, each smaller than the one before.
 31. [M1] Every operation in "Operation inputs and errors" has a reducer test per listed error and per listed no-op.
 32. [M1] An operation that fails after sync shows in the "changes didn't apply" pill with its sentence, and Apply again and Dismiss both clear it, in whichever sync model Q17 found.
+33. [M1] Moving TL-42 to OPS leaves `{projectId: TL, number: 42, reason: MOVED}` in the ticket's `formerNumbers`, and a second device that receives the ticket only after the move opens it from `TL-42` without asking the owner.
+34. [M8] On a desktop replica cut off from the owner, a ticket created there shows its provisional key and gets no number; a current key and a moved key of a ticket the replica holds open that ticket. After reconnection the new ticket shows the number the owner gave it.
 
 ## Later
 
