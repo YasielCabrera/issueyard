@@ -1,3 +1,4 @@
+// pnpm seed --tickets 200 --projects 2 --seed 7 [--members 1] [--desktop [--keep]]
 // pnpm seed --dataset documents --count 10000 --seed 7 [--data-dir <dir>]
 // pnpm seed --dataset registry --count 10000 --seed 7 [--data-dir <dir>]
 import { join, resolve } from "node:path";
@@ -20,8 +21,26 @@ const { values } = parseArgs({
     count: { type: "string" },
     "data-dir": { type: "string" },
     package: { type: "string", default: "spikes/q18/model/index.ts" },
+    tickets: { type: "string" },
+    projects: { type: "string", default: "2" },
+    members: { type: "string", default: "1" },
+    desktop: { type: "boolean", default: false },
+    keep: { type: "boolean", default: false },
   },
 });
+
+if (values.tickets !== undefined) {
+  const { runTrackerSeed } = await import("./tracker-cli.js");
+  await runTrackerSeed({
+    seed: Number(values.seed),
+    tickets: Number(values.tickets),
+    projects: Number(values.projects),
+    members: Number(values.members),
+    desktop: values.desktop,
+    keep: values.keep,
+  });
+  process.exit(0);
+}
 
 const seed = Number(values.seed);
 const dataset = values.dataset;

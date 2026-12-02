@@ -155,10 +155,10 @@ export class RosterSync {
     return this.running;
   }
 
+  /** The first pass runs at the first roster operation or the first tick. */
   start(intervalMs = ROSTER_SYNC_INTERVAL_MS): void {
     this.timer ??= setInterval(() => void this.request(), intervalMs);
     this.timer.unref?.();
-    void this.request();
   }
 
   stop(): void {
