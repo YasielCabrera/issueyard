@@ -16,7 +16,13 @@ import {
   onIndexChanged,
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
+import { onRosterOperation } from "../../processors/shared/roster-events.js";
 import * as admin from "./admin.js";
+import {
+  RosterSync,
+  type OwnedWorkspace,
+  type RosterOperation,
+} from "./roster-sync.js";
 import { fail, unauthenticated } from "./errors.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
@@ -89,6 +95,8 @@ export function serverInfo() {
     trustedTeamMode: false,
   };
 }
+
+let rosterSync: RosterSync | undefined;
 
 /**
  * The index subgraph of spec 18: the desktop's first-run routes, the install
@@ -358,9 +366,18 @@ export class TicketLandiaSubgraph extends Subgraph {
   /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
   async scope(request: unknown, workspaceId: string): Promise<reads.Scope> {
     const caller = callerOf(request as Request);
-    return reads.scopeOf(this.index(), workspaceId, caller, (driveId) =>
-      this.indexAccess(request as never, driveId),
-    );
+    return reads.scopeOf(this.index(), workspaceId, caller, async (driveId) => {
+      const filter = await this.indexAccess(request as never, driveId);
+      if (filter.kind !== "none") return filter;
+      // On 6.3.0-dev.17 the readable-documents read model behind
+      // indexAccess never starts, so it serves only ADMINS. The drive's
+      // table row is what roster sync gives a member, and every document
+      // of a workspace drive grants read to every roster (04).
+      const level = await this.documentPermissionService
+        ?.getUserPermission(driveId, caller)
+        .catch(() => null);
+      return level ? { kind: "all" } : filter;
+    });
   }
 
   adminContext(request: unknown): admin.AdminContext {
@@ -416,7 +433,81 @@ export class TicketLandiaSubgraph extends Subgraph {
 
   private routes: ScopedRouteHandle[] = [];
 
+  /** Starts the process's one roster sync job, when the tables exist. */
+  private startRosterSync(): void {
+    const tables = this.documentPermissionService;
+    if (rosterSync || !tables) return;
+    const read = this.readClient;
+    const index = () => this.index();
+    rosterSync = new RosterSync({
+      tables,
+      warn: (line) => console.warn(line),
+      async ownedWorkspaces() {
+        const host = hostIdentity();
+        if (!host) return [];
+        const rows = await index()
+          .selectFrom("workspaces")
+          .select(["id", "drive_id"])
+          .execute();
+        const owned: OwnedWorkspace[] = [];
+        for (const row of rows) {
+          const document = await read.get(row.id).catch(() => undefined);
+          const state = (
+            document?.state as
+              | {
+                  global?: {
+                    switchboard?: { appKey?: string; address?: string };
+                    formerSwitchboards?: {
+                      appKey: string;
+                      replacedAt: string;
+                      address?: string | null;
+                    }[];
+                    rosters?: OwnedWorkspace["rosters"];
+                  };
+                }
+              | undefined
+          )?.global;
+          if (state?.switchboard?.appKey !== host.key || !state.rosters)
+            continue;
+          const former = state.formerSwitchboards ?? [];
+          owned.push({
+            workspaceId: row.id,
+            driveId: row.drive_id,
+            rosters: state.rosters,
+            bot: { current: host.key, former },
+            botAddresses: [
+              state.switchboard.address,
+              ...former.map((f) => f.address),
+            ].filter((a): a is string => !!a),
+          });
+        }
+        return owned;
+      },
+      async operations(rosterId) {
+        const all: RosterOperation[] = [];
+        let cursor = "";
+        for (;;) {
+          const page = (await read.getOperations(
+            rosterId,
+            { branch: "main", scopes: ["global"] },
+            undefined,
+            { cursor, limit: 500 },
+          )) as unknown as {
+            results: RosterOperation[];
+            nextCursor?: string | null;
+          };
+          all.push(...page.results);
+          if (!page.nextCursor || page.results.length === 0) return all;
+          cursor = page.nextCursor;
+        }
+      },
+    });
+    onRosterOperation(() => void rosterSync?.request());
+    rosterSync.start();
+  }
+
   override onSetup(): Promise<void> {
+    this.startRosterSync();
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
     const allowedOrigin = `http://127.0.0.1:${process.env.TICKET_LANDIA_CONNECT_PORT}`;
     this.routes.push(

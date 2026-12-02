@@ -45,7 +45,12 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      documentType: ["ticket-landia/project", "ticket-landia/ticket"],
+      // Rosters feed the roster sync job of the index subgraph.
+      documentType: [
+        "ticket-landia/project",
+        "ticket-landia/ticket",
+        "powerhouse/reactor-group",
+      ],
       scope: ["global", "document"],
     };
     const processor = new Automation(NAMESPACE, filter, db, driveHeader.id);
