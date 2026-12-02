@@ -14,8 +14,9 @@ subgraphs/          ticket-landia/, ticket-landia-public/
 editors/            ticket/, plan/, workspace-app/
 ui/                 routes/ (shell, pages, Connect overrides, tsconfig.json), style.css (the host theme),
                     components/ (shadcn), shell/, screens/, strings/
-hosts/              connect/ (host.js, an empty routes/), switchboard/, desktop/ (host.js, app.json,
-                    plugins/bootstrap.js), dev/ (the scaffold's cli, renamed), vetra/, assistant/
+hosts/              connect/ (host.js, an empty routes/), switchboard/ (host.js, plugins/reactor-writes.js),
+                    desktop/ (host.js, app.json, plugins/bootstrap.js),
+                    dev/ (the scaffold's cli, renamed), vetra/, assistant/
 packages/
   agent-client/     @ticket-landia/agent-client (also holds src/errors.json and src/tools.json)
   mcp-bridge/       ticket-landia-mcp (stdio program)

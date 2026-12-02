@@ -14,10 +14,13 @@ export default {
     // No `mcp`: the stock reactor-mcp signs writes as the Switchboard and has
     // no domain rules (vetra adds it back for development). No `workflows`:
     // unused, and it creates a public Workflows drive. `privacy` stays inert
-    // until PH_PRIVACY_ENABLED and its secret are set.
+    // until PH_PRIVACY_ENABLED and its secret are set. `reactor-writes`
+    // refuses the reactor subgraph's write mutations to callers outside
+    // ADMINS (spec 14 §3); it is inert when auth is off, as in vetra and dev.
     plugins: [
       "@powerhousedao/switchboard/plugins/attachments",
       "@powerhousedao/switchboard/plugins/privacy",
+      "./hosts/switchboard/plugins/reactor-writes.js",
     ],
   },
 
