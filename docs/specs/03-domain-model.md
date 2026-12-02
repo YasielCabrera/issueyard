@@ -15,7 +15,7 @@ Conventions:
 - A reducer receives its scope's state, the input and a context; it doesn't receive the id of its own document. No rule in these specs needs it: a reference to the document itself is refused by the UI and the MCP route and cleaned up by automation ([05](05-tickets.md#sub-tickets)). The [operation catalog](#operation-catalog) lists every operation with its input and errors.
 - "Bot" means the owning Switchboard's signer, recognized by its app key ([Deriving `ActorKind`](#shared-types), [architecture](02-architecture.md#side-effects)).
 - Operation inputs, validation limits and error names are defined in the feature spec that owns the behavior. This spec lists the operations and points there.
-- Milestones: the workspace, project, ticket and account models are M1; plans M4; cycles and initiatives M5; dashboards M6; saved views M2. M1 declares the full state of its four models, so later milestones add no state field to them. The operations that 08, 09 and 10 define on those models (the github module, cycles, agents, connections) arrive with M3, M5 and M4.
+- Milestones: the workspace, project, ticket and account models are M1; plans M4; cycles and initiatives M5; dashboards M6; saved views M2. M1 declares the full state of its four models, so later milestones add no state field to them. The operations that 08, 09 and 10 define on those models (the github module, cycles, agents, connections) arrive with M3, M5 and M4. Those are, on the workspace, `SET_MEMBER_GITHUB`, `ADD_GITHUB_CONNECTION` and `REMOVE_GITHUB_CONNECTION` (M3) and `REGISTER_AGENT`, `UPDATE_AGENT` and `REVOKE_AGENT` (M4); on the project, the repository operations and `SET_SYNC_STATUS` (M3) and the cycle operations (M5); on the ticket, the github module (M3). The account's device operations arrive with M8. Every other operation of the four models, and every view operation, is declared with the M1 contracts, and `scripts/criteria/model-contract.ts` compares the code with this spec.
 
 ## Shared types
 
@@ -454,16 +454,20 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `INIT_PROJECT` (bot) | `workspaceId, key, name (1–80), restricted, rosterId?, statuses, features, automation` | `AlreadyInitialized`, `KeyInvalid`, `NameInvalid`, `StatusSetInvalid` (a category without a status or a default) |
 | `SET_PROJECT_DETAILS` | `name? (1–80), description? (≤2,000), icon?, color?, leadAddress?` | `NameInvalid`, `DescriptionTooLong`, `ColorInvalid` |
 | `SET_FEATURES` | `features: ProjectFeatures` | — |
-| `ARCHIVE_PROJECT`, `RESTORE_PROJECT` | — | `AlreadyArchived`, `NotArchived` |
+| `ARCHIVE_PROJECT` | — | `AlreadyArchived` |
+| `RESTORE_PROJECT` | — | `NotArchived` |
 | `SET_AUTOMATION` | `automation: ProjectAutomation` | `StatusNotFound`, `DaysInvalid` (0–365) |
 | `SET_PROJECT_KEY` (bot) | `key` | `KeyInvalid`, `KeyFixed` (`numberFloor` is above 0: a number was assigned) |
 | `ADD_STATUS` | `id, name (1–64), category, color` | `StatusNameInvalid`, `StatusNameTaken`, `ColorInvalid` |
 | `UPDATE_STATUS` | `id, name?, color?, category?, isDefault?, closeReason?, collapsedByDefault?`. `isDefault: true` moves the default within the category; `isDefault: false` is ignored, because a category always has a default | `StatusNotFound`, `StatusNameInvalid`, `StatusNameTaken`, `ColorInvalid`, `CategoryChangeRefused` (a category's default or last status), `CloseReasonNotAllowed` (outside `CANCELED`) |
 | `REORDER_STATUSES` | `category, ids` (every status of the category once) | `StatusNotFound`, `ReorderIncomplete` |
 | `DELETE_STATUS` | `id, reassignTo` | `StatusNotFound`, `LastStatus`, `ReassignCategoryMismatch` |
-| `CREATE_LABEL`, `UPDATE_LABEL` | `id, name (1–50), color, groupId?, description? (≤100)` | `LabelNotFound`, `LabelNameTaken`, `LabelInvalid`, `GroupNotFound` |
+| `CREATE_LABEL` | `id, name (1–50), color, groupId?, description? (≤100)` | `LabelNameTaken`, `LabelInvalid`, `GroupNotFound` |
+| `UPDATE_LABEL` | `id, name (1–50), color, groupId?, description? (≤100)` | `LabelNotFound`, `LabelNameTaken`, `LabelInvalid`, `GroupNotFound` |
 | `DELETE_LABEL` | `id` | `LabelNotFound` |
-| `CREATE_LABEL_GROUP`, `UPDATE_LABEL_GROUP`, `DELETE_LABEL_GROUP` | `id, name (1–50), color` | `GroupNotFound`, `GroupNameTaken`, `LabelInvalid` (name length or color) |
+| `CREATE_LABEL_GROUP` | `id, name (1–50), color` | `GroupNameTaken`, `LabelInvalid` (name length or color) |
+| `UPDATE_LABEL_GROUP` | `id, name (1–50), color` | `GroupNotFound`, `GroupNameTaken`, `LabelInvalid` (name length or color) |
+| `DELETE_LABEL_GROUP` | `id` | `GroupNotFound` |
 | `ADD_REPOSITORY` | `repository: Repository` ([08](08-github-sync.md#binding)) | `RepositoryTaken` (same `githubRepoId`), `IntakeStatusInvalid` (not `BACKLOG`, `UNSTARTED` or `STARTED`) |
 | `UPDATE_REPOSITORY`, `REMOVE_REPOSITORY` | `id, …changed fields` | `RepositoryNotFound`, `IntakeStatusInvalid` |
 | `RAISE_NUMBER_FLOOR` (bot) | `number` | —; a number at or below `numberFloor` is a no-op, so the floor never goes down |
@@ -481,9 +485,15 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `ASSIGN_NUMBER` (bot) | `number, projectId` | `NumberAlreadyAssigned`, `ProjectMismatch` (`projectId` isn't the ticket's project: the ticket moved before the number arrived, [02](02-architecture.md#allocator-protocol)) |
 | `RENUMBER` (bot) | `number, projectId, replaces` | `NumberMismatch` (the ticket's number isn't `replaces`), `ProjectMismatch` |
 | `ASSIGN_PLAN_NUMBER` (bot) | `number` | `NumberAlreadyAssigned` |
-| `REGISTER_PLAN`, `UNREGISTER_PLAN` (bot) | `planId, number` | `DuplicatePlanNumber`, `PlanNotFound` |
+| `REGISTER_PLAN` (bot) | `planId, number` | `DuplicatePlanNumber` |
+| `UNREGISTER_PLAN` (bot) | `planId, number` | `PlanNotFound` |
 | `INIT_VIEW` | `name (1–60), icon?, scope, layout, filters, display, private, ownerAddress?, position` | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` (malformed `JSONText`; unknown keys are dropped on read, [06](06-views-and-navigation.md#filter-schema)) |
-| `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SET_VIEW_FILTERS`, `SET_VIEW_DISPLAY`, `SET_VIEW_POSITION` | one field each | `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` |
+| `SET_VIEW_NAME` | `name` (1–60) | `NameInvalid` |
+| `SET_VIEW_ICON` | `icon?` | `IconInvalid` |
+| `SET_VIEW_LAYOUT` | `layout` | — |
+| `SET_VIEW_FILTERS` | `filters` | `FiltersInvalid` |
+| `SET_VIEW_DISPLAY` | `display` | `DisplayInvalid` |
+| `SET_VIEW_POSITION` | `position` | — |
 | `SHARE_VIEW` | — | `AlreadyShared` |
 | `INIT_DASHBOARD`, `SET_DASHBOARD_DETAILS`, `SET_DASHBOARD_POSITION` | [11](11-notifications-and-dashboards.md#model) | `AlreadyInitialized` (`INIT_DASHBOARD`), `NameInvalid`, `InvalidWidgetGeometry` |
 | `SET_LAYOUT` | `widgets, expectedRevision` | `StaleRevision`, `InvalidWidgetGeometry`, `TooManyWidgets` (50), `ConfigTooLarge` (16 KB) |
