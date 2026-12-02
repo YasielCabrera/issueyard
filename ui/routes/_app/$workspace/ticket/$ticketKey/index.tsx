@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../../shell/screen-placeholder.js";
+import { TicketPage } from "../../../../../screens/ticket/ticket-panel.js";
 
 export const Route = createFileRoute("/_app/$workspace/ticket/$ticketKey/")({
-  component: () => <ScreenPlaceholder screen="screen.ticket" />,
+  component: TicketRoute,
 });
+
+function TicketRoute() {
+  const { ticketKey } = Route.useParams();
+  return <TicketPage ticketKey={ticketKey} />;
+}

@@ -1,0 +1,298 @@
+import { Ticket } from "document-models/ticket";
+import { Eye, PencilLine, TriangleAlert } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+} from "react";
+import { toast } from "sonner";
+import { Button } from "../../components/ui/button.js";
+import { systemClock, type Clock } from "../../lib/clock.js";
+import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
+import { errorCodeOf } from "../../lib/errors.js";
+import type { TicketAction, TicketDocument } from "../../lib/workspace.js";
+import { t } from "../../strings/index.js";
+import { journal } from "./journal.js";
+import { Markdown, type MarkdownContext } from "./markdown.js";
+
+export const AUTOSAVE_MS = 800;
+export const DESCRIPTION_MAX = 100_000;
+const COUNTER_FROM = 90_000;
+
+export type SaveNote = "saved" | "saving" | "unsaved";
+
+/**
+ * The description (05 "Description editor", "Autosave and conflicts").
+ * Edits save 800 ms after the last change and on blur, panel close, route
+ * change and when the window is hidden; one SET_DESCRIPTION at a time, each
+ * based on the revision id the text started from. A remote change replaces
+ * clean text in place; over unsaved text it pauses autosave and asks.
+ */
+export function DescriptionEditor(props: {
+  ticket: TicketDocument;
+  dispatch: Dispatch<TicketAction>;
+  editable: boolean;
+  context: MarkdownContext;
+  clock?: Clock;
+  onNote?: (note: SaveNote) => void;
+  /** Turns files into Markdown to insert; empty when they were only attached. */
+  onFiles?: (files: File[]) => Promise<string[]>;
+}) {
+  const clock = props.clock ?? systemClock;
+  const remote = props.ticket.state.global;
+  const [text, setText] = useState(remote.description);
+  const [preview, setPreview] = useState(false);
+  const [conflict, setConflictState] = useState(false);
+  const initial = {
+    base: remote.descriptionRevisionId,
+    saved: remote.description,
+    own: [] as string[],
+  };
+  const [track, setTrackState] = useState(initial);
+  const tracked = useRef(initial);
+  const setTrack = (patch: Partial<typeof initial>) => {
+    tracked.current = { ...tracked.current, ...patch };
+    setTrackState(tracked.current);
+  };
+  const saving = useRef<Promise<void> | null>(null);
+  const timer = useRef<(() => void) | null>(null);
+  const latest = useRef(text);
+  const conflictRef = useRef(false);
+  const setConflict = (value: boolean) => {
+    conflictRef.current = value;
+    setConflictState(value);
+  };
+  useEffect(() => {
+    latest.current = text;
+  }, [text]);
+  useEffect(() => {
+    tracked.current = track;
+  }, [track]);
+  useEffect(() => {
+    conflictRef.current = conflict;
+  }, [conflict]);
+  const [note, setNote] = useState<SaveNote>("saved");
+  const onNote = props.onNote;
+  const report = useCallback(
+    (next: SaveNote) => {
+      setNote(next);
+      onNote?.(next);
+    },
+    [onNote],
+  );
+  const ticketId = props.ticket.header.id;
+  const dispatch = props.dispatch;
+
+  const save = useCallback(
+    async function saveNow(): Promise<void> {
+      timer.current?.();
+      timer.current = null;
+      if (conflictRef.current) return;
+      if (saving.current) {
+        await saving.current;
+        return saveNow();
+      }
+      const body = latest.current;
+      if (body === tracked.current.saved) return;
+      const revisionId = newId();
+      const action = Ticket.actions.setDescription({
+        description: body,
+        expectedRevisionId: tracked.current.base,
+        revisionId,
+        at: at(clock),
+      });
+      tracked.current = {
+        ...tracked.current,
+        own: [...tracked.current.own, revisionId],
+      };
+      setTrackState(tracked.current);
+      journal.record(ticketId, [action]);
+      report("saving");
+      const run = dispatchAsync(dispatch, action).then(
+        () => {
+          tracked.current = {
+            ...tracked.current,
+            base: revisionId,
+            saved: body,
+          };
+          setTrackState(tracked.current);
+          report(latest.current === body ? "saved" : "unsaved");
+        },
+        (error: unknown) => {
+          const code = errorCodeOf(error as Error);
+          journal.fail(action.id, code);
+          if (code === "STALE_REVISION") {
+            conflictRef.current = true;
+            setConflictState(true);
+          }
+          report("unsaved");
+        },
+      );
+      saving.current = run;
+      await run;
+      saving.current = null;
+    },
+    [clock, dispatch, report, ticketId],
+  );
+
+  // A remote change: replace clean text, or raise the banner over unsaved text.
+  const remoteRevision = remote.descriptionRevisionId;
+  const remoteText = remote.description;
+  const [seenRevision, setSeenRevision] = useState(remoteRevision);
+  if (remoteRevision !== seenRevision) {
+    setSeenRevision(remoteRevision);
+    if (!track.own.includes(remoteRevision)) {
+      if (text === track.saved) {
+        setText(remoteText);
+        setTrackState({ ...track, saved: remoteText, base: remoteRevision });
+      } else if (remoteRevision !== track.base) {
+        setConflictState(true);
+      }
+    }
+  }
+
+  const schedule = (next: string) => {
+    setText(next);
+    latest.current = next;
+    report(next === tracked.current.saved ? "saved" : "unsaved");
+    timer.current?.();
+    timer.current = clock.after(AUTOSAVE_MS, () => void save());
+  };
+
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === "hidden") void save();
+    };
+    const leave = (event: BeforeUnloadEvent) => {
+      if (latest.current !== tracked.current.saved) event.preventDefault();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("beforeunload", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("beforeunload", leave);
+      void save();
+    };
+  }, [save]);
+
+  const reload = () => {
+    const mine = latest.current;
+    setText(remoteText);
+    latest.current = remoteText;
+    setTrack({ saved: remoteText, base: remoteRevision });
+    setConflict(false);
+    report("saved");
+    toast(t("ticket.description.discarded"), {
+      duration: 30_000,
+      action: {
+        label: t("ticket.description.copyMine"),
+        onClick: () => void navigator.clipboard.writeText(mine),
+      },
+    });
+  };
+  const keepMine = () => {
+    setTrack({ base: remoteRevision });
+    setConflict(false);
+    void save();
+  };
+
+  const insert = async (files: File[], target: HTMLTextAreaElement | null) => {
+    if (!props.onFiles || files.length === 0) return;
+    const snippets = await props.onFiles(files);
+    if (snippets.length === 0) return;
+    const position = target?.selectionStart ?? latest.current.length;
+    const current = latest.current;
+    schedule(
+      `${current.slice(0, position)}${snippets.join("\n")}${current.slice(position)}`,
+    );
+  };
+
+  if (!props.editable) {
+    return remote.description ? (
+      <Markdown text={remote.description} context={props.context} />
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        {t("ticket.description.empty")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2" data-note={note}>
+      {conflict && (
+        <div
+          role="alert"
+          className="flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-xs"
+        >
+          <TriangleAlert aria-hidden className="size-3.5 text-warning" />
+          <span className="flex-1">{t("ticket.description.conflict")}</span>
+          <Button size="sm" variant="ghost" onClick={reload}>
+            {t("ticket.description.reload")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={keepMine}>
+            {t("ticket.description.keepMine")}
+          </Button>
+        </div>
+      )}
+      <div className="relative">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="absolute end-0 top-0 size-7"
+          aria-label={
+            preview
+              ? t("ticket.description.write")
+              : t("ticket.description.preview")
+          }
+          aria-pressed={preview}
+          onClick={() => setPreview((p) => !p)}
+        >
+          {preview ? <PencilLine aria-hidden /> : <Eye aria-hidden />}
+        </Button>
+        {preview ? (
+          <Markdown
+            text={text}
+            context={props.context}
+            className="min-h-16 pe-8"
+          />
+        ) : (
+          <textarea
+            aria-label={t("ticket.description.label")}
+            placeholder={t("ticket.description.placeholder")}
+            value={text}
+            maxLength={DESCRIPTION_MAX}
+            spellCheck
+            className="field-sizing-content min-h-24 w-full resize-none bg-transparent pe-8 font-mono text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+            onChange={(e) => schedule(e.target.value.slice(0, DESCRIPTION_MAX))}
+            onBlur={() => void save()}
+            onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {
+              const files = [...e.clipboardData.files];
+              if (files.length === 0) return;
+              e.preventDefault();
+              void insert(files, e.currentTarget);
+            }}
+            onDrop={(e: DragEvent<HTMLTextAreaElement>) => {
+              const files = [...e.dataTransfer.files];
+              if (files.length === 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              void insert(files, e.currentTarget);
+            }}
+          />
+        )}
+      </div>
+      {text.length > COUNTER_FROM && (
+        <p className="text-end text-xs text-muted-foreground tabular-nums">
+          {t("ticket.description.counter", {
+            count: text.length,
+            max: DESCRIPTION_MAX,
+          })}
+        </p>
+      )}
+    </div>
+  );
+}

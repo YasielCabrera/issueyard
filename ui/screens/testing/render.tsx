@@ -9,6 +9,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { TooltipProvider } from "../../components/ui/tooltip.js";
 
 export function renderInRouter(
   ui: ReactNode,
@@ -29,6 +30,10 @@ export function renderInRouter(
     routeTree: root.addChildren([index, page]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  const { container, unmount } = render(<RouterProvider router={router} />);
+  const { container, unmount } = render(
+    <TooltipProvider>
+      <RouterProvider router={router} />
+    </TooltipProvider>,
+  );
   return { router, container, unmount };
 }

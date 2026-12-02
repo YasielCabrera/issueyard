@@ -3,11 +3,22 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { WorkspaceScope } from "../../lib/workspace-context.js";
 import { WorkspaceHome } from "../../screens/project/workspace-home.js";
+import { NewTicketHost } from "../../screens/ticket/new-ticket-host.js";
+import { TicketPanelHost } from "../../screens/ticket/ticket-panel.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
 import { LayoutOutlet } from "../../shell/layout-outlet.js";
 import { NotFound } from "../../shell/not-found.js";
 
-type WorkspaceSearch = { ticket?: string; newTicket?: string };
+type WorkspaceSearch = {
+  ticket?: string;
+  newTicket?: string;
+  project?: string;
+  title?: string;
+  description?: string;
+};
+
+const text = (value: unknown) =>
+  typeof value === "string" ? value : undefined;
 
 // A workspace is a drive whose slug is the URL's. resolveDriveRoute waits
 // while drives are still arriving, so a cold deep link doesn't show not found
@@ -38,7 +49,10 @@ function WorkspaceLayout() {
   return (
     <Suspense fallback={<ContentSkeleton />}>
       <WorkspaceScope driveId={driveId}>
-        <LayoutOutlet index={<WorkspaceHome />} />
+        <NewTicketHost>
+          <LayoutOutlet index={<WorkspaceHome />} />
+          <TicketPanelHost />
+        </NewTicketHost>
       </WorkspaceScope>
     </Suspense>
   );
