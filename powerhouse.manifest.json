@@ -30,11 +30,28 @@
   ],
   "apps": [],
   "editors": [],
-  "processors": [],
+  "processors": [
+    {
+      "name": "Ticket Index",
+      "id": "ticket-index"
+    },
+    {
+      "name": "Allocator",
+      "id": "allocator"
+    },
+    {
+      "name": "Automation",
+      "id": "automation"
+    }
+  ],
   "subgraphs": [
     {
       "id": "ticket-landia",
       "name": "ticket-landia"
+    },
+    {
+      "id": "ticket-landia-public",
+      "name": "ticket-landia-public"
     }
   ],
   "config": []

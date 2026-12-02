@@ -1,0 +1,276 @@
+/**
+ * The M1 jobs of the automation processor (02 "Side effects"): adopting the
+ * documents of the workspaces this Switchboard owns (04 "Building and
+ * adopting a policy"), and the cleanup after a status, a label or a ticket
+ * is deleted (03 "Project"). Each trigger is claimed by operation id, and
+ * each adoption by document id, so a redelivery and a second drive's
+ * instance do nothing. Nothing escapes `onOperations`.
+ */
+import { deletedDocumentId } from "@powerhousedao/shared/processors";
+import {
+  setGrant,
+  type Action,
+  type OperationWithContext,
+} from "document-model";
+import type { Kysely } from "kysely";
+import { Ticket } from "../../document-models/ticket/index.js";
+import {
+  DOCUMENT_TYPES,
+  actionType,
+  adoptionGrants,
+  applied,
+  authStateOf,
+  globalStateOf,
+  inputOf,
+  messageOf,
+  onTemplate,
+  signerOf,
+  type WorkspaceInfo,
+} from "../shared/index.js";
+
+export interface AutomationDB {
+  automation_claims: { claim: string; claimed_at: Date };
+  automation_errors: { document_id: string; error: string; at: Date };
+}
+
+export type IndexLookups = {
+  ticketsInStatus(
+    projectId: string,
+    statusId: string,
+  ): Promise<{ id: string; sort_key: string }[]>;
+  ticketsWithLabel(
+    projectId: string,
+    labelId: string,
+  ): Promise<{ id: string }[]>;
+  relationsTo(
+    ticketId: string,
+  ): Promise<{ ticket_id: string; id: string; project_id: string }[]>;
+  childrenOf(ticketId: string): Promise<{ id: string; project_id: string }[]>;
+};
+
+export type Workspaces = {
+  hostKey: string | undefined;
+  workspaceOfProject(projectId: string): Promise<string | undefined>;
+  info(workspaceId: string): Promise<WorkspaceInfo | undefined>;
+};
+
+export type Dispatcher = {
+  execute(
+    documentId: string,
+    branch: string,
+    actions: Action[],
+  ): Promise<unknown>;
+};
+
+/** Documents the bot adopts: a ticket names its project, a project its workspace. */
+const ADOPTED = new Set<string>([
+  DOCUMENT_TYPES.ticket,
+  DOCUMENT_TYPES.project,
+]);
+
+export class AutomationService {
+  private readonly db: Kysely<AutomationDB>;
+  private readonly dispatcher: Dispatcher;
+  private readonly workspaces: Workspaces;
+  private readonly index: IndexLookups;
+  private readonly clock: () => Date;
+
+  constructor(
+    db: Kysely<AutomationDB>,
+    dispatcher: Dispatcher,
+    workspaces: Workspaces,
+    index: IndexLookups,
+    clock: () => Date = () => new Date(),
+  ) {
+    this.db = db;
+    this.dispatcher = dispatcher;
+    this.workspaces = workspaces;
+    this.index = index;
+    this.clock = clock;
+  }
+
+  async onOperations(entries: readonly OperationWithContext[]): Promise<void> {
+    for (const entry of entries) {
+      try {
+        await this.handle(entry);
+      } catch (error) {
+        await this.fail(entry.context.documentId, error);
+      }
+    }
+  }
+
+  private async fail(documentId: string, error: unknown) {
+    try {
+      await this.db
+        .insertInto("automation_errors")
+        .values({
+          document_id: documentId,
+          error: messageOf(error),
+          at: this.clock(),
+        })
+        .execute();
+    } catch {
+      // Nothing else holds the error when its table can't be written.
+    }
+  }
+
+  private async claim(key: string): Promise<boolean> {
+    const row = await this.db
+      .insertInto("automation_claims")
+      .values({ claim: key, claimed_at: this.clock() })
+      .onConflict((oc) => oc.column("claim").doNothing())
+      .returning("claim")
+      .executeTakeFirst();
+    return row !== undefined;
+  }
+
+  /** The workspace of a project when this Switchboard owns it. */
+  private async owned(projectId: string): Promise<WorkspaceInfo | undefined> {
+    const workspaceId = await this.workspaces.workspaceOfProject(projectId);
+    const info = workspaceId
+      ? await this.workspaces.info(workspaceId)
+      : undefined;
+    return info && info.bot.current === this.workspaces.hostKey
+      ? info
+      : undefined;
+  }
+
+  private async send(documentId: string, actions: Action[]) {
+    if (actions.length === 0) return;
+    try {
+      await this.dispatcher.execute(documentId, "main", actions);
+    } catch (error) {
+      await this.fail(documentId, error);
+    }
+  }
+
+  private async handle(entry: OperationWithContext): Promise<void> {
+    const { documentType, documentId } = entry.context;
+    const deleted = deletedDocumentId(entry);
+    if (deleted !== undefined) {
+      if (documentType === DOCUMENT_TYPES.ticket)
+        await this.ticketDeleted(entry, deleted);
+      return;
+    }
+    if (entry.context.scope !== "global" || !applied(entry)) return;
+    if (ADOPTED.has(documentType)) await this.adopt(entry);
+    if (documentType !== DOCUMENT_TYPES.project) return;
+    const type = actionType(entry);
+    const at = this.clock().toISOString();
+    if (type === "DELETE_STATUS") {
+      const input = inputOf<{ id: string; reassignTo: string }>(entry);
+      if (
+        !(await this.owned(documentId)) ||
+        !(await this.claim(entry.operation.id))
+      )
+        return;
+      for (const ticket of await this.index.ticketsInStatus(
+        documentId,
+        input.id,
+      ))
+        await this.send(ticket.id, [
+          Ticket.actions.setStatus({
+            statusId: input.reassignTo,
+            sortKey: ticket.sort_key,
+            reason: "STATUS_DELETED",
+            at,
+          } as never),
+        ]);
+    } else if (type === "DELETE_LABEL") {
+      const input = inputOf<{ id: string }>(entry);
+      if (
+        !(await this.owned(documentId)) ||
+        !(await this.claim(entry.operation.id))
+      )
+        return;
+      for (const ticket of await this.index.ticketsWithLabel(
+        documentId,
+        input.id,
+      ))
+        await this.send(ticket.id, [
+          Ticket.actions.removeLabel({ labelId: input.id, at }),
+        ]);
+    }
+  }
+
+  /** A deleted ticket: relations pointing at it go, and its children become top-level. */
+  private async ticketDeleted(entry: OperationWithContext, ticketId: string) {
+    const relations = await this.index.relationsTo(ticketId);
+    const children = await this.index.childrenOf(ticketId);
+    const projectId = relations[0]?.project_id ?? children[0]?.project_id;
+    if (!projectId || !(await this.owned(projectId))) return;
+    if (!(await this.claim(entry.operation.id))) return;
+    const at = this.clock().toISOString();
+    for (const relation of relations)
+      await this.send(relation.ticket_id, [
+        Ticket.actions.removeRelation({ id: relation.id, at }),
+      ]);
+    for (const child of children)
+      await this.send(child.id, [
+        Ticket.actions.setParent({
+          parentId: null,
+          reason: "PARENT_DELETED",
+          at,
+        } as never),
+      ]);
+  }
+
+  /**
+   * Adoption: a document whose `auth` scope has no operation yet, and whose
+   * policy is its type's template, gets every roster grant again from the
+   * bot. An off-template document is left alone; the index quarantines it.
+   */
+  private async adopt(entry: OperationWithContext) {
+    const raw = entry.context.resultingState;
+    if (!raw) return;
+    const header = (
+      JSON.parse(raw) as { header?: { revision?: Record<string, number> } }
+    ).header;
+    if ((header?.revision?.auth ?? 0) > 0) return;
+    const auth = authStateOf(entry);
+    if (!auth) return;
+    // createWorkspace and createProject adopt what they create themselves.
+    if (
+      entry.context.documentType === DOCUMENT_TYPES.project &&
+      signerOf(entry).appKey === this.workspaces.hostKey
+    )
+      return;
+    const projectId =
+      entry.context.documentType === DOCUMENT_TYPES.project
+        ? entry.context.documentId
+        : globalStateOf<{ projectId?: string }>(entry)?.projectId;
+    if (!projectId) return;
+    const workspace =
+      entry.context.documentType === DOCUMENT_TYPES.project
+        ? await this.ownedProjectDocument(entry)
+        : await this.owned(projectId);
+    if (!workspace) return;
+    if (
+      !onTemplate(
+        entry.context.documentType,
+        auth,
+        workspace.rosters,
+        workspace.botAddresses,
+      )
+    )
+      return;
+    if (!(await this.claim(`adopt:${entry.context.documentId}`))) return;
+    await this.send(
+      entry.context.documentId,
+      adoptionGrants(auth).map((grant) => setGrant({ grant }) as Action),
+    );
+  }
+
+  /** A project's own state names its workspace, before any index or cache has it. */
+  private async ownedProjectDocument(entry: OperationWithContext) {
+    const workspaceId = globalStateOf<{ workspaceId?: string }>(
+      entry,
+    )?.workspaceId;
+    const info = workspaceId
+      ? await this.workspaces.info(workspaceId)
+      : undefined;
+    return info && info.bot.current === this.workspaces.hostKey
+      ? info
+      : undefined;
+  }
+}
