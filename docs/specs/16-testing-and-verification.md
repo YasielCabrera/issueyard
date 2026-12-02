@@ -72,19 +72,27 @@ The current milestone is the `MILESTONE` value in the CI configuration (`.github
 
 ## CI jobs
 
-| Job | Runs | Fails when |
-|---|---|---|
-| `check` | `pnpm tsc` (the root, `hosts/` and, after `ph run connect build` has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `ph host check`, link and anchor check over `docs/specs/` | Any error; a broken anchor |
-| `unit` | Reducer and processor tests, with `pnpm test:coverage` | A failure, or reducer coverage under 95% |
-| `desktop` | From M7: `ph run connect build`, `ph build`, `ph run desktop build` on Windows, macOS and Linux runners with Rust and the Tauri CLI. Before M7 no job needs the native shell: the `e2e` job runs the `desktop` host headless | A build failure |
-| `api` | Subgraph, route and MCP tests, filter parity | A failure |
-| `sync` | Two-reactor suite | A failure |
-| `e2e` | Playwright against the `desktop` host in CI mode | A failure; a screenshot diff over 0.5% of pixels against the approved reference for the parity screens ([12](12-design-system.md#8-acceptance-criteria)) |
-| `topology` | The compose topology, from M8 | A failure |
-| `tokens` | Token coverage, APCA contrast, single-build stylesheet check ([12](12-design-system.md#8-acceptance-criteria)) | Any token or pair out of range; a compiled stylesheet import |
-| `perf` | Seeded 2,000 and 10,000 workspaces, recorded traces | A budget over on three consecutive runs |
-| `criteria` | Reads every numbered acceptance criterion in `docs/specs/*.md` with its tags and maps it to a test by id (`// AC 05-12`). Writes the release checklist from the `[manual]` criteria. Checks the error tables of 03, 05, 07 and 09 against `errors.json` ([17](17-engineering-conventions.md#error-catalog)). Runs the other checks 17 assigns to it: the JSX-literal script, the configuration keys read by code, the import boundaries | A criterion without a milestone tag; an automated criterion at or below `MILESTONE` without a test; a test id that names no criterion; an error in a spec table and not in `errors.json`, or the reverse |
-| `nightly` | The staging run: every `[staging]` criterion at or below `MILESTONE`. The GitHub suite against the sandbox organization, which also re-records fixtures; from M8, the suite against a self-hosted deployment | A failure; a recording diff that changes a passing test |
+Every run is the full suite, on every pull request, every push to `main`, the merge queue's `merge_group` once there is one, and a manual run of any branch. The checks below are named as the rest of the specs name them ("the `criteria` job"); the second column says which job of `.github/workflows/ci.yml` runs each. The jobs run side by side and none waits for another:
+
+- `checks` runs every static check and lists every failure, not only the first.
+- `node 1` to `node N` split the Vitest files that need no build.
+- `browser 1` to `browser M` each build Connect and `dist/`, then run their share of the Playwright files and of the Vitest files that read the build.
+
+`scripts/ci/run-shard.ts` splits the test files over the shards from the per-file times the last run on `main` recorded. Each shard fails when the split leaves a test file out or runs one twice, and when it didn't run exactly its own files. Each job fails when it runs longer than its time budget. AGENTS.md, "CI under two minutes", has the budgets and the rules.
+
+| Check | Runs in | Runs | Fails when |
+|---|---|---|---|
+| `check` | `checks` | `pnpm tsc` (the root, `hosts/` and, after `ph run connect build` has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `ph host check` for every host, link and anchor check over `docs/specs/` | Any error; a broken anchor |
+| `unit` | `node` shards | Reducer and processor tests. The reducer tests run in `node 1` with coverage | A failure, or reducer coverage under 95% |
+| `desktop` | From M7, its own job | `ph run connect build`, `ph build`, `ph run desktop build` on Windows, macOS and Linux runners with Rust and the Tauri CLI. Before M7 no job needs the native shell: the `browser` shards run the `desktop` host headless | A build failure |
+| `api` | `node` shards | Subgraph, route and MCP tests, filter parity | A failure |
+| `sync` | `node` shards | Two-reactor suite | A failure |
+| `e2e` | `browser` shards | Playwright against the `desktop` host in CI mode, and the `desktop` host's own Vitest suite (`tests/desktop/stack-*.test.ts`) | A failure; a screenshot diff over 0.5% of pixels against the approved reference for the parity screens ([12](12-design-system.md#8-acceptance-criteria)) |
+| `topology` | From M8, its own job | The compose topology. Before M8 the `checks` job notes that it hasn't started | A failure |
+| `tokens` | `node` and `browser` shards | Token coverage, APCA contrast, single-build stylesheet check, which reads the build ([12](12-design-system.md#8-acceptance-criteria)) | Any token or pair out of range; a compiled stylesheet import |
+| `perf` | `checks` | Seeded 2,000 and 10,000 workspaces, recorded traces | A budget over on three consecutive runs |
+| `criteria` | `checks` | Reads every numbered acceptance criterion in `docs/specs/*.md` with its tags and maps it to a test by id (`// AC 05-12`). Writes the release checklist from the `[manual]` criteria. Checks the error tables of 03, 05, 07 and 09 against `errors.json` ([17](17-engineering-conventions.md#error-catalog)). Runs the other checks 17 assigns to it: the JSX-literal script, the configuration keys read by code, the import boundaries | A criterion without a milestone tag; an automated criterion at or below `MILESTONE` without a test; a test id that names no criterion; an error in a spec table and not in `errors.json`, or the reverse |
+| `nightly` | `nightly`, on a schedule and on a manual run | The staging run: every `[staging]` criterion at or below `MILESTONE`. The GitHub suite against the sandbox organization, which also re-records fixtures; from M8, the suite against a self-hosted deployment | A failure; a recording diff that changes a passing test |
 
 ## Spikes
 

@@ -9,3 +9,37 @@ Read that path directly with your file tool; searches skip `node_modules`. If th
 <!-- powerhouse:end -->
 
 ## Project notes
+
+### CI under two minutes
+
+CI runs every test and gives its result in about two minutes on GitHub's standard runners. The budgets below keep it there; don't let it grow.
+
+Rules that outrank speed:
+
+- Every run is the full suite. There is no test selection: this private repository on a user account has no merge queue to run everything before `main`. The `merge_group` trigger is ready for one.
+- Never hide a failure. No retries, no wider timeouts, no skipped tests, no `continue-on-error`. A test that needs a retry has a bug: find it.
+- Never check less. Lint rules, tests and checks only stay or grow. Moving a check to another job is fine; dropping or weakening one is not.
+
+The jobs of `.github/workflows/ci.yml` run side by side; none waits for another:
+
+| Job | Runs | Budget |
+|---|---|---|
+| `checks` | `scripts/ci/checks.ts`: tsc, lint, format, `ph model check`, `ph host check` for every host, links, criteria, perf, topology; lists every failure | 90 s |
+| `node N` | Its share of the Vitest files that need no build | 110 s |
+| `browser N` | The Connect build, then its share of the Playwright files and of the Vitest files that read the build; a re-run of a tree CI already built restores the build instead | 155 s |
+
+The last step of each job, `scripts/ci/budget.sh`, fails the job when it ran longer than its `BUDGET_SECONDS` in `ci.yml`, counted from its first step; a job that missed the `node_modules` cache also gets its install time. A budget is the measured p95 plus a small margin. Raise one only with the runs that show why, never to make a run green.
+
+Adding a test:
+
+- Keep each test file under 20 s on a CI runner. Split a longer file; a shard can't split a file. A single test that takes longer on its own (the Q17 fixtures, the offline e2e flows, the claim chain of `first-run.e2e.ts`) sets the floor of its shard: don't add to it, and make it faster rather than longer.
+- A Vitest file that reads the build (`.ph/connect-build`, `dist/`) starts with the line `// ci: needs the build`, so a browser shard runs it. Stack tests also need fixed ports, so browser shards run their Vitest files one at a time.
+- Reducer tests live under `document-models/`; `node 1` runs them with coverage, apart from the rest.
+- The split comes from the per-file times the newest successful push run on `main` recorded (its `timings-*` artifacts), over `scripts/ci/timings.json` for files it didn't time. Every shard plans the same split and fails when the split leaves a file out or runs one twice, or when it didn't run exactly its own files.
+- When a shard goes over its budget: split the longest file, or raise `NODE_SHARDS` or `BROWSER_SHARDS` with the matrix list beside it. This plan allows 20 jobs at once; the workflow uses 19. Then run `pnpm ci:timings` to refresh `scripts/ci/timings.json`.
+
+Run the same checks locally:
+
+- `pnpm ci:checks`: everything the `checks` job runs.
+- `pnpm test`, `pnpm test:desktop` (builds first) and `pnpm e2e`: every test file.
+- `NODE_SHARDS=5 BROWSER_SHARDS=13 pnpm ci:shard node 1`: one CI shard, as CI splits it.
