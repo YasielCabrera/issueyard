@@ -26,7 +26,7 @@ import {
 const sizes =
   process.env.TL_SYNC_FULL === "1"
     ? FULL_SIZES
-    : { ...FULL_SIZES, registry: 1_000 };
+    : { ...FULL_SIZES, registry: 1000 };
 const SEED = 17;
 
 function expectCleanMerge(result: FixtureResult) {

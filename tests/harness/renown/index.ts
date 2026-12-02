@@ -73,7 +73,7 @@ export type DoubleOptions = {
 };
 
 function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return text.replaceAll(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 async function formBody(request: IncomingMessage): Promise<URLSearchParams> {

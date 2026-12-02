@@ -12,7 +12,6 @@
 // run after the expiry (Q37) has the key at hand.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 type Credential = {
   issuer: { id: string; ethereumAddress: string };
@@ -21,7 +20,7 @@ type Credential = {
   expirationDate?: string;
 };
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 const args = process.argv.slice(2);
 const arg = (name: string) => {
   const index = args.indexOf(name);

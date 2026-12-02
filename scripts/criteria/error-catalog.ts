@@ -28,7 +28,7 @@ export type SpecErrors = {
 };
 
 export function screamingCase(pascal: string): string {
-  return pascal.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
+  return pascal.replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
 }
 
 function columnSpans(
@@ -38,7 +38,7 @@ function columnSpans(
   const found: { line: number; span: string }[] = [];
   for (const table of tables(lines)) {
     const index = table.header.findIndex(column);
-    if (index < 0) continue;
+    if (index === -1) continue;
     for (const row of table.rows) {
       for (const span of codeSpans(row.cells[index] ?? ""))
         found.push({ line: row.line, span });

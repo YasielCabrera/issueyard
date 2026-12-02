@@ -156,7 +156,7 @@ async function scenario(
     };
 
     pair.peer.link.online = false;
-    clock.advance(1 * DAY);
+    clock.advance(Number(DAY));
     await write(1);
     clock.advance(7 * DAY);
     await write(100);
@@ -228,7 +228,7 @@ for (const signer of ["user", "device", "bot"] as const) {
       const result = await scenario(signer, expiredLookup, auth);
       results.push(result);
       console.log(
-        `${signer.padEnd(6)} ${expiredLookup.padEnd(5)} ${auth.padEnd(22)} before: ${result.beforeExpiry}; after: ${result.afterExpiry}${result.deadLetters.length ? `; dead letters: ${result.deadLetters.join(" | ")}` : ""}${result.refusals.length ? `; log: ${result.refusals.join(" | ")}` : ""}`,
+        `${signer.padEnd(6)} ${expiredLookup.padEnd(5)} ${auth.padEnd(22)} before: ${result.beforeExpiry}; after: ${result.afterExpiry}${result.deadLetters.length > 0 ? `; dead letters: ${result.deadLetters.join(" | ")}` : ""}${result.refusals.length > 0 ? `; log: ${result.refusals.join(" | ")}` : ""}`,
       );
     }
   }

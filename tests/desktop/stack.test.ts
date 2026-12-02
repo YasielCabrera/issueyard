@@ -32,10 +32,10 @@ import {
 } from "./switchboard-client.ts";
 
 const switchboardPort = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17_879,
 );
 const connectPort = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
+  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16_879,
 );
 const ports = { switchboardPort, connectPort };
 const START = 180_000;
@@ -55,7 +55,7 @@ function listeners(port: number): string[] {
         hex.length === 8
           ? (hex.match(/../g) ?? [])
               .reverse()
-              .map((b) => parseInt(b, 16))
+              .map((b) => Number.parseInt(b, 16))
               .join(".")
           : `[${hex}]`,
       );

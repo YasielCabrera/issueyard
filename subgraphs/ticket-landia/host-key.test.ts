@@ -93,7 +93,7 @@ it("opens a console session for the host key and signs as the owner once approve
 });
 
 it("reports an approval nobody finished, and opens a new session when asked again", async () => {
-  const subject = delegation(1_000);
+  const subject = delegation(1000);
   const first = subject.start(owner, false);
   expect(await settle(subject, owner)).toMatchObject({
     state: "unfinished",
@@ -133,7 +133,7 @@ it("restarts an approval under way when asked", async () => {
   }
   expect(second.approveUrl).not.toBe(first.approveUrl);
   await approve(first.approveUrl, "owner");
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await new Promise((resolve) => setTimeout(resolve, 1000));
   expect(subject.status(owner).state).toBe("pending");
   await approve(second.approveUrl, "owner");
   expect((await settle(subject, owner)).state).toBe("delegated");
@@ -152,7 +152,7 @@ function routeDeps(claimedBy?: string): HostKeyRouteDeps {
     dir,
     allowedOrigin: ORIGIN,
     // Short, so the approval this test leaves open stops polling soon.
-    delegation: delegation(3_000),
+    delegation: delegation(3000),
     warn: () => undefined,
   };
 }

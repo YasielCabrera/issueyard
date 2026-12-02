@@ -105,7 +105,7 @@ socket.addEventListener("message", (event) => {
   const p = message.params ?? {};
   const request = requests.get(p.requestId ?? "");
   switch (message.method) {
-    case "Runtime.consoleAPICalled":
+    case "Runtime.consoleAPICalled": {
       report.push(
         `console.${p.type}: ${(p.args ?? [])
           .map((a) => a.description ?? JSON.stringify(a.value))
@@ -113,25 +113,31 @@ socket.addEventListener("message", (event) => {
           .slice(0, 400)}`,
       );
       break;
-    case "Runtime.exceptionThrown":
+    }
+    case "Runtime.exceptionThrown": {
       report.push(
         `exception: ${(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text ?? "").slice(0, 400)}`,
       );
       break;
-    case "Network.requestWillBeSent":
+    }
+    case "Network.requestWillBeSent": {
       requests.set(p.requestId ?? "", `${p.request?.method} ${p.request?.url}`);
       break;
-    case "Network.responseReceived":
+    }
+    case "Network.responseReceived": {
       if ((p.response?.status ?? 0) >= 400) {
         report.push(`http ${p.response?.status}: ${request}`);
       }
       break;
-    case "Network.loadingFailed":
+    }
+    case "Network.loadingFailed": {
       report.push(`failed (${p.errorText}): ${request}`);
       break;
-    case "Target.attachedToTarget":
+    }
+    case "Target.attachedToTarget": {
       report.push(`target: ${p.targetInfo?.type} ${p.targetInfo?.url}`);
       break;
+    }
   }
 });
 

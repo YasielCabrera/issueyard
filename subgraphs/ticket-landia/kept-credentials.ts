@@ -298,7 +298,7 @@ const UPSTREAM_QUERY = `query RenownCredentials($input: RenownCredentialsInput!)
 }`;
 
 /** How long one question to Renown may take, the SDK's credential check timeout. */
-const UPSTREAM_TIMEOUT_MS = 5_000;
+const UPSTREAM_TIMEOUT_MS = 5000;
 
 /**
  * Asks Renown at `renownUrl` the way the SDK's trust policy does: through the

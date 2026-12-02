@@ -62,7 +62,7 @@ async function fetchProfile(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ethAddress: address }),
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return null;
     const { profile } = (await response.json()) as {

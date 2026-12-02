@@ -165,7 +165,7 @@ export async function pullAndReport(
   peer: ClientPeer,
   remote: string,
   want: Record<string, number>,
-  timeoutMs = 8_000,
+  timeoutMs = 8000,
 ): Promise<PeerSyncView> {
   const read = async () => {
     const counts: Record<string, number | null> = {};
@@ -259,9 +259,9 @@ export async function createViaSync(
         .catch(() => undefined))
         ? true
         : undefined,
-    8_000,
+    8000,
   );
-  const view = await pullAndReport(peer, remote, {}, 1_000);
+  const view = await pullAndReport(peer, remote, {}, 1000);
   return {
     documentId: write.documentId,
     storedOnSwitchboard: stored ?? false,

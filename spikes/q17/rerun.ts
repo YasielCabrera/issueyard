@@ -47,7 +47,7 @@ type Variant = keyof typeof VARIANTS;
 
 function configureClient(variant: Variant) {
   switch (variant) {
-    case "connect-storage":
+    case "connect-storage": {
       return (builder: ReactorBuilder) => {
         builder.withGroupCommitPGlite({
           pg: new PGlite(),
@@ -56,16 +56,20 @@ function configureClient(variant: Variant) {
           },
         });
       };
-    case "timeout-270s":
+    }
+    case "timeout-270s": {
       return (builder: ReactorBuilder) => {
         builder.withExecutorConfig({ jobTimeoutMs: 270_000 });
       };
-    case "keyframe-1000":
+    }
+    case "keyframe-1000": {
       return (builder: ReactorBuilder) => {
         builder.withKeyframes({ default: { interval: 1000 } });
       };
-    default:
+    }
+    default: {
       return undefined;
+    }
   }
 }
 
@@ -457,7 +461,7 @@ async function runOne(spec: RunSpec): Promise<RunResult> {
       progress(`requeued ${requeued}`);
       const beat = setInterval(() => {
         progress(`after requeue, ${summarizeJobs(timers).count} load jobs`);
-      }, 5_000);
+      }, 5000);
       await waitForState([alice, bob], documentId, written, 300_000).finally(
         () => {
           clearInterval(beat);
@@ -579,7 +583,9 @@ function runChild(spec: RunSpec, file: string) {
       clearTimeout(timer);
       if (signal === "SIGKILL")
         resolve({ killed: "stopped at the 30-minute cap", reached: reached() });
-      else if (code !== 0)
+      else if (code === 0) {
+        resolve(JSON.parse(readFileSync(file, "utf8")) as RunResult);
+      } else {
         resolve({
           crashed: `exit ${code}`,
           stderrHead: head.slice(0, 1500),
@@ -589,7 +595,7 @@ function runChild(spec: RunSpec, file: string) {
             .join("\n"),
           reached: reached(),
         });
-      else resolve(JSON.parse(readFileSync(file, "utf8")) as RunResult);
+      }
     });
   });
 }

@@ -238,7 +238,7 @@ export async function runInProcess() {
                 op.type === "ADD_ITEM" &&
                 (op.input as { id: string }).id === id,
             );
-          }, 3_000);
+          }, 3000);
         const processorStored = await findStored(`processor-${tag}`);
 
         // The mutation path: Alice calls the project's mutation with her token.

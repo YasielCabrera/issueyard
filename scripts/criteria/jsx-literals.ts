@@ -27,11 +27,11 @@ function literals(node: AstNode | null): string[] {
 }
 
 function tooLong(text: string): boolean {
-  return text.replace(/\s+/g, " ").trim().length > 1;
+  return text.replaceAll(/\s+/g, " ").trim().length > 1;
 }
 
 function quote(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = text.replaceAll(/\s+/g, " ").trim();
   return JSON.stringify(flat.length > 40 ? `${flat.slice(0, 40)}…` : flat);
 }
 

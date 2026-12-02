@@ -8,14 +8,15 @@ export const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 export type Declarations = Map<string, string>;
 
-const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const withoutComments = (css: string) =>
+  css.replaceAll(/\/\*[\s\S]*?\*\//g, "");
 
 /** The custom properties declared in every top-level block with `selector`. */
 export function declarationsOf(css: string, selector: string): Declarations {
   const found: Declarations = new Map();
   const source = withoutComments(css);
   const head = new RegExp(
-    `(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{`,
+    `(^|\\n)${selector.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}\\s*\\{`,
     "g",
   );
   for (const match of source.matchAll(head)) {
@@ -32,10 +33,10 @@ export function declarationsOf(css: string, selector: string): Declarations {
 export function normalize(value: string) {
   return value
     .trim()
-    .replace(/\s+/g, " ")
-    .replace(/\( /g, "(")
-    .replace(/ \)/g, ")")
-    .replace(/(^|[^\d.])\.(\d)/g, "$10.$2");
+    .replaceAll(/\s+/g, " ")
+    .replaceAll("( ", "(")
+    .replaceAll(" )", ")")
+    .replaceAll(/(^|[^\d.])\.(\d)/g, "$10.$2");
 }
 
 export type TokenRow = {
@@ -49,7 +50,7 @@ export type TokenRow = {
 export function specTable(heading: string): string[][] {
   const spec = read("docs/specs/12-design-system.md");
   const at = spec.indexOf(`\n${heading}\n`);
-  if (at < 0) throw new Error(`spec 12 has no heading ${heading}`);
+  if (at === -1) throw new Error(`spec 12 has no heading ${heading}`);
   const lines = spec.slice(at).split("\n");
   const first = lines.findIndex((line) => line.startsWith("|"));
   const rows: string[][] = [];

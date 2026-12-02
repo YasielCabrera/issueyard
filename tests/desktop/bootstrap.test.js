@@ -169,7 +169,7 @@ describe("desktop bootstrap plugin", () => {
   });
 
   it("points attachment URLs at the loopback address the Switchboard binds", () => {
-    expect(start({ port: 17879 }).serverOptions.attachmentServiceUrl).toBe(
+    expect(start({ port: 17_879 }).serverOptions.attachmentServiceUrl).toBe(
       "http://127.0.0.1:17879",
     );
   });

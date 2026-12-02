@@ -730,7 +730,19 @@
     "typescript/no-confusing-void-expression": "error",
     "typescript/prefer-includes": "error",
     "typescript/prefer-readonly": "error",
-    "react/prefer-read-only-props": "error"
+    "react/prefer-read-only-props": "error",
+    // Fixed with --fix when they were turned on: rewrites to an equivalent expression.
+    "unicorn/consistent-existence-index-check": "error",
+    "unicorn/explicit-length-check": "error",
+    "unicorn/numeric-separators-style": "error",
+    "unicorn/prefer-import-meta-properties": "error",
+    "unicorn/prefer-number-properties": "error",
+    "unicorn/prefer-string-raw": "error",
+    "unicorn/prefer-string-replace-all": "error",
+    "unicorn/switch-case-braces": "error",
+    "unicorn/no-negated-condition": "error",
+    "eslint/no-negated-condition": "error",
+    "eslint/no-implicit-coercion": "error"
   },
   "overrides": [
     {

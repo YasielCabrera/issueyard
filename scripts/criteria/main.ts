@@ -100,7 +100,7 @@ export function runCriteriaJob(
 
 function checklistArgument(args: string[]): string | undefined {
   const index = args.indexOf("--checklist");
-  return index >= 0 ? args[index + 1] : undefined;
+  return index === -1 ? undefined : args[index + 1];
 }
 
 if (import.meta.main) {

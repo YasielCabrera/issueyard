@@ -21,13 +21,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-export const projectRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-);
+export const projectRoot = path.resolve(import.meta.dirname, "..", "..");
 const phCli = path.join(projectRoot, "node_modules", ".bin", "ph-cli");
 
 export type StackOptions = {
@@ -300,8 +295,10 @@ if (import.meta.main) {
     );
     process.exit(0);
   }
-  const switchboardPort = Number(argValue(args, "--switchboard-port") ?? 17879);
-  const connectPort = Number(argValue(args, "--connect-port") ?? 16879);
+  const switchboardPort = Number(
+    argValue(args, "--switchboard-port") ?? 17_879,
+  );
+  const connectPort = Number(argValue(args, "--connect-port") ?? 16_879);
   if (!args.includes("--no-build") && buildDesktopStack()) {
     console.log("built Connect and dist/");
   }

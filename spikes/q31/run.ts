@@ -105,7 +105,7 @@ async function settleClaims(timeoutMs = 60_000) {
     if (marker !== last) {
       last = marker;
       stableSince = Date.now();
-    } else if (Date.now() - stableSince > 3_000) return true;
+    } else if (Date.now() - stableSince > 3000) return true;
     await sleep(250);
   }
   return false;
@@ -244,7 +244,7 @@ async function runMode(renown: RenownDouble, mode: Mode) {
     const deleted = await client.write.deleteDocument(holder);
     await deleted.readable;
     const inWindow = await createDocuments(client, remaining);
-    await sleep(3_000);
+    await sleep(3000);
     const afterTtl = await createDocuments(client, remaining);
     result.phase2Settled = await settleClaims();
     const lock2 = await lockHolder();

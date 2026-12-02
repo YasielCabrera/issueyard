@@ -291,7 +291,7 @@ try {
       evePeer,
       eveA.remote,
       await want([A.driveId, A.docId]),
-      5_000,
+      5000,
     )),
   };
 
@@ -318,12 +318,12 @@ try {
         (op) =>
           op.type === "INCREMENT" && (op.input as { by: number }).by === by,
       );
-    }, 8_000);
+    }, 8000);
     const view = await pullAndReport(
       peer,
       `${peer.name}-${A.driveId}`,
       {},
-      1_000,
+      1000,
     );
     pushes[label] = {
       localError,

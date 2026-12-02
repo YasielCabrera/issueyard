@@ -37,7 +37,7 @@ type RunSpec = { drive: DriveType; size: number };
 const SEED = 24;
 const PROBES = 3;
 /** Creation is timed each time the drive reaches one of these sizes. */
-const CHECKPOINTS = [500, 1_000, 2_000, 3_000, 5_000, 7_500];
+const CHECKPOINTS = [500, 1000, 2000, 3000, 5000, 7500];
 /** Probe documents take seed indices far from the seeded ones. */
 const PROBE_INDEX = 1_000_000;
 
@@ -49,10 +49,10 @@ type Checkpoint = {
   numberedMs: Timing;
 };
 /** Three cold syncs, or one above 2,500 documents, where each can take minutes. */
-const coldSyncsFor = (size: number) => (size > 2_500 ? 1 : 3);
+const coldSyncsFor = (size: number) => (size > 2500 ? 1 : 3);
 /** A cold sync is stopped here and records how many documents arrived. */
 const COLD_SYNC_CAP_MS = 600_000;
-const BUDGET = { numberedMs: 1_000, coldSyncMs: 60_000 };
+const BUDGET = { numberedMs: 1000, coldSyncMs: 60_000 };
 
 type Timing = { ms: number[]; min: number; median: number; max: number };
 
@@ -159,7 +159,7 @@ async function counterOf(client: IReactorClient, id: string) {
 async function processorQuiet() {
   let last = -1;
   let since = Date.now();
-  while (Date.now() - since < 2_000) {
+  while (Date.now() - since < 2000) {
     const seen = q24Log().seen;
     if (seen !== last) {
       last = seen;
@@ -237,7 +237,7 @@ async function coldSync(
       Date.now() - started < COLD_SYNC_CAP_MS
     ) {
       pull();
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       count = await held(peer.client, ids);
     }
     const ms = count === ids.length ? Date.now() - started : null;
@@ -455,16 +455,17 @@ function runChild(spec: RunSpec, out: string, progressFile: string) {
       })();
       if (signal === "SIGKILL")
         resolve({ ...spec, stopped: "at the 30-minute cap", reached });
-      else if (code !== 0)
+      else if (code === 0) {
+        resolve(
+          JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>,
+        );
+      } else {
         resolve({
           ...spec,
           crashed: `exit ${code}: ${stderr.slice(-600)}`,
           reached,
         });
-      else
-        resolve(
-          JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>,
-        );
+      }
     });
   });
 }

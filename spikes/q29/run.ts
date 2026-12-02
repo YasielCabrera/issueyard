@@ -31,8 +31,8 @@ import { startSpikeConnect } from "./connect/start.js";
 import { runnerOutputsAcrossRestart } from "./runner-outputs.js";
 
 const SUBGRAPH = join(REPO_ROOT, "spikes/q29/subgraph.ts");
-const CONNECT_PORT = 37291;
-const RUNNER_PORT = 37292;
+const CONNECT_PORT = 37_291;
+const RUNNER_PORT = 37_292;
 
 const report: Record<string, unknown> = {
   question: "Q29",

@@ -168,18 +168,22 @@ export async function hostKey(
     };
   }
   switch (body.state) {
-    case "delegated":
+    case "delegated": {
       return { kind: "delegated" };
-    case "pending":
+    }
+    case "pending": {
       return { kind: "pending", approveUrl: body.approveUrl ?? "" };
-    case "unfinished":
+    }
+    case "unfinished": {
       return {
         kind: "unfinished",
         reason: body.reason ?? "failed",
         address: body.address,
       };
-    default:
+    }
+    default: {
       return { kind: "none" };
+    }
   }
 }
 

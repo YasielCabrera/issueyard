@@ -122,7 +122,7 @@ describe("token coverage (12 §3)", () => {
   });
 
   it("gives each shadow its elevation utility", () => {
-    const css = read("style.css").replace(/\s+/g, " ");
+    const css = read("style.css").replaceAll(/\s+/g, " ");
     for (const [cell] of shadowRows) {
       const [token, utility] = codeSpans(cell);
       expect(css).toContain(

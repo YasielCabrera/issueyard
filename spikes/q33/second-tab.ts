@@ -36,8 +36,8 @@ async function snapshot(page: Page) {
 buildDesktopStack();
 const renown = await RenownDouble.start();
 const stack = await startDesktopStack({
-  switchboardPort: 17879,
-  connectPort: 16879,
+  switchboardPort: 17_879,
+  connectPort: 16_879,
   renownUrl: renown.url,
 });
 const browser = await chromium.launch({ channel: "chromium" });
@@ -56,7 +56,7 @@ try {
   };
   const first = await open("tab1");
   await first.getByText(/Sign in with Renown|Sign-in needs/).waitFor();
-  await first.waitForTimeout(3_000);
+  await first.waitForTimeout(3000);
   const alone = await snapshot(first);
   const second = await open("tab2");
   await second.waitForTimeout(15_000);
@@ -84,7 +84,7 @@ try {
   );
   // What closing the first tab does to the second.
   await first.close();
-  await second.waitForTimeout(8_000);
+  await second.waitForTimeout(8000);
   console.log("after closing tab1:", JSON.stringify(await snapshot(second)));
   // Every tab closed: the worker ends, and the next tab starts a new one.
   await second.close();

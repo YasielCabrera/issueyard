@@ -28,7 +28,7 @@ export type DB = {
 
 const NAMESPACE = "Q31Work";
 const LOCK_NAME = "q31";
-const LOCK_TTL_MS = 2_000;
+const LOCK_TTL_MS = 2000;
 const DRIVE_TYPES = ["child", "drive/child"];
 
 async function up(db: IRelationalDb<DB>): Promise<void> {

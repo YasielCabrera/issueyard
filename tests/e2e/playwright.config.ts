@@ -27,7 +27,7 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/references/{arg}{ext}",
   fullyParallel: false,
   workers: 1,
-  forbidOnly: !!process.env.CI,
+  forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? "github" : "list",
   // Connect's first paint in a new browser context takes about 3 s on a
   // developer machine and longer on a two-core CI runner, so the default 5 s

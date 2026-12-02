@@ -190,7 +190,7 @@ export function requestedPort(env, record) {
   const fromEnv = env.TICKET_LANDIA_SWITCHBOARD_PORT;
   if (fromEnv !== undefined && fromEnv !== "") {
     const port = Number(fromEnv);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    if (!Number.isInteger(port) || port < 1 || port > 65_535) {
       throw new Error(
         `TICKET_LANDIA_SWITCHBOARD_PORT must be a port number, not "${fromEnv}"`,
       );
@@ -293,7 +293,7 @@ function log(logger, level, event, fields) {
  */
 
 export const configSchema = z.strictObject({
-  connectPort: z.number().int().min(1).max(65535),
+  connectPort: z.number().int().min(1).max(65_535),
 });
 
 /** @typedef {import("zod").infer<typeof configSchema>} BootstrapPluginConfig */

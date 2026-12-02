@@ -10,10 +10,10 @@ const REFERENCE = /^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+.*)?$/;
 /** GitHub's heading anchor: lowercase, punctuation dropped, each space a hyphen. */
 export function slug(heading: string): string {
   return heading
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replaceAll(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
-    .replace(/\s/g, "-");
+    .replaceAll(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
+    .replaceAll(/\s/g, "-");
 }
 
 export function anchors(markdown: string): Set<string> {
@@ -36,7 +36,7 @@ export function anchors(markdown: string): Set<string> {
 export function linksIn(markdown: string): { line: number; target: string }[] {
   const links: { line: number; target: string }[] = [];
   for (const line of proseLines(markdown)) {
-    const text = line.text.replace(/(`+).*?\1/g, "");
+    const text = line.text.replaceAll(/(`+).*?\1/g, "");
     const reference = REFERENCE.exec(text);
     if (reference) links.push({ line: line.number, target: reference[1] });
     for (const match of text.matchAll(INLINE_LINK)) {
@@ -73,9 +73,9 @@ export function checkLinks(root: string, paths: string[]): string[] {
     for (const { line, target } of linksIn(readFileSync(file, "utf8"))) {
       if (!target || EXTERNAL.test(target)) continue;
       const hash = target.indexOf("#");
-      const path = hash < 0 ? target : target.slice(0, hash);
+      const path = hash === -1 ? target : target.slice(0, hash);
       const anchor =
-        hash < 0 ? null : decodeURIComponent(target.slice(hash + 1));
+        hash === -1 ? null : decodeURIComponent(target.slice(hash + 1));
       const destination = path
         ? resolve(dirname(file), decodeURIComponent(path))
         : file;

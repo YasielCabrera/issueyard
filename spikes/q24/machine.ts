@@ -31,7 +31,7 @@ function busiest() {
       .split("\n")
       .filter(Boolean)
       .slice(0, 6)
-      .map((line) => line.trim().replace(/\s+/g, " "));
+      .map((line) => line.trim().replaceAll(/\s+/g, " "));
   } catch {
     return [];
   }

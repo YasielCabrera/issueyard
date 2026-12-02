@@ -36,9 +36,9 @@ import {
 
 const ports = {
   switchboardPort: Number(
-    process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+    process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17_879,
   ),
-  connectPort: Number(process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879),
+  connectPort: Number(process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16_879),
 };
 const probeDir = path.join(projectRoot, "hosts", "q23-probe");
 
@@ -92,7 +92,7 @@ const pageState = (page: Page) =>
     user:
       (window as { ph?: { renown?: { user?: { address?: string } } } }).ph
         ?.renown?.user?.address ?? null,
-    text: document.body.innerText.replace(/\s+/g, " ").trim().slice(0, 160),
+    text: document.body.innerText.replaceAll(/\s+/g, " ").trim().slice(0, 160),
   }));
 
 async function reactorGraphql(

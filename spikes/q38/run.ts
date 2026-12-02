@@ -767,7 +767,7 @@ async function recipe() {
   );
   for (const remote of rexPeer.syncManager.list())
     rexPeer.syncManager.triggerPull(remote.meta.name);
-  await new Promise((resolve) => setTimeout(resolve, 3_000));
+  await new Promise((resolve) => setTimeout(resolve, 3000));
   membership.rexAfterRevoke = {
     commentAttempt: await run(rexPeer.client, T1, [
       Spike.actions.addItem({

@@ -10,12 +10,12 @@ if (!dir || !command) {
   process.exit(2);
 }
 const hasTests = existsSync(dir) && listFiles(dir, isTestFile).length > 0;
-if (!hasTests) {
-  console.log(`${dir}: no tests yet, nothing to run`);
-} else {
+if (hasTests) {
   const result = spawnSync(command, args, {
     stdio: "inherit",
     shell: process.platform === "win32",
   });
   process.exitCode = result.status ?? 1;
+} else {
+  console.log(`${dir}: no tests yet, nothing to run`);
 }

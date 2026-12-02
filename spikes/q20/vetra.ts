@@ -14,8 +14,8 @@ import { graphql, waitFor } from "../q03/lib.js";
 
 const PH_CLI = join(REPO_ROOT, "node_modules/.bin/ph-cli");
 // Not the defaults: another agent runs 17879 and 16879 on this machine.
-export const VETRA_SWITCHBOARD_PORT = 27879;
-export const VETRA_STUDIO_PORT = 22879;
+export const VETRA_SWITCHBOARD_PORT = 27_879;
+export const VETRA_STUDIO_PORT = 22_879;
 const SCREENSHOT = join(REPO_ROOT, "spikes/q20/vetra-studio.png");
 
 async function portInUse(port: number): Promise<boolean> {
@@ -253,7 +253,7 @@ export async function runVetra() {
     const inStudio = documentId
       ? ((await waitFor(async () => {
           const seen = await readInStudio();
-          return seen.revision !== null ? seen : undefined;
+          return seen.revision === null ? undefined : seen;
         }, 60_000)) ?? (await readInStudio()))
       : null;
     await page.screenshot({ path: SCREENSHOT });

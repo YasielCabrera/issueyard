@@ -213,7 +213,7 @@ try {
   let seen = -1;
   while (Date.now() < deadline && deliveries().length !== seen) {
     seen = deliveries().length;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 
   report.stored = {
