@@ -1,0 +1,11 @@
+{
+  "name": "@ticket-landia/agent-client",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./errors.json": "./src/errors.json"
+  }
+}

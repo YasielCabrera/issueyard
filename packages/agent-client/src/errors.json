@@ -1,0 +1,1235 @@
+{
+  "errors": [
+    {
+      "code": "ALREADY_INITIALIZED",
+      "raisedBy": [
+        "INIT_WORKSPACE",
+        "INIT_PROJECT",
+        "INIT_VIEW",
+        "INIT_DASHBOARD",
+        "INIT_ACCOUNT",
+        "INIT_TICKET",
+        "INIT_PLAN",
+        "INIT_INITIATIVE"
+      ],
+      "sentence": {
+        "en": "This was already set up, so nothing changed."
+      }
+    },
+    {
+      "code": "NAME_INVALID",
+      "raisedBy": [
+        "INIT_WORKSPACE",
+        "SET_WORKSPACE_NAME",
+        "INIT_PROJECT",
+        "SET_PROJECT_DETAILS",
+        "INIT_VIEW",
+        "SET_VIEW_NAME",
+        "INIT_DASHBOARD",
+        "SET_DASHBOARD_DETAILS",
+        "SET_DASHBOARD_POSITION",
+        "ADD_CYCLE",
+        "UPDATE_CYCLE",
+        "createWorkspace",
+        "createProject"
+      ],
+      "sentence": {
+        "en": "Enter a name of the allowed length."
+      }
+    },
+    {
+      "code": "SLUG_INVALID",
+      "raisedBy": [
+        "INIT_WORKSPACE",
+        "SET_WORKSPACE_SLUG",
+        "createWorkspace",
+        "setWorkspaceSlug"
+      ],
+      "sentence": {
+        "en": "Use 2 to 40 lowercase letters, digits or dashes, starting with a letter, and not a reserved word."
+      }
+    },
+    {
+      "code": "SWITCHBOARD_UNCHANGED",
+      "raisedBy": ["SET_SWITCHBOARD"],
+      "sentence": {
+        "en": "The workspace already uses this server."
+      }
+    },
+    {
+      "code": "COLOR_INVALID",
+      "raisedBy": [
+        "SET_WORKSPACE_APPEARANCE",
+        "SET_PROJECT_DETAILS",
+        "ADD_STATUS",
+        "UPDATE_STATUS"
+      ],
+      "sentence": {
+        "en": "Pick a color as a hex value, such as #22c55e."
+      }
+    },
+    {
+      "code": "DUPLICATE_KEY",
+      "raisedBy": [
+        "REGISTER_PROJECT",
+        "UPDATE_PROJECT_ENTRY",
+        "createProject",
+        "setProjectKey"
+      ],
+      "sentence": {
+        "en": "Another project in this workspace already uses this key."
+      }
+    },
+    {
+      "code": "DUPLICATE_PROJECT",
+      "raisedBy": ["REGISTER_PROJECT"],
+      "sentence": {
+        "en": "This project is already registered in the workspace."
+      }
+    },
+    {
+      "code": "ENTRY_NOT_FOUND",
+      "raisedBy": ["UPDATE_PROJECT_ENTRY"],
+      "sentence": {
+        "en": "This project isn't in the workspace's list anymore."
+      }
+    },
+    {
+      "code": "HANDLE_INVALID",
+      "raisedBy": ["UPSERT_MEMBER_PROFILE", "setHandle"],
+      "sentence": {
+        "en": "Use 1 to 39 lowercase letters, digits or dashes, starting with a letter or digit."
+      }
+    },
+    {
+      "code": "DUPLICATE_HANDLE",
+      "raisedBy": ["UPSERT_MEMBER_PROFILE", "setHandle"],
+      "sentence": {
+        "en": "Someone in this workspace already has this handle."
+      }
+    },
+    {
+      "code": "MEMBER_NOT_FOUND",
+      "raisedBy": [
+        "REMOVE_MEMBER_PROFILE",
+        "SET_MEMBER_GITHUB",
+        "setMemberGitHub",
+        "removeMember"
+      ],
+      "sentence": {
+        "en": "This person isn't a member of the workspace."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "DUPLICATE_AGENT_KEY",
+      "raisedBy": ["REGISTER_AGENT", "approveAgent"],
+      "sentence": {
+        "en": "This agent key is already registered."
+      }
+    },
+    {
+      "code": "AGENT_NOT_FOUND",
+      "raisedBy": ["UPDATE_AGENT", "REVOKE_AGENT", "revokeAgent"],
+      "sentence": {
+        "en": "This agent isn't registered in the workspace."
+      }
+    },
+    {
+      "code": "DUPLICATE_CONNECTION",
+      "raisedBy": ["ADD_GITHUB_CONNECTION", "addGitHubConnection"],
+      "sentence": {
+        "en": "This GitHub connection already exists."
+      }
+    },
+    {
+      "code": "CONNECTION_NOT_FOUND",
+      "raisedBy": [
+        "REMOVE_GITHUB_CONNECTION",
+        "setMemberGitHub",
+        "removeGitHubConnection"
+      ],
+      "sentence": {
+        "en": "This GitHub connection doesn't exist anymore."
+      }
+    },
+    {
+      "code": "KEY_INVALID",
+      "raisedBy": [
+        "INIT_PROJECT",
+        "SET_PROJECT_KEY",
+        "createProject",
+        "setProjectKey"
+      ],
+      "sentence": {
+        "en": "Use 1 to 10 capital letters or digits, starting with a letter, and not a reserved key."
+      }
+    },
+    {
+      "code": "STATUS_SET_INVALID",
+      "raisedBy": ["INIT_PROJECT"],
+      "sentence": {
+        "en": "Every category needs at least one status and exactly one default."
+      }
+    },
+    {
+      "code": "DESCRIPTION_TOO_LONG",
+      "raisedBy": [
+        "SET_PROJECT_DETAILS",
+        "INIT_TICKET",
+        "SET_DESCRIPTION",
+        "INIT_INITIATIVE",
+        "SET_INITIATIVE_DESCRIPTION"
+      ],
+      "sentence": {
+        "en": "The description is too long."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ALREADY_ARCHIVED",
+      "raisedBy": ["ARCHIVE_PROJECT", "ARCHIVE"],
+      "sentence": {
+        "en": "This is already archived."
+      }
+    },
+    {
+      "code": "NOT_ARCHIVED",
+      "raisedBy": ["RESTORE_PROJECT", "RESTORE"],
+      "sentence": {
+        "en": "This isn't archived."
+      }
+    },
+    {
+      "code": "STATUS_NOT_FOUND",
+      "raisedBy": [
+        "SET_AUTOMATION",
+        "UPDATE_STATUS",
+        "REORDER_STATUSES",
+        "DELETE_STATUS"
+      ],
+      "sentence": {
+        "en": "This status doesn't exist in the project anymore."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "DAYS_INVALID",
+      "raisedBy": ["SET_AUTOMATION"],
+      "sentence": {
+        "en": "Enter a number of days from 0 to 365."
+      }
+    },
+    {
+      "code": "KEY_FIXED",
+      "raisedBy": ["SET_PROJECT_KEY", "setProjectKey"],
+      "sentence": {
+        "en": "The key can't change after the first ticket got its number."
+      }
+    },
+    {
+      "code": "STATUS_NAME_INVALID",
+      "raisedBy": ["ADD_STATUS", "UPDATE_STATUS"],
+      "sentence": {
+        "en": "Enter a status name of 1 to 64 characters."
+      }
+    },
+    {
+      "code": "STATUS_NAME_TAKEN",
+      "raisedBy": ["ADD_STATUS", "UPDATE_STATUS"],
+      "sentence": {
+        "en": "Another status in this project has this name."
+      }
+    },
+    {
+      "code": "CATEGORY_CHANGE_REFUSED",
+      "raisedBy": ["UPDATE_STATUS"],
+      "sentence": {
+        "en": "A category's default or last status can't move to another category."
+      }
+    },
+    {
+      "code": "CLOSE_REASON_NOT_ALLOWED",
+      "raisedBy": ["UPDATE_STATUS"],
+      "sentence": {
+        "en": "Only canceled statuses have a close reason."
+      }
+    },
+    {
+      "code": "REORDER_INCOMPLETE",
+      "raisedBy": ["REORDER_STATUSES"],
+      "sentence": {
+        "en": "The new order must list every status of the category once."
+      }
+    },
+    {
+      "code": "LAST_STATUS",
+      "raisedBy": ["DELETE_STATUS"],
+      "sentence": {
+        "en": "A category's last status can't be deleted."
+      }
+    },
+    {
+      "code": "REASSIGN_CATEGORY_MISMATCH",
+      "raisedBy": ["DELETE_STATUS"],
+      "sentence": {
+        "en": "Move the tickets to a status of the same category."
+      }
+    },
+    {
+      "code": "LABEL_NAME_TAKEN",
+      "raisedBy": ["CREATE_LABEL", "UPDATE_LABEL"],
+      "sentence": {
+        "en": "Another label in this project has this name."
+      }
+    },
+    {
+      "code": "LABEL_INVALID",
+      "raisedBy": [
+        "CREATE_LABEL",
+        "UPDATE_LABEL",
+        "CREATE_LABEL_GROUP",
+        "UPDATE_LABEL_GROUP"
+      ],
+      "sentence": {
+        "en": "Enter a name of 1 to 50 characters, a hex color and a description of at most 100 characters."
+      }
+    },
+    {
+      "code": "GROUP_NOT_FOUND",
+      "raisedBy": [
+        "CREATE_LABEL",
+        "UPDATE_LABEL",
+        "UPDATE_LABEL_GROUP",
+        "DELETE_LABEL_GROUP"
+      ],
+      "sentence": {
+        "en": "This label group doesn't exist anymore."
+      }
+    },
+    {
+      "code": "LABEL_NOT_FOUND",
+      "raisedBy": ["UPDATE_LABEL", "DELETE_LABEL"],
+      "sentence": {
+        "en": "This label doesn't exist anymore."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "GROUP_NAME_TAKEN",
+      "raisedBy": ["CREATE_LABEL_GROUP", "UPDATE_LABEL_GROUP"],
+      "sentence": {
+        "en": "Another label group in this project has this name."
+      }
+    },
+    {
+      "code": "REPOSITORY_TAKEN",
+      "raisedBy": ["ADD_REPOSITORY"],
+      "sentence": {
+        "en": "This repository is already bound to the project."
+      }
+    },
+    {
+      "code": "INTAKE_STATUS_INVALID",
+      "raisedBy": ["ADD_REPOSITORY", "UPDATE_REPOSITORY"],
+      "sentence": {
+        "en": "New issues must land in a backlog, unstarted or started status."
+      }
+    },
+    {
+      "code": "REPOSITORY_NOT_FOUND",
+      "raisedBy": ["UPDATE_REPOSITORY", "REMOVE_REPOSITORY", "SET_SYNC_STATUS"],
+      "sentence": {
+        "en": "This repository isn't bound to the project anymore."
+      }
+    },
+    {
+      "code": "ALREADY_LINKED",
+      "raisedBy": ["LINK_ISSUE", "REQUEST_PUBLISH"],
+      "sentence": {
+        "en": "This ticket is already linked to a GitHub issue."
+      }
+    },
+    {
+      "code": "INVALID_INPUT",
+      "raisedBy": [
+        "LINK_ISSUE",
+        "RESOLVE_CONFLICT",
+        "INIT_TICKET",
+        "MOVE_TO_PROJECT",
+        "ADD_COMMENT",
+        "ADD_REACTION",
+        "ADD_LINK",
+        "UPDATE_PLAN",
+        "attachReplica",
+        "setNotificationsRead",
+        "markAllNotificationsRead",
+        "snoozeNotifications",
+        "deleteNotifications",
+        "deleteNotificationsWhere"
+      ],
+      "sentence": {
+        "en": "Something in this change isn't valid. Check it and try again."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "PUBLISH_PENDING",
+      "raisedBy": ["REQUEST_PUBLISH"],
+      "sentence": {
+        "en": "This ticket is already waiting to be published."
+      }
+    },
+    {
+      "code": "NO_PUBLISH_PENDING",
+      "raisedBy": ["CANCEL_PUBLISH"],
+      "sentence": {
+        "en": "This ticket isn't waiting to be published."
+      }
+    },
+    {
+      "code": "NOT_LINKED",
+      "raisedBy": [
+        "APPLY_REMOTE",
+        "MARK_PUSHED",
+        "SET_CONFLICT",
+        "STOP_TRACKING",
+        "REPOINT_ISSUE"
+      ],
+      "sentence": {
+        "en": "This ticket isn't linked to a GitHub issue."
+      }
+    },
+    {
+      "code": "COMMENT_NOT_FOUND",
+      "raisedBy": [
+        "MARK_PUSHED",
+        "SET_CONFLICT",
+        "IMPORT_REMOTE_COMMENT",
+        "APPLY_REMOTE_COMMENT_EDIT",
+        "APPLY_REMOTE_COMMENT_DELETE",
+        "ADD_COMMENT",
+        "EDIT_COMMENT",
+        "DELETE_COMMENT",
+        "REDACT_COMMENT",
+        "ADD_REACTION",
+        "REMOVE_REACTION",
+        "UPDATE_PLAN",
+        "ADD_PLAN_COMMENT",
+        "REOPEN_PLAN_COMMENT",
+        "DELETE_PLAN_COMMENT",
+        "editComment",
+        "deleteComment",
+        "deletePlanComment"
+      ],
+      "sentence": {
+        "en": "This comment doesn't exist anymore."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "NO_CONFLICT",
+      "raisedBy": ["RESOLVE_CONFLICT"],
+      "sentence": {
+        "en": "There's no conflict to resolve."
+      }
+    },
+    {
+      "code": "ALREADY_STOPPED",
+      "raisedBy": ["STOP_TRACKING"],
+      "sentence": {
+        "en": "Tracking is already stopped for this ticket."
+      }
+    },
+    {
+      "code": "NOT_STOPPED",
+      "raisedBy": ["RESUME_TRACKING"],
+      "sentence": {
+        "en": "This ticket is still tracked."
+      }
+    },
+    {
+      "code": "NUMBER_ALREADY_ASSIGNED",
+      "raisedBy": ["ASSIGN_NUMBER", "ASSIGN_PLAN_NUMBER"],
+      "sentence": {
+        "en": "This already has a number."
+      }
+    },
+    {
+      "code": "PROJECT_MISMATCH",
+      "raisedBy": ["ASSIGN_NUMBER", "RENUMBER"],
+      "sentence": {
+        "en": "The ticket moved to another project before its number arrived."
+      }
+    },
+    {
+      "code": "NUMBER_MISMATCH",
+      "raisedBy": ["RENUMBER"],
+      "sentence": {
+        "en": "The ticket's number changed before the repair arrived."
+      }
+    },
+    {
+      "code": "DUPLICATE_PLAN_NUMBER",
+      "raisedBy": ["REGISTER_PLAN"],
+      "sentence": {
+        "en": "This ticket already has a plan with this number."
+      }
+    },
+    {
+      "code": "PLAN_NOT_FOUND",
+      "raisedBy": ["UNREGISTER_PLAN"],
+      "sentence": {
+        "en": "This plan doesn't exist anymore."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "ICON_INVALID",
+      "raisedBy": ["INIT_VIEW", "SET_VIEW_ICON"],
+      "sentence": {
+        "en": "Pick one of the offered icons."
+      }
+    },
+    {
+      "code": "FILTERS_INVALID",
+      "raisedBy": ["INIT_VIEW", "SET_VIEW_FILTERS"],
+      "sentence": {
+        "en": "These filters couldn't be read."
+      }
+    },
+    {
+      "code": "DISPLAY_INVALID",
+      "raisedBy": ["INIT_VIEW", "SET_VIEW_DISPLAY"],
+      "sentence": {
+        "en": "These display options couldn't be read."
+      }
+    },
+    {
+      "code": "ALREADY_SHARED",
+      "raisedBy": ["SHARE_VIEW"],
+      "sentence": {
+        "en": "This view is already shared."
+      }
+    },
+    {
+      "code": "INVALID_WIDGET_GEOMETRY",
+      "raisedBy": [
+        "INIT_DASHBOARD",
+        "SET_DASHBOARD_DETAILS",
+        "SET_DASHBOARD_POSITION",
+        "SET_LAYOUT"
+      ],
+      "sentence": {
+        "en": "The widget doesn't fit the 12-column grid."
+      }
+    },
+    {
+      "code": "STALE_REVISION",
+      "raisedBy": [
+        "SET_LAYOUT",
+        "SET_DESCRIPTION",
+        "UPDATE_PLAN",
+        "SET_INITIATIVE_DESCRIPTION"
+      ],
+      "sentence": {
+        "en": "Someone changed this since you opened it. Reload to see their version."
+      },
+      "mcp": {
+        "code": "stale_revision"
+      }
+    },
+    {
+      "code": "TOO_MANY_WIDGETS",
+      "raisedBy": ["SET_LAYOUT"],
+      "sentence": {
+        "en": "A dashboard holds at most 50 widgets."
+      }
+    },
+    {
+      "code": "CONFIG_TOO_LARGE",
+      "raisedBy": ["SET_LAYOUT"],
+      "sentence": {
+        "en": "This widget's settings are too large."
+      }
+    },
+    {
+      "code": "DUPLICATE_MEMBERSHIP",
+      "raisedBy": ["ADD_MEMBERSHIP"],
+      "sentence": {
+        "en": "This workspace is already in your list."
+      }
+    },
+    {
+      "code": "MEMBERSHIP_NOT_FOUND",
+      "raisedBy": [
+        "UPDATE_MEMBERSHIP",
+        "REMOVE_MEMBERSHIP",
+        "removeMembership"
+      ],
+      "sentence": {
+        "en": "This workspace isn't in your list."
+      }
+    },
+    {
+      "code": "DUPLICATE_DEVICE",
+      "raisedBy": ["REGISTER_DEVICE"],
+      "sentence": {
+        "en": "This device is already registered."
+      }
+    },
+    {
+      "code": "DEVICE_NOT_FOUND",
+      "raisedBy": ["TOUCH_DEVICE", "REVOKE_DEVICE", "revokeDevice"],
+      "sentence": {
+        "en": "This device isn't registered."
+      }
+    },
+    {
+      "code": "PREFERENCE_INVALID",
+      "raisedBy": ["SET_PREFERENCE"],
+      "sentence": {
+        "en": "This setting couldn't be saved."
+      }
+    },
+    {
+      "code": "TITLE_INVALID",
+      "raisedBy": [
+        "INIT_TICKET",
+        "SET_TITLE",
+        "INIT_PLAN",
+        "UPDATE_PLAN",
+        "INIT_INITIATIVE",
+        "SET_INITIATIVE_TITLE"
+      ],
+      "sentence": {
+        "en": "Enter a title on one line, of the allowed length."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "SORT_KEY_INVALID",
+      "raisedBy": ["INIT_TICKET", "SET_STATUS", "SET_SORT_KEY"],
+      "sentence": {
+        "en": "The ticket couldn't be placed there. Try another position."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ASSIGNEE_INVALID",
+      "raisedBy": ["INIT_TICKET", "ADD_ASSIGNEE", "REMOVE_ASSIGNEE"],
+      "sentence": {
+        "en": "Pick a member or a GitHub user."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ASSIGNEE_LIMIT",
+      "raisedBy": ["INIT_TICKET", "ADD_ASSIGNEE"],
+      "sentence": {
+        "en": "A ticket has at most 10 assignees."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "LABEL_LIMIT",
+      "raisedBy": ["INIT_TICKET", "ADD_LABEL", "MOVE_TO_PROJECT"],
+      "sentence": {
+        "en": "A ticket has at most 50 labels."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ESTIMATE_INVALID",
+      "raisedBy": ["INIT_TICKET", "SET_ESTIMATE"],
+      "sentence": {
+        "en": "Enter an estimate from 0 to 1,000 with at most 2 decimals."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "DATES_OUT_OF_ORDER",
+      "raisedBy": ["INIT_TICKET", "SET_DATES"],
+      "sentence": {
+        "en": "The start date must be on or before the due date."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "LINK_TOMBSTONED",
+      "raisedBy": ["ADD_LINK"],
+      "sentence": {
+        "en": "This link was removed before, so automation won't add it again."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "COMMENT_EMPTY",
+      "raisedBy": [
+        "ADD_COMMENT",
+        "EDIT_COMMENT",
+        "ADD_PLAN_COMMENT",
+        "editComment"
+      ],
+      "sentence": {
+        "en": "Write something before you post."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "COMMENT_TOO_LONG",
+      "raisedBy": [
+        "ADD_COMMENT",
+        "EDIT_COMMENT",
+        "ADD_PLAN_COMMENT",
+        "editComment"
+      ],
+      "sentence": {
+        "en": "A comment holds at most 20,000 characters."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "NOT_COMMENT_AUTHOR",
+      "raisedBy": [
+        "EDIT_COMMENT",
+        "DELETE_COMMENT",
+        "DELETE_PLAN_COMMENT",
+        "editComment",
+        "deleteComment",
+        "deletePlanComment"
+      ],
+      "sentence": {
+        "en": "Only the author can change this comment."
+      },
+      "mcp": {
+        "code": "denied",
+        "denied": "not_author"
+      }
+    },
+    {
+      "code": "REPLY_DEPTH",
+      "raisedBy": ["ADD_COMMENT"],
+      "sentence": {
+        "en": "Reply to the first comment of the thread."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ATTACHMENT_LIMIT",
+      "raisedBy": ["ADD_ATTACHMENT"],
+      "sentence": {
+        "en": "A ticket holds at most 100 attachments."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ATTACHMENT_TOO_LARGE",
+      "raisedBy": ["ADD_ATTACHMENT"],
+      "sentence": {
+        "en": "This file is too large."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ATTACHMENT_EMPTY",
+      "raisedBy": ["ADD_ATTACHMENT"],
+      "sentence": {
+        "en": "This file is empty."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "BODY_TOO_LONG",
+      "raisedBy": ["INIT_PLAN", "UPDATE_PLAN"],
+      "sentence": {
+        "en": "The plan is too long."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "PLAN_ARCHIVED",
+      "raisedBy": ["UPDATE_PLAN"],
+      "sentence": {
+        "en": "This plan is archived. Restore it to change it."
+      },
+      "mcp": {
+        "code": "denied",
+        "denied": "archived"
+      }
+    },
+    {
+      "code": "COMMENT_IS_REPLY",
+      "raisedBy": ["UPDATE_PLAN", "REOPEN_PLAN_COMMENT"],
+      "sentence": {
+        "en": "Resolve or reopen the first comment of the thread."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "ANCHOR_TOO_LONG",
+      "raisedBy": ["ADD_PLAN_COMMENT"],
+      "sentence": {
+        "en": "The quoted text is too long."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "REPLY_CANNOT_ANCHOR",
+      "raisedBy": ["ADD_PLAN_COMMENT"],
+      "sentence": {
+        "en": "A reply can't quote the plan."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "GOAL_TOO_LONG",
+      "raisedBy": ["ADD_CYCLE", "UPDATE_CYCLE"],
+      "sentence": {
+        "en": "The goal is too long."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "INVALID_CYCLE_RANGE",
+      "raisedBy": ["ADD_CYCLE", "UPDATE_CYCLE"],
+      "sentence": {
+        "en": "The cycle must end after it starts."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "CYCLE_OVERLAP",
+      "raisedBy": ["ADD_CYCLE", "UPDATE_CYCLE"],
+      "sentence": {
+        "en": "These dates overlap another cycle."
+      }
+    },
+    {
+      "code": "CYCLE_NOT_FOUND",
+      "raisedBy": [
+        "UPDATE_CYCLE",
+        "FINISH_CYCLE",
+        "START_NEXT_CYCLE",
+        "DELETE_CYCLE"
+      ],
+      "sentence": {
+        "en": "This cycle doesn't exist anymore."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "CYCLE_DATES_LOCKED",
+      "raisedBy": ["UPDATE_CYCLE"],
+      "sentence": {
+        "en": "A started or finished cycle's dates can't change this way."
+      }
+    },
+    {
+      "code": "CYCLE_NOT_ACTIVE",
+      "raisedBy": ["FINISH_CYCLE", "START_NEXT_CYCLE"],
+      "sentence": {
+        "en": "This cycle isn't active."
+      }
+    },
+    {
+      "code": "NOT_NEXT_CYCLE",
+      "raisedBy": ["START_NEXT_CYCLE"],
+      "sentence": {
+        "en": "Only the next cycle can start now."
+      }
+    },
+    {
+      "code": "INVALID_DATE_RANGE",
+      "raisedBy": ["INIT_INITIATIVE", "SET_INITIATIVE_DATES"],
+      "sentence": {
+        "en": "The target date must be on or after the start date."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "UPDATE_EMPTY",
+      "raisedBy": ["ADD_INITIATIVE_UPDATE", "EDIT_INITIATIVE_UPDATE"],
+      "sentence": {
+        "en": "Write something before you post the update."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "UPDATE_TOO_LONG",
+      "raisedBy": ["ADD_INITIATIVE_UPDATE", "EDIT_INITIATIVE_UPDATE"],
+      "sentence": {
+        "en": "The update is too long."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "UPDATE_NOT_FOUND",
+      "raisedBy": ["EDIT_INITIATIVE_UPDATE", "DELETE_INITIATIVE_UPDATE"],
+      "sentence": {
+        "en": "This update doesn't exist anymore."
+      }
+    },
+    {
+      "code": "NOT_AUTHOR",
+      "raisedBy": ["EDIT_INITIATIVE_UPDATE", "DELETE_INITIATIVE_UPDATE"],
+      "sentence": {
+        "en": "Only the author can change this."
+      },
+      "mcp": {
+        "code": "denied",
+        "denied": "not_author"
+      }
+    },
+    {
+      "code": "ACCOUNT_NOT_ALLOWED",
+      "raisedBy": ["createAccount", "createWorkspace", "moveWorkspace"],
+      "sentence": {
+        "en": "This server doesn't accept your account."
+      }
+    },
+    {
+      "code": "ACCOUNT_NOT_FOUND",
+      "raisedBy": [
+        "changeHome",
+        "addMembership",
+        "removeMembership",
+        "registerDevice"
+      ],
+      "sentence": {
+        "en": "This server holds no account for you."
+      }
+    },
+    {
+      "code": "DEVICE_REVOKED",
+      "raisedBy": ["registerDevice"],
+      "sentence": {
+        "en": "This device was signed out. Sign in again on it."
+      }
+    },
+    {
+      "code": "SLUG_TAKEN",
+      "raisedBy": ["createWorkspace", "setWorkspaceSlug", "moveWorkspace"],
+      "sentence": {
+        "en": "This address is taken. Try another one."
+      }
+    },
+    {
+      "code": "CONFIRMATION_MISMATCH",
+      "raisedBy": ["deleteWorkspace"],
+      "sentence": {
+        "en": "Type the workspace's address exactly to confirm."
+      }
+    },
+    {
+      "code": "MOVE_NOT_READY",
+      "raisedBy": ["moveWorkspace"],
+      "sentence": {
+        "en": "The move can't go on yet: changes are still syncing, or the server change hasn't arrived."
+      }
+    },
+    {
+      "code": "MOVE_FINAL",
+      "raisedBy": ["moveWorkspace"],
+      "sentence": {
+        "en": "The move is final and can't be canceled anymore."
+      }
+    },
+    {
+      "code": "RESTRICTED_UNAVAILABLE",
+      "raisedBy": ["createProject"],
+      "sentence": {
+        "en": "Restricted projects aren't available here."
+      }
+    },
+    {
+      "code": "DOCUMENT_KIND_UNSUPPORTED",
+      "raisedBy": ["deleteWorkspaceDocument"],
+      "sentence": {
+        "en": "This kind of document can't be deleted here."
+      }
+    },
+    {
+      "code": "TICKET_LINKED",
+      "raisedBy": ["deleteWorkspaceDocument"],
+      "sentence": {
+        "en": "Stop tracking the GitHub issue before you delete this ticket."
+      }
+    },
+    {
+      "code": "LAST_OWNER",
+      "raisedBy": ["setRole", "removeMember", "leaveWorkspace"],
+      "sentence": {
+        "en": "A workspace needs at least one owner."
+      }
+    },
+    {
+      "code": "ROLE_UNAVAILABLE",
+      "raisedBy": ["setRole", "createInvite"],
+      "sentence": {
+        "en": "This role isn't available in this workspace."
+      }
+    },
+    {
+      "code": "PROJECT_NOT_FOUND",
+      "raisedBy": ["setRole", "createInvite"],
+      "sentence": {
+        "en": "This project doesn't exist or you can't see it."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "LIMIT_EXCEEDED",
+      "raisedBy": [
+        "createInvite",
+        "setNotificationsRead",
+        "markAllNotificationsRead",
+        "snoozeNotifications",
+        "deleteNotifications",
+        "deleteNotificationsWhere"
+      ],
+      "sentence": {
+        "en": "This asks for more than the allowed amount at once."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "INVITE_NOT_FOUND",
+      "raisedBy": ["revokeInvite"],
+      "sentence": {
+        "en": "This invitation doesn't exist."
+      }
+    },
+    {
+      "code": "INVITE_INVALID",
+      "raisedBy": ["acceptInvite"],
+      "sentence": {
+        "en": "This invitation link isn't valid."
+      }
+    },
+    {
+      "code": "INVITE_EXPIRED",
+      "raisedBy": ["acceptInvite"],
+      "sentence": {
+        "en": "This invitation has expired. Ask for a new one."
+      }
+    },
+    {
+      "code": "INVITE_SPENT",
+      "raisedBy": ["acceptInvite"],
+      "sentence": {
+        "en": "This invitation was already used. Ask for a new one."
+      }
+    },
+    {
+      "code": "PAIRING_NOT_FOUND",
+      "raisedBy": ["approveAgent"],
+      "sentence": {
+        "en": "This pairing code doesn't exist. Start the pairing again."
+      }
+    },
+    {
+      "code": "PAIRING_EXPIRED",
+      "raisedBy": ["approveAgent"],
+      "sentence": {
+        "en": "This pairing code has expired. Start the pairing again."
+      }
+    },
+    {
+      "code": "FINGERPRINT_MISMATCH",
+      "raisedBy": ["approveAgent"],
+      "sentence": {
+        "en": "The agent's key doesn't match the code you saw."
+      }
+    },
+    {
+      "code": "DELEGATION_MISSING",
+      "raisedBy": ["approveAgent"],
+      "sentence": {
+        "en": "The agent's key isn't delegated by your account yet."
+      }
+    },
+    {
+      "code": "GRANT_NOT_FOUND",
+      "raisedBy": ["addGitHubConnection"],
+      "sentence": {
+        "en": "The GitHub sign-in didn't finish. Try again."
+      }
+    },
+    {
+      "code": "DEAD_LETTER_NOT_FOUND",
+      "raisedBy": ["clearDeadLetter"],
+      "sentence": {
+        "en": "This stuck change isn't there anymore."
+      }
+    },
+    {
+      "code": "UNAUTHENTICATED",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "Sign in to continue."
+      }
+    },
+    {
+      "code": "FORBIDDEN",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "Your role doesn't allow this."
+      },
+      "mcp": {
+        "code": "denied",
+        "denied": "role"
+      }
+    },
+    {
+      "code": "NOT_FOUND",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "This doesn't exist or you can't see it."
+      },
+      "mcp": {
+        "code": "not_found"
+      }
+    },
+    {
+      "code": "RATE_LIMITED",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "Too many requests. Wait a moment and try again."
+      },
+      "mcp": {
+        "code": "rate_limited"
+      }
+    },
+    {
+      "code": "QUERY_TIMEOUT",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "This took too long. Narrow the list and try again."
+      },
+      "mcp": {
+        "code": "unavailable"
+      }
+    },
+    {
+      "code": "NOT_OWNER",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "Only the workspace's own server can do this."
+      },
+      "mcp": {
+        "code": "unavailable"
+      }
+    },
+    {
+      "code": "NOT_HOME",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "Only your home server can do this."
+      }
+    },
+    {
+      "code": "CLIENT_TOO_OLD",
+      "raisedBy": ["every field of the index subgraph"],
+      "sentence": {
+        "en": "Update the app to make changes."
+      }
+    },
+    {
+      "code": "ambiguous_reference",
+      "raisedBy": ["MCP tools"],
+      "sentence": {
+        "en": "This reference matches several items. Use a more exact one."
+      },
+      "mcp": {
+        "code": "ambiguous_reference"
+      }
+    },
+    {
+      "code": "project_required",
+      "raisedBy": ["MCP tools"],
+      "sentence": {
+        "en": "Name the project to create this in."
+      },
+      "mcp": {
+        "code": "project_required"
+      }
+    },
+    {
+      "code": "prepare_expired",
+      "raisedBy": ["MCP tools"],
+      "sentence": {
+        "en": "The prepared change expired before it was committed. Prepare it again."
+      },
+      "mcp": {
+        "code": "prepare_expired"
+      }
+    }
+  ]
+}
