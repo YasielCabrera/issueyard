@@ -105,9 +105,14 @@ export function templateFor(
   return TEMPLATES[documentType]?.(rosters, foundingBotAddress);
 }
 
+/** A grant as the check compares it; an address principal compares without case. */
 const canonical = (grant: unknown) => {
   const { id: grantId, effect, principal, capability } = grant as Grant;
-  return JSON.stringify({ grantId, effect, principal, capability });
+  const who =
+    "address" in principal
+      ? { address: principal.address.toLowerCase() }
+      : principal;
+  return JSON.stringify({ grantId, effect, who, capability });
 };
 
 /**

@@ -372,6 +372,7 @@ export class TicketLandiaSubgraph extends Subgraph {
     return {
       caller,
       clients: this.clientsOf(request as never),
+      botRead: this.readClient,
       permissions: this.documentPermissionService,
       index: this.index(),
       host,

@@ -62,12 +62,22 @@ type TicketState = {
 type NumberInput = { number: number; projectId: string; replaces?: number };
 
 export class AllocatorService {
+  private readonly db: AllocatorDb;
+  private readonly dispatcher: Dispatcher;
+  private readonly ownership: Ownership;
+  private readonly clock: () => Date;
+
   constructor(
-    private readonly db: AllocatorDb,
-    private readonly dispatcher: Dispatcher,
-    private readonly ownership: Ownership,
-    private readonly clock: () => Date = () => new Date(),
-  ) {}
+    db: AllocatorDb,
+    dispatcher: Dispatcher,
+    ownership: Ownership,
+    clock: () => Date = () => new Date(),
+  ) {
+    this.db = db;
+    this.dispatcher = dispatcher;
+    this.ownership = ownership;
+    this.clock = clock;
+  }
 
   private async owns(projectId: string): Promise<boolean> {
     const keys = await this.ownership.botKeysOfProject(projectId);

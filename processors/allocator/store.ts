@@ -15,11 +15,11 @@ export const SLUG_HOLD_MS = 30 * 24 * 60 * 60 * 1000;
 export type RefusalCode = "DUPLICATE_KEY" | "KEY_FIXED" | "SLUG_TAKEN";
 
 export class AllocatorRefusal extends Error {
-  constructor(
-    readonly code: RefusalCode,
-    message: string,
-  ) {
+  readonly code: RefusalCode;
+
+  constructor(code: RefusalCode, message: string) {
     super(message);
+    this.code = code;
   }
 }
 

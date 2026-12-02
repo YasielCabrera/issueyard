@@ -146,10 +146,13 @@ const parseJson = <T>(value: unknown): T =>
   (typeof value === "string" ? JSON.parse(value) : value) as T;
 
 export class Projection {
-  constructor(
-    private readonly db: IndexDb,
-    private readonly resolver: IndexResolver,
-  ) {}
+  private readonly db: IndexDb;
+  private readonly resolver: IndexResolver;
+
+  constructor(db: IndexDb, resolver: IndexResolver) {
+    this.db = db;
+    this.resolver = resolver;
+  }
 
   async apply(entry: OperationWithContext): Promise<void> {
     if (entry.context.scope !== "global") return;

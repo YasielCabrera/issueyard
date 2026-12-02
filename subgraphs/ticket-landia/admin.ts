@@ -16,6 +16,7 @@ import {
 } from "document-model";
 import { GraphQLError } from "graphql";
 import { Account } from "../../document-models/account/index.js";
+import { accountPolicy } from "../../document-models/account/policy.js";
 import { Project } from "../../document-models/project/index.js";
 import { projectPolicy } from "../../document-models/project/policy.js";
 import { ticketOperations } from "../../document-models/ticket/policy.js";
@@ -65,6 +66,11 @@ const RANK: Record<Role, number> = { GUEST: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
 export type AdminContext = {
   caller: string;
   clients: RequestClients;
+  /**
+   * Reads as this Switchboard, for the rosters and the workspace document a
+   * role check needs: the caller may not be admitted to the drive yet.
+   */
+  botRead: RequestClients["read"];
   permissions: DocumentPermissionService | undefined;
   index: IndexReader;
   /** This Switchboard's own key and the address it is signed in as. */
@@ -265,11 +271,18 @@ export async function accountInfo(context: AdminContext) {
     .get(homeSlug(context.caller))
     .catch(() => undefined);
   if (!drive) return null;
-  const page = await context.clients.read.find({
-    parentId: drive.header.id,
-    type: "ticket-landia/account",
-  });
-  const account = (page as unknown as { results: PHDocument[] }).results[0];
+  // A reactor drive can't list its nodes (Q29): its files are the targets
+  // of its outgoing relationships.
+  const edges = (await context.clients.read
+    .getOutgoingRelationshipEdges(drive.header.id)
+    .catch(() => ({ results: [] }))) as { results: { targetId: string }[] };
+  let account: PHDocument | undefined;
+  for (const edge of edges.results) {
+    const child = await context.clients.read
+      .get(edge.targetId)
+      .catch(() => undefined);
+    if (child?.header.documentType === "ticket-landia/account") account = child;
+  }
   if (!account) return null;
   const state = (
     account.state as unknown as {
@@ -298,36 +311,7 @@ export async function createAccount(context: AdminContext) {
   const existing = await accountInfo(context);
   if (existing) return existing;
   const bot = requireBot(context);
-  const policy: Policy = {
-    version: 1,
-    grants: [
-      {
-        id: "tl1-account-read",
-        description: "account read",
-        effect: "allow",
-        principal: { address: context.caller },
-        capability: { can: "read" },
-      },
-      {
-        id: "tl1-account-preferences",
-        description: "account preferences",
-        effect: "allow",
-        principal: { address: context.caller },
-        capability: {
-          can: "execute",
-          scope: "global",
-          operation: ["SET_PREFERENCE", "ADD_FILE", "ADD_FOLDER"],
-        },
-      },
-      {
-        id: "tl1-account-bot",
-        description: "bot",
-        effect: "allow",
-        principal: { address: bot },
-        capability: { can: "execute" },
-      },
-    ],
-  };
+  const policy = accountPolicy(context.caller, bot);
   const drive = await draft(context, REACTOR_DRIVE, "Account", policy);
   drive.header.slug = homeSlug(context.caller);
   await context.permissions?.setDocumentProtection(drive.header.id, true);
@@ -523,7 +507,9 @@ export async function createProject(
   const name = input.name.trim();
   if (name.length < 1 || name.length > 80)
     fail("NAME_INVALID", "A project name has 1 to 80 characters.");
-  validKey(input.key);
+  // A key that differs from a taken one only in case is DUPLICATE_KEY, so
+  // the reservation, which ignores case, comes before the case check.
+  validKey(input.key.toUpperCase());
   if (input.restricted)
     fail("RESTRICTED_UNAVAILABLE", "Restricted projects arrive with M8.");
   const bot = requireBot(context);
@@ -532,6 +518,10 @@ export async function createProject(
   const project = await draft(context, "ticket-landia/project", name, policy);
   const projectId = project.header.id;
   await reserve(input.workspaceId, input.key, projectId);
+  if (input.key !== input.key.toUpperCase()) {
+    await releaseKey(input.workspaceId, projectId);
+    validKey(input.key);
+  }
   try {
     await addTo(context, driveId, project);
     const statuses = DEFAULT_STATUSES.map(
@@ -748,8 +738,18 @@ export async function deleteWorkspaceDocument(
     .removeNode(driveId, args.documentId)
     .catch(() => undefined);
   await removed?.readable.catch(() => undefined);
-  const deleted = await context.clients.write.deleteDocument(args.documentId);
-  await deleted.readable;
+  // Removing a reactor drive's node can delete the document with it.
+  try {
+    const deleted = await context.clients.write.deleteDocument(args.documentId);
+    await deleted.readable;
+  } catch (error) {
+    if (
+      !/was deleted/.test(
+        error instanceof Error ? error.message : String(error),
+      )
+    )
+      throw error;
+  }
   return true;
 }
 

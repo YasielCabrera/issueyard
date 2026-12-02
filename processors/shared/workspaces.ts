@@ -27,10 +27,13 @@ export class WorkspaceDirectory {
   private readonly workspaceOf = new Map<string, string>();
   private readonly keys = new Map<string, { keys: BotKeys; at: number }>();
 
-  constructor(
-    private readonly read: DocumentReader,
-    private readonly now: () => number = Date.now,
-  ) {}
+  private readonly read: DocumentReader;
+  private readonly now: () => number;
+
+  constructor(read: DocumentReader, now: () => number = Date.now) {
+    this.read = read;
+    this.now = now;
+  }
 
   async workspaceOfProject(projectId: string): Promise<string | undefined> {
     const known = this.workspaceOf.get(projectId);
