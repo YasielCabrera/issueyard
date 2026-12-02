@@ -187,7 +187,7 @@ All models are written code-first with `defineDocumentModel`. Type ids use the `
 2. The operation is stored locally and shown at once. It syncs to the owning Switchboard when online.
 3. Processors on the Switchboard react to the stored operation.
 
-Agents write through the MCP server in two steps: the route prepares the operations, the agent's own client signs them with the agent's delegated key, and the route submits them pre-signed. The Switchboard never holds agent keys ([agent spec](10-agent-api.md)). The docs document only Switchboard-signed submission, so whether a route can submit actions signed by another key is Q7; the fallback is in [10](10-agent-api.md#signing-writes).
+Agents write through the MCP server in two steps: the route prepares the operations, the agent's own client signs them with the agent's delegated key, and the route submits them pre-signed. The Switchboard never holds agent keys ([agent spec](10-agent-api.md)). A route can submit actions signed by another key through `module.dispatch`, which keeps their signatures ([Q7](../../spikes/q07/README.md)).
 
 ### Rules every reducer follows
 
@@ -273,7 +273,7 @@ Anything that needs an HTTP server, a timer or a secret runs on the Switchboard.
 | Notifier | Processor | Assignment, mention, comment, status change, reaction, plan review, agent started, GitHub conflict, sync error, an edit that didn't apply (Q6), a forged operation, a stuck sync | Writes index rows, not documents |
 | Sync watch | An hourly interval in the notifier factory | Finds documents in sync `ERROR` for over an hour and writes a `sync_stuck` notification ([11](11-notifications-and-dashboards.md)) | Writes index rows, not documents |
 | Automation | Processor plus a daily timer | Cleanup after status, label, cycle, initiative, ticket and plan deletion; PR-driven status moves when a `PULL_REQUEST` link's snapshot changes, whoever updated it ([08](08-github-sync.md)); agent-started moves, when `SET_AGENT` fills an empty agent field (forward only, once per agent start, P20); sub-ticket rules; auto-archive; notification purge | Bot |
-| MCP server | `module.http.nodeRoute` from the agent-gateway processor factory at `/api/ticket-landia/mcp` | Agent requests | Pre-signed by the agent's key (Q7; fallback in [10](10-agent-api.md#signing-writes)) |
+| MCP server | `module.http.nodeRoute` from the agent-gateway processor factory at `/api/ticket-landia/mcp` | Agent requests | Pre-signed by the agent's key ([Q7](../../spikes/q07/README.md)) |
 | Agent pairing | `module.http` routes from the agent-gateway factory at `/api/ticket-landia/agents/*`: the ones the bridge calls (unauthenticated, Q34) and the ones Connect calls to start, watch and reject a pairing ([10](10-agent-api.md#pairing)); plus an `approveAgent` mutation (called by Connect) | "Authorize agent" flow | Bot (`REGISTER_AGENT`) |
 | Invitations (M8) | Mutations on the index subgraph (`createInvite`, `revokeInvite`, `acceptInvite`); the link opens a Connect route | Admin creates or invitee accepts an invite | Bot (roster changes) |
 | Deletes | `deleteDocument` mutation on the index subgraph: checks the role rule for the kind (creator or admin for tickets, members for plans, initiatives, dashboards and shared views, the owner for private views), then deletes the document (P18) | A person deletes a ticket, plan, initiative, dashboard or view | Bot |
