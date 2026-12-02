@@ -88,9 +88,10 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   await expect(page).toHaveURL(/[?&]ticket=TL-1/);
   const detail = panel(page);
   await expect(detail).toBeVisible();
-  expect(await detail.evaluate((el) => el.getBoundingClientRect().width)).toBe(
-    720,
-  );
+  // The panel slides in, so its width is read once it has settled.
+  await expect
+    .poll(() => detail.evaluate((el) => el.getBoundingClientRect().width))
+    .toBe(720);
   await expect(
     detail.getByRole("button", {
       name: t("ticket.property.status"),
@@ -109,7 +110,7 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   await title.fill("Fix the login redirect");
   await title.press("Enter");
   await detail
-    .getByLabel(t("ticket.description.label"))
+    .getByRole("textbox", { name: t("ticket.description.label") })
     .fill("Steps: open /login, sign in, land on /.");
   await detail
     .getByRole("textbox", { name: t("ticket.description.label") })
@@ -151,6 +152,13 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
       exact: true,
     }),
   ).toContainText(t("priority.urgent"));
+  // The gesture is recorded once its write lands, which its toast confirms;
+  // ⌘Z before that undoes the edit before it.
+  await expect(
+    page.getByText(
+      t("ticket.toast.priority", { priority: t("priority.urgent") }),
+    ),
+  ).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(
     detail.getByRole("button", {
@@ -196,11 +204,16 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   ).toContainText("TL-2");
 
   // A link.
-  await detail.getByRole("button", { name: t("ticket.add.link") }).click();
-  await page
-    .getByLabel(t("ticket.link.input"))
+  await detail
+    .getByRole("button", { name: t("ticket.add.link"), exact: true })
+    .click();
+  const linkDialog = page.getByRole("dialog", { name: t("ticket.link.add") });
+  await linkDialog
+    .getByRole("textbox", { name: t("ticket.link.input"), exact: true })
     .fill("https://github.com/acme/api/pull/30");
-  await page.getByRole("button", { name: t("ticket.link.submit") }).click();
+  await linkDialog
+    .getByRole("button", { name: t("ticket.link.submit") })
+    .click();
   await expect(
     detail.getByRole("region", { name: t("ticket.section.links") }),
   ).toContainText("acme/api#30");
@@ -278,7 +291,11 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   await moveDialog
     .getByRole("button", { name: t("ticket.move.submit") })
     .click();
-  await expect(detail.locator("[data-ticket-key^=OPS-]").first()).toBeVisible();
+  // The owner numbers the moved ticket in OPS; the old key redirects to the
+  // key the ticket has when it opens, so it opens once the number is back.
+  await expect(
+    detail.locator("[data-ticket-key^=OPS-]").first(),
+  ).toHaveAttribute("data-ticket-key", /^OPS-\d+$/);
   await page.goto("/acme/ticket/TL-1");
   await expect(page).toHaveURL(/\/acme\/ticket\/OPS-\d+$/);
   await page.screenshot({ path: testInfo.outputPath("walkthrough-page.png") });

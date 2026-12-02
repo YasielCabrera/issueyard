@@ -117,21 +117,25 @@ export function NewTicketHost(props: { children: ReactNode }) {
     : undefined;
   const active =
     opened ?? (linkPrefill ? { prefill: linkPrefill, nonce: 0 } : null);
+  // The route without the dialog's own search params.
+  const withoutDialog = () => {
+    const url = new URL(
+      `${location.pathname}${location.searchStr}`,
+      "http://x",
+    );
+    for (const name of ["newTicket", "project", "title", "description"])
+      url.searchParams.delete(name);
+    return `${url.pathname}${url.search}`;
+  };
   const close = () => {
     setOpened(null);
-    if (fromLink) {
-      const url = new URL(
-        `${location.pathname}${location.searchStr}`,
-        "http://x",
-      );
-      for (const name of ["newTicket", "project", "title", "description"])
-        url.searchParams.delete(name);
-      go(`${url.pathname}${url.search}`, { replace: true });
-    }
+    if (fromLink) go(withoutDialog(), { replace: true });
   };
+  // A toast outlives the dialog, and its location is the one the dialog
+  // opened on, so the dialog's params are dropped or Open reopens it.
   const openTicket = (key: string) => {
     if (preferences["ticket.openMode"] === "page") go(paths.ticket(slug, key));
-    else go(withTicket(`${location.pathname}${location.searchStr}`, key));
+    else go(withTicket(withoutDialog(), key));
   };
 
   return (
