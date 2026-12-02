@@ -80,7 +80,7 @@ type Bool = Expression<SqlBool>;
 const NEEDS_NO_VALUES = new Set(["is_set", "is_not_set"]);
 
 /** Whether a condition takes part: it has values or needs none, and its feature is on. */
-function effective(
+export function effective(
   condition: FilterCondition,
   context: FilterContext,
 ): boolean {
@@ -120,9 +120,18 @@ function scalarIs(
   return parts.length === 0 ? eb.lit(false) : eb.or(parts);
 }
 
+/**
+ * A comparison with a NULL column is NULL, and `NOT NULL` is NULL too, so a
+ * negation would drop the tickets with no value. `is_not` without `null`
+ * keeps them (06 "Filter schema").
+ */
+function not(eb: EB, match: Bool): Bool {
+  return eb.not(eb.fn.coalesce(match, eb.lit(false)));
+}
+
 /** A set condition: `is` is `match`, `is_not` its negation. */
 function setOp(eb: EB, op: string, match: Bool): Bool {
-  return op === "is_not" ? eb.not(match) : match;
+  return op === "is_not" ? not(eb, match) : match;
 }
 
 function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
@@ -353,7 +362,7 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
           eb(t("title"), "ilike", `%${v.replace(/[\\%_]/g, (m) => `\\${m}`)}%`),
         );
       const match = parts.length ? eb.or(parts) : eb.lit(false);
-      return c.op === "not_contains" ? eb.not(match) : match;
+      return c.op === "not_contains" ? not(eb, match) : match;
     }
     case "startDate":
       return dateCondition(
@@ -440,7 +449,7 @@ function numberCondition(
         ? eb(column, "<=", Math.max(...numbers))
         : eb.lit(false);
     case "is_not":
-      return eb.not(scalarIs(eb, column, numbers));
+      return not(eb, scalarIs(eb, column, numbers));
     default:
       return scalarIs(eb, column, numbers);
   }
