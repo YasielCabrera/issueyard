@@ -2,6 +2,8 @@
 
 Each row is a part of a spike that has a recorded result but hasn't run in full. The test for [16](../docs/specs/16-testing-and-verification.md#acceptance-criteria) AC 16-6 (`scripts/criteria/spike-records.test.ts`) reads this table. It fails when a spike's README no longer contains the text in "README names", and when a README says a part is still open but has no row here. Delete a row when the part closes, in the same change that records its result.
 
+The rows that name the wallet checklist don't gate a milestone. The product owner decided on 2026-12-02 that there is no dedicated wallet sitting: wallets and sign-in are Renown's part, and any wallet that Renown accepts works. Each of those rows closes the first time its step happens in normal use against the real Renown and someone records what they saw. Until then the specs build on the results from the Renown double and the installed source.
+
 | Spike | Open part                                                                                                      | README names                       | Closes when                                                                  |
 | ----- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------- |
 | Q8    | The run: the three credential lifetimes and a 90-day agent delegation on the real Renown                       | the run is open                    | Steps 1, 2 and 4 of the [wallet checklist](wallet-checklist.md) are recorded |

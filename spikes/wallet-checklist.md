@@ -1,5 +1,7 @@
 # Wallet checklist: the spike steps that need a person
 
+**Optional since 2026-12-02.** The product owner decided that no dedicated sitting is needed: wallets and sign-in are Renown's part, and any wallet that Renown accepts works. No milestone waits on this file. The steps stay here as the way to record what the real service does when someone meets it in normal use ([open parts](open-parts.md)).
+
 Some spike steps run against the real `https://www.renown.id` and need a browser wallet, which an agent can't approve. This checklist covers them in one sitting of about an hour. Each step says what to do, what to look for, and where to write it down: the **Record** block under the step, in this file. Commit the filled-in file; an agent then copies the results into the spike READMEs and [13](../docs/specs/13-open-questions.md).
 
 | Step | Spike                                                                                                                                                                                                      |
