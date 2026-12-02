@@ -4,6 +4,7 @@
  * processors compare that bot key with their own host key.
  */
 import type { IProcessorHostModuleBase } from "@powerhousedao/shared/processors";
+import type { RosterIds } from "../../document-models/shared/policy.js";
 import type { BotKeys } from "./operations.js";
 
 export type StoredDocument = {
@@ -16,8 +17,20 @@ export type DocumentReader = (
 ) => Promise<StoredDocument | undefined>;
 
 type WorkspaceGlobal = {
-  switchboard?: { appKey?: string };
-  formerSwitchboards?: { appKey: string; replacedAt: string }[];
+  switchboard?: { appKey?: string; address?: string | null };
+  formerSwitchboards?: {
+    appKey: string;
+    replacedAt: string;
+    address?: string | null;
+  }[];
+  rosters?: RosterIds;
+};
+
+/** What adoption needs of a workspace: its bot and its rosters. */
+export type WorkspaceInfo = {
+  bot: BotKeys;
+  botAddresses: string[];
+  rosters: RosterIds;
 };
 
 /** Bot keys change only with SET_SWITCHBOARD, so a short cache is enough. */
@@ -58,6 +71,21 @@ export class WorkspaceDirectory {
     };
     this.keys.set(workspaceId, { keys, at: this.now() });
     return keys;
+  }
+
+  async info(workspaceId: string): Promise<WorkspaceInfo | undefined> {
+    const workspace = await this.read(workspaceId);
+    const state = workspace?.state.global as WorkspaceGlobal | undefined;
+    if (!state?.switchboard?.appKey || !state.rosters) return undefined;
+    const former = state.formerSwitchboards ?? [];
+    return {
+      bot: { current: state.switchboard.appKey, former },
+      botAddresses: [
+        state.switchboard.address,
+        ...former.map((f) => f.address),
+      ].filter((address): address is string => !!address),
+      rosters: state.rosters,
+    };
   }
 
   async botKeysOfProject(projectId: string): Promise<BotKeys | undefined> {

@@ -87,3 +87,50 @@ export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
       },
     ];
   };
+
+/**
+ * Lookups the automation job reads from the index in this process
+ * (02 "Read path": a processor reaches another through its index module).
+ */
+export const indexLookups = {
+  async ticketsInStatus(projectId: string, statusId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("tickets")
+      .select(["id", "sort_key"])
+      .where("project_id", "=", projectId)
+      .where("status_id", "=", statusId)
+      .execute();
+  },
+  async ticketsWithLabel(projectId: string, labelId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("ticket_labels")
+      .innerJoin("tickets", "tickets.id", "ticket_labels.ticket_id")
+      .select("tickets.id")
+      .where("tickets.project_id", "=", projectId)
+      .where("ticket_labels.label_id", "=", labelId)
+      .execute();
+  },
+  async relationsTo(ticketId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("ticket_relations")
+      .innerJoin("tickets", "tickets.id", "ticket_relations.ticket_id")
+      .select([
+        "ticket_relations.ticket_id",
+        "ticket_relations.id",
+        "tickets.project_id",
+      ])
+      .where("ticket_relations.target_ticket_id", "=", ticketId)
+      .execute();
+  },
+  async childrenOf(ticketId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("tickets")
+      .select(["id", "project_id"])
+      .where("parent_id", "=", ticketId)
+      .execute();
+  },
+};

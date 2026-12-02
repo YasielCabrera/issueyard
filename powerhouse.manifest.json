@@ -38,6 +38,10 @@
     {
       "name": "Allocator",
       "id": "allocator"
+    },
+    {
+      "name": "Automation",
+      "id": "automation"
     }
   ],
   "subgraphs": [
