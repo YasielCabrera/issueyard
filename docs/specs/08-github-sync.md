@@ -359,7 +359,7 @@ Processors and timers deliver at least once. Every inbound effect is safe to rep
 - Ticket creation is keyed by the link row and checked against the index.
 - Watermarks only move after the item is applied. The PR watermark moves only after a full pass.
 - A merge that changes nothing writes no operation; it only moves `seenUpdatedAt` in the cursor table. Losing that table costs one repeated merge per issue, which again changes nothing.
-- `SET_SYNC_STATUS` is dispatched only when the error, the open-issue count or the hour of `lastSyncedAt` changes, so the project document doesn't grow by an operation per poll. The live "Synced 40 s ago" comes from `GET /api/ticket-landia/github/status`.
+- `SET_SYNC_STATUS` is dispatched only when a repository's `lastError` appears, changes or clears, with `lastSyncedAt` and `openIssueCount` as of that moment, so the project document grows neither with polls nor with time ([03](03-domain-model.md#project-ticket-landiaproject), D9). The live "Synced 40 s ago" and the live open-issue count come from `GET /api/ticket-landia/github/status`.
 
 ## Outbound sync
 

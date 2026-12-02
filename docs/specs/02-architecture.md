@@ -172,7 +172,7 @@ All models are written code-first with `defineDocumentModel`. Type ids use the `
 | Model | One per | Edited by |
 |---|---|---|
 | `ticket-landia/workspace` | Workspace | Owners and admins; the bot (project registry, member profiles, agents, connections) |
-| `ticket-landia/project` | Project | Admins; allocator (number registry); github-sync (repository status) |
+| `ticket-landia/project` | Project | Admins; allocator (`numberFloor`); github-sync (repository error status) |
 | `ticket-landia/ticket` | Ticket | Members, agents, github-sync, allocator, automation |
 | `ticket-landia/plan` | Plan | Members and agents |
 | `ticket-landia/initiative` | Initiative | Members |
@@ -212,21 +212,31 @@ Q17 ran two peers' offline edits of one document against a Switchboard on 6.3.0-
 | A value derived in a reducer can change after sync. | Nothing user-visible is derived in reducers. Numbers come from the allocator. |
 | An operation accepted offline can fail after the merge. | The UI lists "changes that didn't apply" for a document after sync, with the error. |
 | A merge stores every re-applied operation again, so history grows by the operations a merge re-applies: one older offline edit met 1,000 imported comments and the owner held 2,002 operations for 1,001 changes. Past 1,000 re-applied operations is untested. | One document per ticket keeps this rare. The growth budget in [03](03-domain-model.md#schema-evolution-and-document-growth) counts stored operations. |
-| A document with 10,000 operations didn't reach a new peer: its first sync page passed the 30-second job timeout and stayed in the dead letter, with the document in `ERROR`. | Not handled yet. The project document carries one registration per ticket (P14, P32) and reaches this size; the product owner revisits P14 and P32 with this result before M1. |
+| A document whose state grows with every operation stops syncing into a new peer at a few thousand operations. Under a 30-second job timeout (a Switchboard, the harness peer) a 5,000-entry document went to the dead letter with the document in `ERROR`; under Connect's 270 s a new device took about 6 minutes for it, and a 10,000-entry one hadn't arrived after 30 minutes. | No document of the design grows with the number of tickets. The project document holds no entry per ticket ([Identifiers and the allocator](#identifiers-and-the-allocator), D9), and every model has a growth budget ([03](03-domain-model.md#schema-evolution-and-document-growth)). The workspace drive document's history does grow with its files; that is the limit Q24 measured ([Drives](#drives)). |
 | Description edits need conflict detection. | Text-heavy operations (`SET_DESCRIPTION`, plan `UPDATE_PLAN`, initiative descriptions) carry the revision id they were based on; the reducer throws `StaleRevision` on mismatch. Ids, not counters, because two offline edits can both produce "revision 6" ([03](03-domain-model.md#plan-ticket-landiaplan)). The editor shows the Reload / Keep mine banner ([05](05-tickets.md#autosave-and-conflicts)). |
 | Powerhouse's undo is id-targeted for new documents (`undoV3`, on by default): `write.undo` retracts the scope's last applied operation, whoever made it. | The UI doesn't call it. Undo dispatches inverse operations for the user's own last gesture, while those operations are still the newest on the document ([05](05-tickets.md#undo)). |
 
 ### Identifiers and the allocator
 
-New Powerhouse documents get hash-derived ids, and slugs are last-writer-wins, so neither can carry a unique `TL-42`. The **allocator** processor on the owning Switchboard assigns numbers:
+New Powerhouse documents get hash-derived ids, and slugs are last-writer-wins, so neither can carry a unique `TL-42`. The **allocator** processor on the owning Switchboard assigns numbers. Numbers are per project, start at 1 and only grow. No number is given to two tickets of one project, and none is given again after its ticket moved or was deleted. A project has no limit on its number of tickets.
 
-1. A new ticket is created with `number: null`. The UI shows a provisional key (`TL-·k3f9`, from the document id) until a number arrives.
-2. The allocator sees the ticket's creation, takes the next number for its project from its own table in one SQL transaction, and dispatches `ASSIGN_NUMBER` to the ticket and `REGISTER_TICKET_NUMBER` to the project.
-3. The ticket reducer refuses an `ASSIGN_NUMBER` while the ticket has a number. The project reducer refuses a duplicate number. The allocator dispatches a second time only when its row exists and the ticket still has no number, so both guards catch races, not the normal path.
+1. A new ticket is created with `number: null`. The UI shows a provisional key (`TL-·k3f9`, from the document id) until a number arrives ([05](05-tickets.md#provisional-key)).
+2. The allocator sees the ticket's creation, takes the next number for its project from its own table in one SQL transaction, and dispatches `ASSIGN_NUMBER` to the ticket.
+3. The ticket carries its number, and every number it had before a move, in `formerNumbers`. The index builds its `ticket_keys` table from them, and `resolveRef` turns a key into a ticket from that table ([18](18-index-api.md#schema)).
 
-The project document carries the number registry on purpose (P14): it is the one hot document in the design, so project operations stay rare (statuses, labels, repositories, cycles), `SET_SYNC_STATUS` is written at most hourly per repository, and the Q17 spike measures a project with 10,000 numbers against the merge limit.
+The number registry is the allocator's table on the owner plus the numbers the tickets carry. The project document holds no entry per ticket (D9), so neither its state nor its history grows with the tickets, and the size at which Q17 saw a document stop syncing doesn't apply to it. It holds one number of its own, `numberFloor`: no number at or below it is given again. The allocator raises it when a number stops being carried by any ticket document, so that the table can be rebuilt from documents without reusing a number ([Recovery](#recovery)).
 
-Plan numbers (`P1`, `P2`), project keys and workspace slugs use the same allocator. On the owner a ticket shows its real number almost at once; a device offline from the owner keeps the provisional key until it reconnects. Tables, triggers, the re-dispatch rule and recovery are in [Allocator protocol](#allocator-protocol).
+Two allocations never return the same number:
+
+- **One allocator per workspace.** Only the owner's allocator dispatches, after checking that its app key is the workspace's bot key ([Q27](../../spikes/q27/README.md) measured 0 dispatches on a replica). A replica, a browser and a device offline from the owner never assign a number; they show the provisional key.
+- **One transaction per number.** The counter increment and the row insert commit together, under a unique constraint on (project, number). A second processor instance, a redelivery and a replay find the row and reuse its number.
+- **A restart.** A stop between the commit and the dispatch leaves a row without `dispatched_at`, and the sweep dispatches it after the restart ([Re-dispatch](#re-dispatch)).
+- **A workspace move.** The desktop's allocator stops at the freeze, before the cloud rebuilds its tables, and the cloud's starts only after `SET_SWITCHBOARD` ([Moving a workspace to a cloud home](#moving-a-workspace-to-a-cloud-home)).
+- **Every stored number raises the counter.** The allocator reads every `ASSIGN_NUMBER` and `RENUMBER` the owner stores, from any dispatch, and keeps the counter above it. A table restored from an older backup catches up as devices sync newer numbers back.
+
+No reducer can refuse a duplicate across tickets, because no document sees every number of a project. The guards are the unique constraint on the owner, the ticket reducer's refusal of a second `ASSIGN_NUMBER`, and the repair in [Duplicate numbers](#duplicate-numbers) for the case where two Switchboards both acted as owner.
+
+Plan numbers (`P1`, `P2`), project keys and workspace slugs use the same allocator. On the owner a ticket shows its real number almost at once. A ticket created on a device offline from the owner keeps the provisional key until its `INIT_TICKET` reaches the owner and the `ASSIGN_NUMBER` comes back, so numbers follow the order in which creations reach the owner, not the order of creation. Tables, triggers, the re-dispatch rule and recovery are in [Allocator protocol](#allocator-protocol).
 
 ## Read path
 
@@ -242,7 +252,7 @@ The subgraph and the index grow by milestone:
 
 | Milestone | `ticket-index` tables | Subgraph |
 |---|---|---|
-| M1 | `projects`, `statuses`, `labels`, `members`, `tickets`, `ticket_assignees`, `ticket_labels`, `ticket_relations` | The administrative mutations `createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteDocument` and `setHandle`; the `resolveRef` query; one plain project ticket list (`listTickets` for one project, with no filters, search or grouping); the small reads the ticket screens need, which 18 tags M1 (`firstSortKey`, `ticketChildren`, `ticketRelations`, `ticketCounts`, `indexStatus`, `account`, `serverInfo`) |
+| M1 | `projects`, `statuses`, `labels`, `members`, `tickets`, `ticket_keys`, `ticket_assignees`, `ticket_labels`, `ticket_relations` | The administrative mutations `createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteDocument` and `setHandle`; the `resolveRef` query; one plain project ticket list (`listTickets` for one project, with no filters, search or grouping); the small reads the ticket screens need, which 18 tags M1 (`firstSortKey`, `ticketChildren`, `ticketRelations`, `ticketCounts`, `indexStatus`, `account`, `serverInfo`) |
 | M2 | Every other table of [03](03-domain-model.md#index-tables) that needs no later model: search text, links, watchers, status history, activity, `index_changes` | The list, board, count and search queries of 18 and the `indexChanges` subscription |
 | M3 to M8 | `plans`, `plan_attachments`, `plan_revisions` and `agents` in M4; `cycles`, `ticket_cycles`, `initiatives`, `initiative_projects` in M5; `notifications` in M6 | The fields and mutations each milestone's spec names; 18 tags each one |
 
@@ -311,8 +321,8 @@ All in the allocator's namespace, private to the owner ([03](03-domain-model.md#
 
 | Table | Columns | Constraints |
 |---|---|---|
-| `project_counters` | `project_id`, `next_number` | Primary key `project_id` |
-| `ticket_numbers` | `project_id`, `number`, `ticket_id`, `state` (`ACTIVE`, `MOVED_OUT`, `DELETED`), `dispatched_at` | Unique (`project_id`, `number`); unique (`ticket_id`, `project_id`, `number`); at most one `ACTIVE` row per (`ticket_id`, `project_id`) |
+| `project_counters` | `project_id`, `next_number`, `floor` (the highest `numberFloor` the allocator has asked the project document for) | Primary key `project_id` |
+| `ticket_numbers` | `project_id`, `number`, `ticket_id`, `state` (`ACTIVE`, `MOVED_OUT`, `DELETED`), `assigned_at` (the timestamp of the operation that gave the ticket the number), `dispatched_at` | Unique (`project_id`, `number`); at most one `ACTIVE` row per (`ticket_id`, `project_id`) |
 | `plan_numbers` | `ticket_id`, `number`, `plan_id`, `dispatched_at` | Unique (`ticket_id`, `number`); unique `plan_id` |
 | `plan_counters` | `ticket_id`, `next_number` | Primary key `ticket_id` |
 | `key_reservations` | `workspace_id`, `key_ci` (the key in lowercase), `project_id`, `reserved_at` | Unique (`workspace_id`, `key_ci`) |
@@ -321,35 +331,47 @@ All in the allocator's namespace, private to the owner ([03](03-domain-model.md#
 
 ### Functions other code calls
 
-The allocator module exports three functions. Mutations and github-sync's initial import call them in the same process (Q30):
+The allocator module exports these functions. Mutations, `resolveRef` and github-sync's initial import call them in the same process (Q30):
 
-- `reserveKey(workspaceId, key, projectId)` inserts a `key_reservations` row, or fails when another project holds the key. Changing a key reserves the new one and deletes the old row in one transaction.
+- `reserveKey(workspaceId, key, projectId)` inserts a `key_reservations` row, or fails when another project holds the key. Changing a key reserves the new one and deletes the old row in one transaction, which also checks that the project's `next_number` is still 1. Taking a number locks the same `project_counters` row, so a key change and the first number never interleave.
 - `reserveSlug(slug, workspaceId)` inserts a `slug_reservations` row, or fails when the slug is taken or still held.
 - `reserveNumbers(projectId, ticketIds[])` takes one number per ticket id in one transaction and assigns them in the order given. github-sync's initial import passes its tickets in issue order ([08](08-github-sync.md#initial-import)).
+- `lookupNumber(projectId, number)` returns the `ticket_numbers` row, for the keys the index can't resolve ([18](18-index-api.md#schema)).
 
 ### Triggers
 
 | Operation the allocator sees | What it does |
 |---|---|
-| `INIT_TICKET` | Reads `projectId` from the resulting state, not from the input, so a replay of an old creation uses the project the ticket is in now. Takes a number for (ticket, project) and dispatches `ASSIGN_NUMBER` to the ticket and `REGISTER_TICKET_NUMBER` to the project. |
-| `MOVE_TO_PROJECT` | Marks the ticket's `ACTIVE` row in the old project `MOVED_OUT` and dispatches `MARK_NUMBER_MOVED` to the old project. Takes a number in the target project, as for `INIT_TICKET`. A ticket that moves from A to B and back to A gets a third number: its first number in A stays `MOVED_OUT` and keeps resolving to the ticket, and no number is ever reused. |
-| `DELETE_DOCUMENT` of a ticket | Marks the row `DELETED` and dispatches `MARK_NUMBER_DELETED` to the project. |
+| `INIT_TICKET` | Reads `projectId` from the resulting state, not from the input, so a replay of an old creation uses the project the ticket is in now. Takes a number for (ticket, project) and dispatches `ASSIGN_NUMBER` to the ticket. |
+| `MOVE_TO_PROJECT` | Marks the ticket's `ACTIVE` row in the old project `MOVED_OUT`. The ticket reducer has already put the old number into `formerNumbers`, so nothing goes to the old project. Takes a number in the target project, as for `INIT_TICKET`. A ticket that moves from A to B and back to A gets a third number: its first number in A stays `MOVED_OUT` and keeps resolving to the ticket, and no number is ever reused. |
+| `ASSIGN_NUMBER`, `RENUMBER` stored with no error, from any dispatch | Raises `next_number` above the number when it is not already. Inserts the ticket's row when it is missing. When the row for (project, number) names another ticket, repairs the duplicate ([Duplicate numbers](#duplicate-numbers)). |
+| `DELETE_DOCUMENT` or `PURGE_DOCUMENT` of a ticket | Marks every row of the ticket `DELETED`, in every project it was numbered in. For each such project whose `floor` is below the deleted number, dispatches `RAISE_NUMBER_FLOOR {next_number - 1}` to the project. The deleted document no longer carries the number, and the floor keeps a rebuild from giving it again. |
 | `INIT_PLAN` | Takes the next plan number of the ticket from `plan_counters` (a ticket with no row starts at 1), increments it, and dispatches `ASSIGN_PLAN_NUMBER` to the plan and `REGISTER_PLAN` to the ticket. |
 | `DELETE_DOCUMENT` of a plan | Dispatches `UNREGISTER_PLAN` to the ticket. The plan's number is not reused. |
 
-An operation stored with an error triggers nothing: an `INIT_TICKET` that failed gets no number. Whether a processor receives such operations at all is Q6; the allocator checks the operation's `error` either way.
+An operation stored with an error triggers nothing: an `INIT_TICKET` that failed gets no number. Whether a processor receives such operations at all is Q6; the allocator checks the operation's `error` either way. A bot-only operation whose signer isn't the bot triggers nothing either ([Side effects](#side-effects)).
 
 ### Taking a number
 
-1. In one SQL transaction: look for an `ACTIVE` row for (ticket id, project id). That pair is the idempotency key. If a row exists, keep its number. If none exists, read and increment `project_counters.next_number` and insert the row with `dispatched_at` null.
-2. After the commit, dispatch `ASSIGN_NUMBER {number, projectId}` to the ticket and `REGISTER_TICKET_NUMBER {number, ticketId}` to the project. The ticket reducer refuses a number for a project the ticket is no longer in (`ProjectMismatch`): a ticket created in A and moved to B before A's number arrived would otherwise show `B-<A's number>`, because `MOVE_TO_PROJECT` clears the number and the late `ASSIGN_NUMBER` would find it empty.
-3. When both dispatches are stored, set `dispatched_at`. A `NumberAlreadyAssigned` or `DuplicateNumber` answer for the same number counts as stored. A `ProjectMismatch` answer means the move superseded the number: the row is already `MOVED_OUT`, and `dispatched_at` is set.
+1. In one SQL transaction: look for an `ACTIVE` row for (ticket id, project id). That pair is the idempotency key. If a row exists, keep its number. If none exists, read and increment `project_counters.next_number` and insert the row with `dispatched_at` null. When this is the project's first number, set `floor` to 1 in the same transaction.
+2. After the commit, dispatch `ASSIGN_NUMBER {number, projectId}` to the ticket, and with the project's first number `RAISE_NUMBER_FLOOR {1}` to the project, which fixes the project key. The ticket reducer refuses a number for a project the ticket is no longer in (`ProjectMismatch`): a ticket created in A and moved to B before A's number arrived would otherwise show `B-<A's number>`, because `MOVE_TO_PROJECT` clears the number and the late `ASSIGN_NUMBER` would find it empty.
+3. When the dispatch is stored, set `dispatched_at`. A `NumberAlreadyAssigned` answer for the same number counts as stored. A `ProjectMismatch` answer means the move superseded the number: the row is already `MOVED_OUT`, `dispatched_at` is set, and because no document carries that number the allocator raises the old project's floor as for a deletion.
+
+Numbers can skip. A number taken and never shown is not given again: one superseded by a move, or one a second allocator took to repair a duplicate that the first had already repaired.
 
 ### Re-dispatch
 
-- On a redelivery or a replay, the row exists. The allocator dispatches `ASSIGN_NUMBER` again only when the ticket's state still has `number: null`. Otherwise it does nothing. The reducer refuses a second `ASSIGN_NUMBER`, so a race between two dispatches leaves one number.
+- On a redelivery or a replay, the row exists. The allocator dispatches `ASSIGN_NUMBER` again only when the ticket's state still has `number: null` and the ticket is still in the row's project. Otherwise it does nothing. The reducer refuses a second `ASSIGN_NUMBER`, so a race between two dispatches leaves one number.
 - A sweep runs every 60 seconds and repeats step 2 for every row whose `dispatched_at` is null and older than 60 seconds. The sweep closes the window in which the process stops between the SQL commit and the dispatch.
-- `MARK_NUMBER_MOVED`, `MARK_NUMBER_DELETED`, `ASSIGN_PLAN_NUMBER`, `REGISTER_PLAN` and `UNREGISTER_PLAN` follow the same rule: the table row is the intent, the dispatch is repeated until the document shows it.
+- `RAISE_NUMBER_FLOOR`, `RENUMBER`, `ASSIGN_PLAN_NUMBER`, `REGISTER_PLAN` and `UNREGISTER_PLAN` follow the same rule: the table row is the intent, and the sweep repeats the dispatch until the document shows it. For the floor, the intent is `project_counters.floor` and the document shows it when its `numberFloor` is at least that.
+
+### Duplicate numbers
+
+Two tickets of one project carry the same number only when two Switchboards both assigned numbers as owner: for example a desktop restored from a backup taken before its workspace moved to a cloud home, or an owner restored from an older backup while devices still hold numbers it gave out after that backup. The allocator finds a duplicate when it stores an `ASSIGN_NUMBER` or `RENUMBER` for a (project, number) whose row names another ticket, and when a rebuild finds two tickets with one number.
+
+1. The **keeper** is the ticket whose operation giving it the number has the earlier timestamp; on equal timestamps, the smaller document id. Every Switchboard and the index apply the same rule, so they agree on the keeper without talking to each other.
+2. The allocator takes the next number for the other ticket and dispatches `RENUMBER {number, projectId, replaces}` to it. The ticket reducer moves `replaces` into `formerNumbers` with reason `DUPLICATE` and sets the new number; it refuses the operation when the ticket's number is no longer `replaces` (`NumberMismatch`), so a second allocator repairing the same duplicate changes nothing.
+3. Until the `RENUMBER` arrives, both tickets show the key, and `resolveRef` returns the keeper. Afterwards the old key also resolves to the keeper, because an `ACTIVE` number wins over a former one. The renumbered ticket's activity says why ([05](05-tickets.md#activity-timeline)).
 
 ### Errors
 
@@ -357,7 +379,14 @@ The allocator never throws out of `onOperations`. A failed dispatch or a broken 
 
 ### Recovery
 
-The tables can be rebuilt from documents: counters and `ticket_numbers` from `project.numbers`, plan numbers from `Ticket.plans`, key reservations from `ProjectEntry.key` and `project.key`, slug reservations from `workspace.slug`. The procedure and its limits are in [03](03-domain-model.md#switchboard-private-tables).
+The tables can be rebuilt from documents, after a restore or on the cloud side of a workspace move:
+
+- `project_counters.next_number` is one above the largest of the project document's `numberFloor` and every number and former number that a ticket in the workspace carries for the project. `floor` is `numberFloor`.
+- `ticket_numbers` gets an `ACTIVE` row for each ticket's `number` and a `MOVED_OUT` row for each entry of its `formerNumbers` with reason `MOVED`. `assigned_at` is the timestamp of the operation that gave the number. Two tickets with one number are repaired as in [Duplicate numbers](#duplicate-numbers).
+- `DELETED` rows come back from this Switchboard's `ticket_keys` index rows, when it has them. Without them a deleted ticket's key resolves to `NOT_FOUND` instead of `DELETED`; its number is still never given again, because `numberFloor` covers it.
+- Plan numbers come from `Ticket.plans`, key reservations from `ProjectEntry.key` and `project.key`, slug reservations from `workspace.slug`.
+
+A number that was taken in SQL and lost with the table before its dispatch may be given again. No ticket ever carried it. The rest of the procedure and its limits are in [03](03-domain-model.md#switchboard-private-tables).
 
 ## Creating workspaces and projects
 
@@ -388,7 +417,7 @@ A failure after step 2 deletes what the mutation created and releases the slug, 
 
 **`setProjectKey`**
 
-Until the first ticket is numbered, an admin can change the key. The mutation checks the caller, reserves the new key and releases the old one, dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`, and renames the project's folder. After the first number the reducer answers `KeyFixed`.
+Until the first ticket is numbered, an admin can change the key. The mutation checks the caller, reserves the new key and releases the old one (`reserveKey`, which refuses once the project's first number is taken), dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`, and renames the project's folder. Once the project document's `numberFloor` is above 0, which the first number makes it, the reducer answers `KeyFixed`.
 
 ## Secrets
 
@@ -433,6 +462,10 @@ Each workspace drive's `header.meta.preferredEditor` names the drive app, so a C
 9. [M1] A ticket moved from project A to B and back to A has three numbers: two `MOVED_OUT` and one `ACTIVE`. All three keys open the ticket.
 10. [M1] On a Switchboard with three drives, one ticket creation produces one row in each index table and one `ASSIGN_NUMBER`.
 11. [M8] Moving a seeded workspace to a cloud Switchboard ends with the same document and operation counts on the cloud, `workspace.switchboard` naming the cloud, the desktop as a replica that dispatches no bot operation, and the next ticket numbered by the cloud with the next number. A move stopped before `SET_SWITCHBOARD` leaves the desktop as owner with every job running.
+12. [M1] The allocator, given 5,000 ticket creations in one project, dispatches `ASSIGN_NUMBER` with the numbers 1 to 5,000, each once, and exactly one operation to the project document (`RAISE_NUMBER_FLOOR {1}`). The project document's state has no field that grows with its tickets.
+13. [M1] A bot-signed `ASSIGN_NUMBER` that gives a second ticket of a project a number another ticket already carries, as a second owner would, ends within one sweep with the ticket whose `ASSIGN_NUMBER` is older keeping the number, the other ticket renumbered with `RENUMBER` to a number no ticket of the project had, and the old key resolving to the keeper.
+14. [M1] In a project whose highest number belonged to a ticket that was then deleted, dropping the allocator's tables and rebuilding them from documents ends with the next ticket numbered above the deleted one. No number that a ticket carries, carried before a move or carried before its deletion is given again.
+15. [M1] An `ASSIGN_NUMBER` stored on the owner with a number above the allocator's counter, as after a restore from an older backup, raises the counter, and the next ticket of that project gets the number after it.
 
 ## Later
 

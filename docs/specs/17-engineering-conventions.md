@@ -75,7 +75,7 @@ Before changing code, read the Powerhouse docs installed with the project (`node
 
 | Thing | Convention | Example |
 |---|---|---|
-| Operation | `SCREAMING_SNAKE_CASE` verb first | `SET_DESCRIPTION`, `REGISTER_TICKET_NUMBER` |
+| Operation | `SCREAMING_SNAKE_CASE` verb first | `SET_DESCRIPTION`, `RAISE_NUMBER_FLOOR` |
 | Operation input id | Always `id`, for creating and for addressing an item ([03](03-domain-model.md)) | `REDACT_COMMENT {id}` |
 | Reducer error | PascalCase class in the spec; its `code` is the same name in `SCREAMING_SNAKE_CASE` | `TitleInvalid` / `TITLE_INVALID` |
 | GraphQL error code | `SCREAMING_SNAKE_CASE` in `extensions.code` ([18](18-index-api.md#errors)) | `NOT_OWNER` |
