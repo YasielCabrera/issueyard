@@ -215,11 +215,37 @@ describe("readMilestone", () => {
     expect(readMilestone(root, "5")).toBe(5);
   });
 
-  it("refuses a value outside 0 to 9", () => {
+  it("accepts 10, the tuning pass, and refuses a value outside 0 to 10", () => {
+    expect(
+      readMilestone(
+        repo({ ".github/workflows/ci.yml": CI_CONFIG(10) }),
+        undefined,
+      ),
+    ).toBe(10);
     const root = repo({
-      ".github/workflows/ci.yml": "env:\n  MILESTONE: 10\n",
+      ".github/workflows/ci.yml": "env:\n  MILESTONE: 11\n",
     });
-    expect(() => readMilestone(root, undefined)).toThrow("from 0 to 9");
-    expect(() => readMilestone(root, "x")).toThrow("from 0 to 9");
+    expect(() => readMilestone(root, undefined)).toThrow("from 0 to 10");
+    expect(() => readMilestone(root, "x")).toThrow("from 0 to 10");
+  });
+});
+
+describe("the tuning pass", () => {
+  it("parses [M10] and keeps a budget criterion pending until MILESTONE is 10", () => {
+    const spec = `# Budgets\n\n## Acceptance criteria\n\n1. [M10] The list opens in 300 ms.\n2. [M1] The list opens.\n`;
+    const { criteria, problems } = parseSpec("06-views.md", spec);
+    expect(problems).toEqual([]);
+    expect(criteria.map((c) => [c.id, c.milestone])).toEqual([
+      ["AC 06-1", 10],
+      ["AC 06-2", 1],
+    ]);
+    const root = repo({ "docs/specs/06-views.md": spec });
+    const at = (m: string) =>
+      failures(root, m).filter((f) => f.includes("AC 06-"));
+    expect(at("9")).toEqual([expect.stringContaining("AC 06-2 [M1]")]);
+    expect(at("10")).toEqual([
+      expect.stringContaining("AC 06-1 [M10]"),
+      expect.stringContaining("AC 06-2 [M1]"),
+    ]);
   });
 });

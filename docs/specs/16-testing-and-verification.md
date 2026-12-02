@@ -169,7 +169,7 @@ An acceptance criterion starts with its milestone tag, then names an observable 
 
 ## Acceptance criteria
 
-1. [M1] `pnpm test` runs the unit, api and sync layers locally in under 10 minutes on the reference machine.
+1. [M10] `pnpm test` runs the unit, api and sync layers locally in under 10 minutes on the reference machine.
 2. [M0] The `criteria` job lists every acceptance criterion of every spec with its tags and its test id. It fails on a criterion without a milestone tag, and on an automated criterion at or below `MILESTONE` that no test names. A criterion above `MILESTONE` doesn't fail it.
 3. [M0] The `criteria` job writes a release checklist that holds every `[manual]` criterion and no other.
 4. [M1] The seed generator produces the same document ids and operation history for the same seed on two machines.

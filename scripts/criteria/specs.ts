@@ -21,7 +21,8 @@ export type Specs = { criteria: Criterion[]; problems: string[] };
 
 const ACCEPTANCE_HEADING = /^(?:\d+\.\s+)?Acceptance criteria$/;
 const ITEM = /^(\d+)\.\s+(.*)$/;
-const TAGS = /^\[M(\d)\](?:\[(manual|staging)\])?\s+(\S.*)$/;
+// M10 is the tuning pass after M9 (see TUNING_MILESTONE in milestone.ts).
+const TAGS = /^\[M(\d|10)\](?:\[(manual|staging)\])?\s+(\S.*)$/;
 
 export function specNumber(file: string): string | null {
   return /^(\d{2})-[^/]*\.md$/.exec(file)?.[1] ?? null;

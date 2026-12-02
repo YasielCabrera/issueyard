@@ -500,7 +500,7 @@ Each criterion starts with the milestone that delivers it ([build order](README.
 23. [M5] Timeline: dragging a bar shifts both dates by whole days with one `SET_DATES`; dragging an end changes only that date.
 24. [M5] Calendar: moving a ticket with start and due dates by due date keeps its duration; dropping it on Unscheduled clears only `dateField`.
 25. [M8] On a browser-only Connect offline, views show the connection message and recent tickets, and those tickets still open; on a desktop with a local replica, lists keep working from the replica's index.
-26. [M2] The `perf` job of [16](16-testing-and-verification.md#ci-jobs) passes every budget marked CI in the table on the reference machine.
+26. [M10] The `perf` job of [16](16-testing-and-verification.md#ci-jobs) passes every budget marked CI in the table on the reference machine.
 27. [M3] "Assigned to me" includes tickets assigned to the viewer's mapped GitHub login; dragging three cards to Done asks once when any is GitHub-linked; `acme/api#12` or a GitHub issue URL in the palette shows the linked ticket first.
 28. [M8][manual] Against a hosted Switchboard, a drop reaches other open views within 3 s and another member's change appears within 5 s.
 29. [M8][manual] A fresh device syncs the 10,000-ticket workspace to its first list within 60 s on a 50 Mbit/s connection, and the browser then stores at most 500 MB.
