@@ -3,10 +3,10 @@
  * adopting the documents of the workspaces this Switchboard owns (04
  * "Building and adopting a policy"), the cleanup after a status, a label or
  * a ticket is deleted (03 "Project"), clearing a parent that closes a loop
- * (05 "Sub-tickets"), and the daily auto-archive (05 "Archive"). Each
- * trigger is claimed by operation id, and each adoption by document id and
- * template version, so a redelivery and a second drive's instance do nothing. Nothing escapes
- * `onOperations`.
+ * or makes a chain deeper than 8 levels (05 "Sub-tickets"), and the daily
+ * auto-archive (05 "Archive"). Each trigger is claimed by operation id, and
+ * each adoption by document id and template version, so a redelivery and a
+ * second drive's instance do nothing. Nothing escapes `onOperations`.
  */
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import {
@@ -42,6 +42,11 @@ export const FIRST_ARCHIVE_DELAY_MS = 60_000;
 
 export interface AutomationDB {
   automation_claims: { claim: string; claimed_at: Date };
+  /**
+   * Each owned ticket's parent as the bot last saw it, so the depth check
+   * finds the children of a ticket before the index has them.
+   */
+  automation_parents: { ticket_id: string; parent_id: string | null };
   /** The template version the bot last brought each document to. */
   automation_adoptions: {
     document_id: string;
@@ -123,6 +128,16 @@ const STATUS_SETTERS = new Set([
 
 /** A walk longer than any tree 05 allows (8 levels) is a loop or a bad chain. */
 const MAX_WALK = 64;
+
+/** 05 "Sub-tickets": a chain from a root to its deepest descendant. */
+export const MAX_LEVELS = 8;
+
+/** The operations that can set a ticket's parent. */
+const PARENT_SETTERS = new Set([
+  "INIT_TICKET",
+  "SET_PARENT",
+  "MOVE_TO_PROJECT",
+]);
 
 function timeOf(timestampUtcMs: string): number {
   return /^\d+$/.test(timestampUtcMs)
@@ -270,11 +285,12 @@ export class AutomationService {
   /**
    * A ticket operation the jobs answer: a status the project deleted, which
    * a ticket can still get from an offline change made before the delete
-   * arrived (05 "Status settings"), and a parent that closes a loop.
+   * arrived (05 "Status settings"), and a parent that closes a loop or
+   * makes a chain deeper than 8 levels.
    */
   private async ticketChanged(entry: OperationWithContext) {
     const type = actionType(entry);
-    if (!STATUS_SETTERS.has(type) && type !== "SET_PARENT") return;
+    if (!STATUS_SETTERS.has(type) && !PARENT_SETTERS.has(type)) return;
     const state = globalStateOf<{
       projectId?: string;
       statusId?: string;
@@ -288,8 +304,22 @@ export class AutomationService {
         statusId: state.statusId,
         sortKey: state.sortKey ?? "",
       });
-    if (type === "SET_PARENT" && state.parentId)
+    if (PARENT_SETTERS.has(type) && state.parentId !== undefined)
+      await this.recordParent(ticketId, state.parentId);
+    if (type === "SET_PARENT" && state.parentId) {
       await this.breakLoop(ticketId, state.parentId);
+      await this.limitDepth(ticketId, state.parentId);
+    }
+  }
+
+  private async recordParent(ticketId: string, parentId: string | null) {
+    await this.db
+      .insertInto("automation_parents")
+      .values({ ticket_id: ticketId, parent_id: parentId })
+      .onConflict((oc) =>
+        oc.column("ticket_id").doUpdateSet({ parent_id: parentId }),
+      )
+      .execute();
   }
 
   private async reassignDeletedStatus(
@@ -354,6 +384,88 @@ export class AutomationService {
         at: this.clock.now().toISOString(),
       } as never),
     ]);
+  }
+
+  /**
+   * 05 "Sub-tickets": two offline SET_PARENT operations can make a chain
+   * deeper than 8 levels, each within the limit on its own device. Walks up
+   * from the ticket through the documents and down through its deepest
+   * descendants; when the chain through it is too deep, the chain member
+   * whose latest SET_PARENT is the later one loses its parent, with reason
+   * DEPTH. Both operations reach this check, and either one may arrive
+   * second: the claim on the chosen operation makes one dispatch.
+   */
+  private async limitDepth(ticketId: string, parentId: string) {
+    const above: string[] = [];
+    let current: string | null | undefined = parentId;
+    while (current) {
+      // A loop is breakLoop's to clear.
+      if (current === ticketId || above.includes(current)) return;
+      if (above.length > MAX_WALK) return;
+      above.push(current);
+      current = await this.documents.parentOf(current);
+    }
+    const below = await this.deepestBelow(
+      ticketId,
+      new Set([ticketId, ...above]),
+    );
+    const chain = [...above.reverse(), ticketId, ...below];
+    if (chain.length <= MAX_LEVELS) return;
+    // The root has no parent to clear.
+    let latest: { ticketId: string; id: string; at: number } | undefined;
+    for (const member of chain.slice(1)) {
+      const change = await this.documents.lastParentChange(member);
+      if (!change) continue;
+      const at = timeOf(change.timestampUtcMs);
+      if (
+        !latest ||
+        at > latest.at ||
+        (at === latest.at && member > latest.ticketId)
+      )
+        latest = { ticketId: member, id: change.id, at };
+    }
+    if (!latest) return;
+    if (!(await this.claim(`depth:${latest.ticketId}:${latest.id}`))) return;
+    await this.send(latest.ticketId, [
+      Ticket.actions.setParent({
+        parentId: null,
+        reason: "DEPTH",
+        at: this.clock.now().toISOString(),
+      } as never),
+    ]);
+  }
+
+  /**
+   * The longest chain of descendants under a ticket, top first. Children
+   * come from the index and from the parents the bot recorded itself, and
+   * each counts only while its own document still names this parent.
+   */
+  private async deepestBelow(
+    ticketId: string,
+    seen: Set<string>,
+  ): Promise<string[]> {
+    if (seen.size > MAX_WALK) return [];
+    const recorded = await this.db
+      .selectFrom("automation_parents")
+      .select("ticket_id")
+      .where("parent_id", "=", ticketId)
+      .execute();
+    const indexed = await this.index.childrenOf(ticketId);
+    const candidates = new Set([
+      ...recorded.map((row) => row.ticket_id),
+      ...indexed.map((row) => row.id),
+    ]);
+    let deepest: string[] = [];
+    for (const child of [...candidates].sort()) {
+      if (seen.has(child)) continue;
+      if ((await this.documents.parentOf(child)) !== ticketId) continue;
+      const chain = [
+        child,
+        ...(await this.deepestBelow(child, new Set([...seen, child]))),
+      ];
+      if (chain.length > deepest.length) deepest = chain;
+    }
+    return deepest;
   }
 
   /**

@@ -215,6 +215,25 @@ function withReason(
   return operation.reason ? { ...summary, reason: operation.reason } : summary;
 }
 
+/**
+ * The sentence 05 "Sub-tickets" gives an entry for a parent the bot cleared,
+ * by the operation's `reason`.
+ */
+const PARENT_REMOVED: Record<string, string> = {
+  LOOP: "Parent removed: it would have made a loop",
+  DEPTH: "Parent removed: more than 8 levels",
+};
+
+/**
+ * The sentence an entry shows for the bot rule that made it, or null when
+ * the entry names no rule this module words.
+ */
+export function ruleText(entry: ActivityEntry): string | null {
+  const reason = entry.summary.reason;
+  if (entry.type !== "set_parent" || typeof reason !== "string") return null;
+  return PARENT_REMOVED[reason] ?? null;
+}
+
 /** Operations whose entry is visible move `tickets.updated_at` (03 "Index tables"). */
 export function movesUpdatedAt(entry: ActivityEntry | null): boolean {
   return entry !== null;
