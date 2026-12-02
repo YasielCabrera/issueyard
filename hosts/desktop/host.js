@@ -85,6 +85,14 @@ export default {
             documentPermissions: { enabled: true },
             defaultProtection: true,
             attachmentReadsFollowDocumentPolicy: true,
+            // Signers are verified through this Switchboard's own Renown read
+            // model, served by the project's renown-read-model subgraph,
+            // which keeps the credentials it verified online and answers
+            // from them when Renown can't be reached (spec 04 "Offline and
+            // credential expiry"). The token check runs on every request
+            // then, so its cache gets the remote source's default back.
+            renown: { source: "self" },
+            credentialCacheTtlMs: 60_000,
           },
           inspection: { enabled: false, admin: true },
           features: { documentModelSubgraphs: false },

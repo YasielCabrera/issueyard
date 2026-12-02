@@ -199,7 +199,7 @@ export function requestedPort(env, record) {
 /**
  * The Switchboard config fields the bootstrap writes.
  * @typedef {object} BootstrapConfig
- * @property {{ admins: string[] }} auth
+ * @property {{ admins: string[], renown?: { url?: string | undefined } }} auth
  * @property {{ urlSigningSecret?: string | undefined }} attachments
  * @property {{ port?: number | undefined }} server
  */
@@ -230,6 +230,9 @@ export function bootstrap({ dir, env, keychain, config, options, logger }) {
   config.attachments.urlSigningSecret = secrets.attachmentSigning;
   env.TICKET_LANDIA_TOKEN_KEY = secrets.tokenKey;
   env.TICKET_LANDIA_DESKTOP = "1";
+  // The Renown the read model asks before it falls back to the credentials
+  // it kept (subgraphs/ticket-landia/renown-read-model.ts).
+  env.TICKET_LANDIA_RENOWN_URL = config.auth.renown?.url ?? "";
 
   const record = readInstallRecord(dir);
   if (record?.address) {

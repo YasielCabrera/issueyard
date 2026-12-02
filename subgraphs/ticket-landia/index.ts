@@ -8,6 +8,8 @@ import { ph } from "document-model";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 
+export { RenownReadModelSubgraph } from "./renown-read-model.js";
+
 /**
  * The index subgraph of spec 18. In M0 it serves the desktop's first-run
  * routes, the install claim and the host key's delegation, and no GraphQL

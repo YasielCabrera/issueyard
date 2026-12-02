@@ -35,7 +35,10 @@ function start(options = {}) {
   /** @type {string[]} */
   const lines = [];
   const config = {
-    auth: { admins: ["0xfromenv"] },
+    auth: {
+      admins: ["0xfromenv"],
+      renown: { url: "http://127.0.0.1:1/renown" },
+    },
     attachments: /** @type {{ urlSigningSecret?: string }} */ ({}),
     server: { port: options.port ?? 7879 },
   };
@@ -89,6 +92,7 @@ describe("desktop bootstrap plugin", () => {
     );
     expect(env.TICKET_LANDIA_TOKEN_KEY).toBe(stored[SECRETS.tokenKey.item]);
     expect(env.TICKET_LANDIA_DESKTOP).toBe("1");
+    expect(env.TICKET_LANDIA_RENOWN_URL).toBe("http://127.0.0.1:1/renown");
   });
 
   it("makes the host keypair and its credential readable by their owner only", () => {
