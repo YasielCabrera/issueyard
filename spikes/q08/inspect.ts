@@ -71,13 +71,17 @@ let did = arg("--did");
 let stored: ReturnType<typeof describe> | null = null;
 const renownJson = arg("--renown-json");
 if (renownJson) {
-  if (!existsSync(renownJson)) throw new Error(`${renownJson} doesn't exist`);
+  if (!existsSync(renownJson)) {
+    throw new Error(`${renownJson} doesn't exist`);
+  }
   const file = JSON.parse(readFileSync(renownJson, "utf8")) as {
     user?: { credential?: Credential };
     credential?: Credential;
   };
   const credential = file.user?.credential ?? file.credential;
-  if (!credential) throw new Error(`${renownJson} holds no credential`);
+  if (!credential) {
+    throw new Error(`${renownJson} holds no credential`);
+  }
   stored = describe(credential, renownJson);
   address = stored.address;
   did = stored.appKey;

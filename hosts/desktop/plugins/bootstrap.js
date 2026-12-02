@@ -71,7 +71,9 @@ export function installDir(env = process.env) {
  */
 export function readInstallRecord(dir) {
   const file = path.join(dir, "install.json");
-  if (!existsSync(file)) return null;
+  if (!existsSync(file)) {
+    return null;
+  }
   const parsed = JSON.parse(readFileSync(file, "utf8"));
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error(`${file} is not a JSON object`);
@@ -154,7 +156,9 @@ export async function keychainSecretStore(dir) {
 export function restrictIdentityFiles(phDir) {
   for (const name of [".keypair.json", ".renown.json"]) {
     const file = path.join(phDir, name);
-    if (existsSync(file)) chmodSync(file, 0o600);
+    if (existsSync(file)) {
+      chmodSync(file, 0o600);
+    }
   }
 }
 
@@ -168,7 +172,9 @@ export function ensureSecrets(store, fresh) {
   /** @param {{ item: string, bytes: number }} secret */
   const ensure = ({ item, bytes }) => {
     const existing = fresh ? null : store.get(item);
-    if (existing) return existing;
+    if (existing) {
+      return existing;
+    }
     const created = randomBytes(bytes).toString("base64");
     store.set(item, created);
     return created;
@@ -322,7 +328,9 @@ export default (config) => ({
         options: ctx.options,
         logger: ctx.logger,
       });
-      if (ctx.renown) Reflect.set(globalThis, HOST_RENOWN, ctx.renown);
+      if (ctx.renown) {
+        Reflect.set(globalThis, HOST_RENOWN, ctx.renown);
+      }
       return options;
     },
   },

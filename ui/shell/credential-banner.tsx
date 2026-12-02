@@ -10,7 +10,9 @@ import { t } from "../strings/index.js";
  */
 export function CredentialBanner() {
   const status = useCredentialRenewal();
-  if (status !== "failed") return null;
+  if (status !== "failed") {
+    return null;
+  }
   return (
     <div
       role="status"

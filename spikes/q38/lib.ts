@@ -189,7 +189,9 @@ export async function adopt(
   policy: Policy,
 ): Promise<string> {
   const named = policy.grants.filter((grant) => "group" in grant.principal);
-  if (named.length === 0) return "nothing to adopt";
+  if (named.length === 0) {
+    return "nothing to adopt";
+  }
   return run(
     client,
     documentId,
@@ -218,7 +220,9 @@ export function permissionService(sb: TestSwitchboard): PermissionService {
       api?: { documentPermissionService?: PermissionService };
     }
   ).api?.documentPermissionService;
-  if (!service) throw new Error("No documentPermissionService on the API");
+  if (!service) {
+    throw new Error("No documentPermissionService on the API");
+  }
   return service;
 }
 
@@ -270,7 +274,9 @@ export async function draft(
   // The drive model's createState keeps only `global` and `local`, so
   // `initialState.auth` is dropped for a drive. CREATE_DOCUMENT's
   // UPGRADE_DOCUMENT carries `document.state`, so the policy goes there.
-  if (policy) (document.state as { auth: unknown }).auth = policy;
+  if (policy) {
+    (document.state as { auth: unknown }).auth = policy;
+  }
   return document;
 }
 
@@ -412,7 +418,9 @@ export async function createWorkspace(options: {
     );
   }
   const fill = async (rosterId: string, addresses: string[]) => {
-    if (addresses.length === 0) return "nothing to add";
+    if (addresses.length === 0) {
+      return "nothing to add";
+    }
     return run(
       client,
       rosterId,
@@ -560,7 +568,9 @@ export async function holds(
   const document = await client.read
     .get(documentId, view as never)
     .catch(() => undefined);
-  if (!document) return { present: false };
+  if (!document) {
+    return { present: false };
+  }
   const state = document.state as {
     global?: {
       counter?: number;
@@ -670,7 +680,9 @@ export async function readOver(
     { id: documentId },
     caller,
   );
-  if (result.errors.length > 0) return `refused: ${result.errors[0]}`;
+  if (result.errors.length > 0) {
+    return `refused: ${result.errors[0]}`;
+  }
   const state = (
     result.data as {
       document?: { document?: { state?: Record<string, unknown> } };

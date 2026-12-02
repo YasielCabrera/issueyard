@@ -95,7 +95,9 @@ export async function seedDocumentsInDrive(
       ids[offset] = id;
       all.push(id);
       digest.update(`${id}\n`);
-      if (firstIds.length < 5) firstIds.push(id);
+      if (firstIds.length < 5) {
+        firstIds.push(id);
+      }
     });
     options.onProgress?.(end);
   }

@@ -113,7 +113,9 @@ export function mailboxesInConnect(page: Page, driveId: string) {
     ).ph.reactorClientModule.reactorModule.syncModule.syncManager
       .list()
       .find((candidate) => candidate.meta.collectionId.key === key);
-    if (!remote) return null;
+    if (!remote) {
+      return null;
+    }
     const { inbox, outbox, deadLetter } = remote.channel;
     return {
       inbox: inbox.items.length,
@@ -195,7 +197,9 @@ export function connectKey(page: Page) {
  */
 export async function workerConsole(page: Page) {
   const browser = page.context().browser();
-  if (!browser) throw new Error("no browser");
+  if (!browser) {
+    throw new Error("no browser");
+  }
   const cdp = await browser.newBrowserCDPSession();
   const { targetInfos } = (await cdp.send("Target.getTargets")) as {
     targetInfos: { targetId: string; type: string; url: string }[];
@@ -204,14 +208,18 @@ export async function workerConsole(page: Page) {
     (target) =>
       target.type === "shared_worker" && target.url.includes("reactor"),
   );
-  if (!worker) throw new Error("Connect's reactor worker isn't running");
+  if (!worker) {
+    throw new Error("Connect's reactor worker isn't running");
+  }
   const lines: string[] = [];
   cdp.on("Target.receivedMessageFromTarget", (event) => {
     const message = JSON.parse(event.message) as {
       method?: string;
       params?: { args?: { value?: unknown; description?: string }[] };
     };
-    if (message.method !== "Runtime.consoleAPICalled") return;
+    if (message.method !== "Runtime.consoleAPICalled") {
+      return;
+    }
     lines.push(
       (message.params?.args ?? [])
         .map((arg) => arg.description ?? String(arg.value))

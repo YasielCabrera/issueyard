@@ -73,7 +73,9 @@ export async function gql(
   const headers: Record<string, string> = {
     "content-type": "application/json",
   };
-  if (who) headers.authorization = `Bearer ${await who.bearerToken()}`;
+  if (who) {
+    headers.authorization = `Bearer ${await who.bearerToken()}`;
+  }
   const response = await fetch(switchboard.graphqlUrl, {
     method: "POST",
     headers,
@@ -191,7 +193,9 @@ async function deadLetters(sync: SyncManagerLike, documentId: string) {
   for (const remote of sync.list()) {
     const page = await sync.listDeadLetters(remote.meta.name, undefined, 100);
     for (const letter of page.results) {
-      if (letter.documentId !== documentId) continue;
+      if (letter.documentId !== documentId) {
+        continue;
+      }
       letters.push({
         errorSource: String(letter.errorSource),
         errorType: String(letter.errorType),
@@ -304,7 +308,9 @@ export async function settle(
     const current = parts.join("|");
     stable = current === last && !busy ? stable + 1 : 0;
     last = current;
-    if (stable >= 3) return true;
+    if (stable >= 3) {
+      return true;
+    }
   }
   return false;
 }

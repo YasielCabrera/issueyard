@@ -78,7 +78,9 @@ function escapeHtml(text: string): string {
 
 async function formBody(request: IncomingMessage): Promise<URLSearchParams> {
   let body = "";
-  for await (const chunk of request) body += String(chunk);
+  for await (const chunk of request) {
+    body += String(chunk);
+  }
   return new URLSearchParams(body);
 }
 
@@ -183,7 +185,9 @@ export class RenownDouble {
     }
     if (url.pathname === "/api/profile" && request.method === "POST") {
       let body = "";
-      for await (const chunk of request) body += String(chunk);
+      for await (const chunk of request) {
+        body += String(chunk);
+      }
       const { ethAddress } = JSON.parse(body) as { ethAddress?: string };
       const found = [...this.#accounts].find(
         ([name]) =>
@@ -350,7 +354,9 @@ ${buttons}
    * its credentials. `goOnline()` listens again on the same URL.
    */
   async goOffline(): Promise<void> {
-    if (!this.online) return;
+    if (!this.online) {
+      return;
+    }
     this.#server.closeAllConnections();
     await new Promise<void>((resolve) =>
       this.#server.close(() => {
@@ -360,7 +366,9 @@ ${buttons}
   }
 
   async goOnline(): Promise<void> {
-    if (!this.online) await this.#listen(this.#port);
+    if (!this.online) {
+      await this.#listen(this.#port);
+    }
   }
 
   /**

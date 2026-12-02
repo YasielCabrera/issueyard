@@ -99,8 +99,11 @@ export async function runnerOutputsAcrossRestart(port: number) {
       error instanceof Error ? (error.stack ?? error.message) : String(error);
   } finally {
     process.chdir(previousCwd);
-    if (previousWorkers === undefined) delete process.env.PH_PGLITE_WORKERS;
-    else process.env.PH_PGLITE_WORKERS = previousWorkers;
+    if (previousWorkers === undefined) {
+      delete process.env.PH_PGLITE_WORKERS;
+    } else {
+      process.env.PH_PGLITE_WORKERS = previousWorkers;
+    }
     rmSync(projectRoot, { recursive: true, force: true });
   }
   return result;

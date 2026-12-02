@@ -115,7 +115,9 @@ async function graphqlOverWebSocket(sb, query, variables, caller) {
           errors.push(error.message);
         }
       } else if (message.type === "error") {
-        for (const error of message.payload) errors.push(error.message);
+        for (const error of message.payload) {
+          errors.push(error.message);
+        }
       }
       if (message.type === "complete" || message.type === "error") {
         clearTimeout(timer);
@@ -136,7 +138,9 @@ async function graphqlOverWebSocket(sb, query, variables, caller) {
 async function eventually(condition, what, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error(`timed out: ${what}`);
+    if (Date.now() > deadline) {
+      throw new Error(`timed out: ${what}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
@@ -148,7 +152,9 @@ function permissionService(sb) {
     setDocumentProtection(id: string, on: boolean): Promise<unknown>,
   } } }} */ (/** @type {unknown} */ (sb.handle)).api;
   const service = api?.documentPermissionService;
-  if (!service) throw new Error("No documentPermissionService on the API");
+  if (!service) {
+    throw new Error("No documentPermissionService on the API");
+  }
   return service;
 }
 

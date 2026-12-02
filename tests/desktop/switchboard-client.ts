@@ -157,8 +157,12 @@ export async function hostKeyRoute(
   origin?: string,
 ): Promise<{ status: number; body: HostKeyBody }> {
   const headers: Record<string, string> = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (origin) headers.origin = origin;
+  if (token) {
+    headers.authorization = `Bearer ${token}`;
+  }
+  if (origin) {
+    headers.origin = origin;
+  }
   const response = await fetch(
     `${switchboardUrl}/api/ticket-landia/bootstrap/host-key${action === "restart" ? "?restart=1" : ""}`,
     { method: action === "status" ? "GET" : "POST", headers },

@@ -138,7 +138,9 @@ export async function startQ17(seed = 17): Promise<Q17Run> {
     slug: "q17",
   });
   await drive.readable;
-  for (const peer of pair.peers) await peer.attachDrive(drive.documentId);
+  for (const peer of pair.peers) {
+    await peer.attachDrive(drive.documentId);
+  }
   await pair.settle([drive.documentId]);
   return {
     pair,

@@ -686,7 +686,9 @@ try {
       console.error("stop failed:", errorText(error));
     });
   }
-  for (const dir of dirs) removeDir(dir);
+  for (const dir of dirs) {
+    removeDir(dir);
+  }
   await renown.stop();
 }
 

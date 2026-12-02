@@ -8,7 +8,9 @@ import { Header } from "./header.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {
-  if (typeof document === "undefined") return true;
+  if (typeof document === "undefined") {
+    return true;
+  }
   return !document.cookie.split("; ").includes("sidebar_state=false");
 }
 

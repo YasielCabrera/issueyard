@@ -39,19 +39,27 @@ export function parseSpec(file: string, text: string): Specs {
   const numbers = new Set<number>();
 
   for (const section of sections(text)) {
-    if (!ACCEPTANCE_HEADING.test(section.title)) continue;
+    if (!ACCEPTANCE_HEADING.test(section.title)) {
+      continue;
+    }
     const body = section.body;
     body.forEach((line, index) => {
       const item = ITEM.exec(line.text);
-      if (!item) return;
+      if (!item) {
+        return;
+      }
       const where = `${file}:${line.number}`;
       const number = Number(item[1]);
       let text = item[2];
       for (let j = index + 1; j < body.length; j++) {
         const next = body[j];
         const contiguous = next.number === body[j - 1].number + 1;
-        if (!contiguous || !next.text.trim()) break;
-        if (ITEM.test(next.text) || parseHeading(next.text)) break;
+        if (!contiguous || !next.text.trim()) {
+          break;
+        }
+        if (ITEM.test(next.text) || parseHeading(next.text)) {
+          break;
+        }
         text += ` ${next.text.trim()}`;
       }
       if (!spec) {

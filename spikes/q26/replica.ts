@@ -66,7 +66,9 @@ function writePackage(dir: string, pkg: TestPackage): string {
     ["subgraphs", "subgraphs"],
   ] as const) {
     const source = pkg[key];
-    if (!source) continue;
+    if (!source) {
+      continue;
+    }
     mkdirSync(join(root, "dist/node", sub), { recursive: true });
     writeFileSync(
       join(root, "dist/node", sub, "index.mjs"),
@@ -194,7 +196,9 @@ export async function startCustomSwitchboard(options: {
     delegatedTo: address,
     tokenRequests,
     async stop() {
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       stopped = true;
       await handle.shutdown();
       const reactorModule = module.reactorModule as

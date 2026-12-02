@@ -201,8 +201,11 @@ describe("desktop bootstrap plugin", () => {
       try {
         await expect(keychainSecretStore(dir)).resolves.toBeNull();
       } finally {
-        if (saved === undefined) delete process.env.DBUS_SESSION_BUS_ADDRESS;
-        else process.env.DBUS_SESSION_BUS_ADDRESS = saved;
+        if (saved === undefined) {
+          delete process.env.DBUS_SESSION_BUS_ADDRESS;
+        } else {
+          process.env.DBUS_SESSION_BUS_ADDRESS = saved;
+        }
       }
     },
   );

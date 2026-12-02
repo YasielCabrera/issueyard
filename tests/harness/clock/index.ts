@@ -68,7 +68,9 @@ export class TestClock implements Clock {
       const next = this.#pending
         .filter((pending) => pending.dueMs <= target)
         .sort((a, b) => a.dueMs - b.dueMs || a.seq - b.seq)[0];
-      if (!next) break;
+      if (!next) {
+        break;
+      }
       this.#pending = this.#pending.filter((pending) => pending !== next);
       this.#nowMs = next.dueMs;
       next.callback();

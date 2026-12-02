@@ -50,12 +50,16 @@ export type TokenRow = {
 export function specTable(heading: string): string[][] {
   const spec = read("docs/specs/12-design-system.md");
   const at = spec.indexOf(`\n${heading}\n`);
-  if (at === -1) throw new Error(`spec 12 has no heading ${heading}`);
+  if (at === -1) {
+    throw new Error(`spec 12 has no heading ${heading}`);
+  }
   const lines = spec.slice(at).split("\n");
   const first = lines.findIndex((line) => line.startsWith("|"));
   const rows: string[][] = [];
   for (const line of lines.slice(first + 2)) {
-    if (!line.startsWith("|")) break;
+    if (!line.startsWith("|")) {
+      break;
+    }
     rows.push(
       line
         .slice(1, -1)

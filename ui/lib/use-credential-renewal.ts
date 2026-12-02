@@ -28,7 +28,9 @@ export async function fetchLatestExpiry(
     if (response.status === 404) {
       return { reachable: true, expiresAt: undefined };
     }
-    if (!response.ok) return { reachable: false };
+    if (!response.ok) {
+      return { reachable: false };
+    }
     const body = (await response.json()) as {
       credential?: { expirationDate?: string } | null;
     };
@@ -52,7 +54,9 @@ export function useCredentialRenewal(clock: Clock = systemClock) {
   const did = user?.local ? undefined : user?.did;
   useEffect(() => {
     const renown = getPHStore()?.renown;
-    if (!did || !renownUrl || !renown?.user) return;
+    if (!did || !renownUrl || !renown?.user) {
+      return;
+    }
     const { address, chainId } = renown.user;
     return scheduleRenewal({
       clock,

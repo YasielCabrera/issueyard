@@ -535,7 +535,9 @@ try {
   const text = shorten(report);
   writeFileSync(join(REPO_ROOT, "spikes/q02/last-run.json"), `${text}\n`);
   console.log(text);
-  for (const peer of peers) await peer.stop().catch(() => undefined);
+  for (const peer of peers) {
+    await peer.stop().catch(() => undefined);
+  }
   await switchboard.stop().catch(() => undefined);
   await renown.stop().catch(() => undefined);
 }

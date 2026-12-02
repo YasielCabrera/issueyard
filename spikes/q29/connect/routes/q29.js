@@ -15,7 +15,9 @@ export const Route = createFileRoute("/q29")({ component: Q29 });
 
 const describeError = (error) => {
   const parts = [];
-  for (let e = error; e; e = e.cause) parts.push(`${e.name}: ${e.message}`);
+  for (let e = error; e; e = e.cause) {
+    parts.push(`${e.name}: ${e.message}`);
+  }
   return parts.join(" <- ");
 };
 
@@ -93,7 +95,9 @@ function Q29() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (getFullReactorClient()) setReady(true);
+      if (getFullReactorClient()) {
+        setReady(true);
+      }
     }, 250);
     return () => {
       clearInterval(timer);

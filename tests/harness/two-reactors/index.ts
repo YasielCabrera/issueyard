@@ -98,7 +98,9 @@ function syncManagerOf(module: { reactorModule?: unknown }): SyncManager {
     | { syncModule?: { syncManager?: SyncManager } }
     | undefined;
   const syncManager = reactorModule?.syncModule?.syncManager;
-  if (!syncManager) throw new Error("The reactor was built without sync");
+  if (!syncManager) {
+    throw new Error("The reactor was built without sync");
+  }
   return syncManager;
 }
 
@@ -173,8 +175,11 @@ export async function startClientPeer(
       const reactorModule = module.reactorModule as
         | { shutdown?: () => Promise<void> }
         | undefined;
-      if (reactorModule?.shutdown) await reactorModule.shutdown();
-      else await module.reactor.kill().completed;
+      if (reactorModule?.shutdown) {
+        await reactorModule.shutdown();
+      } else {
+        await module.reactor.kill().completed;
+      }
     },
   };
 }
@@ -190,7 +195,9 @@ export function switchboardSyncManager(
   const api = (
     switchboard.handle as unknown as { api?: { syncManager?: SyncManager } }
   ).api;
-  if (!api?.syncManager) throw new Error("Switchboard exposes no sync manager");
+  if (!api?.syncManager) {
+    throw new Error("Switchboard exposes no sync manager");
+  }
   return api.syncManager;
 }
 
@@ -230,7 +237,9 @@ export async function readOperations(
         ...signerOf(operation),
       });
     }
-    if (!page.nextCursor || operations.length === 0) break;
+    if (!page.nextCursor || operations.length === 0) {
+      break;
+    }
     cursor = page.nextCursor;
   }
   return observed;
@@ -245,7 +254,9 @@ async function deadLettersOf(syncManager: SyncManager, documentId: string) {
       100,
     );
     for (const letter of page.results) {
-      if (letter.documentId !== documentId) continue;
+      if (letter.documentId !== documentId) {
+        continue;
+      }
       letters.push({
         id: letter.id,
         documentId: letter.documentId,
@@ -428,7 +439,9 @@ export async function startTwoReactors(options: {
               ...onlinePeers().map((peer) => peer.syncManager),
             ].some((sync) => BUSY.includes(sync.getSyncStatus(id))),
           );
-        if (current !== last) lastChange = Date.now();
+        if (current !== last) {
+          lastChange = Date.now();
+        }
         stableRounds = current === last && !busy ? stableRounds + 1 : 0;
         last = current;
       }
@@ -447,7 +460,9 @@ export async function startTwoReactors(options: {
       return result;
     },
     async stop() {
-      for (const peer of peers) await peer.stop();
+      for (const peer of peers) {
+        await peer.stop();
+      }
       await switchboard.stop();
     },
   };

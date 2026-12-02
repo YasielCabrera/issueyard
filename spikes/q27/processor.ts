@@ -92,7 +92,9 @@ export function indexDb(hostKey: string): IRelationalDb<DB> | undefined {
 }
 
 function stateOf(context: OperationWithContext["context"]): SpikeState | null {
-  if (!context.resultingState) return null;
+  if (!context.resultingState) {
+    return null;
+  }
   const parsed = JSON.parse(context.resultingState) as
     | SpikeState
     | { global?: SpikeState };
@@ -168,10 +170,14 @@ class Q27Index extends RelationalDbProcessor<DB> {
         const id = context.documentId;
         log.received[id] = (log.received[id] ?? 0) + 1;
         const seen = (log.receivedIds[id] ??= []);
-        if (seen.includes(operation.id ?? "")) log.redeliveredAtNewIndex += 1;
+        if (seen.includes(operation.id ?? "")) {
+          log.redeliveredAtNewIndex += 1;
+        }
         seen.push(operation.id ?? "");
         const state = stateOf(context);
-        if (!state) continue;
+        if (!state) {
+          continue;
+        }
         const drive = await this.#indexer
           .getIncoming(id, DRIVE_TYPES)
           .then((page) => page.results[0]?.sourceId ?? null)
@@ -199,7 +205,9 @@ class Q27Index extends RelationalDbProcessor<DB> {
               .onConflict((oc) => oc.column("operation_id").doNothing())
               .returning("operation_id")
               .executeTakeFirst();
-            if (!claim) return "already";
+            if (!claim) {
+              return "already";
+            }
             const written = await trx
               .insertInto("documents")
               .values(row)
@@ -213,9 +221,13 @@ class Q27Index extends RelationalDbProcessor<DB> {
               .executeTakeFirst();
             return written ? "claimed" : "stale";
           });
-        if (done === "already") log.alreadyClaimed += 1;
-        else if (done === "stale") log.stale += 1;
-        else log.claimed += 1;
+        if (done === "already") {
+          log.alreadyClaimed += 1;
+        } else if (done === "stale") {
+          log.stale += 1;
+        } else {
+          log.claimed += 1;
+        }
       }
     } catch (error) {
       log.errors.push(error instanceof Error ? error.message : String(error));
@@ -244,12 +256,20 @@ class Q27Bot implements IProcessor {
   async onOperations(operations: OperationWithContext[]): Promise<void> {
     const log = logOf(this.#hostKey);
     for (const { operation, context } of operations) {
-      if (operation.action.type !== "ADD_ITEM" || operation.error) continue;
-      if ((operation as { deniedReason?: string }).deniedReason) continue;
+      if (operation.action.type !== "ADD_ITEM" || operation.error) {
+        continue;
+      }
+      if ((operation as { deniedReason?: string }).deniedReason) {
+        continue;
+      }
       const input = operation.action.input as { id: string; label: string };
-      if (!input.label.startsWith(TRIGGER_PREFIX)) continue;
+      if (!input.label.startsWith(TRIGGER_PREFIX)) {
+        continue;
+      }
       const handledKey = `${this.#hostKey}|${operation.action.id}`;
-      if (shared().handled.has(handledKey)) continue;
+      if (shared().handled.has(handledKey)) {
+        continue;
+      }
       shared().handled.add(handledKey);
       const storedKey = stateOf(context)?.text ?? "";
       const decision = {

@@ -3,7 +3,9 @@
 // and says how to get it. CI runs the same checks itself and has no hooks.
 import { spawnSync } from "node:child_process";
 
-if (process.env.CI) process.exit(0);
+if (process.env.CI) {
+  process.exit(0);
+}
 
 const install = spawnSync("hk", ["install"], { stdio: "inherit" });
 if (install.error || install.status !== 0) {

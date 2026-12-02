@@ -33,12 +33,17 @@ export function listedKeys(spec17: string): ListedKeys {
     (s) => s.level === 2 && s.title === "Configuration keys",
   );
   const listed: ListedKeys = { variables: [], configKeys: [] };
-  if (!section) return listed;
+  if (!section) {
+    return listed;
+  }
   for (const table of tables(section.body)) {
     for (const row of table.rows) {
       for (const name of codeSpans(row.cells[0] ?? "")) {
-        if (ENV_NAME.test(name)) listed.variables.push(name);
-        else if (CONFIG_KEY.test(name)) listed.configKeys.push(name);
+        if (ENV_NAME.test(name)) {
+          listed.variables.push(name);
+        } else if (CONFIG_KEY.test(name)) {
+          listed.configKeys.push(name);
+        }
       }
     }
   }
@@ -52,12 +57,19 @@ export function keyReadsIn(file: string, source: string): KeyRead[] {
   const configNames = new Set<string>();
 
   walk(parsed.program, (node) => {
-    if (node.type !== "ImportDeclaration") return;
-    if (!stringValue(child(node, "source"))?.endsWith("powerhouse.config.json"))
+    if (node.type !== "ImportDeclaration") {
       return;
+    }
+    if (
+      !stringValue(child(node, "source"))?.endsWith("powerhouse.config.json")
+    ) {
+      return;
+    }
     for (const specifier of node.specifiers as AstNode[]) {
       const local = identifierName(child(specifier, "local"));
-      if (local && specifier.type !== "ImportSpecifier") configNames.add(local);
+      if (local && specifier.type !== "ImportSpecifier") {
+        configNames.add(local);
+      }
     }
   });
 
@@ -68,26 +80,32 @@ export function keyReadsIn(file: string, source: string): KeyRead[] {
       if (isProcessEnv(object) || isImportMetaEnv(object)) {
         const name = propertyName(node);
         const vite = isImportMetaEnv(object);
-        if (name === null)
+        if (name === null) {
           reads.push({
             kind: "dynamic",
             what: "a computed environment variable",
             line,
           });
-        else if (!(vite && VITE_BUILT_INS.has(name)))
+        } else if (!(vite && VITE_BUILT_INS.has(name))) {
           reads.push({ kind: "variable", name, line });
+        }
         return;
       }
       const outermost = !(
         parent?.type === "MemberExpression" && parent.object === node
       );
-      if (!outermost) return;
+      if (!outermost) {
+        return;
+      }
       const path: string[] = [];
       let cursor: AstNode | null = node;
       while (cursor?.type === "MemberExpression") {
         const name = propertyName(cursor);
-        if (name === null) path.length = 0;
-        else path.unshift(name);
+        if (name === null) {
+          path.length = 0;
+        } else {
+          path.unshift(name);
+        }
         cursor = child(cursor, "object");
       }
       const base = identifierName(cursor);
@@ -100,8 +118,9 @@ export function keyReadsIn(file: string, source: string): KeyRead[] {
       if (
         !(isProcessEnv(init) || isImportMetaEnv(init)) ||
         id?.type !== "ObjectPattern"
-      )
+      ) {
         return;
+      }
       for (const property of id.properties as AstNode[]) {
         const key = child(property, "key");
         const name = property.computed ? stringValue(key) : identifierName(key);
@@ -178,7 +197,9 @@ export function checkConfigKeys(root: string): CheckResult {
       file,
       readFileSync(join(root, file), "utf8"),
     )) {
-      if (isListed(read, listed)) continue;
+      if (isListed(read, listed)) {
+        continue;
+      }
       const what =
         read.kind === "variable"
           ? `reads the environment variable ${read.name}`

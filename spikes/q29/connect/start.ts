@@ -89,8 +89,9 @@ export async function startSpikeConnect(options: {
     const page = await browser.newPage();
     const consoleErrors: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error")
+      if (message.type() === "error") {
         consoleErrors.push(message.text().slice(0, 400));
+      }
     });
     page.on("pageerror", (error) =>
       consoleErrors.push(String(error).slice(0, 400)),
@@ -100,9 +101,11 @@ export async function startSpikeConnect(options: {
     // that visit's dynamic imports; a reload then loads the optimized ones.
     let ready = false;
     for (let attempt = 0; attempt < 3 && !ready; attempt++) {
-      if (attempt === 0)
+      if (attempt === 0) {
         await page.goto(url, { waitUntil: "domcontentloaded" });
-      else await page.reload({ waitUntil: "domcontentloaded" });
+      } else {
+        await page.reload({ waitUntil: "domcontentloaded" });
+      }
       ready = await page
         .waitForSelector('#q29[data-ready="true"]', {
           timeout: (options.timeoutMs ?? 180_000) / 3,

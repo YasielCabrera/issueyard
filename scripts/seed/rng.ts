@@ -23,7 +23,9 @@ export function createRng(seed: number): Rng {
     int: (maxExclusive) => Math.floor(next() * maxExclusive),
     pick: (items) => {
       const item = items[Math.floor(next() * items.length)];
-      if (item === undefined) throw new Error("pick from an empty list");
+      if (item === undefined) {
+        throw new Error("pick from an empty list");
+      }
       return item;
     },
     id: () =>

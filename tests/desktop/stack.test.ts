@@ -45,11 +45,15 @@ function listeners(port: number): string[] {
   const hexPort = port.toString(16).toUpperCase().padStart(4, "0");
   const found: string[] = [];
   for (const file of ["/proc/net/tcp", "/proc/net/tcp6"]) {
-    if (!existsSync(file)) continue;
+    if (!existsSync(file)) {
+      continue;
+    }
     for (const line of readFileSync(file, "utf8").split("\n").slice(1)) {
       const fields = line.trim().split(/\s+/);
       const local = fields[1] ?? "";
-      if (fields[3] !== "0A" || !local.endsWith(`:${hexPort}`)) continue;
+      if (fields[3] !== "0A" || !local.endsWith(`:${hexPort}`)) {
+        continue;
+      }
       const hex = local.split(":")[0] ?? "";
       found.push(
         hex.length === 8
@@ -113,7 +117,9 @@ function specReactorBlock(): unknown {
   );
   const section = spec.slice(spec.indexOf("## 3. Settings per shape"));
   const json = /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
-  if (!json) throw new Error("spec 14 §3 has no JSON block");
+  if (!json) {
+    throw new Error("spec 14 §3 has no JSON block");
+  }
   return (JSON.parse(json) as { connect: { reactor: unknown } }).connect
     .reactor;
 }
@@ -183,7 +189,9 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
     describe("a fresh install", () => {
       let stack: DesktopStack | undefined;
       const running = (): DesktopStack => {
-        if (!stack) throw new Error("the stack did not start");
+        if (!stack) {
+          throw new Error("the stack did not start");
+        }
         return stack;
       };
       beforeAll(async () => {
@@ -191,7 +199,9 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       }, START);
 
       afterAll(async () => {
-        if (!stack) return;
+        if (!stack) {
+          return;
+        }
         await running().stop();
         expect(running().log()).toContain(
           "[switchboard][reactor] Shutdown complete",
@@ -568,7 +578,9 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             reachable("127.0.0.1", switchboardPort + 1),
           ).resolves.toBe(false);
         } finally {
-          for (const socket of held) socket.destroy();
+          for (const socket of held) {
+            socket.destroy();
+          }
           await new Promise((resolve) => squatter.close(resolve));
         }
       },

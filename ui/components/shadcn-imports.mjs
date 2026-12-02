@@ -69,10 +69,14 @@ if (existsSync(staged)) {
 
 for (const dir of ["ui/components/ui", "ui/hooks"]) {
   const abs = join(root, dir);
-  if (!existsSync(abs)) continue;
+  if (!existsSync(abs)) {
+    continue;
+  }
   for (const file of filesIn(abs).filter((f) => /\.tsx?$/.test(f))) {
     const source = readFileSync(file, "utf8");
     const next = rewrite(source, file);
-    if (next !== source) writeFileSync(file, next);
+    if (next !== source) {
+      writeFileSync(file, next);
+    }
   }
 }

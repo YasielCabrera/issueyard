@@ -17,7 +17,9 @@ describe("stylesheet imports", () => {
     (file) => {
       const imports = read(file).match(/@import[^;]+;/g) ?? [];
       for (const line of imports) {
-        for (const compiled of COMPILED) expect(line).not.toMatch(compiled);
+        for (const compiled of COMPILED) {
+          expect(line).not.toMatch(compiled);
+        }
       }
     },
   );
@@ -52,6 +54,8 @@ describe.runIf(built || process.env.CI)("the built page", () => {
     ];
     const page = sheets.find((css) => count(css) === 1)!;
     expect(inline.map(count).reduce((a, b) => a + b, 0)).toBe(1);
-    for (const css of inline) expect(order(css)).toEqual(order(page));
+    for (const css of inline) {
+      expect(order(css)).toEqual(order(page));
+    }
   });
 });

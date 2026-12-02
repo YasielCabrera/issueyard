@@ -60,7 +60,9 @@ export const test = base.extend<
         intruder: renown.account("intruder", ACCOUNTS.intruder),
       };
       const renownUrl = renown.url;
-      if (!desktopOptions.renownOnline) await renown.goOffline();
+      if (!desktopOptions.renownOnline) {
+        await renown.goOffline();
+      }
       const dataDir = freshDataDir(desktopOptions.name ?? "e2e");
       const start = () =>
         startDesktopStack({
@@ -141,6 +143,8 @@ export async function finishFirstRun(page: Page, account: AccountName) {
     name: t("onboarding.hostKey.approve"),
   });
   await expect(done.or(approve)).toBeVisible({ timeout: 30_000 });
-  if (await approve.isVisible()) await approveHostKey(page, account);
+  if (await approve.isVisible()) {
+    await approveHostKey(page, account);
+  }
   await expect(done).toBeVisible();
 }

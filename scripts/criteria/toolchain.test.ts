@@ -15,7 +15,9 @@ const manifest = JSON.parse(readFileSync("package.json", "utf8")) as Manifest;
 
 let cleanups: (() => void)[] = [];
 afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
+  for (const cleanup of cleanups) {
+    cleanup();
+  }
   cleanups = [];
 });
 

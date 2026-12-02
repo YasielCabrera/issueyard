@@ -40,12 +40,18 @@ const wanted = (n: number) => only === undefined || only === n;
 const run = await startQ17(seed);
 const results: FixtureResult[] = [];
 try {
-  if (wanted(1)) results.push(await twoOfflineEdits(run, seed));
-  if (wanted(2))
+  if (wanted(1)) {
+    results.push(await twoOfflineEdits(run, seed));
+  }
+  if (wanted(2)) {
     results.push(await autosaveSession(run, seed, sizes.autosaves));
-  if (wanted(3)) results.push(await commentImport(run, seed, sizes.comments));
-  if (wanted(4))
+  }
+  if (wanted(3)) {
+    results.push(await commentImport(run, seed, sizes.comments));
+  }
+  if (wanted(4)) {
     results.push(await registryDocument(run, seed, sizes.registry));
+  }
 } catch (error) {
   console.error(
     "fixture failed:",

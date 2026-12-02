@@ -11,9 +11,13 @@ function viewerLocale(): string | undefined {
 }
 
 function toDate(value: DateInput): Date {
-  if (value instanceof Date) return value;
+  if (value instanceof Date) {
+    return value;
+  }
   const day = CALENDAR_DATE.exec(value);
-  if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+  if (day) {
+    return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+  }
   return new Date(value);
 }
 

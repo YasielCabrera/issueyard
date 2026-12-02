@@ -25,7 +25,9 @@ export function shortAddress(address: string) {
  */
 export function useAccount() {
   const auth = useRenownAuth();
-  if (!auth.address) return undefined;
+  if (!auth.address) {
+    return undefined;
+  }
   // Renown reports the EIP-55 form; users are identified by the lowercase one.
   const address = auth.address.toLowerCase();
   const short = shortAddress(address);

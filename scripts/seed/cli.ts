@@ -56,7 +56,9 @@ try {
   await drive.readable;
   const driveId = drive.documentId;
   const progress = (n: number) => {
-    if (n % 1000 === 0) process.stderr.write(`seeded ${n}/${count}\n`);
+    if (n % 1000 === 0) {
+      process.stderr.write(`seeded ${n}/${count}\n`);
+    }
   };
   const result =
     dataset === "documents"

@@ -43,9 +43,11 @@ function args(text: string) {
   let depth = 0;
   let start = 0;
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === "(") depth++;
-    else if (text[i] === ")") depth--;
-    else if (text[i] === "," && depth === 0) {
+    if (text[i] === "(") {
+      depth++;
+    } else if (text[i] === ")") {
+      depth--;
+    } else if (text[i] === "," && depth === 0) {
       parts.push(text.slice(start, i).trim());
       start = i + 1;
     }
@@ -59,12 +61,15 @@ export function resolve(value: string, tokens: Declarations): Oklab {
   const ref = /^var\((--[\w-]+)\)$/.exec(v);
   if (ref) {
     const next = tokens.get(ref[1]);
-    if (!next) throw new Error(`no value for ${ref[1]}`);
+    if (!next) {
+      throw new Error(`no value for ${ref[1]}`);
+    }
     return resolve(next, tokens);
   }
   const oklch = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(v);
-  if (oklch)
+  if (oklch) {
     return oklchToOklab(Number(oklch[1]), Number(oklch[2]), Number(oklch[3]));
+  }
   const hex = /^#([\da-f]{6})$/i.exec(v);
   if (hex) {
     const n = Number.parseInt(hex[1], 16);
@@ -77,7 +82,9 @@ export function resolve(value: string, tokens: Declarations): Oklab {
   const mix = /^color-mix\((.*)\)$/.exec(v);
   if (mix) {
     const [space, first, second] = args(mix[1]);
-    if (space !== "in oklab") throw new Error(`unsupported ${v}`);
+    if (space !== "in oklab") {
+      throw new Error(`unsupported ${v}`);
+    }
     const share = /^(.*) ([\d.]+)%$/.exec(first);
     const p = share ? Number(share[2]) / 100 : 0.5;
     const a = resolve(share ? share[1] : first, tokens);
@@ -102,7 +109,9 @@ export function apca(text: Rgb, background: Rgb): number {
   };
   const yText = luminance(text);
   const yBg = luminance(background);
-  if (Math.abs(yBg - yText) < 0.0005) return 0;
+  if (Math.abs(yBg - yText) < 0.0005) {
+    return 0;
+  }
   if (yBg > yText) {
     const sapc = (yBg ** 0.56 - yText ** 0.57) * 1.14;
     return sapc < 0.1 ? 0 : (sapc - 0.027) * 100;

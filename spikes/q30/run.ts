@@ -26,7 +26,9 @@ async function post(url: string, body: unknown, who: TestIdentity | null) {
   const headers: Record<string, string> = {
     "content-type": "application/json",
   };
-  if (who) headers.authorization = `Bearer ${await who.bearerToken()}`;
+  if (who) {
+    headers.authorization = `Bearer ${await who.bearerToken()}`;
+  }
   const response = await fetch(url, {
     method: "POST",
     headers,

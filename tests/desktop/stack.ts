@@ -95,9 +95,13 @@ const SOURCES = [
 const STAMP = path.join(projectRoot, ".ph", "ci-stacks", "build-stamp");
 
 function newestMtime(target: string): number {
-  if (!existsSync(target)) return 0;
+  if (!existsSync(target)) {
+    return 0;
+  }
   const stat = statSync(target);
-  if (!stat.isDirectory()) return stat.mtimeMs;
+  if (!stat.isDirectory()) {
+    return stat.mtimeMs;
+  }
   let newest = stat.mtimeMs;
   for (const entry of readdirSync(target)) {
     newest = Math.max(newest, newestMtime(path.join(target, entry)));
@@ -107,7 +111,9 @@ function newestMtime(target: string): number {
 
 /** Whether a source changed since the last build that finished. */
 export function buildIsStale(): boolean {
-  if (!existsSync(STAMP)) return true;
+  if (!existsSync(STAMP)) {
+    return true;
+  }
   const built = statSync(STAMP).mtimeMs;
   return SOURCES.some(
     (source) => newestMtime(path.join(projectRoot, source)) > built,
@@ -137,7 +143,9 @@ function run(args: string[]): void {
  * build empties `dist/`. Skipped while the build is fresh, unless forced.
  */
 export function buildDesktopStack(force = false): boolean {
-  if (!force && !buildIsStale()) return false;
+  if (!force && !buildIsStale()) {
+    return false;
+  }
   rmSync(STAMP, { force: true });
   run(["run", "connect", "build"]);
   run(["build"]);
@@ -199,8 +207,11 @@ export async function startPhRun(spec: {
     env.DBUS_SESSION_BUS_ADDRESS = "unix:path=/nonexistent";
   }
   for (const [name, value] of Object.entries(spec.env ?? {})) {
-    if (value === undefined) delete env[name];
-    else env[name] = value;
+    if (value === undefined) {
+      delete env[name];
+    } else {
+      env[name] = value;
+    }
   }
   const child = spawn(phCli, ["run", ...spec.args], {
     cwd: projectRoot,
@@ -221,9 +232,13 @@ export async function startPhRun(spec: {
 
   const stop = async () => {
     const pid = child.pid;
-    if (!state.ended && pid !== undefined) process.kill(-pid, "SIGTERM");
+    if (!state.ended && pid !== undefined) {
+      process.kill(-pid, "SIGTERM");
+    }
     const killer = setTimeout(() => {
-      if (pid !== undefined && !state.ended) process.kill(-pid, "SIGKILL");
+      if (pid !== undefined && !state.ended) {
+        process.kill(-pid, "SIGKILL");
+      }
     }, 30_000);
     const code = await exited;
     clearTimeout(killer);
@@ -234,7 +249,9 @@ export async function startPhRun(spec: {
   const deadline = Date.now() + (spec.readyTimeoutMs ?? 120_000);
   while (!state.ended) {
     const ready = await Promise.all(spec.readyUrls.map(isReady));
-    if (ready.every(Boolean)) return { dataDir, log: () => output, stop };
+    if (ready.every(Boolean)) {
+      return { dataDir, log: () => output, stop };
+    }
     if (Date.now() > deadline) {
       await stop();
       throw new StackStartError(
@@ -311,7 +328,9 @@ if (import.meta.main) {
     secretStore: args.includes("--keychain") ? "system" : "file",
     onOutput: (chunk) => process.stdout.write(chunk),
   }).catch((error: unknown) => {
-    if (error instanceof StackStartError) console.error(error.message);
+    if (error instanceof StackStartError) {
+      console.error(error.message);
+    }
     throw error;
   });
   console.log(

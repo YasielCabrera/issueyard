@@ -111,7 +111,9 @@ async function driveStorage(client: IReactorClient, driveId: string) {
       { cursor, limit: 500 },
     );
     childEdges += page.results.length;
-    if (!page.nextCursor || page.results.length === 0) break;
+    if (!page.nextCursor || page.results.length === 0) {
+      break;
+    }
     cursor = page.nextCursor;
   }
   const state = drive.state as Record<string, unknown>;
@@ -141,7 +143,9 @@ async function waitFor<T>(
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     const value = await probe();
-    if (value !== undefined) return value;
+    if (value !== undefined) {
+      return value;
+    }
     await new Promise((resolve) => setTimeout(resolve, everyMs));
   }
   return undefined;
@@ -218,8 +222,9 @@ async function coldSync(
   try {
     await peer.attachDrive(driveId);
     const pull = () => {
-      for (const remote of peer.syncManager.list())
+      for (const remote of peer.syncManager.list()) {
         peer.syncManager.triggerPull(remote.meta.name);
+      }
     };
     // The newest document is the last to arrive; then check that all did.
     const lastArrived = await waitFor(
@@ -316,7 +321,9 @@ async function runOne(spec: RunSpec, progressFile: string) {
         start: seededTo,
         count: at - seededTo,
         onProgress: (created) => {
-          if (created % 200 === 0) progress(`seeded ${created}`);
+          if (created % 200 === 0) {
+            progress(`seeded ${created}`);
+          }
         },
       });
       ids.push(...seeded.ids);
@@ -367,7 +374,9 @@ async function runOne(spec: RunSpec, progressFile: string) {
     }
     const seedMs = Date.now() - seedStart;
     const last = checkpoints.at(-1);
-    if (!last) throw new Error("no checkpoint");
+    if (!last) {
+      throw new Error("no checkpoint");
+    }
     const storage = await driveStorage(switchboard.client, driveId);
     const allIds = [...ids, ...probeIds];
 
@@ -453,9 +462,9 @@ function runChild(spec: RunSpec, out: string, progressFile: string) {
           return null;
         }
       })();
-      if (signal === "SIGKILL")
+      if (signal === "SIGKILL") {
         resolve({ ...spec, stopped: "at the 30-minute cap", reached });
-      else if (code === 0) {
+      } else if (code === 0) {
         resolve(
           JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>,
         );
@@ -489,8 +498,9 @@ if (process.env.Q24_ONE) {
     .split(",")
     .map((entry) => {
       const [drive, size] = entry.trim().split(":");
-      if (drive !== "reactor-drive" && drive !== "document-drive")
+      if (drive !== "reactor-drive" && drive !== "document-drive") {
         throw new Error(`bad Q24_PLAN entry: ${entry}`);
+      }
       return { drive, size: Number(size) };
     });
   const work = join(TEST_DATA_ROOT, `q24-runs-${process.pid}`);
@@ -547,7 +557,9 @@ if (process.env.Q24_ONE) {
 }
 
 function summary(record: Record<string, unknown>) {
-  if (!("numberedMs" in record)) return JSON.stringify(record).slice(0, 400);
+  if (!("numberedMs" in record)) {
+    return JSON.stringify(record).slice(0, 400);
+  }
   const r = record as unknown as {
     seedMs: number;
     storedMs: Timing;

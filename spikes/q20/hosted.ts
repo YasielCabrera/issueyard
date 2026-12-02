@@ -108,7 +108,9 @@ async function freePort(): Promise<number> {
 }
 
 async function stopChild(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null) return;
+  if (child.exitCode !== null) {
+    return;
+  }
   const exited = new Promise<void>((resolve) =>
     child.once("exit", () => {
       resolve();
@@ -218,7 +220,9 @@ export async function runHosted() {
     );
     const base = `http://127.0.0.1:${port}`;
     const ready = await waitFor(async () => {
-      if (switchboard?.exitCode !== null) return "exited";
+      if (switchboard?.exitCode !== null) {
+        return "exited";
+      }
       const response = await fetch(`${base}/health`).catch(() => undefined);
       return response?.ok ? "ready" : undefined;
     }, 120_000);
@@ -307,7 +311,9 @@ export async function runHosted() {
       write,
     };
   } finally {
-    if (switchboard) await stopChild(switchboard);
+    if (switchboard) {
+      await stopChild(switchboard);
+    }
     await console_.stop();
     await renown.stop();
     rmSync(dir, { recursive: true, force: true });

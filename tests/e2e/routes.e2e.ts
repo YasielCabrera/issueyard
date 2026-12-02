@@ -38,8 +38,9 @@ test("check 4: a cold deep link waits for drives instead of showing not found", 
 }) => {
   await page.addInitScript((text) => {
     new MutationObserver(() => {
-      if (document.documentElement.innerText.includes(text))
+      if (document.documentElement.innerText.includes(text)) {
         Object.assign(window, { sawNotFound: true });
+      }
     }).observe(document, {
       subtree: true,
       childList: true,

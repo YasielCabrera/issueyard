@@ -79,7 +79,9 @@ test("opens a console session for the host key and signs as the owner once appro
   const subject = delegation();
   expect(subject.status(owner)).toEqual({ state: "none", did: renown.did });
   const started = subject.start(owner, false);
-  if (started.state !== "pending") throw new Error(started.state);
+  if (started.state !== "pending") {
+    throw new Error(started.state);
+  }
   const url = new URL(started.approveUrl);
   expect(`${url.origin}${url.pathname}`).toBe(`${double.url}/console`);
   expect(url.searchParams.get("connect")).toBe(renown.did);
@@ -119,7 +121,9 @@ test("reports an approval nobody finished, and opens a new session when asked ag
 test("drops an approval made with another wallet", async () => {
   const subject = delegation();
   const started = subject.start(owner, false);
-  if (started.state !== "pending") throw new Error(started.state);
+  if (started.state !== "pending") {
+    throw new Error(started.state);
+  }
   await approve(started.approveUrl, "other");
   await expect(settle(subject, owner)).resolves.toEqual({
     state: "unfinished",

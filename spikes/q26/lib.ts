@@ -123,7 +123,9 @@ export async function signedOperations(
 /** Operation count per scope, or null when the side lacks the document. */
 export async function countsOf(client: IReactorClient, documentId: string) {
   const document = await client.read.get(documentId).catch(() => undefined);
-  if (!document) return null;
+  if (!document) {
+    return null;
+  }
   const operations = await signedOperations(client, documentId);
   return Object.fromEntries(
     SCOPES.map((scope) => [
@@ -225,7 +227,9 @@ export class OriginGate {
 }
 
 export function sameSignature(a?: SignedOperation, b?: SignedOperation) {
-  if (!a || !b) return false;
+  if (!a || !b) {
+    return false;
+  }
   return (
     a.address === b.address &&
     a.appKey === b.appKey &&

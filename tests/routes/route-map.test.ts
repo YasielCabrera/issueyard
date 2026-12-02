@@ -52,6 +52,8 @@ describe("reserved names (12 §6.1)", () => {
     for (const slug of RESERVED_WORKSPACE_SLUGS.filter((s) => s.length > 1)) {
       expect(slug).toMatch(WORKSPACE_SLUG);
     }
-    for (const key of RESERVED_PROJECT_KEYS) expect(key).toMatch(PROJECT_KEY);
+    for (const key of RESERVED_PROJECT_KEYS) {
+      expect(key).toMatch(PROJECT_KEY);
+    }
   });
 });

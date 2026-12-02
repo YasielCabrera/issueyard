@@ -496,7 +496,9 @@ try {
   };
   console.log(writeReport("spikes/q03/last-run.json", report));
 } finally {
-  for (const peer of peers) await peer.stop().catch(() => undefined);
+  for (const peer of peers) {
+    await peer.stop().catch(() => undefined);
+  }
   await switchboard.stop();
   await renown.stop();
 }

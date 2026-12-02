@@ -35,7 +35,9 @@ The tag example below is in a code block and is not a criterion:
 
 let cleanups: (() => void)[] = [];
 afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
+  for (const cleanup of cleanups) {
+    cleanup();
+  }
   cleanups = [];
 });
 

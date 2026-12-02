@@ -13,13 +13,17 @@ const ROOT = join(import.meta.dirname, "../..");
 
 function spec(number: string) {
   const found = readSpec(ROOT, number);
-  if (!found) throw new Error(`docs/specs has no spec ${number}`);
+  if (!found) {
+    throw new Error(`docs/specs has no spec ${number}`);
+  }
   return found;
 }
 
 function section(text: string, title: RegExp): Section {
   const found = sections(text).find((s) => title.test(s.title));
-  if (!found) throw new Error(`no section matching ${title}`);
+  if (!found) {
+    throw new Error(`no section matching ${title}`);
+  }
   return found;
 }
 
@@ -40,7 +44,9 @@ function requiredSpikes(): number[] {
   const criterion = parseSpec(testing.file, testing.text).criteria.find(
     (c) => c.id === "AC 16-6",
   );
-  if (!criterion) throw new Error("16 has no AC 16-6");
+  if (!criterion) {
+    throw new Error("16 has no AC 16-6");
+  }
   const named = criterion.text.split("first two tables")[1] ?? "";
   return [...new Set([...ids, ...spikeIds(named.split(".")[0] ?? "")])];
 }
@@ -61,7 +67,9 @@ type OpenPart = { spike: number; part: string; names: string; closes: string };
 function openParts(): OpenPart[] {
   const text = readFileSync(join(ROOT, "spikes/open-parts.md"), "utf8");
   const table = tables(section(text, /^Spike parts still open/).body).at(0);
-  if (!table) throw new Error("spikes/open-parts.md has no table");
+  if (!table) {
+    throw new Error("spikes/open-parts.md has no table");
+  }
   return table.rows.map(({ cells }) => ({
     spike: spikeIds(cells[0] ?? "")[0] ?? Number.NaN,
     part: cells[1] ?? "",

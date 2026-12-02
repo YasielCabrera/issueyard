@@ -10,9 +10,14 @@ function theme(dark: boolean): Declarations {
   const tokens: Declarations = new Map();
   for (const file of ["style.css", "ui/style.css"]) {
     const css = read(file);
-    for (const [k, v] of declarationsOf(css, ":root")) tokens.set(k, v);
-    if (dark)
-      for (const [k, v] of declarationsOf(css, ":root.dark")) tokens.set(k, v);
+    for (const [k, v] of declarationsOf(css, ":root")) {
+      tokens.set(k, v);
+    }
+    if (dark) {
+      for (const [k, v] of declarationsOf(css, ":root.dark")) {
+        tokens.set(k, v);
+      }
+    }
   }
   return tokens;
 }

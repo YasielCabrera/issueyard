@@ -112,7 +112,9 @@ export async function runVetra() {
   const browser = await chromium.launch({ headless: true });
   try {
     const ready = await waitFor(async () => {
-      if (vetra.exitCode !== null) return "exited";
+      if (vetra.exitCode !== null) {
+        return "exited";
+      }
       const health = await fetch(`${switchboardUrl}/health`).catch(() => null);
       const studio = await fetch(studioUrl).catch(() => null);
       return health?.ok && studio?.ok ? "ready" : undefined;
@@ -195,9 +197,11 @@ export async function runVetra() {
       let text = "";
       // Vite optimizes dependencies on the first visit; a reload loads them.
       for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt === 0)
+        if (attempt === 0) {
           await page.goto(url, { waitUntil: "domcontentloaded" });
-        else await page.reload({ waitUntil: "domcontentloaded" });
+        } else {
+          await page.reload({ waitUntil: "domcontentloaded" });
+        }
         const shown = await page
           .waitForFunction(
             (source) => new RegExp(source).test(document.body.innerText),
@@ -207,7 +211,9 @@ export async function runVetra() {
           .then(() => true)
           .catch(() => false);
         text = await page.evaluate(() => document.body.innerText);
-        if (shown) return { url, shown, text: text.slice(0, 300) };
+        if (shown) {
+          return { url, shown, text: text.slice(0, 300) };
+        }
       }
       return { url, shown: false, text: text.slice(0, 300) };
     };
@@ -219,12 +225,13 @@ export async function runVetra() {
         const ph = (
           window as unknown as { ph?: { reactorClient?: PageReactor } }
         ).ph;
-        if (!ph?.reactorClient)
+        if (!ph?.reactorClient) {
           return {
             revision: null,
             operations: [],
             error: "no window.ph.reactorClient",
           };
+        }
         try {
           const document = await ph.reactorClient.read.get(id);
           const page = await ph.reactorClient.read.getOperations(
@@ -325,10 +332,13 @@ export async function runVetra() {
     }
     const stillUp = [];
     for (const port of [VETRA_SWITCHBOARD_PORT, VETRA_STUDIO_PORT]) {
-      if (await portInUse(port)) stillUp.push(port);
+      if (await portInUse(port)) {
+        stillUp.push(port);
+      }
     }
-    if (stillUp.length > 0)
+    if (stillUp.length > 0) {
       console.error(`vetra ports still open: ${stillUp.join(", ")} (${stop})`);
+    }
     await renown.stop();
     rmSync(userData, { recursive: true, force: true });
   }

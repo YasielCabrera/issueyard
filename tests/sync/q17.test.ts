@@ -34,8 +34,9 @@ function expectCleanMerge(result: FixtureResult) {
   expect(result.converged).toBe(true);
   expect(result.anyDeadLetter).toBe(false);
   expect(result.anyPeerInErrorStatus).toBe(false);
-  for (const peer of Object.values(result.peers))
+  for (const peer of Object.values(result.peers)) {
     expect(peer.syncStatus).toBe("SYNCED");
+  }
 }
 
 describe("Q17 fixtures on two reactors", () => {

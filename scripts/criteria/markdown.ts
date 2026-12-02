@@ -48,11 +48,15 @@ export function sections(text: string): Section[] {
   const result: Section[] = [];
   lines.forEach((line, index) => {
     const heading = parseHeading(line.text);
-    if (!heading) return;
+    if (!heading) {
+      return;
+    }
     const body: Line[] = [];
     for (const next of lines.slice(index + 1)) {
       const nested = parseHeading(next.text);
-      if (nested && nested.level <= heading.level) break;
+      if (nested && nested.level <= heading.level) {
+        break;
+      }
       body.push(next);
     }
     result.push({ ...heading, line: line.number, body });
@@ -78,7 +82,9 @@ export function tables(lines: Line[]): Table[] {
       lines[i].text.trimStart().startsWith("|") &&
       lines[i + 1].number === lines[i].number + 1 &&
       SEPARATOR.test(lines[i + 1].text.trim());
-    if (!isHeader) continue;
+    if (!isHeader) {
+      continue;
+    }
     const table: Table = { header: splitRow(lines[i].text), rows: [] };
     let j = i + 2;
     while (

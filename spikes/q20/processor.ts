@@ -47,9 +47,13 @@ class DispatchingProcessor implements IProcessor {
 
   async onOperations(operations: OperationWithContext[]): Promise<void> {
     for (const { operation } of operations) {
-      if (operation.action.type !== "ADD_ITEM" || operation.error) continue;
+      if (operation.action.type !== "ADD_ITEM" || operation.error) {
+        continue;
+      }
       const input = operation.action.input as { id: string; label: string };
-      if (!input.label.startsWith(TRIGGER_PREFIX)) continue;
+      if (!input.label.startsWith(TRIGGER_PREFIX)) {
+        continue;
+      }
       const target = input.label.slice(TRIGGER_PREFIX.length);
       const record: DispatchRecord = {
         tag: input.id,

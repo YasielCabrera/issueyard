@@ -78,7 +78,9 @@ export class CredentialKeep {
   }
 
   #read(): Partial<Record<string, KeptEntry>> {
-    if (!existsSync(this.#file)) return {};
+    if (!existsSync(this.#file)) {
+      return {};
+    }
     return JSON.parse(readFileSync(this.#file, "utf8")) as Partial<
       Record<string, KeptEntry>
     >;
@@ -106,7 +108,9 @@ export class CredentialKeep {
 
   delete(address: string, appDid: string): void {
     const entries = this.#read();
-    if (!(keyOf(address, appDid) in entries)) return;
+    if (!(keyOf(address, appDid) in entries)) {
+      return;
+    }
     delete entries[keyOf(address, appDid)];
     this.#write(entries);
   }
@@ -214,10 +218,14 @@ export async function isKeepable(
   address: string,
   appDid: string,
 ): Promise<boolean> {
-  if (row.revoked) return false;
+  if (row.revoked) {
+    return false;
+  }
   const expected = address.toLowerCase();
   const parts = row.issuerId.split(":");
-  if (parts.length !== 5) return false;
+  if (parts.length !== 5) {
+    return false;
+  }
   const [scheme, method, , chainId, issuer] = parts as [
     string,
     string,
@@ -258,10 +266,15 @@ export async function lookupCredentials(
   }
   const keepable: CredentialRow[] = [];
   for (const row of answer.rows) {
-    if (await isKeepable(row, address, appDid)) keepable.push(row);
+    if (await isKeepable(row, address, appDid)) {
+      keepable.push(row);
+    }
   }
-  if (keepable.length > 0) deps.keep.set(address, appDid, keepable, deps.now());
-  else deps.keep.delete(address, appDid);
+  if (keepable.length > 0) {
+    deps.keep.set(address, appDid, keepable, deps.now());
+  } else {
+    deps.keep.delete(address, appDid);
+  }
   // Never a revoked row, whatever `includeRevoked` asks: the SDK's trust
   // policy asks for them and accepts any row that binds the key.
   return { rows: answer.rows.filter((row) => !row.revoked), from: "renown" };
@@ -281,7 +294,9 @@ export async function keepVerified(
   const address = credential.issuer.ethereumAddress.toLowerCase();
   const appDid = credential.credentialSubject.id;
   const row = rowOf(credential, chainId);
-  if (!(await isKeepable(row, address, appDid))) return false;
+  if (!(await isKeepable(row, address, appDid))) {
+    return false;
+  }
   keep.set(address, appDid, [row], now);
   return true;
 }
@@ -313,7 +328,9 @@ export function renownUpstream(
   // Renown's answer to `/api/switchboard`, kept once it gave one.
   let endpoint: { url: string | undefined } | undefined;
   const discover = async () => {
-    if (endpoint) return endpoint.url;
+    if (endpoint) {
+      return endpoint.url;
+    }
     const response = await fetch(new URL("/api/switchboard", renownUrl), {
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
@@ -363,7 +380,9 @@ export function renownUpstream(
       const response = await fetch(url, {
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
-      if (response.status === 404) return { kind: "answer", rows: [] };
+      if (response.status === 404) {
+        return { kind: "answer", rows: [] };
+      }
       if (!response.ok) {
         return { kind: "unreachable", reason: `status ${response.status}` };
       }

@@ -748,7 +748,9 @@
     "vitest/padding-around-after-all-blocks": "error",
     "vitest/prefer-expect-resolves": "error",
     "vitest/prefer-importing-vitest-globals": "error",
-    "vitest/prefer-to-have-length": "error"
+    "vitest/prefer-to-have-length": "error",
+    // Fixed with --fix when it was turned on.
+    "eslint/curly": "error"
   },
   "overrides": [
     {

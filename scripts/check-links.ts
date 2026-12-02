@@ -27,8 +27,9 @@ export function anchors(markdown: string): Set<string> {
       seen.set(base, count + 1);
       found.add(count === 0 ? base : `${base}-${count}`);
     }
-    for (const match of line.text.matchAll(/\bid="([^"]+)"/g))
+    for (const match of line.text.matchAll(/\bid="([^"]+)"/g)) {
       found.add(match[1]);
+    }
   }
   return found;
 }
@@ -38,7 +39,9 @@ export function linksIn(markdown: string): { line: number; target: string }[] {
   for (const line of proseLines(markdown)) {
     const text = line.text.replaceAll(/(`+).*?\1/g, "");
     const reference = REFERENCE.exec(text);
-    if (reference) links.push({ line: line.number, target: reference[1] });
+    if (reference) {
+      links.push({ line: line.number, target: reference[1] });
+    }
     for (const match of text.matchAll(INLINE_LINK)) {
       links.push({ line: line.number, target: match[1] });
     }
@@ -47,7 +50,9 @@ export function linksIn(markdown: string): { line: number; target: string }[] {
 }
 
 function markdownFiles(path: string): string[] {
-  if (!statSync(path).isDirectory()) return [path];
+  if (!statSync(path).isDirectory()) {
+    return [path];
+  }
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? markdownFiles(join(path, entry.name))
@@ -62,7 +67,9 @@ export function checkLinks(root: string, paths: string[]): string[] {
   const failures: string[] = [];
   const cache = new Map<string, Set<string>>();
   const anchorsOf = (file: string) => {
-    if (!cache.has(file)) cache.set(file, anchors(readFileSync(file, "utf8")));
+    if (!cache.has(file)) {
+      cache.set(file, anchors(readFileSync(file, "utf8")));
+    }
     return cache.get(file) ?? new Set<string>();
   };
   const files = paths
@@ -71,7 +78,9 @@ export function checkLinks(root: string, paths: string[]): string[] {
   for (const file of files) {
     const name = relative(root, file);
     for (const { line, target } of linksIn(readFileSync(file, "utf8"))) {
-      if (!target || EXTERNAL.test(target)) continue;
+      if (!target || EXTERNAL.test(target)) {
+        continue;
+      }
       const hash = target.indexOf("#");
       const path = hash === -1 ? target : target.slice(0, hash);
       const anchor =
@@ -103,7 +112,9 @@ if (import.meta.main) {
     process.cwd(),
     paths.length > 0 ? paths : ["docs/specs"],
   );
-  for (const failure of failures) console.error(failure);
+  for (const failure of failures) {
+    console.error(failure);
+  }
   console.log(
     failures.length === 0
       ? "Links and anchors: ok"

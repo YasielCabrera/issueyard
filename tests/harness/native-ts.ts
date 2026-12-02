@@ -9,7 +9,9 @@ let enabled = false;
  * `.ts` file exists. Files under node_modules are never rewritten.
  */
 export function enableNativeTs(): void {
-  if (enabled) return;
+  if (enabled) {
+    return;
+  }
   enabled = true;
   registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -22,7 +24,9 @@ export function enableNativeTs(): void {
           specifier.endsWith(".js") &&
           parent.startsWith("file:") &&
           !parent.includes("/node_modules/");
-        if (!rewritable) throw error;
+        if (!rewritable) {
+          throw error;
+        }
         return nextResolve(specifier.replace(/\.js$/, ".ts"), context);
       }
     },

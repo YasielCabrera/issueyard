@@ -37,7 +37,9 @@ export function ThemeMenu() {
         <DropdownMenuRadioGroup
           value={choice}
           onValueChange={(value) => {
-            if (isChoice(value)) setTheme(value);
+            if (isChoice(value)) {
+              setTheme(value);
+            }
           }}
         >
           <DropdownMenuRadioItem value="light">
