@@ -21,6 +21,11 @@
     "exactOptionalPropertyTypes": true,
     "types": []
   },
-  "include": ["**/*.js", "**/outputs.d.ts", "types.d.ts"],
+  "include": [
+    "**/*.js",
+    "**/outputs.d.ts",
+    "types.d.ts",
+    "plugin-configs.d.ts"
+  ],
   "exclude": ["**/outputs.js", "desktop/tauri-shell", "**/node_modules"]
 }
