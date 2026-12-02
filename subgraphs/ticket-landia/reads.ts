@@ -1363,9 +1363,12 @@ export async function changesAfter(
     .orderBy("seq")
     .limit(CHANGE_BATCH + 1)
     .execute();
+  // 18: `reset` when the cursor is older than the 24 h prune, that is when
+  // the row it names is gone, even if no later row went with it: the
+  // subscriber has been away for a day and refetches what it shows.
   const pruned =
     oldest?.seq != null &&
-    BigInt(cursor) + 1n < BigInt(oldest.seq) &&
+    BigInt(cursor) < BigInt(oldest.seq) &&
     cursor !== "0";
   const reset = pruned || rows.length > CHANGE_BATCH;
   const kept = rows.slice(0, CHANGE_BATCH);
