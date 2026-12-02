@@ -13,6 +13,7 @@ import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
 import { publishActionTarget } from "./actions/action-target.js";
 import { useOpenTicketRow } from "./actions/open-ticket.js";
+import { matchingCount, useMatchingRows } from "./actions/select-matching.js";
 import { TicketDialogs, type TicketDialog } from "./actions/ticket-dialogs.js";
 import { useRecordRecentTicket } from "./prefs/account-prefs.js";
 import { Board } from "./board.js";
@@ -239,13 +240,19 @@ export function ViewScreen(props: ViewScreenProps) {
     // Selection clears on layout or view change (06).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, overlayId]);
+  const matching = useMatchingRows(query, list.rowsById);
   useEffect(() => {
-    // Tickets that leave the view are deselected.
+    // Tickets that leave the view are deselected; "all matching" keeps the unloaded ones.
     const ids = new Set(order.map((r) => r.id));
-    const kept = [...selection.ids].filter((id) => ids.has(id));
+    const kept = [...selection.ids].filter(
+      (id) => ids.has(id) || matching.extra.has(id),
+    );
     if (kept.length !== selection.ids.size) selection.set(kept);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order]);
+  useEffect(() => {
+    if (selection.ids.size === 0 && matching.extra.size > 0) matching.forget();
+  }, [selection.ids.size, matching]);
 
   const writer = canWrite(data.role);
   const edits = useViewEdits({ data, list, scope: props.scope });
@@ -263,9 +270,9 @@ export function ViewScreen(props: ViewScreenProps) {
   const selectedRows = useMemo(
     () =>
       [...selection.ids]
-        .map((id) => list.rowsById.get(id))
+        .map((id) => matching.rowOf(id))
         .filter((r): r is TicketRow => !!r),
-    [selection.ids, list.rowsById],
+    [selection.ids, matching],
   );
   useEffect(() => {
     const rows = selectedRows.length ? selectedRows : openRow ? [openRow] : [];
@@ -334,6 +341,13 @@ export function ViewScreen(props: ViewScreenProps) {
     bulk: edits.bulk,
     tree,
     search: debouncedSearch,
+    rowOf: matching.rowOf,
+    matching: {
+      count: matchingCount(groups, query),
+      busy: matching.busy,
+      selectAll: () =>
+        void matching.loadAll().then((ids) => selection.set(ids)),
+    },
     ticketDialog: (kind, rows) => setTicketDialog({ kind, rows }),
     newTicketIn: (groupKey) =>
       void navigate({

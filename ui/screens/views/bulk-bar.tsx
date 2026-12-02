@@ -25,6 +25,7 @@ import {
   projectById,
   ticketKey,
 } from "./model/workspace.js";
+import { MATCHING_LIMIT } from "./actions/select-matching.js";
 import { useView } from "./view-context.js";
 
 function Menu(props: { label: string; children: ReactNode }) {
@@ -48,9 +49,14 @@ export function BulkBar(props: {
   const view = useView();
   const { data } = view;
   const rows = [...view.selection.ids]
-    .map((id) => view.list.rowsById.get(id))
+    .map((id) => view.rowOf(id))
     .filter((r): r is TicketRow => !!r);
   if (rows.length === 0) return null;
+  const { count } = view.matching;
+  const more =
+    count === null
+      ? view.groups.some((g) => g.hasMore)
+      : count > view.order.length && rows.length < count;
   const writer = canWrite(data.role);
   const change = (c: BulkChange) => void view.bulk(rows, c);
   const workspaceScope = view.scope.kind === "workspace";
@@ -92,6 +98,20 @@ export function BulkBar(props: {
       <span className="me-1 tabular-nums">
         {t("views.bulk.count", { count: rows.length })}
       </span>
+      {more && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={view.matching.busy}
+          onClick={view.matching.selectAll}
+        >
+          {count === null
+            ? t("views.bulk.selectMatchingAll")
+            : t("views.bulk.selectMatching", {
+                count: Math.min(count, MATCHING_LIMIT),
+              })}
+        </Button>
+      )}
       {writer && (
         <>
           <Menu label={t("views.menu.status")}>

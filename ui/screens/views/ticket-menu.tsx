@@ -70,7 +70,7 @@ export function TicketMenuItems(props: {
     view.selection.ids.has(props.row.id) && view.selection.ids.size > 1;
   const rows = selected
     ? [...view.selection.ids]
-        .map((id) => view.list.rowsById.get(id))
+        .map((id) => view.rowOf(id))
         .filter((r): r is TicketRow => !!r)
     : [props.row];
   const single = !selected;

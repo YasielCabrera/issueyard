@@ -38,6 +38,10 @@ export type ViewApi = {
   /** Runs a plan with overlays, a result toast and one Undo. */
   apply(plan: EditPlan): Promise<void>;
   bulk(rows: readonly TicketRow[], change: BulkChange): Promise<void>;
+  /** A selected ticket's row: loaded, or fetched by "Select all matching". */
+  rowOf(id: string): TicketRow | undefined;
+  /** "Select all N matching"; `count` is null when it isn't known. */
+  matching: { count: number | null; busy: boolean; selectAll: () => void };
   /** The view's search text, debounced; titles mark its words. */
   search: string;
   /** Nested sub-tickets and relation rows of the shown rows. */

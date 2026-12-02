@@ -57,4 +57,7 @@ export const viewsActions = {
   "views.relation.duplicateOf": "Duplicate of",
   "views.relation.duplicatedBy": "Duplicated by",
   "views.relation.relatedTo": "Related to",
+
+  "views.bulk.selectMatching": "Select all {count, number} matching",
+  "views.bulk.selectMatchingAll": "Select all matching",
 } as const;
