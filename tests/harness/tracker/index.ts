@@ -284,3 +284,91 @@ export async function until<T>(
   }
   return value;
 }
+
+export type WsMessage = {
+  id?: string;
+  type: string;
+  payload?: {
+    data?: Record<string, unknown> | null;
+    errors?: { message: string; extensions?: Record<string, unknown> }[];
+  } & Record<string, unknown>;
+};
+
+/**
+ * One graphql-ws connection (`graphql-transport-ws`) to the Switchboard's
+ * `/graphql/subscriptions`, signed in as the caller, as Connect opens it.
+ */
+export async function openSubscriptions(
+  url: string,
+  caller: TestIdentity,
+  headers: Record<string, string> = {},
+) {
+  // Node's WebSocket takes extra headers, such as Origin, in its options.
+  const Socket = WebSocket as unknown as new (
+    url: string,
+    options: { protocols: string; headers: Record<string, string> },
+  ) => WebSocket;
+  const socket = new Socket(
+    `${url.replace("http", "ws")}/graphql/subscriptions`,
+    { protocols: "graphql-transport-ws", headers },
+  );
+  const messages: WsMessage[] = [];
+  const waiters = new Set<() => void>();
+  socket.onmessage = (event) => {
+    messages.push(JSON.parse(String(event.data)) as WsMessage);
+    for (const wake of waiters) wake();
+  };
+  const closed = new Promise<number>((resolve) => {
+    socket.onclose = (event) => resolve(event.code);
+  });
+  await new Promise<void>((resolve, reject) => {
+    socket.onopen = () => resolve();
+    socket.onerror = () => reject(new Error("WebSocket failed"));
+  });
+  const token = await caller.bearerToken();
+  socket.send(
+    JSON.stringify({
+      type: "connection_init",
+      payload: { authorization: `Bearer ${token}` },
+    }),
+  );
+  /** Waits until a message passes `match`, up to `ms`. */
+  const next = (match: (m: WsMessage) => boolean, ms = 10_000) =>
+    new Promise<WsMessage>((resolve, reject) => {
+      const check = () => {
+        const found = messages.find(match);
+        if (!found) return;
+        messages.splice(messages.indexOf(found), 1);
+        waiters.delete(check);
+        clearTimeout(timer);
+        resolve(found);
+      };
+      const timer = setTimeout(() => {
+        waiters.delete(check);
+        reject(new Error(`no matching message in ${ms} ms`));
+      }, ms);
+      waiters.add(check);
+      check();
+    });
+  await next((m) => m.type === "connection_ack");
+  return {
+    messages,
+    next,
+    closed,
+    subscribe(id: string, query: string, variables: Record<string, unknown>) {
+      socket.send(
+        JSON.stringify({
+          id,
+          type: "subscribe",
+          payload: { query, variables },
+        }),
+      );
+    },
+    complete(id: string) {
+      socket.send(JSON.stringify({ id, type: "complete" }));
+    },
+    close() {
+      socket.close();
+    },
+  };
+}

@@ -1,0 +1,135 @@
+// The indexChanges subscription over graphql-ws at /graphql/subscriptions,
+// as Connect opens it, and indexStatus.total.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { TestIdentity } from "../harness/renown/index.js";
+import {
+  openSubscriptions,
+  startTracker,
+  type Tracker,
+  type TrackerWorkspace,
+  type WsMessage,
+} from "../harness/tracker/index.js";
+
+let tracker: Tracker;
+let alice: TestIdentity;
+let workspace: TrackerWorkspace;
+let projectId: string;
+
+const CHANGES = `subscription ($workspaceId: PHID!, $cursor: String) {
+  indexChanges(workspaceId: $workspaceId, cursor: $cursor) {
+    cursor reset changes { kind id projectId }
+  }
+}`;
+
+type Batch = {
+  cursor: string;
+  reset: boolean;
+  changes: { kind: string; id: string; projectId: string | null }[];
+};
+
+const batchOf = (message: WsMessage) =>
+  (message.payload?.data as { indexChanges: Batch } | undefined)?.indexChanges;
+
+beforeAll(async () => {
+  tracker = await startTracker();
+  alice = await tracker.identity("alice");
+  workspace = await tracker.createWorkspace(alice, "live");
+  projectId = await tracker.createProject(alice, workspace, "LV");
+}, 120_000);
+
+afterAll(async () => {
+  await tracker?.stop();
+});
+
+describe("indexChanges", () => {
+  // AC 02-7
+  it("delivers a ticket change made on the owner to a subscriber within 2 seconds", async () => {
+    const connection = await openSubscriptions(tracker.switchboard.url, alice);
+    try {
+      connection.subscribe("1", CHANGES, {
+        workspaceId: workspace.workspaceId,
+        cursor: null,
+      });
+      // The subscription starts at the newest change; give it a moment to.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const started = Date.now();
+      const ticketId = await tracker.createTicket(
+        workspace,
+        projectId,
+        "Seen live",
+      );
+      const event = await connection.next(
+        (m) =>
+          m.id === "1" &&
+          m.type === "next" &&
+          !!batchOf(m)?.changes.some((c) => c.id === ticketId),
+        2_000,
+      );
+      expect(Date.now() - started).toBeLessThanOrEqual(2_000);
+      expect(batchOf(event)).toMatchObject({
+        reset: false,
+        changes: expect.arrayContaining([
+          { kind: "TICKET", id: ticketId, projectId },
+        ]) as unknown,
+      });
+    } finally {
+      connection.close();
+    }
+  }, 30_000);
+
+  it("refuses a second indexChanges on one connection, and allows one on another", async () => {
+    const first = await openSubscriptions(tracker.switchboard.url, alice);
+    const second = await openSubscriptions(tracker.switchboard.url, alice);
+    try {
+      const variables = { workspaceId: workspace.workspaceId, cursor: "0" };
+      first.subscribe("a", CHANGES, variables);
+      await first.next((m) => m.id === "a" && m.type === "next");
+      first.subscribe("b", CHANGES, variables);
+      const refused = await first.next(
+        (m) => m.id === "b" && (m.type === "error" || m.type === "next"),
+      );
+      const errors =
+        refused.type === "error"
+          ? (refused.payload as unknown as WsMessage["payload"][])
+          : refused.payload?.errors;
+      expect(JSON.stringify(errors)).toContain("LIMIT_EXCEEDED");
+
+      second.subscribe("c", CHANGES, variables);
+      const allowed = await second.next((m) => m.id === "c");
+      expect(allowed.type).toBe("next");
+      expect(batchOf(allowed)?.changes.length).toBeGreaterThan(0);
+
+      // Completing the first frees its connection for a new one.
+      first.complete("a");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      first.subscribe("d", CHANGES, variables);
+      expect((await first.next((m) => m.id === "d")).type).toBe("next");
+    } finally {
+      first.close();
+      second.close();
+    }
+  }, 30_000);
+});
+
+describe("indexStatus", () => {
+  it("counts the ticket file nodes of the workspace's drives as its total", async () => {
+    const status = await tracker.call<{
+      indexStatus: { total: number; indexed: number; state: string };
+    }>(
+      `query ($w: PHID!) { indexStatus(workspaceId: $w) { total indexed state } }`,
+      { w: workspace.workspaceId },
+      alice,
+    );
+    expect(status.errors).toEqual([]);
+    const tickets = (
+      await tracker.switchboard.client.read.drives.listNodes(workspace.driveId)
+    ).results.filter(
+      (node) =>
+        (node as { documentType?: string }).documentType ===
+        "ticket-landia/ticket",
+    ).length;
+    expect(tickets).toBeGreaterThan(0);
+    expect(status.data!.indexStatus.total).toBe(tickets);
+    expect(status.data!.indexStatus.indexed).toBe(tickets);
+  }, 30_000);
+});

@@ -97,6 +97,9 @@ export function serverInfo() {
   };
 }
 
+/** Connections with an `indexChanges` subscription open. */
+const openChanges = new WeakSet<object>();
+
 let rosterSync:
   | { job: RosterSync; tables: unknown; unsubscribe: () => void }
   | undefined;
@@ -231,7 +234,7 @@ export class TicketLandiaSubgraph extends Subgraph {
           return (await reads.indexStatus(
             subgraph.index(),
             scope,
-            undefined,
+            await subgraph.ticketNodes(request, scope),
             error,
           )) as never;
         },
@@ -384,6 +387,41 @@ export class TicketLandiaSubgraph extends Subgraph {
     });
   }
 
+  /**
+   * `indexStatus.total`: the ticket file nodes of the scope's drives, read
+   * as the caller (18 "Where each field reads"). Undefined when a drive
+   * can't be listed, and the status then counts only indexed rows.
+   */
+  async ticketNodes(
+    request: unknown,
+    scope: reads.Scope,
+  ): Promise<number | undefined> {
+    const drives = this.clientsOf(request as never).read.drives;
+    let total = 0;
+    try {
+      for (const { driveId } of scope.drives) {
+        let cursor = "";
+        for (;;) {
+          const page = await drives.listNodes(driveId, undefined, {
+            cursor,
+            limit: 1000,
+          });
+          total += page.results.filter(
+            (node) =>
+              node.kind === "file" &&
+              (node as { documentType?: string }).documentType ===
+                "ticket-landia/ticket",
+          ).length;
+          if (!page.nextCursor) break;
+          cursor = page.nextCursor;
+        }
+      }
+    } catch {
+      return undefined;
+    }
+    return total;
+  }
+
   adminContext(request: unknown): admin.AdminContext {
     const caller = callerOf(request as Request);
     const host = hostIdentity();
@@ -414,6 +452,31 @@ export class TicketLandiaSubgraph extends Subgraph {
    * subscription starts.
    */
   async *changes(request: unknown, workspaceId: string, cursor: string | null) {
+    // The headers object belongs to the connection: graphql-ws builds it
+    // once from the connection's params, and every subscription on that
+    // connection receives the same one (14 §9: one per connection).
+    const connection =
+      (request as { headers?: object } | undefined)?.headers ??
+      (request as object);
+    if (openChanges.has(connection))
+      fail(
+        "LIMIT_EXCEEDED",
+        "This connection already has an indexChanges subscription.",
+        { argument: "indexChanges", limit: 1 },
+      );
+    openChanges.add(connection);
+    try {
+      yield* this.changesOf(request, workspaceId, cursor);
+    } finally {
+      openChanges.delete(connection);
+    }
+  }
+
+  private async *changesOf(
+    request: unknown,
+    workspaceId: string,
+    cursor: string | null,
+  ) {
     const scope = await this.scope(request, workspaceId);
     const db = this.index();
     let position = cursor ?? (await reads.newestCursor(db, scope));
