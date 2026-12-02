@@ -184,7 +184,7 @@ As documented by Powerhouse (`11-hosts/13`, `09-attachments/05`, `08-connect/09`
 | Key | File | Value | Owner |
 |---|---|---|---|
 | `connect.reactor.featureFlags` (`documentDecisions`, `authEnforcement`, `authGroups`, `authConditions`), `connect.reactor.createSignaturePolicy`, `connect.reactor.unsupportedStoredDocuments` | `powerhouse.config.json` | The JSON in 14; all four flags `false` in trusted-team mode | [14 §3](14-security.md#3-settings-per-shape) |
-| `connect.renown.url`, `connect.renown.chainId` | `powerhouse.config.json`; per deployment through `PH_CONNECT_CONFIG_JSON` | `chainId` is `1`. `connect.renown.switchboardUrl` and `connect.renown.adapters` stay unset in v1: setting either turns on in-page sign-in (D26) | [04](04-identity-and-access.md#sign-in) |
+| `connect.renown.url`, `connect.renown.chainId` | `powerhouse.config.json`; per deployment through `PH_CONNECT_CONFIG_JSON` | `chainId` is `1`. `connect.renown.adapters` stays unset in v1: it turns on in-page sign-in (D26) | [04](04-identity-and-access.md#sign-in) |
 | `connect.branding.appName` | `powerhouse.config.json` | `ticket-landia` | [02](02-architecture.md#hosts) |
 | `connect.sentry`, `connect.openPanel` | `powerhouse.config.json` | Off | [this spec](#telemetry) |
 | `reactor.port` | `powerhouse.config.json` | `7879`, the desktop Switchboard's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |

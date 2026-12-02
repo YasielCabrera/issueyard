@@ -2,6 +2,8 @@ import { consoleLogin, type Renown } from "@renown/sdk/node";
 import { chmodSync, existsSync } from "node:fs";
 import path from "node:path";
 import { installDir, installOwner } from "./bootstrap-claim.js";
+import { keepVerified } from "./kept-credentials.js";
+import { desktopCredentialKeep } from "./renown-read-model.js";
 
 /** The key the bootstrap plugin publishes the Switchboard's Renown instance under (hosts/desktop/plugins/bootstrap.js). */
 const HOST_RENOWN = Symbol.for("ticket-landia.host-renown");
@@ -238,6 +240,23 @@ export function desktopDelegation(
     now: () => new Date(),
     onDelegated: () => {
       if (existsSync(credentialFile)) chmodSync(credentialFile, 0o600);
+      // Connect verifies the bot's writes through the read model; keeping
+      // the delegation now lets it answer for the host key offline.
+      const user = renown.user;
+      if (user?.credential) {
+        keepVerified(
+          desktopCredentialKeep(env),
+          user.credential,
+          user.chainId,
+          new Date(),
+        ).catch((error: unknown) =>
+          console.warn(
+            logLine("host_key_not_kept", user.address.toLowerCase(), {
+              message: error instanceof Error ? error.message : String(error),
+            }),
+          ),
+        );
+      }
     },
     log: (event, fields) =>
       console.info(

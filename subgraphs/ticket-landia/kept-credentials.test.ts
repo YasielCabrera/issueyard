@@ -14,6 +14,7 @@ import {
   CredentialKeep,
   type CredentialsInput,
   isKeepable,
+  keepVerified,
   lookupCredentials,
   renownUpstream,
   rowOf,
@@ -130,6 +131,28 @@ describe("what it keeps", () => {
     expect(await isKeepable(forged, owner.address, owner.appKey)).toBe(false);
     const stranger = await double.identity("stranger");
     expect(await isKeepable(row, stranger.address, owner.appKey)).toBe(false);
+  });
+
+  it("keeps a delegation the Switchboard verified itself, which then answers offline", async () => {
+    const credential = await double.issue(owner.wallet, owner.appKey);
+    expect(await keepVerified(keep, credential, TEST_CHAIN_ID, now())).toBe(
+      true,
+    );
+    await double.goOffline();
+    expect(await lookup(owner)).toEqual({
+      rows: [rowOf(credential, TEST_CHAIN_ID)],
+      from: "kept",
+    });
+  });
+
+  it("does not keep a delegation it verified when the proof fails", async () => {
+    const credential = await double.issue(owner.wallet, owner.appKey);
+    const forged = {
+      ...credential,
+      credentialSubject: { ...credential.credentialSubject, app: "forged" },
+    };
+    expect(await keepVerified(keep, forged, TEST_CHAIN_ID, now())).toBe(false);
+    expect(keep.get(owner.address, owner.appKey)).toEqual([]);
   });
 
   it("returns no revoked credential, even when asked for revoked ones", async () => {

@@ -267,6 +267,25 @@ export async function lookupCredentials(
   return { rows: answer.rows.filter((row) => !row.revoked), from: "renown" };
 }
 
+/**
+ * Keeps a credential this Switchboard verified itself while Renown answered,
+ * such as the host key's delegation when the owner approves it, so the
+ * read model can answer for that key offline before anyone asked online.
+ */
+export async function keepVerified(
+  keep: CredentialKeep,
+  credential: PowerhouseVerifiableCredential,
+  chainId: number,
+  now: Date,
+): Promise<boolean> {
+  const address = credential.issuer.ethereumAddress.toLowerCase();
+  const appDid = credential.credentialSubject.id;
+  const row = rowOf(credential, chainId);
+  if (!(await isKeepable(row, address, appDid))) return false;
+  keep.set(address, appDid, [row], now);
+  return true;
+}
+
 const CREDENTIAL_FIELDS = `documentId credentialId context type issuerId
   issuerEthereumAddress issuanceDate expirationDate credentialSubjectId
   credentialSubjectApp credentialStatusId credentialStatusType

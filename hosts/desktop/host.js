@@ -81,6 +81,9 @@ export default {
               "/health",
               "/ready",
               "/graphql/ticket-landia-public",
+              // Connect's trust policy and Renown client read credentials
+              // here without a token (desktop-connect below).
+              "/graphql/renown-read-model",
             ],
             documentPermissions: { enabled: true },
             // Off, as hosted: drives are protected explicitly (14 §3).
@@ -132,6 +135,23 @@ export default {
         host: "127.0.0.1",
         port: config.studio?.port ?? 3000,
         strictPort: true,
+      },
+      // Connect reads Renown credentials from the Switchboard's read model,
+      // which answers from the credentials it kept when Renown can't be
+      // reached, so the bot's writes made offline verify in Connect too
+      // (spec 04 "Offline and credential expiry"). With no wallet adapters,
+      // sign-in stays the redirect to Renown.
+      config: {
+        ...connect.config,
+        renown: {
+          ...connect.config.renown,
+          switchboardUrl: {
+            $concat: [
+              { $output: { host: "switchboard", path: ["origin"] } },
+              "/graphql/renown-read-model",
+            ],
+          },
+        },
       },
       // Attach every drive the server member serves as a remote, by the URL
       // it reports (key-sorted). (After `ph generate hosts`, `{ $item: ["url"] }` is

@@ -36,9 +36,10 @@ Even on loopback a web page can reach the Switchboard (DNS rebinding, CSRF). So 
 | `/health`, `/ready` | Probes | On the exempt list, in every shape |
 | `POST /api/ticket-landia/agents/pair`, `GET /api/ticket-landia/agents/pair/<id>` | The bridge, before the agent has a delegation ([10](10-agent-api.md#pairing)) | Q34 |
 | `/webhooks/<token>` | GitHub ([08](08-github-sync.md#hosted-switchboards)) | Q34 |
+| `/graphql/renown-read-model`, the desktop Switchboard's Renown read model | Connect's trust policy and Renown client, which send no token ([04](04-identity-and-access.md#offline-and-credential-expiry)) | On the desktop's exempt list only. It answers credential and profile reads, which Renown serves to anyone; it takes nothing a caller writes, and what it keeps comes from Renown and passes the proof check. |
 | The `serverInfo` and `invite` fields of the index subgraph, which [18](18-index-api.md#schema) serves without sign-in | Connect, before the user signs in | A second subgraph, `ticket-landia-public` at `/graphql/ticket-landia-public`, serves these two fields and nothing else, and that path is exempt in every shape. The path of the index subgraph itself is never exempt, because that would leave every other field to its resolver's own check. |
 
-Whether a package route meant for an unauthenticated caller is reachable at all with the setting on is Q34. If it isn't, exactly those paths join the exempt list, and the pairing id moves from the path into the request body so the entry can match. Nothing else is ever exempted. The routes behind an exempt path carry their own proof: the pairing code and its attempt limits ([§5](#5-identity-agents-and-devices)), the webhook's HMAC, and for `invite` the 128-bit token.
+Whether a package route meant for an unauthenticated caller is reachable at all with the setting on is Q34. If it isn't, exactly those paths join the exempt list, and the pairing id moves from the path into the request body so the entry can match. Nothing else is ever exempted. The routes behind an exempt path carry their own proof, or serve only what Renown already makes public: the pairing code and its attempt limits ([§5](#5-identity-agents-and-devices)), the webhook's HMAC, and for `invite` the 128-bit token.
 
 ### Route authentication
 
