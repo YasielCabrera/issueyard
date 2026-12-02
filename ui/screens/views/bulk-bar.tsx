@@ -1,5 +1,6 @@
 // The bulk action bar of 06 "Selection and bulk edit": count, Status,
-// Priority, Assignees, Labels, Due date, Archive or Restore, Copy IDs, ×.
+// Priority, Assignees, Labels, Due date, Move to project, Archive or
+// Restore, Delete, Copy IDs, ×. Cycle and Initiative join in M5.
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -197,6 +198,13 @@ export function BulkBar(props: {
               {t("views.date.clear")}
             </DropdownMenuItem>
           </Menu>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => view.ticketDialog("move", rows)}
+          >
+            {t("views.move.menu")}
+          </Button>
           {rows.some((r) => !r.archivedAt) ? (
             <Button
               variant="ghost"
@@ -214,6 +222,13 @@ export function BulkBar(props: {
               {t("views.menu.restore")}
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => view.ticketDialog("delete", rows)}
+          >
+            {t("views.deleteTickets.menu")}
+          </Button>
         </>
       )}
       <Button

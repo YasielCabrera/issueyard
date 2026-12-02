@@ -29,6 +29,7 @@ import {
   projectById,
   ticketKey,
 } from "./model/workspace.js";
+import { isGitHubLinked } from "./actions/move-plan.js";
 import { useView } from "./view-context.js";
 import { resolveDay } from "./model/filters.js";
 import { viewerClock } from "./model/query.js";
@@ -38,6 +39,8 @@ type Parts = {
     onSelect?: (e: Event) => void;
     children: ReactNode;
     variant?: "default" | "destructive";
+    disabled?: boolean;
+    title?: string;
   }>;
   Separator: ComponentType;
   Sub: ComponentType<{ children: ReactNode }>;
@@ -314,6 +317,17 @@ export function TicketMenuItems(props: {
       {writer && (
         <>
           <Separator />
+          <Item
+            disabled={single && isGitHubLinked(props.row)}
+            title={
+              single && isGitHubLinked(props.row)
+                ? t("views.move.linkedOne")
+                : undefined
+            }
+            onSelect={() => view.ticketDialog("move", rows)}
+          >
+            {t("views.move.menu")}
+          </Item>
           {rows.some((r) => !r.archivedAt) ? (
             <Item onSelect={() => change({ kind: "archive" })}>
               {t("views.menu.archive")}
@@ -321,6 +335,14 @@ export function TicketMenuItems(props: {
           ) : (
             <Item onSelect={() => change({ kind: "restore" })}>
               {t("views.menu.restore")}
+            </Item>
+          )}
+          {(!single || !isGitHubLinked(props.row)) && (
+            <Item
+              variant="destructive"
+              onSelect={() => view.ticketDialog("delete", rows)}
+            >
+              {t("views.deleteTickets.menu")}
             </Item>
           )}
         </>

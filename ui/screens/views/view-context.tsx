@@ -37,6 +37,8 @@ export type ViewApi = {
   /** Runs a plan with overlays, a result toast and one Undo. */
   apply(plan: EditPlan): Promise<void>;
   bulk(rows: readonly TicketRow[], change: BulkChange): Promise<void>;
+  /** Opens the Move to project or Delete dialog for `rows`. */
+  ticketDialog(kind: "move" | "delete", rows: TicketRow[]): void;
   newTicketIn(groupKey: string): void;
 };
 

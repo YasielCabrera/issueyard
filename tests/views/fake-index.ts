@@ -152,7 +152,12 @@ export class FakeIndex implements IndexClient, TreeReads {
       cursor: "0",
     };
   }
-  async deleteWorkspaceDocument() {
+  async deleteWorkspaceDocument(workspaceId: string, documentId: string) {
+    this.calls.push({
+      name: "deleteWorkspaceDocument",
+      args: [workspaceId, documentId],
+    });
+    this.rows = this.rows.filter((r) => r.id !== documentId);
     return true;
   }
   watchChanges(_workspaceId: string, onBatch: (batch: ChangeBatch) => void) {

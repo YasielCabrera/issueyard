@@ -11,6 +11,7 @@ import { cn } from "../../lib/utils.js";
 import { useWorkspace } from "../../lib/workspace-root.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
+import { TicketDialogs, type TicketDialog } from "./actions/ticket-dialogs.js";
 import { Board } from "./board.js";
 import { BulkBar } from "./bulk-bar.js";
 import {
@@ -238,6 +239,7 @@ export function ViewScreen(props: ViewScreenProps) {
 
   const writer = canWrite(data.role);
   const edits = useViewEdits({ data, list, scope: props.scope });
+  const [ticketDialog, setTicketDialog] = useState<TicketDialog>(null);
 
   const openTicket = useCallback(
     (row: TicketRow, mode: "default" | "page" | "tab" = "default") => {
@@ -288,6 +290,7 @@ export function ViewScreen(props: ViewScreenProps) {
     openTicket,
     apply: edits.apply,
     bulk: edits.bulk,
+    ticketDialog: (kind, rows) => setTicketDialog({ kind, rows }),
     newTicketIn: (groupKey) =>
       void navigate({
         to: ".",
@@ -594,6 +597,10 @@ export function ViewScreen(props: ViewScreenProps) {
           <BulkBar progress={edits.progress} />
         </div>
       </div>
+      <TicketDialogs
+        dialog={ticketDialog}
+        onClose={() => setTicketDialog(null)}
+      />
       {dialog?.kind === "create" && (
         <SaveViewDialog
           open

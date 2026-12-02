@@ -19,6 +19,12 @@ export class FakeReactor {
   writes: { documentId: string; actions: Action[] }[] = [];
   moves: { driveId: string; nodeId: string; folderId?: string }[] = [];
   accounts: unknown[] = [];
+  nodes: {
+    id: string;
+    kind: string;
+    name: string;
+    parentFolder?: string | null;
+  }[] = [];
   created = 0;
   failWith: string | null = null;
   user = ALICE;
@@ -104,6 +110,7 @@ export function resetReactor() {
   reactor.writes = [];
   reactor.moves = [];
   reactor.accounts = [];
+  reactor.nodes = [];
   reactor.failWith = null;
   reactor.user = ALICE;
 }
@@ -115,9 +122,10 @@ export async function mockReactorBrowser(
   return {
     ...original,
     useReactorClient: () => reactor,
+    getFullReactorClient: () => reactor,
     useUser: () => ({ address: reactor.user }),
     useDefaultDrivesUrl: () => undefined,
-    useDriveNodes: () => [],
+    useDriveNodes: () => reactor.nodes,
     addDocument: async () => {
       reactor.created += 1;
       return { id: `created-${reactor.created}` };
