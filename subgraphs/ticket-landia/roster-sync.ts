@@ -8,10 +8,7 @@
  * Restricted project rosters arrive with restricted projects in M8.
  */
 import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
-import {
-  signedByBot,
-  type BotKeys,
-} from "../../processors/shared/operations.js";
+import { signedByBot, type BotKeys } from "../../processors/shared/index.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
 
 export type RosterOperation = {

@@ -5,10 +5,10 @@ import type {
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
-import { runRecovery } from "../shared/documents.js";
+import { runRecovery } from "../shared/index.js";
 import { documentViewReader, WorkspaceDirectory } from "../shared/index.js";
-import { TicketIndex } from "../ticket-index/processor.js";
-import type { DB as IndexDB } from "../ticket-index/schema.js";
+import { TicketIndex } from "../ticket-index/index.js";
+import type { DB as IndexDB } from "../ticket-index/index.js";
 import { up } from "./migrations.js";
 import { Allocator } from "./processor.js";
 import { recoverIfLost, type DeletedKey } from "./recovery.js";

@@ -11,8 +11,8 @@ import {
   documentsOfType,
   globalOperations,
   type DocumentSource,
-} from "../shared/documents.js";
-import { DOCUMENT_TYPES } from "../shared/operations.js";
+} from "../shared/index.js";
+import { DOCUMENT_TYPES } from "../shared/index.js";
 import type { AllocatorDB } from "./schema.js";
 import * as store from "./store.js";
 

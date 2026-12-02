@@ -2,3 +2,4 @@ export * from "./operations.js";
 export * from "./workspaces.js";
 export * from "./policies.js";
 export * from "./roster-events.js";
+export * from "./documents.js";

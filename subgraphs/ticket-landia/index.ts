@@ -17,7 +17,7 @@ import {
   onIndexChanged,
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
-import { onRosterOperation } from "../../processors/shared/roster-events.js";
+import { onRosterOperation } from "../../processors/shared/index.js";
 import * as admin from "./admin.js";
 import {
   RosterSync,

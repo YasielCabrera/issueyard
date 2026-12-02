@@ -5,7 +5,7 @@ import type {
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
-import { runRecovery } from "../shared/documents.js";
+import { runRecovery } from "../shared/index.js";
 import { documentViewReader } from "../shared/index.js";
 import type { IndexResolver } from "./projection.js";
 import { TicketIndex } from "./processor.js";

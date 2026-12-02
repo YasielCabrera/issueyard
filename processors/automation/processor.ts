@@ -1,7 +1,7 @@
 import { RelationalDbProcessor } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { ROSTER_TYPE, rosterOperated } from "../shared/roster-events.js";
+import { ROSTER_TYPE, rosterOperated } from "../shared/index.js";
 import type { AutomationDB, AutomationService } from "./service.js";
 
 export async function up(db: IRelationalDb<any>): Promise<void> {

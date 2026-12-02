@@ -14,8 +14,8 @@ import {
   documentsOfType,
   globalOperations,
   type DocumentSource,
-} from "../shared/documents.js";
-import { DOCUMENT_TYPES } from "../shared/operations.js";
+} from "../shared/index.js";
+import { DOCUMENT_TYPES } from "../shared/index.js";
 import type { IndexDb } from "./projection.js";
 
 export type RebuildTarget = {
