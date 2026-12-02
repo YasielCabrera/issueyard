@@ -1,0 +1,331 @@
+// The ticket menu of 06 "Context menu": the same items in a right-click menu
+// and behind a card's "…" button. On a selection it acts on every selected
+// ticket and leaves out the single-ticket items.
+import { Check } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
+import { toast } from "sonner";
+import {
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from "../../components/ui/context-menu.js";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "../../components/ui/dropdown-menu.js";
+import { PriorityIcon } from "../../components/priority-icon.js";
+import { StatusIcon } from "../../components/status-icon.js";
+import type { TicketRow } from "../../lib/index-client.js";
+import { t } from "../../strings/index.js";
+import type { BulkChange } from "./model/edits.js";
+import { PRIORITIES, statusesInScope } from "./model/groups.js";
+import {
+  canWrite,
+  memberName,
+  projectById,
+  ticketKey,
+} from "./model/workspace.js";
+import { useView } from "./view-context.js";
+import { resolveDay } from "./model/filters.js";
+import { viewerClock } from "./model/query.js";
+
+type Parts = {
+  Item: ComponentType<{
+    onSelect?: (e: Event) => void;
+    children: ReactNode;
+    variant?: "default" | "destructive";
+  }>;
+  Separator: ComponentType;
+  Sub: ComponentType<{ children: ReactNode }>;
+  SubTrigger: ComponentType<{ children: ReactNode }>;
+  SubContent: ComponentType<{ children: ReactNode }>;
+};
+
+const contextParts: Parts = {
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+  Sub: ContextMenuSub,
+  SubTrigger: ContextMenuSubTrigger,
+  SubContent: ContextMenuSubContent,
+};
+const dropdownParts: Parts = {
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+};
+
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48);
+
+export function TicketMenuItems(props: {
+  row: TicketRow;
+  kind: "context" | "dropdown";
+}) {
+  const view = useView();
+  const { Item, Separator, Sub, SubTrigger, SubContent } =
+    props.kind === "context" ? contextParts : dropdownParts;
+  const { data } = view;
+  const selected =
+    view.selection.ids.has(props.row.id) && view.selection.ids.size > 1;
+  const rows = selected
+    ? [...view.selection.ids]
+        .map((id) => view.list.rowsById.get(id))
+        .filter((r): r is TicketRow => !!r)
+    : [props.row];
+  const single = !selected;
+  const writer = canWrite(data.role);
+  const workspaceScope = view.scope.kind === "workspace";
+  const change = (c: BulkChange) => void view.bulk(rows, c);
+  const key = ticketKey(props.row, data);
+  const copy = async (text: string) => {
+    await navigator.clipboard?.writeText(text).catch(() => undefined);
+    toast(t("views.menu.copied"));
+  };
+  const ids = rows.map((r) => ticketKey(r, data)).join(", ");
+  const project = projectById(data, props.row.projectId);
+  const labels = workspaceScope
+    ? [
+        ...new Map(
+          data.projects
+            .flatMap((p) => p.labels)
+            .map((l) => [l.name.toLowerCase(), l]),
+        ).values(),
+      ].map((l) => ({
+        value: `name:${l.name.toLowerCase()}`,
+        label: l,
+      }))
+    : (project?.labels ?? []).map((l) => ({ value: l.id, label: l }));
+  const today = viewerClock().today;
+
+  return (
+    <>
+      {single && (
+        <>
+          <Item onSelect={() => view.openTicket(props.row)}>
+            {t("views.menu.open")}
+          </Item>
+          <Item onSelect={() => view.openTicket(props.row, "page")}>
+            {t("views.menu.openPage")}
+          </Item>
+          <Item onSelect={() => view.openTicket(props.row, "tab")}>
+            {t("views.menu.openTab")}
+          </Item>
+          <Separator />
+        </>
+      )}
+      {writer && (
+        <>
+          <Sub>
+            <SubTrigger>{t("views.menu.status")}</SubTrigger>
+            <SubContent>
+              {statusesInScope(data, view.scope).map(({ value, status }) => (
+                <Item
+                  key={value}
+                  onSelect={() => change({ kind: "status", value })}
+                >
+                  <StatusIcon category={status.category} color={status.color} />
+                  {status.name}
+                </Item>
+              ))}
+            </SubContent>
+          </Sub>
+          <Sub>
+            <SubTrigger>{t("views.menu.priority")}</SubTrigger>
+            <SubContent>
+              {PRIORITIES.map((priority) => (
+                <Item
+                  key={priority}
+                  onSelect={() => change({ kind: "priority", value: priority })}
+                >
+                  <PriorityIcon priority={priority} />
+                  {t(`priority.${priority}`)}
+                </Item>
+              ))}
+            </SubContent>
+          </Sub>
+          <Sub>
+            <SubTrigger>{t("views.menu.assignees")}</SubTrigger>
+            <SubContent>
+              {data.members.map((member) => {
+                const all = rows.every((r) =>
+                  r.assignees.some((a) => a.address === member.address),
+                );
+                return (
+                  <Item
+                    key={member.address}
+                    onSelect={() =>
+                      change({
+                        kind: all ? "removeAssignee" : "addAssignee",
+                        value: member.address,
+                      })
+                    }
+                  >
+                    <Check className={all ? "" : "invisible"} />
+                    {memberName(member, member.address)}
+                  </Item>
+                );
+              })}
+            </SubContent>
+          </Sub>
+          {data.viewer && (
+            <Item
+              onSelect={() =>
+                change({ kind: "addAssignee", value: data.viewer! })
+              }
+            >
+              {t("views.menu.assignToMe")}
+            </Item>
+          )}
+          {labels.length > 0 && (
+            <Sub>
+              <SubTrigger>{t("views.menu.labels")}</SubTrigger>
+              <SubContent>
+                {labels.map(({ value, label }) => {
+                  const all = rows.every((r) =>
+                    projectById(data, r.projectId)?.labels.some(
+                      (l) =>
+                        r.labelIds.includes(l.id) &&
+                        (workspaceScope
+                          ? `name:${l.name.toLowerCase()}` === value
+                          : l.id === value),
+                    ),
+                  );
+                  return (
+                    <Item
+                      key={value}
+                      onSelect={() =>
+                        change({
+                          kind: all ? "removeLabel" : "addLabel",
+                          value,
+                        })
+                      }
+                    >
+                      <span
+                        aria-hidden
+                        className="size-1.5 rounded-full"
+                        style={{ background: label.color }}
+                      />
+                      {label.name}
+                    </Item>
+                  );
+                })}
+              </SubContent>
+            </Sub>
+          )}
+          <Sub>
+            <SubTrigger>{t("views.menu.dueDate")}</SubTrigger>
+            <SubContent>
+              <Item onSelect={() => change({ kind: "dueDate", value: today })}>
+                {t("views.date.today")}
+              </Item>
+              <Item
+                onSelect={() =>
+                  change({
+                    kind: "dueDate",
+                    value: resolveDay("today+1", today),
+                  })
+                }
+              >
+                {t("views.date.tomorrow")}
+              </Item>
+              <Item
+                onSelect={() =>
+                  change({
+                    kind: "dueDate",
+                    value: resolveDay("today+7", today),
+                  })
+                }
+              >
+                {t("views.date.nextWeek")}
+              </Item>
+              <Item onSelect={() => change({ kind: "dueDate", value: null })}>
+                {t("views.date.clear")}
+              </Item>
+            </SubContent>
+          </Sub>
+          <Separator />
+        </>
+      )}
+      <Sub>
+        <SubTrigger>{t("views.menu.copy")}</SubTrigger>
+        <SubContent>
+          <Item onSelect={() => void copy(ids)}>{t("views.menu.copyId")}</Item>
+          {single && (
+            <>
+              <Item
+                onSelect={() =>
+                  void copy(
+                    `${window.location.origin}/${data.slug}/ticket/${key}`,
+                  )
+                }
+              >
+                {t("views.menu.copyLink")}
+              </Item>
+              <Item onSelect={() => void copy(props.row.title)}>
+                {t("views.menu.copyTitle")}
+              </Item>
+              <Item
+                onSelect={() =>
+                  void copy(`${key.toLowerCase()}-${slug(props.row.title)}`)
+                }
+              >
+                {t("views.menu.copyBranch")}
+              </Item>
+              <Item
+                onSelect={() =>
+                  void copy(
+                    t("views.menu.agentPrompt", {
+                      key,
+                      title: props.row.title,
+                    }),
+                  )
+                }
+              >
+                {t("views.menu.copyPrompt")}
+              </Item>
+            </>
+          )}
+        </SubContent>
+      </Sub>
+      {data.viewer && (
+        <>
+          <Item
+            onSelect={() => change({ kind: "watch", address: data.viewer! })}
+          >
+            {t("views.menu.watch")}
+          </Item>
+          <Item
+            onSelect={() => change({ kind: "unwatch", address: data.viewer! })}
+          >
+            {t("views.menu.unwatch")}
+          </Item>
+        </>
+      )}
+      {writer && (
+        <>
+          <Separator />
+          {rows.some((r) => !r.archivedAt) ? (
+            <Item onSelect={() => change({ kind: "archive" })}>
+              {t("views.menu.archive")}
+            </Item>
+          ) : (
+            <Item onSelect={() => change({ kind: "restore" })}>
+              {t("views.menu.restore")}
+            </Item>
+          )}
+        </>
+      )}
+    </>
+  );
+}

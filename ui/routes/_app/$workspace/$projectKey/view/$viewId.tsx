@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../../shell/screen-placeholder.js";
+import { ProjectScreen } from "../../../../../screens/views/screens.js";
 
 export const Route = createFileRoute(
   "/_app/$workspace/$projectKey/view/$viewId",
 )({
-  component: () => <ScreenPlaceholder screen="screen.savedView" />,
+  component: SavedProjectView,
 });
+
+function SavedProjectView() {
+  const { projectKey, viewId } = Route.useParams();
+  return <ProjectScreen projectKey={projectKey} viewId={viewId} />;
+}

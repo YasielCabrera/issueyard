@@ -24,7 +24,9 @@ import {
 import { Skeleton } from "../components/ui/skeleton.js";
 import type { MessageKey } from "../strings/index.js";
 import { t } from "../strings/index.js";
+import { useWorkspace } from "../lib/workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
+import { WorkspaceNav } from "./sidebar-workspace.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.inbox", Inbox],
@@ -39,6 +41,7 @@ const mainItems: [MessageKey, LucideIcon][] = [
  * skeleton rows. */
 export function AppSidebar() {
   const drives = useDrives();
+  const workspace = useWorkspace();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -52,9 +55,11 @@ export function AppSidebar() {
                 aria-hidden
                 className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
               >
-                {t("app.name").slice(0, 1)}
+                {(workspace?.name ?? t("app.name")).slice(0, 1).toUpperCase()}
               </span>
-              <span className="truncate font-medium">{t("app.name")}</span>
+              <span className="truncate font-medium">
+                {workspace?.name ?? t("app.name")}
+              </span>
               <ChevronDown className="ms-auto" />
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -62,7 +67,13 @@ export function AppSidebar() {
       </SidebarHeader>
       <nav aria-label={t("sidebar.label")} className="contents">
         <SidebarContent>
-          {drives ? <NavItems /> : <NavSkeleton />}
+          {!drives ? (
+            <NavSkeleton />
+          ) : workspace ? (
+            <WorkspaceNav />
+          ) : (
+            <NavItems />
+          )}
         </SidebarContent>
       </nav>
       <SidebarFooter>{drives && <Footer />}</SidebarFooter>

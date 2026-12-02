@@ -1,4 +1,8 @@
 import { useTheme } from "@powerhousedao/reactor-browser";
+import { useRouterState } from "@tanstack/react-router";
+import { Toaster } from "../components/ui/sonner.js";
+import { WorkspaceRoot } from "../lib/workspace.js";
+import { CommandLayer } from "./command-palette.js";
 import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";
 import { TooltipProvider } from "../components/ui/tooltip.js";
@@ -17,22 +21,35 @@ export function Shell(props: { children: ReactNode }) {
   // useTheme() applies the stored theme and follows other tabs' choices; the
   // header's menu mounts only once drives arrive, so the shell calls it too.
   useTheme();
+  const workspace = useRouterState({
+    select: (state) =>
+      state.matches
+        .map(
+          (match) =>
+            (match.params as unknown as { workspace?: string }).workspace,
+        )
+        .find(Boolean),
+  });
   return (
-    <TooltipProvider>
-      <SidebarProvider
-        defaultOpen={sidebarOpenAtStart()}
-        className="h-svh min-h-0"
-      >
-        <AppSidebar />
-        <div
-          data-slot="shell-content"
-          className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+    <WorkspaceRoot slug={workspace}>
+      <TooltipProvider>
+        <SidebarProvider
+          defaultOpen={sidebarOpenAtStart()}
+          className="h-svh min-h-0"
         >
-          <Header />
-          <CredentialBanner />
-          <main className="relative min-h-0 flex-1">{props.children}</main>
-        </div>
-      </SidebarProvider>
-    </TooltipProvider>
+          <AppSidebar />
+          <div
+            data-slot="shell-content"
+            className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+          >
+            <Header />
+            <CredentialBanner />
+            <main className="relative min-h-0 flex-1">{props.children}</main>
+          </div>
+          <CommandLayer />
+        </SidebarProvider>
+      </TooltipProvider>
+      <Toaster position="bottom-right" visibleToasts={3} />
+    </WorkspaceRoot>
   );
 }

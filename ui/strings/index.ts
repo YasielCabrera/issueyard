@@ -1,8 +1,10 @@
 import { IntlMessageFormat } from "intl-messageformat";
-import type { MessageKey } from "./en.js";
 import { en } from "./en.js";
+import { palette } from "./palette.js";
+import { views } from "./views.js";
 
-export type { MessageKey } from "./en.js";
+const messages = { ...en, ...views, ...palette };
+export type MessageKey = keyof typeof messages;
 export { formatDate, formatRange, formatRelative } from "./dates.js";
 
 type Values = Record<string, string | number | Date>;
@@ -13,7 +15,7 @@ const formats = new Map<MessageKey, IntlMessageFormat>();
 export function t(key: MessageKey, values?: Values): string {
   let format = formats.get(key);
   if (!format) {
-    format = new IntlMessageFormat(en[key], "en");
+    format = new IntlMessageFormat(messages[key], "en");
     formats.set(key, format);
   }
   return String(format.format(values));
