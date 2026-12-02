@@ -22,6 +22,10 @@
     {
       "id": "ticket-landia/account",
       "name": "Account"
+    },
+    {
+      "id": "ticket-landia/view",
+      "name": "View"
     }
   ],
   "apps": [],
