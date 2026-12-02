@@ -125,8 +125,10 @@ The bot of a workspace is its owning Switchboard's host keypair. Consumers recog
 
 1. The operator creates the bot's wallet and keeps its key in the deployment's secret store.
 2. On a workstation, in a fresh checkout of the release, the operator runs `ph login --renown-url <the fleet's Renown>`. The command creates `.ph/.keypair.json` in the checkout, opens Renown in the browser, and the operator authorizes the CLI's DID with the bot's wallet. The command stores the credential in `.ph/.renown.json`.
-3. The operator copies both files into the deployment's `/data/.ph/` volume, mode `0600`, owned by the image's user, and deletes the checkout.
-4. The Switchboard starts. `serverInfo.appKey` ([18](18-index-api.md#schema)) must equal the DID that `ph login --show-did` printed. That `ph run switchboard` takes its identity from these two files is checked with Q20, whose spike signs the Switchboard in this way.
+3. The operator copies both files into the deployment's `/data/.ph/` volume, mode `0600`, owned by the image's user, and deletes the checkout. The container sets `PH_USER_DATA_DIR=/data`, the folder that holds `.ph/`.
+4. The Switchboard starts. `serverInfo.appKey` ([18](18-index-api.md#schema)) must equal the DID that `ph login --show-did --renown-url <the fleet's Renown>` printed. That `ph run switchboard` takes its identity from these two files is checked with Q20, whose spike signs the Switchboard in this way ([`spikes/q20/`](../../spikes/q20/README.md)).
+
+Every `ph login` command takes `--renown-url` whenever the fleet's Renown is not the default `https://www.renown.id`, `--show-did` included. Without it, `ph login --show-did` checks the stored credential against the default service, and a credential that service didn't issue is emptied from `.renown.json`; the Switchboard then signs with no address.
 
 `/data` is a mounted volume. A `.ph` folder inside the container is lost when the container is replaced, and the Switchboard would then start with a new key that no workspace names.
 
