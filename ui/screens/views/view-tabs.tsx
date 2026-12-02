@@ -17,7 +17,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -74,6 +74,31 @@ export type TabActions = {
   onHide: (view: SavedView) => void;
   onUnhide: (view: SavedView) => void;
   onDelete: (view: SavedView) => void;
+  /** The saved tabs' new order after a drag (06 "Tabs"). */
+  onReorder: (ids: string[]) => void;
+};
+
+/** `ids` with `moved` placed where `target` was, as a tab dropped on another. */
+export function reorderTabs(
+  ids: readonly string[],
+  moved: string,
+  target: string,
+) {
+  const from = ids.indexOf(moved);
+  const to = ids.indexOf(target);
+  if (from === -1 || to === -1 || from === to) return [...ids];
+  const next = ids.filter((id) => id !== moved);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+type TabDrag = {
+  draggable: boolean;
+  onDragStart: (event: DragEvent) => void;
+  onDragOver: (event: DragEvent) => void;
+  onDragLeave: () => void;
+  onDrop: (event: DragEvent) => void;
+  onDragEnd: () => void;
 };
 
 function Tab(props: {
@@ -82,16 +107,20 @@ function Tab(props: {
   onSelect: () => void;
   children: ReactNode;
   menu?: ReactNode;
+  drag?: TabDrag;
+  dropTarget?: boolean;
 }) {
   return (
     <div
       role="tab"
       aria-selected={props.active}
+      {...props.drag}
       className={cn(
         "group/tab flex h-8 shrink-0 items-center rounded-md text-sm",
         props.active
           ? "bg-secondary font-medium text-secondary-foreground"
           : "text-muted-foreground hover:bg-accent",
+        props.dropTarget && "shadow-[-2px_0_0_0_var(--ring)]",
       )}
     >
       <button
@@ -127,6 +156,38 @@ export function ViewTabs(props: {
   actions: TabActions;
 }) {
   const { actions } = props;
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const dragFor = (view: SavedView): TabDrag => ({
+    draggable: true,
+    onDragStart: (event) => {
+      event.dataTransfer?.setData("text/plain", view.id);
+      setDragged(view.id);
+    },
+    onDragOver: (event) => {
+      if (!dragged || dragged === view.id) return;
+      event.preventDefault();
+      setOver(view.id);
+    },
+    onDragLeave: () => setOver((id) => (id === view.id ? null : id)),
+    onDrop: (event) => {
+      event.preventDefault();
+      if (dragged && dragged !== view.id)
+        actions.onReorder(
+          reorderTabs(
+            props.views.map((v) => v.id),
+            dragged,
+            view.id,
+          ),
+        );
+      setDragged(null);
+      setOver(null);
+    },
+    onDragEnd: () => {
+      setDragged(null);
+      setOver(null);
+    },
+  });
   return (
     <div
       role="tablist"
@@ -152,6 +213,8 @@ export function ViewTabs(props: {
             active={props.activeView === view.id}
             dirty={props.activeView === view.id && props.dirty}
             onSelect={() => actions.onSelect(view)}
+            drag={dragFor(view)}
+            dropTarget={over === view.id}
             menu={
               <DropdownMenu>
                 <DropdownMenuTrigger

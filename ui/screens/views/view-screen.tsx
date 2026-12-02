@@ -507,6 +507,11 @@ export function ViewScreen(props: ViewScreenProps) {
                   hidden: scopeViews.tabs.hidden.filter((id) => id !== view.id),
                 }),
               onDelete: (view) => setDialog({ kind: "delete", view }),
+              onReorder: (ids) =>
+                void viewActions.setTabs(props.tabScope, {
+                  order: [...ids, ...scopeViews.hidden.map((v) => v.id)],
+                  hidden: scopeViews.tabs.hidden,
+                }),
             }}
           />
           <div className="ms-auto flex shrink-0 items-center gap-1">
