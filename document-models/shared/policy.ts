@@ -37,15 +37,15 @@ export type OperationClasses = {
 
 export type Policy = { version: number; grants: Grant[] };
 
-const read = (group: string, name: string): Grant => ({
+export const read = (principal: Grant["principal"], name: string): Grant => ({
   id: id(`${name}-read`),
   description: `${name} read`,
   effect: "allow",
-  principal: { group },
+  principal,
   capability: { can: "read" },
 });
 
-const execute = (
+export const execute = (
   principal: Grant["principal"],
   name: string,
   scope?: string,
@@ -82,11 +82,11 @@ export function documentPolicy(
   return {
     version: POLICY_VERSION,
     grants: [
-      read(rosters.guests, "guests"),
-      read(rosters.members, "members"),
-      read(rosters.admins, "admins"),
-      read(rosters.owners, "owners"),
-      read(rosters.bots, "bots"),
+      read({ group: rosters.guests }, "guests"),
+      read({ group: rosters.members }, "members"),
+      read({ group: rosters.admins }, "admins"),
+      read({ group: rosters.owners }, "owners"),
+      read({ group: rosters.bots }, "bots"),
       ...edit(rosters.guests, "guests-comment", [...classes.guest]),
       ...edit(rosters.members, "members-edit", member),
       ...edit(rosters.admins, "admins-edit", admin),

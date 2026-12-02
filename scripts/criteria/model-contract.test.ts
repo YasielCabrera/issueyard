@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Account } from "../../document-models/account/index.ts";
-import { accountV1 } from "../../document-models/account/v1/index.ts";
+import { accountOperations } from "../../document-models/account/policy.ts";
 import { Project } from "../../document-models/project/index.ts";
 import { projectOperations } from "../../document-models/project/policy.ts";
 import type { OperationClasses } from "../../document-models/shared/policy.ts";
@@ -143,7 +143,11 @@ describe("the policy templates of 04 name every operation once", () => {
     expect([...listed].sort()).toEqual([...declared].sort());
   });
 
-  it("leaves the account to its own grants", () => {
-    expect(accountV1).toBeDefined();
+  it("Account", () => {
+    const listed = Object.values(accountOperations).flat();
+    const declared = models
+      .find((m) => m.name === "Account")!
+      .operations.map((op) => op.type);
+    expect([...listed].sort()).toEqual([...declared].sort());
   });
 });
