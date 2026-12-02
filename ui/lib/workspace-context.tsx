@@ -39,12 +39,15 @@ export const useOptionalWorkspace = () => useContext(WorkspaceContext);
 export function WorkspaceScope(props: {
   driveId: string;
   children: ReactNode;
+  /** What a drive with no workspace document shows. */
+  fallback: ReactNode;
 }) {
   const data = useWorkspaceData(props.driveId);
   const slug = data?.workspace.state.global.slug;
   useEffect(() => {
     if (slug) rememberWorkspace(slug);
   }, [slug]);
+  if (data === null) return <>{props.fallback}</>;
   if (!data) return <ContentSkeleton />;
   return <WorkspaceProvider data={data}>{props.children}</WorkspaceProvider>;
 }
@@ -56,7 +59,7 @@ export function ProjectScope(props: {
   projectKey: string;
   children: ReactNode;
 }) {
-  const { projects } = useWorkspace();
+  const projects = useOptionalWorkspace()?.projects ?? [];
   const key = props.projectKey.toUpperCase();
   const project = projects.find(
     (p) => (p.state.global.key ?? "").toUpperCase() === key,
@@ -67,6 +70,19 @@ export function ProjectScope(props: {
       {props.children}
     </ProjectContext.Provider>
   );
+}
+
+/**
+ * A screen of a workspace route, or `placeholder` on a drive that isn't a
+ * workspace, such as the standalone Connect's default drive.
+ */
+export function workspaceScreen(
+  Screen: () => ReactNode,
+  placeholder: ReactNode,
+) {
+  return function WorkspaceScreen() {
+    return useOptionalWorkspace() ? <Screen /> : <>{placeholder}</>;
+  };
 }
 
 /** The project of the current route. Throws outside a project route. */

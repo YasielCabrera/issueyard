@@ -8,6 +8,7 @@ import { TicketPanelHost } from "../../screens/ticket/ticket-panel.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
 import { LayoutOutlet } from "../../shell/layout-outlet.js";
 import { NotFound } from "../../shell/not-found.js";
+import { ScreenPlaceholder } from "../../shell/screen-placeholder.js";
 
 type WorkspaceSearch = {
   ticket?: string;
@@ -48,7 +49,14 @@ function WorkspaceLayout() {
   const { driveId } = Route.useLoaderData();
   return (
     <Suspense fallback={<ContentSkeleton />}>
-      <WorkspaceScope driveId={driveId}>
+      <WorkspaceScope
+        driveId={driveId}
+        fallback={
+          <LayoutOutlet
+            index={<ScreenPlaceholder screen="screen.workspace" />}
+          />
+        }
+      >
         <NewTicketHost>
           <LayoutOutlet index={<WorkspaceHome />} />
           <TicketPanelHost />

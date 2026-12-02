@@ -155,8 +155,14 @@ export type WorkspaceData = {
   folders: Map<string, { root?: string; tickets?: string }>;
 };
 
-/** Every document of the workspace drive `driveId` that the screens read. */
-export function useWorkspaceData(driveId: string): WorkspaceData | undefined {
+/**
+ * Every document of the workspace drive `driveId` that the screens read:
+ * undefined while the workspace document loads, null for a drive that has
+ * none (a drive that isn't a workspace).
+ */
+export function useWorkspaceData(
+  driveId: string,
+): WorkspaceData | null | undefined {
   const [drive] = useDriveById(driveId);
   const nodes = (drive?.state.global.nodes ?? []) as FileNode[];
   const ids = (type: string) => filesOfType(nodes, type).map((n) => n.id);
@@ -181,6 +187,7 @@ export function useWorkspaceData(driveId: string): WorkspaceData | undefined {
   const { address } = useRenownAuth();
   const me = address?.toLowerCase();
   return useMemo(() => {
+    if (!workspaceId) return null;
     if (!workspace) return undefined;
     const members = (id: string) =>
       (
@@ -226,5 +233,14 @@ export function useWorkspaceData(driveId: string): WorkspaceData | undefined {
       roleFor,
       folders,
     };
-  }, [driveId, workspace, projects, tickets, rosterDocs, me, nodes]);
+  }, [
+    driveId,
+    workspaceId,
+    workspace,
+    projects,
+    tickets,
+    rosterDocs,
+    me,
+    nodes,
+  ]);
 }
