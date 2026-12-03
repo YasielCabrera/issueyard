@@ -10,6 +10,14 @@ export type Grant = PHAuthState["grants"][number];
 
 /** The version every grant id starts with (`tl1-guests-read`). */
 export const POLICY_VERSION = 1;
+
+/**
+ * The version of Powerhouse's policy language, which is what `auth.version`
+ * holds. It is not the template version: Powerhouse supports 1 only, so a
+ * template version written there would break every policy at the first
+ * template change.
+ */
+export const AUTH_LANGUAGE_VERSION = 1;
 const id = (name: string) => `tl${POLICY_VERSION}-${name}`;
 
 /** The PHIDs of a workspace's five `powerhouse/reactor-group` rosters. */
@@ -80,7 +88,7 @@ export function documentPolicy(
       ? [execute({ group }, name, "global", operations)]
       : [];
   return {
-    version: POLICY_VERSION,
+    version: AUTH_LANGUAGE_VERSION,
     grants: [
       read({ group: rosters.guests }, "guests"),
       read({ group: rosters.members }, "members"),

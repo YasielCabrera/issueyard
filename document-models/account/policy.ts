@@ -1,5 +1,5 @@
 import {
-  POLICY_VERSION,
+  AUTH_LANGUAGE_VERSION,
   execute,
   read,
   type Policy,
@@ -32,7 +32,7 @@ export const accountPolicy = (
   accountAddress: string,
   homeBotAddress: string,
 ): Policy => ({
-  version: POLICY_VERSION,
+  version: AUTH_LANGUAGE_VERSION,
   grants: [
     read({ address: accountAddress }, "account"),
     read({ address: homeBotAddress }, "home"),

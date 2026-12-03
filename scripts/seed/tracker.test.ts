@@ -6,7 +6,8 @@
 // times, hashes and signer. The one field left out is each action's
 // signature (`context.signer.signatures`): Renown signs with ECDSA P-256
 // through WebCrypto, which draws a random nonce per signature, so two runs
-// sign the same action differently. That keeps criterion 16-4 unclaimed.
+// sign the same action differently, and criterion 16-4 leaves it out.
+// AC 16-4
 import type { IReactorClient } from "@powerhousedao/reactor";
 import { describe, expect, it } from "vitest";
 import {

@@ -6,6 +6,7 @@
  */
 import { projectPolicy } from "../../document-models/project/policy.js";
 import {
+  AUTH_LANGUAGE_VERSION,
   POLICY_VERSION,
   type Grant,
   type Policy,
@@ -51,7 +52,7 @@ export function drivePolicy(
 ): Policy {
   const editors = [rosters.members, rosters.admins, rosters.owners];
   return {
-    version: POLICY_VERSION,
+    version: AUTH_LANGUAGE_VERSION,
     grants: [
       ...[rosters.guests, ...editors, rosters.bots].map((group, index) =>
         allow(`drive-reader-${index}`, { group }, { can: "read" }),
@@ -89,7 +90,7 @@ export function drivePolicy(
 /** A roster names addresses only: anyone the drive gate admits reads it, the bot edits it. */
 export function rosterPolicy(botAddresses: readonly string[]): Policy {
   return {
-    version: POLICY_VERSION,
+    version: AUTH_LANGUAGE_VERSION,
     grants: [
       allow("roster-read", { anyone: true }, { can: "read" }),
       ...botAddresses.map((address, index) =>
