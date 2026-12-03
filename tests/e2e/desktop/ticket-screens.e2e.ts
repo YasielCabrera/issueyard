@@ -1,21 +1,24 @@
 // The ticket screens and the settings pages in the desktop Connect, over a
-// workspace seeded in Connect's own reactor (./seeded.ts), and the reference
-// captures of the ticket panel and Workspace → General (12 §8, 16
-// "Reference screenshots"). tests/e2e/references/README.md records their
-// approval.
+// workspace seeded on the Switchboard and delivered to Connect (./world.ts),
+// and the reference captures of the ticket panel and Workspace → General
+// (12 §8, 16 "Reference screenshots"). tests/e2e/references/README.md
+// records their approval.
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
+import { screen } from "../screens.js";
 import { chooseTheme } from "../shell.js";
-import { expect, finishFirstRun, test } from "./fixture.js";
-import { seedWorkspace, type Seeded } from "./seeded.js";
+import { expect, test } from "./fixture.js";
+import { expectPanel, expectSettings } from "./parity.js";
+import { seedWorld, type World } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "ticket-screens" } });
 test.describe.configure({ mode: "serial" });
 
-let seeded: Seeded;
+let world: World;
 let page: Page;
 const panel = () => page.locator("[data-slot=ticket-panel]");
 const exact = { exact: true };
+const key = (title: string) => world.tickets[title].key;
 
 async function pick(
   scope: Locator,
@@ -32,8 +35,8 @@ async function pick(
   await expect(page.getByRole("option")).toHaveCount(0);
 }
 
-// One page for the file: Connect's reactor, which holds the seeded
-// workspace, lives in the browser context's storage.
+// One page for the file: Connect's reactor, which holds the workspace the
+// Switchboard delivered, lives in the browser context's storage.
 test.beforeAll(async ({ browser, desktop }) => {
   const context = await browser.newContext({
     baseURL: desktop.stack.connectUrl,
@@ -41,18 +44,37 @@ test.beforeAll(async ({ browser, desktop }) => {
     serviceWorkers: "block",
   });
   page = await context.newPage();
-  await finishFirstRun(page, "owner");
-  seeded = await seedWorkspace(page, desktop.address.owner);
+  world = await seedWorld(page, desktop, {
+    name: "Acme",
+    slug: "acme",
+    projects: [
+      {
+        key: "TL",
+        name: "Tracker",
+        labels: ["bug"],
+        tickets: [
+          { title: "Fix login redirect", status: "Todo" },
+          { title: "Write the docs", status: "Todo" },
+          {
+            title: "Fix label sync when the repository is archived",
+            status: "In Progress",
+          },
+        ],
+      },
+      { key: "OPS", name: "Operations", labels: ["bug"] },
+    ],
+  });
 });
 
 test.afterAll(async () => {
   await page.context().close();
 });
 
-// The references come first, before any test edits the seeded tickets.
+// The references come first, before any test edits the tickets.
+// AC 12-1
 for (const theme of ["light", "dark"] as const) {
   test(`the ticket panel and Workspace → General, ${theme}`, async () => {
-    await page.goto(`/${seeded.driveId}/settings/general`);
+    await page.goto(`/${world.slug}/settings/general`);
     await chooseTheme(page, theme);
     await expect(page.getByRole("menu")).toHaveCount(0);
     await page.reload();
@@ -66,11 +88,14 @@ for (const theme of ["light", "dark"] as const) {
       (document.activeElement as HTMLElement | null)?.blur(),
     );
     await page.mouse.move(720, 450);
+    await expectSettings(page);
     await expect(page).toHaveScreenshot(`settings-general-${theme}.png`, {
       animations: "disabled",
     });
 
-    await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.sync}`);
+    await page.goto(
+      `/${world.slug}/TL?ticket=${key("Fix label sync when the repository is archived")}`,
+    );
     await expect(panel().getByLabel(t("ticket.title"), exact)).toHaveValue(
       "Fix label sync when the repository is archived",
     );
@@ -78,6 +103,10 @@ for (const theme of ["light", "dark"] as const) {
       (document.activeElement as HTMLElement | null)?.blur(),
     );
     await page.mouse.move(200, 450);
+    await expect
+      .poll(() => panel().evaluate((el) => el.getBoundingClientRect().width))
+      .toBe(720);
+    await expectPanel(page);
     await expect(page).toHaveScreenshot(`ticket-panel-${theme}.png`, {
       animations: "disabled",
       mask: [
@@ -91,7 +120,7 @@ for (const theme of ["light", "dark"] as const) {
 
 // AC 05-25
 test("the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand opens the page with the properties sidebar", async () => {
-  await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.login}`);
+  await page.goto(`/${world.slug}/TL?ticket=${key("Fix login redirect")}`);
   const detail = panel();
   await expect(detail.getByLabel(t("ticket.title"), exact)).toHaveValue(
     "Fix login redirect",
@@ -103,7 +132,7 @@ test("the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand ope
   await expect(detail).toHaveCount(0);
   await expect(page).not.toHaveURL(/ticket=/);
 
-  await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.login}`);
+  await page.goto(`/${world.slug}/TL?ticket=${key("Fix login redirect")}`);
   await expect(page).toHaveURL(/ticket=TL-/);
   await detail.getByRole("button", { name: t("ticket.expand") }).click();
   await expect(page).toHaveURL(/\/ticket\/TL-/);
@@ -112,11 +141,11 @@ test("the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand ope
   await expect
     .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
     .toBe(340);
+  await screen(page, "ticket-page");
 });
 
 test("a ticket is edited in the panel: fields, sub-ticket, relation, comment with a reply and a reaction, undo, archive and move", async () => {
-  const testInfo = test.info();
-  await page.goto(`/${seeded.driveId}/TL?ticket=${seeded.tickets.docs}`);
+  await page.goto(`/${world.slug}/TL?ticket=${key("Write the docs")}`);
   const detail = panel();
   await expect(detail.getByLabel(t("ticket.title"), exact)).toHaveValue(
     "Write the docs",
@@ -219,9 +248,7 @@ test("a ticket is edited in the panel: fields, sub-ticket, relation, comment wit
       name: t("ticket.reaction.chip", { emoji: "🎉", count: 1 }),
     }),
   ).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("ticket-panel-edited.png"),
-  });
+  await screen(page, "ticket-panel-edited-in-place");
 
   // Archive and restore, then move to OPS with its sub-ticket.
   await detail.getByRole("button", { name: t("ticket.menu") }).click();
@@ -251,13 +278,10 @@ test("a ticket is edited in the panel: fields, sub-ticket, relation, comment wit
   await expect(
     detail.getByRole("button", { name: t("ticket.property.status"), ...exact }),
   ).toContainText("In Progress");
-  await page.screenshot({
-    path: testInfo.outputPath("ticket-panel-moved.png"),
-  });
+  await screen(page, "ticket-panel-moved");
 });
 
 test("the settings pages render and save in the desktop Connect", async () => {
-  const testInfo = test.info();
   for (const [path, title] of [
     ["settings/general", t("settings.general")],
     ["settings/members", t("settings.members")],
@@ -270,15 +294,13 @@ test("the settings pages render and save in the desktop Connect", async () => {
     ["TL/settings/features", t("settings.features")],
     ["TL/settings/automation", t("settings.automation")],
   ] as const) {
-    await page.goto(`/${seeded.driveId}/${path}`);
+    await page.goto(`/${world.slug}/${path}`);
     await expect(
       page.getByRole("heading", { level: 1, name: title }),
     ).toBeVisible();
-    await page.screenshot({
-      path: testInfo.outputPath(`${path.replaceAll("/", "-")}.png`),
-    });
+    await screen(page, `settings-${path.replaceAll("/", "-")}`);
   }
-  await page.goto(`/${seeded.driveId}/settings/general`);
+  await page.goto(`/${world.slug}/settings/general`);
   const name = page.getByLabel(t("settings.workspace.name"));
   await name.fill("Acme Labs");
   await name.press("Enter");

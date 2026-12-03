@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
+import { screen } from "../screens.js";
 import { createProject, newTicket, openNewTicket, pick } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "walkthrough" } });
@@ -16,10 +17,11 @@ const panel = (page: Page) => page.locator("[data-slot=ticket-panel]");
 // AC 12-11, AC 05-1, AC 05-3, AC 05-25
 test("one person creates a workspace, projects and a ticket, and edits it end to end", async ({
   page,
-}, testInfo) => {
+}) => {
   await finishFirstRun(page, "owner");
 
   // The first workspace.
+  await screen(page, "onboarding-workspace");
   await page.getByLabel(t("onboarding.workspace.name")).fill("Acme");
   await page
     .getByRole("button", { name: t("onboarding.workspace.create") })
@@ -49,6 +51,7 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   // A ticket from the header's New ticket, with only a title and Enter.
   await page.goto("/acme/TL");
   await openNewTicket(page);
+  await screen(page, "new-ticket-dialog");
   await newTicket(page, "Fix login redirect");
   const toast = page.locator("[data-created-toast]");
   await expect(toast.locator("[data-ticket-key=TL-1]")).toBeVisible();
@@ -231,7 +234,7 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
     attachments.locator("[data-attachment='notes.txt']"),
   ).toBeVisible();
   await expect(attachments).not.toContainText(t("ticket.attachment.failed"));
-  await page.screenshot({ path: testInfo.outputPath("walkthrough-panel.png") });
+  await screen(page, "ticket-panel-edited");
 
   // Archive and restore.
   await detail.getByRole("button", { name: t("ticket.menu") }).click();
@@ -266,7 +269,7 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   ).toHaveAttribute("data-ticket-key", /^OPS-\d+$/);
   await page.goto("/acme/ticket/TL-1");
   await expect(page).toHaveURL(/\/acme\/ticket\/OPS-\d+$/);
-  await page.screenshot({ path: testInfo.outputPath("walkthrough-page.png") });
+  await screen(page, "ticket-page-moved");
 
   // Delete the sub-ticket, which nobody linked to GitHub.
   await page.goto(

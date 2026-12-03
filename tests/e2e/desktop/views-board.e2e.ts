@@ -44,10 +44,19 @@ test("moves a card across columns and reorders one within a column", async ({
     )
     .toBe(true);
 
+  const keys = () =>
+    page.evaluate(async (ids) => {
+      const c = (window as any).ph.reactorClient;
+      return Promise.all(ids.map(async (id: string) => (await c.get(id)).state.global.sortKey));
+    }, [world.tickets["Todo item 04"].id, world.tickets["Todo item 02"].id]);
+  await page.waitForTimeout(3000);
+  console.log("PROBE before", await keys(), await order());
   await page.reload();
   await expect(
     column(page, "In Progress").getByText("Todo item 01"),
   ).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(5000);
+  console.log("PROBE after", await keys(), await order());
   await expect
     .poll(
       async () =>

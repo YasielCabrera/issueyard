@@ -1,11 +1,12 @@
 // A pasted image's attachment and a ticket's deletion, in the desktop Connect
-// over a workspace that onboarding made on the desktop Switchboard. The
+// over a workspace made on the desktop Switchboard. The
 // attachment's bytes go to the Switchboard and the deletion runs through its
 // API and automation, so both need the documents to sync both ways.
 import type { Page, Request, Route } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { expect, finishFirstRun, test } from "./fixture.js";
+import { expect, test } from "./fixture.js";
 import { openNewTicket } from "./product.js";
+import { seedWorld } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "ticket-lifecycle" } });
 test.describe.configure({ mode: "serial" });
@@ -70,7 +71,7 @@ function operationTypes(title: string) {
 }
 
 // One page for the file: Connect's reactor lives in the browser context's
-// storage, and the workspace in it comes from onboarding on the Switchboard.
+// storage, and the workspace in it comes from the Switchboard (./world.ts).
 test.beforeAll(async ({ browser, desktop }) => {
   const context = await browser.newContext({
     baseURL: desktop.stack.connectUrl,
@@ -78,24 +79,11 @@ test.beforeAll(async ({ browser, desktop }) => {
     serviceWorkers: "block",
   });
   page = await context.newPage();
-  await finishFirstRun(page, "owner");
-  await page.getByLabel(t("onboarding.workspace.name")).fill("Acme");
-  await page
-    .getByRole("button", { name: t("onboarding.workspace.create") })
-    .click();
-  await page.waitForURL(/\/acme$/);
-  await page.getByRole("button", { name: t("project.first.action") }).click();
-  const dialog = page.getByRole("dialog", { name: t("project.create.title") });
-  await dialog.getByLabel(t("project.create.name")).fill("Tracker");
-  await dialog.getByLabel(t("project.create.key")).fill("TL");
-  await dialog
-    .getByRole("button", { name: t("project.create.submit") })
-    .click();
-  await page.waitForURL(/\/acme\/TL$/);
-  // The New ticket dialog takes its project when it opens, so the tests open
-  // it only once the project has come back from the Switchboard.
-  await page.goto("/acme/settings/projects");
-  await expect(page.getByText("Tracker")).toBeVisible();
+  await seedWorld(page, desktop, {
+    name: "Acme",
+    slug: "acme",
+    projects: [{ key: "TL", name: "Tracker" }],
+  });
   await page.goto("/acme/TL");
 });
 
