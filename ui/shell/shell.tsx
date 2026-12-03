@@ -41,8 +41,10 @@ export function Shell(props: { children: ReactNode }) {
           </div>
           <CommandLayer />
         </SidebarProvider>
+        {/* Inside the tooltip provider: a toast can show a ticket key, whose
+            provisional form explains itself in a tooltip. */}
+        <Toaster position="bottom-right" visibleToasts={3} />
       </TooltipProvider>
-      <Toaster position="bottom-right" visibleToasts={3} />
     </ShellWorkspace>
   );
 }
