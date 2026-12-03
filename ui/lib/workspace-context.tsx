@@ -1,12 +1,6 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { ContentSkeleton } from "../shell/content-skeleton.js";
+import { createContext, useContext, type ReactNode } from "react";
 import { NotFound } from "../shell/not-found.js";
-import { rememberWorkspace } from "./links.js";
-import {
-  useWorkspaceData,
-  type ProjectDocument,
-  type WorkspaceData,
-} from "./workspace.js";
+import type { ProjectDocument, WorkspaceData } from "./workspace.js";
 
 const WorkspaceContext = createContext<WorkspaceData | null>(null);
 
@@ -31,33 +25,6 @@ export function useWorkspace(): WorkspaceData {
 
 /** The workspace of the current route, or null outside one. */
 export const useOptionalWorkspace = () => useContext(WorkspaceContext);
-
-/**
- * Reads the workspace drive `driveId` and provides it to the screens under
- * it. Shows the content skeleton until the workspace document has arrived.
- */
-export function WorkspaceScope(props: {
-  driveId: string;
-  /** The URL's workspace segment. */
-  slug: string;
-  children: ReactNode;
-  /** What a drive with no workspace document shows. */
-  fallback: ReactNode;
-}) {
-  const data = useWorkspaceData(props.driveId);
-  const slug = props.slug;
-  const found = data !== null && data !== undefined;
-  useEffect(() => {
-    if (found) rememberWorkspace(slug);
-  }, [found, slug]);
-  if (data === null) return <>{props.fallback}</>;
-  if (!data) return <ContentSkeleton />;
-  return (
-    <WorkspaceProvider data={{ ...data, slug }}>
-      {props.children}
-    </WorkspaceProvider>
-  );
-}
 
 const ProjectContext = createContext<ProjectDocument | null>(null);
 

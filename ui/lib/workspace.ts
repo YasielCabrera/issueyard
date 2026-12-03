@@ -173,14 +173,15 @@ export type WorkspaceData = {
 };
 
 /**
- * Every document of the workspace drive `driveId` that the screens read:
- * undefined while the workspace document or its rosters load, null for a
- * drive that has none (a drive that isn't a workspace).
+ * Every document of the workspace drive `driveId` that the screens read,
+ * from the drive's `files` (useDriveFiles, which the caller reads once and
+ * shares): undefined while the workspace document or its rosters load, null
+ * for a drive that has none (a drive that isn't a workspace).
  */
 export function useWorkspaceData(
   driveId: string,
+  files: readonly FileNode[] | undefined,
 ): Omit<WorkspaceData, "slug"> | null | undefined {
-  const files = useDriveFiles(driveId);
   const ids = (type: string) => filesOfType(files ?? [], type).map((n) => n.id);
   const workspaceId = ids(WORKSPACE_TYPE)[0];
   const [workspaceDocument] = useDocumentById(workspaceId);
