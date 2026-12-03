@@ -221,6 +221,44 @@ export function useWorkspaceData(
   ]);
 }
 
+/** What the switcher shows of a workspace: its document, projects and the caller's role. */
+export type WorkspaceSummary = {
+  workspace: WorkspaceDocument;
+  projects: ProjectDocument[];
+  role: Role | null;
+};
+
+/**
+ * A workspace drive's own document, projects and the caller's role, without
+ * its tickets: for the switcher's rows of workspaces other than the open
+ * one. Undefined while they load, null for a drive with no workspace.
+ */
+export function useWorkspaceSummary(
+  driveId: string,
+): WorkspaceSummary | null | undefined {
+  const files = useDriveFiles(driveId);
+  const ids = (type: string) => filesOfType(files ?? [], type).map((n) => n.id);
+  const workspaceId = ids(WORKSPACE_TYPE)[0];
+  const [workspaceDocument] = useDocumentById(workspaceId);
+  const workspace = workspaceDocument as WorkspaceDocument | undefined;
+  const projects = useDocumentsByIds(ids(PROJECT_TYPE)) as ProjectDocument[];
+  const rosterMembers = useRosterMembers(
+    workspace?.state.global.rosters,
+    ids(ROSTER_TYPE),
+  );
+  const { address } = useRenownAuth();
+  return useMemo(() => {
+    if (files === undefined) return undefined;
+    if (!workspaceId) return null;
+    if (!workspace || !rosterMembers) return undefined;
+    return {
+      workspace,
+      projects,
+      role: roleOf(address?.toLowerCase(), rosterMembers),
+    };
+  }, [files, workspaceId, workspace, projects, rosterMembers, address]);
+}
+
 const ROLE_ROSTERS = ["owners", "admins", "members", "guests"] as const;
 
 /**

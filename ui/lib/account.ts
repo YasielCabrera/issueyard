@@ -21,10 +21,28 @@ export type Preferences = {
   [key: string]: unknown;
 };
 
+/** A workspace in the account registry (03 "Account"). */
+export type AccountMembership = {
+  id: string;
+  workspaceId: string;
+  driveId: string;
+  ownerUrl: string;
+  slug: string;
+  name: string;
+  joinedAt: string;
+  leftAt?: string | null;
+};
+
 export type AccountState =
   | { status: "loading" }
   | { status: "missing" }
-  | { status: "ready"; id: string; preferences: Preferences };
+  | {
+      status: "ready";
+      id: string;
+      preferences: Preferences;
+      /** The workspaces the account belongs to, left ones excluded. */
+      memberships: AccountMembership[];
+    };
 
 export function parsePreferences(text: string | null | undefined): Preferences {
   try {
@@ -81,6 +99,13 @@ function storeFor(client: Client, address: string): Store {
                 (document.state as { global?: { preferences?: string } }).global
                   ?.preferences,
               ),
+              memberships: (
+                (
+                  document.state as {
+                    global?: { memberships?: AccountMembership[] };
+                  }
+                ).global?.memberships ?? []
+              ).filter((m) => !m.leftAt),
             }
           : MISSING,
       );
@@ -198,8 +223,13 @@ export function throttled(key: string, send: () => Promise<void>) {
 type Session = {
   recent: Map<string, RecentTicket[]>;
   lastProject: Map<string, string>;
+  recentProjects: Map<string, RecentTicket[]>;
 };
-let session: Session = { recent: new Map(), lastProject: new Map() };
+let session: Session = {
+  recent: new Map(),
+  lastProject: new Map(),
+  recentProjects: new Map(),
+};
 const sessionListeners = new Set<() => void>();
 const subscribeSession = (listener: () => void) => {
   sessionListeners.add(listener);
@@ -215,7 +245,11 @@ const useSession = () => useSyncExternalStore(subscribeSession, () => session);
 
 /** Forgets this session's values, write times and lookups, for tests. */
 export function resetAccountSession() {
-  session = { recent: new Map(), lastProject: new Map() };
+  session = {
+    recent: new Map(),
+    lastProject: new Map(),
+    recentProjects: new Map(),
+  };
   lastWrite.clear();
   pending.clear();
   for (const byAddress of stores.values())
@@ -314,4 +348,127 @@ export function useLastProject(
   if (mine) return mine;
   if (account.status === "loading") return undefined;
   return storedLastProject(account, workspaceId) ?? null;
+}
+
+/** The recent list `key` under a workspace, this session's entries first. */
+function mergedRecent(
+  account: AccountState,
+  local: RecentTicket[] | undefined,
+  key: string,
+  workspaceId: string,
+) {
+  const stored =
+    account.status === "ready"
+      ? ((
+          account.preferences[key] as Record<string, RecentTicket[]> | undefined
+        )?.[workspaceId] ?? [])
+      : [];
+  const merged = new Map<string, RecentTicket>();
+  for (const entry of [...(local ?? []), ...stored])
+    if (!merged.has(entry.id) || merged.get(entry.id)!.at < entry.at)
+      merged.set(entry.id, entry);
+  return [...merged.values()]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, RECENT_LIMIT);
+}
+
+export type ProjectLists = {
+  /** Starred project ids by position (03 `starredProjects`). */
+  starred: string[];
+  /** Hidden project ids (03 `hiddenProjects`). */
+  hidden: Set<string>;
+  /** The last 10 projects opened, newest first (03 `recentProjects`). */
+  recent: string[];
+  /** The position a newly starred project takes: after every other. */
+  nextPosition: number;
+};
+
+/** A workspace's starred, hidden and recently opened projects (12 §4.1). */
+export function useProjectLists(workspaceId: string | undefined): ProjectLists {
+  const account = useAccount();
+  const local = useSession();
+  if (!workspaceId)
+    return { starred: [], hidden: new Set(), recent: [], nextPosition: 0 };
+  const nested = <T>(key: string) =>
+    account.status === "ready"
+      ? ((account.preferences[key] as Record<string, T[]> | undefined)?.[
+          workspaceId
+        ] ?? [])
+      : [];
+  const stars = nested<{ id: string; position: number }>("starredProjects")
+    .slice()
+    .sort((a, b) => a.position - b.position);
+  return {
+    starred: stars.map((s) => s.id),
+    nextPosition: (stars.at(-1)?.position ?? -1) + 1,
+    hidden: new Set(nested<{ id: string }>("hiddenProjects").map((h) => h.id)),
+    recent: mergedRecent(
+      account,
+      local.recentProjects.get(workspaceId),
+      "recentProjects",
+      workspaceId,
+    ).map((r) => r.id),
+  };
+}
+
+/** Records that a project was opened, for the switcher's Recently opened. */
+export function useRecordRecentProject(workspaceId: string | undefined) {
+  const write = useSetPreference();
+  return useCallback(
+    (projectId: string) => {
+      if (!workspaceId) return;
+      const list = session.recentProjects.get(workspaceId) ?? [];
+      if (list[0]?.id === projectId) return;
+      const entry = { id: projectId, at: at() };
+      session.recentProjects.set(
+        workspaceId,
+        [entry, ...list.filter((r) => r.id !== projectId)].slice(
+          0,
+          RECENT_LIMIT,
+        ),
+      );
+      sessionChanged();
+      throttled(`recentProjects:${workspaceId}`, () =>
+        write({
+          key: "recentProjects",
+          scope: workspaceId,
+          itemId: entry.id,
+          value: entry,
+        }),
+      );
+    },
+    [write, workspaceId],
+  );
+}
+
+/** Stars or unstars a project, and hides or shows it, in a workspace (12 §4.1). */
+export function useProjectListEditor(workspaceId: string | undefined) {
+  const write = useSetPreference();
+  const lists = useProjectLists(workspaceId);
+  const { starred, hidden, nextPosition } = lists;
+  const star = useCallback(
+    (projectId: string, on: boolean) =>
+      workspaceId
+        ? write({
+            key: "starredProjects",
+            scope: workspaceId,
+            itemId: projectId,
+            value: on ? { id: projectId, position: nextPosition } : null,
+          })
+        : Promise.resolve(),
+    [write, workspaceId, nextPosition],
+  );
+  const hide = useCallback(
+    (projectId: string, on: boolean) =>
+      workspaceId
+        ? write({
+            key: "hiddenProjects",
+            scope: workspaceId,
+            itemId: projectId,
+            value: on ? { id: projectId } : null,
+          })
+        : Promise.resolve(),
+    [write, workspaceId],
+  );
+  return { starred, hidden, star, hide };
 }
