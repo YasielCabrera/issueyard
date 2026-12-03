@@ -106,9 +106,9 @@ const panel = () =>
 describe("Escape in the panel's title", () => {
   it("reverts the title and leaves the field, and the next Escape closes the panel", async () => {
     const router = renderPanel();
-    const title = (await screen.findByLabelText(
+    const title = await screen.findByLabelText<HTMLTextAreaElement>(
       t("ticket.title"),
-    )) as HTMLTextAreaElement;
+    );
     await userEvent.click(title);
     await userEvent.type(title, " now");
     expect(title.value).toBe("Fix login redirect now");

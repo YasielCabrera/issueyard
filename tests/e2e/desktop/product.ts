@@ -1,9 +1,9 @@
 // Steps through the product's own screens that more than one desktop test
-// takes: picking a property, the Create project dialog and the new-ticket
-// dialog. A test that only needs data to exist seeds it (./world.ts).
+// takes: onboarding, projects, picking a property and the new-ticket dialog.
+// A test that only needs data to exist seeds it (./world.ts).
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { expect } from "./fixture.js";
+import { expect, finishFirstRun, type AccountName } from "./fixture.js";
 
 /** Picks `option` from a property's picker inside `scope`. */
 export async function pick(
