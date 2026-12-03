@@ -3,7 +3,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useLastProject, useRememberProject } from "../../lib/account.js";
+import { useWorkspaceStatus } from "../../lib/workspace-shell.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
+import { ScreenPlaceholder } from "../../shell/screen-placeholder.js";
+import type { MessageKey } from "../../strings/index.js";
 import { NotFound } from "../../shell/not-found.js";
 import { t } from "../../strings/index.js";
 import { FirstProject } from "../project/workspace-home.js";
@@ -21,8 +24,16 @@ import { ViewScreen, type FixedView } from "./view-screen.js";
  * once the workspace has loaded; the skeleton covers a test or a render
  * before that.
  */
-function InWorkspace(props: { children: React.ReactNode }) {
-  if (!useViewsWorkspace()) return <ContentSkeleton />;
+/**
+ * The screen once the workspace has loaded. A drive with no workspace
+ * document, such as a standalone Connect's own drive, keeps the screen's
+ * placeholder instead of waiting forever.
+ */
+function InWorkspace(props: { screen: MessageKey; children: React.ReactNode }) {
+  const data = useViewsWorkspace();
+  const status = useWorkspaceStatus();
+  if (status === "missing") return <ScreenPlaceholder screen={props.screen} />;
+  if (!data) return <ContentSkeleton />;
   return <>{props.children}</>;
 }
 
@@ -38,7 +49,7 @@ function oneCondition(
 
 export function ProjectScreen(props: { projectKey: string; viewId?: string }) {
   return (
-    <InWorkspace>
+    <InWorkspace screen="screen.workspace">
       <ProjectViews {...props} />
     </InWorkspace>
   );
@@ -97,7 +108,7 @@ function ProjectViews(props: { projectKey: string; viewId?: string }) {
 
 export function AllTicketsScreen(props: { viewId?: string }) {
   return (
-    <InWorkspace>
+    <InWorkspace screen="screen.allTickets">
       <AllTickets {...props} />
     </InWorkspace>
   );
@@ -144,7 +155,7 @@ function AllTickets(props: { viewId?: string }) {
 
 export function MyTicketsScreen() {
   return (
-    <InWorkspace>
+    <InWorkspace screen="screen.myTickets">
       <MyTickets />
     </InWorkspace>
   );
