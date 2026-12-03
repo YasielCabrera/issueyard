@@ -20,11 +20,15 @@ test("creates the first project from New ticket, then a numbered ticket", async 
   await createProject(page, "Tracker", "TL");
 
   const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
-  await expect(dialog.getByLabel(t("ticket.title"), { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByLabel(t("ticket.title"), { exact: true }),
+  ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: t("ticket.new.project") }),
   ).toContainText("TL");
-  await dialog.getByLabel(t("ticket.title"), { exact: true }).fill("Ship the board");
+  await dialog
+    .getByLabel(t("ticket.title"), { exact: true })
+    .fill("Ship the board");
   await dialog.getByLabel(t("ticket.title"), { exact: true }).press("Enter");
   await expect(dialog).toHaveCount(0);
   await expect(

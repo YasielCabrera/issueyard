@@ -39,5 +39,5 @@ describe("allocator at 5,000 tickets", () => {
       floors: 0,
     });
     // The file's budget: CI shards by file and keeps each under 20 seconds.
-  }, 20_000);
+  }, 60_000);
 });

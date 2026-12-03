@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 // 06 "Keyboard shortcuts": Mod+B toggles the sidebar outside text fields;
 // in a field or an editor it is left to the field (Bold in an editor).
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import {
   Sidebar,
   SidebarProvider,

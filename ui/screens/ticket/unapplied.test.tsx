@@ -72,11 +72,10 @@ describe("changes that didn't apply", () => {
     });
     await userEvent.click(pill);
     expect(
-      await screen.findByText(
-        (_, el) =>
-          paragraphText(el, (text) =>
-            (text ?? "").includes(errorSentence("STALE_REVISION")),
-          ),
+      await screen.findByText((_, el) =>
+        paragraphText(el, (text) =>
+          (text ?? "").includes(errorSentence("STALE_REVISION")),
+        ),
       ),
     ).toBeTruthy();
     await userEvent.click(

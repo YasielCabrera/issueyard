@@ -222,9 +222,8 @@ describe("the Editing table of 05", () => {
         .slice(before)
         .map((d) => d.action.type);
       expect(sent).toEqual([row.type]);
-      const line = within(activity()).getByText(
-        (_, el) =>
-          paragraphText(el, (text) => (text ?? "").includes(row.entry)),
+      const line = within(activity()).getByText((_, el) =>
+        paragraphText(el, (text) => (text ?? "").includes(row.entry)),
       );
       expect(line.textContent).toMatch(/^alice /);
     },
@@ -243,15 +242,10 @@ describe("the Editing table of 05", () => {
       ctx.harness.dispatched.slice(before).map((d) => d.action.type),
     ).toEqual(["SET_DESCRIPTION"]);
     expect(
-      within(activity()).getByText(
-        (_, el) =>
-          paragraphText(
-            el,
-            (text) =>
-              (text ?? "").startsWith(
-                `alice ${t("ticket.activity.description")}`,
-              ),
-          ),
+      within(activity()).getByText((_, el) =>
+        paragraphText(el, (text) =>
+          (text ?? "").startsWith(`alice ${t("ticket.activity.description")}`),
+        ),
       ),
     ).toBeTruthy();
   });
@@ -272,13 +266,10 @@ describe("the Editing table of 05", () => {
       ctx.harness.dispatched.slice(before).map((d) => d.action.type),
     ).toEqual(["CLEAR_AGENT"]);
     expect(
-      within(activity()).getByText(
-        (_, el) =>
-          paragraphText(
-            el,
-            (text) =>
-              (text ?? "").startsWith(`alice ${t("ticket.activity.agentStopped")}`),
-          ),
+      within(activity()).getByText((_, el) =>
+        paragraphText(el, (text) =>
+          (text ?? "").startsWith(`alice ${t("ticket.activity.agentStopped")}`),
+        ),
       ),
     ).toBeTruthy();
   });

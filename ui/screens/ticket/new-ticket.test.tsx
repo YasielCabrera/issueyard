@@ -277,10 +277,7 @@ describe("a new ticket with no open project", () => {
     const typed = render(
       <TooltipProvider>{dialog(ws, [seed], "owner")}</TooltipProvider>,
     );
-    await userEvent.type(
-      screen.getByLabelText(t("ticket.title")),
-      "Keep this",
-    );
+    await userEvent.type(screen.getByLabelText(t("ticket.title")), "Keep this");
     typed.unmount();
 
     const arrived = project({ key: "TL", name: "Tracker" });
@@ -337,7 +334,9 @@ describe("a new ticket with no open project", () => {
     await userEvent.clear(key);
     await userEvent.type(key, "TL");
     await userEvent.click(
-      within(creating).getByRole("button", { name: t("project.create.submit") }),
+      within(creating).getByRole("button", {
+        name: t("project.create.submit"),
+      }),
     );
     await waitFor(() =>
       expect(
@@ -366,9 +365,7 @@ describe("a new ticket with no open project", () => {
   // AC 05-35
   it("tells a member to ask an admin and offers no button", () => {
     const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
-    render(
-      <TooltipProvider>{dialog(ws, [], "member")}</TooltipProvider>,
-    );
+    render(<TooltipProvider>{dialog(ws, [], "member")}</TooltipProvider>);
     expect(
       screen.getByRole("dialog", { name: t("project.first.title") }),
     ).toBeTruthy();

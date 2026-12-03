@@ -85,8 +85,7 @@ export function AccountStep(props: {
         if (target) await open(target);
         else setState({ kind: "ready", account });
       } catch (error) {
-        if (alive.current)
-          setState({ kind: "failed", code: errorCode(error) });
+        if (alive.current) setState({ kind: "failed", code: errorCode(error) });
       }
     })();
     return () => {

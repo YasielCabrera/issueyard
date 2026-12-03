@@ -192,7 +192,9 @@ describe("the sidebar's projects", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: t("project.create.submit") }),
     );
-    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/TL"));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/acme/TL"),
+    );
   });
 
   // AC 12-20
