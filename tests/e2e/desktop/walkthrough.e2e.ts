@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
-import { createProject, newTicket, pick } from "./product.js";
+import { createProject, newTicket, openNewTicket, pick } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "walkthrough" } });
 test.describe.configure({ mode: "serial" });
@@ -48,7 +48,7 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
 
   // A ticket from the header's New ticket, with only a title and Enter.
   await page.goto("/acme/TL");
-  await page.getByRole("button", { name: t("header.newTicket") }).click();
+  await openNewTicket(page);
   await newTicket(page, "Fix login redirect");
   const toast = page.locator("[data-created-toast]");
   await expect(toast.locator("[data-ticket-key=TL-1]")).toBeVisible();

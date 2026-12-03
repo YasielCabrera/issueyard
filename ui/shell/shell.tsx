@@ -41,8 +41,10 @@ export function Shell(props: { children: ReactNode }) {
           </div>
           <CommandLayer />
         </SidebarProvider>
+        {/* The app's only Toaster: sonner renders every toast in each one
+            mounted, and a toast's content can hold a tooltip. */}
+        <Toaster position="bottom-right" visibleToasts={3} />
       </TooltipProvider>
-      <Toaster position="bottom-right" visibleToasts={3} />
     </ShellWorkspace>
   );
 }

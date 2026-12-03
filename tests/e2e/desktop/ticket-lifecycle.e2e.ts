@@ -5,6 +5,7 @@
 import type { Page, Request, Route } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
+import { openNewTicket } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "ticket-lifecycle" } });
 test.describe.configure({ mode: "serial" });
@@ -22,7 +23,7 @@ const PNG = Buffer.from(
 async function newTicket(title: string) {
   // From the project page, where no ticket panel covers the header.
   await page.goto("/acme/TL");
-  await page.getByRole("button", { name: t("header.newTicket") }).click();
+  await openNewTicket(page);
   await submitNewTicket(title);
   const toast = page.locator("[data-created-toast]").last();
   const key = toast.locator("[data-ticket-key^=TL-]").first();

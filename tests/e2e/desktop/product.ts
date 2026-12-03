@@ -34,6 +34,16 @@ export async function createProject(page: Page, name: string, key: string) {
   await expect(dialog).toHaveCount(0);
 }
 
+/**
+ * Opens the new-ticket dialog from the header's New ticket. The name is
+ * matched exactly: a board column's "New ticket here" shares its start.
+ */
+export async function openNewTicket(page: Page) {
+  await page
+    .getByRole("button", { name: t("header.newTicket"), exact: true })
+    .click();
+}
+
 /** Types `title` into the open new-ticket dialog and creates it with Enter. */
 export async function newTicket(page: Page, title: string) {
   const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
@@ -92,7 +102,7 @@ export async function createTickets(
 ) {
   await page.goto(`/${slug}/${key}`);
   for (const ticket of tickets) {
-    await page.getByRole("button", { name: t("header.newTicket") }).click();
+    await openNewTicket(page);
     const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
     await pick(page, dialog, t("ticket.property.status"), ticket.status);
     if (ticket.high)
