@@ -25,6 +25,7 @@ import {
   projectById,
   ticketKey,
 } from "./model/workspace.js";
+import { isGitHubLinked } from "./actions/move-plan.js";
 import { MATCHING_LIMIT } from "./actions/select-matching.js";
 import { useView } from "./view-context.js";
 
@@ -242,13 +243,15 @@ export function BulkBar(props: {
               {t("views.menu.restore")}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => view.ticketDialog("delete", rows)}
-          >
-            {t("views.deleteTickets.menu")}
-          </Button>
+          {rows.some((r) => !isGitHubLinked(r)) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => view.ticketDialog("delete", rows)}
+            >
+              {t("views.deleteTickets.menu")}
+            </Button>
+          )}
         </>
       )}
       <Button

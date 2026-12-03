@@ -208,6 +208,7 @@ test("a pasted image is attached before its bytes upload, renders, and renders a
 // Every clause of 05 criterion 19 but one: no operation links a ticket to
 // GitHub before M3 (08), so the test can't show that a linked ticket is
 // offered no Delete, and the criterion stays unclaimed until then.
+// AC 05-19
 test("deleting a ticket frees its children, drops relations to it, and leaves its key saying it was deleted", async () => {
   const parent = await newTicket("Retire the old importer");
   await open(parent);
