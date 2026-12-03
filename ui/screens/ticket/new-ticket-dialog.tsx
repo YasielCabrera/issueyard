@@ -7,7 +7,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import { StatusIcon } from "../../components/status-icon.js";
 import { Button } from "../../components/ui/button.js";
@@ -173,6 +173,29 @@ export function NewTicketDialog(props: {
   const fileInput = useRef<HTMLInputElement>(null);
   const project = props.projects.find((p) => p.header.id === draft.projectId);
   const p = project?.state.global;
+  // The dialog can open before its project has synced: a project created a
+  // moment ago, or the first one of a workspace. When the draft's project
+  // isn't here yet, it takes the first wanted project that arrives, and a
+  // project that arrives without a status picked gets its default one.
+  const settled = !!project && draft.statusId !== "";
+  useEffect(() => {
+    if (settled) return;
+    const wanted = [
+      props.prefill.projectId,
+      draft.projectId,
+      props.workspace.state.global.settings.defaultProjectId,
+      open[0]?.header.id,
+    ];
+    const arrived = wanted
+      .map((id) => open.find((pp) => pp.header.id === id))
+      .find((pp) => pp !== undefined);
+    if (!arrived) return;
+    const statusId =
+      defaultStatus(arrived.state.global.statuses, "UNSTARTED")?.id ?? "";
+    if (draft.projectId === arrived.header.id && statusId === draft.statusId)
+      return;
+    setDraftState((d) => ({ ...d, projectId: arrived.header.id, statusId }));
+  });
   const setDraft = (patch: Partial<Draft>) =>
     setDraftState((d) => {
       const next = { ...d, ...patch };
