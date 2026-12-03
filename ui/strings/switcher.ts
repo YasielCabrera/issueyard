@@ -1,4 +1,5 @@
-// The workspace switcher in the sidebar's header (12 §4.1).
+// The workspace switcher in the sidebar's header and the project rows' ⋯
+// menu (12 §4.1).
 export const switcher = {
   "switcher.open": "Switch workspace",
   "switcher.workspaces": "Workspaces",
@@ -21,4 +22,9 @@ export const switcher = {
   "switcher.noMatch": "No projects match",
   "switcher.notAttached": "Open this workspace to see its projects.",
   "switcher.loading": "Loading projects…",
+  "sidebar.projectMenu": "{name} actions",
+  "sidebar.starProject": "Star",
+  "sidebar.unstarProject": "Unstar",
+  "sidebar.hideProject": "Hide",
+  "sidebar.projectSettings": "Project settings",
 } as const;
