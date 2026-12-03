@@ -373,6 +373,7 @@ export function TicketDetail(props: DetailProps) {
       edit={edit}
       subTickets={subTickets}
       estimates={estimates}
+      operations={props.operations}
       now={props.now}
     />
   );
@@ -817,6 +818,7 @@ function Properties(props: {
   edit: Edit;
   subTickets: boolean;
   estimates: boolean;
+  operations: readonly Operation[];
   now?: Date;
 }) {
   const { layout, scope, edit } = props;
@@ -910,7 +912,11 @@ function Properties(props: {
     >
       {body}
       <div className="mt-4 border-t pt-4">
-        <DetailsGroup scope={scope} now={props.now} />
+        <DetailsGroup
+          scope={scope}
+          operations={props.operations}
+          now={props.now}
+        />
       </div>
     </section>
   );
