@@ -15,7 +15,6 @@ import {
   type Action,
   type PHDocument,
 } from "document-model";
-import { addRelationshipAction } from "@powerhousedao/reactor";
 import { GraphQLError } from "graphql";
 import { Account } from "../../document-models/account/index.js";
 import { accountPolicy } from "../../document-models/account/policy.js";
@@ -168,6 +167,19 @@ async function draft(
 }
 
 /**
+ * The reactor's ADD_RELATIONSHIP action, written out here because the
+ * reactor package carries WebAssembly and a host build refuses it as a
+ * value import of built code.
+ */
+const childLink = (sourceId: string, targetId: string): Action => ({
+  id: generateId(),
+  type: "ADD_RELATIONSHIP",
+  scope: "document",
+  timestampUtcMs: new Date().toISOString(),
+  input: { sourceId, targetId, relationshipType: "child" },
+});
+
+/**
  * Creates a document from creation actions stamped by the id source, and
  * links it to `parentId`, as the reactor client's own create and addFile
  * do with ids of their own.
@@ -198,7 +210,7 @@ async function createStamped(
       documentId: parentId,
       scope: "document",
       branch: "main",
-      actions: [stamp(addRelationshipAction(parentId, documentId, "child"))],
+      actions: [stamp(childLink(parentId, documentId))],
       dependsOn: ["create"],
     });
   const batch = await context.clients.write.executeBatch({ jobs });
