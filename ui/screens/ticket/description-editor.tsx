@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ClipboardEvent,
   type DragEvent,
 } from "react";
@@ -85,6 +86,15 @@ export function DescriptionEditor(props: {
   );
   const ticketId = props.ticket.header.id;
   const dispatch = props.dispatch;
+  // An edit of this user's that a merge refused after sync (05: "when its
+  // author has the ticket open, it shows as the same banner, with Keep mine
+  // using the text from the failed operation").
+  const stale = useSyncExternalStore(
+    (listener) => journal.subscribe(listener),
+    () => journal.staleDescription(ticketId),
+  );
+  const offered =
+    stale && stale.input.description !== remote.description ? stale : null;
 
   const save = useCallback(
     async function saveNow(): Promise<void> {
@@ -178,8 +188,12 @@ export function DescriptionEditor(props: {
     };
   }, [save]);
 
+  const settle = () => {
+    if (stale) journal.dismiss(stale.actionId);
+  };
   const reload = () => {
-    const mine = latest.current;
+    const mine = offered ? String(offered.input.description) : latest.current;
+    settle();
     setText(remoteText);
     latest.current = remoteText;
     setTrack({ saved: remoteText, base: remoteRevision });
@@ -194,6 +208,12 @@ export function DescriptionEditor(props: {
     });
   };
   const keepMine = () => {
+    if (offered) {
+      const mine = String(offered.input.description);
+      setText(mine);
+      latest.current = mine;
+    }
+    settle();
     setTrack({ base: remoteRevision });
     setConflict(false);
     void save();
@@ -222,7 +242,7 @@ export function DescriptionEditor(props: {
 
   return (
     <div className="flex flex-col gap-2" data-note={note}>
-      {conflict && (
+      {(conflict || offered) && (
         <div
           role="alert"
           className="flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-xs"

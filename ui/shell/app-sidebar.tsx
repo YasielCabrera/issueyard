@@ -1,7 +1,6 @@
 import { useDrives } from "@powerhousedao/reactor-browser";
 import type { LucideIcon } from "lucide-react";
 import {
-  ChevronDown,
   ChevronsUpDown,
   Gauge,
   Inbox,
@@ -31,6 +30,7 @@ import {
 } from "../screens/settings/settings-nav.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import { WorkspaceNav } from "./sidebar-workspace.js";
+import { WorkspaceSwitcher } from "./workspace-switcher.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.inbox", Inbox],
@@ -50,27 +50,7 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              disabled
-              aria-label={t("sidebar.switcher.label")}
-            >
-              <span
-                aria-hidden
-                className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
-              >
-                {(workspace?.workspace.state.global.name ?? t("app.name"))
-                  .slice(0, 1)
-                  .toUpperCase()}
-              </span>
-              <span className="truncate font-medium">
-                {workspace?.workspace.state.global.name ?? t("app.name")}
-              </span>
-              <ChevronDown className="ms-auto" />
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {drives ? <WorkspaceSwitcher /> : <SwitcherSkeleton />}
       </SidebarHeader>
       <nav aria-label={t("sidebar.label")} className="contents">
         <SidebarContent>
@@ -119,6 +99,16 @@ function NavItems() {
         </SidebarMenu>
       </SidebarGroup>
     </>
+  );
+}
+
+/** The header row while drives are undefined (the prerendered loading screen). */
+function SwitcherSkeleton() {
+  return (
+    <div className="flex h-8 items-center gap-2 px-2">
+      <Skeleton className="size-6 rounded-md" />
+      <Skeleton className="h-3.5 w-24" />
+    </div>
   );
 }
 

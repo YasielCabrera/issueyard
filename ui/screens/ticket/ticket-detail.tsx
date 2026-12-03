@@ -373,6 +373,7 @@ export function TicketDetail(props: DetailProps) {
       edit={edit}
       subTickets={subTickets}
       estimates={estimates}
+      operations={props.operations}
       now={props.now}
     />
   );
@@ -634,11 +635,18 @@ function TitleField(props: {
 }) {
   const [draft, setDraft] = useState(props.title);
   const [shown, setShown] = useState(props.title);
+  // Escape reverts and leaves the field; the blur that follows runs with the
+  // typed draft still in its closure, so it must not commit it.
+  const reverting = useRef(false);
   if (props.title !== shown) {
     setShown(props.title);
     setDraft(props.title);
   }
   const commit = () => {
+    if (reverting.current) {
+      reverting.current = false;
+      return;
+    }
     const next = draft.trim();
     if (!next || next === props.title) return setDraft(props.title);
     props.onCommit(next);
@@ -662,6 +670,10 @@ function TitleField(props: {
           e.currentTarget.blur();
         }
         if (e.key === "Escape") {
+          // 05: Escape in the title reverts it and leaves the field; the
+          // panel closes on the next Escape, once focus is out of the field.
+          e.preventDefault();
+          reverting.current = true;
           setDraft(props.title);
           e.currentTarget.blur();
         }
@@ -817,6 +829,7 @@ function Properties(props: {
   edit: Edit;
   subTickets: boolean;
   estimates: boolean;
+  operations: readonly Operation[];
   now?: Date;
 }) {
   const { layout, scope, edit } = props;
@@ -910,7 +923,11 @@ function Properties(props: {
     >
       {body}
       <div className="mt-4 border-t pt-4">
-        <DetailsGroup scope={scope} now={props.now} />
+        <DetailsGroup
+          scope={scope}
+          operations={props.operations}
+          now={props.now}
+        />
       </div>
     </section>
   );

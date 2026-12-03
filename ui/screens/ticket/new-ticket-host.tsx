@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { Toaster } from "../../components/ui/sonner.js";
 import { AppLink, useGo, useOpenTicket } from "../../lib/links.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
@@ -190,7 +189,6 @@ export function NewTicketHost(props: { children: ReactNode }) {
           }
         />
       )}
-      <Toaster position="bottom-right" visibleToasts={3} />
     </NewTicketContext.Provider>
   );
 }

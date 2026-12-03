@@ -2,7 +2,11 @@
 // (the All tab), All tickets and My tickets, each with its saved views.
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useLastProject, useRememberProject } from "../../lib/account.js";
+import {
+  useLastProject,
+  useRecordRecentProject,
+  useRememberProject,
+} from "../../lib/account.js";
 import { useWorkspaceStatus } from "../../lib/workspace-shell.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
 import { ScreenPlaceholder } from "../../shell/screen-placeholder.js";
@@ -62,9 +66,13 @@ function ProjectViews(props: { projectKey: string; viewId?: string }) {
     (p) => p.key.toLowerCase() === props.projectKey.toLowerCase(),
   );
   const rememberProject = useRememberProject(data.workspaceId);
+  const recordRecent = useRecordRecentProject(data.workspaceId);
+  const projectId = project?.id;
   useEffect(() => {
-    if (project) rememberProject(project.id);
-  }, [project, rememberProject]);
+    if (!projectId) return;
+    rememberProject(projectId);
+    recordRecent(projectId);
+  }, [projectId, rememberProject, recordRecent]);
   const fixed = useMemo<FixedView[]>(
     () => [
       {

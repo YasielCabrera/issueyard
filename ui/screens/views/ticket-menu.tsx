@@ -304,7 +304,7 @@ export function TicketMenuItems(props: {
               {t("views.menu.restore")}
             </Item>
           )}
-          {(!single || !isGitHubLinked(props.row)) && (
+          {rows.some((r) => !isGitHubLinked(r)) && (
             <Item
               variant="destructive"
               onSelect={() => view.ticketDialog("delete", rows)}

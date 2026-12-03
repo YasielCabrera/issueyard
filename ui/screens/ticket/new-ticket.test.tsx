@@ -215,3 +215,57 @@ describe("the provisional key", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("a dialog opened before its project synced", () => {
+  it("takes the project when it arrives, so Create works", async () => {
+    const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
+    const tl = project({ key: "TL" });
+    const created: TicketAction[][] = [];
+    const writer: TicketWriter = {
+      newTicketId: () => Promise.resolve("new-1"),
+      createTicket: (input) => {
+        created.push(input.actions);
+        return Promise.resolve();
+      },
+      execute: () => Promise.resolve(),
+      moveNode: () => Promise.resolve(),
+    };
+    const onCreated = vi.fn();
+    const dialog = (projects: (typeof tl)[]) => (
+      <TooltipProvider>
+        <NewTicketDialog
+          open
+          onOpenChange={() => undefined}
+          prefill={{ projectId: tl.header.id }}
+          workspace={ws}
+          projects={projects}
+          tickets={[]}
+          driveId="drive"
+          folders={new Map()}
+          me={ALICE}
+          writer={writer}
+          service={{
+            available: true,
+            prepare: () => Promise.reject(new Error("no files")),
+          }}
+          onCreated={onCreated}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(dialog([]));
+    await userEvent.type(screen.getByLabelText(t("ticket.title")), "Wire it");
+    const create = screen.getByRole("button", { name: t("ticket.new.create") });
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+
+    rerender(dialog([tl]));
+    await waitFor(() =>
+      expect((create as HTMLButtonElement).disabled).toBe(false),
+    );
+    await userEvent.click(create);
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(created[0][0].input).toMatchObject({
+      projectId: tl.header.id,
+      statusId: "tl-todo",
+    });
+  });
+});

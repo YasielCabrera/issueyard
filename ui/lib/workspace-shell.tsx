@@ -22,6 +22,7 @@ import {
   filesOfType,
   useDriveFiles,
   useWorkspaceData,
+  type FileNode,
   type WorkspaceData,
 } from "./workspace.js";
 import { WorkspaceProvider } from "./workspace-context.js";
@@ -33,6 +34,7 @@ type Loaded = {
   driveId: string;
   data: Omit<WorkspaceData, "slug"> | null | undefined;
   views: PHDocument[];
+  files: FileNode[] | undefined;
 };
 
 /** `loading` until the workspace document arrives; `missing` on a drive without one. */
@@ -40,6 +42,13 @@ export type WorkspaceStatus = "none" | "loading" | "missing" | "ready";
 
 const StatusContext = createContext<WorkspaceStatus>("none");
 const ViewsContext = createContext<PHDocument[]>([]);
+const FilesContext = createContext<FileNode[] | undefined>(undefined);
+
+/**
+ * The open workspace drive's file nodes, read once for the whole shell:
+ * undefined outside a workspace and until the first listing.
+ */
+export const useWorkspaceFiles = () => useContext(FilesContext);
 
 /** The saved view documents of the open workspace's drive (06 "Saved views"). */
 export const useWorkspaceViews = () => useContext(ViewsContext);
@@ -70,8 +79,10 @@ function WorkspaceLoader(props: {
   driveId: string;
   onLoad: (loaded: Loaded) => void;
 }) {
-  const data = useWorkspaceData(props.driveId);
+  // One listing of the drive feeds the workspace's documents, its views and
+  // every screen (useWorkspaceFiles); each listing is its own subscription.
   const files = useDriveFiles(props.driveId);
+  const data = useWorkspaceData(props.driveId, files);
   const viewIds = useMemo(
     () => filesOfType(files ?? [], VIEW_TYPE).map((node) => node.id),
     [files],
@@ -79,8 +90,8 @@ function WorkspaceLoader(props: {
   const views = useDocumentsByIds(viewIds);
   const { onLoad, driveId } = props;
   useEffect(
-    () => onLoad({ driveId, data, views }),
-    [onLoad, driveId, data, views],
+    () => onLoad({ driveId, data, views, files }),
+    [onLoad, driveId, data, views, files],
   );
   return null;
 }
@@ -121,7 +132,9 @@ export function ShellWorkspace(props: { children: ReactNode }) {
       {loader}
       <WorkspaceProvider data={data as WorkspaceData}>
         <ViewsContext.Provider value={current?.views ?? NO_VIEWS}>
-          {props.children}
+          <FilesContext.Provider value={current?.files}>
+            {props.children}
+          </FilesContext.Provider>
         </ViewsContext.Provider>
       </WorkspaceProvider>
     </StatusContext.Provider>

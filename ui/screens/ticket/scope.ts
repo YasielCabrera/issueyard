@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
@@ -107,9 +108,21 @@ export function useTicketEdit(scope: TicketScope) {
   const id = ticket.header.id;
   const revision = ticket.header.revision.global ?? 0;
   const live = useRef(ticket);
+  // The newest revision this hook knows: a write's callback reports it
+  // before the document re-renders, and an Undo can run in between.
+  const seen = useRef(ticket.header.revision.global ?? 0);
+  // The same for render: a callback can land after the last render, and
+  // canUndo must see it without waiting for the document.
+  const [seenRevision, setSeenRevision] = useState(revision);
+  const see = useCallback((value: number) => {
+    seen.current = Math.max(seen.current, value);
+    setSeenRevision(seen.current);
+  }, []);
   useEffect(() => {
     live.current = ticket;
   });
+  const revisionNow = () =>
+    Math.max(live.current.header.revision.global ?? 0, seen.current);
   const stack = useSyncExternalStore(
     (listener) => undoStack.subscribe(listener),
     () => undoStack.snapshot(),
@@ -121,11 +134,9 @@ export function useTicketEdit(scope: TicketScope) {
 
   const undo = useCallback(
     async (gesture: Gesture | undefined = undoStack.top(id)) => {
-      if (
-        !gesture ||
-        !canUndo(gesture, live.current.header.revision.global ?? 0)
-      )
-        return false;
+      if (!gesture) return false;
+      if (gesture.landing && !(await gesture.landing)) return false;
+      if (!canUndo(gesture, revisionNow())) return false;
       const inverses = gesture.inverses(at());
       journal.record(id, inverses);
       let after = gesture.revisionAfter;
@@ -147,10 +158,11 @@ export function useTicketEdit(scope: TicketScope) {
         toast.error(errorSentence(errorCodeOf(error as Error)));
         return false;
       }
+      see(after);
       undoStack.undone(gesture, after);
       return true;
     },
-    [dispatch, id, ticket.header.revision.global],
+    [dispatch, id],
   );
 
   const edit = useCallback(
@@ -164,6 +176,21 @@ export function useTicketEdit(scope: TicketScope) {
       const revisionBefore = ticket.header.revision.global ?? 0;
       journal.record(id, list);
       let revisionAfter = revisionBefore + list.length;
+      // The Undo step is recorded with the edit, not once its write lands,
+      // so ⌘Z right after the edit finds it (05 "Undo"). Until the write
+      // lands the step waits; a write that fails drops it.
+      const reduce = reduceState(ticket);
+      let settle: (landed: boolean) => void = () => undefined;
+      const gesture: Gesture = {
+        ticketId: id,
+        revisionBefore,
+        revisionAfter,
+        inverses: (now) => inversesOf(before, list, now, reduce),
+        landing: new Promise<boolean>((resolve) => (settle = resolve)),
+      };
+      const recorded =
+        options.undoable !== false && gesture.inverses(at()).length > 0;
+      if (recorded) undoStack.push(gesture);
       try {
         await new Promise<void>((resolve, reject) =>
           dispatch(
@@ -179,28 +206,26 @@ export function useTicketEdit(scope: TicketScope) {
               reject(errors[0] ?? new Error("rejected"));
             },
             (document, { rejected }) => {
-              const revisionNow = (document as TicketDocument | undefined)
-                ?.header.revision.global;
-              if (revisionNow !== undefined) revisionAfter = revisionNow;
+              const written = (document as TicketDocument | undefined)?.header
+                .revision.global;
+              if (written !== undefined) {
+                revisionAfter = written;
+                see(written);
+              }
               if (rejected.length) reject(rejected[0]);
               else resolve();
             },
           ),
         );
       } catch (error) {
+        if (recorded) undoStack.remove(gesture);
+        settle(false);
         toast.error(errorSentence(errorCodeOf(error as Error)));
         throw error;
       }
-      if (options.undoable === false) return;
-      const reduce = reduceState(ticket);
-      const gesture: Gesture = {
-        ticketId: id,
-        revisionBefore,
-        revisionAfter,
-        inverses: (now) => inversesOf(before, list, now, reduce),
-      };
-      if (gesture.inverses(at()).length === 0) return;
-      undoStack.push(gesture);
+      if (recorded) undoStack.landed(gesture, revisionAfter);
+      settle(true);
+      if (!recorded) return;
       if (options.toast) {
         toast(options.toast, {
           duration: 8000,
@@ -217,9 +242,10 @@ export function useTicketEdit(scope: TicketScope) {
   return {
     edit,
     undo,
-    canUndo: canUndo(top, revision),
+    canUndo: canUndo(top, Math.max(revision, seenRevision)),
     /** True when a gesture exists but someone changed the ticket after it. */
-    undoBlocked: top !== undefined && !canUndo(top, revision),
+    undoBlocked:
+      top !== undefined && !canUndo(top, Math.max(revision, seenRevision)),
     run: (action: TicketAction) => dispatchAsync(dispatch, action),
   };
 }

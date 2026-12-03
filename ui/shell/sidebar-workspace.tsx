@@ -1,9 +1,12 @@
 // The sidebar of an open workspace (12 §4.1): the main items, favorite
 // workspace views, and the projects with their Board, favorite views and
-// Cycles. Which projects are expanded is kept per device.
+// Cycles. Projects the account hid are left out and starred ones come first;
+// each row's ⋯ menu stars, hides or opens the project's settings. Which
+// projects are expanded is kept per device.
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   ChevronRight,
+  Ellipsis,
   Gauge,
   Inbox,
   ListTodo,
@@ -12,6 +15,12 @@ import {
   Settings,
 } from "lucide-react";
 import { useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu.js";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -23,6 +32,8 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "../components/ui/sidebar.js";
+import { useProjectListEditor } from "../lib/account.js";
+import { paths, useGo } from "../lib/links.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { useFavoriteViews } from "../screens/views/data/saved-views.js";
 import { ViewIconGlyph } from "../screens/views/view-tabs.js";
@@ -60,9 +71,18 @@ export function WorkspaceNav() {
   const { expanded, toggle } = useExpanded();
   const at = (path: string) => pathname.toLowerCase() === path.toLowerCase();
   const ws = { workspace: data.slug };
+  const lists = useProjectListEditor(data.workspaceId);
+  const go = useGo();
+  const starredAt = (id: string) => {
+    const index = lists.starred.indexOf(id);
+    return index === -1 ? Infinity : index;
+  };
   const projects = data.projects
-    .filter((p) => !p.archived)
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .filter((p) => !p.archived && !lists.hidden.has(p.id))
+    .sort(
+      (a, b) =>
+        starredAt(a.id) - starredAt(b.id) || a.name.localeCompare(b.name),
+    );
   const workspaceFavorites = favorites.filter(
     (v) => v.scope.kind === "WORKSPACE",
   );
@@ -146,6 +166,45 @@ export function WorkspaceNav() {
                     <span className="truncate">{project.name}</span>
                   </Link>
                 </SidebarMenuButton>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <SidebarMenuAction
+                      showOnHover
+                      className="right-7"
+                      aria-label={t("sidebar.projectMenu", {
+                        name: project.name,
+                      })}
+                    >
+                      <Ellipsis />
+                    </SidebarMenuAction>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="right" align="start">
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void lists.star(
+                          project.id,
+                          !lists.starred.includes(project.id),
+                        )
+                      }
+                    >
+                      {lists.starred.includes(project.id)
+                        ? t("sidebar.unstarProject")
+                        : t("sidebar.starProject")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void lists.hide(project.id, true)}
+                    >
+                      {t("sidebar.hideProject")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        go(paths.projectSettings(data.slug, project.key))
+                      }
+                    >
+                      {t("sidebar.projectSettings")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <SidebarMenuAction
                   aria-label={t("sidebar.expandProject", {
                     name: project.name,

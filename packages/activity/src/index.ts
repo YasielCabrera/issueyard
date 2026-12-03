@@ -226,12 +226,23 @@ const PARENT_REMOVED: Record<string, string> = {
 
 /**
  * The sentence an entry shows for the bot rule that made it, or null when
- * the entry names no rule this module words.
+ * the entry names no rule this module words. 05 words three: a parent
+ * cleared for a loop or for depth ("Sub-tickets"), and the automatic archive
+ * ("Activity timeline"), which names the days and the status when the
+ * summary carries them. The other reasons, such as `STATUS_DELETED`, have no
+ * sentence in 05, so their entries read like a member's change.
  */
 export function ruleText(entry: ActivityEntry): string | null {
   const reason = entry.summary.reason;
-  if (entry.type !== "set_parent" || typeof reason !== "string") return null;
-  return PARENT_REMOVED[reason] ?? null;
+  if (typeof reason !== "string") return null;
+  if (entry.type === "set_parent") return PARENT_REMOVED[reason] ?? null;
+  if (entry.type === "archive" && reason === "AUTO_ARCHIVE") {
+    const { days, status } = entry.summary;
+    return typeof days === "number" && days > 0 && typeof status === "string"
+      ? `Archived automatically after ${days} ${days === 1 ? "day" : "days"} in ${status}`
+      : "Archived automatically";
+  }
+  return null;
 }
 
 /** Operations whose entry is visible move `tickets.updated_at` (03 "Index tables"). */

@@ -3,6 +3,7 @@ import { en } from "./en.js";
 import { onboardingStrings } from "./onboarding.js";
 import { palette } from "./palette.js";
 import { settingsStrings } from "./settings.js";
+import { switcher } from "./switcher.js";
 import { ticketStrings } from "./ticket.js";
 import { views } from "./views.js";
 import { viewsActions } from "./views-actions.js";
@@ -22,6 +23,7 @@ export const messages = {
   ...views,
   ...viewsActions,
   ...palette,
+  ...switcher,
 } as const;
 
 export const AREAS = {
@@ -32,6 +34,7 @@ export const AREAS = {
   views,
   viewsActions,
   palette,
+  switcher,
 };
 
 export type MessageKey = keyof typeof messages;

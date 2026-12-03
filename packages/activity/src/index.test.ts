@@ -45,3 +45,45 @@ describe("the activity of a parent the bot cleared", () => {
     expect(ruleText(cleared("PARENT_DELETED")!)).toBeNull();
   });
 });
+
+describe("the activity of a ticket the bot archived", () => {
+  const archived = (reason: string | null) =>
+    activityFor(
+      {
+        type: "ARCHIVE",
+        input: { reason, at: "2026-01-01T00:00:00Z" },
+        signerAddress: "0xbot",
+        reason,
+      },
+      ticket(null),
+      ticket(null),
+    )!;
+
+  it("says it was automatic, with the days and the status when they are known", () => {
+    const entry = archived("AUTO_ARCHIVE");
+    expect(ruleText(entry)).toBe("Archived automatically");
+    expect(
+      ruleText({
+        ...entry,
+        summary: { ...entry.summary, days: 28, status: "Done" },
+      }),
+    ).toBe("Archived automatically after 28 days in Done");
+    expect(
+      ruleText({
+        ...entry,
+        summary: { ...entry.summary, days: 1, status: "Canceled" },
+      }),
+    ).toBe("Archived automatically after 1 day in Canceled");
+  });
+
+  it("words nothing for a member's archive or a status the bot reassigned", () => {
+    expect(ruleText(archived(null))).toBeNull();
+    expect(
+      ruleText({
+        type: "set_status",
+        family: "STATUS",
+        summary: { from: "a", to: "b", reason: "STATUS_DELETED" },
+      }),
+    ).toBeNull();
+  });
+});

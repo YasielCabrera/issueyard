@@ -7,6 +7,7 @@ import { CommandGroup, CommandItem } from "../components/ui/command.js";
 import type { TicketRow } from "../lib/index-api.js";
 import { useIndexApi } from "../lib/use-index-api.js";
 import type { ActionTarget } from "../screens/views/actions/action-target.js";
+import { isGitHubLinked } from "../screens/views/actions/move-plan.js";
 import {
   copyText,
   copyToClipboard,
@@ -91,10 +92,11 @@ export function TicketActions(props: {
       {writer && (
         <>
           {item(t("views.menu.archive"), () => run({ kind: "archive" }))}
-          {item(t("views.deleteTickets.menu"), () => {
-            props.close();
-            target.dialog("delete", rows);
-          })}
+          {rows.some((r) => !isGitHubLinked(r)) &&
+            item(t("views.deleteTickets.menu"), () => {
+              props.close();
+              target.dialog("delete", rows);
+            })}
         </>
       )}
     </CommandGroup>

@@ -173,6 +173,32 @@ export function NewTicketDialog(props: {
   const fileInput = useRef<HTMLInputElement>(null);
   const project = props.projects.find((p) => p.header.id === draft.projectId);
   const p = project?.state.global;
+  // The dialog can open before its project has synced: a project created a
+  // moment ago, or the first one of a workspace. When the draft's project
+  // isn't here yet, it takes the first wanted project that arrives, and a
+  // project that arrives without a status picked gets its default one.
+  const settled = !!project && draft.statusId !== "";
+  // Adjusted during render, as React does for state that follows props: the
+  // update re-renders before paint and stops once the draft has settled.
+  if (!settled) {
+    const wanted = [
+      props.prefill.projectId,
+      draft.projectId,
+      props.workspace.state.global.settings.defaultProjectId,
+      open[0]?.header.id,
+    ];
+    const arrived = wanted
+      .map((id) => open.find((pp) => pp.header.id === id))
+      .find((pp) => pp !== undefined);
+    const statusId = arrived
+      ? (defaultStatus(arrived.state.global.statuses, "UNSTARTED")?.id ?? "")
+      : "";
+    if (
+      arrived &&
+      (draft.projectId !== arrived.header.id || statusId !== draft.statusId)
+    )
+      setDraftState((d) => ({ ...d, projectId: arrived.header.id, statusId }));
+  }
   const setDraft = (patch: Partial<Draft>) =>
     setDraftState((d) => {
       const next = { ...d, ...patch };

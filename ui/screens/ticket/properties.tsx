@@ -37,6 +37,7 @@ import {
 } from "../../strings/index.js";
 import { dateShortcuts, dueState } from "./dates.js";
 import { Picker, ticketItems, type PickerItem } from "./picker.js";
+import type { Operation } from "./activity.js";
 import type { useTicketEdit } from "./scope.js";
 import { keyOf, permissions, type TicketScope } from "./scope.js";
 import { keyAtTop, smallestKey } from "./sort-keys.js";
@@ -751,11 +752,41 @@ export function AgentControl(props: {
   );
 }
 
+/**
+ * Who created the ticket and when (03 "Ticket"): `createdBy` and `createdAt`
+ * on INIT_TICKET are overrides for the bot's imports, so they count only
+ * when the workspace's bot signed it. Anyone else's INIT_TICKET shows its
+ * signer and the operation's time, as the index does. Without the operation
+ * (still loading), the state's values stand in.
+ */
+export function creationOf(
+  scope: TicketScope,
+  operations: readonly Operation[] | undefined,
+): { address: string | null; at: string } {
+  const state = scope.ticket.state.global;
+  const init = operations?.find((o) => o.action.type === "INIT_TICKET");
+  const signer = init?.action.context?.signer;
+  const bot = scope.workspace.state.global.switchboard.appKey;
+  if (!init || (bot && signer?.app?.key === bot))
+    return { address: state.createdBy.address ?? null, at: state.createdAt };
+  const time = init.timestampUtcMs;
+  const ms = typeof time === "number" ? time : Date.parse(time) || Number(time);
+  return {
+    address: signer?.user?.address?.toLowerCase() ?? null,
+    at: Number.isFinite(ms) ? new Date(ms).toISOString() : state.createdAt,
+  };
+}
+
 /** Created by and when, Source, Previous keys (05 "Ticket detail layout", Details group). */
-export function DetailsGroup(props: { scope: TicketScope; now?: Date }) {
+export function DetailsGroup(props: {
+  scope: TicketScope;
+  operations?: readonly Operation[];
+  now?: Date;
+}) {
   const { scope } = props;
   const state = scope.ticket.state.global;
   const now = props.now ?? new Date();
+  const created = creationOf(scope, props.operations);
   const former = state.formerNumbers.map((f) => {
     const project = scope.projects.find((p) => p.header.id === f.projectId);
     return `${project?.state.global.key ?? "?"}-${f.number}`;
@@ -765,10 +796,8 @@ export function DetailsGroup(props: { scope: TicketScope; now?: Date }) {
       <dt className="text-muted-foreground">{t("ticket.details.created")}</dt>
       <dd>
         {t("ticket.details.createdBy", {
-          who:
-            personName(scope, state.createdBy.address) ||
-            t("ticket.actor.system"),
-          when: formatRelative(state.createdAt, now),
+          who: personName(scope, created.address) || t("ticket.actor.system"),
+          when: formatRelative(created.at, now),
         })}
       </dd>
       <dt className="text-muted-foreground">{t("ticket.details.source")}</dt>

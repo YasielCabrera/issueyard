@@ -75,6 +75,22 @@ export const journal = {
       (e) => e.documentId === documentId && e.failed && !e.dismissed,
     );
   },
+  /**
+   * The newest description edit of `documentId` that a merge refused as
+   * stale and the user hasn't settled: what the conflict banner offers back
+   * (05 "Autosave and conflicts"). The same object until the journal changes.
+   */
+  staleDescription(documentId: string): JournalEntry | undefined {
+    return load()
+      .filter(
+        (e) =>
+          e.documentId === documentId &&
+          e.type === "SET_DESCRIPTION" &&
+          e.failed === "STALE_REVISION" &&
+          !e.dismissed,
+      )
+      .at(-1);
+  },
   /** Every change that didn't apply, for the workspace total. */
   allUnapplied() {
     return load().filter((e) => e.failed && !e.dismissed);
@@ -96,7 +112,13 @@ export const journal = {
   },
 };
 
-/** The operations of a document that carry an error or a denial and are in the journal. */
+/**
+ * The journal's operations whose stored outcome is an error or a denial.
+ * A merge can store one action twice: its first application, later undone
+ * by a skip, and the re-run after the other side's operations, which holds
+ * the outcome (tests/sync/description-conflict.test.ts). So only the last
+ * record of each action counts.
+ */
 export function matchFailures(
   operations: readonly {
     error?: string | null;
@@ -104,10 +126,12 @@ export function matchFailures(
     action: { id?: string };
   }[],
 ) {
+  const last = new Map<string, (typeof operations)[number]>();
+  for (const operation of operations)
+    if (operation.action.id) last.set(operation.action.id, operation);
   const failed: { actionId: string; code: string }[] = [];
-  for (const operation of operations) {
-    const id = operation.action.id;
-    if (!id || !journal.has(id)) continue;
+  for (const [id, operation] of last) {
+    if (!journal.has(id)) continue;
     if (operation.deniedReason) failed.push({ actionId: id, code: "DENIED" });
     else if (operation.error)
       failed.push({
