@@ -229,7 +229,7 @@ export const ticketStrings = {
   "ticket.activity.attached": "attached {name}",
   "ticket.activity.removedAttachment": "removed {name}",
   "ticket.activity.archived": "archived",
-  "ticket.activity.archivedAuto": "archived automatically",
+  "ticket.activity.rule": "· {text}",
   "ticket.activity.restored": "restored",
   "ticket.activity.movedProject": "moved to {project}",
   "ticket.family.created": "creation",

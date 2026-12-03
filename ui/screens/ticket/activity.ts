@@ -3,6 +3,7 @@
 // client replays the operations from INIT_TICKET: each entry knows the value
 // a field had before, which 05 says the history alone can't give, because
 // the replay starts from the creation input.
+import { ruleText } from "../../../packages/activity/src/index.js";
 
 export type Signer = { address?: string | null; appKey?: string | null };
 
@@ -57,6 +58,13 @@ export type Names = {
   project: (id: string) => string;
   priority: (value: string) => string;
   date: (value: string) => string;
+  /**
+   * Whether the workspace's bot signed an operation. 05 reads a `reason` only
+   * from the bot's operations; on anyone else's it is ignored.
+   */
+  isBot?: (signer: Signer) => boolean;
+  /** The project's auto-archive days for a status, 0 when the rule is off. */
+  autoArchiveDays?: (statusId: string) => number;
 };
 
 type Input = Record<string, unknown>;
@@ -166,9 +174,20 @@ export function activityEntries(
       case "SET_INITIATIVE":
         field("initiativeId", "initiative", str);
         break;
-      case "SET_PARENT":
-        field("parentId", "parent", (v) => names.ticket(str(v)));
+      case "SET_PARENT": {
+        const sentence = botReason(operation, names)
+          ? ruleText({
+              type: "set_parent",
+              family: "FIELDS",
+              summary: { reason: input.reason },
+            })
+          : null;
+        if (sentence && str(fields.parentId) !== str(input.parentId)) {
+          fields.parentId = input.parentId;
+          push("fields", "rule", { text: sentence });
+        } else field("parentId", "parent", (v) => names.ticket(str(v)));
         break;
+      }
       case "ADD_ASSIGNEE": {
         const who = names.person(input);
         if (assignees.includes(who)) break;
@@ -248,12 +267,23 @@ export function activityEntries(
         push("attachments", "removedAttachment", { name });
         break;
       }
-      case "ARCHIVE":
-        push(
-          "archive",
-          input.reason === "AUTO_ARCHIVE" ? "archivedAuto" : "archived",
-        );
+      case "ARCHIVE": {
+        const statusId = str(fields.statusId);
+        const sentence = botReason(operation, names)
+          ? ruleText({
+              type: "archive",
+              family: "ARCHIVE",
+              summary: {
+                reason: input.reason,
+                days: names.autoArchiveDays?.(statusId) ?? 0,
+                status: names.status(statusId),
+              },
+            })
+          : null;
+        if (sentence) push("archive", "rule", { text: sentence });
+        else push("archive", "archived");
         break;
+      }
       case "RESTORE":
         push("archive", "restored");
         break;
@@ -268,6 +298,14 @@ export function activityEntries(
     }
   }
   return entries;
+}
+
+/** The operation's `reason` when the workspace's bot signed it, else null. */
+function botReason(operation: Operation, names: Names): string | null {
+  const reason = (operation.action.input as Input | null)?.reason;
+  if (typeof reason !== "string" || !names.isBot?.(signerOf(operation)))
+    return null;
+  return reason;
 }
 
 export type Row =

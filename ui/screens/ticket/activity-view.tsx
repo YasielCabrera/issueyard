@@ -71,6 +71,18 @@ export function namesFor(scope: TicketScope, now: Date): Names {
     priority: (value) =>
       value in PRIORITY_LABEL ? t(PRIORITY_LABEL[value as Priority]) : value,
     date: (value) => formatDate(value, now),
+    isBot: (signer) =>
+      !!signer.appKey &&
+      signer.appKey === scope.workspace.state.global.switchboard.appKey,
+    autoArchiveDays: (id) => {
+      if (!project) return 0;
+      const category = shownStatus(project, id)?.category;
+      return category === "COMPLETED"
+        ? project.automation.autoArchive.completedDays
+        : category === "CANCELED"
+          ? project.automation.autoArchive.canceledDays
+          : 0;
+    },
   };
 }
 
