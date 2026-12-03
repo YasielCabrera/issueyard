@@ -76,8 +76,10 @@ const SORTS: Partial<Record<Property | "title" | "key", OrderBy>> = {
   updated: "updated",
 };
 
+// Default column widths. Each fits its longest value in the cell's padding
+// and icon: Priority's is "No priority".
 const WIDTH: Partial<Record<Property, number>> = {
-  priority: 96,
+  priority: 132,
   labels: 180,
   assignees: 120,
   dueDate: 110,

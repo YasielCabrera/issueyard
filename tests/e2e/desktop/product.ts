@@ -92,7 +92,9 @@ export async function createTickets(
 ) {
   await page.goto(`/${slug}/${key}`);
   for (const ticket of tickets) {
-    await page.getByRole("button", { name: t("header.newTicket") }).click();
+    await page
+      .getByRole("button", { name: t("header.newTicket"), exact: true })
+      .click();
     const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
     await pick(page, dialog, t("ticket.property.status"), ticket.status);
     if (ticket.high)
