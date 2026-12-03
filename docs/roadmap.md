@@ -9,8 +9,8 @@ The six chunks replace a pull request per topic. The milestones, their acceptanc
 | # | Chunk | Milestones | Branch | Criteria | Waits for |
 |---|---|---|---|---|---|
 | 1 | Foundation and spikes | M0 | `m0/foundation` | 32 | The approver of the reference screenshots |
-| 2 | Core tracker | M1, M2 | `m2/core-tracker` | 108 | Chunk 1 merged, the spike decisions taken |
-| 3 | GitHub, plans and agents | M3, M4 | `m4/integrations` | 98 | Chunk 2, the development GitHub App and sandbox organization, the plan-anchor sources |
+| 2 | Core tracker | M1, M2 | `m2/core-tracker` | 107 | Chunk 1 merged, the spike decisions taken |
+| 3 | GitHub, plans and agents | M3, M4 | `m4/integrations` | 99 | Chunk 2, the development GitHub App and sandbox organization, the plan-anchor sources |
 | 4 | Planning, inbox and dashboards | M5, M6 | `m6/planning-inbox-dashboards` | 57 | Chunk 2 |
 | 5 | Desktop release | M7 | `m7/desktop-release` | 5 | Chunks 3 and 4, Rust and the Tauri CLI, the production GitHub App, the app identifier, the signing certificates |
 | 6 | Sharing and hosted release | M8, M9 | `m9/sharing-and-hosted` | 56 | Chunk 5, a domain with TLS, Postgres and S3 |

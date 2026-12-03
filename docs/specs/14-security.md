@@ -265,7 +265,7 @@ Criteria about guests, restricted projects and denied operations don't apply to 
 13. [M8] A webhook delivery about a repository the workspace didn't bind, with a valid signature, changes nothing and returns `200`.
 14. [M3] A connection with `host: 169.254.169.254` or `secretRef: env:TICKET_LANDIA_GITHUB_PRIVATE_KEY` is refused with a typed error.
 15. [M4] A pairing code is spent after one use. The 21st wrong code from one IP address in an hour gets `429`. Approving requires the matching fingerprint, and five wrong fingerprints lock the pairing.
-16. [M1] `?newTicket=1&title=…&description=…` opens the dialog with Publish unchecked and the prefill notice.
+16. [M3] `?newTicket=1&title=…&description=…` opens the dialog with Publish unchecked and the prefill notice. (The Publish toggle arrives with GitHub sync in M3; the prefill and its notice exist from M1.)
 17. [M2] `listTickets(first: 10000)` returns `LIMIT_EXCEEDED`, and the 61st `searchTickets` in a minute returns `RATE_LIMITED` with `retryAfter`.
 18. [M4] The 61st `tl_search` with `limit: 20` in a minute returns `rate_limited`, while 300 calls with `limit: 5` in the same minute all succeed. A `tl_search` query of 201 characters is refused.
 19. [M4] With "may post to GitHub" off, an agent's title edit on a tracked `TWO_WAY` ticket returns `denied: github_posting`, and the same edit on a native ticket succeeds.
