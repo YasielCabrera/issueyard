@@ -6,6 +6,7 @@ import { useSidebar } from "../components/ui/sidebar.js";
 import { t } from "../strings/index.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
+import { HeaderBreadcrumb } from "./breadcrumb.js";
 import { openPalette } from "./command-palette.js";
 import { ThemeMenu } from "./theme-menu.js";
 import { NewTicketButton } from "../screens/ticket/new-ticket-button.js";
@@ -40,7 +41,7 @@ function HeaderItems() {
         orientation="vertical"
         className="data-[orientation=vertical]:h-4"
       />
-      <div className="min-w-0 flex-1" />
+      <HeaderBreadcrumb />
       <Button
         variant="outline"
         size="sm"

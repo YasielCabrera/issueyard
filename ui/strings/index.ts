@@ -1,4 +1,5 @@
 import { IntlMessageFormat } from "intl-messageformat";
+import { breadcrumbStrings } from "./breadcrumb.js";
 import { en } from "./en.js";
 import { onboardingStrings } from "./onboarding.js";
 import { palette } from "./palette.js";
@@ -24,6 +25,7 @@ export const messages = {
   ...viewsActions,
   ...palette,
   ...switcher,
+  ...breadcrumbStrings,
 } as const;
 
 export const AREAS = {
@@ -35,6 +37,7 @@ export const AREAS = {
   viewsActions,
   palette,
   switcher,
+  breadcrumb: breadcrumbStrings,
 };
 
 export type MessageKey = keyof typeof messages;
