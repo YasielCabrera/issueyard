@@ -167,6 +167,12 @@ export type Gesture = {
   revisionAfter: number;
   /** Builds the inverse actions at undo time. */
   inverses: (at: string) => TicketAction[];
+  /**
+   * Set while the gesture's write hasn't landed: it resolves true once it
+   * has (and `revisionAfter` is then the real one), false when it failed and
+   * the gesture left the stack. An Undo made meanwhile waits for it.
+   */
+  landing?: Promise<boolean>;
 };
 
 const LIMIT = 50;
@@ -182,6 +188,13 @@ export const undoStack = {
   /** The newest gesture on `ticketId`. */
   top(ticketId: string) {
     return gestures.findLast((g) => g.ticketId === ticketId);
+  },
+  /** The gesture's write landed with the ticket at `revisionAfter`. */
+  landed(gesture: Gesture, revisionAfter: number) {
+    gesture.revisionAfter = revisionAfter;
+    gesture.landing = undefined;
+    gestures = [...gestures];
+    for (const l of listeners) l();
   },
   remove(gesture: Gesture) {
     gestures = gestures.filter((g) => g !== gesture);
@@ -217,4 +230,5 @@ export const undoStack = {
  * `revision`: only while no operation came after it.
  */
 export const canUndo = (gesture: Gesture | undefined, revision: number) =>
-  gesture !== undefined && gesture.revisionAfter === revision;
+  gesture !== undefined &&
+  (gesture.landing !== undefined || gesture.revisionAfter === revision);

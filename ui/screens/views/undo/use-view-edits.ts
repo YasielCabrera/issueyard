@@ -20,7 +20,12 @@ import {
   ticketKey,
   type ViewsWorkspace,
 } from "../model/workspace.js";
-import { forgetGesture, popGesture, pushGesture } from "./undo-stack.js";
+import {
+  forgetGesture,
+  popGesture,
+  pushGesture,
+  settleGesture,
+} from "./undo-stack.js";
 import { unitState, type OperationLike, type UnitState } from "./undo-unit.js";
 
 type OperationReader = {
@@ -155,9 +160,16 @@ export function useViewEdits(options: {
         })),
       );
       setProgress({ done: 0, total: plan.edits.length });
+      let settle: (done: TicketEdit[]) => void = () => undefined;
+      const gesture = pushGesture(
+        plan.edits,
+        new Promise<TicketEdit[]>((resolve) => (settle = resolve)),
+      );
       const result = await runEdits(plan.edits, "actions", (done) =>
         setProgress({ done, total: plan.edits.length }),
       );
+      if (gesture) settleGesture(gesture, result.done);
+      settle(result.done);
       setProgress(null);
       if (result.failed.length) {
         list.dropOverlay(result.failed.map((f) => f.edit.ticketId));
@@ -169,7 +181,6 @@ export function useViewEdits(options: {
       }
       if (result.done.length === 0) return;
       const done = result.done;
-      pushGesture(done);
       toast(message(done.length, plan.edits.length), {
         action: { label: t("views.undo"), onClick: () => void undo(done) },
       });
@@ -211,7 +222,10 @@ export function useViewEdits(options: {
       toast(t("views.undo.nothing"));
       return;
     }
-    void undo(gesture);
+    void gesture.landed.then(async (done) => {
+      if (done.length) await undo(done);
+      else toast(t("views.undo.nothing"));
+    });
   }, [undo]);
 
   return { apply, bulk, undo, undoLast, progress, setProgress };
