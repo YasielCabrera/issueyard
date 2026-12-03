@@ -19,6 +19,11 @@ const port = Number(
   process.env.TICKET_LANDIA_TEST_STANDALONE_PORT ?? config.studio.port,
 );
 
+// One folder of screenshots per run (tests/e2e/screens.ts). The runner
+// loads this file first and its workers inherit the variable, so every
+// worker writes to the runner's folder.
+process.env.TICKET_LANDIA_SCREENS ??= `.ph/screens/${new Date().toISOString().replace(/[:.]/g, "-")}`;
+
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.e2e.ts",
@@ -33,6 +38,10 @@ export default defineConfig({
   // developer machine and longer on a two-core CI runner, so the default 5 s
   // is too short for an assertion that waits for the shell.
   timeout: 90_000,
+  // A run that hangs (a worker that never exits, a stack that never stops)
+  // fails by itself instead of holding CI. The suite takes well under half
+  // of this on a developer machine.
+  globalTimeout: 60 * 60_000,
   expect: { timeout: 20_000, toHaveScreenshot: { maxDiffPixelRatio: 0.005 } },
   use: {
     baseURL: `http://localhost:${port}`,
