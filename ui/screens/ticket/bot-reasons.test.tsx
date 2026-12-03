@@ -37,10 +37,7 @@ function byBot<A>(action: A): A {
   return withSigner;
 }
 
-function run(
-  document: TicketDocument,
-  steps: [TicketAction, "bot" | string][],
-) {
+function run(document: TicketDocument, steps: [TicketAction, string][]) {
   return steps.reduce(
     (d, [action, who]) =>
       Ticket.reducer(d, who === "bot" ? byBot(action) : signed(action, who)),

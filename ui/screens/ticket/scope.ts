@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
@@ -110,6 +111,13 @@ export function useTicketEdit(scope: TicketScope) {
   // The newest revision this hook knows: a write's callback reports it
   // before the document re-renders, and an Undo can run in between.
   const seen = useRef(ticket.header.revision.global ?? 0);
+  // The same for render: a callback can land after the last render, and
+  // canUndo must see it without waiting for the document.
+  const [seenRevision, setSeenRevision] = useState(revision);
+  const see = useCallback((value: number) => {
+    seen.current = Math.max(seen.current, value);
+    setSeenRevision(seen.current);
+  }, []);
   useEffect(() => {
     live.current = ticket;
   });
@@ -150,7 +158,7 @@ export function useTicketEdit(scope: TicketScope) {
         toast.error(errorSentence(errorCodeOf(error as Error)));
         return false;
       }
-      seen.current = Math.max(seen.current, after);
+      see(after);
       undoStack.undone(gesture, after);
       return true;
     },
@@ -202,7 +210,7 @@ export function useTicketEdit(scope: TicketScope) {
                 .revision.global;
               if (written !== undefined) {
                 revisionAfter = written;
-                seen.current = Math.max(seen.current, written);
+                see(written);
               }
               if (rejected.length) reject(rejected[0]);
               else resolve();
@@ -234,10 +242,10 @@ export function useTicketEdit(scope: TicketScope) {
   return {
     edit,
     undo,
-    canUndo: canUndo(top, Math.max(revision, seen.current)),
+    canUndo: canUndo(top, Math.max(revision, seenRevision)),
     /** True when a gesture exists but someone changed the ticket after it. */
     undoBlocked:
-      top !== undefined && !canUndo(top, Math.max(revision, seen.current)),
+      top !== undefined && !canUndo(top, Math.max(revision, seenRevision)),
     run: (action: TicketAction) => dispatchAsync(dispatch, action),
   };
 }

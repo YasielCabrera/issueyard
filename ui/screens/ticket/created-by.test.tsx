@@ -55,7 +55,7 @@ function created(projectId: string, signer: string, appKey?: string) {
     (
       action as unknown as { context: { signer: { app: { key: string } } } }
     ).context.signer.app.key = appKey;
-  return Ticket.reducer(document, action) as TicketDocument;
+  return Ticket.reducer(document, action);
 }
 
 const members = [

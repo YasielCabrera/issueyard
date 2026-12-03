@@ -7,7 +7,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import { StatusIcon } from "../../components/status-icon.js";
 import { Button } from "../../components/ui/button.js";
@@ -178,8 +178,9 @@ export function NewTicketDialog(props: {
   // isn't here yet, it takes the first wanted project that arrives, and a
   // project that arrives without a status picked gets its default one.
   const settled = !!project && draft.statusId !== "";
-  useEffect(() => {
-    if (settled) return;
+  // Adjusted during render, as React does for state that follows props: the
+  // update re-renders before paint and stops once the draft has settled.
+  if (!settled) {
     const wanted = [
       props.prefill.projectId,
       draft.projectId,
@@ -189,13 +190,15 @@ export function NewTicketDialog(props: {
     const arrived = wanted
       .map((id) => open.find((pp) => pp.header.id === id))
       .find((pp) => pp !== undefined);
-    if (!arrived) return;
-    const statusId =
-      defaultStatus(arrived.state.global.statuses, "UNSTARTED")?.id ?? "";
-    if (draft.projectId === arrived.header.id && statusId === draft.statusId)
-      return;
-    setDraftState((d) => ({ ...d, projectId: arrived.header.id, statusId }));
-  });
+    const statusId = arrived
+      ? (defaultStatus(arrived.state.global.statuses, "UNSTARTED")?.id ?? "")
+      : "";
+    if (
+      arrived &&
+      (draft.projectId !== arrived.header.id || statusId !== draft.statusId)
+    )
+      setDraftState((d) => ({ ...d, projectId: arrived.header.id, statusId }));
+  }
   const setDraft = (patch: Partial<Draft>) =>
     setDraftState((d) => {
       const next = { ...d, ...patch };

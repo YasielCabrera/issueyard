@@ -235,7 +235,7 @@ describe("the workspace switcher", () => {
     const rows = () =>
       Object.fromEntries(
         [...popover.querySelectorAll("[data-workspace-row]")].map((row) => [
-          row.getAttribute("data-workspace-row"),
+          row.getAttribute("data-workspace-row") ?? "",
           row.textContent,
         ]),
       );

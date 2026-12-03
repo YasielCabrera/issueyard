@@ -20,7 +20,7 @@ import { WORKSPACE_TYPE } from "../../ui/lib/workspace.js";
 const calls = { listings: 0, subscriptions: 0 };
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) => {
-  const original = (await orig()) as Record<string, unknown>;
+  const original = await orig<Record<string, unknown>>();
   const { workspace } = await import("../../ui/screens/testing/documents.js");
   const ws = workspace({ name: "Acme" });
   const client = {

@@ -53,7 +53,7 @@ function linked(document: TicketDocument): TicketDocument {
         },
       },
     },
-  } as TicketDocument;
+  };
 }
 
 const tl = project({ key: "TL" });
