@@ -1,0 +1,130 @@
+// What the list screens read from the workspace and project documents that
+// ui/lib/workspace-context.tsx provides, flattened for rows and menus:
+// statuses, labels, features, members, agents and the role.
+import {
+  atLeast,
+  type ProjectState,
+  type Role,
+  type WorkspaceData,
+  type WorkspaceState,
+} from "../../../lib/workspace.js";
+
+export type StatusInfo = ProjectState["statuses"][number];
+export type LabelInfo = ProjectState["labels"][number];
+export type { Role };
+
+export type ProjectInfo = {
+  id: string;
+  key: string;
+  name: string;
+  color: string | null;
+  archived: boolean;
+  restricted: boolean;
+  features: ProjectState["features"];
+  statuses: readonly StatusInfo[];
+  labels: readonly LabelInfo[];
+  cycles: ProjectState["cycles"];
+};
+
+export type MemberInfo = {
+  address: string;
+  handle: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  githubLogin: string | null;
+};
+
+export type AgentInfo = { id: string; label: string; onBehalfOf: string };
+
+export type ViewsWorkspace = {
+  driveId: string;
+  workspaceId: string;
+  slug: string;
+  name: string;
+  /** Readable projects, archived ones included; lists leave those out. */
+  projects: readonly ProjectInfo[];
+  members: readonly MemberInfo[];
+  agents: readonly AgentInfo[];
+  /** The signed-in address, lowercase. */
+  viewer: string | undefined;
+  role: Role | null;
+};
+
+/** The list screens' reading of the route's workspace. */
+export function viewsWorkspace(data: WorkspaceData): ViewsWorkspace {
+  const state = data.workspace.state.global;
+  return {
+    driveId: data.driveId,
+    workspaceId: data.workspace.header.id,
+    slug: data.slug,
+    name: state.name,
+    projects: data.projects
+      .filter((doc) => doc.state.global.key)
+      .map((doc) => projectInfo(doc.header.id, doc.state.global)),
+    members: membersOf(state),
+    agents: agentsOf(state),
+    viewer: data.me,
+    role: data.role,
+  };
+}
+
+export function projectInfo(id: string, state: ProjectState): ProjectInfo {
+  return {
+    id,
+    key: state.key,
+    name: state.name,
+    color: state.color ?? null,
+    archived: state.archivedAt != null,
+    restricted: state.restricted,
+    features: state.features,
+    statuses: state.statuses,
+    labels: state.labels,
+    cycles: state.cycles,
+  };
+}
+
+export function membersOf(state: WorkspaceState): MemberInfo[] {
+  return state.members.map((m) => ({
+    address: m.address.toLowerCase(),
+    handle: m.handle,
+    displayName: m.displayName ?? null,
+    avatarUrl: m.avatarUrl ?? null,
+    githubLogin: m.githubLogin ?? null,
+  }));
+}
+
+export function agentsOf(state: WorkspaceState): AgentInfo[] {
+  return state.agents
+    .filter((a) => a.revokedAt == null)
+    .map((a) => ({
+      id: a.id,
+      label: a.label,
+      onBehalfOf: a.onBehalfOf.toLowerCase(),
+    }));
+}
+
+export const memberName = (member: MemberInfo | undefined, address: string) =>
+  member?.displayName || member?.handle || shortAddress(address);
+
+export const shortAddress = (address: string) =>
+  address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+
+export const canWrite = (role: Role | null) => atLeast(role, "member");
+export const isAdmin = (role: Role | null) => atLeast(role, "admin");
+
+export const projectById = (data: ViewsWorkspace, id: string) =>
+  data.projects.find((p) => p.id === id);
+
+/** The status's workspace merge key (06 "Workspace views"): `"STARTED:in review"`. */
+export const mergeKey = (status: Pick<StatusInfo, "category" | "name">) =>
+  `${status.category}:${status.name.toLowerCase()}`;
+
+/** A ticket's key, or its provisional key before the allocator numbers it (05). */
+export function ticketKey(
+  row: { key?: string | null; id: string; projectId: string },
+  data: ViewsWorkspace,
+) {
+  if (row.key) return row.key;
+  const project = projectById(data, row.projectId);
+  return `${project?.key ?? "?"}-·${row.id.slice(0, 4)}`;
+}

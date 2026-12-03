@@ -1,7 +1,8 @@
 // Paths of our routes (12 §6) as plain strings. Screens live outside
 // ui/routes/, whose tsconfig types route links, so they navigate by href.
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, type ComponentProps, type MouseEvent } from "react";
+import { useAccountPreferences } from "./account.js";
 
 const segment = encodeURIComponent;
 
@@ -30,6 +31,27 @@ export function useGo() {
     (href: string, options: { replace?: boolean } = {}) =>
       void router.navigate({ href, replace: options.replace }),
     [router],
+  );
+}
+
+/**
+ * Opens a ticket the way the account prefers (06 "Ticket open mode"): the
+ * side panel over the current page, or the full page. `mode` forces one.
+ */
+export function useOpenTicket() {
+  const go = useGo();
+  const location = useRouterState({ select: (s) => s.location });
+  const { preferences } = useAccountPreferences();
+  const here = `${location.pathname}${location.searchStr}`;
+  const page = preferences["ticket.openMode"] === "page";
+  return useCallback(
+    // `from` is the location the panel opens over, when it isn't this one.
+    (slug: string, key: string, mode?: "panel" | "page", from = here) => {
+      if ((mode ?? (page ? "page" : "panel")) === "page")
+        go(paths.ticket(slug, key));
+      else go(withTicket(from, key));
+    },
+    [go, here, page],
   );
 }
 

@@ -1,8 +1,11 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { en } from "./en.js";
 import { onboardingStrings } from "./onboarding.js";
+import { palette } from "./palette.js";
 import { settingsStrings } from "./settings.js";
 import { ticketStrings } from "./ticket.js";
+import { views } from "./views.js";
+import { viewsActions } from "./views-actions.js";
 
 export { formatDate, formatRange, formatRelative } from "./dates.js";
 
@@ -16,6 +19,9 @@ export const messages = {
   ...onboardingStrings,
   ...settingsStrings,
   ...ticketStrings,
+  ...views,
+  ...viewsActions,
+  ...palette,
 } as const;
 
 export const AREAS = {
@@ -23,6 +29,9 @@ export const AREAS = {
   onboarding: onboardingStrings,
   settings: settingsStrings,
   ticket: ticketStrings,
+  views,
+  viewsActions,
+  palette,
 };
 
 export type MessageKey = keyof typeof messages;

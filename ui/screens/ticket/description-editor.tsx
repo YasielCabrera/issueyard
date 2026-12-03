@@ -266,7 +266,7 @@ export function DescriptionEditor(props: {
             value={text}
             maxLength={DESCRIPTION_MAX}
             spellCheck
-            className="field-sizing-content min-h-24 w-full resize-none bg-transparent pe-8 font-mono text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+            className="field-sizing-content min-h-24 w-full resize-none bg-transparent pe-8 font-mono text-sm leading-relaxed rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
             onChange={(e) => schedule(e.target.value.slice(0, DESCRIPTION_MAX))}
             onBlur={() => void save()}
             onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {

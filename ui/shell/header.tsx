@@ -4,7 +4,9 @@ import { Button } from "../components/ui/button.js";
 import { Separator } from "../components/ui/separator.js";
 import { useSidebar } from "../components/ui/sidebar.js";
 import { t } from "../strings/index.js";
+import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
+import { openPalette } from "./command-palette.js";
 import { ThemeMenu } from "./theme-menu.js";
 import { NewTicketButton } from "../screens/ticket/new-ticket-button.js";
 
@@ -23,6 +25,7 @@ function HeaderItems() {
   const { toggleSidebar } = useSidebar();
   const account = useAccount();
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  const workspace = useViewsWorkspace();
   return (
     <>
       <Button
@@ -38,11 +41,11 @@ function HeaderItems() {
         className="data-[orientation=vertical]:h-4"
       />
       <div className="min-w-0 flex-1" />
-      {/* The command palette and new-ticket dialog arrive with their screens (06). */}
       <Button
         variant="outline"
         size="sm"
-        disabled
+        disabled={!workspace}
+        onClick={openPalette}
         className="w-80 min-w-0 shrink justify-start font-normal text-muted-foreground"
       >
         <Search />

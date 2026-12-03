@@ -29,6 +29,8 @@ import {
   SettingsNav,
   useSettingsLocation,
 } from "../screens/settings/settings-nav.js";
+import { useOptionalWorkspace } from "../lib/workspace-context.js";
+import { WorkspaceNav } from "./sidebar-workspace.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.inbox", Inbox],
@@ -44,6 +46,7 @@ const mainItems: [MessageKey, LucideIcon][] = [
 export function AppSidebar() {
   const drives = useDrives();
   const inSettings = useSettingsLocation() !== null;
+  const workspace = useOptionalWorkspace();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -57,9 +60,13 @@ export function AppSidebar() {
                 aria-hidden
                 className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
               >
-                {t("app.name").slice(0, 1)}
+                {(workspace?.workspace.state.global.name ?? t("app.name"))
+                  .slice(0, 1)
+                  .toUpperCase()}
               </span>
-              <span className="truncate font-medium">{t("app.name")}</span>
+              <span className="truncate font-medium">
+                {workspace?.workspace.state.global.name ?? t("app.name")}
+              </span>
               <ChevronDown className="ms-auto" />
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -71,6 +78,8 @@ export function AppSidebar() {
             <NavSkeleton />
           ) : inSettings ? (
             <SettingsNav />
+          ) : workspace ? (
+            <WorkspaceNav />
           ) : (
             <NavItems />
           )}

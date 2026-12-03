@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectAction, ProjectDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { documentStore, project, ticket } from "../testing/documents.js";
-import { fakeIndexApi } from "../testing/fake-index-api.js";
+import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { ProjectStatuses } from "./project-statuses.js";
 
 afterEach(cleanup);
@@ -22,7 +22,7 @@ function setup(role: "admin" | "member" = "admin") {
     Project,
     project({ key: "TL" }),
   );
-  const api = fakeIndexApi();
+  const api = new FakeIndexApi();
   const tickets = [
     ticket({ statusId: "tl-in-review" }),
     ticket({ statusId: "tl-in-review" }),

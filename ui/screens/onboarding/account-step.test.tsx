@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
-import { fakeIndexApi } from "../testing/fake-index-api.js";
+import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
 import { AccountStep } from "./account-step.js";
 import { slugFromName, slugProblem } from "./slug.js";
@@ -14,7 +14,7 @@ const origin = "http://127.0.0.1:7879";
 
 describe("the first run after sign-in", () => {
   it("creates the account, then shows the create-workspace page", async () => {
-    const api = fakeIndexApi();
+    const api = new FakeIndexApi();
     const attach = vi.fn(() => Promise.resolve());
     renderInRouter(
       <AccountStep origin={origin} api={api} attach={attach} />,
@@ -33,7 +33,7 @@ describe("the first run after sign-in", () => {
   });
 
   it("creates the workspace, attaches its drive and opens it", async () => {
-    const api = fakeIndexApi();
+    const api = new FakeIndexApi();
     const attach = vi.fn(() => Promise.resolve());
     const { router } = renderInRouter(
       <AccountStep origin={origin} api={api} attach={attach} />,
@@ -56,7 +56,7 @@ describe("the first run after sign-in", () => {
   });
 
   it("shows SLUG_TAKEN under the slug field and keeps the form", async () => {
-    const api = fakeIndexApi();
+    const api = new FakeIndexApi();
     renderInRouter(
       <AccountStep
         origin={origin}
@@ -81,7 +81,7 @@ describe("the first run after sign-in", () => {
   });
 
   it("opens the account's workspace instead of the form", async () => {
-    const api = fakeIndexApi();
+    const api = new FakeIndexApi();
     api.account_ = {
       address: "0xa",
       homeUrl: origin,

@@ -1,4 +1,7 @@
 import { useTheme } from "@powerhousedao/reactor-browser";
+import { Toaster } from "../components/ui/sonner.js";
+import { ShellWorkspace } from "../lib/workspace-shell.js";
+import { CommandLayer } from "./command-palette.js";
 import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";
 import { TooltipProvider } from "../components/ui/tooltip.js";
@@ -9,6 +12,9 @@ import { Header } from "./header.js";
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {
   if (typeof document === "undefined") return true;
+  // Below 1024 px the sidebar starts as the rail (12 §7); below 768 px it is
+  // a sheet, which opens on its own.
+  if (window.innerWidth < 1024) return false;
   return !document.cookie.split("; ").includes("sidebar_state=false");
 }
 
@@ -18,21 +24,25 @@ export function Shell(props: { children: ReactNode }) {
   // header's menu mounts only once drives arrive, so the shell calls it too.
   useTheme();
   return (
-    <TooltipProvider>
-      <SidebarProvider
-        defaultOpen={sidebarOpenAtStart()}
-        className="h-svh min-h-0"
-      >
-        <AppSidebar />
-        <div
-          data-slot="shell-content"
-          className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+    <ShellWorkspace>
+      <TooltipProvider>
+        <SidebarProvider
+          defaultOpen={sidebarOpenAtStart()}
+          className="h-svh min-h-0"
         >
-          <Header />
-          <CredentialBanner />
-          <main className="relative min-h-0 flex-1">{props.children}</main>
-        </div>
-      </SidebarProvider>
-    </TooltipProvider>
+          <AppSidebar />
+          <div
+            data-slot="shell-content"
+            className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+          >
+            <Header />
+            <CredentialBanner />
+            <main className="relative min-h-0 flex-1">{props.children}</main>
+          </div>
+          <CommandLayer />
+        </SidebarProvider>
+      </TooltipProvider>
+      <Toaster position="bottom-right" visibleToasts={3} />
+    </ShellWorkspace>
   );
 }

@@ -527,6 +527,21 @@
       }
     },
     {
+      "code": "NOT_VIEW_OWNER",
+      "raisedBy": [
+        "SET_VIEW_NAME",
+        "SET_VIEW_ICON",
+        "SET_VIEW_LAYOUT",
+        "SET_VIEW_FILTERS",
+        "SET_VIEW_DISPLAY",
+        "SET_VIEW_POSITION",
+        "SHARE_VIEW"
+      ],
+      "sentence": {
+        "en": "Only the owner can change a private view."
+      }
+    },
+    {
       "code": "INVALID_WIDGET_GEOMETRY",
       "raisedBy": [
         "INIT_DASHBOARD",

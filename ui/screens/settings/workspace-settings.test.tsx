@@ -22,7 +22,7 @@ import {
   project,
   workspace,
 } from "../testing/documents.js";
-import { fakeIndexApi } from "../testing/fake-index-api.js";
+import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
 import { WorkspaceGeneral } from "./workspace-general.js";
 import { WorkspaceMembers } from "./workspace-members.js";
@@ -119,7 +119,7 @@ describe("Workspace → Members", () => {
 
 describe("Workspace → Projects", () => {
   it("creates a project with the suggested key", async () => {
-    const api = fakeIndexApi();
+    const api = new FakeIndexApi();
     renderInRouter(
       <IndexApiProvider api={api}>
         <WorkspaceProjects
@@ -151,7 +151,7 @@ describe("Workspace → Projects", () => {
   });
 
   it("refuses a reserved key before submitting and shows DUPLICATE_KEY after", async () => {
-    const api = fakeIndexApi();
+    const api = new FakeIndexApi();
     api.failNext("createProject", "DUPLICATE_KEY");
     renderInRouter(
       <WorkspaceProjects
