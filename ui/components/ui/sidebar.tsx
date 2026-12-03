@@ -5,7 +5,8 @@ import { cn } from "../../lib/utils.js"
 import { PanelLeftIcon } from "lucide-react"
 import * as Slot from "@radix-ui/react-slot"
 
-import { useIsMobile } from "../../hooks/use-mobile.js"
+import { isNarrowViewport, useIsMobile } from "../../hooks/use-mobile.js"
+import { isTypingTarget } from "../../shell/shortcuts.js"
 import { Button } from "./button.js"
 import { Input } from "./input.js"
 import { Separator } from "./separator.js"
@@ -87,17 +88,23 @@ function SidebarProvider({
     [setOpenProp, open]
   )
 
-  // Helper to toggle the sidebar.
+  // Read the width here. The media-query state lags a resize, and Mod+B
+  // in that gap would collapse the desktop sidebar instead of the sheet.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
+    return isNarrowViewport()
+      ? setOpenMobile((open) => !open)
+      : setOpen((open) => !open)
+  }, [setOpen, setOpenMobile])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // 06 "Keyboard shortcuts": outside text fields only, because in an
+      // editor Mod+B is Bold.
       if (
         event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
+        (event.metaKey || event.ctrlKey) &&
+        !isTypingTarget(event.target)
       ) {
         event.preventDefault()
         toggleSidebar()

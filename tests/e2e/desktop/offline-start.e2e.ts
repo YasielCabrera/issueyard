@@ -90,9 +90,9 @@ test.describe.serial("a restart without a network", () => {
     await desktop.renown.goOffline();
     await desktop.restart();
     await page.reload();
-    await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible(
-      { timeout: 30_000 },
-    );
+    await expect(page.getByText(t("onboarding.workspace.title"))).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByText(t("onboarding.offline.title"))).toHaveCount(0);
 
     // The first edit of this session, made offline.

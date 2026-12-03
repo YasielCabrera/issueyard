@@ -1,0 +1,54 @@
+import { createContext, useContext, type ReactNode } from "react";
+import { NotFound } from "../shell/not-found.js";
+import type { ProjectDocument, WorkspaceData } from "./workspace.js";
+
+const WorkspaceContext = createContext<WorkspaceData | null>(null);
+
+/** Gives the screens under a workspace route its documents and the caller's role. */
+export function WorkspaceProvider(props: {
+  data: WorkspaceData;
+  children: ReactNode;
+}) {
+  return (
+    <WorkspaceContext.Provider value={props.data}>
+      {props.children}
+    </WorkspaceContext.Provider>
+  );
+}
+
+/** The workspace of the current route. Throws outside a workspace route. */
+export function useWorkspace(): WorkspaceData {
+  const data = useContext(WorkspaceContext);
+  if (!data) throw new Error("useWorkspace outside a workspace route");
+  return data;
+}
+
+/** The workspace of the current route, or null outside one. */
+export const useOptionalWorkspace = () => useContext(WorkspaceContext);
+
+const ProjectContext = createContext<ProjectDocument | null>(null);
+
+/** The project whose key is in the URL, case-insensitively; not found otherwise. */
+export function ProjectScope(props: {
+  projectKey: string;
+  children: ReactNode;
+}) {
+  const projects = useOptionalWorkspace()?.projects ?? [];
+  const key = props.projectKey.toUpperCase();
+  const project = projects.find(
+    (p) => (p.state.global.key ?? "").toUpperCase() === key,
+  );
+  if (!project) return <NotFound />;
+  return (
+    <ProjectContext.Provider value={project}>
+      {props.children}
+    </ProjectContext.Provider>
+  );
+}
+
+/** The project of the current route. Throws outside a project route. */
+export function useProject(): ProjectDocument {
+  const project = useContext(ProjectContext);
+  if (!project) throw new Error("useProject outside a project route");
+  return project;
+}

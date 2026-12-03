@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../../shell/screen-placeholder.js";
+import { ProjectGeneralRoute } from "../../../../../screens/settings/project-general.js";
+import { projectSettingsCrumbs } from "../../../../../shell/route-crumbs.js";
 
 export const Route = createFileRoute(
   "/_app/$workspace/$projectKey/settings/general",
 )({
-  component: () => <ScreenPlaceholder screen="settings.general" />,
+  staticData: { breadcrumb: projectSettingsCrumbs("general") },
+  component: ProjectGeneralRoute,
 });

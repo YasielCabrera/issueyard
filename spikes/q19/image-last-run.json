@@ -1,0 +1,51 @@
+{
+  "question": "Q19",
+  "part": "image",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-02T19:15:13.864Z",
+  "phBuild": {
+    "status": 0,
+    "output": "Done in 100ms\n"
+  },
+  "build": {
+    "status": 0,
+    "seconds": 136,
+    "output": "sha256:b704a6371915da2596ac727288de635769d54a7ba599800ea3ba69df074a3ed9"
+  },
+  "imageBytes": 2386446549,
+  "env": {
+    "RENOWN_URL": "the double",
+    "AUTH_ENABLED": "true",
+    "RESOLVE_CALLER_IDENTITY": "true",
+    "DOCUMENT_PERMISSIONS_ENABLED": "true",
+    "DEFAULT_PROTECTION": "false",
+    "REQUIRE_AUTHENTICATED_CALLER": "true",
+    "REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS": "/health,/ready",
+    "ADMINS": "the operator",
+    "LOG_LEVEL": "info"
+  },
+  "migrate": {
+    "status": 0,
+    "output": "No PostgreSQL URL configured. Skipping migrations.\n(PGlite migrations are handled automatically on startup)"
+  },
+  "ready": {
+    "result": "ready",
+    "seconds": 9
+  },
+  "graphql": {
+    "anonymous": "401 {\"error\":\"Authentication required\"}",
+    "operator": "200 {\"data\":{\"__typename\":\"Query\"}}\n",
+    "memberWriteMutation": "200 {\"errors\":[{\"message\":\"Forbidden: insufficient permissions to write through the reactor subgraph: only the Switchboard's ADMINS may, and members write through sync\",\"locations\":[{\"line\":1,\"column\":12}",
+    "operatorWriteMutation": "200 {\"data\":{\"createEmptyDocument\":{\"id\":\"wDNtK2WEydOkR34xi6usWPi_HMOWIHQsqRQL3eF6NO4\"}}}\n"
+  },
+  "health": 200,
+  "pluginComposition": "composition: 4 plugin(s) in order — switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives",
+  "pluginAndPackageLines": [
+    "[switchboard:plugins] composition: 4 plugin(s) in order — switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives",
+    "[19:17:47.66] [reactor-api][package-manager] Loading packages: /app",
+    "[19:17:47.67] [reactor-api][package-manager] [ImportPackageLoader] Loaded document models from package /app: []",
+    "[19:17:48.70] [switchboard] Reactor subgraph write mutations are refused to callers outside ADMINS",
+    "[19:17:48.72] [switchboard] Protected the declared drives ticket-landia-system in the permission tables"
+  ],
+  "logTail": "[19:17:48.19] [switchboard][reactor-api] Auth subgraph registered (document permissions enabled)\n[19:17:48.20] [switchboard][reactor-api][graphql-manager] Registered REST endpoint: GET /d/:drive\n[19:17:48.20] [switchboard][reactor-api][graphql-manager] Registered /graphql/analytics subgraph.\n[19:17:48.20] [switchboard][reactor-api][graphql-manager] Registered /graphql/system subgraph.\n[19:17:48.20] [switchboard][reactor-api][graphql-manager] Registered /graphql/r subgraph.\n[19:17:48.20] [switchboard][reactor-api][graphql-manager] Registered /graphql/inspection subgraph.\n[19:17:48.21] [switchboard][reactor-api][graphql-manager] Registered /graphql/auth subgraph.\n[19:17:48.26] [switchboard][reactor-api][graphql-manager] Registered /graphql/document-drive subgraph.\n[19:17:48.26] [switchboard][reactor-api][graphql-manager] Registered /graphql/document-model subgraph.\n[19:17:48.26] [switchboard][reactor-api][graphql-manager] Registered /graphql/reactor-drive subgraph.\n[19:17:48.26] [switchboard][reactor-api][graphql-manager] Registered /graphql/reactor-group subgraph.\n[19:17:48.70] [switchboard][reactor-api][graphql-manager] Registered /graphql supergraph \n[19:17:48.70] [switchboard][reactor-api][graphql-manager] Registered /graphql/renown-read-model subgraph.\n[19:17:48.70] [switchboard][reactor-api][graphql-manager] Registered /graphql/ticket-landia subgraph.\n[switchboard:plugins] hook onHttpMounting → switchboard-attachments\n[19:17:48.70] [switchboard][attachments] PH_ATTACHMENT_URL_SIGNING_SECRET is not set: filesystem attachment download targets are refused until it is\n[switchboard:plugins] hook onReactorReady → ticket-landia-reactor-writes, ticket-landia-protect-drives\n[19:17:48.70] [switchboard] Reactor subgraph write mutations are refused to callers outside ADMINS\n[19:17:48.72] [switchboard] Protected the declared drives ticket-landia-system in the permission tables\n[switchboard:plugins] hook onSubgraphsRegistering → switchboard-privacy\n[switchboard:plugins] hook onDrivesReady → (no implementers)\n[19:17:48.72] [switchboard][reactor-api][graphql-manager] Registered /graphql/reactor-drive-nodes subgraph.\n[19:17:49.13] [switchboard][reactor-api] The readable-documents read model could not start; index subgraphs serve only admins until it does: Error: No search criteria provided\n[19:17:49.43] [ReactorSubgraph] Error in createEmptyDocument({\"documentType\":\"powerhouse/document-drive\"}): GraphQLError: Forbidden: insufficient permissions to write through the reactor subgraph: only the Switchboard's ADMINS may, and members write through sync\n"
+}

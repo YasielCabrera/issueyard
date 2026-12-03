@@ -106,6 +106,7 @@ Members and above create tickets from: the header `+` button, `N` or `⌘⌥K` (
 | Footer | Attach, "Publish to `owner/repo`" toggle (only when the project has a default repository; on by default when `publishNewTickets` is on; see [08](08-github-sync.md)), "Create more" toggle, "Create ticket" button. |
 | Files | Drop or paste anywhere in the dialog. |
 | Size | Can expand to full screen. |
+| No project | When the workspace has no open project, the dialog shows the empty state in [12](12-design-system.md#52-new-ticket-dialog) instead of this form. An owner or admin can create the project from there. Once it exists, the draft returns with that project and its default status, and a title already saved in the draft stays. |
 
 Create is disabled while the title is empty. Escape closes the dialog and keeps the draft. The draft (project, title, description, pills) is stored locally per workspace and restored the next time the dialog opens; "Discard draft" in the dialog menu clears it.
 
@@ -253,7 +254,7 @@ Shown when `features.estimates` is on. The picker offers None, 0, 0.5, 1, 2, 3, 
 Requires `features.subTickets`. A ticket's parent is in the **same project**, and a chain from a root to its deepest descendant has at most **8 levels**.
 
 - Set from the child's Parent property or from the parent's Sub-tickets section: "Create sub-ticket" (opens the dialog with the parent set) or "Add existing" (picker of the project's tickets, excluding the ticket, its ancestors and tickets whose subtree would exceed the depth). Both dispatch `SET_PARENT` on the child. Removing a parent dispatches `SET_PARENT` with null.
-- The UI and the MCP server reject cycles, cross-project parents and depth over 8, using the index. The reducer can't see the tree. Two offline edits can still create a cycle or exceed the depth; the `ticket-index` processor detects it and the automation job clears the parent of the ticket whose `SET_PARENT` has the later timestamp, with `reason: LOOP` or `DEPTH`. The activity says "Parent removed: it would have made a loop" or "… more than 8 levels". A ticket set as its own parent is a loop of one and is cleared the same way.
+- The UI and the MCP server reject cycles, cross-project parents and depth over 8, using the index. The reducer can't see the tree. Two offline edits can still create a cycle or exceed the depth; the automation job detects it by walking the parents in the documents themselves, which are ahead of the index a moment after another device's operation arrives, and clears the parent of the ticket whose `SET_PARENT` has the later timestamp, with `reason: LOOP` or `DEPTH`. The activity says "Parent removed: it would have made a loop" or "… more than 8 levels". A ticket set as its own parent is a loop of one and is cleared the same way.
 - The Sub-tickets section shows progress "3 / 5 done" with a bar (`COMPLETED` counts as done; `CANCELED` children are left out of both numbers), then rows with status icon, key, title, priority and assignees, ordered by `sortKey`. "Hide done" folds completed and canceled rows. The list comes from the index: a device with a local replica keeps it offline, a browser-only Connect offline shows "Sub-tickets need a connection".
 - The detail breadcrumb shows the ancestors: `Project › TL-12 › TL-42`.
 
@@ -416,7 +417,7 @@ Filter tabs: All, Comments, History. Order is oldest first with the composer at 
 ## Delete
 
 - Only tickets with `github` null can be deleted: native tickets that were never published or linked. For GitHub-linked tickets the menu offers "Stop tracking" instead (`STOP_TRACKING`), which never deletes the issue ([08](08-github-sync.md)).
-- Who: the ticket's creator and admins. A solo user is the owner of their workspace, so the rule lets them delete every ticket in it. Deletion goes through the `deleteDocument` mutation on the index subgraph, which checks that rule before deleting; Connect and MCP never delete documents directly, so a client that bypasses the UI can't delete another person's ticket (P18). The mutation runs on the workspace's owner, so deleting needs a connection to it.
+- Who: the ticket's creator and admins. A solo user is the owner of their workspace, so the rule lets them delete every ticket in it. Deletion goes through the `deleteWorkspaceDocument` mutation on the index subgraph, which checks that rule before deleting; Connect and MCP never delete documents directly, so a client that bypasses the UI can't delete another person's ticket (P18). The mutation runs on the workspace's owner, so deleting needs a connection to it.
 - The confirmation dialog shows the key and title and lists what happens: plans are deleted, sub-tickets lose their parent, relations to it are removed, attachment bytes remain. It offers "Archive instead".
 - The mutation removes the ticket document from the drive. The allocator marks its number `DELETED` in its table and raises the project's `numberFloor` when needed ([02](02-architecture.md#allocator-protocol)); the index keeps the key's row as `DELETED`. The number is never reused; the key resolves to "deleted" and shows "TL-42 was deleted".
 - The automation job (bot) then dispatches `REMOVE_RELATION` to tickets with relations pointing at it and `SET_PARENT` null with `reason: PARENT_DELETED` to its children, and deletes its plans ([03](03-domain-model.md#project-ticket-landiaproject)).
@@ -439,7 +440,7 @@ The dialog picks a target project (not archived, not restricted, not the current
 | Cycle | Cleared (cycles belong to a project). |
 | Initiative, relations, links, comments, attachments, plans, assignees | Kept. Plan refs follow the new key ([07](07-plans.md)). |
 
-- The client dispatches `MOVE_TO_PROJECT {projectId, statusId, labelIds, parentId}` to each ticket in the subtree, parent first, and moves each document into the target's `/<KEY>/tickets/` folder.
+- The client dispatches `MOVE_TO_PROJECT {projectId, statusId, labelIds, parentId}` to each ticket in the subtree, parent first. The documents stay where they are: every document of a workspace sits at the root of its drive ([02](02-architecture.md)).
 - **GitHub-linked tickets can't move in v1.** Their sync depends on the repository bound to their project. The menu item is disabled with "Tickets synced with GitHub stay in their repository's project. Stop tracking to move it." A subtree containing one is refused with the list.
 - **Restricted projects can't be a source or target in v1.** `MOVE_TO_PROJECT` works only between projects in the same drive, and a restricted project has its own drive. Restriction is chosen when a project is created and can't change ([04](04-identity-and-access.md#project-restriction)). On a ticket in a restricted project the menu item is disabled with "Tickets in restricted projects can't move to another project."
 - Text that mentions the old key isn't rewritten; the old key resolves to the new ticket.
@@ -582,6 +583,8 @@ Each criterion starts with the milestone that delivers it ([16](16-testing-and-v
 32. [M1] An operation that fails after sync shows in the "changes didn't apply" pill with its sentence, and Apply again and Dismiss both clear it, in whichever sync model Q17 found.
 33. [M1] Moving TL-42 to OPS leaves `{projectId: TL, number: 42, reason: MOVED}` in the ticket's `formerNumbers`, and a second device that receives the ticket only after the move opens it from `TL-42` without asking the owner.
 34. [M8] On a desktop replica cut off from the owner, a ticket created there shows its provisional key and gets no number; a current key and a moved key of a ticket the replica holds open that ticket. After reconnection the new ticket shows the number the owner gave it.
+35. [M2] **No project yet.** With no open project, the new-ticket dialog shows "Create your first project" and "Every ticket belongs to a project." An owner or admin gets Create project. After the project exists, the draft form returns with that project, its default unstarted status, and the title already in the draft. Any other role sees "Ask a workspace admin to create a project." and no button.
+36. [M1] The activity, a comment's author and Created by show the member's display name. With no display name they show the handle, and with no profile, or with only the address stand-in written when Renown gave no username, they show the short address (`0x12ab…9f3c`).
 
 ## Later
 

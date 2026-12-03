@@ -11,29 +11,41 @@ export const SEED_EPOCH_MS = Date.parse("2026-01-01T00:00:00.000Z");
 export const SPIKE_DOCUMENT_TYPE = "ticket-landia/spike";
 
 /**
- * Gives a new v2-required document a creation time and nonce drawn from the
- * seed, and the id `deriveDocumentId` gives for them. The reactor checks that
- * id against the header, so the same seed stores the same ids.
+ * Gives a new v2-required document this creation time and nonce, and the id
+ * `deriveDocumentId` gives for them. The reactor checks that id against the
+ * header, so the same time and nonce store the same id.
  */
+export function pinHeader(
+  document: PHDocument,
+  createdAtUtcIso: string,
+  nonce: string,
+): PHDocument {
+  const header = document.header as PHDocument["header"] & {
+    sig: { nonce: string };
+  };
+  header.createdAtUtcIso = createdAtUtcIso;
+  header.lastModifiedAtUtcIso = createdAtUtcIso;
+  header.sig.nonce = nonce;
+  header.id = deriveDocumentId({
+    documentType: header.documentType,
+    createdAtUtcIso,
+    nonce,
+    protocolVersions: header.protocolVersions ?? {},
+  });
+  return document;
+}
+
+/** The M0 datasets' header: the creation time counts from 2026-01-01 by index. */
 export function seedHeader(
   document: PHDocument,
   seed: number,
   index: number,
 ): PHDocument {
-  const header = document.header as PHDocument["header"] & {
-    sig: { nonce: string };
-  };
-  const createdAtUtcIso = new Date(SEED_EPOCH_MS + index * 1000).toISOString();
-  header.createdAtUtcIso = createdAtUtcIso;
-  header.lastModifiedAtUtcIso = createdAtUtcIso;
-  header.sig.nonce = `seed-${seed}-${index}`;
-  header.id = deriveDocumentId({
-    documentType: header.documentType,
-    createdAtUtcIso,
-    nonce: header.sig.nonce,
-    protocolVersions: header.protocolVersions ?? {},
-  });
-  return document;
+  return pinHeader(
+    document,
+    new Date(SEED_EPOCH_MS + index * 1000).toISOString(),
+    `seed-${seed}-${index}`,
+  );
 }
 
 export type DocumentsInDriveResult = {

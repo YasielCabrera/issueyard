@@ -129,6 +129,10 @@ function run(args: string[]): void {
     stdio: ["ignore", "pipe", "pipe"],
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
+    // A build that stops making progress fails instead of blocking the
+    // test worker, whose own timeouts can't run while spawnSync waits.
+    timeout: 15 * 60_000,
+    killSignal: "SIGKILL",
   });
   if (result.status !== 0) {
     throw new Error(
@@ -220,14 +224,26 @@ export async function startPhRun(spec: {
   const state = { ended: false };
   void exited.then(() => (state.ended = true));
 
+  // Signals the whole group. ESRCH means nothing of it is left.
+  const signal = (name: NodeJS.Signals) => {
+    if (child.pid === undefined) return;
+    try {
+      process.kill(-child.pid, name);
+    } catch {
+      // The group is gone.
+    }
+  };
   const stop = async () => {
-    const pid = child.pid;
-    if (!state.ended && pid !== undefined) process.kill(-pid, "SIGTERM");
-    const killer = setTimeout(() => {
-      if (pid !== undefined && !state.ended) process.kill(-pid, "SIGKILL");
-    }, 30_000);
+    if (!state.ended) signal("SIGTERM");
+    const killer = setTimeout(() => signal("SIGKILL"), 30_000);
     const code = await exited;
     clearTimeout(killer);
+    // The leader can exit while a server it started still runs, holding
+    // the ports and this process's pipes, which keeps a test worker alive
+    // after its last test. Nothing of the group may outlive the stop.
+    signal("SIGKILL");
+    child.stdout.destroy();
+    child.stderr.destroy();
     cleanUp();
     return code;
   };

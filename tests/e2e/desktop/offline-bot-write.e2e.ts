@@ -55,7 +55,7 @@ test("a write the Switchboard signs as the bot while Renown is unreachable is ap
   await desktop.renown.goOffline();
   await desktop.restart();
   await page.reload();
-  await expect(page.getByText(t("onboarding.noWorkspace.title"))).toBeVisible({
+  await expect(page.getByText(t("onboarding.workspace.title"))).toBeVisible({
     timeout: 30_000,
   });
   const worker = await workerConsole(page);

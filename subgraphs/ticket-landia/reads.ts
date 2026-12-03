@@ -1,0 +1,1401 @@
+/**
+ * The read side of 18 over the `ticket-index` tables. Every function takes
+ * the caller's `Scope`, built once per resolver, and adds its drive filters
+ * to every query, so no row the caller can't read leaves the index.
+ */
+import {
+  compileFilterSet,
+  excerpt,
+  parseSearch,
+  readFilterSet,
+  type FilterContext,
+  type FilterSet,
+} from "../../packages/filters/src/index.js";
+import {
+  readableDocumentsSubquery,
+  type ReadableFilter,
+} from "@powerhousedao/reactor-api";
+import { createHash } from "node:crypto";
+import {
+  sql,
+  type Expression,
+  type ExpressionBuilder,
+  type Kysely,
+  type SqlBool,
+} from "kysely";
+import type { DB } from "../../processors/ticket-index/index.js";
+import { fail, invalid, limit, notFound } from "./errors.js";
+
+export type IndexReader = Pick<Kysely<DB>, "selectFrom">;
+
+/** What the caller may read in one workspace: its drives, each with the caller's filter. */
+export type Scope = {
+  workspaceId: string;
+  viewer: string;
+  drives: { driveId: string; filter: ReadableFilter }[];
+};
+
+type TicketsEB = ExpressionBuilder<DB, "tickets">;
+
+/** Resolves the caller's scope in a workspace, or NOT_FOUND when they can't read it. */
+export async function scopeOf(
+  db: IndexReader,
+  workspaceId: string,
+  viewer: string,
+  accessFor: (driveId: string) => Promise<ReadableFilter>,
+): Promise<Scope> {
+  const workspace = await db
+    .selectFrom("workspaces")
+    .select("drive_id")
+    .where("id", "=", workspaceId)
+    .executeTakeFirst();
+  if (!workspace) return notFound("workspace");
+  const member = await db
+    .selectFrom("members")
+    .select("address")
+    .where("workspace_id", "=", workspaceId)
+    .where("address", "=", viewer)
+    .executeTakeFirst();
+  if (!member) return notFound("workspace");
+  const restricted = await db
+    .selectFrom("projects")
+    .select("drive_id")
+    .distinct()
+    .where("workspace_id", "=", workspaceId)
+    .where("drive_id", "!=", workspace.drive_id)
+    .execute();
+  const drives: Scope["drives"] = [];
+  for (const driveId of [
+    workspace.drive_id,
+    ...restricted.map((r) => r.drive_id),
+  ]) {
+    const filter = await accessFor(driveId);
+    if (filter.kind !== "none") drives.push({ driveId, filter });
+  }
+  if (!drives.some((drive) => drive.driveId === workspace.drive_id))
+    return notFound("workspace");
+  return { workspaceId, viewer, drives };
+}
+
+/** Rows of `table` the scope reads: in one of its drives, and listed by that drive's filter. */
+export function readable(scope: Scope, table: string, idColumn: string) {
+  const ref = (column: string) => sql.ref(`${table}.${column}`);
+  return sql<SqlBool>`(${sql.join(
+    scope.drives.map(({ driveId, filter }) =>
+      filter.kind === "ids"
+        ? sql`(${ref("drive_id")} = ${driveId} and ${ref(idColumn)} in ${readableDocumentsSubquery(filter)})`
+        : sql`${ref("drive_id")} = ${driveId}`,
+    ),
+    sql` or `,
+  )})`;
+}
+
+// ---- Rows ----
+
+export type TicketRow = Record<string, unknown> & {
+  id: string;
+  parentId: string | null;
+};
+
+function rowQuery(db: IndexReader, scope: Scope) {
+  return db
+    .selectFrom("tickets")
+    .innerJoin("projects", "projects.id", "tickets.project_id")
+    .leftJoin("statuses as row_status", (join) =>
+      join
+        .onRef("row_status.project_id", "=", "tickets.project_id")
+        .onRef("row_status.id", "=", "tickets.status_id"),
+    )
+    .leftJoin("ticket_assignees as first_assignee", (join) =>
+      join
+        .onRef("first_assignee.ticket_id", "=", "tickets.id")
+        .on("first_assignee.position", "=", 0),
+    )
+    .where("projects.workspace_id", "=", scope.workspaceId)
+    .where(readable(scope, "tickets", "id"))
+    .select((eb) => [
+      "tickets.id",
+      "tickets.project_id",
+      "tickets.number",
+      "tickets.key",
+      "tickets.title",
+      "tickets.status_id",
+      "tickets.status_category",
+      "tickets.priority",
+      "tickets.sort_key",
+      "tickets.agent_id",
+      "tickets.estimate",
+      "tickets.start_date",
+      "tickets.due_date",
+      "tickets.cycle_id",
+      "tickets.initiative_id",
+      "tickets.parent_id",
+      "tickets.source",
+      "tickets.github_repo",
+      "tickets.github_number",
+      "tickets.github_state",
+      "tickets.has_conflict",
+      "tickets.plan_count",
+      "tickets.open_plan_comment_count",
+      "tickets.comment_count",
+      "tickets.created_at",
+      "tickets.created_by",
+      "tickets.created_by_kind",
+      "tickets.updated_at",
+      "tickets.archived_at",
+      "tickets.head_operation_index",
+      eb
+        .selectFrom("ticket_assignees")
+        .select(
+          sql<string>`coalesce(json_agg(json_build_object('address', ticket_assignees.address, 'githubLogin', ticket_assignees.github_login) order by ticket_assignees.position), '[]'::json)`.as(
+            "agg",
+          ),
+        )
+        .whereRef("ticket_assignees.ticket_id", "=", "tickets.id")
+        .as("assignees"),
+      eb
+        .selectFrom("ticket_labels")
+        .select(
+          sql<string>`coalesce(json_agg(ticket_labels.label_id), '[]'::json)`.as(
+            "agg",
+          ),
+        )
+        .whereRef("ticket_labels.ticket_id", "=", "tickets.id")
+        .as("label_ids"),
+      eb
+        .selectFrom("ticket_links")
+        .select(
+          sql<string>`coalesce(json_agg(ticket_links.state), '[]'::json)`.as(
+            "agg",
+          ),
+        )
+        .whereRef("ticket_links.ticket_id", "=", "tickets.id")
+        .where("ticket_links.kind", "=", "PULL_REQUEST")
+        .where("ticket_links.state", "is not", null)
+        .as("pr_states"),
+      eb
+        .selectFrom("tickets as child")
+        .select(sql<number>`count(*)`.as("n"))
+        .whereRef("child.parent_id", "=", "tickets.id")
+        .where("child.status_category", "!=", "CANCELED")
+        .as("child_count"),
+      eb
+        .selectFrom("tickets as child")
+        .select(sql<number>`count(*)`.as("n"))
+        .whereRef("child.parent_id", "=", "tickets.id")
+        .where("child.status_category", "=", "COMPLETED")
+        .as("child_done_count"),
+      eb
+        .selectFrom("ticket_relations")
+        .select(sql<number>`count(*)`.as("n"))
+        .where((inner) =>
+          inner.or([
+            inner("ticket_relations.ticket_id", "=", inner.ref("tickets.id")),
+            inner(
+              "ticket_relations.target_ticket_id",
+              "=",
+              inner.ref("tickets.id"),
+            ),
+          ]),
+        )
+        .as("relation_count"),
+      eb
+        .exists(
+          eb
+            .selectFrom("ticket_relations as blocking")
+            .innerJoin("tickets as blocker", "blocker.id", "blocking.ticket_id")
+            .select(eb.lit(1).as("one"))
+            .whereRef("blocking.target_ticket_id", "=", "tickets.id")
+            .where("blocking.kind", "=", "BLOCKS")
+            .where("blocker.archived_at", "is", null)
+            .where("blocker.status_category", "not in", [
+              "COMPLETED",
+              "CANCELED",
+            ]),
+        )
+        .as("blocked"),
+      eb
+        .selectFrom("status_history")
+        .select("status_history.entered_at")
+        .whereRef("status_history.ticket_id", "=", "tickets.id")
+        .where("status_history.left_at", "is", null)
+        .limit(1)
+        .as("status_entered_at"),
+    ]);
+}
+
+type RawRow = Awaited<
+  ReturnType<ReturnType<typeof rowQuery>["execute"]>
+>[number];
+
+const json = <T>(value: unknown, empty: T): T =>
+  value == null
+    ? empty
+    : ((typeof value === "string" ? JSON.parse(value) : value) as T);
+const iso = (value: unknown) =>
+  value == null ? null : new Date(value as string).toISOString();
+
+function toRow(raw: RawRow): TicketRow {
+  return {
+    id: raw.id,
+    projectId: raw.project_id,
+    number: raw.number,
+    key: raw.key,
+    title: raw.title,
+    statusId: raw.status_id,
+    statusCategory: raw.status_category,
+    priority: raw.priority,
+    sortKey: raw.sort_key,
+    assignees: json(raw.assignees, []),
+    agentId: raw.agent_id,
+    labelIds: json(raw.label_ids, []),
+    estimate: raw.estimate,
+    startDate: raw.start_date,
+    dueDate: raw.due_date,
+    cycleId: raw.cycle_id,
+    initiativeId: raw.initiative_id,
+    parentId: raw.parent_id,
+    parentChain: [],
+    childCount: Number(raw.child_count ?? 0),
+    childDoneCount: Number(raw.child_done_count ?? 0),
+    relationCount: Number(raw.relation_count ?? 0),
+    blocked: Boolean(raw.blocked),
+    source: raw.source,
+    githubRepo: raw.github_repo,
+    githubNumber: raw.github_number,
+    githubState: raw.github_state,
+    hasConflict: raw.has_conflict,
+    prStates: json(raw.pr_states, []),
+    planCount: raw.plan_count,
+    readyPlanCount: 0,
+    openPlanCommentCount: raw.open_plan_comment_count,
+    commentCount: raw.comment_count,
+    createdAt: iso(raw.created_at),
+    createdBy: raw.created_by,
+    createdByKind: raw.created_by_kind,
+    updatedAt: iso(raw.updated_at),
+    statusEnteredAt: iso(raw.status_entered_at),
+    archivedAt: iso(raw.archived_at),
+    headOperationIndex: raw.head_operation_index,
+  };
+}
+
+/** Fills `parentChain` (root first, at most 8) with one query per level. */
+async function withParents(db: IndexReader, scope: Scope, rows: TicketRow[]) {
+  const chains = new Map<
+    string,
+    { id: string; key: string | null; title: string }[]
+  >();
+  let frontier = new Map<string, string[]>();
+  for (const row of rows)
+    if (row.parentId) frontier.set(row.id, [row.parentId]);
+  const known = new Map<
+    string,
+    { id: string; key: string | null; title: string; parent: string | null }
+  >();
+  for (let depth = 0; depth < 8 && frontier.size > 0; depth += 1) {
+    const wanted = [
+      ...new Set([...frontier.values()].map((path) => path.at(-1)!)),
+    ].filter((id) => !known.has(id));
+    if (wanted.length)
+      for (const parent of await db
+        .selectFrom("tickets")
+        .select(["id", "key", "title", "parent_id"])
+        .where("id", "in", wanted)
+        .where(readable(scope, "tickets", "id"))
+        .execute())
+        known.set(parent.id, {
+          id: parent.id,
+          key: parent.key,
+          title: parent.title,
+          parent: parent.parent_id,
+        });
+    const next = new Map<string, string[]>();
+    for (const [id, path] of frontier) {
+      const parent = known.get(path.at(-1)!);
+      if (!parent) continue;
+      chains.set(
+        id,
+        [...path]
+          .map((p) => known.get(p)!)
+          .filter(Boolean)
+          .map(({ id: pid, key, title }) => ({ id: pid, key, title })),
+      );
+      if (parent.parent && !path.includes(parent.parent))
+        next.set(id, [...path, parent.parent]);
+    }
+    frontier = next;
+  }
+  for (const row of rows)
+    row.parentChain = (chains.get(row.id) ?? []).reverse();
+  return rows;
+}
+
+// ---- Ticket queries ----
+
+export type TicketQueryInput = {
+  workspaceId: string;
+  projectId?: string | null;
+  filters?: unknown[];
+  search?: string | null;
+  includeArchived?: boolean;
+  group?: string;
+  subGroup?: string;
+  ordering: { field: string; direction: "ASC" | "DESC" };
+  subTickets?: "ALL" | "TOP_LEVEL";
+  dateWindow?: {
+    field: "DUE" | "START" | "SPAN";
+    from: string;
+    to: string;
+  } | null;
+  today: string;
+  timeZone: string;
+};
+
+const CATEGORY_RANK = sql<number>`case tickets.status_category when 'BACKLOG' then 0 when 'UNSTARTED' then 1 when 'STARTED' then 2 when 'COMPLETED' then 3 else 4 end`;
+const PRIORITY_RANK = sql<number>`case tickets.priority when 'URGENT' then 0 when 'HIGH' then 1 when 'MEDIUM' then 2 when 'LOW' then 3 else 4 end`;
+
+/** Group key and its order for one ticket (06 "Grouping"). */
+function groupColumns(field: string, scope: "project" | "workspace") {
+  const statusPosition = sql<number>`row_status.position`;
+  const statusName = sql<string>`lower(row_status.name)`;
+  switch (field) {
+    case "STATUS":
+      return scope === "project"
+        ? {
+            key: sql<string>`case when ${statusPosition} is null then 'status:none' else 'status:' || tickets.status_id end`,
+            last: sql<number>`case when ${statusPosition} is null then 1 else 0 end`,
+            order: sql<string>`lpad(${CATEGORY_RANK}::text, 2, '0') || lpad(coalesce(${statusPosition}, 0)::text, 6, '0')`,
+          }
+        : {
+            key: sql<string>`case when ${statusName} is null then 'status:none' else 'status:' || tickets.status_category || ':' || ${statusName} end`,
+            last: sql<number>`case when ${statusName} is null then 1 else 0 end`,
+            order: sql<string>`lpad(${CATEGORY_RANK}::text, 2, '0') || coalesce(${statusName}, '')`,
+          };
+    case "PROJECT":
+      return {
+        key: sql<string>`'project:' || tickets.project_id`,
+        last: sql<number>`0::int`,
+        order: sql<string>`lower(projects.name) || tickets.project_id`,
+      };
+    case "PRIORITY":
+      return {
+        key: sql<string>`'priority:' || tickets.priority`,
+        last: sql<number>`0::int`,
+        order: sql<string>`${PRIORITY_RANK}::text`,
+      };
+    case "ASSIGNEE":
+      return {
+        key: sql<string>`case when group_assignee.address is not null then 'assignee:' || group_assignee.address when group_assignee.github_login is not null then 'assignee:gh:' || group_assignee.github_login else 'assignee:none' end`,
+        last: sql<number>`case when group_assignee.address is null and group_assignee.github_login is null then 1 else 0 end`,
+        order: sql<string>`case when group_assignee.address is not null then '0' || coalesce(lower(coalesce(group_member.display_name, group_member.handle)), group_assignee.address) else '1' || coalesce(group_assignee.github_login, '') end`,
+      };
+    case "AGENT":
+    case "CYCLE":
+    case "INITIATIVE": {
+      const column = sql.ref(
+        field === "AGENT"
+          ? "tickets.agent_id"
+          : field === "CYCLE"
+            ? "tickets.cycle_id"
+            : "tickets.initiative_id",
+      );
+      const prefix = field.toLowerCase();
+      return {
+        key: sql<string>`coalesce(${prefix} || ':' || ${column}, ${prefix} || ':none')`,
+        last: sql<number>`case when ${column} is null then 1 else 0 end`,
+        order: sql<string>`coalesce(${column}, '')`,
+      };
+    }
+    default:
+      return {
+        key: sql<string>`'all'`,
+        last: sql<number>`0::int`,
+        order: sql<string>`''::text`,
+      };
+  }
+}
+
+function orderingValue(field: string): {
+  value: Expression<unknown>;
+  empty: string;
+} {
+  const text = (expression: Expression<unknown>) => ({
+    value: expression,
+    empty: "''",
+  });
+  switch (field) {
+    case "MANUAL":
+      return text(sql`tickets.sort_key`);
+    case "KEY":
+      return { value: sql`tickets.number`, empty: "0" };
+    case "TITLE":
+      return text(sql`lower(tickets.title)`);
+    case "STATUS":
+      return text(
+        sql`lpad(${CATEGORY_RANK}::text, 2, '0') || lpad(coalesce(row_status.position, 0)::text, 6, '0')`,
+      );
+    case "PRIORITY":
+      return { value: PRIORITY_RANK, empty: "0" };
+    case "ASSIGNEE":
+      return text(
+        sql`coalesce(first_assignee.address, first_assignee.github_login)`,
+      );
+    case "ESTIMATE":
+      return { value: sql`tickets.estimate`, empty: "0" };
+    case "START_DATE":
+      return text(sql`tickets.start_date`);
+    case "DUE_DATE":
+      return text(sql`tickets.due_date`);
+    case "CREATED":
+      return { value: sql`tickets.created_at`, empty: "'epoch'::timestamptz" };
+    default:
+      return { value: sql`tickets.updated_at`, empty: "'epoch'::timestamptz" };
+  }
+}
+
+type Prepared = {
+  query: TicketQueryInput;
+  sets: FilterSet[];
+  context: FilterContext;
+  group: ReturnType<typeof groupColumns>;
+  subGroup: ReturnType<typeof groupColumns>;
+  needsAssigneeJoin: boolean;
+};
+
+/** Checks a `TicketQuery` against the limits of 18 and reads its filter sets. */
+export async function prepare(
+  db: IndexReader,
+  scope: Scope,
+  query: TicketQueryInput,
+): Promise<Prepared> {
+  const filters = query.filters ?? [];
+  limit("filters", filters.length, 3);
+  if (query.search) limit("search", query.search.length, 200);
+  const group = query.group ?? "NONE";
+  const subGroup = query.subGroup ?? "NONE";
+  if (subGroup !== "NONE" && subGroup === group)
+    invalid("subGroup", "subGroup can't equal group.");
+  const sets = filters.map((value) => {
+    const read = readFilterSet(value);
+    return read
+      ? read.set
+      : invalid("filters", "A filter set must be an object.");
+  });
+  if (query.projectId) {
+    const project = await db
+      .selectFrom("projects")
+      .select("id")
+      .where("id", "=", query.projectId)
+      .where("workspace_id", "=", scope.workspaceId)
+      .where(readable(scope, "projects", "id"))
+      .executeTakeFirst();
+    if (!project) notFound("project");
+  }
+  const features = await db
+    .selectFrom("projects")
+    .select("features")
+    .where("workspace_id", "=", scope.workspaceId)
+    .$if(!!query.projectId, (q) => q.where("id", "=", query.projectId!))
+    .execute();
+  const on = (name: string) =>
+    features.some(
+      (row) => json<Record<string, boolean>>(row.features, {})[name],
+    );
+  const logins = await db
+    .selectFrom("members")
+    .select("github_login")
+    .where("workspace_id", "=", scope.workspaceId)
+    .where("address", "=", scope.viewer)
+    .where("github_login", "is not", null)
+    .execute();
+  const scopeKind = query.projectId ? "project" : "workspace";
+  return {
+    query,
+    sets,
+    context: {
+      scope: scopeKind,
+      viewer: scope.viewer,
+      viewerGithubLogins: logins.map((row) => row.github_login!),
+      today: query.today,
+      timeZone: query.timeZone,
+      features: {
+        cycles: on("cycles"),
+        initiatives: on("initiatives"),
+        estimates: on("estimates"),
+        subTickets: on("subTickets"),
+      },
+    },
+    group: groupColumns(group, scopeKind),
+    subGroup: groupColumns(subGroup, scopeKind),
+    needsAssigneeJoin: group === "ASSIGNEE" || subGroup === "ASSIGNEE",
+  };
+}
+
+/** The tsquery of 06 "Search": prefix words AND-ed, quoted phrases, `-word` excluded. */
+export function tsQuery(text: string): string | null {
+  const terms: string[] = [];
+  const clean = (word: string) =>
+    word.toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "");
+  for (const match of text.matchAll(/(-?)"([^"]+)"|(-?)(\S+)/g)) {
+    if (match[2] !== undefined) {
+      const words = match[2].split(/\s+/).map(clean).filter(Boolean);
+      if (words.length)
+        terms.push(`${match[1] ? "!" : ""}(${words.join(" <-> ")})`);
+    } else {
+      const word = clean(match[4]);
+      if (word) terms.push(match[3] ? `!${word}` : `${word}:*`);
+    }
+  }
+  return terms.length ? terms.join(" & ") : null;
+}
+
+function base(db: IndexReader, scope: Scope, prepared: Prepared) {
+  const { query, sets, context } = prepared;
+  const rows = rowQuery(db, scope);
+  let q = (prepared.needsAssigneeJoin
+    ? rows
+        .leftJoin(
+          "ticket_assignees as group_assignee",
+          "group_assignee.ticket_id",
+          "tickets.id",
+        )
+        .leftJoin("members as group_member", (join) =>
+          join
+            .onRef("group_member.workspace_id", "=", "projects.workspace_id")
+            .onRef("group_member.address", "=", "group_assignee.address"),
+        )
+    : rows) as unknown as typeof rows;
+  if (query.projectId) q = q.where("tickets.project_id", "=", query.projectId);
+  if (!query.includeArchived) q = q.where("tickets.archived_at", "is", null);
+  if (query.subTickets === "TOP_LEVEL")
+    q = q.where("tickets.parent_id", "is", null);
+  for (const set of sets)
+    q = q.where((eb) =>
+      compileFilterSet(
+        eb as unknown as Parameters<typeof compileFilterSet>[0],
+        set,
+        context,
+      ),
+    );
+  const ts = query.search ? tsQuery(query.search) : null;
+  if (query.search && ts)
+    q = q.where(sql<SqlBool>`tickets.search @@ to_tsquery('simple', ${ts})`);
+  if (query.dateWindow) {
+    const { field, from, to } = query.dateWindow;
+    if (field === "DUE")
+      q = q
+        .where("tickets.due_date", ">=", from)
+        .where("tickets.due_date", "<=", to);
+    else if (field === "START")
+      q = q
+        .where("tickets.start_date", ">=", from)
+        .where("tickets.start_date", "<=", to);
+    else
+      q = q.where(
+        sql<SqlBool>`coalesce(tickets.start_date, tickets.due_date) <= ${to} and coalesce(tickets.due_date, tickets.start_date) >= ${from}`,
+      );
+  }
+  return q;
+}
+
+type Cursor = { h: string; k: unknown[] };
+
+const argsHash = (value: unknown) =>
+  createHash("sha256")
+    .update(JSON.stringify(value))
+    .digest("base64url")
+    .slice(0, 16);
+
+function sortTuple(prepared: Prepared) {
+  const { value, empty } = orderingValue(prepared.query.ordering.field);
+  return [
+    { expr: prepared.group.last, desc: false },
+    { expr: prepared.group.order, desc: false },
+    { expr: prepared.subGroup.last, desc: false },
+    { expr: prepared.subGroup.order, desc: false },
+    { expr: sql`case when ${value} is null then 1 else 0 end`, desc: false },
+    {
+      expr: sql`coalesce(${value}, ${sql.raw(empty)})`,
+      desc: prepared.query.ordering.direction === "DESC",
+    },
+    {
+      expr: sql`case when tickets.number is null then 1 else 0 end`,
+      desc: false,
+    },
+    { expr: sql`coalesce(tickets.number, 0)`, desc: false },
+    { expr: sql`tickets.id`, desc: false },
+  ];
+}
+
+/** `listTickets`: one page of one group, one cell or the whole view, by keyset. */
+export async function listTickets(
+  db: IndexReader,
+  scope: Scope,
+  query: TicketQueryInput,
+  args: {
+    groupKey?: string | null;
+    subGroupKey?: string | null;
+    first: number;
+    after?: string | null;
+  },
+) {
+  limit("first", args.first, 500);
+  const prepared = await prepare(db, scope, query);
+  const hash = argsHash({
+    query,
+    groupKey: args.groupKey,
+    subGroupKey: args.subGroupKey,
+  });
+  const tuple = sortTuple(prepared);
+  let q = base(db, scope, prepared);
+  if (args.groupKey)
+    q = q.where(sql<SqlBool>`${prepared.group.key} = ${args.groupKey}`);
+  if (args.subGroupKey)
+    q = q.where(sql<SqlBool>`${prepared.subGroup.key} = ${args.subGroupKey}`);
+  if (args.after) {
+    let cursor: Cursor;
+    try {
+      cursor = JSON.parse(
+        Buffer.from(args.after, "base64url").toString(),
+      ) as Cursor;
+    } catch {
+      return invalid("after", "The cursor isn't valid.");
+    }
+    if (cursor.h !== hash || cursor.k.length !== tuple.length)
+      invalid("after", "The cursor comes from other arguments.");
+    q = q.where(after(tuple, cursor.k));
+  }
+  let ordered = q.select(
+    tuple.map((part, index) => sql`${part.expr}`.as(`sort_${index}`)),
+  );
+  for (const part of tuple)
+    ordered = ordered.orderBy(sql`(${part.expr})`, part.desc ? "desc" : "asc");
+  const raw = await ordered.limit(args.first + 1).execute();
+  const page = raw.slice(0, args.first);
+  const last = page.at(-1) as Record<string, unknown> | undefined;
+  const rows = await withParents(
+    db,
+    scope,
+    page.map((r) => toRow(r)),
+  );
+  return {
+    rows,
+    endCursor: last
+      ? Buffer.from(
+          JSON.stringify({
+            h: hash,
+            k: tuple.map((_, index) => last[`sort_${index}`]),
+          }),
+        ).toString("base64url")
+      : null,
+    hasMore: raw.length > args.first,
+  };
+}
+
+/** The keyset condition: the row sorts after `values` in the tuple's order. */
+function after(
+  tuple: { expr: Expression<unknown>; desc: boolean }[],
+  values: unknown[],
+) {
+  const value = (index: number) => {
+    const v = values[index];
+    return typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)
+      ? sql`${v}::timestamptz`
+      : sql`${v}`;
+  };
+  let condition: Expression<SqlBool> = sql<SqlBool>`false`;
+  for (let index = tuple.length - 1; index >= 0; index -= 1) {
+    const part = tuple[index];
+    const strictly = part.desc
+      ? sql<SqlBool>`${part.expr} < ${value(index)}`
+      : sql<SqlBool>`${part.expr} > ${value(index)}`;
+    condition = sql<SqlBool>`(${strictly} or (${part.expr} = ${value(index)} and ${condition}))`;
+  }
+  return condition;
+}
+
+/** `ticketGroups`: each group or lane-column cell with its count, estimate sum and first page. */
+export async function ticketGroups(
+  db: IndexReader,
+  scope: Scope,
+  query: TicketQueryInput,
+  firstPerGroup: number,
+) {
+  limit("firstPerGroup", firstPerGroup, 100);
+  const prepared = await prepare(db, scope, query);
+  const groups = await base(db, scope, prepared)
+    .clearSelect()
+    .select([
+      sql<string>`${prepared.group.key}`.as("key"),
+      sql<string>`${prepared.subGroup.key}`.as("sub_key"),
+      sql<number>`min(${prepared.group.last})`.as("g_last"),
+      sql<string>`min(${prepared.group.order})`.as("g_order"),
+      sql<number>`min(${prepared.subGroup.last})`.as("s_last"),
+      sql<string>`min(${prepared.subGroup.order})`.as("s_order"),
+      sql<number>`count(distinct tickets.id)`.as("count"),
+      sql<number | null>`sum(tickets.estimate)`.as("estimate_sum"),
+    ])
+    .groupBy([sql`1`, sql`2`])
+    .orderBy(sql`3`)
+    .orderBy(sql`4`)
+    .orderBy(sql`5`)
+    .orderBy(sql`6`)
+    .execute();
+  limit("groups", groups.length, 500);
+  const estimates = prepared.context.features.estimates;
+  const result = [];
+  let rows = 0;
+  for (const group of groups) {
+    const entry: Record<string, unknown> = {
+      key: group.key,
+      subKey: (query.subGroup ?? "NONE") === "NONE" ? null : group.sub_key,
+      count: Number(group.count),
+      estimateSum: estimates ? Number(group.estimate_sum ?? 0) : null,
+      firstPage: null,
+    };
+    if (firstPerGroup > 0 && rows < 2000) {
+      const page = await listTickets(db, scope, query, {
+        groupKey: group.key,
+        subGroupKey: entry.subKey as string | null,
+        first: firstPerGroup,
+      });
+      rows += page.rows.length;
+      entry.firstPage = page;
+    }
+    result.push(entry);
+  }
+  return result;
+}
+
+const calls = new Map<string, number[]>();
+
+/** A per-caller rate limit of 14 §9: `max` calls in a sliding window. */
+export function rateLimit(
+  key: string,
+  max: number,
+  windowMs: number,
+  now = Date.now(),
+) {
+  const recent = (calls.get(key) ?? []).filter((at) => now - at < windowMs);
+  if (recent.length >= max)
+    fail("RATE_LIMITED", "Too many calls; try again shortly.", {
+      retryAfter: Math.ceil((windowMs - (now - recent[0])) / 1000),
+    });
+  recent.push(now);
+  calls.set(key, recent);
+}
+
+export async function listTicketIds(
+  db: IndexReader,
+  scope: Scope,
+  query: TicketQueryInput,
+  max: number,
+): Promise<string[]> {
+  limit("limit", max, 5000);
+  rateLimit(`listTicketIds:${scope.viewer}`, 10, 60_000);
+  const page = await listTickets(db, scope, query, { first: 500 });
+  const ids = page.rows.map((row) => row.id);
+  let cursor = page.endCursor;
+  let more = page.hasMore;
+  while (more && ids.length < max) {
+    const next = await listTickets(db, scope, query, {
+      first: 500,
+      after: cursor,
+    });
+    ids.push(...next.rows.map((row) => row.id));
+    cursor = next.endCursor;
+    more = next.hasMore;
+  }
+  return [...new Set(ids)].slice(0, max);
+}
+
+export async function ticketsByIds(
+  db: IndexReader,
+  scope: Scope,
+  ids: readonly string[],
+) {
+  limit("ids", ids.length, 500);
+  if (ids.length === 0) return [];
+  const raw = await rowQuery(db, scope)
+    .where("tickets.id", "in", ids)
+    .execute();
+  const rows = await withParents(db, scope, raw.map(toRow));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.map((id) => byId.get(id)).filter((row) => row !== undefined);
+}
+
+export async function ticketChildren(
+  db: IndexReader,
+  scope: Scope,
+  parentIds: readonly string[],
+  includeArchived: boolean,
+) {
+  limit("parentIds", parentIds.length, 100);
+  const rows: TicketRow[] = [];
+  for (const parentId of parentIds) {
+    let q = rowQuery(db, scope).where("tickets.parent_id", "=", parentId);
+    if (!includeArchived) q = q.where("tickets.archived_at", "is", null);
+    const raw = await q
+      .orderBy("tickets.sort_key")
+      .orderBy("tickets.id")
+      .limit(100)
+      .execute();
+    rows.push(...raw.map(toRow));
+  }
+  return withParents(db, scope, rows);
+}
+
+export async function ticketRelations(
+  db: IndexReader,
+  scope: Scope,
+  ticketIds: readonly string[],
+) {
+  limit("ticketIds", ticketIds.length, 500);
+  if (ticketIds.length === 0) return [];
+  const rows = await db
+    .selectFrom("ticket_relations")
+    .innerJoin("tickets as source", "source.id", "ticket_relations.ticket_id")
+    .innerJoin(
+      "tickets as target",
+      "target.id",
+      "ticket_relations.target_ticket_id",
+    )
+    .select([
+      "ticket_relations.id",
+      "ticket_relations.kind",
+      "source.id as source_id",
+      "source.key as source_key",
+      "source.title as source_title",
+      "source.status_category as source_category",
+      "target.id as target_id",
+      "target.key as target_key",
+      "target.title as target_title",
+      "target.status_category as target_category",
+    ])
+    .where((eb) =>
+      eb.or([
+        eb("ticket_relations.ticket_id", "in", ticketIds),
+        eb("ticket_relations.target_ticket_id", "in", ticketIds),
+      ]),
+    )
+    .where(readable(scope, "source", "id"))
+    .where(readable(scope, "target", "id"))
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    source: { id: row.source_id, key: row.source_key, title: row.source_title },
+    target: { id: row.target_id, key: row.target_key, title: row.target_title },
+    sourceStatusCategory: row.source_category,
+    targetStatusCategory: row.target_category,
+  }));
+}
+
+export async function firstSortKey(
+  db: IndexReader,
+  scope: Scope,
+  projectId: string,
+  statusId: string,
+): Promise<string | null> {
+  const row = await db
+    .selectFrom("tickets")
+    .select("sort_key")
+    .where("project_id", "=", projectId)
+    .where("status_id", "=", statusId)
+    .where("archived_at", "is", null)
+    .where(readable(scope, "tickets", "id"))
+    .orderBy("sort_key")
+    .limit(1)
+    .executeTakeFirst();
+  return row?.sort_key ?? null;
+}
+
+export async function ticketCounts(
+  db: IndexReader,
+  scope: Scope,
+  projectId: string,
+) {
+  const byStatus = await db
+    .selectFrom("tickets")
+    .select(["status_id as id", sql<number>`count(*)`.as("count")])
+    .where("project_id", "=", projectId)
+    .where(readable(scope, "tickets", "id"))
+    .groupBy("status_id")
+    .execute();
+  const byLabel = await db
+    .selectFrom("ticket_labels")
+    .innerJoin("tickets", "tickets.id", "ticket_labels.ticket_id")
+    .select(["ticket_labels.label_id as id", sql<number>`count(*)`.as("count")])
+    .where("tickets.project_id", "=", projectId)
+    .where(readable(scope, "tickets", "id"))
+    .groupBy("ticket_labels.label_id")
+    .execute();
+  const count = (rows: { id: string; count: number }[]) =>
+    rows.map((row) => ({ id: row.id, count: Number(row.count) }));
+  return { byStatus: count(byStatus), byLabel: count(byLabel) };
+}
+
+// ---- Search ----
+
+type SearchArgs = {
+  text: string;
+  projectId?: string | null;
+  includeArchived: boolean;
+  first: number;
+};
+
+/**
+ * `searchTickets`: full text where the read model has `tsvector`, the
+ * degraded mode of 06 otherwise. `mode` defaults to what the index found.
+ */
+export async function searchTickets(
+  db: IndexReader,
+  scope: Scope,
+  args: SearchArgs,
+  mode: "full-text" | "degraded" = "full-text",
+) {
+  limit("text", args.text.length, 200);
+  limit("first", args.first, 50);
+  rateLimit(`searchTickets:${scope.viewer}`, 60, 60_000);
+  if (mode === "degraded") return degradedSearch(db, scope, args);
+  const ts = tsQuery(args.text);
+  if (!ts) return [];
+  const query = sql`to_tsquery('simple', ${ts})`;
+  const marks = "StartSel=\uE000, StopSel=\uE001, HighlightAll=true";
+  const snippetOptions =
+    "StartSel=\uE000, StopSel=\uE001, MaxWords=24, MinWords=8, ShortWord=0";
+  let q = rowQuery(db, scope)
+    .innerJoin(
+      "ticket_search_text",
+      "ticket_search_text.ticket_id",
+      "tickets.id",
+    )
+    .where(sql<SqlBool>`tickets.search @@ ${query}`)
+    .select([
+      sql<number>`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`.as(
+        "rank",
+      ),
+      sql<string>`ts_headline('simple', tickets.title, ${query}, ${marks})`.as(
+        "title_marked",
+      ),
+      sql<boolean>`to_tsvector('simple', ticket_search_text.description) @@ ${query}`.as(
+        "in_description",
+      ),
+      sql<string>`ts_headline('simple', ticket_search_text.description, ${query}, ${snippetOptions})`.as(
+        "description_snippet",
+      ),
+      sql<boolean>`to_tsvector('simple', ticket_search_text.comment_text) @@ ${query}`.as(
+        "in_comments",
+      ),
+      sql<string>`ts_headline('simple', ticket_search_text.comment_text, ${query}, ${snippetOptions})`.as(
+        "comment_snippet",
+      ),
+    ]);
+  if (args.projectId) q = q.where("tickets.project_id", "=", args.projectId);
+  if (!args.includeArchived) q = q.where("tickets.archived_at", "is", null);
+  const rows = await q
+    .orderBy(
+      sql`case when upper(tickets.key) = ${args.text.trim().toUpperCase()} then 0 else 1 end`,
+    )
+    .orderBy(
+      sql`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`,
+      "desc",
+    )
+    .orderBy("tickets.updated_at", "desc")
+    .limit(args.first)
+    .execute();
+  const ticketRows = await withParents(db, scope, rows.map(toRow));
+  return rows.map((row, index) => ({
+    row: ticketRows[index],
+    rank: Number(row.rank),
+    titleMarked: row.title_marked,
+    snippet: row.in_description
+      ? row.description_snippet
+      : row.in_comments
+        ? row.comment_snippet
+        : null,
+    snippetSource: row.in_description
+      ? "DESCRIPTION"
+      : row.in_comments
+        ? "COMMENT"
+        : null,
+  }));
+}
+
+/** `%term%` for ILIKE, with the pattern characters escaped. */
+const like = (term: string) => `%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
+/**
+ * 06 "Degraded search": every required word or phrase is a substring of
+ * the key, the title, a label name, the description or the comments, and
+ * no excluded one is. Hits rank by the best field they reach, then by
+ * update; the server marks nothing and the client marks the hits.
+ */
+async function degradedSearch(db: IndexReader, scope: Scope, args: SearchArgs) {
+  const { required, excluded } = parseSearch(args.text);
+  if (required.length === 0) return [];
+  type SearchEB = ExpressionBuilder<
+    DB & {
+      tickets: DB["tickets"];
+      ticket_search_text: DB["ticket_search_text"];
+    },
+    "tickets" | "ticket_search_text"
+  >;
+  const fields = (eb: SearchEB, term: string) => {
+    const pattern = like(term);
+    return [
+      eb("tickets.key", "ilike", pattern),
+      eb("tickets.title", "ilike", pattern),
+      eb.exists(
+        eb
+          .selectFrom("ticket_labels")
+          .innerJoin("labels", (join) =>
+            join
+              .onRef("labels.id", "=", "ticket_labels.label_id")
+              .onRef("labels.project_id", "=", "tickets.project_id"),
+          )
+          .select(eb.lit(1).as("one"))
+          .whereRef("ticket_labels.ticket_id", "=", "tickets.id")
+          .where("labels.name", "ilike", pattern),
+      ),
+      eb("ticket_search_text.description", "ilike", pattern),
+      eb("ticket_search_text.comment_text", "ilike", pattern),
+    ];
+  };
+  const tier = (eb: SearchEB) =>
+    sql<number>`least(${sql.join(
+      fields(eb, required[0]).map(
+        (match, position) =>
+          sql`case when ${match} then ${position} else 5 end`,
+      ),
+    )})`;
+  let q = rowQuery(db, scope)
+    .innerJoin(
+      "ticket_search_text",
+      "ticket_search_text.ticket_id",
+      "tickets.id",
+    )
+    .where((eb) =>
+      eb.and([
+        ...required.map((term) => eb.or(fields(eb as SearchEB, term))),
+        ...excluded.map((term) =>
+          eb.not(
+            eb.fn.coalesce(eb.or(fields(eb as SearchEB, term)), eb.lit(false)),
+          ),
+        ),
+      ]),
+    )
+    .select((eb) => [
+      tier(eb as SearchEB).as("tier"),
+      "ticket_search_text.description as search_description",
+      "ticket_search_text.comment_text as search_comments",
+    ]);
+  if (args.projectId) q = q.where("tickets.project_id", "=", args.projectId);
+  if (!args.includeArchived) q = q.where("tickets.archived_at", "is", null);
+  const rows = await q
+    .orderBy(
+      sql`case when upper(tickets.key) = ${args.text.trim().toUpperCase()} then 0 else 1 end`,
+    )
+    .orderBy("tier")
+    .orderBy("tickets.updated_at", "desc")
+    .limit(args.first)
+    .execute();
+  const ticketRows = await withParents(db, scope, rows.map(toRow));
+  const contains = (text: string | null) =>
+    !!text && required.some((term) => text.toLowerCase().includes(term));
+  return rows.map((row, index) => {
+    const inDescription = contains(row.search_description);
+    const inComments = !inDescription && contains(row.search_comments);
+    return {
+      row: ticketRows[index],
+      rank: 5 - Number(row.tier),
+      titleMarked: null,
+      snippet: inDescription
+        ? excerpt(row.search_description, args.text)
+        : inComments
+          ? excerpt(row.search_comments, args.text)
+          : null,
+      snippetSource: inDescription
+        ? "DESCRIPTION"
+        : inComments
+          ? "COMMENT"
+          : null,
+    };
+  });
+}
+
+// ---- resolveRef ----
+
+export type RefResult = {
+  kind: "TICKET" | "PLAN" | "MOVED" | "DELETED" | "NOT_FOUND";
+  ticketId?: string | null;
+  planId?: string | null;
+  projectId?: string | null;
+  key?: string | null;
+};
+
+const NOT_FOUND: RefResult = { kind: "NOT_FOUND" };
+
+/** The allocator's row for a key the index can't resolve; only the owner has it. */
+export type NumberLookup = (
+  projectId: string,
+  number: number,
+) => Promise<{ ticket_id: string; state: string } | undefined>;
+
+/** 18 `resolveRef`: keys, provisional keys, document ids, `owner/repo#n` and GitHub URLs. */
+export async function resolveRef(
+  db: IndexReader,
+  scope: Scope,
+  ref: string,
+  lookup?: NumberLookup,
+): Promise<RefResult> {
+  limit("ref", ref.length, 500);
+  const text = ref.trim();
+  const ticketById = async (id: string) =>
+    db
+      .selectFrom("tickets")
+      .select(["id", "project_id", "key"])
+      .where("id", "=", id)
+      .where(readable(scope, "tickets", "id"))
+      .executeTakeFirst();
+  const asTicket = (
+    row: { id: string; project_id: string; key: string | null } | undefined,
+  ): RefResult =>
+    row
+      ? {
+          kind: "TICKET",
+          ticketId: row.id,
+          projectId: row.project_id,
+          key: row.key,
+        }
+      : NOT_FOUND;
+
+  const github =
+    /^(?:https?:\/\/)?github\.com\/([\w.-]+)\/([\w.-]+)\/(?:issues|pull)\/(\d+)/i.exec(
+      text,
+    ) ?? /^([\w.-]+)\/([\w.-]+)#(\d+)$/.exec(text);
+  if (github) {
+    const repo = `${github[1]}/${github[2]}`.toLowerCase();
+    const number = Number(github[3]);
+    const issue = await db
+      .selectFrom("tickets")
+      .select(["id", "project_id", "key"])
+      .where("github_repo", "=", repo)
+      .where("github_number", "=", number)
+      .where(readable(scope, "tickets", "id"))
+      .executeTakeFirst();
+    if (issue) return asTicket(issue);
+    const link = await db
+      .selectFrom("ticket_links")
+      .innerJoin("tickets", "tickets.id", "ticket_links.ticket_id")
+      .select(["tickets.id", "tickets.project_id", "tickets.key"])
+      .where(
+        sql<SqlBool>`lower(ticket_links.key) = ${`github.com/${repo}#${number}`}`,
+      )
+      .where(readable(scope, "tickets", "id"))
+      .executeTakeFirst();
+    return asTicket(link);
+  }
+
+  const key =
+    /^([A-Za-z][A-Za-z0-9]{0,9})-(?:(\d+)(?:\/P(\d+))?|·([0-9A-Za-z]+))$/i.exec(
+      text,
+    );
+  if (!key) return asTicket(await ticketById(text));
+  const project = await db
+    .selectFrom("projects")
+    .select(["id", "key"])
+    .where("workspace_id", "=", scope.workspaceId)
+    .where(sql<SqlBool>`lower(key) = ${key[1].toLowerCase()}`)
+    .where(readable(scope, "projects", "id"))
+    .executeTakeFirst();
+  if (!project) return NOT_FOUND;
+
+  if (key[4] !== undefined) {
+    const matches = await db
+      .selectFrom("tickets")
+      .select(["id", "project_id", "key"])
+      .where("project_id", "=", project.id)
+      .where("id", "like", `${key[4].replace(/[\\%_]/g, "")}%`)
+      .where(readable(scope, "tickets", "id"))
+      .limit(2)
+      .execute();
+    return matches.length === 1 ? asTicket(matches[0]) : NOT_FOUND;
+  }
+  // Plan keys need the plans table of M4.
+  if (key[3] !== undefined) return NOT_FOUND;
+
+  const number = Number(key[2]);
+  const rows = await db
+    .selectFrom("ticket_keys")
+    .innerJoin("tickets", "tickets.id", "ticket_keys.ticket_id")
+    .select([
+      "ticket_keys.ticket_id",
+      "ticket_keys.state",
+      "ticket_keys.assigned_at",
+      "tickets.project_id",
+      "tickets.key",
+    ])
+    .where("ticket_keys.project_id", "=", project.id)
+    .where("ticket_keys.number", "=", number)
+    .where(readable(scope, "tickets", "id"))
+    .execute();
+  const active = rows
+    .filter((row) => row.state === "ACTIVE")
+    .sort(
+      (a, b) =>
+        new Date(a.assigned_at).getTime() - new Date(b.assigned_at).getTime() ||
+        (a.ticket_id < b.ticket_id ? -1 : 1),
+    );
+  if (active[0])
+    return {
+      kind: "TICKET",
+      ticketId: active[0].ticket_id,
+      projectId: active[0].project_id,
+      key: active[0].key,
+    };
+  const moved = rows
+    .filter((row) => row.state === "MOVED_OUT")
+    .sort(
+      (a, b) =>
+        new Date(b.assigned_at).getTime() - new Date(a.assigned_at).getTime(),
+    );
+  if (moved[0])
+    return {
+      kind: "MOVED",
+      ticketId: moved[0].ticket_id,
+      projectId: moved[0].project_id,
+      key: moved[0].key,
+    };
+  const deleted = await db
+    .selectFrom("ticket_keys")
+    .select(["ticket_id"])
+    .where("project_id", "=", project.id)
+    .where("number", "=", number)
+    .where("state", "=", "DELETED")
+    .where((eb) =>
+      eb.or(scope.drives.map((drive) => eb("drive_id", "=", drive.driveId))),
+    )
+    .executeTakeFirst();
+  if (deleted) return { kind: "DELETED", projectId: project.id };
+  if (lookup) {
+    const row = await lookup(project.id, number);
+    if (row?.state === "DELETED")
+      return { kind: "DELETED", projectId: project.id };
+    if (row) {
+      const current = await ticketById(row.ticket_id);
+      if (current)
+        return {
+          kind: row.state === "ACTIVE" ? "TICKET" : "MOVED",
+          ticketId: current.id,
+          projectId: current.project_id,
+          key: current.key,
+        };
+    }
+  }
+  return NOT_FOUND;
+}
+
+// ---- Status and changes ----
+
+/** The newest change cursor of the scope's drives, `"0"` for an empty feed. */
+export async function newestCursor(
+  db: IndexReader,
+  scope: Scope,
+): Promise<string> {
+  const row = await db
+    .selectFrom("index_changes")
+    .select(sql<string | null>`max(seq)::text`.as("seq"))
+    .where(
+      "drive_id",
+      "in",
+      scope.drives.map((drive) => drive.driveId),
+    )
+    .executeTakeFirst();
+  return row?.seq ?? "0";
+}
+
+export async function indexStatus(
+  db: IndexReader,
+  scope: Scope,
+  total: number | undefined,
+  newestError: { error: string } | undefined,
+) {
+  const indexed = await db
+    .selectFrom("tickets")
+    .select(sql<number>`count(*)`.as("n"))
+    .where(readable(scope, "tickets", "id"))
+    .executeTakeFirstOrThrow();
+  const count = Number(indexed.n);
+  const all = Math.max(total ?? count, count);
+  return {
+    state: newestError ? "ERROR" : count < all ? "BUILDING" : "READY",
+    indexed: count,
+    total: all,
+    cursor: await newestCursor(db, scope),
+    error: newestError?.error ?? null,
+  };
+}
+
+export const CHANGE_BATCH = 1000;
+
+/** The changes after `cursor` that the scope can read (18 `indexChanges`). */
+export async function changesAfter(
+  db: IndexReader,
+  scope: Scope,
+  cursor: string,
+) {
+  const oldest = await db
+    .selectFrom("index_changes")
+    .select(sql<string | null>`min(seq)::text`.as("seq"))
+    .executeTakeFirst();
+  const rows = await db
+    .selectFrom("index_changes")
+    .select(["seq", "kind", "entity_id", "project_id"])
+    .where("seq", ">", cursor)
+    .where(
+      "drive_id",
+      "in",
+      scope.drives.map((drive) => drive.driveId),
+    )
+    .where("kind", "!=", "notification")
+    .orderBy("seq")
+    .limit(CHANGE_BATCH + 1)
+    .execute();
+  // 18: `reset` when the cursor is older than the 24 h prune, that is when
+  // the row it names is gone, even if no later row went with it: the
+  // subscriber has been away for a day and refetches what it shows.
+  const pruned =
+    oldest?.seq != null &&
+    BigInt(cursor) < BigInt(oldest.seq) &&
+    cursor !== "0";
+  const reset = pruned || rows.length > CHANGE_BATCH;
+  const kept = rows.slice(0, CHANGE_BATCH);
+  const ticketIds = kept
+    .filter((r) => r.kind === "ticket")
+    .map((r) => r.entity_id);
+  const present = ticketIds.length
+    ? await db
+        .selectFrom("tickets")
+        .select("id")
+        .select(readable(scope, "tickets", "id").as("readable"))
+        .where("id", "in", ticketIds)
+        .execute()
+    : [];
+  // A deleted ticket has no row: its change goes out, so lists drop it.
+  const hidden = new Set(
+    present.filter((row) => !row.readable).map((row) => row.id),
+  );
+  return {
+    cursor: kept.at(-1)?.seq.toString() ?? cursor,
+    reset,
+    changes: kept
+      .filter((row) => row.kind !== "ticket" || !hidden.has(row.entity_id))
+      .map((row) => ({
+        kind: row.kind.toUpperCase(),
+        id: row.entity_id,
+        projectId: row.project_id,
+      })),
+  };
+}

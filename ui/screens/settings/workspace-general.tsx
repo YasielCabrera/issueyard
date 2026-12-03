@@ -1,0 +1,163 @@
+import { useDispatch } from "@powerhousedao/reactor-browser";
+import { Workspace } from "document-models/workspace";
+import { ColorInput, CommitInput } from "../../components/commit-input.js";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select.js";
+import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
+import {
+  atLeast,
+  type ProjectDocument,
+  type Role,
+  type WorkspaceAction,
+  type WorkspaceDocument,
+} from "../../lib/workspace.js";
+import { useWorkspace } from "../../lib/workspace-context.js";
+import { t } from "../../strings/index.js";
+import {
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  useSaveState,
+} from "./layout.js";
+
+const NONE = "none";
+
+export function WorkspaceGeneralRoute() {
+  const { workspace, projects, role } = useWorkspace();
+  const [, dispatch] = useDispatch(workspace);
+  return (
+    <WorkspaceGeneral
+      workspace={workspace}
+      projects={projects}
+      role={role}
+      dispatch={dispatch}
+    />
+  );
+}
+
+/** Workspace → General (12 §5.9): name, slug, icon and color, default project. */
+export function WorkspaceGeneral(props: {
+  workspace: WorkspaceDocument;
+  projects: ProjectDocument[];
+  role: Role | null;
+  dispatch: Dispatch<WorkspaceAction>;
+}) {
+  const { save, state } = useSaveState();
+  const ws = props.workspace.state.global;
+  const canEdit = atLeast(props.role, "admin");
+  const run = (action: WorkspaceAction) =>
+    save(() => dispatchAsync(props.dispatch, action));
+  return (
+    <SettingsPage
+      title={t("settings.general")}
+      description={t("settings.workspace.general.description")}
+      save={state}
+    >
+      <SettingsGroup
+        title={t("settings.workspace.details")}
+        description={canEdit ? undefined : t("settings.adminsOnly")}
+      >
+        <SettingsRow label={t("settings.workspace.name")} htmlFor="ws-name">
+          <CommitInput
+            id="ws-name"
+            value={ws.name}
+            maxLength={80}
+            disabled={!canEdit}
+            onCommit={(name) =>
+              void run(Workspace.actions.setWorkspaceName({ name, at: at() }))
+            }
+          />
+        </SettingsRow>
+        <SettingsRow
+          label={t("settings.workspace.slug")}
+          description={t("settings.workspace.slug.description")}
+          htmlFor="ws-slug"
+        >
+          <p id="ws-slug" className="truncate text-sm text-muted-foreground">
+            {ws.slug}
+          </p>
+        </SettingsRow>
+        <SettingsRow
+          label={t("settings.workspace.appearance")}
+          description={t("settings.workspace.appearance.description")}
+          htmlFor="ws-icon"
+        >
+          <div className="flex items-center gap-2">
+            <CommitInput
+              id="ws-icon"
+              value={ws.icon ?? ""}
+              maxLength={2}
+              allowEmpty
+              disabled={!canEdit}
+              placeholder={ws.name.slice(0, 1).toUpperCase()}
+              onCommit={(icon) =>
+                void run(
+                  Workspace.actions.setWorkspaceAppearance({
+                    icon: icon || null,
+                    color: ws.color,
+                    at: at(),
+                  }),
+                )
+              }
+            />
+            <ColorInput
+              label={t("settings.workspace.color")}
+              value={ws.color ?? "#6b7280"}
+              disabled={!canEdit}
+              onCommit={(color) =>
+                void run(
+                  Workspace.actions.setWorkspaceAppearance({
+                    icon: ws.icon,
+                    color,
+                    at: at(),
+                  }),
+                )
+              }
+            />
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          label={t("settings.workspace.defaultProject")}
+          description={t("settings.workspace.defaultProject.description")}
+        >
+          <Select
+            disabled={!canEdit}
+            value={ws.settings.defaultProjectId ?? NONE}
+            onValueChange={(value) =>
+              void run(
+                Workspace.actions.setWorkspaceSettings({
+                  defaultProjectId: value === NONE ? null : value,
+                  autoWatch: ws.settings.autoWatch,
+                  at: at(),
+                }),
+              )
+            }
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-full"
+              aria-label={t("settings.workspace.defaultProject")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>
+                {t("settings.workspace.defaultProject.none")}
+              </SelectItem>
+              {props.projects.map((p) => (
+                <SelectItem key={p.header.id} value={p.header.id}>
+                  {p.state.global.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPage>
+  );
+}

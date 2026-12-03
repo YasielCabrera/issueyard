@@ -1,0 +1,582 @@
+// The one client of the index subgraph (18). Lists, counts, search, refs,
+// the change feed and the account and admin mutations all go through it.
+// Every GraphQL operation it sends is in INDEX_OPERATIONS, which
+// tests/ui/index-api.test.ts validates against the SDL that
+// subgraphs/ticket-landia/schema.ts produces, so a field renamed in the
+// contract fails a test. Tests render screens against the fake in
+// ui/screens/testing/fake-index-api.ts.
+
+export type StatusCategory =
+  | "BACKLOG"
+  | "UNSTARTED"
+  | "STARTED"
+  | "COMPLETED"
+  | "CANCELED";
+export type RelationKind = "BLOCKS" | "RELATES" | "DUPLICATES";
+export type Priority = "URGENT" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
+
+export type Membership = {
+  id: string;
+  workspaceId: string;
+  driveId: string;
+  ownerUrl: string;
+  slug: string;
+  name: string;
+  joinedAt: string;
+  leftAt: string | null;
+};
+
+export type AccountInfo = {
+  address: string;
+  homeUrl: string;
+  driveId: string;
+  documentId: string;
+  memberships: Membership[];
+  createdAt: string;
+};
+
+export type ServerInfo = {
+  version: string;
+  minimumClientVersion: string;
+  appKey: string;
+  trustedTeamMode: boolean;
+};
+
+export type CreateWorkspaceResult = {
+  workspaceId: string;
+  driveId: string;
+  slug: string;
+};
+export type CreateProjectResult = {
+  projectId: string;
+  driveId: string;
+  key: string;
+};
+
+export type GroupField =
+  | "NONE"
+  | "STATUS"
+  | "PROJECT"
+  | "ASSIGNEE"
+  | "AGENT"
+  | "PRIORITY"
+  | "CYCLE"
+  | "INITIATIVE";
+export type OrderField =
+  | "MANUAL"
+  | "KEY"
+  | "TITLE"
+  | "STATUS"
+  | "PRIORITY"
+  | "ASSIGNEE"
+  | "ESTIMATE"
+  | "START_DATE"
+  | "DUE_DATE"
+  | "CREATED"
+  | "UPDATED";
+
+export type TicketQuery = {
+  workspaceId: string;
+  projectId?: string | null;
+  filters: Record<string, unknown>[];
+  search?: string | null;
+  includeArchived: boolean;
+  group: GroupField;
+  subGroup: GroupField;
+  ordering: { field: OrderField; direction: "ASC" | "DESC" };
+  subTickets: "ALL" | "TOP_LEVEL";
+  dateWindow?: {
+    field: "DUE" | "START" | "SPAN";
+    from: string;
+    to: string;
+  } | null;
+  today: string;
+  timeZone: string;
+};
+
+export type RowAssignee = {
+  address?: string | null;
+  githubLogin?: string | null;
+};
+export type TicketRef = { id: string; key?: string | null; title: string };
+
+export type TicketRow = {
+  id: string;
+  projectId: string;
+  number?: number | null;
+  key?: string | null;
+  title: string;
+  statusId: string;
+  statusCategory: StatusCategory;
+  priority: Priority;
+  sortKey: string;
+  assignees: readonly RowAssignee[];
+  agentId?: string | null;
+  labelIds: readonly string[];
+  estimate?: number | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  cycleId?: string | null;
+  initiativeId?: string | null;
+  parentId?: string | null;
+  parentChain: readonly TicketRef[];
+  childCount: number;
+  childDoneCount: number;
+  relationCount: number;
+  blocked: boolean;
+  source: "NATIVE" | "GITHUB";
+  githubRepo?: string | null;
+  githubNumber?: number | null;
+  githubState?: "OPEN" | "CLOSED" | null;
+  hasConflict: boolean;
+  prStates: readonly string[];
+  planCount: number;
+  readyPlanCount: number;
+  openPlanCommentCount: number;
+  commentCount: number;
+  createdAt: string;
+  createdBy?: string | null;
+  createdByKind: "HUMAN" | "AGENT" | "BOT" | "GITHUB";
+  updatedAt: string;
+  statusEnteredAt?: string | null;
+  archivedAt?: string | null;
+  headOperationIndex: number;
+};
+
+export type TicketPage = {
+  rows: TicketRow[];
+  endCursor?: string | null;
+  hasMore: boolean;
+};
+export type TicketGroup = {
+  key: string;
+  subKey?: string | null;
+  count: number;
+  estimateSum?: number | null;
+  firstPage?: TicketPage | null;
+};
+export type SearchHit = {
+  row: TicketRow;
+  rank: number;
+  titleMarked?: string | null;
+  snippet?: string | null;
+  snippetSource?: "DESCRIPTION" | "COMMENT" | null;
+};
+export type IndexStatus = {
+  state: "BUILDING" | "READY" | "ERROR";
+  indexed: number;
+  total: number;
+  cursor: string;
+  error?: string | null;
+};
+export type Change = {
+  kind: "TICKET" | "PROJECT" | "PLAN" | "CYCLE" | "INITIATIVE" | "MEMBER";
+  id: string;
+  projectId?: string | null;
+};
+export type ChangeBatch = { cursor: string; changes: Change[]; reset: boolean };
+
+export type RelationRow = {
+  id: string;
+  kind: RelationKind;
+  source: TicketRef;
+  target: TicketRef;
+  sourceStatusCategory: StatusCategory;
+  targetStatusCategory: StatusCategory;
+};
+
+export type RefResult = {
+  kind: "TICKET" | "PLAN" | "MOVED" | "DELETED" | "NOT_FOUND";
+  ticketId?: string | null;
+  planId?: string | null;
+  projectId?: string | null;
+  key?: string | null;
+};
+
+export type TicketCounts = {
+  byStatus: { id: string; count: number }[];
+  byLabel: { id: string; count: number }[];
+};
+
+export interface IndexApi {
+  account(): Promise<AccountInfo | null>;
+  createAccount(): Promise<AccountInfo>;
+  serverInfo(): Promise<ServerInfo>;
+  createWorkspace(input: {
+    name: string;
+    slug: string;
+  }): Promise<CreateWorkspaceResult>;
+  createProject(input: {
+    workspaceId: string;
+    key: string;
+    name: string;
+  }): Promise<CreateProjectResult>;
+  setProjectKey(input: {
+    workspaceId: string;
+    projectId: string;
+    key: string;
+  }): Promise<string>;
+  setHandle(input: { workspaceId: string; handle: string }): Promise<string>;
+  deleteWorkspaceDocument(input: {
+    workspaceId: string;
+    documentId: string;
+  }): Promise<boolean>;
+  clearDeadLetter(input: { remoteName: string; id: string }): Promise<boolean>;
+  resolveRef(input: { workspaceId: string; ref: string }): Promise<RefResult>;
+  firstSortKey(input: {
+    workspaceId: string;
+    projectId: string;
+    statusId: string;
+  }): Promise<string | null>;
+  ticketCounts(input: {
+    workspaceId: string;
+    projectId: string;
+  }): Promise<TicketCounts>;
+  ticketGroups(input: {
+    query: TicketQuery;
+    /** Rows of each group's first page; 0 for counts only. */
+    firstPerGroup?: number;
+  }): Promise<TicketGroup[]>;
+  listTickets(input: {
+    query: TicketQuery;
+    groupKey?: string | null;
+    subGroupKey?: string | null;
+    first?: number;
+    after?: string | null;
+  }): Promise<TicketPage>;
+  listTicketIds(input: {
+    query: TicketQuery;
+    limit?: number;
+  }): Promise<string[]>;
+  ticketsByIds(input: {
+    workspaceId: string;
+    ids: string[];
+  }): Promise<TicketRow[]>;
+  /** At most 100 parents; rows by parent, then sortKey; 100 per parent. */
+  ticketChildren(input: {
+    workspaceId: string;
+    parentIds: string[];
+    includeArchived?: boolean;
+  }): Promise<TicketRow[]>;
+  /** At most 500 ids; rows where an id is the source or the target. */
+  ticketRelations(input: {
+    workspaceId: string;
+    ticketIds: string[];
+  }): Promise<RelationRow[]>;
+  searchTickets(input: {
+    workspaceId: string;
+    text: string;
+    projectId?: string | null;
+    includeArchived?: boolean;
+    first?: number;
+  }): Promise<SearchHit[]>;
+  indexStatus(input: { workspaceId: string }): Promise<IndexStatus>;
+  /**
+   * Calls `onBatch` for each `indexChanges` batch (06 "Live refresh"). Falls
+   * back to polling `indexStatus` while the subscription can't connect; a
+   * changed cursor arrives as a batch with `reset: true`. Returns a stop
+   * function.
+   */
+  watchChanges(
+    input: { workspaceId: string },
+    onBatch: (batch: ChangeBatch) => void,
+  ): () => void;
+}
+
+/** The GraphQL operations, by name: one per method, and the change feed. */
+type OperationName = Exclude<keyof IndexApi, "watchChanges"> | "indexChanges";
+
+const ROW = `id projectId number key title statusId statusCategory priority sortKey
+  assignees { address githubLogin } agentId labelIds estimate startDate dueDate
+  cycleId initiativeId parentId parentChain { id key title }
+  childCount childDoneCount relationCount blocked source githubRepo
+  githubNumber githubState hasConflict prStates planCount readyPlanCount
+  openPlanCommentCount commentCount createdAt createdBy createdByKind
+  updatedAt statusEnteredAt archivedAt headOperationIndex`;
+const PAGE = `rows { ${ROW} } endCursor hasMore`;
+const ACCOUNT = `address homeUrl driveId documentId createdAt memberships { id workspaceId driveId ownerUrl slug name joinedAt leftAt }`;
+const REF = `id key title`;
+
+/** Every operation the client sends, by method name. */
+export const INDEX_OPERATIONS = {
+  account: `query Account { account { ${ACCOUNT} } }`,
+  createAccount: `mutation CreateAccount { createAccount { ${ACCOUNT} } }`,
+  serverInfo: `query ServerInfo { serverInfo { version minimumClientVersion appKey trustedTeamMode } }`,
+  createWorkspace: `mutation CreateWorkspace($input: CreateWorkspaceInput!) { createWorkspace(input: $input) { workspaceId driveId slug } }`,
+  createProject: `mutation CreateProject($input: CreateProjectInput!) { createProject(input: $input) { projectId driveId key } }`,
+  setProjectKey: `mutation SetProjectKey($workspaceId: PHID!, $projectId: PHID!, $key: String!) { setProjectKey(workspaceId: $workspaceId, projectId: $projectId, key: $key) }`,
+  setHandle: `mutation SetHandle($workspaceId: PHID!, $handle: String!) { setHandle(workspaceId: $workspaceId, handle: $handle) }`,
+  deleteWorkspaceDocument: `mutation DeleteWorkspaceDocument($workspaceId: PHID!, $documentId: PHID!) { deleteWorkspaceDocument(workspaceId: $workspaceId, documentId: $documentId) }`,
+  clearDeadLetter: `mutation ClearDeadLetter($remoteName: String!, $id: String!) { clearDeadLetter(remoteName: $remoteName, id: $id) }`,
+  resolveRef: `query ResolveRef($workspaceId: PHID!, $ref: String!) { resolveRef(workspaceId: $workspaceId, ref: $ref) { kind ticketId planId projectId key } }`,
+  firstSortKey: `query FirstSortKey($workspaceId: PHID!, $projectId: PHID!, $statusId: OID!) { firstSortKey(workspaceId: $workspaceId, projectId: $projectId, statusId: $statusId) }`,
+  ticketCounts: `query TicketCounts($workspaceId: PHID!, $projectId: PHID!) { ticketCounts(workspaceId: $workspaceId, projectId: $projectId) { byStatus { id count } byLabel { id count } } }`,
+  ticketGroups: `query TicketGroups($query: TicketQuery!, $firstPerGroup: Int!) { ticketGroups(query: $query, firstPerGroup: $firstPerGroup) { key subKey count estimateSum firstPage { ${PAGE} } } }`,
+  listTickets: `query ListTickets($query: TicketQuery!, $groupKey: String, $subGroupKey: String, $first: Int!, $after: String) { listTickets(query: $query, groupKey: $groupKey, subGroupKey: $subGroupKey, first: $first, after: $after) { ${PAGE} } }`,
+  listTicketIds: `query ListTicketIds($query: TicketQuery!, $limit: Int!) { listTicketIds(query: $query, limit: $limit) }`,
+  ticketsByIds: `query TicketsByIds($workspaceId: PHID!, $ids: [PHID!]!) { ticketsByIds(workspaceId: $workspaceId, ids: $ids) { ${ROW} } }`,
+  ticketChildren: `query TicketChildren($workspaceId: PHID!, $parentIds: [PHID!]!, $includeArchived: Boolean!) { ticketChildren(workspaceId: $workspaceId, parentIds: $parentIds, includeArchived: $includeArchived) { ${ROW} } }`,
+  ticketRelations: `query TicketRelations($workspaceId: PHID!, $ticketIds: [PHID!]!) { ticketRelations(workspaceId: $workspaceId, ticketIds: $ticketIds) { id kind sourceStatusCategory targetStatusCategory source { ${REF} } target { ${REF} } } }`,
+  searchTickets: `query SearchTickets($workspaceId: PHID!, $text: String!, $projectId: PHID, $includeArchived: Boolean!, $first: Int!) { searchTickets(workspaceId: $workspaceId, text: $text, projectId: $projectId, includeArchived: $includeArchived, first: $first) { row { ${ROW} } rank titleMarked snippet snippetSource } }`,
+  indexStatus: `query IndexStatus($workspaceId: PHID!) { indexStatus(workspaceId: $workspaceId) { state indexed total cursor error } }`,
+  indexChanges: `subscription IndexChanges($workspaceId: PHID!, $cursor: String) { indexChanges(workspaceId: $workspaceId, cursor: $cursor) { cursor changes { kind id projectId } reset } }`,
+} as const satisfies Record<OperationName, string>;
+
+/** A GraphQL error of the index subgraph; `code` is its `extensions.code` (18 "Errors"). */
+export class IndexApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly extensions: Record<string, unknown> = {},
+  ) {
+    super(message);
+    this.name = "IndexApiError";
+  }
+}
+
+/** The error code of anything a call threw: a GraphQL code, or `NETWORK`. */
+export const errorCode = (error: unknown) =>
+  error instanceof IndexApiError ? error.code : "NETWORK";
+
+type GraphQLResponse = {
+  data?: Record<string, unknown> | null;
+  errors?: { message: string; extensions?: Record<string, unknown> }[];
+};
+
+/**
+ * The index subgraph at `${origin}/graphql/ticket-landia`, called with the
+ * signed-in user's bearer token.
+ */
+export function graphqlIndexApi(options: {
+  origin: string;
+  token: () => Promise<string | undefined>;
+  fetch?: typeof fetch;
+  /** Polling interval of the change feed's fallback: 1 s on loopback, else 3 s. */
+  pollMs?: number;
+}): IndexApi {
+  const fetchFn = options.fetch ?? ((...args) => fetch(...args));
+  const pollMs = options.pollMs ?? (isLoopback(options.origin) ? 1000 : 3000);
+  async function call<T>(
+    name: Exclude<OperationName, "indexChanges">,
+    variables: Record<string, unknown> = {},
+  ): Promise<T> {
+    const token = await options.token();
+    let response: Response;
+    try {
+      response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ query: INDEX_OPERATIONS[name], variables }),
+      });
+    } catch (error) {
+      throw new IndexApiError("NETWORK", String(error));
+    }
+    const body = (await response.json().catch(() => ({}))) as GraphQLResponse;
+    const first = body.errors?.[0];
+    if (first) {
+      const code = first.extensions?.code;
+      throw new IndexApiError(
+        typeof code === "string" ? code : "UNKNOWN",
+        first.message,
+        first.extensions,
+      );
+    }
+    if (!response.ok || !body.data) {
+      throw new IndexApiError(
+        response.status === 401 ? "UNAUTHENTICATED" : "UNKNOWN",
+        `HTTP ${response.status}`,
+      );
+    }
+    return body.data[name] as T;
+  }
+  return {
+    account: () => call("account"),
+    createAccount: () => call("createAccount"),
+    serverInfo: () => call("serverInfo"),
+    createWorkspace: (input) => call("createWorkspace", { input }),
+    createProject: (input) =>
+      call("createProject", { input: { ...input, restricted: false } }),
+    setProjectKey: (input) => call("setProjectKey", input),
+    setHandle: (input) => call("setHandle", input),
+    deleteWorkspaceDocument: (input) => call("deleteWorkspaceDocument", input),
+    clearDeadLetter: (input) => call("clearDeadLetter", input),
+    resolveRef: (input) => call("resolveRef", input),
+    firstSortKey: (input) => call("firstSortKey", input),
+    ticketCounts: (input) => call("ticketCounts", input),
+    ticketGroups: (input) =>
+      call("ticketGroups", {
+        query: input.query,
+        firstPerGroup: input.firstPerGroup ?? 0,
+      }),
+    listTickets: (input) =>
+      call("listTickets", {
+        query: input.query,
+        groupKey: input.groupKey ?? null,
+        subGroupKey: input.subGroupKey ?? null,
+        first: input.first ?? 50,
+        after: input.after ?? null,
+      }),
+    listTicketIds: (input) =>
+      call("listTicketIds", { query: input.query, limit: input.limit ?? 5000 }),
+    ticketsByIds: async (input) =>
+      input.ids.length === 0 ? [] : call("ticketsByIds", input),
+    ticketChildren: async (input) =>
+      input.parentIds.length === 0
+        ? []
+        : call("ticketChildren", {
+            ...input,
+            includeArchived: input.includeArchived ?? false,
+          }),
+    ticketRelations: async (input) =>
+      input.ticketIds.length === 0 ? [] : call("ticketRelations", input),
+    searchTickets: (input) =>
+      call("searchTickets", {
+        workspaceId: input.workspaceId,
+        text: input.text,
+        projectId: input.projectId ?? null,
+        includeArchived: input.includeArchived ?? false,
+        first: input.first ?? 20,
+      }),
+    indexStatus: (input) => call("indexStatus", input),
+    watchChanges(input, onBatch) {
+      return watchChanges({
+        origin: options.origin,
+        token: options.token,
+        pollMs,
+        workspaceId: input.workspaceId,
+        onBatch,
+        poll: () => call<IndexStatus>("indexStatus", input),
+      });
+    },
+  };
+}
+
+const isLoopback = (origin: string) =>
+  /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|$)/.test(origin);
+type WatchOptions = {
+  origin: string;
+  token: () => Promise<string | undefined>;
+  pollMs: number;
+  workspaceId: string;
+  onBatch: (batch: ChangeBatch) => void;
+  poll: () => Promise<IndexStatus>;
+};
+
+/**
+ * The `graphql-transport-ws` protocol over one socket, with reconnects and
+ * backoff. While the socket is down it polls `indexStatus` while the tab is
+ * visible, and reports a changed cursor as a reset batch.
+ */
+function watchChanges(options: WatchOptions): () => void {
+  let stopped = false;
+  let socket: WebSocket | undefined;
+  let cursor: string | null = null;
+  let backoff = 1000;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let connected = false;
+
+  const schedulePoll = () => {
+    if (stopped || connected || pollTimer) return;
+    pollTimer = setTimeout(async () => {
+      pollTimer = undefined;
+      const visible =
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden";
+      if (visible && !connected) {
+        try {
+          const status = await options.poll();
+          if (cursor !== null && status.cursor !== cursor && !connected)
+            options.onBatch({
+              cursor: status.cursor,
+              changes: [],
+              reset: true,
+            });
+          cursor = status.cursor;
+        } catch {
+          // Polling again is the retry.
+        }
+      }
+      schedulePoll();
+    }, options.pollMs);
+  };
+
+  const connect = async () => {
+    if (stopped) return;
+    if (typeof WebSocket === "undefined") {
+      schedulePoll();
+      return;
+    }
+    const token = await options.token();
+    const url = `${options.origin.replace(/^http/, "ws")}/graphql/subscriptions`;
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(url, "graphql-transport-ws");
+    } catch {
+      schedulePoll();
+      return;
+    }
+    socket = ws;
+    ws.onopen = () => {
+      ws.send(
+        JSON.stringify({
+          type: "connection_init",
+          payload: token ? { Authorization: `Bearer ${token}` } : {},
+        }),
+      );
+    };
+    ws.onmessage = (event) => {
+      const message = JSON.parse(String(event.data)) as {
+        type: string;
+        payload?: { data?: { indexChanges?: ChangeBatch }; message?: string };
+      };
+      if (message.type === "connection_ack") {
+        connected = true;
+        backoff = 1000;
+        ws.send(
+          JSON.stringify({
+            id: "index",
+            type: "subscribe",
+            payload: {
+              query: INDEX_OPERATIONS.indexChanges,
+              variables: { workspaceId: options.workspaceId, cursor },
+            },
+          }),
+        );
+      } else if (message.type === "next") {
+        const batch = message.payload?.data?.indexChanges;
+        if (batch) {
+          cursor = batch.cursor;
+          options.onBatch(batch);
+        }
+      } else if (message.type === "ping") {
+        ws.send(JSON.stringify({ type: "pong" }));
+      } else if (message.type === "error" || message.type === "complete") {
+        ws.close();
+      }
+    };
+    ws.onclose = () => {
+      const wasConnected = connected;
+      connected = false;
+      socket = undefined;
+      if (stopped) return;
+      if (wasConnected)
+        options.onBatch({ cursor: cursor ?? "", changes: [], reset: true });
+      schedulePoll();
+      reconnectTimer = setTimeout(() => void connect(), backoff);
+      backoff = Math.min(backoff * 2, 30_000);
+    };
+  };
+
+  void connect();
+  schedulePoll();
+  return () => {
+    stopped = true;
+    clearTimeout(pollTimer);
+    clearTimeout(reconnectTimer);
+    socket?.close();
+  };
+}

@@ -15,7 +15,7 @@ Conventions:
 - A reducer receives its scope's state, the input and a context; it doesn't receive the id of its own document. No rule in these specs needs it: a reference to the document itself is refused by the UI and the MCP route and cleaned up by automation ([05](05-tickets.md#sub-tickets)). The [operation catalog](#operation-catalog) lists every operation with its input and errors.
 - "Bot" means the owning Switchboard's signer, recognized by its app key ([Deriving `ActorKind`](#shared-types), [architecture](02-architecture.md#side-effects)).
 - Operation inputs, validation limits and error names are defined in the feature spec that owns the behavior. This spec lists the operations and points there.
-- Milestones: the workspace, project, ticket and account models are M1; plans M4; cycles and initiatives M5; dashboards M6; saved views M2. M1 declares the full state of its four models, so later milestones add no state field to them. The operations that 08, 09 and 10 define on those models (the github module, cycles, agents, connections) arrive with M3, M5 and M4.
+- Milestones: the workspace, project, ticket and account models are M1; plans M4; cycles and initiatives M5; dashboards M6; saved views M2. M1 declares the full state of its four models, so later milestones add no state field to them. The operations that 08, 09 and 10 define on those models (the github module, cycles, agents, connections) arrive with M3, M5 and M4. Those are, on the workspace, `SET_MEMBER_GITHUB`, `ADD_GITHUB_CONNECTION` and `REMOVE_GITHUB_CONNECTION` (M3) and `REGISTER_AGENT`, `UPDATE_AGENT` and `REVOKE_AGENT` (M4); on the project, the repository operations and `SET_SYNC_STATUS` (M3) and the cycle operations (M5); on the ticket, the github module (M3). The account's device operations arrive with M8. Every other operation of the four models, and every view operation, is declared with the M1 contracts, and `scripts/criteria/model-contract.ts` compares the code with this spec.
 
 ## Shared types
 
@@ -389,7 +389,7 @@ type ViewState {
   layout: Layout!                      # BOARD | TABLE | TIMELINE | CALENDAR
   filters: JSONText!                   # schema in 06
   display: JSONText!                   # schema in 06
-  private: Boolean! ownerAddress: EthereumAddress
+  private: Boolean! ownerAddress: EthereumAddress   # the address that signed INIT_VIEW
   position: Float!                     # tab order across documents; a field because an array can't order documents
 }
 
@@ -402,11 +402,13 @@ type DashboardState {
 type Widget { id: OID! type: String! title: String x: Int! y: Int! w: Int! h: Int! config: JSONText! }   # 12-column grid
 ```
 
+A view or dashboard `icon` names an icon of the UI's fixed set: a kebab-case name (`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`) of at most 40 characters. The reducer checks that form and answers `IconInvalid` otherwise; the UI offers only names from its set.
+
 `SET_LAYOUT` checks a counter, not a revision id: two offline layout saves can collide and the later one wins. A lost dashboard layout is cheap to redo, so v1 accepts that.
 
 View operations: `INIT_VIEW`, `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SET_VIEW_FILTERS`, `SET_VIEW_DISPLAY`, `SET_VIEW_POSITION`, `SHARE_VIEW` (private to shared, one way). Dashboard operations: `INIT_DASHBOARD`, `SET_DASHBOARD_DETAILS`, `SET_DASHBOARD_POSITION`, `SET_LAYOUT {widgets, expectedRevision}`.
 
-Project-scoped views and dashboards live in their project's drive, so a restricted project's views don't reach people outside it. A private view is a document only its owner may write. It still syncs to everyone who can read its drive, so its name and filters are not secret.
+Project-scoped views and dashboards live in their project's drive, so a restricted project's views don't reach people outside it. A private view is a document only its owner may write: every view operation after `INIT_VIEW` throws `NotViewOwner` when the view is private and the signer isn't `ownerAddress`. It still syncs to everyone who can read its drive, so its name and filters are not secret.
 
 ## Account (`ticket-landia/account`)
 
@@ -454,16 +456,20 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `INIT_PROJECT` (bot) | `workspaceId, key, name (1–80), restricted, rosterId?, statuses, features, automation` | `AlreadyInitialized`, `KeyInvalid`, `NameInvalid`, `StatusSetInvalid` (a category without a status or a default) |
 | `SET_PROJECT_DETAILS` | `name? (1–80), description? (≤2,000), icon?, color?, leadAddress?` | `NameInvalid`, `DescriptionTooLong`, `ColorInvalid` |
 | `SET_FEATURES` | `features: ProjectFeatures` | — |
-| `ARCHIVE_PROJECT`, `RESTORE_PROJECT` | — | `AlreadyArchived`, `NotArchived` |
+| `ARCHIVE_PROJECT` | — | `AlreadyArchived` |
+| `RESTORE_PROJECT` | — | `NotArchived` |
 | `SET_AUTOMATION` | `automation: ProjectAutomation` | `StatusNotFound`, `DaysInvalid` (0–365) |
 | `SET_PROJECT_KEY` (bot) | `key` | `KeyInvalid`, `KeyFixed` (`numberFloor` is above 0: a number was assigned) |
 | `ADD_STATUS` | `id, name (1–64), category, color` | `StatusNameInvalid`, `StatusNameTaken`, `ColorInvalid` |
 | `UPDATE_STATUS` | `id, name?, color?, category?, isDefault?, closeReason?, collapsedByDefault?`. `isDefault: true` moves the default within the category; `isDefault: false` is ignored, because a category always has a default | `StatusNotFound`, `StatusNameInvalid`, `StatusNameTaken`, `ColorInvalid`, `CategoryChangeRefused` (a category's default or last status), `CloseReasonNotAllowed` (outside `CANCELED`) |
 | `REORDER_STATUSES` | `category, ids` (every status of the category once) | `StatusNotFound`, `ReorderIncomplete` |
 | `DELETE_STATUS` | `id, reassignTo` | `StatusNotFound`, `LastStatus`, `ReassignCategoryMismatch` |
-| `CREATE_LABEL`, `UPDATE_LABEL` | `id, name (1–50), color, groupId?, description? (≤100)` | `LabelNotFound`, `LabelNameTaken`, `LabelInvalid`, `GroupNotFound` |
+| `CREATE_LABEL` | `id, name (1–50), color, groupId?, description? (≤100)` | `LabelNameTaken`, `LabelInvalid`, `GroupNotFound` |
+| `UPDATE_LABEL` | `id, name (1–50), color, groupId?, description? (≤100)` | `LabelNotFound`, `LabelNameTaken`, `LabelInvalid`, `GroupNotFound` |
 | `DELETE_LABEL` | `id` | `LabelNotFound` |
-| `CREATE_LABEL_GROUP`, `UPDATE_LABEL_GROUP`, `DELETE_LABEL_GROUP` | `id, name (1–50), color` | `GroupNotFound`, `GroupNameTaken`, `LabelInvalid` (name length or color) |
+| `CREATE_LABEL_GROUP` | `id, name (1–50), color` | `GroupNameTaken`, `LabelInvalid` (name length or color) |
+| `UPDATE_LABEL_GROUP` | `id, name (1–50), color` | `GroupNotFound`, `GroupNameTaken`, `LabelInvalid` (name length or color) |
+| `DELETE_LABEL_GROUP` | `id` | `GroupNotFound` |
 | `ADD_REPOSITORY` | `repository: Repository` ([08](08-github-sync.md#binding)) | `RepositoryTaken` (same `githubRepoId`), `IntakeStatusInvalid` (not `BACKLOG`, `UNSTARTED` or `STARTED`) |
 | `UPDATE_REPOSITORY`, `REMOVE_REPOSITORY` | `id, …changed fields` | `RepositoryNotFound`, `IntakeStatusInvalid` |
 | `RAISE_NUMBER_FLOOR` (bot) | `number` | —; a number at or below `numberFloor` is a no-op, so the floor never goes down |
@@ -481,10 +487,16 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `ASSIGN_NUMBER` (bot) | `number, projectId` | `NumberAlreadyAssigned`, `ProjectMismatch` (`projectId` isn't the ticket's project: the ticket moved before the number arrived, [02](02-architecture.md#allocator-protocol)) |
 | `RENUMBER` (bot) | `number, projectId, replaces` | `NumberMismatch` (the ticket's number isn't `replaces`), `ProjectMismatch` |
 | `ASSIGN_PLAN_NUMBER` (bot) | `number` | `NumberAlreadyAssigned` |
-| `REGISTER_PLAN`, `UNREGISTER_PLAN` (bot) | `planId, number` | `DuplicatePlanNumber`, `PlanNotFound` |
-| `INIT_VIEW` | `name (1–60), icon?, scope, layout, filters, display, private, ownerAddress?, position` | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` (malformed `JSONText`; unknown keys are dropped on read, [06](06-views-and-navigation.md#filter-schema)) |
-| `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SET_VIEW_FILTERS`, `SET_VIEW_DISPLAY`, `SET_VIEW_POSITION` | one field each | `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` |
-| `SHARE_VIEW` | — | `AlreadyShared` |
+| `REGISTER_PLAN` (bot) | `planId, number` | `DuplicatePlanNumber` |
+| `UNREGISTER_PLAN` (bot) | `planId, number` | `PlanNotFound` |
+| `INIT_VIEW` | `name (1–60), icon?, scope, layout, filters, display, private, position`; `ownerAddress` is the signer's address, never an input ([02](02-architecture.md#rules-every-reducer-follows)) | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `FiltersInvalid`, `DisplayInvalid` (malformed `JSONText`; unknown keys are dropped on read, [06](06-views-and-navigation.md#filter-schema)) |
+| `SET_VIEW_NAME` | `name` (1–60) | `NameInvalid`, `NotViewOwner` |
+| `SET_VIEW_ICON` | `icon?` | `IconInvalid`, `NotViewOwner` |
+| `SET_VIEW_LAYOUT` | `layout` | `NotViewOwner` |
+| `SET_VIEW_FILTERS` | `filters` | `FiltersInvalid`, `NotViewOwner` |
+| `SET_VIEW_DISPLAY` | `display` | `DisplayInvalid`, `NotViewOwner` |
+| `SET_VIEW_POSITION` | `position` | `NotViewOwner` |
+| `SHARE_VIEW` | — | `AlreadyShared`, `NotViewOwner` |
 | `INIT_DASHBOARD`, `SET_DASHBOARD_DETAILS`, `SET_DASHBOARD_POSITION` | [11](11-notifications-and-dashboards.md#model) | `AlreadyInitialized` (`INIT_DASHBOARD`), `NameInvalid`, `InvalidWidgetGeometry` |
 | `SET_LAYOUT` | `widgets, expectedRevision` | `StaleRevision`, `InvalidWidgetGeometry`, `TooManyWidgets` (50), `ConfigTooLarge` (16 KB) |
 | `INIT_ACCOUNT` (bot) | `address, homeUrl` | `AlreadyInitialized` |
@@ -501,7 +513,6 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 
 - v1 models change in place until the first install outside the team, which is the desktop release (M7) at the latest. From then on every change is an `upgrades/` transition, and the owner runs `upgradeDocument` only after every registered device runs code that reads the new shape ([15](15-deployment-and-operations.md#upgrades-and-version-skew)).
 - Fields expected to change, each with the spike that decides it:
-  - If Q7 fails, `Actor` gains `agentId` and `onBehalfOf`, set from bot-only inputs on every operation an agent can cause ([10](10-agent-api.md#signing-writes)).
   - If Q18 fails, `INIT_TICKET`, `ADD_COMMENT`, `ADD_REACTION` and `ADD_LINK` gain an `actor` input, `REMOVE_REACTION` gains one too so the reducer knows whose reaction to remove, and comment edit and delete become bot operations behind the `editComment` and `deleteComment` mutations ([05](05-tickets.md#if-reducers-cant-read-the-signer)).
   - If Q31 shows that a processor can't read a document's drive, initiative, view and dashboard state gain a `workspaceId` set at creation ([02](02-architecture.md#processor-instances)).
 - Growth budget per document, measured by the Q17 fixtures in [16](16-testing-and-verification.md#shared-harnesses): a ticket stays under 2,000 operations in normal use (a 500-autosave editing session, 1,000 imported comments, reactions, link snapshots); a project under 2,000, none of them per ticket created and at most one `RAISE_NUMBER_FLOOR` per deleted ticket (D9); an account under 5,000 operations a year ([Account preferences](#account-preferences)). A document over its budget is a finding, not an error. The budgets count stored operations, and a merge stores every operation it re-applies again ([02](02-architecture.md#concurrency)). On 6.3.0-dev.17 a document whose state grew with each of 5,000 operations went to the dead letter under a 30-second job timeout, and took about 6 minutes to reach a new device under Connect's (Q17). Every budget here is below that, and no model has a field that grows with the number of tickets in its project or workspace.
@@ -526,6 +537,9 @@ The list is complete: the subgraph reads no other table and no column that isn't
 
 | Table | Columns |
 |---|---|
+| `workspaces` | id, slug, name, bot_app_key, former_bot_keys (JSON: each former key with its `replacedAt`), bot_addresses (JSON: the addresses the bot signed in as, for the policy check), rosters (JSON), head_operation_index (from the workspace document; the bot key gives `ActorKind` and the forged-operation check) |
+| `document_flags` | document_id, reason (`OFF_TEMPLATE` or `FORGED_OPERATION`), document_type, operation_id, signer_address, signer_app_key, at. An `OFF_TEMPLATE` row is the quarantine of [04](04-identity-and-access.md#building-and-adopting-a-policy): the document has no other row in any table. A `FORGED_OPERATION` row marks a document that holds a bot-only operation its bot didn't sign ([14 §4](14-security.md#4-authorization-invariants)) |
+| `index_errors` | document_id, operation_id, error, at (an operation the processor couldn't index; `indexStatus.error` reads the newest) |
 | `projects` | id, workspace_id, key, name, restricted, archived_at, features (JSON), head_operation_index |
 | `statuses` | project_id, id, name, category, position (array index), color, is_default |
 | `labels` | project_id, id, name, color, group_id |
@@ -602,7 +616,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 
 | Owner | Tables |
 |---|---|
-| allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
+| allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`, `allocator_claims`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
 | every processor factory that starts a timer | `processor_locks` (processor name, holder, heartbeat), the timer lock of [02](02-architecture.md#processor-instances). It never gates `onOperations` (Q31) |
 | github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
 | notifier | `notifier_ticket`, `notifier_plan`, `notifier_mentions`, `notifier_access`: snapshots for diffing and the mentions already notified; columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
@@ -624,7 +638,7 @@ Recovery, which a restore and a workspace move both use:
 | Issue link table | `Ticket.github` (`githubRepoId`, `number`) |
 | Comment map | `Comment.github` |
 
-Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
+Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
 
 ## Acceptance criteria
 

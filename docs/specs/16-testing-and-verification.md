@@ -169,10 +169,10 @@ An acceptance criterion starts with its milestone tag, then names an observable 
 
 ## Acceptance criteria
 
-1. [M1] `pnpm test` runs the unit, api and sync layers locally in under 10 minutes on the reference machine.
+1. [M10] `pnpm test` runs the unit, api and sync layers locally in under 10 minutes on the reference machine.
 2. [M0] The `criteria` job lists every acceptance criterion of every spec with its tags and its test id. It fails on a criterion without a milestone tag, and on an automated criterion at or below `MILESTONE` that no test names. A criterion above `MILESTONE` doesn't fail it.
 3. [M0] The `criteria` job writes a release checklist that holds every `[manual]` criterion and no other.
-4. [M1] The seed generator produces the same document ids and operation history for the same seed on two machines.
+4. [M1] The seed generator produces the same document ids and operation history for the same seed on two machines. The history compared is every operation's id, index, hash, times, action and signer; the signature bytes are left out, because Renown signs with ECDSA, which draws a random nonce for each signature.
 5. [M0] The two-reactor suite reproduces the Q17 fixtures (two offline edits of one document; a 500-autosave session; a 1,000-comment import; an offline edit of a document whose state grows with each of its operations) and asserts the observed sync behavior: the first three merge cleanly, the growing document merges at 1,000 operations, and at 10,000 (`TL_SYNC_FULL=1`) it stays in the dead letter. No ticket-landia document is designed to grow that way (README D9), so the last fixture tracks the platform limit, and a change in either direction fails the suite.
 6. [M0] Every spike in the first two tables, and Q26 and Q27, has a script under `spikes/`, a recorded result in 13 and, where it failed, the rewritten spec sections, before the first ticket-landia model is merged. For Q33 the result covers the browser part and lists the window part as open until M7.
 7. [M0] The reference capture of the empty shell, in light and dark, is committed with the product owner's approval, and the `e2e` job compares against it. The references of the three parity screens follow at the exit of M1 and M2 ([12](12-design-system.md#8-acceptance-criteria) criterion 1).

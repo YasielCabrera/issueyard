@@ -64,6 +64,8 @@ export type TestSwitchboardOptions = {
    * `runner.plugins` lists them. Only these run: no built-in plugin.
    */
   plugins?: Record<string, HostPlugin>;
+  /** The Switchboard's own key, as a Renown keypair file; a new key otherwise. */
+  keypairPath?: string;
   logLevel?: "verbose" | "debug" | "info" | "warn" | "error";
 };
 
@@ -159,6 +161,9 @@ export async function startTestSwitchboard(
       ...(options.plugins ? { pluginHost: true } : {}),
     },
     inspection: { enabled: true },
+    ...(options.keypairPath
+      ? { identity: { keypairPath: options.keypairPath } }
+      : {}),
   };
   const pluginComposition = Object.entries(options.plugins ?? {}).map(
     ([module, plugin]) => ({

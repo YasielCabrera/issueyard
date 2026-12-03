@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../shell/screen-placeholder.js";
+import { MyTicketsScreen } from "../../../screens/views/screens.js";
+import { MyTicketsCrumbs } from "../../../shell/route-crumbs.js";
 
 export const Route = createFileRoute("/_app/$workspace/my")({
-  component: () => <ScreenPlaceholder screen="screen.myTickets" />,
+  staticData: { breadcrumb: MyTicketsCrumbs },
+  component: MyTicketsScreen,
 });

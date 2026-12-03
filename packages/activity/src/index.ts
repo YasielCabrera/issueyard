@@ -1,0 +1,251 @@
+/**
+ * The mapping of 05 "Activity timeline": which ticket operations make an
+ * entry, its family, and the summary that carries the previous value of a
+ * changed field. The `ticket-index` processor writes the rows from it, and
+ * the client's local overlay maps its own operations with the same module.
+ */
+
+export type ActivityFamily =
+  | "CREATED"
+  | "COMMENT"
+  | "STATUS"
+  | "FIELDS"
+  | "PEOPLE"
+  | "LABELS"
+  | "RELATIONS"
+  | "LINKS"
+  | "ATTACHMENTS"
+  | "GITHUB"
+  | "PLAN"
+  | "ARCHIVE"
+  | "MOVE";
+
+/** The fields of a ticket an entry compares, before and after the operation. */
+export type TicketFields = {
+  projectId: string;
+  number: number | null;
+  title: string;
+  statusId: string;
+  priority: string;
+  estimate: number | null;
+  startDate: string | null;
+  dueDate: string | null;
+  cycleId: string | null;
+  initiativeId: string | null;
+  parentId: string | null;
+  links?: readonly { key: string; kind: string; state?: string | null }[];
+  attachments?: readonly { id: string; name: string }[];
+};
+
+export type ActivityEntry = {
+  /** `activity.type`: the operation in snake case, `ticket_created` for `INIT_TICKET`. */
+  type: string;
+  family: ActivityFamily;
+  summary: Record<string, unknown>;
+};
+
+export type ActivityOperation = {
+  type: string;
+  input: Record<string, unknown>;
+  /** The signer's address, for the watcher rule. */
+  signerAddress: string | null;
+  /**
+   * The operation's `reason` (05 "Operation inputs"), passed only when the
+   * workspace's bot signed it; the entry names the rule from it, such as
+   * "Parent removed: it would have made a loop".
+   */
+  reason?: string | null;
+};
+
+const FIELD_OPERATIONS: Record<string, (keyof TicketFields)[]> = {
+  SET_TITLE: ["title"],
+  SET_DESCRIPTION: [],
+  SET_PRIORITY: ["priority"],
+  SET_ESTIMATE: ["estimate"],
+  SET_DATES: ["startDate", "dueDate"],
+  SET_CYCLE: ["cycleId"],
+  SET_INITIATIVE: ["initiativeId"],
+  SET_PARENT: ["parentId"],
+};
+
+const FAMILY: Record<string, ActivityFamily> = {
+  ADD_ASSIGNEE: "PEOPLE",
+  REMOVE_ASSIGNEE: "PEOPLE",
+  SET_AGENT: "PEOPLE",
+  CLEAR_AGENT: "PEOPLE",
+  ADD_LABEL: "LABELS",
+  REMOVE_LABEL: "LABELS",
+  ADD_RELATION: "RELATIONS",
+  REMOVE_RELATION: "RELATIONS",
+  ADD_LINK: "LINKS",
+  REMOVE_LINK: "LINKS",
+  ADD_COMMENT: "COMMENT",
+  ARCHIVE: "ARCHIVE",
+  RESTORE: "ARCHIVE",
+};
+
+const snake = (type: string) => type.toLowerCase();
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+/**
+ * The entry an operation adds to the timeline, or null when the timeline
+ * hides it. `before` is null for the ticket's first indexed operation.
+ * Operations stored with an error never reach this function.
+ */
+export function activityFor(
+  operation: ActivityOperation,
+  before: TicketFields | null,
+  after: TicketFields,
+): ActivityEntry | null {
+  const { type, input } = operation;
+  if (type === "INIT_TICKET")
+    return {
+      type: "ticket_created",
+      family: "CREATED",
+      summary: { projectId: after.projectId },
+    };
+
+  const fields = FIELD_OPERATIONS[type];
+  if (fields) {
+    const changes = fields
+      .filter((field) => before === null || before[field] !== after[field])
+      .map((field) => ({
+        field,
+        from: before?.[field] ?? null,
+        to: after[field],
+      }));
+    if (type !== "SET_DESCRIPTION" && changes.length === 0) return null;
+    return {
+      type: snake(type),
+      family: "FIELDS",
+      summary: withReason(
+        type === "SET_DESCRIPTION" ? { field: "description" } : { changes },
+        operation,
+      ),
+    };
+  }
+
+  switch (type) {
+    case "SET_STATUS":
+      if (before !== null && before.statusId === after.statusId) return null;
+      return {
+        type: "set_status",
+        family: "STATUS",
+        summary: withReason(
+          { from: before?.statusId ?? null, to: after.statusId },
+          operation,
+        ),
+      };
+    case "MOVE_TO_PROJECT":
+      return {
+        type: "move_to_project",
+        family: "MOVE",
+        summary: {
+          fromProjectId: before?.projectId ?? null,
+          fromNumber: before?.number ?? null,
+          toProjectId: after.projectId,
+        },
+      };
+    case "RENUMBER":
+      return {
+        type: "renumber",
+        family: "MOVE",
+        summary: {
+          projectId: after.projectId,
+          from: input.replaces,
+          to: input.number,
+          reason: "DUPLICATE",
+        },
+      };
+    case "WATCH":
+    case "UNWATCH": {
+      const address = text(input.address).toLowerCase();
+      if (address === operation.signerAddress) return null;
+      return { type: snake(type), family: "PEOPLE", summary: { address } };
+    }
+    case "UPDATE_LINK_SNAPSHOT": {
+      const key = text(input.key);
+      const link = after.links?.find(
+        (entry) => entry.key === key || entry.key === input.id,
+      );
+      const previous = before?.links?.find((entry) => entry.key === link?.key);
+      const state = link?.state ?? null;
+      if (
+        link?.kind !== "PULL_REQUEST" ||
+        (state !== "merged" && state !== "closed") ||
+        previous?.state === state
+      )
+        return null;
+      return {
+        type: "pull_request_" + state,
+        family: "LINKS",
+        summary: { key: link.key, state },
+      };
+    }
+    case "ADD_ATTACHMENT":
+    case "REMOVE_ATTACHMENT": {
+      const id = text(input.id);
+      const name =
+        (input.name as string | undefined) ??
+        before?.attachments?.find((entry) => entry.id === id)?.name ??
+        null;
+      return {
+        type: snake(type),
+        family: "ATTACHMENTS",
+        summary: { id, name },
+      };
+    }
+  }
+
+  const family = FAMILY[type];
+  if (!family) return null;
+  // A `reason` in the input counts only from the bot (`operation.reason`).
+  const summary = Object.fromEntries(
+    Object.entries(input).filter(
+      ([key]) => key !== "at" && key !== "body" && key !== "reason",
+    ),
+  );
+  return { type: snake(type), family, summary: withReason(summary, operation) };
+}
+
+function withReason(
+  summary: Record<string, unknown>,
+  operation: ActivityOperation,
+): Record<string, unknown> {
+  return operation.reason ? { ...summary, reason: operation.reason } : summary;
+}
+
+/**
+ * The sentence 05 "Sub-tickets" gives an entry for a parent the bot cleared,
+ * by the operation's `reason`.
+ */
+const PARENT_REMOVED: Record<string, string> = {
+  LOOP: "Parent removed: it would have made a loop",
+  DEPTH: "Parent removed: more than 8 levels",
+};
+
+/**
+ * The sentence an entry shows for the bot rule that made it, or null when
+ * the entry names no rule this module words. 05 words three: a parent
+ * cleared for a loop or for depth ("Sub-tickets"), and the automatic archive
+ * ("Activity timeline"), which names the days and the status when the
+ * summary carries them. The other reasons, such as `STATUS_DELETED`, have no
+ * sentence in 05, so their entries read like a member's change.
+ */
+export function ruleText(entry: ActivityEntry): string | null {
+  const reason = entry.summary.reason;
+  if (typeof reason !== "string") return null;
+  if (entry.type === "set_parent") return PARENT_REMOVED[reason] ?? null;
+  if (entry.type === "archive" && reason === "AUTO_ARCHIVE") {
+    const { days, status } = entry.summary;
+    return typeof days === "number" && days > 0 && typeof status === "string"
+      ? `Archived automatically after ${days} ${days === 1 ? "day" : "days"} in ${status}`
+      : "Archived automatically";
+  }
+  return null;
+}
+
+/** Operations whose entry is visible move `tickets.updated_at` (03 "Index tables"). */
+export function movesUpdatedAt(entry: ActivityEntry | null): boolean {
+  return entry !== null;
+}

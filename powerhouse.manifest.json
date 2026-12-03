@@ -6,14 +6,52 @@
     "name": "",
     "url": ""
   },
-  "documentModels": [],
+  "documentModels": [
+    {
+      "id": "ticket-landia/workspace",
+      "name": "Workspace"
+    },
+    {
+      "id": "ticket-landia/project",
+      "name": "Project"
+    },
+    {
+      "id": "ticket-landia/ticket",
+      "name": "Ticket"
+    },
+    {
+      "id": "ticket-landia/account",
+      "name": "Account"
+    },
+    {
+      "id": "ticket-landia/view",
+      "name": "View"
+    }
+  ],
   "apps": [],
   "editors": [],
-  "processors": [],
+  "processors": [
+    {
+      "name": "Ticket Index",
+      "id": "ticket-index"
+    },
+    {
+      "name": "Allocator",
+      "id": "allocator"
+    },
+    {
+      "name": "Automation",
+      "id": "automation"
+    }
+  ],
   "subgraphs": [
     {
       "id": "ticket-landia",
       "name": "ticket-landia"
+    },
+    {
+      "id": "ticket-landia-public",
+      "name": "ticket-landia-public"
     }
   ],
   "config": []

@@ -28,67 +28,16 @@ Agents read and change tickets and plans through a domain MCP server on the Swit
 
 The Switchboard can't sign as the agent, and a model can't sign at all. So every write takes two steps. The bridge runs both, and the model sees one tool call:
 
-1. The bridge forwards the model's call, adding a fresh `revisionId` when the call changes a ticket description or plan content (reducers never create revision ids). The route validates the input and the caller's permissions, resolves references, checks revisions against current state, and builds a batch: headers for new documents, then operations with their ids and timestamps. It returns no content, only `_meta["ticket-landia/sign"] = {prepareId, expiresAt, items}`. A batch expires after 60 seconds; `prepareId` is 128 bits and bound to the session key.
+1. The bridge forwards the model's call, adding a fresh `revisionId` when the call changes a ticket description or plan content (reducers never create revision ids). The route validates the input and the caller's permissions, resolves references, checks revisions against current state, and builds a batch: headers for new documents, then operations with their ids and timestamps. It also records the head operation index of each document the batch writes. It returns no content, only `_meta["ticket-landia/sign"] = {prepareId, expiresAt, items}`. A batch expires after 60 seconds; `prepareId` is 128 bits and bound to the session key.
 2. The bridge signs each item with the agent key, in the format Connect's Renown signer uses, and calls `tl_commit {prepareId, items}`.
-3. The route checks that the items equal the prepared ones apart from their signatures, that the signer's app key is the session's key, and that the batch hasn't expired. It submits the items as pre-signed actions (Q7: the docs document only Switchboard-signed submission), waits for the reducers, and returns the original tool's result or error. A second `tl_commit` with the same `prepareId` returns the first result.
+3. The route checks that the items equal the prepared ones apart from their signatures, that the signer's app key is the session's key, that the batch hasn't expired, and that no operation landed on its documents since prepare (each head index is the one recorded). It submits the items as pre-signed actions through `module.dispatch`, which keeps their signatures ([Q7](../../spikes/q07/README.md)), waits for the reducers, and returns the original tool's result or error. A second `tl_commit` with the same `prepareId` returns the first result.
 4. A batch isn't a transaction: each item commits on its own, and a reducer error such as `StaleRevision` on one item doesn't undo earlier items. Route validation catches input errors before anything is submitted, not reducer errors. So the result of every write tool lists what applied and what failed ([Results](#results)), and each `tl_*` write sends the fewest operations that express the change, one when it can.
 
 The Switchboard could hold agent keys and skip step 2, but then a hosted Switchboard could sign as any member's agent and attribution would prove nothing. Keeping keys with the agent is what [identity](04-identity-and-access.md#agent-identities) decided.
 
-#### If agents can't sign their writes
+#### Why a batch goes stale
 
-[Q7](13-open-questions.md#powerhouse-behavior-to-verify) asks whether a route can submit an action signed by a key other than the Switchboard's. If it can't, this variant is built instead of steps 1 to 4. It is decided before M4 starts, and only one of the two is ever built.
-
-**Model.** `Actor` gains two fields ([03](03-domain-model.md#schema-evolution-and-document-growth)):
-
-```graphql
-type Actor {
-  # ...the fields of 03, and:
-  agentId: OID                  # the agent that caused the operation
-  onBehalfOf: EthereumAddress   # the member that agent acts for
-}
-```
-
-Every operation an agent can cause takes the bot-only inputs `agentId?` and `onBehalfOf?`:
-
-| Document | Operations |
-|---|---|
-| Ticket | `INIT_TICKET`, `SET_TITLE`, `SET_DESCRIPTION`, `SET_STATUS`, `SET_PRIORITY`, `ADD_ASSIGNEE`, `REMOVE_ASSIGNEE`, `SET_AGENT`, `CLEAR_AGENT`, `ADD_LABEL`, `REMOVE_LABEL`, `SET_ESTIMATE`, `SET_DATES`, `SET_CYCLE`, `SET_INITIATIVE`, `SET_PARENT`, `ADD_RELATION`, `REMOVE_RELATION`, `MOVE_TO_PROJECT`, `ADD_COMMENT`, `EDIT_COMMENT`, `ADD_LINK`, `REMOVE_LINK`, `ADD_ATTACHMENT`, `REMOVE_ATTACHMENT`, `REQUEST_PUBLISH` |
-| Plan | `INIT_PLAN`, `UPDATE_PLAN`, `ADD_PLAN_COMMENT`, `REOPEN_PLAN_COMMENT` |
-
-That is every operation a `tl_*` tool dispatches. `SET_AGENT` already has an `agentId`, the agent being assigned to the ticket, so on that one operation the acting agent goes in `actorAgentId`. An operation that stores an `Actor` (`createdBy`, `updatedBy`, a comment's `author`, a link's `addedBy`, `resolvedBy`) copies the two inputs into it, next to the signer's address and app key, which are the bot's. For an operation that stores no actor, the index reads the two inputs from the operation.
-
-**The route**, for one write call:
-
-1. Check the bearer token, the access level, the member's role and the [limits](#limits-on-agents), and validate the input, as in step 1 above.
-2. Write the `agent_calls` row with the call id, the agent id, the tool and the ids of the operations about to be dispatched.
-3. Dispatch the operations through the write client, which signs them as the bot, with `agentId` set to the session's agent and `onBehalfOf` to that agent's `onBehalfOf`. A model can't set either input: the route fills them from the session.
-4. github-sync skips bot-signed ticket operations ([08](08-github-sync.md#push-queue)), so the route calls `enqueuePush(ticketId)` after an operation that touches a synced field, a non-internal comment or a publish request of a tracked ticket. The route's "may post to GitHub" check has already run, and it is the only one, because github-sync's second check reads the signer ([08](08-github-sync.md#agents-and-github)).
-5. Return the tool's result. There is no prepare step, no `tl_commit` and no signing `_meta`.
-
-**Consumers.**
-
-- `ActorKind` is `AGENT` when a bot-signed operation carries an `agentId` that names an entry of `workspace.agents`. The two inputs on an operation the bot didn't sign are ignored, and the operation counts as forged ([14 §4](14-security.md#4-authorization-invariants)).
-- Author rules compare `onBehalfOf`. Wherever a rule asks whether a person is the author or the creator (editing and deleting a comment, deleting a plan comment, deleting a ticket as its creator, auto-watch on creation, the notifier's "your ticket" and "your plan" rules, the "created by me" filter), the person is `actor.onBehalfOf` when it is set and `actor.address` otherwise. A member can therefore still edit and delete what their agent wrote.
-- `tl_comment_edit` is checked by the route: the comment's `author.agentId` must be the session's agent.
-- Whether a PR link closes its ticket comes from `Link.closing`, which the route sets to true on the links it adds. No rule reads the signer of the operation that added a link.
-- Revoking an agent stops its sessions at the route. There are no sync pushes of its own to refuse.
-
-**What stays.** The bearer token is still a JWT the bridge signs with the agent's `did:key`, so the route knows which agent calls, and pairing still needs the member's delegation ([Pairing](#pairing)). The member's role still caps the agent, because the route checks it. `agent_calls` is the audit trail that ties each bot-signed operation to a call.
-
-**What it costs.** Attribution rests on the route and on the bot's key, not on a signature the agent made. A hosted Switchboard could then write as any member's agent, which the signed design rules out.
-
-**Acceptance criteria that change.** Of the [criteria](#acceptance-criteria) below:
-
-| Criterion | In this variant |
-|---|---|
-| 3 (signers) | "Every agent write is signed by the Switchboard key, carries the session's `agentId` and its member as `onBehalfOf`, and has an `agent_calls` row that names its operation id. An operation that carries `agentId` and isn't bot-signed is ignored as forged." |
-| 4 (`tl_commit`, signing `_meta`) | Doesn't apply: `tl_commit` and the `_meta` don't exist. |
-| 20 (revoke) | Without "its sync pushes are refused": an agent key signs no operation. |
-| New | "A member edits and deletes a comment their agent wrote; another member can't." |
-| [08](08-github-sync.md#acceptance-criteria) criterion 42 | Doesn't apply, for the same reason as 20. Criterion 41 is then the only check of the GitHub switch. |
-
-The others hold unchanged, including the delegation at pairing (16) and `applied` and `failed` (11).
+[Q7](../../spikes/q07/README.md) found that a route can submit an action signed by the agent's key into a `v2-required` document, so the signed design above is built. It also found that an operation sorts by the timestamp it was prepared with, which its signature covers. A batch committed after another operation landed on its document is still accepted, but placed before that operation, whose reducer then runs again after it: a member's description edit made while the agent's batch waited would turn into `StaleRevision`. The head check of step 3 refuses such a batch with `prepare_expired`, and the bridge runs the original call again, which prepares a fresh batch against the current state.
 
 ### The bridge
 
@@ -279,7 +228,7 @@ Errors are tool results with `isError: true` and `structuredContent: {code, mess
 | `stale_revision` | A description or plan content change, or Draft → Ready, against an old revision | `{expected, actual}`; for a plan: "The plan changed since you read it. Read it again with tl_plan_get and reapply your change." |
 | `denied` | Access level, role, the closed line, an archived plan, an archived ticket (comments excepted) or a ticket of an archived project ([05](05-tickets.md#archive-and-restore)), a revoked or expired key, editing someone else's comment, removing a file a plan uses, the title or description of a tracked ticket of an `IMPORT` repository, which nobody edits ([08](08-github-sync.md#sync-modes)), and, without the pairing switch, anything that would reach GitHub: a non-internal comment, `publish: true`, or an edit to a synced field of a tracked `TWO_WAY` ticket | `{reason}`: `access_level`, `role`, `github_closed_line`, `archived`, `revoked`, `expired`, `not_author`, `used_by_plan`, `import_read_only`, `github_posting` (with `fields` for an edit) |
 | `rate_limited` | A call over a limit of [Rate limits](#rate-limits) | `{retryAfter}` in seconds, and `bucket`: `writes` or `search` |
-| `prepare_expired` | `tl_commit` after 60 seconds, for a batch that was never committed. A committed batch's result is kept 10 minutes, and a repeated `tl_commit` gets that result, so a late retry never writes twice | The bridge retries the original call once |
+| `prepare_expired` | `tl_commit` after 60 seconds, for a batch that was never committed, or after another operation landed on one of the batch's documents since prepare ([Why a batch goes stale](#why-a-batch-goes-stale)). A committed batch's result is kept 10 minutes, and a repeated `tl_commit` gets that result, so a late retry never writes twice | The bridge retries the original call once |
 | `unavailable` | The Switchboard doesn't own this workspace, is starting or stopping, or the index is more than 30 seconds behind for a list. The bridge also answers it when it can't reach the Switchboard. | `{retryAfter}` |
 
 ### Rate limits
@@ -329,7 +278,7 @@ A machine authorizes once per workspace, following [identity](04-identity-and-ac
 
 One machine may pair with several workspaces, with one key each. Several machines may pair with one workspace, each with its own key, and their agents share one board.
 
-**The two endpoints the bridge calls before it has a key the Switchboard knows** take no bearer token: `POST …/agents/pair` and `GET …/agents/pair/<pairingId>`. The code (50 bits, single use, 10 minutes) guards the first and the pairing id (128 bits) the second. A wrong code names no pairing, so wrong codes are counted per source IP address, 20 per hour, and answered `429` beyond that; and neither returns anything about the workspace before the member approves. Whether package routes stay reachable for unauthenticated callers under `REQUIRE_AUTHENTICATED_CALLER` is [Q34](13-open-questions.md#powerhouse-behavior-to-verify). If they don't, the exempt list gains two exact paths, and because that list matches whole paths, the pairing id moves into a request body: the poll becomes `POST /api/ticket-landia/agents/pair/status {pairingId}` ([14 §2](14-security.md#2-network-exposure)). Every other route of this spec needs a bearer token: the member's Renown token for `…/agents/pairings`, the agent's JWT for `/api/ticket-landia/mcp`.
+**The two endpoints the bridge calls before it has a key the Switchboard knows** take no bearer token: `POST …/agents/pair` and `GET …/agents/pair/<pairingId>`. The code (50 bits, single use, 10 minutes) guards the first and the pairing id (128 bits) the second. A wrong code names no pairing, so wrong codes are counted per source IP address, 20 per hour, and answered `429` beyond that; and neither returns anything about the workspace before the member approves. Both are routes with `auth: "public"`, which `REQUIRE_AUTHENTICATED_CALLER` doesn't cover ([Q34](../../spikes/q34/README.md), [14 §2](14-security.md#2-network-exposure)). Every other route of this spec needs a bearer token: the member's Renown token for `…/agents/pairings`, the agent's JWT for `/api/ticket-landia/mcp`.
 
 **The paired URL must keep working.** The bridge stores the server URL it paired with and calls it for every tool. On a desktop that URL is `http://127.0.0.1:<port>`, and a Switchboard that finds its default port busy would move to the next free one, which silently breaks every paired agent. The desktop host therefore pins the port to `TICKET_LANDIA_SWITCHBOARD_PORT` ([02](02-architecture.md#hosts)). A hosted workspace is paired with its public URL. After a workspace moves to a cloud home, its agents are paired again against the new owner ([02](02-architecture.md#moving-a-workspace-to-a-cloud-home)).
 

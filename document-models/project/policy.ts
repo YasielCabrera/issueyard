@@ -1,0 +1,33 @@
+import {
+  documentPolicy,
+  type OperationClasses,
+  type RosterIds,
+} from "../shared/policy.js";
+
+/** The project operations by who may run them (04 "Roles as rosters"). */
+export const projectOperations = {
+  guest: [],
+  member: [],
+  admin: [
+    "SET_PROJECT_DETAILS",
+    "SET_FEATURES",
+    "ARCHIVE_PROJECT",
+    "RESTORE_PROJECT",
+    "SET_AUTOMATION",
+    "ADD_STATUS",
+    "UPDATE_STATUS",
+    "REORDER_STATUSES",
+    "DELETE_STATUS",
+    "CREATE_LABEL",
+    "UPDATE_LABEL",
+    "DELETE_LABEL",
+    "CREATE_LABEL_GROUP",
+    "UPDATE_LABEL_GROUP",
+    "DELETE_LABEL_GROUP",
+  ],
+  owner: [],
+  bot: ["INIT_PROJECT", "SET_PROJECT_KEY", "RAISE_NUMBER_FLOOR"],
+} as const satisfies OperationClasses;
+
+export const projectPolicy = (rosters: RosterIds, foundingBotAddress: string) =>
+  documentPolicy(projectOperations, rosters, foundingBotAddress);

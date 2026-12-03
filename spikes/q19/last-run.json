@@ -1,0 +1,158 @@
+{
+  "question": "Q19",
+  "part": "in-process",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-02T19:08:45.560Z",
+  "settings": "PGlite; auth.enabled false; four flags on; signed in as q19-bot; the processor's timer runs on a TestClock",
+  "steps": {
+    "afterTwoDrives": {
+      "outerCalls": 1,
+      "perDriveCalls": 2,
+      "timersStarted": 1,
+      "routesRegistered": 1,
+      "pendingTimers": 1,
+      "route": 200
+    },
+    "twoIntervals": [
+      {
+        "pendingTimersBefore": 1,
+        "pendingTimersAfter": 1,
+        "tick": {
+          "seq": 1,
+          "outcome": "dispatched"
+        },
+        "jobId": "7ca0839d-d943-40e3-b6f9-42a42973f2f2",
+        "job": "READ_READY"
+      },
+      {
+        "pendingTimersBefore": 1,
+        "pendingTimersAfter": 1,
+        "tick": {
+          "seq": 2,
+          "outcome": "dispatched"
+        },
+        "jobId": "86ca574a-c81d-41c4-b10d-7620e138bfc8",
+        "job": "READ_READY"
+      }
+    ],
+    "storedAfterTwoIntervals": [
+      {
+        "index": 0,
+        "signerKey": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+        "error": null
+      },
+      {
+        "index": 1,
+        "signerKey": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+        "error": null
+      }
+    ],
+    "lockHeldElsewhere": [
+      {
+        "pendingTimersBefore": 1,
+        "pendingTimersAfter": 1,
+        "tick": {
+          "seq": 3,
+          "outcome": "lock held"
+        },
+        "jobId": null
+      },
+      {
+        "pendingTimersBefore": 1,
+        "pendingTimersAfter": 1,
+        "tick": {
+          "seq": 4,
+          "outcome": "dispatched"
+        },
+        "jobId": "68db1c41-2b63-416f-a134-a16055a5e766",
+        "job": "READ_READY"
+      }
+    ],
+    "afterDriveRemoved": {
+      "disconnects": [
+        "drive one"
+      ],
+      "route": {
+        "status": 200,
+        "body": {
+          "target": "jIPThD4j_9To4JS-7ISeioHiNIUL5smLIZL5d1bAubI",
+          "ticks": [
+            {
+              "seq": 1,
+              "at": 1796202060000,
+              "outcome": "dispatched",
+              "job_id": "7ca0839d-d943-40e3-b6f9-42a42973f2f2"
+            },
+            {
+              "seq": 2,
+              "at": 1796202120000,
+              "outcome": "dispatched",
+              "job_id": "86ca574a-c81d-41c4-b10d-7620e138bfc8"
+            },
+            {
+              "seq": 3,
+              "at": 1796202180000,
+              "outcome": "lock held",
+              "job_id": null
+            },
+            {
+              "seq": 4,
+              "at": 1796202240000,
+              "outcome": "dispatched",
+              "job_id": "68db1c41-2b63-416f-a134-a16055a5e766"
+            },
+            {
+              "seq": 5,
+              "at": 1796202300000,
+              "outcome": "dispatched",
+              "job_id": "4b9b2994-e03f-40ce-8109-fb6708bb9575"
+            }
+          ],
+          "outerCalls": 1,
+          "perDriveCalls": [
+            "3akCPz02A0eWe2FEvx1WU7KcYKdAj0ntN9VsXRMH864",
+            "4bWjcZ_VdGFqyLhmHj3vrvdW4CGFblPphxg3pde89aU"
+          ]
+        }
+      },
+      "tick": {
+        "pendingTimersBefore": 1,
+        "pendingTimersAfter": 1,
+        "tick": {
+          "seq": 5,
+          "outcome": "dispatched"
+        },
+        "jobId": "4b9b2994-e03f-40ce-8109-fb6708bb9575",
+        "job": "READ_READY"
+      },
+      "outerCalls": 1,
+      "timersStarted": 1,
+      "routesRegistered": 1
+    },
+    "storedAtEnd": [
+      {
+        "index": 0,
+        "signerKey": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+        "error": null
+      },
+      {
+        "index": 1,
+        "signerKey": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+        "error": null
+      },
+      {
+        "index": 2,
+        "signerKey": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+        "error": null
+      },
+      {
+        "index": 3,
+        "signerKey": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+        "error": null
+      }
+    ],
+    "counter": 4
+  },
+  "bot": "did:key:zDnaeqVDqKBg7oe5vASGtuBq1RK8yQfWHEwuyo3bd68QYVSVa",
+  "errors": []
+}

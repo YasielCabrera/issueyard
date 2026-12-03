@@ -126,7 +126,7 @@ A GitHub App has one webhook URL, so the team's app has **one endpoint per Switc
 
 **Repository webhooks made by hand.** A hosted Switchboard without its own app can still receive deliveries. The repository row offers **Webhook URL**, which is `endpointFor("repo:<repositoryId>")` in the same family, to paste into the repository's webhook settings on GitHub with the same secret. A delivery to such an endpoint is acted on only when its `repository.id` equals that repository's `githubRepoId`; it needs no `installation.id`. **Rotate** on the row replaces the URL. These are the only per-repository endpoints.
 
-Webhook URLs take no bearer token. Whether `/webhooks/*` stays reachable under `REQUIRE_AUTHENTICATED_CALLER` is [Q34](13-open-questions.md#powerhouse-behavior-to-verify). If it doesn't, each endpoint's exact path is added to `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` ([14 §2](14-security.md#2-network-exposure)). That list is an environment variable, so a new or rotated endpoint then works from the next Switchboard start.
+Webhook URLs take no bearer token. Switchboard serves them as public routes, which `REQUIRE_AUTHENTICATED_CALLER` doesn't cover, so a new or rotated endpoint works at once and none is added to the exempt list ([Q34](../../spikes/q34/README.md), [14 §2](14-security.md#2-network-exposure)). The HMAC is each delivery's proof.
 
 ### Permissions and token choice
 
@@ -402,8 +402,6 @@ The route's check is the main one. github-sync repeats it, because an agent's ke
 4. The ticket shows "Not sent to GitHub: changed by an agent that may not post" with **Send to GitHub**. A hold on a field ends when a member's operation changes that field, or when a member clicks **Send to GitHub**, which calls the Retry route.
 
 **Automation that an agent sets off (D29).** An agent can't move a tracked ticket across the closed line itself, but two automations can do it on the back of an agent's operation: the merge move, when an agent links a pull request that is already merged ([Automation](#automation)), and the sub-ticket rules, when an agent closes a native parent whose children are tracked ([05](05-tickets.md#sub-tickets)). The automation still moves the ticket in ticket-landia. When the operation that set the move off was signed by an agent's key, the automation calls `enqueuePush` with the state held: `state` goes into `heldFields`, nothing is sent, and the ticket shows "Not sent to GitHub: closed by automation after an agent's change" with **Send to GitHub**. The hold follows a cascade, so a move set off by a held move is held too. This applies to every agent, whatever its switch says, like the closed line itself. A merge move that follows a later change on GitHub (the pull request merges after the agent linked it) was set off by github-sync's snapshot update and not by the agent, and pushes as usual.
-
-If agents can't sign their own operations (the [Q7](13-open-questions.md#powerhouse-behavior-to-verify) fallback), their writes are bot-signed and this second check can't run; the route's check is then the only one. The processor skips those operations like any bot-signed one, so the MCP route calls `enqueuePush(ticketId)` itself. In that variant `enqueuePush` queues the ticket's fields and also its unposted non-internal comments and its publish request ([10](10-agent-api.md#if-agents-cant-sign-their-writes)).
 
 ### Push queue
 

@@ -52,6 +52,25 @@ type Profile = {
   updatedAt: string | null;
 };
 
+/**
+ * Renown's profile of `address`, from the URL this Switchboard was given
+ * (`TICKET_LANDIA_RENOWN_URL`). Null when that URL is unset, Renown has no
+ * profile, or Renown can't be reached.
+ */
+export async function lookupRenownProfile(address: string): Promise<{
+  username: string | null;
+  userImage: string | null;
+} | null> {
+  const renownUrl = process.env.TICKET_LANDIA_RENOWN_URL;
+  if (!renownUrl) return null;
+  const profile = await fetchProfile(renownUrl, address);
+  if (!profile) return null;
+  return {
+    username: profile.username?.trim() || null,
+    userImage: profile.userImage,
+  };
+}
+
 /** Renown's profile of `address` from `/api/profile`, as the SDK's own fetcher asks; null when it has none or can't be reached. */
 async function fetchProfile(
   renownUrl: string,

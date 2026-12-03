@@ -1,7 +1,6 @@
 import { useDrives } from "@powerhousedao/reactor-browser";
 import type { LucideIcon } from "lucide-react";
 import {
-  ChevronDown,
   ChevronsUpDown,
   Gauge,
   Inbox,
@@ -25,6 +24,13 @@ import { Skeleton } from "../components/ui/skeleton.js";
 import type { MessageKey } from "../strings/index.js";
 import { t } from "../strings/index.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
+import {
+  SettingsNav,
+  useSettingsLocation,
+} from "../screens/settings/settings-nav.js";
+import { useOptionalWorkspace } from "../lib/workspace-context.js";
+import { WorkspaceNav } from "./sidebar-workspace.js";
+import { WorkspaceSwitcher } from "./workspace-switcher.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.inbox", Inbox],
@@ -39,30 +45,24 @@ const mainItems: [MessageKey, LucideIcon][] = [
  * skeleton rows. */
 export function AppSidebar() {
   const drives = useDrives();
+  const inSettings = useSettingsLocation() !== null;
+  const workspace = useOptionalWorkspace();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              disabled
-              aria-label={t("sidebar.switcher.label")}
-            >
-              <span
-                aria-hidden
-                className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
-              >
-                {t("app.name").slice(0, 1)}
-              </span>
-              <span className="truncate font-medium">{t("app.name")}</span>
-              <ChevronDown className="ms-auto" />
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {drives ? <WorkspaceSwitcher /> : <SwitcherSkeleton />}
       </SidebarHeader>
       <nav aria-label={t("sidebar.label")} className="contents">
         <SidebarContent>
-          {drives ? <NavItems /> : <NavSkeleton />}
+          {!drives ? (
+            <NavSkeleton />
+          ) : inSettings ? (
+            <SettingsNav />
+          ) : workspace ? (
+            <WorkspaceNav />
+          ) : (
+            <NavItems />
+          )}
         </SidebarContent>
       </nav>
       <SidebarFooter>{drives && <Footer />}</SidebarFooter>
@@ -99,6 +99,16 @@ function NavItems() {
         </SidebarMenu>
       </SidebarGroup>
     </>
+  );
+}
+
+/** The header row while drives are undefined (the prerendered loading screen). */
+function SwitcherSkeleton() {
+  return (
+    <div className="flex h-8 items-center gap-2 px-2">
+      <Skeleton className="size-6 rounded-md" />
+      <Skeleton className="h-3.5 w-24" />
+    </div>
   );
 }
 

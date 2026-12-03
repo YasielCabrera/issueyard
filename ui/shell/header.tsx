@@ -1,11 +1,15 @@
 import { useDrives } from "@powerhousedao/reactor-browser";
-import { PanelLeft, Plus, Search } from "lucide-react";
+import { PanelLeft, Search } from "lucide-react";
 import { Button } from "../components/ui/button.js";
 import { Separator } from "../components/ui/separator.js";
 import { useSidebar } from "../components/ui/sidebar.js";
 import { t } from "../strings/index.js";
+import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
+import { HeaderBreadcrumb } from "./breadcrumb.js";
+import { openPalette } from "./command-palette.js";
 import { ThemeMenu } from "./theme-menu.js";
+import { NewTicketButton } from "../screens/ticket/new-ticket-button.js";
 
 /** The 48 px header (12 §4.2). Empty until drives arrive, so the prerendered
  * loading screen never touches `window`. */
@@ -22,6 +26,7 @@ function HeaderItems() {
   const { toggleSidebar } = useSidebar();
   const account = useAccount();
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  const workspace = useViewsWorkspace();
   return (
     <>
       <Button
@@ -36,12 +41,12 @@ function HeaderItems() {
         orientation="vertical"
         className="data-[orientation=vertical]:h-4"
       />
-      <div className="min-w-0 flex-1" />
-      {/* The command palette and new-ticket dialog arrive with their screens (06). */}
+      <HeaderBreadcrumb />
       <Button
         variant="outline"
         size="sm"
-        disabled
+        disabled={!workspace}
+        onClick={openPalette}
         className="w-80 min-w-0 shrink justify-start font-normal text-muted-foreground"
       >
         <Search />
@@ -50,14 +55,7 @@ function HeaderItems() {
           {t("header.searchShortcut", { mod })}
         </kbd>
       </Button>
-      <Button
-        variant="outline"
-        size="icon-sm"
-        disabled
-        aria-label={t("header.newTicket")}
-      >
-        <Plus />
-      </Button>
+      <NewTicketButton />
       <ThemeMenu />
       <AccountMenu
         align="end"

@@ -1,0 +1,797 @@
+import { Ticket } from "document-models/ticket";
+import {
+  CalendarDays,
+  FolderPlus,
+  GitFork,
+  Paperclip,
+  Tag,
+  UserRound,
+  X,
+} from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { PriorityIcon } from "../../components/priority-icon.js";
+import { StatusIcon } from "../../components/status-icon.js";
+import { Button } from "../../components/ui/button.js";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog.js";
+import { Input } from "../../components/ui/input.js";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "../../components/ui/popover.js";
+import { Switch } from "../../components/ui/switch.js";
+import { at, newId } from "../../lib/dispatch.js";
+import { errorCodeOf, errorSentence } from "../../lib/errors.js";
+import type { Priority } from "../../lib/index-api.js";
+import { defaultStatus, orderedStatuses } from "../../lib/statuses.js";
+import { cn } from "../../lib/utils.js";
+import type {
+  ProjectDocument,
+  Role,
+  TicketAction,
+  TicketDocument,
+  WorkspaceDocument,
+} from "../../lib/workspace.js";
+import { atLeast, ticketKey } from "../../lib/workspace.js";
+import { useCreateProject } from "../project/create-project-host.js";
+import { t } from "../../strings/index.js";
+import {
+  sizeProblem,
+  type AttachmentService,
+  type Prepared,
+} from "./attachments.js";
+import { Picker, ticketItems } from "./picker.js";
+import { PRIORITIES, PRIORITY_LABEL } from "./properties.js";
+import { keyAtTop, smallestKey } from "./sort-keys.js";
+import type { TicketWriter } from "./writer.js";
+
+export type NewTicketPrefill = {
+  projectId?: string;
+  parentId?: string;
+  relatedTo?: string;
+  title?: string;
+  description?: string;
+  statusId?: string;
+  priority?: Priority;
+  /** Addresses; the view's filters and the clicked group give these. */
+  assignees?: string[];
+  labelIds?: string[];
+  fromLink?: boolean;
+};
+
+type Draft = {
+  projectId: string;
+  title: string;
+  description: string;
+  statusId: string;
+  priority: Priority;
+  assignees: string[];
+  labelIds: string[];
+  startDate: string | null;
+  dueDate: string | null;
+  parentId: string | null;
+  files: string[];
+};
+
+const draftKey = (workspaceId: string) =>
+  `ticket-landia:new-ticket:${workspaceId}`;
+const readDraft = (workspaceId: string): Partial<Draft> | undefined => {
+  try {
+    const text = localStorage.getItem(draftKey(workspaceId));
+    return text ? (JSON.parse(text) as Partial<Draft>) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const writeDraft = (workspaceId: string, draft: Draft | null) => {
+  try {
+    if (draft)
+      localStorage.setItem(draftKey(workspaceId), JSON.stringify(draft));
+    else localStorage.removeItem(draftKey(workspaceId));
+  } catch {
+    // Without storage the draft lasts as long as the dialog.
+  }
+};
+
+export type CreatedTicket = { id: string; projectId: string };
+
+/**
+ * The new-ticket dialog (05 "New-ticket dialog", "Prefill", "What creation
+ * dispatches"). With no open project it shows the first-project empty
+ * state instead of the draft. Enter in the title creates, ⌘Enter creates
+ * from anywhere, Escape closes and keeps the draft. Dropped files are
+ * hashed and listed from local blobs; nothing uploads until the ticket
+ * and its ADD_ATTACHMENT exist.
+ */
+export function NewTicketDialog(props: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  prefill: NewTicketPrefill;
+  workspace: WorkspaceDocument;
+  projects: ProjectDocument[];
+  tickets: TicketDocument[];
+  driveId: string;
+  folders: Map<string, { root?: string; tickets?: string }>;
+  me: string | undefined;
+  role: Role | null;
+  writer: TicketWriter | undefined;
+  service: AttachmentService;
+  onCreated: (created: CreatedTicket) => void;
+}) {
+  const workspaceId = props.workspace.header.id;
+  const open = props.projects.filter((p) => !p.state.global.archivedAt);
+  const initial = (): Draft => {
+    const saved = props.prefill.fromLink ? undefined : readDraft(workspaceId);
+    const projectId =
+      props.prefill.projectId ??
+      saved?.projectId ??
+      props.workspace.state.global.settings.defaultProjectId ??
+      open[0]?.header.id ??
+      "";
+    const project = props.projects.find((p) => p.header.id === projectId);
+    const unstarted = project
+      ? defaultStatus(project.state.global.statuses, "UNSTARTED")
+      : undefined;
+    const parent = props.tickets.find(
+      (x) => x.header.id === props.prefill.parentId,
+    );
+    return {
+      projectId,
+      title: (props.prefill.title ?? saved?.title ?? "").slice(0, 500),
+      description: (
+        props.prefill.description ??
+        saved?.description ??
+        ""
+      ).slice(0, 20_000),
+      statusId:
+        props.prefill.statusId ??
+        (saved?.projectId === projectId ? saved.statusId : undefined) ??
+        unstarted?.id ??
+        "",
+      priority: props.prefill.priority ?? saved?.priority ?? "NONE",
+      assignees: props.prefill.assignees ?? saved?.assignees ?? [],
+      labelIds:
+        props.prefill.labelIds ??
+        (saved?.projectId === projectId ? (saved.labelIds ?? []) : []),
+      startDate: saved?.startDate ?? null,
+      dueDate: saved?.dueDate ?? null,
+      parentId: parent?.header.id ?? null,
+      files: [],
+    };
+  };
+  const [draft, setDraftState] = useState<Draft>(initial);
+  const [lostFiles] = useState(() =>
+    props.prefill.fromLink ? [] : (readDraft(workspaceId)?.files ?? []),
+  );
+  const [files, setFiles] = useState<{ file: File; prepared: Prepared }[]>([]);
+  const [createMore, setCreateMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const createProject = useCreateProject();
+  const project = props.projects.find((p) => p.header.id === draft.projectId);
+  const p = project?.state.global;
+  // The dialog can open before its project has synced: a project created a
+  // moment ago, or the first one of a workspace. When the draft's project
+  // isn't here yet, it takes the first wanted project that arrives, and a
+  // project that arrives without a status picked gets its default one.
+  const settled = !!project && draft.statusId !== "";
+  // Adjusted during render, as React does for state that follows props: the
+  // update re-renders before paint and stops once the draft has settled.
+  if (!settled) {
+    const wanted = [
+      props.prefill.projectId,
+      draft.projectId,
+      props.workspace.state.global.settings.defaultProjectId,
+      open[0]?.header.id,
+    ];
+    const arrived = wanted
+      .map((id) => open.find((pp) => pp.header.id === id))
+      .find((pp) => pp !== undefined);
+    const statusId = arrived
+      ? (defaultStatus(arrived.state.global.statuses, "UNSTARTED")?.id ?? "")
+      : "";
+    if (
+      arrived &&
+      (draft.projectId !== arrived.header.id || statusId !== draft.statusId)
+    )
+      setDraftState((d) => ({ ...d, projectId: arrived.header.id, statusId }));
+  }
+  const setDraft = (patch: Partial<Draft>) =>
+    setDraftState((d) => {
+      const next = { ...d, ...patch };
+      writeDraft(workspaceId, {
+        ...next,
+        files: files.map((f) => f.file.name),
+      });
+      return next;
+    });
+
+  const addFiles = async (list: File[]) => {
+    const prepared: { file: File; prepared: Prepared }[] = [];
+    for (const file of list) {
+      const p2 = await props.service.prepare(file, "");
+      if (sizeProblem(p2.sizeBytes, p2.mimeType)) continue;
+      prepared.push({ file, prepared: p2 });
+    }
+    setFiles((f) => [...f, ...prepared]);
+  };
+
+  const discard = () => {
+    writeDraft(workspaceId, null);
+    setFiles([]);
+    setDraftState({
+      ...initial(),
+      title: "",
+      description: "",
+      assignees: [],
+      labelIds: [],
+      startDate: null,
+      dueDate: null,
+    });
+  };
+
+  const create = async () => {
+    const title = draft.title.trim();
+    if (!title || !p || !project || !props.writer || busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const id = await props.writer.newTicketId();
+      const now = at();
+      const sortKey = keyAtTop(
+        smallestKey(
+          props.tickets
+            .filter(
+              (x) =>
+                x.state.global.projectId === project.header.id &&
+                x.state.global.statusId === draft.statusId,
+            )
+            .map((x) => x.state.global.sortKey),
+        ),
+      );
+      const parent = props.tickets.find((x) => x.header.id === draft.parentId);
+      const actions: TicketAction[] = [
+        Ticket.actions.initTicket({
+          projectId: project.header.id,
+          title,
+          description: draft.description,
+          revisionId: newId(),
+          statusId: draft.statusId,
+          sortKey,
+          priority: draft.priority,
+          source: "NATIVE",
+          assignees: draft.assignees.map((address) => ({ address })),
+          labelIds: draft.labelIds,
+          startDate: draft.startDate,
+          dueDate: draft.dueDate,
+          parentId: draft.parentId,
+          cycleId: parent?.state.global.cycleId ?? null,
+          initiativeId: parent?.state.global.initiativeId ?? null,
+          at: now,
+        }),
+        ...files.map(({ prepared }) =>
+          Ticket.actions.addAttachment({
+            id: newId(),
+            ref: prepared.ref,
+            name: prepared.name,
+            mimeType: prepared.mimeType,
+            sizeBytes: prepared.sizeBytes,
+            at: now,
+          }),
+        ),
+        ...(props.prefill.relatedTo
+          ? [
+              Ticket.actions.addRelation({
+                id: newId(),
+                kind: "RELATES",
+                targetTicketId: props.prefill.relatedTo,
+                at: now,
+              }),
+            ]
+          : []),
+      ];
+      await props.writer.createTicket({
+        id,
+        driveId: props.driveId,
+        folderId: props.folders.get(project.header.id)?.tickets,
+        name: title,
+        workspace: props.workspace.state.global,
+        actions,
+      });
+      for (const { prepared } of files)
+        void prepared.upload(() => undefined).catch(() => undefined);
+      props.onCreated({ id, projectId: project.header.id });
+      setFiles([]);
+      if (createMore) {
+        setDraft({ title: "", description: "" });
+      } else {
+        writeDraft(workspaceId, null);
+        props.onOpenChange(false);
+      }
+    } catch (failure) {
+      setError(errorCodeOf(failure as Error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void create();
+    }
+  };
+  const parentCandidates = props.tickets.filter(
+    (x) => x.state.global.projectId === draft.projectId,
+  );
+  const projectKey = p?.key ?? "";
+  const keyOfLocal = (x: TicketDocument) =>
+    ticketKey(projectKey, x.state.global.number, x.header.id);
+  const origin = props.prefill.parentId
+    ? t("ticket.new.subTicketOf", {
+        key: keyOfLocal(
+          props.tickets.find((x) => x.header.id === props.prefill.parentId)!,
+        ),
+      })
+    : props.prefill.relatedTo
+      ? t("ticket.new.relatedTo", {
+          key: (() => {
+            const related = props.tickets.find(
+              (x) => x.header.id === props.prefill.relatedTo,
+            );
+            const rp = props.projects.find(
+              (pp) => pp.header.id === related?.state.global.projectId,
+            );
+            return related
+              ? ticketKey(
+                  rp?.state.global.key,
+                  related.state.global.number,
+                  related.header.id,
+                )
+              : "";
+          })(),
+        })
+      : undefined;
+  const status = p?.statuses.find((s) => s.id === draft.statusId);
+  const canCreateProject = atLeast(props.role, "admin");
+
+  if (open.length === 0) {
+    return (
+      <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+        <DialogContent className="sm:max-w-[640px]">
+          <div className="flex min-h-64 flex-col items-center justify-center gap-1 p-8 text-center">
+            <FolderPlus
+              aria-hidden
+              className="mb-2 size-8 text-muted-foreground"
+            />
+            <DialogTitle className="text-sm font-medium">
+              {t("project.first.title")}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {t("ticket.new.needsProject")}
+            </DialogDescription>
+            {canCreateProject ? (
+              <Button
+                size="sm"
+                className="mt-4"
+                onClick={() =>
+                  createProject({ workspaceId: props.workspace.header.id })
+                }
+              >
+                {t("project.first.action")}
+              </Button>
+            ) : (
+              <p className="mt-4 text-xs text-muted-foreground">
+                {t("ticket.new.askAdmin")}
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent
+        className="flex flex-col gap-4 p-6 sm:max-w-[640px]"
+        onKeyDown={onKey}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) {
+            e.preventDefault();
+            setDragging(true);
+          }
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void addFiles([...e.dataTransfer.files]);
+        }}
+        onPaste={(e) => {
+          if (e.clipboardData.files.length)
+            void addFiles([...e.clipboardData.files]);
+        }}
+      >
+        <DialogHeader className="flex-row items-center gap-2 text-start">
+          <DialogTitle className="text-sm">{t("ticket.new.title")}</DialogTitle>
+          <Picker
+            label={t("ticket.new.project")}
+            items={open.map((pp) => ({
+              value: pp.header.id,
+              label: `${pp.state.global.key} ${pp.state.global.name}`,
+            }))}
+            selected={[draft.projectId]}
+            onPick={(projectId) => {
+              const next = props.projects.find(
+                (pp) => pp.header.id === projectId,
+              );
+              setDraft({
+                projectId,
+                statusId: next
+                  ? (defaultStatus(next.state.global.statuses, "UNSTARTED")
+                      ?.id ?? "")
+                  : "",
+                labelIds: [],
+                parentId: null,
+              });
+            }}
+            trigger={
+              <button
+                type="button"
+                className="rounded-sm bg-muted px-2 py-0.5 font-mono text-xs"
+                aria-label={t("ticket.new.project")}
+              >
+                {projectKey}
+              </button>
+            }
+          />
+          {origin && (
+            <span className="text-xs text-muted-foreground">{origin}</span>
+          )}
+          {props.prefill.fromLink && (
+            <span className="text-xs text-muted-foreground">
+              {t("ticket.new.fromLink")}
+            </span>
+          )}
+          <DialogDescription className="sr-only">
+            {t("ticket.new.description")}
+          </DialogDescription>
+        </DialogHeader>
+        <input
+          autoFocus
+          aria-label={t("ticket.title")}
+          placeholder={t("ticket.new.titlePlaceholder")}
+          value={draft.title}
+          maxLength={500}
+          className="bg-transparent text-lg font-semibold rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
+          onChange={(e) => setDraft({ title: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+              e.preventDefault();
+              void create();
+            }
+          }}
+        />
+        <textarea
+          aria-label={t("ticket.description.label")}
+          placeholder={t("ticket.description.placeholder")}
+          value={draft.description}
+          maxLength={20_000}
+          className="field-sizing-content min-h-20 resize-none bg-transparent font-mono text-sm rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
+          onChange={(e) => setDraft({ description: e.target.value })}
+        />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Picker
+            label={t("ticket.property.status")}
+            items={
+              p
+                ? orderedStatuses(p.statuses).map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                    icon: <StatusIcon category={s.category} color={s.color} />,
+                  }))
+                : []
+            }
+            selected={[draft.statusId]}
+            onPick={(statusId) => setDraft({ statusId })}
+            trigger={
+              <Pill label={t("ticket.property.status")}>
+                {status && (
+                  <StatusIcon category={status.category} color={status.color} />
+                )}
+                {status?.name}
+              </Pill>
+            }
+          />
+          <Picker
+            label={t("ticket.property.priority")}
+            items={PRIORITIES.map((value) => ({
+              value,
+              label: t(PRIORITY_LABEL[value]),
+              icon: <PriorityIcon priority={value} />,
+            }))}
+            selected={[draft.priority]}
+            onPick={(value) => setDraft({ priority: value as Priority })}
+            trigger={
+              <Pill
+                label={t("ticket.property.priority")}
+                muted={draft.priority === "NONE"}
+              >
+                <PriorityIcon priority={draft.priority} />
+                {t(PRIORITY_LABEL[draft.priority])}
+              </Pill>
+            }
+          />
+          <Picker
+            label={t("ticket.property.assignees")}
+            multiple
+            items={props.workspace.state.global.members.map((m) => ({
+              value: m.address.toLowerCase(),
+              label:
+                m.address.toLowerCase() === props.me
+                  ? t("ticket.assignee.me")
+                  : (m.displayName ?? m.handle),
+              disabled:
+                draft.assignees.length >= 10 &&
+                !draft.assignees.includes(m.address.toLowerCase()),
+            }))}
+            selected={draft.assignees}
+            onPick={(address) =>
+              setDraft({
+                assignees: draft.assignees.includes(address)
+                  ? draft.assignees.filter((a) => a !== address)
+                  : [...draft.assignees, address].slice(0, 10),
+              })
+            }
+            trigger={
+              <Pill
+                label={t("ticket.property.assignees")}
+                muted={draft.assignees.length === 0}
+              >
+                <UserRound aria-hidden className="size-3.5" />
+                {draft.assignees.length
+                  ? t("ticket.new.assigneeCount", {
+                      count: draft.assignees.length,
+                    })
+                  : t("ticket.assignee.none")}
+              </Pill>
+            }
+          />
+          <Picker
+            label={t("ticket.property.labels")}
+            multiple
+            items={(p?.labels ?? []).map((l) => ({
+              value: l.id,
+              label: l.name,
+              icon: (
+                <span
+                  aria-hidden
+                  className="size-1.5 rounded-full"
+                  style={{ backgroundColor: l.color }}
+                />
+              ),
+            }))}
+            selected={draft.labelIds}
+            onPick={(labelId) =>
+              setDraft({
+                labelIds: draft.labelIds.includes(labelId)
+                  ? draft.labelIds.filter((l) => l !== labelId)
+                  : [...draft.labelIds, labelId],
+              })
+            }
+            trigger={
+              <Pill
+                label={t("ticket.property.labels")}
+                muted={draft.labelIds.length === 0}
+              >
+                <Tag aria-hidden className="size-3.5" />
+                {draft.labelIds.length
+                  ? draft.labelIds
+                      .map((id) => p?.labels.find((l) => l.id === id)?.name)
+                      .join(", ")
+                  : t("ticket.labels.none")}
+              </Pill>
+            }
+          />
+          <DatePill
+            label={t("ticket.property.startDate")}
+            value={draft.startDate}
+            max={draft.dueDate ?? undefined}
+            onChange={(startDate) => setDraft({ startDate })}
+          />
+          <DatePill
+            label={t("ticket.property.dueDate")}
+            value={draft.dueDate}
+            min={draft.startDate ?? undefined}
+            onChange={(dueDate) => setDraft({ dueDate })}
+          />
+          {(p?.features.subTickets ?? true) && (
+            <Picker
+              label={t("ticket.property.parent")}
+              items={ticketItems(parentCandidates, keyOfLocal)}
+              selected={draft.parentId ? [draft.parentId] : []}
+              onPick={(parentId) =>
+                setDraft({
+                  parentId: parentId === draft.parentId ? null : parentId,
+                })
+              }
+              trigger={
+                <Pill
+                  label={t("ticket.property.parent")}
+                  muted={!draft.parentId}
+                >
+                  <GitFork aria-hidden className="size-3.5" />
+                  {draft.parentId
+                    ? keyOfLocal(
+                        props.tickets.find(
+                          (x) => x.header.id === draft.parentId,
+                        )!,
+                      )
+                    : t("ticket.parent.none")}
+                </Pill>
+              }
+            />
+          )}
+        </div>
+        {(files.length > 0 || lostFiles.length > 0) && (
+          <ul className="flex flex-wrap gap-1 text-xs">
+            {files.map(({ file, prepared }) => (
+              <li
+                key={prepared.ref}
+                className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5"
+                data-pending-file={file.name}
+              >
+                {file.name}
+                <button
+                  type="button"
+                  aria-label={t("ticket.attachment.remove", {
+                    name: file.name,
+                  })}
+                  onClick={() =>
+                    setFiles((f) =>
+                      f.filter((x) => x.prepared.ref !== prepared.ref),
+                    )
+                  }
+                >
+                  <X aria-hidden className="size-3" />
+                </button>
+              </li>
+            ))}
+            {lostFiles.length > 0 && (
+              <li className="text-muted-foreground">
+                {t("ticket.new.lostFiles", { names: lostFiles.join(", ") })}
+              </li>
+            )}
+          </ul>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-destructive-text">
+            {errorSentence(error)}
+          </p>
+        )}
+        <DialogFooter className="mt-4 items-center border-t pt-3 sm:justify-between">
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                const list = [...(e.target.files ?? [])];
+                e.target.value = "";
+                void addFiles(list);
+              }}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => fileInput.current?.click()}
+            >
+              <Paperclip aria-hidden />
+              {t("ticket.add.attach")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={discard}>
+              {t("ticket.new.discard")}
+            </Button>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Switch
+                checked={createMore}
+                onCheckedChange={setCreateMore}
+                aria-label={t("ticket.new.createMore")}
+              />
+              {t("ticket.new.createMore")}
+            </label>
+            <Button
+              disabled={!draft.title.trim() || busy || !props.writer || !p}
+              onClick={() => void create()}
+            >
+              {t("ticket.new.create")}
+            </Button>
+          </div>
+        </DialogFooter>
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-background/90 text-sm">
+            {t("ticket.new.drop")}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Pill(
+  props: {
+    label: string;
+    muted?: boolean;
+    children: React.ReactNode;
+  } & React.ComponentProps<"button">,
+) {
+  const { label, muted, children, ...rest } = props;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      {...rest}
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs hover:bg-accent",
+        muted ? "text-muted-foreground" : "bg-muted",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function DatePill(props: {
+  label: string;
+  value: string | null;
+  min?: string;
+  max?: string;
+  onChange: (value: string | null) => void;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Pill label={props.label} muted={!props.value}>
+          <CalendarDays aria-hidden className="size-3.5" />
+          {props.value ?? props.label}
+        </Pill>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-56 flex-col gap-2 p-2">
+        <Input
+          type="date"
+          aria-label={props.label}
+          min={props.min}
+          max={props.max}
+          defaultValue={props.value ?? ""}
+          className="h-8"
+          onChange={(e) => {
+            const day = e.target.value;
+            if (!day) return;
+            if (
+              (props.min && day < props.min) ||
+              (props.max && day > props.max)
+            )
+              return;
+            props.onChange(day);
+          }}
+        />
+        <Button variant="ghost" size="sm" onClick={() => props.onChange(null)}>
+          {t("ticket.date.clear")}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}

@@ -132,11 +132,11 @@ export async function approveHostKey(page: Page, account: AccountName) {
 /**
  * Signs `account` in and finishes the first run: the claim, and the host
  * key's approval unless an earlier test approved it on this stack. Ends on
- * "No workspace yet".
+ * the create-workspace page, after the account exists.
  */
 export async function finishFirstRun(page: Page, account: AccountName) {
   await signIn(page, account);
-  const done = page.getByText(t("onboarding.noWorkspace.title"));
+  const done = page.getByText(t("onboarding.workspace.title"));
   const approve = page.getByRole("link", {
     name: t("onboarding.hostKey.approve"),
   });

@@ -5,15 +5,112 @@ import {
   type SubgraphSchemaEntry,
 } from "@powerhousedao/reactor-api";
 import { ph } from "document-model";
+import { readFileSync } from "node:fs";
+import {
+  allocatorStarted,
+  hostIdentity,
+  lookupNumber,
+} from "../../processors/allocator/index.js";
+import {
+  fullTextAvailable,
+  indexErrors,
+  onIndexChanged,
+  TicketIndex,
+} from "../../processors/ticket-index/index.js";
+import { onRosterOperation } from "../../processors/shared/index.js";
+import * as admin from "./admin.js";
+import {
+  RosterSync,
+  type OwnedWorkspace,
+  type RosterOperation,
+} from "./roster-sync.js";
+import { fail, unauthenticated } from "./errors.js";
+import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
+import {
+  AccountInfo,
+  ChangeBatch,
+  CreateProjectInput,
+  CreateProjectResult,
+  CreateWorkspaceInput,
+  CreateWorkspaceResult,
+  IndexStatus,
+  RefResult,
+  RelationRow,
+  SearchHit,
+  ServerInfo,
+  TicketCounts,
+  TicketGroup,
+  TicketPage,
+  TicketQuery,
+  TicketRow,
+} from "./schema.js";
 
 export { RenownReadModelSubgraph } from "./renown-read-model.js";
+export { TicketLandiaPublicSubgraph } from "./public.js";
+
+const required = { required: true } as const;
+
+type Request = Parameters<TicketLandiaSubgraph["clientsOf"]>[0] & {
+  user?: { address?: string };
+  headers?: Record<string, string | string[] | undefined> | Headers;
+};
+
+/** The verified caller's address, lowercase; UNAUTHENTICATED without one (18 "Caller"). */
+function callerOf(request: Request): string {
+  const address = request?.user?.address;
+  return address ? address.toLowerCase() : unauthenticated();
+}
+
+function header(request: Request, name: string): string | undefined {
+  const headers = request?.headers;
+  if (!headers) return undefined;
+  if (typeof (headers as Headers).get === "function")
+    return (headers as Headers).get(name) ?? undefined;
+  const value = (headers as Record<string, string | string[] | undefined>)[
+    name
+  ];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** The package's version, from its `package.json` in the source tree or beside `dist/`. */
+function packageVersion(): string {
+  for (const path of ["../../package.json", "../../../package.json"])
+    try {
+      const read = readFileSync(new URL(path, import.meta.url), "utf8");
+      return (JSON.parse(read) as { version: string }).version;
+    } catch {
+      // Try the next layout.
+    }
+  return "0.0.0";
+}
+
+/** `serverInfo`, and `publicServerInfo` of the public subgraph. */
+export function serverInfo() {
+  return {
+    version: packageVersion(),
+    minimumClientVersion:
+      process.env.TICKET_LANDIA_MIN_CLIENT_VERSION ?? "0.0.0",
+    appKey: hostIdentity()?.key ?? "",
+    trustedTeamMode: false,
+  };
+}
+
+/** Connections with an `indexChanges` subscription open. */
+const openChanges = new WeakSet<object>();
+
+/** Shared by an `indexChanges` iterator and its loop, so return() can stop the loop. */
+type Control = { stopped: boolean; owned: boolean; wake?: () => void };
+
+let rosterSync:
+  | { job: RosterSync; tables: unknown; unsubscribe: () => void }
+  | undefined;
 
 /**
- * The index subgraph of spec 18. In M0 it serves the desktop's first-run
- * routes, the install claim and the host key's delegation, and no GraphQL
- * field.
+ * The index subgraph of spec 18: the desktop's first-run routes, the install
+ * claim and the host key's delegation, and the GraphQL fields that 18 tags
+ * M1 and M2. The Index and API lane writes their resolvers.
  */
 export class TicketLandiaSubgraph extends Subgraph {
   static override readonly subgraphName = "ticket-landia";
@@ -21,18 +118,514 @@ export class TicketLandiaSubgraph extends Subgraph {
   static override getSchema(
     schema: SchemaBuilder<TicketLandiaSubgraph>,
   ): readonly SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+    const workspaceId = ph.PHID(required);
     return [
-      schema.type(
-        ph.object("TicketLandiaPlaceholder", {
-          fields: { ok: ph.Boolean({ required: true }) },
-        }),
-      ),
+      schema.query("ticketGroups", {
+        args: {
+          query: ph.ref(TicketQuery, required),
+          firstPerGroup: ph.Int({ required: true, defaultValue: 0 }),
+        },
+        type: ph.list(ph.ref(TicketGroup, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.ticketGroups(
+            subgraph.index(),
+            await subgraph.scope(request, args.query.workspaceId),
+            args.query as reads.TicketQueryInput,
+            args.firstPerGroup,
+          ) as never,
+      }),
+      schema.query("listTickets", {
+        args: {
+          query: ph.ref(TicketQuery, required),
+          groupKey: ph.String(),
+          subGroupKey: ph.String(),
+          first: ph.Int({ required: true, defaultValue: 50 }),
+          after: ph.String(),
+        },
+        type: ph.ref(TicketPage, required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.listTickets(
+            subgraph.index(),
+            await subgraph.scope(request, args.query.workspaceId),
+            args.query as reads.TicketQueryInput,
+            args,
+          ) as never,
+      }),
+      schema.query("listTicketIds", {
+        args: {
+          query: ph.ref(TicketQuery, required),
+          limit: ph.Int({ required: true, defaultValue: 5000 }),
+        },
+        type: ph.list(ph.PHID(required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.listTicketIds(
+            subgraph.index(),
+            await subgraph.scope(request, args.query.workspaceId),
+            args.query as reads.TicketQueryInput,
+            args.limit,
+          ) as never,
+      }),
+      schema.query("ticketsByIds", {
+        args: { workspaceId, ids: ph.list(ph.PHID(required), required) },
+        type: ph.list(ph.ref(TicketRow, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.ticketsByIds(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.ids,
+          ) as never,
+      }),
+      schema.query("searchTickets", {
+        args: {
+          workspaceId,
+          text: ph.String(required),
+          projectId: ph.PHID(),
+          includeArchived: ph.Boolean({ required: true, defaultValue: false }),
+          first: ph.Int({ required: true, defaultValue: 20 }),
+        },
+        type: ph.list(ph.ref(SearchHit, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.searchTickets(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+            fullTextAvailable() ? "full-text" : "degraded",
+          ) as never,
+      }),
+      schema.query("resolveRef", {
+        args: { workspaceId, ref: ph.String(required) },
+        type: ph.ref(RefResult, required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.resolveRef(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.ref,
+            allocatorStarted() ? lookupNumber : undefined,
+          ) as never,
+      }),
+      schema.query("firstSortKey", {
+        args: {
+          workspaceId,
+          projectId: ph.PHID(required),
+          statusId: ph.OID(required),
+        },
+        type: ph.String(),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.firstSortKey(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.projectId,
+            args.statusId,
+          ) as never,
+      }),
+      schema.query("ticketCounts", {
+        args: { workspaceId, projectId: ph.PHID(required) },
+        type: ph.ref(TicketCounts, required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.ticketCounts(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.projectId,
+          ) as never,
+      }),
+      schema.query("indexStatus", {
+        args: { workspaceId },
+        type: ph.ref(IndexStatus, required),
+        resolve: async ({ args, request, subgraph }) => {
+          const scope = await subgraph.scope(request, args.workspaceId);
+          const [error] = await indexErrors();
+          return (await reads.indexStatus(
+            subgraph.index(),
+            scope,
+            await subgraph.ticketNodes(request, scope),
+            error,
+          )) as never;
+        },
+      }),
+      schema.query("ticketChildren", {
+        args: {
+          workspaceId,
+          parentIds: ph.list(ph.PHID(required), required),
+          includeArchived: ph.Boolean({ required: true, defaultValue: false }),
+        },
+        type: ph.list(ph.ref(TicketRow, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.ticketChildren(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.parentIds,
+            args.includeArchived,
+          ) as never,
+      }),
+      schema.query("ticketRelations", {
+        args: { workspaceId, ticketIds: ph.list(ph.PHID(required), required) },
+        type: ph.list(ph.ref(RelationRow, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          reads.ticketRelations(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.ticketIds,
+          ) as never,
+      }),
+      schema.query("account", {
+        type: ph.ref(AccountInfo),
+        resolve: ({ request, subgraph }) =>
+          admin.accountInfo(subgraph.adminContext(request)) as Promise<never>,
+      }),
+      schema.query("serverInfo", {
+        type: ph.ref(ServerInfo, required),
+        resolve: () => serverInfo(),
+      }),
+      schema.subscription("indexChanges", {
+        args: { workspaceId, cursor: ph.String() },
+        type: ph.ref(ChangeBatch, required),
+        subscribe: ({ args, request, subgraph }) =>
+          subgraph.changes(
+            request,
+            args.workspaceId,
+            args.cursor ?? null,
+          ) as never,
+      }),
+      schema.mutation("createAccount", {
+        type: ph.ref(AccountInfo, required),
+        resolve: ({ request, subgraph }) =>
+          admin.createAccount(subgraph.adminContext(request)) as Promise<never>,
+      }),
+      schema.mutation("createWorkspace", {
+        args: { input: ph.ref(CreateWorkspaceInput, required) },
+        type: ph.ref(CreateWorkspaceResult, required),
+        resolve: ({ args, request, subgraph }) =>
+          admin.createWorkspace(
+            subgraph.adminContext(request),
+            args.input,
+          ) as Promise<never>,
+      }),
+      schema.mutation("createProject", {
+        args: { input: ph.ref(CreateProjectInput, required) },
+        type: ph.ref(CreateProjectResult, required),
+        resolve: ({ args, request, subgraph }) =>
+          admin.createProject(
+            subgraph.adminContext(request),
+            args.input,
+          ) as Promise<never>,
+      }),
+      schema.mutation("setProjectKey", {
+        args: {
+          workspaceId,
+          projectId: ph.PHID(required),
+          key: ph.String(required),
+        },
+        type: ph.String(required),
+        resolve: ({ args, request, subgraph }) =>
+          admin.setProjectKey(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
+      }),
+      schema.mutation("deleteWorkspaceDocument", {
+        args: { workspaceId, documentId: ph.PHID(required) },
+        type: ph.Boolean(required),
+        resolve: ({ args, request, subgraph }) =>
+          admin.deleteWorkspaceDocument(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
+      }),
+      schema.mutation("setHandle", {
+        args: { workspaceId, handle: ph.String(required) },
+        type: ph.String(required),
+        resolve: ({ args, request, subgraph }) =>
+          admin.setHandle(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
+      }),
+      schema.mutation("clearDeadLetter", {
+        args: { remoteName: ph.String(required), id: ph.String(required) },
+        type: ph.Boolean(required),
+        resolve: async ({ args, request, subgraph }) => {
+          callerOf(request);
+          if (!subgraph.isListedAdmin(request))
+            fail(
+              "FORBIDDEN",
+              "Only an address in ADMINS clears a dead letter.",
+              {
+                requiredRole: "ADMINS",
+              },
+            );
+          try {
+            await (
+              subgraph.syncManager as unknown as {
+                clearDeadLetter(remoteName: string, id: string): Promise<void>;
+              }
+            ).clearDeadLetter(args.remoteName, args.id);
+          } catch {
+            fail("DEAD_LETTER_NOT_FOUND", "No dead letter with this id.");
+          }
+          return true;
+        },
+      }),
     ];
+  }
+
+  /** The `ticket-index` tables, read-only. */
+  index(): reads.IndexReader {
+    return TicketIndex.query("index", this.relationalDb);
+  }
+
+  /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
+  async scope(request: unknown, workspaceId: string): Promise<reads.Scope> {
+    const caller = callerOf(request as Request);
+    return reads.scopeOf(this.index(), workspaceId, caller, async (driveId) => {
+      const filter = await this.indexAccess(request as never, driveId);
+      if (filter.kind !== "none") return filter;
+      // On 6.3.0-dev.17 the readable-documents read model behind
+      // indexAccess never starts, so it serves only ADMINS. The drive's
+      // table row is what roster sync gives a member, and every document
+      // of a workspace drive grants read to every roster (04).
+      const level = await this.documentPermissionService
+        ?.getUserPermission(driveId, caller)
+        .catch(() => null);
+      return level ? { kind: "all" } : filter;
+    });
+  }
+
+  /**
+   * `indexStatus.total`: the ticket file nodes of the scope's drives, read
+   * as the caller (18 "Where each field reads"). Undefined when a drive
+   * can't be listed, and the status then counts only indexed rows.
+   */
+  async ticketNodes(
+    request: unknown,
+    scope: reads.Scope,
+  ): Promise<number | undefined> {
+    const drives = this.clientsOf(request as never).read.drives;
+    let total = 0;
+    try {
+      for (const { driveId } of scope.drives) {
+        let cursor = "";
+        for (;;) {
+          const page = await drives.listNodes(driveId, undefined, {
+            cursor,
+            limit: 1000,
+          });
+          total += page.results.filter(
+            (node) =>
+              node.kind === "file" &&
+              (node as { documentType?: string }).documentType ===
+                "ticket-landia/ticket",
+          ).length;
+          if (!page.nextCursor) break;
+          cursor = page.nextCursor;
+        }
+      }
+    } catch {
+      return undefined;
+    }
+    return total;
+  }
+
+  adminContext(request: unknown): admin.AdminContext {
+    const caller = callerOf(request as Request);
+    const host = hostIdentity();
+    if (!host)
+      fail("NOT_OWNER", "The allocator hasn't started on this Switchboard.");
+    const hostHeader = header(request as Request, "host");
+    return {
+      caller,
+      clients: this.clientsOf(request as never),
+      botRead: this.readClient,
+      permissions: this.documentPermissionService,
+      index: this.index(),
+      host,
+      url:
+        process.env.TICKET_LANDIA_HOME_URL ??
+        (hostHeader ? `http://${hostHeader}` : ""),
+      allowedAccounts: (process.env.TICKET_LANDIA_ALLOWED_ACCOUNTS ?? "")
+        .split(",")
+        .map((address) => address.trim().toLowerCase())
+        .filter(Boolean),
+      now: () => new Date(),
+      ids: admin.randomIds,
+    };
+  }
+
+  /**
+   * `indexChanges`: one batch per wake-up of the index, with the changes after
+   * the cursor that the caller can read. The scope is checked once, when the
+   * subscription starts.
+   */
+  changes(
+    request: unknown,
+    workspaceId: string,
+    cursor: string | null,
+  ): AsyncIterableIterator<unknown> {
+    // The headers object belongs to the connection: graphql-ws builds it
+    // once from the connection's params, and every subscription on that
+    // connection receives the same one (14 §9: one per connection).
+    const connection =
+      (request as { headers?: object } | undefined)?.headers ??
+      (request as object);
+    const control: Control = { stopped: false, owned: false };
+    const inner = this.changesOf(
+      request,
+      workspaceId,
+      cursor,
+      connection,
+      control,
+    );
+    // A client's complete calls return() while the generator waits for the
+    // next wake-up, and a generator's return() waits for that await to end,
+    // up to five seconds. Freeing the slot and waking the loop here lets the
+    // connection open its next subscription at once.
+    const release = () => {
+      control.stopped = true;
+      if (control.owned) openChanges.delete(connection);
+      control.owned = false;
+      control.wake?.();
+    };
+    return {
+      next: () => inner.next(),
+      return: () => {
+        release();
+        return inner.return(undefined);
+      },
+      throw: (error?: unknown) => {
+        release();
+        return inner.throw(error);
+      },
+      [Symbol.asyncIterator]() {
+        return this;
+      },
+    };
+  }
+
+  private async *changesOf(
+    request: unknown,
+    workspaceId: string,
+    cursor: string | null,
+    connection: object,
+    control: Control,
+  ) {
+    if (openChanges.has(connection))
+      fail(
+        "LIMIT_EXCEEDED",
+        "This connection already has an indexChanges subscription.",
+        { argument: "indexChanges", limit: 1 },
+      );
+    openChanges.add(connection);
+    control.owned = true;
+    const stop = onIndexChanged(() => control.wake?.());
+    try {
+      const scope = await this.scope(request, workspaceId);
+      const db = this.index();
+      let position = cursor ?? (await reads.newestCursor(db, scope));
+      while (!control.stopped) {
+        const batch = await reads.changesAfter(db, scope, position);
+        position = batch.cursor;
+        if (batch.reset || batch.changes.length > 0)
+          yield { indexChanges: batch };
+        if (control.stopped) break;
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 5_000);
+          control.wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+      }
+    } finally {
+      stop();
+      control.wake = undefined;
+      if (control.owned) openChanges.delete(connection);
+      control.owned = false;
+    }
   }
 
   private routes: ScopedRouteHandle[] = [];
 
+  /** Starts the process's one roster sync job, when the tables exist. */
+  private startRosterSync(): void {
+    const tables = this.documentPermissionService;
+    if (!tables || rosterSync?.tables === tables) return;
+    // A restart in one process brings new tables; the old job stops.
+    rosterSync?.job.stop();
+    rosterSync?.unsubscribe();
+    const read = this.readClient;
+    const index = () => this.index();
+    const job = new RosterSync({
+      tables,
+      warn: (line) => console.warn(line),
+      async ownedWorkspaces() {
+        const host = hostIdentity();
+        if (!host) return [];
+        const rows = await index()
+          .selectFrom("workspaces")
+          .select(["id", "drive_id"])
+          .execute();
+        const owned: OwnedWorkspace[] = [];
+        for (const row of rows) {
+          const document = await read.get(row.id).catch(() => undefined);
+          const state = (
+            document?.state as
+              | {
+                  global?: {
+                    switchboard?: { appKey?: string; address?: string };
+                    formerSwitchboards?: {
+                      appKey: string;
+                      replacedAt: string;
+                      address?: string | null;
+                    }[];
+                    rosters?: OwnedWorkspace["rosters"];
+                  };
+                }
+              | undefined
+          )?.global;
+          if (state?.switchboard?.appKey !== host.key || !state.rosters)
+            continue;
+          const former = state.formerSwitchboards ?? [];
+          owned.push({
+            workspaceId: row.id,
+            driveId: row.drive_id,
+            rosters: state.rosters,
+            bot: { current: host.key, former },
+            botAddresses: [
+              state.switchboard.address,
+              ...former.map((f) => f.address),
+            ].filter((a): a is string => !!a),
+          });
+        }
+        return owned;
+      },
+      async operations(rosterId) {
+        const all: RosterOperation[] = [];
+        let cursor = "";
+        for (;;) {
+          const page = (await read.getOperations(
+            rosterId,
+            { branch: "main", scopes: ["global"] },
+            undefined,
+            { cursor, limit: 500 },
+          )) as unknown as {
+            results: RosterOperation[];
+            nextCursor?: string | null;
+          };
+          all.push(...page.results);
+          if (!page.nextCursor || page.results.length === 0) return all;
+          cursor = page.nextCursor;
+        }
+      },
+    });
+    rosterSync = {
+      job,
+      tables,
+      unsubscribe: onRosterOperation(() => void job.request()),
+    };
+    job.start();
+  }
+
   override onSetup(): Promise<void> {
+    this.startRosterSync();
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
     const allowedOrigin = `http://127.0.0.1:${process.env.TICKET_LANDIA_CONNECT_PORT}`;
     this.routes.push(

@@ -1,0 +1,204 @@
+import type {
+  IRelationalDb,
+  IProcessorHostModule,
+  ProcessorFactoryBuilder,
+  ProcessorFilter,
+} from "@powerhousedao/reactor-browser";
+import type { PHDocumentHeader } from "document-model";
+import { runRecovery } from "../shared/index.js";
+import { documentViewReader, WorkspaceDirectory } from "../shared/index.js";
+import { TicketIndex } from "../ticket-index/index.js";
+import type { DB as IndexDB } from "../ticket-index/index.js";
+import { up } from "./migrations.js";
+import { Allocator } from "./processor.js";
+import { recoverIfLost, type DeletedKey } from "./recovery.js";
+import type { AllocatorDB } from "./schema.js";
+import { AllocatorService, REDISPATCH_AFTER_MS } from "./service.js";
+import * as store from "./store.js";
+
+const NAMESPACE = Allocator.getNamespace("");
+
+/**
+ * The handle and the service the factory opened, in module scope so the
+ * index subgraph's mutations reach them in the same process (Q30).
+ */
+let opened:
+  | Promise<{ db: IRelationalDb<AllocatorDB>; service: AllocatorService }>
+  | undefined;
+let sweepTimer: ReturnType<typeof setInterval> | undefined;
+/** The store `opened` belongs to: a restart in one process brings a new one. */
+let openedFor: unknown;
+
+async function allocator() {
+  if (!opened)
+    throw new Error(
+      "The allocator hasn't started on this Switchboard, so it can't reserve or look up numbers.",
+    );
+  return opened;
+}
+
+/** Reserves a project key in a workspace (02 "Functions other code calls"). */
+export async function reserveKey(
+  workspaceId: string,
+  key: string,
+  projectId: string,
+): Promise<void> {
+  const { db } = await allocator();
+  await store.reserveKey(db, workspaceId, key, projectId, new Date());
+}
+
+export async function releaseKey(
+  workspaceId: string,
+  projectId: string,
+): Promise<void> {
+  const { db } = await allocator();
+  await store.releaseKey(db, workspaceId, projectId);
+}
+
+export async function reserveSlug(
+  slug: string,
+  workspaceId: string,
+): Promise<void> {
+  const { db } = await allocator();
+  await store.reserveSlug(db, slug, workspaceId, new Date());
+}
+
+export async function dropSlug(
+  slug: string,
+  workspaceId: string,
+): Promise<void> {
+  const { db } = await allocator();
+  await store.dropSlug(db, slug, workspaceId);
+}
+
+export async function reserveNumbers(
+  projectId: string,
+  ticketIds: readonly string[],
+): Promise<number[]> {
+  const { db } = await allocator();
+  const taken = await store.reserveNumbers(
+    db,
+    projectId,
+    ticketIds,
+    new Date(),
+  );
+  return taken.map((entry) => entry.number);
+}
+
+export async function lookupNumber(projectId: string, number: number) {
+  const { db } = await allocator();
+  return store.lookupNumber(db, projectId, number);
+}
+
+/** **Retry** on a project's "Numbers aren't being assigned" banner. */
+export async function retryProject(projectId: string) {
+  const { service } = await allocator();
+  return service.sweep({ projectId, graceMs: 0 });
+}
+
+let hostModule: IProcessorHostModule | undefined;
+
+/**
+ * This Switchboard's own key and address (`module.host`), the identity the
+ * bot signs with: `createWorkspace` records it in `workspace.switchboard`.
+ */
+export function hostIdentity():
+  | { key: string; address: string | null }
+  | undefined {
+  // Read at call time: the host signs in after the factory is built.
+  const host = hostModule?.host;
+  return host ? { key: host.key, address: host.address } : undefined;
+}
+
+/** Whether the allocator runs in this process; false on a Switchboard without it. */
+export function allocatorStarted(): boolean {
+  return opened !== undefined;
+}
+
+/** This Switchboard's `ticket_keys` rows of deleted tickets, when the index has them. */
+async function deletedKeys(
+  module: IProcessorHostModule,
+): Promise<DeletedKey[]> {
+  try {
+    const index = await module.relationalDb.createNamespace<IndexDB>(
+      TicketIndex.getNamespace(""),
+    );
+    const rows = await index
+      .selectFrom("ticket_keys")
+      .select(["project_id", "number", "ticket_id", "assigned_at"])
+      .where("state", "=", "DELETED")
+      .execute();
+    return rows.map((row) => ({
+      projectId: row.project_id,
+      number: row.number,
+      ticketId: row.ticket_id,
+      assignedAt: new Date(row.assigned_at as unknown as string),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
+  module: IProcessorHostModule,
+) => {
+  const directory = new WorkspaceDirectory(documentViewReader(module));
+  hostModule = module;
+  if (openedFor !== module.relationalDb) {
+    openedFor = module.relationalDb;
+    opened = undefined;
+    clearInterval(sweepTimer);
+    sweepTimer = undefined;
+  }
+  opened ??= (async () => {
+    const db =
+      await module.relationalDb.createNamespace<AllocatorDB>(NAMESPACE);
+    const service = new AllocatorService(db, module.dispatch, {
+      hostKey: module.host?.key,
+      botKeysOfProject: (projectId) => directory.botKeysOfProject(projectId),
+    });
+    // Before any operation is handled: a lost table would otherwise give a
+    // new ticket a number another ticket carries (02 "Recovery").
+    const hostKey = module.host?.key;
+    if (hostKey) {
+      await up(db);
+      const repairs = await runRecovery(() =>
+        recoverIfLost(db, module.read, hostKey, () => deletedKeys(module)),
+      ).catch((error: unknown) => {
+        console.warn(`Allocator recovery failed: ${String(error)}`);
+        return null;
+      });
+      if (repairs) await service.dispatchRepairs(repairs);
+    }
+    return { db, service };
+  })();
+  opened.catch(() => undefined);
+
+  return async (driveHeader: PHDocumentHeader) => {
+    const { db, service } = await opened!;
+    const filter: ProcessorFilter = {
+      branch: ["main"],
+      documentId: ["*"],
+      documentType: ["ticket-landia/project", "ticket-landia/ticket"],
+      scope: ["global", "document"],
+    };
+    const processor = new Allocator(NAMESPACE, filter, db, driveHeader.id);
+    await processor.initAndUpgrade();
+    processor.service = service;
+    // One timer per process, started after the tables exist (02 "Processor
+    // instances": routes and timers once per process).
+    sweepTimer ??= setInterval(() => {
+      void service.sweep();
+    }, REDISPATCH_AFTER_MS);
+    sweepTimer.unref();
+    return [
+      {
+        processor,
+        filter,
+        startFrom: "beginning",
+        replayState: "latest",
+        id: "allocator",
+      },
+    ];
+  };
+};

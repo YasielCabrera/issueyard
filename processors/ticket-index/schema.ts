@@ -1,0 +1,243 @@
+import type { ColumnType } from "kysely";
+
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
+
+export type Int8 = ColumnType<
+  string,
+  bigint | number | string,
+  bigint | number | string
+>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [K in string]?: JsonValue;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface ActivityTable {
+  actor_address: string | null;
+  actor_kind: string;
+  actor_label: string | null;
+  agent_call_id: string | null;
+  agent_id: string | null;
+  at: Timestamp;
+  drive_id: string;
+  id: string;
+  operation_id: string;
+  plan_id: string | null;
+  summary: Json;
+  ticket_id: string;
+  type: string;
+}
+
+export interface DocumentFlagsTable {
+  at: Timestamp;
+  document_id: string;
+  document_type: string;
+  drive_id: string;
+  operation_id: string;
+  reason: string;
+  signer_address: string | null;
+  signer_app_key: string | null;
+}
+
+export interface IndexChangesTable {
+  at: Timestamp;
+  drive_id: string;
+  entity_id: string;
+  kind: string;
+  project_id: string | null;
+  seq: Generated<Int8>;
+}
+
+export interface IndexErrorsTable {
+  at: Timestamp;
+  document_id: string;
+  drive_id: string;
+  error: string;
+  operation_id: string;
+}
+
+export interface LabelsTable {
+  color: string;
+  drive_id: string;
+  group_id: string | null;
+  id: string;
+  name: string;
+  project_id: string;
+}
+
+export interface MembersTable {
+  address: string;
+  avatar_url: string | null;
+  display_name: string | null;
+  drive_id: string;
+  github_login: string | null;
+  handle: string;
+  workspace_id: string;
+}
+
+export interface ProjectsTable {
+  archived_at: Timestamp | null;
+  drive_id: string;
+  features: Json;
+  head_operation_index: number;
+  id: string;
+  key: string;
+  name: string;
+  restricted: boolean;
+  workspace_id: string;
+}
+
+export interface StatusesTable {
+  category: string;
+  color: string;
+  drive_id: string;
+  id: string;
+  is_default: boolean;
+  name: string;
+  position: number;
+  project_id: string;
+}
+
+export interface StatusHistoryTable {
+  category: string;
+  drive_id: string;
+  entered_at: Timestamp;
+  left_at: Timestamp | null;
+  status_id: string;
+  ticket_id: string;
+}
+
+export interface TicketAssigneesTable {
+  address: string | null;
+  drive_id: string;
+  github_login: string | null;
+  position: number;
+  ticket_id: string;
+}
+
+export interface TicketKeysTable {
+  assigned_at: Timestamp;
+  drive_id: string;
+  number: number;
+  project_id: string;
+  state: string;
+  ticket_id: string;
+}
+
+export interface TicketLabelsTable {
+  drive_id: string;
+  label_id: string;
+  ticket_id: string;
+}
+
+export interface TicketLinksTable {
+  drive_id: string;
+  key: string;
+  kind: string;
+  state: string | null;
+  ticket_id: string;
+}
+
+export interface TicketRelationsTable {
+  drive_id: string;
+  id: string;
+  kind: string;
+  target_ticket_id: string;
+  ticket_id: string;
+}
+
+export interface TicketsTable {
+  agent_id: string | null;
+  archived_at: Timestamp | null;
+  comment_count: number;
+  created_at: Timestamp;
+  created_by: string | null;
+  created_by_kind: string;
+  cycle_id: string | null;
+  drive_id: string;
+  due_date: string | null;
+  estimate: number | null;
+  github_number: number | null;
+  github_repo: string | null;
+  github_state: string | null;
+  has_conflict: boolean;
+  head_operation_index: number;
+  id: string;
+  initiative_id: string | null;
+  key: string | null;
+  number: number | null;
+  open_plan_comment_count: number;
+  parent_id: string | null;
+  plan_count: number;
+  priority: string;
+  project_id: string;
+  search: string | null;
+  sort_key: string;
+  source: string;
+  start_date: string | null;
+  status_category: string;
+  status_id: string;
+  title: string;
+  updated_at: Timestamp;
+}
+
+export interface TicketSearchTextTable {
+  comment_text: string;
+  description: string;
+  drive_id: string;
+  ticket_id: string;
+  title: string;
+}
+
+export interface TicketWatchersTable {
+  address: string;
+  drive_id: string;
+  subscribed: boolean;
+  ticket_id: string;
+}
+
+export interface WorkspacesTable {
+  bot_addresses: Json;
+  bot_app_key: string;
+  drive_id: string;
+  former_bot_keys: Json;
+  head_operation_index: number;
+  id: string;
+  name: string;
+  rosters: Json;
+  slug: string;
+}
+
+export interface DB {
+  activity: ActivityTable;
+  document_flags: DocumentFlagsTable;
+  index_changes: IndexChangesTable;
+  index_errors: IndexErrorsTable;
+  labels: LabelsTable;
+  members: MembersTable;
+  projects: ProjectsTable;
+  status_history: StatusHistoryTable;
+  statuses: StatusesTable;
+  ticket_assignees: TicketAssigneesTable;
+  ticket_keys: TicketKeysTable;
+  ticket_labels: TicketLabelsTable;
+  ticket_links: TicketLinksTable;
+  ticket_relations: TicketRelationsTable;
+  ticket_search_text: TicketSearchTextTable;
+  ticket_watchers: TicketWatchersTable;
+  tickets: TicketsTable;
+  workspaces: WorkspacesTable;
+}

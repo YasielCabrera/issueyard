@@ -13,6 +13,7 @@ export const en = {
   "sidebar.nav.allTickets": "All tickets",
   "sidebar.nav.dashboards": "Dashboards",
   "sidebar.projects": "Projects",
+  "sidebar.noProjects": "No projects yet",
   "sidebar.settings": "Settings",
   "sidebar.unavailable": "Available once you have a workspace",
 

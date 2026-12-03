@@ -1,0 +1,160 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "../../components/ui/button.js";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog.js";
+import { Input } from "../../components/ui/input.js";
+import { Label } from "../../components/ui/label.js";
+import { errorSentence } from "../../lib/errors.js";
+import { errorCode, type IndexApi } from "../../lib/index-api.js";
+import { t } from "../../strings/index.js";
+import { keyFromName, keyProblem } from "./project-key.js";
+
+/**
+ * Create project (12 §5.9): name and key. The Restricted switch arrives with
+ * restricted projects in M8, so the dialog has none yet.
+ */
+export function CreateProjectDialog(props: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  api: IndexApi | undefined;
+  workspaceId: string;
+  onCreated: (created: { projectId: string; key: string }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [key, setKey] = useState("");
+  const [keyEdited, setKeyEdited] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{
+    field: "name" | "key" | "form";
+    code: string;
+  }>();
+  const shownKey = keyEdited ? key : keyFromName(name);
+  const problem = shownKey === "" ? null : keyProblem(shownKey);
+  const canSubmit =
+    !!props.api &&
+    name.trim() !== "" &&
+    shownKey !== "" &&
+    problem === null &&
+    !busy;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!canSubmit || !props.api) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const created = await props.api.createProject({
+        workspaceId: props.workspaceId,
+        key: shownKey,
+        name: name.trim(),
+      });
+      setName("");
+      setKey("");
+      setKeyEdited(false);
+      props.onCreated(created);
+      props.onOpenChange(false);
+    } catch (failure) {
+      const code = errorCode(failure);
+      setError({
+        field: code.includes("KEY")
+          ? "key"
+          : code === "NAME_INVALID"
+            ? "name"
+            : "form",
+        code,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="sm:max-w-[440px]">
+        <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
+          <DialogHeader>
+            <DialogTitle>{t("project.create.title")}</DialogTitle>
+            <DialogDescription>
+              {t("project.create.description")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="project-name">{t("project.create.name")}</Label>
+            <Input
+              id="project-name"
+              autoFocus
+              maxLength={80}
+              value={name}
+              aria-invalid={error?.field === "name" || undefined}
+              onChange={(e) => setName(e.target.value)}
+            />
+            {error?.field === "name" && (
+              <Problem text={errorSentence(error.code)} />
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="project-key">{t("project.create.key")}</Label>
+            <Input
+              id="project-key"
+              className="font-mono uppercase"
+              maxLength={10}
+              value={shownKey}
+              spellCheck={false}
+              aria-invalid={
+                problem !== null || error?.field === "key" || undefined
+              }
+              onChange={(e) => {
+                setKeyEdited(true);
+                setKey(e.target.value.toUpperCase());
+              }}
+            />
+            {problem === "reserved" ? (
+              <Problem text={t("project.create.keyReserved")} />
+            ) : error?.field === "key" ? (
+              <Problem text={errorSentence(error.code)} />
+            ) : (
+              <p
+                className={
+                  problem === "pattern"
+                    ? "text-xs text-destructive-text"
+                    : "text-xs text-muted-foreground"
+                }
+              >
+                {t("project.create.keyHint")}
+              </p>
+            )}
+          </div>
+          {error?.field === "form" && (
+            <Problem text={errorSentence(error.code)} />
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => props.onOpenChange(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={!canSubmit}>
+              {busy ? t("project.create.creating") : t("project.create.submit")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Problem(props: { text: string }) {
+  return (
+    <p role="alert" className="text-xs text-destructive-text">
+      {props.text}
+    </p>
+  );
+}
