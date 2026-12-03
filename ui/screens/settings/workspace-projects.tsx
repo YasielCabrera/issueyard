@@ -38,7 +38,7 @@ export function WorkspaceProjects(props: {
   const [creating, setCreating] = useState(false);
   const canCreate = atLeast(props.role, "admin");
   const sorted = [...props.projects].sort((a, b) =>
-    (a.state.global.key ?? "").localeCompare(b.state.global.key ?? ""),
+    a.state.global.key.localeCompare(b.state.global.key),
   );
   return (
     <SettingsPage
@@ -62,10 +62,10 @@ export function WorkspaceProjects(props: {
             return (
               <li key={project.header.id}>
                 <AppLink
-                  href={paths.projectSettings(props.slug, state.key ?? "")}
+                  href={paths.projectSettings(props.slug, state.key)}
                   className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-accent"
                 >
-                  <KeyTile projectKey={state.key ?? ""} />
+                  <KeyTile projectKey={state.key} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">{state.name}</span>
                     <span className="text-xs text-muted-foreground">

@@ -61,10 +61,12 @@ import {
   type ProjectDocument,
   type Role,
 } from "../lib/workspace.js";
+import { beginWorkspaceAttach } from "../lib/workspace-attach.js";
 import {
   attachRemoteDrive,
   CreateWorkspaceForm,
 } from "../screens/onboarding/account-step.js";
+import { useCreateProject } from "../screens/project/create-project-host.js";
 import { t, type MessageKey } from "../strings/index.js";
 
 const ROLE_LABEL: Record<Role, MessageKey> = {
@@ -172,14 +174,25 @@ function SwitcherBody(props: {
   const shown: AccountMembership | undefined =
     rows.find((m) => m.driveId === highlighted) ?? rows.at(0);
 
-  const openWorkspace = async (membership: AccountMembership) => {
+  const openProject = useCreateProject();
+  const openWorkspace = (membership: AccountMembership) => {
     props.onClose();
     if (!attached.has(membership.driveId) && membership.ownerUrl)
-      await attachRemoteDrive(membership.ownerUrl, membership.driveId).catch(
-        () => undefined,
+      beginWorkspaceAttach(
+        {
+          driveId: membership.driveId,
+          slug: membership.slug,
+          ownerUrl: membership.ownerUrl,
+          name: membership.name,
+        },
+        attachRemoteDrive,
       );
     rememberWorkspace(membership.slug);
     go(paths.workspace(membership.slug));
+  };
+  const beginProject = (workspaceId: string, slug: string) => {
+    props.onClose();
+    openProject({ workspaceId, slug });
   };
 
   return (
@@ -203,7 +216,7 @@ function SwitcherBody(props: {
                 )}
                 onMouseEnter={() => setHighlighted(membership.driveId)}
                 onFocus={() => setHighlighted(membership.driveId)}
-                onClick={() => void openWorkspace(membership)}
+                onClick={() => openWorkspace(membership)}
               >
                 <WorkspaceTile name={membership.name} />
                 <span className="min-w-0 flex-1 truncate font-medium">
@@ -241,6 +254,7 @@ function SwitcherBody(props: {
               rememberWorkspace(shown.slug);
               go(href);
             }}
+            onCreate={beginProject}
           />
         )}
       </div>
@@ -267,6 +281,7 @@ function ProjectsColumn(props: {
   membership: AccountMembership;
   attached: boolean;
   onOpen: (href: string) => void;
+  onCreate: (workspaceId: string, slug: string) => void;
 }) {
   const current = useOptionalWorkspace();
   const { membership } = props;
@@ -292,6 +307,9 @@ function ProjectsColumn(props: {
             role={current.role}
             me={current.me}
             onOpen={props.onOpen}
+            onCreate={() =>
+              props.onCreate(current.workspace.header.id, current.slug)
+            }
           />
         </Suspense>
       </>
@@ -309,7 +327,11 @@ function ProjectsColumn(props: {
     <>
       {heading}
       <Suspense fallback={loading}>
-        <AttachedProjects membership={membership} onOpen={props.onOpen} />
+        <AttachedProjects
+          membership={membership}
+          onOpen={props.onOpen}
+          onCreate={props.onCreate}
+        />
       </Suspense>
     </>
   );
@@ -318,6 +340,7 @@ function ProjectsColumn(props: {
 function AttachedProjects(props: {
   membership: AccountMembership;
   onOpen: (href: string) => void;
+  onCreate: (workspaceId: string, slug: string) => void;
 }) {
   const summary = useWorkspaceSummary(props.membership.driveId);
   if (summary === undefined)
@@ -340,6 +363,9 @@ function AttachedProjects(props: {
       role={summary.role}
       me={undefined}
       onOpen={props.onOpen}
+      onCreate={() =>
+        props.onCreate(summary.workspace.header.id, props.membership.slug)
+      }
     />
   );
 }
@@ -373,6 +399,7 @@ function ProjectList(props: {
   role: Role | null;
   me: string | undefined;
   onOpen: (href: string) => void;
+  onCreate: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("key");
@@ -493,6 +520,17 @@ function ProjectList(props: {
             ))
         )}
       </div>
+      {atLeast(props.role, "admin") && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-start"
+          onClick={props.onCreate}
+        >
+          <Plus aria-hidden />
+          {t("switcher.newProject")}
+        </Button>
+      )}
     </>
   );
 }

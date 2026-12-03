@@ -10,6 +10,7 @@ import {
   Gauge,
   Inbox,
   ListTodo,
+  Plus,
   RefreshCw,
   Rows3,
   Settings,
@@ -23,6 +24,7 @@ import {
 } from "../components/ui/dropdown-menu.js";
 import {
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuAction,
@@ -31,9 +33,17 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "../components/ui/sidebar.js";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "../components/ui/tooltip.js";
 import { useProjectListEditor } from "../lib/account.js";
 import { paths, useGo } from "../lib/links.js";
+import { atLeast } from "../lib/workspace.js";
+import { useCreateProject } from "../screens/project/create-project-host.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { useFavoriteViews } from "../screens/views/data/saved-views.js";
 import { ViewIconGlyph } from "../screens/views/view-tabs.js";
@@ -73,6 +83,11 @@ export function WorkspaceNav() {
   const ws = { workspace: data.slug };
   const lists = useProjectListEditor(data.workspaceId);
   const go = useGo();
+  const createProject = useCreateProject();
+  const { state, isMobile } = useSidebar();
+  const rail = state === "collapsed" && !isMobile;
+  const canCreate = atLeast(data.role, "admin");
+  const noProject = !data.projects.some((project) => !project.archived);
   const starredAt = (id: string) => {
     const index = lists.starred.indexOf(id);
     return index === -1 ? Infinity : index;
@@ -143,6 +158,33 @@ export function WorkspaceNav() {
       </SidebarGroup>
       <SidebarGroup>
         <SidebarGroupLabel>{t("sidebar.projects")}</SidebarGroupLabel>
+        {!rail && canCreate && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <SidebarGroupAction
+                type="button"
+                className="top-2 size-8"
+                aria-label={t("project.create.open")}
+                onClick={() =>
+                  createProject({
+                    workspaceId: data.workspaceId,
+                    slug: data.slug,
+                  })
+                }
+              >
+                <Plus />
+              </SidebarGroupAction>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {t("project.create.open")}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {!rail && noProject && (
+          <p className="px-2 text-xs text-muted-foreground">
+            {t("sidebar.noProjects")}
+          </p>
+        )}
         <SidebarMenu aria-label={t("sidebar.projects")}>
           {projects.map((project) => {
             const open = expanded.includes(project.id);

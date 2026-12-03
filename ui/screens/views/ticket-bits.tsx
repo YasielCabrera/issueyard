@@ -60,6 +60,7 @@ export function KeyWithAncestors(props: {
   const provisional = !row.key;
   return (
     <span
+      data-ticket-key={ticketKey(row, data)}
       className={cn("truncate text-xs tabular-nums text-muted-foreground")}
       title={provisional ? t("views.card.provisional") : undefined}
     >

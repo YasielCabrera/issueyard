@@ -83,7 +83,19 @@ export function topKey(
   );
 }
 
-/** The display name of an address in this workspace, else its short form. */
+/**
+ * The handle `createWorkspace` stores when Renown has no username: the first
+ * six hex characters of the address (02, P21's stand-in, not a name).
+ */
+export function addressHandle(address: string) {
+  return address.slice(2, 8).toLowerCase();
+}
+
+/**
+ * Who an address is in this workspace (04 "Who did what"): the profile's
+ * display name, else its handle, else the short address. A handle that is
+ * only the address stand-in is not a name.
+ */
 export function personName(
   scope: Pick<TicketScope, "workspace" | "me">,
   address: string | null | undefined,
@@ -92,7 +104,10 @@ export function personName(
   const member = scope.workspace.state.global.members.find(
     (m) => m.address.toLowerCase() === address.toLowerCase(),
   );
-  return member ? (member.displayName ?? member.handle) : shortAddress(address);
+  if (member?.displayName) return member.displayName;
+  if (member?.handle && member.handle !== addressHandle(address))
+    return member.handle;
+  return shortAddress(address);
 }
 
 /** A property's trigger: a pill in the panel, a value in a sidebar row. */

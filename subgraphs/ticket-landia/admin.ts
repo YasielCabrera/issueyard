@@ -38,6 +38,7 @@ import {
 } from "../../processors/shared/index.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import type { IndexReader } from "./reads.js";
+import { lookupRenownProfile } from "./renown-read-model.js";
 
 export const REACTOR_DRIVE = "powerhouse/reactor-drive";
 export const GROUP = "powerhouse/reactor-group";
@@ -60,6 +61,16 @@ export const RESERVED_KEYS = new Set([
 const SLUG = /^[a-z][a-z0-9-]{1,39}$/;
 const KEY = /^[A-Z][A-Z0-9]{0,9}$/;
 const HANDLE = /^[a-z0-9][a-z0-9-]{0,38}$/;
+
+/**
+ * P21: the Renown username, lowercased, when it is a handle; otherwise the
+ * address stand-in (the first six hex characters). Not a display name.
+ */
+function handleOf(username: string | null, address: string) {
+  const fromName = username?.toLowerCase() ?? "";
+  if (HANDLE.test(fromName)) return fromName;
+  return address.slice(2, 8).toLowerCase();
+}
 
 /**
  * Where the mutations get the ids and times they write. Production uses
@@ -500,6 +511,7 @@ export async function createWorkspace(
     ]);
     await run(context, rosters.bots, [addMember({ address: bot })]);
     await addTo(context, driveId, workspace);
+    const renown = await lookupRenownProfile(context.caller);
     await run(context, workspaceId, [
       Workspace.actions.initWorkspace({
         name,
@@ -517,9 +529,9 @@ export async function createWorkspace(
         profile: {
           id: context.ids.id(),
           address: context.caller,
-          handle: `${context.caller.slice(2, 8)}`,
-          displayName: null,
-          avatarUrl: null,
+          handle: handleOf(renown?.username ?? null, context.caller),
+          displayName: renown?.username ?? null,
+          avatarUrl: renown?.userImage ?? null,
           githubLogin: null,
           githubUserId: null,
           autoWatch: null,

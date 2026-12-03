@@ -1,6 +1,7 @@
 import { Ticket } from "document-models/ticket";
 import {
   CalendarDays,
+  FolderPlus,
   GitFork,
   Paperclip,
   Tag,
@@ -33,11 +34,13 @@ import { defaultStatus, orderedStatuses } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import type {
   ProjectDocument,
+  Role,
   TicketAction,
   TicketDocument,
   WorkspaceDocument,
 } from "../../lib/workspace.js";
-import { ticketKey } from "../../lib/workspace.js";
+import { atLeast, ticketKey } from "../../lib/workspace.js";
+import { useCreateProject } from "../project/create-project-host.js";
 import { t } from "../../strings/index.js";
 import {
   sizeProblem,
@@ -101,10 +104,11 @@ export type CreatedTicket = { id: string; projectId: string };
 
 /**
  * The new-ticket dialog (05 "New-ticket dialog", "Prefill", "What creation
- * dispatches"). Enter in the title creates, ⌘Enter creates from anywhere,
- * Escape closes and keeps the draft. Dropped files are hashed and listed
- * from local blobs; nothing uploads until the ticket and its ADD_ATTACHMENT
- * exist.
+ * dispatches"). With no open project it shows the first-project empty
+ * state instead of the draft. Enter in the title creates, ⌘Enter creates
+ * from anywhere, Escape closes and keeps the draft. Dropped files are
+ * hashed and listed from local blobs; nothing uploads until the ticket
+ * and its ADD_ATTACHMENT exist.
  */
 export function NewTicketDialog(props: {
   open: boolean;
@@ -116,6 +120,7 @@ export function NewTicketDialog(props: {
   driveId: string;
   folders: Map<string, { root?: string; tickets?: string }>;
   me: string | undefined;
+  role: Role | null;
   writer: TicketWriter | undefined;
   service: AttachmentService;
   onCreated: (created: CreatedTicket) => void;
@@ -171,6 +176,7 @@ export function NewTicketDialog(props: {
   const [error, setError] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const createProject = useCreateProject();
   const project = props.projects.find((p) => p.header.id === draft.projectId);
   const p = project?.state.global;
   // The dialog can open before its project has synced: a project created a
@@ -356,6 +362,43 @@ export function NewTicketDialog(props: {
         })
       : undefined;
   const status = p?.statuses.find((s) => s.id === draft.statusId);
+  const canCreateProject = atLeast(props.role, "admin");
+
+  if (open.length === 0) {
+    return (
+      <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+        <DialogContent className="sm:max-w-[640px]">
+          <div className="flex min-h-64 flex-col items-center justify-center gap-1 p-8 text-center">
+            <FolderPlus
+              aria-hidden
+              className="mb-2 size-8 text-muted-foreground"
+            />
+            <DialogTitle className="text-sm font-medium">
+              {t("project.first.title")}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {t("ticket.new.needsProject")}
+            </DialogDescription>
+            {canCreateProject ? (
+              <Button
+                size="sm"
+                className="mt-4"
+                onClick={() =>
+                  createProject({ workspaceId: props.workspace.header.id })
+                }
+              >
+                {t("project.first.action")}
+              </Button>
+            ) : (
+              <p className="mt-4 text-xs text-muted-foreground">
+                {t("ticket.new.askAdmin")}
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>

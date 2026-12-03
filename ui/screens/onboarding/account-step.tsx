@@ -29,8 +29,14 @@ export const attachRemoteDrive: AttachDrive = async (origin, driveId) => {
 const liveMemberships = (account: AccountInfo) =>
   account.memberships.filter((m) => m.leftAt === null);
 
-/** The workspace `/` should open: the last one on this device, else the first. */
-export function workspaceToOpen(memberships: Membership[]) {
+/**
+ * The workspace `/` should open: the last one on this device, else the first.
+ * Undefined when the account has no membership, which is the create-workspace page.
+ */
+export function workspaceToOpen(
+  memberships: readonly Membership[],
+): Membership | undefined {
+  if (memberships.length === 0) return undefined;
   const last = lastWorkspace();
   return memberships.find((m) => m.slug === last) ?? memberships[0];
 }
@@ -68,22 +74,23 @@ export function AccountStep(props: {
 
   useEffect(() => {
     if (!api) return;
-    let current = true;
+    const alive = { current: true };
     void (async () => {
       try {
         const account = (await api.account()) ?? (await api.createAccount());
         await attach(props.origin, account.driveId).catch(() => undefined);
         const memberships = liveMemberships(account);
-        if (!current) return;
+        if (!alive.current) return;
         const target = workspaceToOpen(memberships);
         if (target) await open(target);
         else setState({ kind: "ready", account });
       } catch (error) {
-        if (current) setState({ kind: "failed", code: errorCode(error) });
+        if (alive.current)
+          setState({ kind: "failed", code: errorCode(error) });
       }
     })();
     return () => {
-      current = false;
+      alive.current = false;
     };
   }, [api, attach, open, props.origin, attempt]);
 
@@ -148,6 +155,9 @@ export function CreateWorkspaceForm(props: {
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [phase, setPhase] = useState<"idle" | "creating" | "opening">("idle");
+  // A workspace created before its drive failed to open: Retry opens it
+  // again rather than creating it a second time, which SLUG_TAKEN refuses.
+  const [created, setCreated] = useState<{ slug: string; driveId: string }>();
   const [error, setError] = useState<{
     field: "name" | "slug" | "form";
     code: string;
@@ -155,38 +165,40 @@ export function CreateWorkspaceForm(props: {
   const shownSlug = slugEdited ? slug : slugFromName(name);
   const problem = shownSlug === "" ? null : slugProblem(shownSlug);
   const canSubmit =
-    name.trim().length > 0 &&
-    shownSlug !== "" &&
-    problem === null &&
-    phase === "idle";
+    phase === "idle" &&
+    (created !== undefined ||
+      (name.trim().length > 0 && shownSlug !== "" && problem === null));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!canSubmit) return;
     setError(undefined);
-    setPhase("creating");
-    let created;
-    try {
-      created = await props.api.createWorkspace({
-        name: name.trim(),
-        slug: shownSlug,
-      });
-    } catch (failure) {
-      const code = errorCode(failure);
-      setError({
-        field: code.startsWith("SLUG")
-          ? "slug"
-          : code === "NAME_INVALID"
-            ? "name"
-            : "form",
-        code,
-      });
-      setPhase("idle");
-      return;
+    let workspace = created;
+    if (!workspace) {
+      setPhase("creating");
+      try {
+        workspace = await props.api.createWorkspace({
+          name: name.trim(),
+          slug: shownSlug,
+        });
+        setCreated(workspace);
+      } catch (failure) {
+        const code = errorCode(failure);
+        setError({
+          field: code.startsWith("SLUG")
+            ? "slug"
+            : code === "NAME_INVALID"
+              ? "name"
+              : "form",
+          code,
+        });
+        setPhase("idle");
+        return;
+      }
     }
     setPhase("opening");
     try {
-      await props.onCreated(created);
+      await props.onCreated(workspace);
     } catch (failure) {
       setError({ field: "form", code: errorCode(failure) });
       setPhase("idle");
@@ -209,6 +221,7 @@ export function CreateWorkspaceForm(props: {
           id="workspace-name"
           autoFocus
           maxLength={80}
+          disabled={created !== undefined}
           value={name}
           placeholder={t("onboarding.workspace.namePlaceholder")}
           aria-invalid={error?.field === "name" || undefined}
@@ -222,6 +235,7 @@ export function CreateWorkspaceForm(props: {
           id="workspace-slug"
           value={shownSlug}
           maxLength={40}
+          disabled={created !== undefined}
           spellCheck={false}
           aria-invalid={
             problem !== null || error?.field === "slug" || undefined
@@ -254,7 +268,9 @@ export function CreateWorkspaceForm(props: {
       {error?.field === "form" && <FieldError code={error.code} />}
       <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>
         {phase === "idle"
-          ? t("onboarding.workspace.create")
+          ? created
+            ? t("onboarding.retry")
+            : t("onboarding.workspace.create")
           : phase === "creating"
             ? t("onboarding.workspace.creating")
             : t("onboarding.workspace.opening")}

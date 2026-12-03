@@ -253,16 +253,21 @@ export function WorkspaceHome() {
   useEffect(() => {
     if (!data || empty || last === undefined) return;
     const project = data.projects.find((p) => p.id === last && !p.archived);
+    // Keep the query, so a new-ticket dialog open on this page survives the
+    // redirect that follows the first project.
+    const search = (prev: { [key: string]: string | undefined }) => prev;
     if (project)
       void navigate({
         to: "/$workspace/$projectKey",
         params: { workspace: data.slug, projectKey: project.key },
+        search,
         replace: true,
       });
     else
       void navigate({
         to: "/$workspace/my",
         params: { workspace: data.slug },
+        search,
         replace: true,
       });
   }, [data, empty, last, navigate]);

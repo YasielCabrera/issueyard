@@ -183,6 +183,7 @@ export function NewTicketHost(props: { children: ReactNode }) {
           driveId={data.driveId}
           folders={data.folders}
           me={data.me}
+          role={data.role}
           writer={writer}
           service={service}
           onCreated={(created) =>

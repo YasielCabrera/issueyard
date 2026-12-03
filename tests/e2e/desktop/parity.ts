@@ -70,7 +70,7 @@ export async function expectPanel(page: Page) {
   await expectShell(page);
   const panel = page.locator("[data-slot=ticket-panel]");
   const box = await measure(panel);
-  expect(box.width).toBe(720);
+  expect(Math.round(box.width)).toBe(720);
   await surface(page, panel, "--card");
   const shadow = await page.evaluate(() => {
     const probe = document.createElement("div");

@@ -57,7 +57,7 @@ async function timeline() {
     await screen.findByRole("region", { name: t("ticket.activity.title") }),
   )
     .getAllByRole("listitem")
-    .map((item) => item.textContent ?? "");
+    .map((item) => item.textContent);
 }
 
 describe("the bot's reasons in the ticket's timeline", () => {

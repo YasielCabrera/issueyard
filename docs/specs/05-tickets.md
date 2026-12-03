@@ -106,6 +106,7 @@ Members and above create tickets from: the header `+` button, `N` or `⌘⌥K` (
 | Footer | Attach, "Publish to `owner/repo`" toggle (only when the project has a default repository; on by default when `publishNewTickets` is on; see [08](08-github-sync.md)), "Create more" toggle, "Create ticket" button. |
 | Files | Drop or paste anywhere in the dialog. |
 | Size | Can expand to full screen. |
+| No project | When the workspace has no open project, the dialog shows the empty state in [12](12-design-system.md#52-new-ticket-dialog) instead of this form. An owner or admin can create the project from there. Once it exists, the draft returns with that project and its default status, and a title already saved in the draft stays. |
 
 Create is disabled while the title is empty. Escape closes the dialog and keeps the draft. The draft (project, title, description, pills) is stored locally per workspace and restored the next time the dialog opens; "Discard draft" in the dialog menu clears it.
 
@@ -582,6 +583,8 @@ Each criterion starts with the milestone that delivers it ([16](16-testing-and-v
 32. [M1] An operation that fails after sync shows in the "changes didn't apply" pill with its sentence, and Apply again and Dismiss both clear it, in whichever sync model Q17 found.
 33. [M1] Moving TL-42 to OPS leaves `{projectId: TL, number: 42, reason: MOVED}` in the ticket's `formerNumbers`, and a second device that receives the ticket only after the move opens it from `TL-42` without asking the owner.
 34. [M8] On a desktop replica cut off from the owner, a ticket created there shows its provisional key and gets no number; a current key and a moved key of a ticket the replica holds open that ticket. After reconnection the new ticket shows the number the owner gave it.
+35. [M2] **No project yet.** With no open project, the new-ticket dialog shows "Create your first project" and "Every ticket belongs to a project." An owner or admin gets Create project. After the project exists, the draft form returns with that project, its default unstarted status, and the title already in the draft. Any other role sees "Ask a workspace admin to create a project." and no button.
+36. [M1] The activity, a comment's author and Created by show the member's display name. With no display name they show the handle, and with no profile, or with only the address stand-in written when Renown gave no username, they show the short address (`0x12ab…9f3c`).
 
 ## Later
 

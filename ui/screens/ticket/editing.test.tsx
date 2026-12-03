@@ -22,6 +22,13 @@ import {
 import { renderTicket } from "../testing/ticket-harness.js";
 import { AUTOSAVE_MS } from "./description-editor.js";
 
+function paragraphText(
+  el: Element | null,
+  test: (text: string | null) => boolean,
+) {
+  return el?.tagName === "P" && test(el.textContent);
+}
+
 beforeAll(() => {
   Object.defineProperty(Element.prototype, "scrollIntoView", {
     value: () => undefined,
@@ -217,7 +224,7 @@ describe("the Editing table of 05", () => {
       expect(sent).toEqual([row.type]);
       const line = within(activity()).getByText(
         (_, el) =>
-          el?.tagName === "P" && (el.textContent ?? "").includes(row.entry),
+          paragraphText(el, (text) => (text ?? "").includes(row.entry)),
       );
       expect(line.textContent).toMatch(/^alice /);
     },
@@ -238,9 +245,12 @@ describe("the Editing table of 05", () => {
     expect(
       within(activity()).getByText(
         (_, el) =>
-          el?.tagName === "P" &&
-          (el.textContent ?? "").startsWith(
-            `alice ${t("ticket.activity.description")}`,
+          paragraphText(
+            el,
+            (text) =>
+              (text ?? "").startsWith(
+                `alice ${t("ticket.activity.description")}`,
+              ),
           ),
       ),
     ).toBeTruthy();
@@ -264,9 +274,10 @@ describe("the Editing table of 05", () => {
     expect(
       within(activity()).getByText(
         (_, el) =>
-          el?.tagName === "P" &&
-          (el.textContent ?? "").startsWith(
-            `alice ${t("ticket.activity.agentStopped")}`,
+          paragraphText(
+            el,
+            (text) =>
+              (text ?? "").startsWith(`alice ${t("ticket.activity.agentStopped")}`),
           ),
       ),
     ).toBeTruthy();

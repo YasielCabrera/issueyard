@@ -24,10 +24,10 @@ export const settingsStrings = {
   "settings.adminsOnly": "Only owners and admins can change these settings.",
 
   "settings.workspace.general.description":
-    "The workspace's name, address and look.",
+    "The workspace's name, slug and look.",
   "settings.workspace.details": "Workspace",
   "settings.workspace.name": "Name",
-  "settings.workspace.slug": "URL",
+  "settings.workspace.slug": "Slug",
   "settings.workspace.slug.description":
     "Changing it arrives with cloud homes.",
   "settings.workspace.appearance": "Icon and color",

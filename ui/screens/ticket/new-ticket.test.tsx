@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { useEffect, useState } from "react";
 import {
   act,
   cleanup,
@@ -6,13 +7,29 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { Ticket } from "document-models/ticket";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../../components/ui/tooltip.js";
+import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
-import type { TicketAction, WorkspaceData } from "../../lib/workspace.js";
+import type {
+  ProjectDocument,
+  Role,
+  TicketAction,
+  WorkspaceData,
+} from "../../lib/workspace.js";
+import { CreateProjectHost } from "../project/create-project-host.js";
+import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { t } from "../../strings/index.js";
 import {
   ALICE,
@@ -87,6 +104,7 @@ function setup() {
       driveId="drive"
       folders={new Map()}
       me={ALICE}
+      role="owner"
       writer={writer}
       service={service}
       onCreated={onCreated}
@@ -216,56 +234,148 @@ describe("the provisional key", () => {
   });
 });
 
-describe("a dialog opened before its project synced", () => {
-  it("takes the project when it arrives, so Create works", async () => {
-    const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
-    const tl = project({ key: "TL" });
-    const created: TicketAction[][] = [];
-    const writer: TicketWriter = {
-      newTicketId: () => Promise.resolve("new-1"),
-      createTicket: (input) => {
-        created.push(input.actions);
-        return Promise.resolve();
-      },
-      execute: () => Promise.resolve(),
-      moveNode: () => Promise.resolve(),
-    };
-    const onCreated = vi.fn();
-    const dialog = (projects: (typeof tl)[]) => (
-      <TooltipProvider>
-        <NewTicketDialog
-          open
-          onOpenChange={() => undefined}
-          prefill={{ projectId: tl.header.id }}
-          workspace={ws}
-          projects={projects}
-          tickets={[]}
-          driveId="drive"
-          folders={new Map()}
-          me={ALICE}
-          writer={writer}
-          service={{
-            available: true,
-            prepare: () => Promise.reject(new Error("no files")),
-          }}
-          onCreated={onCreated}
-        />
-      </TooltipProvider>
-    );
-    const { rerender } = render(dialog([]));
-    await userEvent.type(screen.getByLabelText(t("ticket.title")), "Wire it");
-    const create = screen.getByRole("button", { name: t("ticket.new.create") });
-    expect((create as HTMLButtonElement).disabled).toBe(true);
+describe("a new ticket with no open project", () => {
+  const writer: TicketWriter = {
+    newTicketId: () => Promise.resolve("new-1"),
+    createTicket: () => Promise.resolve(),
+    execute: () => Promise.resolve(),
+    moveNode: () => Promise.resolve(),
+  };
+  const service: AttachmentService = {
+    available: true,
+    prepare: () => Promise.reject(new Error("no files")),
+  };
 
-    rerender(dialog([tl]));
-    await waitFor(() =>
-      expect((create as HTMLButtonElement).disabled).toBe(false),
+  function dialog(
+    ws: ReturnType<typeof workspace>,
+    projects: ProjectDocument[],
+    role: Role,
+  ) {
+    return (
+      <NewTicketDialog
+        open
+        onOpenChange={() => undefined}
+        prefill={{}}
+        workspace={ws}
+        projects={projects}
+        tickets={[]}
+        driveId="drive"
+        folders={new Map()}
+        me={ALICE}
+        role={role}
+        writer={writer}
+        service={service}
+        onCreated={() => undefined}
+      />
     );
-    await userEvent.click(create);
-    await waitFor(() => expect(onCreated).toHaveBeenCalled());
-    expect(created[0][0].input).toMatchObject({
-      projectId: tl.header.id,
-      statusId: "tl-todo",
+  }
+
+  // AC 05-35
+  it("returns to the draft with the new project and the typed title after Create project", async () => {
+    const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
+    const seed = project({ key: "OLD", name: "Old" });
+    const typed = render(
+      <TooltipProvider>{dialog(ws, [seed], "owner")}</TooltipProvider>,
+    );
+    await userEvent.type(
+      screen.getByLabelText(t("ticket.title")),
+      "Keep this",
+    );
+    typed.unmount();
+
+    const arrived = project({ key: "TL", name: "Tracker" });
+    const box = {
+      projects: [] as ProjectDocument[],
+      redraw: () => {},
+    };
+    const api = new FakeIndexApi();
+    function Page() {
+      const [, bump] = useState(0);
+      useEffect(() => {
+        box.redraw = () => bump((n) => n + 1);
+      });
+      return (
+        <IndexApiProvider api={api}>
+          <CreateProjectHost>
+            <TooltipProvider>
+              {dialog(ws, box.projects, "owner")}
+            </TooltipProvider>
+          </CreateProjectHost>
+        </IndexApiProvider>
+      );
+    }
+    const root = createRootRoute();
+    const router = createRouter({
+      routeTree: root.addChildren([
+        createRoute({
+          getParentRoute: () => root,
+          path: "/",
+          component: Page,
+        }),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
     });
+    render(<RouterProvider router={router} />);
+
+    expect(
+      await screen.findByRole("dialog", { name: t("project.first.title") }),
+    ).toBeTruthy();
+    expect(screen.getByText(t("ticket.new.needsProject"))).toBeTruthy();
+    expect(screen.queryByLabelText(t("ticket.title"))).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: t("project.first.action") }),
+    );
+    const creating = await screen.findByRole("dialog", {
+      name: t("project.create.title"),
+    });
+    await userEvent.type(
+      within(creating).getByLabelText(t("project.create.name")),
+      "Tracker",
+    );
+    const key = within(creating).getByLabelText(t("project.create.key"));
+    await userEvent.clear(key);
+    await userEvent.type(key, "TL");
+    await userEvent.click(
+      within(creating).getByRole("button", { name: t("project.create.submit") }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: t("project.create.title") }),
+      ).toBeNull(),
+    );
+
+    box.projects = [arrived];
+    act(() => box.redraw());
+    expect(await screen.findByLabelText(t("ticket.title"))).toHaveProperty(
+      "value",
+      "Keep this",
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: t("ticket.new.project") })
+          .textContent,
+      ).toContain("TL"),
+    );
+    expect(
+      screen.getByRole("button", { name: t("ticket.property.status") })
+        .textContent,
+    ).toContain("Todo");
+  });
+
+  // AC 05-35
+  it("tells a member to ask an admin and offers no button", () => {
+    const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
+    render(
+      <TooltipProvider>{dialog(ws, [], "member")}</TooltipProvider>,
+    );
+    expect(
+      screen.getByRole("dialog", { name: t("project.first.title") }),
+    ).toBeTruthy();
+    expect(screen.getByText(t("ticket.new.needsProject"))).toBeTruthy();
+    expect(screen.getByText(t("ticket.new.askAdmin"))).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("project.first.action") }),
+    ).toBeNull();
   });
 });

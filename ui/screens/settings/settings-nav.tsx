@@ -1,5 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
+import type { WorkspaceData } from "../../lib/workspace.js";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -71,14 +73,30 @@ export function useSettingsLocation() {
   return settingsLocation(pathname);
 }
 
+/** The workspace's name, or the project's, for "Back to …" (12 §4.1). */
+export function settingsBackName(
+  where: SettingsLocation,
+  data: WorkspaceData | null,
+): string {
+  if (where.scope === "workspace")
+    return data?.workspace.state.global.name ?? where.slug;
+  const key = where.key.toUpperCase();
+  return (
+    data?.projects.find((p) => p.state.global.key.toUpperCase() === key)?.state
+      .global.name ?? where.key
+  );
+}
+
 /** The sidebar's settings mode (12 §4.1): Back, then the sections; null outside settings. */
 export function SettingsNav() {
   const where = useSettingsLocation();
+  const data = useOptionalWorkspace();
   if (!where) return null;
   const back =
     where.scope === "workspace"
       ? paths.workspace(where.slug)
       : paths.project(where.slug, where.key);
+  const name = settingsBackName(where, data);
   const item = (href: string, label: MessageKey, active: boolean) => (
     <SidebarMenuItem key={href}>
       <SidebarMenuButton asChild isActive={active}>
@@ -96,11 +114,7 @@ export function SettingsNav() {
             <SidebarMenuButton asChild>
               <AppLink href={back}>
                 <ArrowLeft />
-                <span>
-                  {t("settings.back", {
-                    name: where.scope === "workspace" ? where.slug : where.key,
-                  })}
-                </span>
+                <span>{t("settings.back", { name })}</span>
               </AppLink>
             </SidebarMenuButton>
           </SidebarMenuItem>

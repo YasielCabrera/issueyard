@@ -290,6 +290,8 @@ export const ticketStrings = {
 
   "ticket.new.title": "New ticket",
   "ticket.new.description": "Create a ticket in the chosen project.",
+  "ticket.new.needsProject": "Every ticket belongs to a project.",
+  "ticket.new.askAdmin": "Ask a workspace admin to create a project.",
   "ticket.new.project": "Project",
   "ticket.new.titlePlaceholder": "Ticket title",
   "ticket.new.subTicketOf": "Sub-ticket of {key}",

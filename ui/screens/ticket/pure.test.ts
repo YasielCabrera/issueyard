@@ -36,10 +36,10 @@ describe("sort keys", () => {
         ?.errorCode,
     ).toBe("SORT_KEY_INVALID");
     const keys: string[] = [];
-    let first: string | null = "a0";
+    let first = "a0";
     for (let i = 0; i < 100; i++) {
       const key = keyAtTop(first);
-      expect(key < (first ?? "~")).toBe(true);
+      expect(key < first).toBe(true);
       expect(key).toMatch(/^[0-9A-Za-z]{1,64}$/);
       keys.push(key);
       first = key;

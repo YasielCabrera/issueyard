@@ -127,6 +127,15 @@ From [08](08-github-sync.md#failure-modes-and-limits). The design handles either
 - Whether closing as `duplicate` needs extra input.
 - What happens to existing user tokens when a user revokes the app.
 
+## Platform defects found on 6.3.0-dev.17
+
+Bugs in the installed Powerhouse packages that the build works around. Each one goes upstream with its reproduction, and its workaround goes when a release fixes it.
+
+| Defect | Evidence | Workaround | Effect on users |
+|---|---|---|---|
+| **A first pull applies `CREATE_DOCUMENT` twice.** A reactor's first pull of a document that another reactor created sometimes applies `CREATE_DOCUMENT` a second time. The load then fails with `create requested revision 0 but the "document" stream is at revision 3`, the document goes to the dead letter, and later operations on that copy never leave the device. | `tests/sync/status-delete.test.ts` failed 2 runs in 5 on 2026-12-03 while it pulled an owner-made ticket. With 27 + 7 Switchboard-made tickets, Connect's first pull loses `OPS-2` every time (`tests/e2e/desktop/world.ts`). | Tests that need a clean pull create the document on the reactor that later edits it: the e2e world writes its tickets from Connect, and the status-delete test creates its ticket on the device. The product has no workaround. | A device that first pulls a workspace with many Switchboard-made tickets (a seeded workspace, from M3 GitHub-imported tickets) can lose one ticket's copy, and that device's edits to it don't sync. One person working in Connect, the M2 case, writes its tickets locally and doesn't meet it. |
+| **The readable-documents read model never starts.** Under `DOCUMENT_PERMISSIONS`, `ReadableDocumentsProjection.start()` rebuilds with `read.find({})`, and `Reactor.find` throws `No search criteria provided` for an empty search. The Switchboard logs "The readable-documents read model could not start; index subgraphs serve only admins until it does" on every start, and doesn't retry. | `reactor-api` `subgraph-extraction-*.mjs` (`#allDocumentIds`), `reactor` `index.js` (`find`). It happens with an empty reactor. | `scope()` in `subgraphs/ticket-landia/index.ts` reads a whole drive when the caller has a permission row on it, so members still get lists, boards, counts, search and `indexChanges` (`tests/api/roster-sync.test.ts`, `tests/api/index-changes-scope.test.ts`). Document permissions stay on, as [14](14-security.md) requires. | None today. A query that relied on the platform's per-document filter would return nothing to a member who isn't in `ADMINS`. |
+
 ## Already checked on 6.3.0-dev.17
 
 Checked on 2026-11-30 against the scaffolded project in this repository. A spike that closes adds its result here, with a link to its script under `spikes/`.

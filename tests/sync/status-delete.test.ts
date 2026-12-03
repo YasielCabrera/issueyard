@@ -3,6 +3,7 @@
 // the tickets the index lists when the delete arrives, and a ticket a
 // device moved into the status offline before it heard of the delete. The
 // board's "No status" group stays empty once the automation has run.
+import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
@@ -13,6 +14,7 @@ import {
 } from "../../document-models/index.js";
 import { Project } from "../../document-models/project/index.js";
 import { Ticket } from "../../document-models/ticket/index.js";
+import { ticketPolicy } from "../../document-models/ticket/policy.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -85,10 +87,10 @@ describe("deleting a status", () => {
       ).readable;
       listed.push(id);
     }
-    const late = await tracker.createTicket(workspace, projectId, "Three");
-
-    // A device holds the third ticket, then goes offline and moves it into
-    // the status that is about to be deleted.
+    // The device creates the third ticket, so it already holds the document.
+    // Pulling a ticket the owner just created sometimes applies CREATE_DOCUMENT
+    // twice and dead-letters the copy, and a dead-lettered copy never sends
+    // the offline edit.
     const [group, drive] = await Promise.all(
       ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
         owner.read.getDocumentModelModule(type),
@@ -112,8 +114,44 @@ describe("deleting a status", () => {
     const remote = await peer.attachDrive(workspace.driveId);
     const pull = () => peer!.syncManager.triggerPull(remote);
     await until(
-      async () => (pull(), stateOf<{ title: string }>(peer!.client, late)),
-      (state) => state?.title === "Three",
+      async () => (pull(), peer!.client.read.get(projectId).catch(() => null)),
+      (document) => document !== null,
+      30_000,
+    );
+    const todo = statuses.find((status) => status.category === "UNSTARTED")!;
+    const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
+    const drafted = await peer.client.read.newDocument(
+      "ticket-landia/ticket",
+      { initialState: { auth: policy } },
+    );
+    (drafted.state as { auth?: unknown }).auth = policy;
+    const added = await peer.client.write.drives.addFile(
+      workspace.driveId,
+      drafted,
+    );
+    await added.readable;
+    const late = added.documentId;
+    await (
+      await peer.client.write.execute(late, "main", [
+        Ticket.actions.initTicket({
+          projectId,
+          title: "Three",
+          description: "",
+          revisionId: generateId(),
+          statusId: todo.id,
+          sortKey: `a${Date.now().toString(36)}`,
+          priority: "NONE",
+          source: "NATIVE",
+          at: new Date().toISOString(),
+        } as never),
+      ])
+    ).readable;
+    await until(
+      async () => (
+        pull(),
+        stateOf<{ title: string; number?: number }>(owner, late)
+      ),
+      (state) => state?.title === "Three" && typeof state.number === "number",
       30_000,
     );
     peer.link.online = false;

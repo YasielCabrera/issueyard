@@ -55,6 +55,44 @@ describe("the first run after sign-in", () => {
     expect(attach).toHaveBeenLastCalledWith(origin, "drive-acme-labs");
   });
 
+  it("retries opening a created workspace without creating it again", async () => {
+    const api = new FakeIndexApi();
+    let failOpen = true;
+    const attach = vi.fn((_origin: string, driveId: string) => {
+      if (driveId === "drive-acme-labs" && failOpen) {
+        failOpen = false;
+        return Promise.reject(new Error("sync timed out"));
+      }
+      return Promise.resolve();
+    });
+    const { router } = renderInRouter(
+      <AccountStep origin={origin} api={api} attach={attach} />,
+      "/onboarding",
+    );
+    await userEvent.type(
+      await screen.findByLabelText(t("onboarding.workspace.name")),
+      "Acme Labs",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("onboarding.workspace.create") }),
+    );
+    const retry = await screen.findByRole("button", {
+      name: t("onboarding.retry"),
+    });
+    expect(screen.getByText(t("error.network"))).toBeTruthy();
+    expect(
+      screen.getByLabelText<HTMLInputElement>(t("onboarding.workspace.name"))
+        .disabled,
+    ).toBe(true);
+    await userEvent.click(retry);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/acme-labs"),
+    );
+    expect(
+      api.calls.filter((c) => c.method === "createWorkspace"),
+    ).toHaveLength(1);
+  });
+
   it("shows SLUG_TAKEN under the slug field and keeps the form", async () => {
     const api = new FakeIndexApi();
     renderInRouter(

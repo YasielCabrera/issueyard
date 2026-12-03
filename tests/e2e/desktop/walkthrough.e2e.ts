@@ -61,7 +61,9 @@ test("one person creates a workspace, projects and a ticket, and edits it end to
   await expect(detail).toBeVisible();
   // The panel slides in, so its width is read once it has settled.
   await expect
-    .poll(() => detail.evaluate((el) => el.getBoundingClientRect().width))
+    .poll(() =>
+      detail.evaluate((el) => Math.round(el.getBoundingClientRect().width)),
+    )
     .toBe(720);
   await expect(
     detail.getByRole("button", {

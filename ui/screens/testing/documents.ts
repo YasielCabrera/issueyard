@@ -43,7 +43,11 @@ export function workspace(
   options: {
     name?: string;
     slug?: string;
-    members?: { address: string; handle: string }[];
+    members?: {
+      address: string;
+      handle: string;
+      displayName?: string | null;
+    }[];
   } = {},
 ): WorkspaceDocument {
   let document = Workspace.utils.createDocument();
@@ -77,6 +81,7 @@ export function workspace(
             id: `member-${i}`,
             address: member.address,
             handle: member.handle,
+            displayName: member.displayName ?? null,
             joinedAt: AT,
           },
           at: AT,

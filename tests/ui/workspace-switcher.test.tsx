@@ -21,7 +21,10 @@ import {
 import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { resetAccountSession } from "../../ui/lib/account.js";
+import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
+import { CreateProjectHost } from "../../ui/screens/project/create-project-host.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import type {
   ProjectDocument,
   Role,
@@ -173,13 +176,17 @@ function setup(options: { role?: Role } = {}) {
     folders: new Map(),
   };
   const page = () => (
-    <WorkspaceProvider data={data}>
-      <TooltipProvider>
-        <SidebarProvider>
-          <WorkspaceSwitcher />
-        </SidebarProvider>
-      </TooltipProvider>
-    </WorkspaceProvider>
+    <IndexApiProvider api={new FakeIndexApi()}>
+      <WorkspaceProvider data={data}>
+        <CreateProjectHost>
+          <TooltipProvider>
+            <SidebarProvider>
+              <WorkspaceSwitcher />
+            </SidebarProvider>
+          </TooltipProvider>
+        </CreateProjectHost>
+      </WorkspaceProvider>
+    </IndexApiProvider>
   );
   const root = createRootRoute();
   const router = createRouter({
@@ -378,5 +385,64 @@ describe("the workspace switcher", () => {
         value: JSON.stringify({ id: p.tl.header.id }),
       }),
     ]);
+  });
+
+  // AC 12-20
+  it("offers an admin New project, and opens the project it creates", async () => {
+    const { router } = setup({ role: "admin" });
+    const popover = await openSwitcher();
+    await userEvent.click(
+      within(popover).getByRole("button", { name: t("switcher.newProject") }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: t("sidebar.switcher.label") }),
+      ).toBeNull(),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: t("project.create.title"),
+    });
+    await userEvent.type(
+      within(dialog).getByLabelText(t("project.create.name")),
+      "Tracker",
+    );
+    const key = within(dialog).getByLabelText(t("project.create.key"));
+    await userEvent.clear(key);
+    await userEvent.type(key, "TL");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("project.create.submit") }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/TL"));
+  });
+
+  // AC 12-20
+  it("offers a member no New project row, including on an attached workspace", async () => {
+    setup({ role: "member" });
+    const popover = await openSwitcher();
+    await waitFor(() =>
+      expect(group(popover, "switcher.group.all")).not.toBeNull(),
+    );
+    expect(
+      within(popover).queryByRole("button", { name: t("switcher.newProject") }),
+    ).toBeNull();
+  });
+
+  // AC 12-20
+  it("hides New project on an attached workspace where the viewer is a member", async () => {
+    setup();
+    const popover = await openSwitcher();
+    await waitFor(() =>
+      expect(
+        within(popover).getByRole("button", { name: t("switcher.newProject") }),
+      ).toBeTruthy(),
+    );
+    await userEvent.hover(popover.querySelector("[data-workspace-row=beta]")!);
+    await waitFor(() =>
+      expect(
+        within(popover).queryByRole("button", {
+          name: t("switcher.newProject"),
+        }),
+      ).toBeNull(),
+    );
   });
 });

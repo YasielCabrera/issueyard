@@ -15,6 +15,13 @@ import {
 import { renderTicket } from "../testing/ticket-harness.js";
 import { journal } from "./journal.js";
 
+function paragraphText(
+  el: Element | null,
+  test: (text: string | null) => boolean,
+) {
+  return el?.tagName === "P" && test(el.textContent);
+}
+
 beforeEach(() => journal.reset());
 afterEach(cleanup);
 
@@ -67,8 +74,9 @@ describe("changes that didn't apply", () => {
     expect(
       await screen.findByText(
         (_, el) =>
-          el?.tagName === "P" &&
-          (el.textContent ?? "").includes(errorSentence("STALE_REVISION")),
+          paragraphText(el, (text) =>
+            (text ?? "").includes(errorSentence("STALE_REVISION")),
+          ),
       ),
     ).toBeTruthy();
     await userEvent.click(

@@ -20,7 +20,7 @@ concurrency:
 env:
   # The current milestone (16 "Milestone tags on criteria"). The pull request
   # that closes a milestone raises it.
-  MILESTONE: 0
+  MILESTONE: 2
 
 jobs:
   check:

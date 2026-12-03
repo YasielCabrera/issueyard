@@ -66,11 +66,14 @@ test("saves a private view, keeps unsaved edits local, shares it and lists the f
   await expect(card(page, "Todo item 02")).toHaveCount(0);
   await expect(tab.getByTestId("unsaved-dot")).toHaveCount(0);
 
-  // The options button shows only while the pointer is over the tab.
-  await tab.hover();
-  await tab
-    .getByRole("button", { name: t("views.tabs.menu", { name: "Hot" }) })
-    .click();
+  // The options button is hidden until the pointer is over the tab.
+  const openMenu = async () => {
+    await tab.hover();
+    await tab
+      .getByRole("button", { name: t("views.tabs.menu", { name: "Hot" }) })
+      .click();
+  };
+  await openMenu();
   await page.getByRole("menuitem", { name: t("views.tabs.favorite") }).click();
   const sidebar = page.getByRole("navigation", { name: t("sidebar.label") });
   await sidebar
@@ -80,14 +83,10 @@ test("saves a private view, keeps unsaved edits local, shares it and lists the f
     .click();
   await expect(sidebar.getByRole("link", { name: "Hot" })).toBeVisible();
 
-  await tab
-    .getByRole("button", { name: t("views.tabs.menu", { name: "Hot" }) })
-    .click();
+  await openMenu();
   await page.getByRole("menuitem", { name: t("views.tabs.share") }).click();
   await expect(tab.getByLabel(t("views.tabs.private"))).toHaveCount(0);
-  await tab
-    .getByRole("button", { name: t("views.tabs.menu", { name: "Hot" }) })
-    .click();
+  await openMenu();
   await expect(
     page.getByRole("menuitem", { name: t("views.tabs.share") }),
   ).toHaveCount(0);

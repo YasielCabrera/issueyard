@@ -71,6 +71,7 @@
     "test:coverage": "vitest run --coverage --passWithNoTests --exclude 'tests/sync/**' --exclude 'tests/tokens/**'",
     "tokens": "vitest run tests/tokens",
     "e2e": "node tests/desktop/stack.ts --build-only && playwright test -c tests/e2e",
+    "e2e:linux": "bash scripts/e2e-linux.sh",
     "lint": "ph-cli generate connect-routes && oxlint --type-aware --type-check",
     "lint:fix": "ph-cli generate connect-routes && oxlint --type-aware --type-check --fix",
     "format": "oxfmt",

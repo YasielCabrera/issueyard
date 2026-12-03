@@ -18,6 +18,37 @@ let world: World;
 let page: Page;
 const panel = () => page.locator("[data-slot=ticket-panel]");
 const exact = { exact: true };
+
+/**
+ * Timestamps and ticket keys, and not a control. A card under the panel still
+ * has a box, and masking it paints over the panel; those stay out.
+ */
+async function panelMasks(root: Page): Promise<Locator[]> {
+  const frame = panel();
+  const bounds = await frame.boundingBox();
+  const candidates = root.locator(
+    "time, [data-updated], [data-testid=ticket-card] [data-ticket-key], [data-slot=ticket-panel] header [data-ticket-key]",
+  );
+  const masks: Locator[] = [frame.locator("dd").first()];
+  if (!bounds) return masks;
+  const count = await candidates.count();
+  for (let i = 0; i < count; i++) {
+    const item = candidates.nth(i);
+    const box = await item.boundingBox();
+    if (!box) continue;
+    const inPanel = await item.evaluate(
+      (el) => el.closest("[data-slot=ticket-panel]") !== null,
+    );
+    const covered =
+      box.x >= bounds.x &&
+      box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width &&
+      box.y + box.height <= bounds.y + bounds.height;
+    if (inPanel || !covered) masks.push(item);
+  }
+  return masks;
+}
+
 const key = (title: string) => world.tickets[title].key;
 
 async function pick(
@@ -104,16 +135,14 @@ for (const theme of ["light", "dark"] as const) {
     );
     await page.mouse.move(200, 450);
     await expect
-      .poll(() => panel().evaluate((el) => el.getBoundingClientRect().width))
+      .poll(() =>
+        panel().evaluate((el) => Math.round(el.getBoundingClientRect().width)),
+      )
       .toBe(720);
     await expectPanel(page);
     await expect(page).toHaveScreenshot(`ticket-panel-${theme}.png`, {
       animations: "disabled",
-      mask: [
-        page.locator("time"),
-        page.locator("[data-ticket-key]"),
-        panel().locator("dd").first(),
-      ],
+      mask: await panelMasks(page),
     });
   });
 }
@@ -126,7 +155,9 @@ test("the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand ope
     "Fix login redirect",
   );
   await expect
-    .poll(() => detail.evaluate((el) => el.getBoundingClientRect().width))
+    .poll(() =>
+      detail.evaluate((el) => Math.round(el.getBoundingClientRect().width)),
+    )
     .toBe(720);
   await page.locator("body").press("Escape");
   await expect(detail).toHaveCount(0);
@@ -139,7 +170,9 @@ test("the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand ope
   const sidebar = page.locator("[data-slot=ticket-properties]");
   await expect(sidebar).toBeVisible();
   await expect
-    .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
+    .poll(() =>
+      sidebar.evaluate((el) => Math.round(el.getBoundingClientRect().width)),
+    )
     .toBe(340);
   await screen(page, "ticket-page");
 });

@@ -244,7 +244,8 @@ test("every Views screen and state, from the board to the palette", async () => 
 // AC 12-7
 test("shows none of Connect's chrome, and /d/ and /settings lead to the workspace", async () => {
   await page.goto(`/d/${world.driveId}`);
-  await expect(page).toHaveURL(new RegExp(`/${world.slug}$`));
+  // /d/ lands on /$workspace, and that URL opens the last project (12 §6).
+  await expect(page).toHaveURL(new RegExp(`/${world.slug}/TL$`));
   const sidebar = page.getByRole("navigation", { name: t("sidebar.label") });
   await expect(sidebar).toContainText("Tracker");
   // One sidebar, ours, and no Connect home cards or drive views.

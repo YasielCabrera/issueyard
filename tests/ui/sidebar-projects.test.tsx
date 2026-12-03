@@ -2,7 +2,14 @@
 // The sidebar's Projects group (12 §4.1): visible, non-archived, non-hidden
 // projects, starred first, then by name; a row's ⋯ menu offers Star, Hide
 // and Project settings.
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import {
   createMemoryHistory,
@@ -14,9 +21,12 @@ import {
 import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { resetAccountSession } from "../../ui/lib/account.js";
+import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { WorkspaceViewsProvider } from "../../ui/lib/workspace-shell.js";
-import type { WorkspaceData } from "../../ui/lib/workspace.js";
+import type { Role, WorkspaceData } from "../../ui/lib/workspace.js";
+import { CreateProjectHost } from "../../ui/screens/project/create-project-host.js";
+import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import {
   ALICE,
   project,
@@ -36,7 +46,9 @@ afterEach(() => {
   resetAccountSession();
 });
 
-function setup() {
+function setup(
+  options: { role?: Role; empty?: boolean; collapsed?: boolean } = {},
+) {
   const ws = workspace({ name: "Acme", slug: "acme" });
   const id = ws.header.id;
   const api = project({ key: "API", name: "Gateway" });
@@ -65,20 +77,25 @@ function setup() {
     projects: [api, tl, web, ops],
     tickets: [],
     me: ALICE,
-    role: "owner",
-    roleFor: () => "owner",
+    role: options.role ?? "owner",
+    roleFor: () => options.role ?? "owner",
     folders: new Map(),
   };
+  if (options.empty) data.projects = [];
   const page = () => (
-    <WorkspaceProvider data={data}>
-      <WorkspaceViewsProvider views={[]}>
-        <TooltipProvider>
-          <SidebarProvider>
-            <WorkspaceNav />
-          </SidebarProvider>
-        </TooltipProvider>
-      </WorkspaceViewsProvider>
-    </WorkspaceProvider>
+    <IndexApiProvider api={new FakeIndexApi()}>
+      <WorkspaceProvider data={data}>
+        <CreateProjectHost>
+          <WorkspaceViewsProvider views={[]}>
+            <TooltipProvider>
+              <SidebarProvider defaultOpen={!options.collapsed}>
+                <WorkspaceNav />
+              </SidebarProvider>
+            </TooltipProvider>
+          </WorkspaceViewsProvider>
+        </CreateProjectHost>
+      </WorkspaceProvider>
+    </IndexApiProvider>
   );
   const root = createRootRoute();
   const router = createRouter({
@@ -108,6 +125,10 @@ describe("the sidebar's projects", () => {
         "TLTicket landia",
       ]),
     );
+    expect(
+      screen.getByRole("button", { name: t("project.create.open") }),
+    ).toBeTruthy();
+    expect(screen.queryByText(t("sidebar.noProjects"))).toBeNull();
   });
 
   it("star, hide and open settings from a row's menu", async () => {
@@ -149,5 +170,52 @@ describe("the sidebar's projects", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/acme/TL/settings/general"),
     );
+  });
+
+  // AC 12-20
+  it("offers an owner New project, and says there are none when the workspace has no project", async () => {
+    const { router } = setup({ empty: true });
+    expect(await screen.findByText(t("sidebar.noProjects"))).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("project.create.open") }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: t("project.create.title"),
+    });
+    await userEvent.type(
+      within(dialog).getByLabelText(t("project.create.name")),
+      "Tracker",
+    );
+    const key = within(dialog).getByLabelText(t("project.create.key"));
+    await userEvent.clear(key);
+    await userEvent.type(key, "TL");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("project.create.submit") }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/TL"));
+  });
+
+  // AC 12-20
+  it("shows a member the empty line and no New project action", async () => {
+    setup({ role: "member", empty: true });
+    expect(await screen.findByText(t("sidebar.noProjects"))).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("project.create.open") }),
+    ).toBeNull();
+  });
+
+  // AC 12-20
+  it("hides the action and the empty line in the rail", async () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: 1280,
+    });
+    setup({ empty: true, collapsed: true });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: t("project.create.open") }),
+      ).toBeNull(),
+    );
+    expect(screen.queryByText(t("sidebar.noProjects"))).toBeNull();
   });
 });
