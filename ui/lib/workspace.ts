@@ -177,6 +177,19 @@ export type WorkspaceData = {
  * undefined while the workspace document or its rosters load, null for a
  * drive that has none (a drive that isn't a workspace).
  */
+const NO_DOCUMENTS: PHDocument[] = [];
+
+/**
+ * The documents `ids` name. useDocumentsByIds returns a new empty array on
+ * every render when there are none, which would make every memo and effect
+ * that depends on the list run on every render (a new workspace has no
+ * tickets), so an empty list is always this one.
+ */
+export function useDocuments(ids: string[] | null): PHDocument[] {
+  const found = useDocumentsByIds(ids);
+  return found.length > 0 ? found : NO_DOCUMENTS;
+}
+
 export function useWorkspaceData(
   driveId: string,
 ): Omit<WorkspaceData, "slug"> | null | undefined {
@@ -185,8 +198,8 @@ export function useWorkspaceData(
   const workspaceId = ids(WORKSPACE_TYPE)[0];
   const [workspaceDocument] = useDocumentById(workspaceId);
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
-  const projects = useDocumentsByIds(ids(PROJECT_TYPE)) as ProjectDocument[];
-  const tickets = useDocumentsByIds(ids(TICKET_TYPE)) as TicketDocument[];
+  const projects = useDocuments(ids(PROJECT_TYPE)) as ProjectDocument[];
+  const tickets = useDocuments(ids(TICKET_TYPE)) as TicketDocument[];
   const rosterMembers = useRosterMembers(
     workspace?.state.global.rosters,
     ids(ROSTER_TYPE),

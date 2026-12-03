@@ -4,7 +4,6 @@
 // provides workspace-context's WorkspaceProvider itself, from the drive id the
 // `$workspace` route's loader resolved. The route then only gates its pages on
 // the workspace having loaded (WorkspaceGate).
-import { useDocumentsByIds } from "@powerhousedao/reactor-browser";
 import type { PHDocument } from "document-model";
 import { useRouterState } from "@tanstack/react-router";
 import {
@@ -20,6 +19,7 @@ import { ContentSkeleton } from "../shell/content-skeleton.js";
 import { rememberWorkspace } from "./links.js";
 import {
   filesOfType,
+  useDocuments,
   useDriveFiles,
   useWorkspaceData,
   type WorkspaceData,
@@ -76,7 +76,7 @@ function WorkspaceLoader(props: {
     () => filesOfType(files ?? [], VIEW_TYPE).map((node) => node.id),
     [files],
   );
-  const views = useDocumentsByIds(viewIds);
+  const views = useDocuments(viewIds);
   const { onLoad, driveId } = props;
   useEffect(
     () => onLoad({ driveId, data, views }),
