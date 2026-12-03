@@ -27,11 +27,17 @@ export const firstPerGroup = (query: TicketQuery) =>
   query.subGroup === "NONE" ? 50 : 20;
 
 const PAGE = 50;
+const NO_GROUPS: LoadedGroup[] = [];
 const COALESCE_MS = 250;
 
 export function useTicketList(query: TicketQuery | null) {
   const client = useIndexApi();
   const [groups, setGroups] = useState<LoadedGroup[]>([]);
+  // The grouping the loaded groups were fetched for. Their keys name its
+  // fields (`status:<id>`), so after a change of grouping they can't be
+  // shown under the new one while it loads.
+  const [loadedShape, setLoadedShape] = useState("");
+  const shape = query ? `${query.group}/${query.subGroup}` : "";
   const [status, setStatus] = useState<ListStatus>({ kind: "loading" });
   const [overlays, setOverlays] = useState<Map<string, OverlayRow>>(new Map());
   const queryKey = query ? JSON.stringify(query) : "";
@@ -72,6 +78,7 @@ export function useTicketList(query: TicketQuery | null) {
           }
         }
         setGroups(next);
+        setLoadedShape(`${query.group}/${query.subGroup}`);
         setOverlays((current) =>
           settleOverlays(
             current,
@@ -196,16 +203,17 @@ export function useTicketList(query: TicketQuery | null) {
     [load],
   );
 
+  const shown = loadedShape === shape ? groups : NO_GROUPS;
   const rowsById = useMemo(() => {
     const map = new Map<string, TicketRow>();
-    for (const group of groups)
+    for (const group of shown)
       for (const row of group.rows) map.set(row.id, row);
     for (const [id, { row }] of overlays) map.set(id, row);
     return map;
-  }, [groups, overlays]);
+  }, [shown, overlays]);
 
   return {
-    groups,
+    groups: shown,
     overlays,
     status,
     rowsById,

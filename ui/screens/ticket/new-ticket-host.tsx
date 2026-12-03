@@ -8,7 +8,10 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { AppLink, useGo, useOpenTicket } from "../../lib/links.js";
-import { useWorkspace } from "../../lib/workspace-context.js";
+import {
+  useOptionalWorkspace,
+  useWorkspace,
+} from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { useAttachmentService } from "./attachments.js";
 import { NewTicketDialog, type NewTicketPrefill } from "./new-ticket-dialog.js";
@@ -32,9 +35,10 @@ export function CreatedToast(props: {
   id: string;
   onOpen: (key: string) => void;
 }) {
-  const { tickets, projects } = useWorkspace();
-  const ticket = tickets.find((x) => x.header.id === props.id);
-  const key = ticket ? keyOf({ projects }, ticket) : undefined;
+  // The shell's Toaster keeps the toast after a move off the workspace.
+  const data = useOptionalWorkspace();
+  const ticket = data?.tickets.find((x) => x.header.id === props.id);
+  const key = ticket && data ? keyOf(data, ticket) : undefined;
   return (
     <div
       data-created-toast

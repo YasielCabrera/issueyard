@@ -1,10 +1,9 @@
-// The steps of the chunk 2 walk-through that build a workspace through the
-// product's own screens: sign in and finish the first run, create the
-// workspace in onboarding, create projects, and create tickets in the
-// new-ticket dialog. walkthrough.e2e.ts and the Views tests share them.
+// Steps through the product's own screens that more than one desktop test
+// takes: picking a property, the Create project dialog and the new-ticket
+// dialog. A test that only needs data to exist seeds it (./world.ts).
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { expect, finishFirstRun, type AccountName } from "./fixture.js";
+import { expect } from "./fixture.js";
 
 /** Picks `option` from a property's picker inside `scope`. */
 export async function pick(
@@ -32,6 +31,16 @@ export async function createProject(page: Page, name: string, key: string) {
     .getByRole("button", { name: t("project.create.submit") })
     .click();
   await expect(dialog).toHaveCount(0);
+}
+
+/**
+ * Opens the new-ticket dialog from the header's New ticket. The name is
+ * matched exactly: a board column's "New ticket here" shares its start.
+ */
+export async function openNewTicket(page: Page) {
+  await page
+    .getByRole("button", { name: t("header.newTicket"), exact: true })
+    .click();
 }
 
 /** Types `title` into the open new-ticket dialog and creates it with Enter. */

@@ -1,23 +1,16 @@
 // The list half of the chunk 2 walk-through needs a workspace with tickets
-// in two projects. It is built once per worker the way the walk-through
-// builds one (./product.ts): the owner signs in, creates the workspace in
-// onboarding, creates both projects, and creates every ticket in the
-// new-ticket dialog. The tests share that page, whose Connect holds what the
-// product wrote.
+// in two projects. It is seeded once per worker through the Switchboard's
+// subgraphs (./world.ts), and Connect gets it the way the product delivers
+// a workspace. The tests share the page that opened it, whose Connect
+// holds what the Switchboard sent.
 import type { BrowserContext, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, test as desktopTest } from "./fixture.js";
-import {
-  anotherProject,
-  createTickets,
-  firstProject,
-  onboard,
-  type TicketSpec,
-} from "./product.js";
+import { seedWorld, type TicketSeed, type World } from "./world.js";
 
 export const SLUG = "acme";
 
-export type World = { context: BrowserContext; page: Page };
+export type ViewsWorld = World & { context: BrowserContext; page: Page };
 
 /** Ticket titles per project and status, in board order. */
 export const TICKETS = {
@@ -46,19 +39,19 @@ export const TICKETS = {
   },
 } as const;
 
-/**
- * The dialog puts each new ticket at the top of its status (06 "New
- * tickets"), so each status's titles are created last first to land in the
- * listed order. Every third ticket is High.
- */
-function specs(key: "TL" | "OPS"): TicketSpec[] {
+/** Every third ticket of a status is High. */
+function specs(key: "TL" | "OPS"): TicketSeed[] {
   const byStatus = TICKETS[key] as Record<string, readonly string[]>;
   return Object.entries(byStatus).flatMap(([status, titles]) =>
-    titles.map((title, i) => ({ title, status, high: i % 3 === 0 })).reverse(),
+    titles.map((title, i) => ({
+      title,
+      status,
+      priority: i % 3 === 0 ? ("HIGH" as const) : ("NONE" as const),
+    })),
   );
 }
 
-export const test = desktopTest.extend<{ page: Page }, { world: World }>({
+export const test = desktopTest.extend<{ page: Page }, { world: ViewsWorld }>({
   world: [
     async ({ desktop, browser }, provide) => {
       const context = await browser.newContext({
@@ -67,18 +60,27 @@ export const test = desktopTest.extend<{ page: Page }, { world: World }>({
         serviceWorkers: "block",
       });
       const page = await context.newPage();
-      await onboard(page, "owner", "Acme");
-      await firstProject(page, "Ticket Landia", "TL");
-      await anotherProject(page, SLUG, "Operations", "OPS");
-      await createTickets(page, SLUG, "TL", specs("TL"));
-      await createTickets(page, SLUG, "OPS", specs("OPS"));
-      await provide({ context, page });
+      const world = await seedWorld(page, desktop, {
+        name: "Acme",
+        slug: SLUG,
+        projects: [
+          { key: "TL", name: "Ticket Landia", tickets: specs("TL") },
+          // OPS has no In Review, for All tickets' merged column (06).
+          {
+            key: "OPS",
+            name: "Operations",
+            tickets: specs("OPS"),
+            without: ["In Review"],
+          },
+        ],
+      });
+      await provide({ ...world, context, page });
       await context.close();
     },
     { scope: "worker", timeout: 600_000 },
   ],
   // Connect's reactor lives in the context's storage, so the tests use the
-  // page that built the world.
+  // page that opened the world.
   page: async ({ world }, provide) => {
     await provide(world.page);
   },
@@ -113,6 +115,12 @@ export async function drag(
   to: ReturnType<Page["locator"]>,
   where: "top" | "center" = "center",
 ) {
+  // Centre the target in the board first: a column past the viewport's edge
+  // would put the pointer in dnd-kit's autoscroll band, which scrolls the
+  // board under it and drops the card on the next column over.
+  await to.evaluate((el) =>
+    el.scrollIntoView({ block: "nearest", inline: "center" }),
+  );
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);

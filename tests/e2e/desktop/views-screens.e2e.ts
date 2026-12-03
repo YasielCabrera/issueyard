@@ -1,36 +1,28 @@
-// The Views screens in the desktop Connect over real index rows, with the
-// workspace seeded in Connect's reactor (./seeded.ts) and its tickets in
-// the Switchboard's index (./mirrored.ts says how the two meet): the board references (12 §8, 16 "Reference
-// screenshots"), a tour of every Views screen that saves a screenshot of
-// each state under .ph/screens/, and the shell's chrome, keyboard, motion
-// and width criteria. tests/e2e/references/README.md records approval.
-import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+// The Views screens in the desktop Connect over a workspace seeded on the
+// Switchboard and delivered to Connect (./world.ts): the board references
+// (12 §8, 16 "Reference screenshots"), a tour of every Views screen that
+// saves a screenshot of each state under .ph/screens/, and the shell's
+// chrome, keyboard, motion and width criteria.
+// tests/e2e/references/README.md records approval.
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
+import { screen } from "../screens.js";
 import { chooseTheme } from "../shell.js";
-import { expect, finishFirstRun, test } from "./fixture.js";
-import {
-  addLocalTickets,
-  bridgeIndex,
-  seedIndex,
-  type IndexedTicket,
-} from "./mirrored.js";
-import { seedWorkspace, type Seeded } from "./seeded.js";
+import { expect, test } from "./fixture.js";
+import { expectBoard } from "./parity.js";
+import { seedWorld, type TicketSeed, type World } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "views-screens" } });
 test.describe.configure({ mode: "serial", timeout: 240_000 });
 
-// TL-1 to TL-3 are seeded.ts's own tickets; TL-4 to TL-6 join them.
-const SEEDED: IndexedTicket[] = [
+// Numbered TL-1 to TL-6 in this order.
+const TICKETS: TicketSeed[] = [
   { title: "Fix login redirect", status: "Todo", priority: "HIGH" },
   { title: "Write the docs", status: "Todo" },
   {
     title: "Fix label sync when the repository is archived",
     status: "In Progress",
   },
-];
-const MORE: IndexedTicket[] = [
   {
     title: "Polish the board cards",
     status: "In Progress",
@@ -40,23 +32,16 @@ const MORE: IndexedTicket[] = [
   { title: "Check the empty states", status: "In Review" },
 ];
 
-// Each run writes its own folder, so a later run never overwrites one.
-const SHOTS = fileURLToPath(
-  new URL(
-    `../../../.ph/screens/views-${new Date().toISOString().replace(/[:.]/g, "-")}/`,
-    import.meta.url,
-  ),
-);
-
 let page: Page;
-let world: Seeded;
+let world: World;
+/** The saved view the board references are captured from. */
+let boardView: string;
 const board = () => page.getByTestId("board");
 const columns = () => board().getByTestId("board-column");
 const card = (title: string) =>
   page.getByTestId("ticket-card").filter({ hasText: title });
 const panel = () => page.locator("[data-slot=ticket-panel]");
-const shot = (name: string) =>
-  page.screenshot({ path: `${SHOTS}${name}.png`, animations: "disabled" });
+const shot = (name: string) => screen(page, `views-${name}`);
 
 async function settle() {
   await page.evaluate(() =>
@@ -65,59 +50,82 @@ async function settle() {
   await page.mouse.move(720, 880);
 }
 
-/** Opens the TL board with only the columns that hold tickets. */
+const discard = () =>
+  page.getByRole("button", { name: t("views.edit.discard") });
+
+/** Opens the saved TL board, which shows only the columns that hold tickets. */
 async function openBoard() {
-  await page.goto(`/${world.driveId}/TL`);
+  await page.goto(boardView);
   await expect(page.getByTestId("ticket-card")).toHaveCount(6, {
     timeout: 60_000,
   });
-  await page.getByRole("button", { name: t("views.toolbar.display") }).click();
-  const empty = page.getByRole("switch", {
-    name: t("views.display.showEmpty"),
-  });
-  await empty.setChecked(false);
-  await page.keyboard.press("Escape");
   await expect(columns()).toHaveCount(3);
 }
 
 test.beforeAll(async ({ browser, desktop }) => {
-  mkdirSync(SHOTS, { recursive: true });
   const context = await browser.newContext({
     baseURL: desktop.stack.connectUrl,
     viewport: { width: 1440, height: 900 },
     serviceWorkers: "block",
   });
   page = await context.newPage();
-  await finishFirstRun(page, "owner");
-  world = await seedWorkspace(page, desktop.address.owner);
-  await addLocalTickets(page, world, MORE, SEEDED.length + 1);
-  const remote = await seedIndex(
-    desktop.stack.switchboardUrl,
-    await desktop.renown.identity("owner"),
-    [...SEEDED, ...MORE],
-    {
-      blocker: "Fix label sync when the repository is archived",
-      blocked: "Review drag and drop",
-    },
-  );
-  await bridgeIndex(page, world, remote);
+  world = await seedWorld(page, desktop, {
+    name: "Acme",
+    slug: "acme",
+    projects: [
+      { key: "TL", name: "Tracker", tickets: TICKETS },
+      { key: "OPS", name: "Operations" },
+    ],
+    blocks: [
+      {
+        blocker: "Fix label sync when the repository is archived",
+        blocked: "Review drag and drop",
+      },
+    ],
+  });
+
+  // A view nobody edited has no unsaved changes (06 "Unsaved changes stay
+  // local"). Hiding the empty groups is one, which the board keeps by saving
+  // it as a view of its own.
+  await page.goto("/acme/TL");
+  await expect(page.getByTestId("ticket-card")).toHaveCount(6, {
+    timeout: 60_000,
+  });
+  await expect(discard()).toHaveCount(0);
+  await page.getByRole("button", { name: t("views.toolbar.display") }).click();
+  await page
+    .getByRole("switch", { name: t("views.display.showEmpty") })
+    .setChecked(false);
+  await page.keyboard.press("Escape");
+  await expect(columns()).toHaveCount(3);
+  await page.getByRole("button", { name: t("views.edit.saveAs") }).click();
+  await page.getByLabel(t("views.save.name"), { exact: true }).fill("Board");
+  await page.getByRole("button", { name: t("views.save.create") }).click();
+  await expect(page).toHaveURL(/\/acme\/TL\/view\//);
+  boardView = new URL(page.url()).pathname;
+  await expect(discard()).toHaveCount(0);
 });
 
 test.afterAll(async () => {
   await page.context().close();
 });
 
+// AC 12-1
 for (const theme of ["light", "dark"] as const) {
   test(`the board with 3 columns and 6 cards, ${theme}`, async () => {
-    await page.goto(`/${world.driveId}/TL`);
+    await page.goto(boardView);
     await chooseTheme(page, theme);
     await expect(page.getByRole("menu")).toHaveCount(0);
     await page.reload();
     await openBoard();
+    // The saved view as saved: no edit bar, no tab dot.
+    await expect(discard()).toHaveCount(0);
+    await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
     await expect(card("Review drag and drop").locator("article")).toHaveClass(
       /bg-kanban-card-blocked/,
     );
     await settle();
+    await expectBoard(page);
     // The cards' relative times change from run to run.
     await expect(page).toHaveScreenshot(`board-${theme}.png`, {
       animations: "disabled",
@@ -128,7 +136,7 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("every Views screen and state, from the board to the palette", async () => {
-  await page.goto(`/${world.driveId}/TL`);
+  await page.goto(boardView);
   await chooseTheme(page, "light");
   await openBoard();
 
@@ -215,12 +223,12 @@ test("every Views screen and state, from the board to the palette", async () => 
   ).toBeVisible();
   await shot("palette-search");
   await page.keyboard.press("Escape");
-  await page.goto(`/${world.driveId}/all`);
+  await page.goto(`/${world.slug}/all`);
   await expect(page.getByTestId("ticket-card").first()).toBeVisible({
     timeout: 60_000,
   });
   await shot("all-tickets");
-  await page.goto(`/${world.driveId}/my`);
+  await page.goto(`/${world.slug}/my`);
   await expect(page.getByRole("main")).toContainText(t("views.tabs.assigned"));
   await shot("my-tickets");
 
@@ -236,7 +244,7 @@ test("every Views screen and state, from the board to the palette", async () => 
 // AC 12-7
 test("shows none of Connect's chrome, and /d/ and /settings lead to the workspace", async () => {
   await page.goto(`/d/${world.driveId}`);
-  await expect(page).toHaveURL(new RegExp(`/${world.driveId}$`));
+  await expect(page).toHaveURL(new RegExp(`/${world.slug}$`));
   const sidebar = page.getByRole("navigation", { name: t("sidebar.label") });
   await expect(sidebar).toContainText("Tracker");
   // One sidebar, ours, and no Connect home cards or drive views.
@@ -245,10 +253,8 @@ test("shows none of Connect's chrome, and /d/ and /settings lead to the workspac
   await expect(page.locator("[data-testid*=drive-view]")).toHaveCount(0);
   for (const path of ["/settings", "/settings/packages"]) {
     await page.goto(path);
-    // Home is the last workspace, under its canonical slug `acme-<drive id>`.
-    await expect(page).toHaveURL(
-      new RegExp(`/([a-z0-9-]+-)?${world.driveId}(/[A-Z]+)?$`),
-    );
+    // Home is the last workspace.
+    await expect(page).toHaveURL(new RegExp(`/${world.slug}(/[A-Z]+)?$`));
     await expect(page.locator("[data-slot=sidebar]")).toHaveCount(1);
   }
 });
@@ -299,7 +305,7 @@ test("reaches every control by Tab with a visible ring in both themes, and nothi
   for (const theme of ["light", "dark"] as const) {
     await chooseTheme(page, theme);
     for (const path of ["/TL", "/TL?ticket=TL-2", "/settings/general"]) {
-      await page.goto(`/${world.driveId}${path}`);
+      await page.goto(`/${world.slug}${path}`);
       await expect(page.getByRole("main")).toBeVisible();
       if (path === "/TL")
         await expect(page.getByTestId("ticket-card")).toHaveCount(6);
@@ -338,7 +344,7 @@ test("reaches every control by Tab with a visible ring in both themes, and nothi
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`/${world.driveId}/TL`);
+  await page.goto(`/${world.slug}/TL`);
   await card("Write the docs").click();
   await expect(panel()).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
@@ -362,7 +368,7 @@ test("shows a rail at 800 px and a sheet at 700 px, with no horizontal page scro
   for (const width of [800, 700]) {
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/TL", "/my", "/settings/general"]) {
-      await page.goto(`/${world.driveId}${path}`);
+      await page.goto(`/${world.slug}${path}`);
       await expect(page.getByRole("main")).toBeVisible();
       if (width === 800)
         await expect(page.locator("[data-slot=sidebar]")).toHaveAttribute(

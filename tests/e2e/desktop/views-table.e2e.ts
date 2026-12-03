@@ -14,7 +14,9 @@ test("sorts and groups the table, and switching back to the board keeps each lay
   await expect(row(page, "Sketch the onboarding tour")).toBeVisible();
 
   await page.getByRole("button", { name: t("views.toolbar.display") }).click();
-  await page.getByLabel(t("views.display.group")).selectOption("priority");
+  await page
+    .getByLabel(t("views.display.group"), { exact: true })
+    .selectOption("priority");
   await page.keyboard.press("Escape");
   await expect(
     page.getByTestId("table-group").filter({ hasText: t("priority.HIGH") }),
@@ -26,11 +28,20 @@ test("sorts and groups the table, and switching back to the board keeps each lay
     .getByRole("button")
     .click();
   await page.getByRole("menuitem", { name: t("views.table.sortDesc") }).click();
-  const titles = await page.getByTestId("ticket-row").allInnerTexts();
-  const high = titles
-    .filter((text) => /Todo item (01|04|07|10|13)/.test(text))
-    .map((text) => /Todo item \d+/.exec(text)![0]);
-  expect(high).toEqual([...high].sort().reverse());
+  // The rows re-sort once the index answers the new query, after the click.
+  const high = async () =>
+    (await page.getByTestId("ticket-row").allInnerTexts())
+      .filter((text) => /Todo item (01|04|07|10|13)/.test(text))
+      .map((text) => /Todo item \d+/.exec(text)![0]);
+  await expect
+    .poll(high)
+    .toEqual([
+      "Todo item 13",
+      "Todo item 10",
+      "Todo item 07",
+      "Todo item 04",
+      "Todo item 01",
+    ]);
 
   await page.keyboard.press("1");
   await expect(

@@ -17,7 +17,7 @@ test("saves a private view, keeps unsaved edits local, shares it and lists the f
   await expect(card(page, "Todo item 01")).toBeVisible();
 
   await page.getByRole("button", { name: t("views.edit.saveAs") }).click();
-  await page.getByLabel(t("views.save.name")).fill("Hot");
+  await page.getByLabel(t("views.save.name"), { exact: true }).fill("Hot");
   await expect(page.getByLabel(t("views.save.shared"))).not.toBeChecked();
   await page.getByRole("button", { name: t("views.save.create") }).click();
   await expect(page).toHaveURL(new RegExp(`/${SLUG}/TL/view/`));
@@ -66,6 +66,8 @@ test("saves a private view, keeps unsaved edits local, shares it and lists the f
   await expect(card(page, "Todo item 02")).toHaveCount(0);
   await expect(tab.getByTestId("unsaved-dot")).toHaveCount(0);
 
+  // The options button shows only while the pointer is over the tab.
+  await tab.hover();
   await tab
     .getByRole("button", { name: t("views.tabs.menu", { name: "Hot" }) })
     .click();

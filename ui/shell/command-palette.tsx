@@ -2,7 +2,7 @@
 // "Keyboard shortcuts", mounted once in the shell.
 import { defaultFilter } from "cmdk";
 import { useTheme } from "@powerhousedao/reactor-browser";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   FolderKanban,
   LayoutGrid,
@@ -58,6 +58,22 @@ export const looksLikeRef = (text: string) =>
   /^https?:\/\/github\.com\//.test(text.trim());
 
 /**
+ * The project of the route's `$projectKey` segment. It is read from the
+ * path because the type of useParams({ strict: false }) depends on which
+ * route tree is generated: with .ph/connect-routes.gen.ts present it
+ * carries projectKey, without it it doesn't, so a type assertion was needed
+ * by tsc in one case and reported as unnecessary by lint in the other.
+ */
+function useRouteProjectKey(): string | undefined {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const data = useViewsWorkspace();
+  const segment = decodeURIComponent(pathname.split("/")[2] ?? "");
+  return data?.projects.find(
+    (p) => p.key.toLowerCase() === segment.toLowerCase(),
+  )?.key;
+}
+
+/**
  * The index already ranked the ticket hits, with a resolved ref first, so
  * they keep its order; cmdk's fuzzy score only orders the commands.
  */
@@ -69,7 +85,7 @@ export function CommandLayer() {
   const [shortcuts, setShortcuts] = useState(false);
   const data = useViewsWorkspace();
   const navigate = useNavigate();
-  const params = useParams({ strict: false }) as { projectKey?: string };
+  const projectKey = useRouteProjectKey();
   const { toggleSidebar } = useSidebar();
 
   useEffect(() => {
@@ -121,10 +137,10 @@ export function CommandLayer() {
           newTicket();
           return true;
         }
-        if (key === "s" && params.projectKey && isAdmin(data.role)) {
+        if (key === "s" && projectKey && isAdmin(data.role)) {
           void navigate({
             to: "/$workspace/$projectKey/settings",
-            params: { workspace: data.slug, projectKey: params.projectKey },
+            params: { workspace: data.slug, projectKey },
           } as never);
           return true;
         }
@@ -137,7 +153,7 @@ export function CommandLayer() {
         }
         return false;
       }),
-    [data, navigate, params.projectKey],
+    [data, navigate, projectKey],
   );
 
   return (
@@ -176,10 +192,10 @@ function Palette(props: {
   const views = useWorkspaceViews();
   const index = useIndexApi();
   const navigate = useNavigate();
-  const params = useParams({ strict: false }) as { projectKey?: string };
+  const projectKey = useRouteProjectKey();
   const { setTheme } = useTheme();
   const inProject = data?.projects.find(
-    (p) => p.key.toLowerCase() === params.projectKey?.toLowerCase(),
+    (p) => p.key.toLowerCase() === projectKey?.toLowerCase(),
   );
   const [input, setInput] = useState("");
   const [page, setPage] = useState<ActionPage | null>(null);

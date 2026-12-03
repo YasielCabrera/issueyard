@@ -20,7 +20,7 @@ test("narrows the view by search and finds a ticket by key in the palette", asyn
     .poll(() => card(page, "Fix label sync").getAttribute("data-ticket"))
     .toMatch(/^TL-\d+$/);
   await page.keyboard.press("ControlOrMeta+k");
-  const palette = page.getByRole("dialog");
+  const palette = page.getByRole("dialog", { name: t("palette.title") });
   await palette.getByRole("combobox").fill(key.toLowerCase());
   const first = palette.getByRole("option").first();
   await expect(first).toContainText("Fix label sync");
@@ -28,9 +28,6 @@ test("narrows the view by search and finds a ticket by key in the palette", asyn
   await expect(page).toHaveURL(new RegExp(`[?&]ticket=${key}`));
   await expect(palette).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+k");
-  await page
-    .getByRole("dialog")
-    .getByRole("option", { name: t("palette.cmd.table") })
-    .click();
+  await palette.getByRole("option", { name: t("palette.cmd.table") }).click();
   await expect(page.getByTestId("ticket-table")).toBeVisible();
 });
