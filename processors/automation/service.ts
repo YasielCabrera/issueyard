@@ -3,13 +3,14 @@
  * adopting the documents of the workspaces this Switchboard owns (04
  * "Building and adopting a policy"), the cleanup after a status, a label or
  * a ticket is deleted (03 "Project"), clearing a parent that closes a loop
- * (05 "Sub-tickets"), and the daily auto-archive (05 "Archive"). Each
- * trigger is claimed by operation id, and each adoption by document id, so
- * a redelivery and a second drive's instance do nothing. Nothing escapes
- * `onOperations`.
+ * or makes a chain deeper than 8 levels (05 "Sub-tickets"), and the daily
+ * auto-archive (05 "Archive"). Each trigger is claimed by operation id, and
+ * each adoption by document id and template version, so a redelivery and a
+ * second drive's instance do nothing. Nothing escapes `onOperations`.
  */
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import {
+  removeGrant,
   setGrant,
   type Action,
   type OperationWithContext,
@@ -24,11 +25,13 @@ import {
   authStateOf,
   globalStateOf,
   inputOf,
+  matchTemplate,
   messageOf,
-  onTemplate,
   signerOf,
   systemClock,
+  TEMPLATE_VERSIONS,
   type Clock,
+  type TemplateVersions,
   type WorkspaceInfo,
 } from "../shared/index.js";
 
@@ -39,6 +42,17 @@ export const FIRST_ARCHIVE_DELAY_MS = 60_000;
 
 export interface AutomationDB {
   automation_claims: { claim: string; claimed_at: Date };
+  /**
+   * Each owned ticket's parent as the bot last saw it, so the depth check
+   * finds the children of a ticket before the index has them.
+   */
+  automation_parents: { ticket_id: string; parent_id: string | null };
+  /** The template version the bot last brought each document to. */
+  automation_adoptions: {
+    document_id: string;
+    version: number;
+    adopted_at: Date;
+  };
   automation_errors: { document_id: string; error: string; at: Date };
 }
 
@@ -115,6 +129,16 @@ const STATUS_SETTERS = new Set([
 /** A walk longer than any tree 05 allows (8 levels) is a loop or a bad chain. */
 const MAX_WALK = 64;
 
+/** 05 "Sub-tickets": a chain from a root to its deepest descendant. */
+export const MAX_LEVELS = 8;
+
+/** The operations that can set a ticket's parent. */
+const PARENT_SETTERS = new Set([
+  "INIT_TICKET",
+  "SET_PARENT",
+  "MOVE_TO_PROJECT",
+]);
+
 function timeOf(timestampUtcMs: string): number {
   return /^\d+$/.test(timestampUtcMs)
     ? Number(timestampUtcMs)
@@ -128,6 +152,8 @@ export class AutomationService {
   private readonly index: IndexLookups;
   private readonly documents: Documents;
   private readonly clock: Clock;
+  private readonly templates: TemplateVersions;
+  private readonly currentVersion: number;
 
   constructor(
     db: Kysely<AutomationDB>,
@@ -136,6 +162,7 @@ export class AutomationService {
     index: IndexLookups,
     documents: Documents,
     clock: Clock = systemClock,
+    templates: TemplateVersions = TEMPLATE_VERSIONS,
   ) {
     this.db = db;
     this.dispatcher = dispatcher;
@@ -143,6 +170,8 @@ export class AutomationService {
     this.index = index;
     this.documents = documents;
     this.clock = clock;
+    this.templates = templates;
+    this.currentVersion = Math.max(...templates.keys());
   }
 
   async onOperations(entries: readonly OperationWithContext[]): Promise<void> {
@@ -256,11 +285,12 @@ export class AutomationService {
   /**
    * A ticket operation the jobs answer: a status the project deleted, which
    * a ticket can still get from an offline change made before the delete
-   * arrived (05 "Status settings"), and a parent that closes a loop.
+   * arrived (05 "Status settings"), and a parent that closes a loop or
+   * makes a chain deeper than 8 levels.
    */
   private async ticketChanged(entry: OperationWithContext) {
     const type = actionType(entry);
-    if (!STATUS_SETTERS.has(type) && type !== "SET_PARENT") return;
+    if (!STATUS_SETTERS.has(type) && !PARENT_SETTERS.has(type)) return;
     const state = globalStateOf<{
       projectId?: string;
       statusId?: string;
@@ -274,8 +304,22 @@ export class AutomationService {
         statusId: state.statusId,
         sortKey: state.sortKey ?? "",
       });
-    if (type === "SET_PARENT" && state.parentId)
+    if (PARENT_SETTERS.has(type) && state.parentId !== undefined)
+      await this.recordParent(ticketId, state.parentId);
+    if (type === "SET_PARENT" && state.parentId) {
       await this.breakLoop(ticketId, state.parentId);
+      await this.limitDepth(ticketId, state.parentId);
+    }
+  }
+
+  private async recordParent(ticketId: string, parentId: string | null) {
+    await this.db
+      .insertInto("automation_parents")
+      .values({ ticket_id: ticketId, parent_id: parentId })
+      .onConflict((oc) =>
+        oc.column("ticket_id").doUpdateSet({ parent_id: parentId }),
+      )
+      .execute();
   }
 
   private async reassignDeletedStatus(
@@ -340,6 +384,88 @@ export class AutomationService {
         at: this.clock.now().toISOString(),
       } as never),
     ]);
+  }
+
+  /**
+   * 05 "Sub-tickets": two offline SET_PARENT operations can make a chain
+   * deeper than 8 levels, each within the limit on its own device. Walks up
+   * from the ticket through the documents and down through its deepest
+   * descendants; when the chain through it is too deep, the chain member
+   * whose latest SET_PARENT is the later one loses its parent, with reason
+   * DEPTH. Both operations reach this check, and either one may arrive
+   * second: the claim on the chosen operation makes one dispatch.
+   */
+  private async limitDepth(ticketId: string, parentId: string) {
+    const above: string[] = [];
+    let current: string | null | undefined = parentId;
+    while (current) {
+      // A loop is breakLoop's to clear.
+      if (current === ticketId || above.includes(current)) return;
+      if (above.length > MAX_WALK) return;
+      above.push(current);
+      current = await this.documents.parentOf(current);
+    }
+    const below = await this.deepestBelow(
+      ticketId,
+      new Set([ticketId, ...above]),
+    );
+    const chain = [...above.reverse(), ticketId, ...below];
+    if (chain.length <= MAX_LEVELS) return;
+    // The root has no parent to clear.
+    let latest: { ticketId: string; id: string; at: number } | undefined;
+    for (const member of chain.slice(1)) {
+      const change = await this.documents.lastParentChange(member);
+      if (!change) continue;
+      const at = timeOf(change.timestampUtcMs);
+      if (
+        !latest ||
+        at > latest.at ||
+        (at === latest.at && member > latest.ticketId)
+      )
+        latest = { ticketId: member, id: change.id, at };
+    }
+    if (!latest) return;
+    if (!(await this.claim(`depth:${latest.ticketId}:${latest.id}`))) return;
+    await this.send(latest.ticketId, [
+      Ticket.actions.setParent({
+        parentId: null,
+        reason: "DEPTH",
+        at: this.clock.now().toISOString(),
+      } as never),
+    ]);
+  }
+
+  /**
+   * The longest chain of descendants under a ticket, top first. Children
+   * come from the index and from the parents the bot recorded itself, and
+   * each counts only while its own document still names this parent.
+   */
+  private async deepestBelow(
+    ticketId: string,
+    seen: Set<string>,
+  ): Promise<string[]> {
+    if (seen.size > MAX_WALK) return [];
+    const recorded = await this.db
+      .selectFrom("automation_parents")
+      .select("ticket_id")
+      .where("parent_id", "=", ticketId)
+      .execute();
+    const indexed = await this.index.childrenOf(ticketId);
+    const candidates = new Set([
+      ...recorded.map((row) => row.ticket_id),
+      ...indexed.map((row) => row.id),
+    ]);
+    let deepest: string[] = [];
+    for (const child of [...candidates].sort()) {
+      if (seen.has(child)) continue;
+      if ((await this.documents.parentOf(child)) !== ticketId) continue;
+      const chain = [
+        child,
+        ...(await this.deepestBelow(child, new Set([...seen, child]))),
+      ];
+      if (chain.length > deepest.length) deepest = chain;
+    }
+    return deepest;
   }
 
   /**
@@ -408,9 +534,14 @@ export class AutomationService {
   }
 
   /**
-   * Adoption: a document whose `auth` scope has no operation yet, and whose
-   * policy is its type's template, gets every roster grant again from the
-   * bot. An off-template document is left alone; the index quarantines it.
+   * Adoption (04 "Building and adopting a policy"). A document whose `auth`
+   * scope has no operation yet, and whose policy is a template of its type
+   * that this release knows, gets every roster grant again from the bot. A
+   * document on an earlier template version, adopted or not, is then brought
+   * to the current version: the current template's grants are set and the
+   * earlier version's removed, so it ends with exactly the current template.
+   * The version reached is recorded per document, so each version is adopted
+   * once. An off-template document is left alone; the index quarantines it.
    */
   private async adopt(entry: OperationWithContext) {
     const raw = entry.context.resultingState;
@@ -418,39 +549,94 @@ export class AutomationService {
     const header = (
       JSON.parse(raw) as { header?: { revision?: Record<string, number> } }
     ).header;
-    if ((header?.revision?.auth ?? 0) > 0) return;
+    const authRevision = header?.revision?.auth ?? 0;
     const auth = authStateOf(entry);
     if (!auth) return;
-    // createWorkspace and createProject adopt what they create themselves.
+    // Most operations come after adoption to the current version, and a
+    // grant id names its version, so those stop here without a lookup.
+    const prefix = `tl${this.currentVersion}-`;
     if (
-      entry.context.documentType === DOCUMENT_TYPES.project &&
-      signerOf(entry).appKey === this.workspaces.hostKey
-    )
-      return;
-    const projectId =
-      entry.context.documentType === DOCUMENT_TYPES.project
-        ? entry.context.documentId
-        : globalStateOf<{ projectId?: string }>(entry)?.projectId;
-    if (!projectId) return;
-    const workspace =
-      entry.context.documentType === DOCUMENT_TYPES.project
-        ? await this.ownedProjectDocument(entry)
-        : await this.owned(projectId);
-    if (!workspace) return;
-    if (
-      !onTemplate(
-        entry.context.documentType,
-        auth,
-        workspace.rosters,
-        workspace.botAddresses,
+      authRevision > 0 &&
+      (auth.grants ?? []).every((grant) =>
+        String((grant as { id?: unknown }).id).startsWith(prefix),
       )
     )
       return;
-    if (!(await this.claim(`adopt:${entry.context.documentId}`))) return;
-    await this.send(
-      entry.context.documentId,
-      adoptionGrants(auth).map((grant) => setGrant({ grant }) as Action),
+    const { documentType, documentId } = entry.context;
+    const projectId =
+      documentType === DOCUMENT_TYPES.project
+        ? documentId
+        : globalStateOf<{ projectId?: string }>(entry)?.projectId;
+    if (!projectId) return;
+    const workspace =
+      documentType === DOCUMENT_TYPES.project
+        ? await this.ownedProjectDocument(entry)
+        : await this.owned(projectId);
+    if (!workspace) return;
+    const match = matchTemplate(
+      documentType,
+      auth,
+      workspace.rosters,
+      workspace.botAddresses,
+      this.templates,
     );
+    if (!match) return;
+    const upgrade = match.version !== this.currentVersion;
+    if (!upgrade && authRevision > 0) return;
+    // createWorkspace and createProject adopt what they create themselves.
+    if (
+      !upgrade &&
+      documentType === DOCUMENT_TYPES.project &&
+      signerOf(entry).appKey === this.workspaces.hostKey
+    )
+      return;
+    if (!(await this.recordAdoption(documentId))) return;
+    const actions: Action[] =
+      authRevision === 0
+        ? adoptionGrants(auth).map((grant) => setGrant({ grant }) as Action)
+        : [];
+    if (upgrade) {
+      const current = this.templates
+        .get(this.currentVersion)
+        ?.[documentType]?.(workspace.rosters, match.foundingBotAddress);
+      if (!current) return;
+      const keep = new Set(current.grants.map((grant) => grant.id));
+      // Setting first keeps an auth administrator in the policy while the
+      // earlier version's grants are removed.
+      actions.push(
+        ...current.grants.map((grant) => setGrant({ grant }) as Action),
+        ...((auth.grants ?? []) as { id: string }[])
+          .filter((grant) => !keep.has(grant.id))
+          .map((grant) => removeGrant({ id: grant.id }) as Action),
+      );
+    }
+    await this.send(documentId, actions);
+  }
+
+  /**
+   * Records that a document is adopted at the current version. Returns false
+   * when it already was, by a redelivery or another drive's instance.
+   */
+  private async recordAdoption(documentId: string): Promise<boolean> {
+    const row = await this.db
+      .insertInto("automation_adoptions")
+      .values({
+        document_id: documentId,
+        version: this.currentVersion,
+        adopted_at: this.clock.now(),
+      })
+      .onConflict((oc) =>
+        oc
+          .column("document_id")
+          .doUpdateSet((eb) => ({
+            version: eb.ref("excluded.version"),
+            adopted_at: eb.ref("excluded.adopted_at"),
+          }))
+          .where("automation_adoptions.version", "<", this.currentVersion),
+      )
+      .returning("document_id")
+      .executeTakeFirst();
+    return row !== undefined;
   }
 
   /** A project's own state names its workspace, before any index or cache has it. */

@@ -7,7 +7,9 @@
  * Switchboard; the allocator numbers it. Extra members are written into the
  * members roster as the bot, and roster sync admits them.
  */
-import { generateId } from "document-model";
+import type { IReactorClient } from "@powerhousedao/reactor";
+import { addRelationshipAction } from "@powerhousedao/reactor";
+import { creationActions, generateId, type Action } from "document-model";
 import type { RosterIds } from "../../document-models/shared/policy.js";
 import { Ticket } from "../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../document-models/ticket/policy.js";
@@ -15,6 +17,7 @@ import type {
   RenownDouble,
   TestIdentity,
 } from "../../tests/harness/renown/index.js";
+import type { SeedTimeline } from "../../tests/harness/seed/index.js";
 import { addSecondMember } from "../../tests/harness/second-member/index.js";
 import { createRng } from "./rng.js";
 
@@ -106,8 +109,69 @@ async function listed(call: Call, workspaceId: string, projectId: string) {
   }
 }
 
+/**
+ * A seeded run in this process (tests/harness/seed/): tickets are created
+ * through the Switchboard's own client from actions the timeline stamps,
+ * as the reactor subgraph would create them with ids of its own.
+ */
+export type InProcess = { client: IReactorClient; timeline: SeedTimeline };
+
+async function createStampedTicket(
+  inProcess: InProcess,
+  driveId: string,
+  policy: unknown,
+  init: (at: string, revisionId: string) => Action,
+): Promise<string> {
+  const { client, timeline } = inProcess;
+  const draft = await client.read.newDocument("ticket-landia/ticket", {
+    name: "",
+  });
+  (draft.state as { auth?: unknown }).auth = policy;
+  timeline.header(draft);
+  const id = draft.header.id;
+  const stamp = (action: Action) => timeline.action(action);
+  const batch = await client.write.executeBatch({
+    jobs: [
+      {
+        key: "create",
+        documentId: id,
+        scope: "document",
+        branch: "main",
+        actions: creationActions(
+          draft,
+          draft.header.protocolVersions ?? {},
+        ).map(stamp),
+        dependsOn: [],
+      },
+      {
+        key: "parent",
+        documentId: driveId,
+        scope: "document",
+        branch: "main",
+        actions: [stamp(addRelationshipAction(driveId, id, "child"))],
+        dependsOn: ["create"],
+      },
+      {
+        key: "init",
+        documentId: id,
+        scope: "global",
+        branch: "main",
+        actions: [stamp(init(timeline.tick().toISOString(), timeline.id()))],
+        dependsOn: ["create"],
+      },
+    ],
+  });
+  await batch.readable;
+  return id;
+}
+
 export async function seedTracker(
-  target: { url: string; owner: TestIdentity; renown: RenownDouble },
+  target: {
+    url: string;
+    owner: TestIdentity;
+    renown: RenownDouble;
+    inProcess?: InProcess;
+  },
   options: TrackerSeed,
   log: (line: string) => void = () => undefined,
 ) {
@@ -189,41 +253,54 @@ export async function seedTracker(
   const policy = ticketPolicy(workspace.rosters, workspace.switchboard.address);
   for (let n = 0; n < options.tickets; n += 1) {
     const projectId = projectIds[n % projectIds.length];
-    // Born with the ticket template, as every client creates a ticket (04).
-    const draft = Ticket.utils.createDocument();
-    (draft.state as { auth?: unknown }).auth = policy;
-    const { createDocument } = await reactor<{
-      createDocument: { id: string };
-    }>(
-      `mutation ($document: JSONObject!, $parent: String) { createDocument(document: $document, parentIdOrSlug: $parent) { id } }`,
-      { document: draft, parent: createWorkspace.driveId },
-    );
-    const init = Ticket.actions.initTicket({
-      projectId,
-      title: `${rng.pick(VERBS)} ${rng.pick(WORDS)} ${rng.pick(WORDS)}`,
-      description: "",
-      revisionId: generateId(),
-      statusId: statuses.get(projectId)!,
-      sortKey: `a${n.toString(36).padStart(4, "0")}`,
-      priority: rng.pick(PRIORITIES),
-      source: "NATIVE",
-      at: new Date().toISOString(),
-    } as never);
-    await reactor(
-      `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
-      {
-        id: createDocument.id,
-        actions: [
-          {
-            id: init.id,
-            type: init.type,
-            timestampUtcMs: init.timestampUtcMs,
-            input: init.input,
-            scope: init.scope,
-          },
-        ],
-      },
-    );
+    const title = `${rng.pick(VERBS)} ${rng.pick(WORDS)} ${rng.pick(WORDS)}`;
+    const priority = rng.pick(PRIORITIES);
+    const init = (at: string, revisionId: string) =>
+      Ticket.actions.initTicket({
+        projectId,
+        title,
+        description: "",
+        revisionId,
+        statusId: statuses.get(projectId)!,
+        sortKey: `a${n.toString(36).padStart(4, "0")}`,
+        priority,
+        source: "NATIVE",
+        at,
+      } as never);
+    if (target.inProcess) {
+      await createStampedTicket(
+        target.inProcess,
+        createWorkspace.driveId,
+        policy,
+        init,
+      );
+    } else {
+      // Born with the ticket template, as every client creates a ticket (04).
+      const draft = Ticket.utils.createDocument();
+      (draft.state as { auth?: unknown }).auth = policy;
+      const { createDocument } = await reactor<{
+        createDocument: { id: string };
+      }>(
+        `mutation ($document: JSONObject!, $parent: String) { createDocument(document: $document, parentIdOrSlug: $parent) { id } }`,
+        { document: draft, parent: createWorkspace.driveId },
+      );
+      const action = init(new Date().toISOString(), generateId());
+      await reactor(
+        `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
+        {
+          id: createDocument.id,
+          actions: [
+            {
+              id: action.id,
+              type: action.type,
+              timestampUtcMs: action.timestampUtcMs,
+              input: action.input,
+              scope: action.scope,
+            },
+          ],
+        },
+      );
+    }
     if ((n + 1) % 50 === 0) log(`created ${n + 1}/${options.tickets}`);
   }
 
@@ -236,6 +313,7 @@ export async function seedTracker(
       workspaceId: createWorkspace.workspaceId,
       rosters: workspace.rosters,
       member,
+      ...(target.inProcess ? { timeline: target.inProcess.timeline } : {}),
     });
     members.push(member.address.toLowerCase());
   }

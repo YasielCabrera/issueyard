@@ -9,11 +9,13 @@ import type {
   RequestClients,
 } from "@powerhousedao/reactor-api";
 import {
+  creationActions,
   generateId,
   setGrant,
   type Action,
   type PHDocument,
 } from "document-model";
+import { addRelationshipAction } from "@powerhousedao/reactor";
 import { GraphQLError } from "graphql";
 import { Account } from "../../document-models/account/index.js";
 import { accountPolicy } from "../../document-models/account/policy.js";
@@ -60,6 +62,35 @@ const SLUG = /^[a-z][a-z0-9-]{1,39}$/;
 const KEY = /^[A-Z][A-Z0-9]{0,9}$/;
 const HANDLE = /^[a-z0-9][a-z0-9-]{0,38}$/;
 
+/**
+ * Where the mutations get the ids and times they write. Production uses
+ * `randomIds`: random ids, and the reactor's own creation operations. The
+ * seed generator (16 "Seed datasets") swaps in a source drawn from its seed,
+ * inside its own Switchboard process, so the same seed writes the same
+ * document ids and operations. No request can choose it.
+ */
+export type IdSource = {
+  /** An id for an entry in a document's state. */
+  id(): string;
+  /** Gives a drafted document its creation time, nonce and the id they derive. */
+  header(document: PHDocument): PHDocument;
+  /** Gives an action the mutation dispatches its id and time. */
+  action<A extends Action>(action: A): A;
+  /**
+   * True when creation operations must carry this source's ids and times,
+   * so documents are created from actions built here rather than by the
+   * reactor client, which draws its own.
+   */
+  readonly stampsCreation: boolean;
+};
+
+export const randomIds: IdSource = {
+  id: () => generateId(),
+  header: (document) => document,
+  action: (action) => action,
+  stampsCreation: false,
+};
+
 export type Role = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
 const RANK: Record<Role, number> = { GUEST: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
 
@@ -80,6 +111,7 @@ export type AdminContext = {
   /** `TICKET_LANDIA_ALLOWED_ACCOUNTS`, parsed; empty admits every account. */
   allowedAccounts: readonly string[];
   now: () => Date;
+  ids: IdSource;
 };
 
 const at = (context: AdminContext) => context.now().toISOString();
@@ -103,7 +135,7 @@ async function run(
   const write = (await context.clients.write.execute(
     documentId,
     "main",
-    actions,
+    actions.map((action) => context.ids.action(action)),
   )) as unknown as Execute;
   const { job } = await write.readable;
   const rejected = job.result?.actions.find(
@@ -132,7 +164,55 @@ async function draft(
   // A drive's model keeps only `global` and `local` of the initial state, so
   // a policy goes on the drafted state, which the creating operation carries.
   if (policy) (document.state as { auth?: unknown }).auth = policy;
-  return document;
+  return context.ids.header(document);
+}
+
+/**
+ * Creates a document from creation actions stamped by the id source, and
+ * links it to `parentId`, as the reactor client's own create and addFile
+ * do with ids of their own.
+ */
+async function createStamped(
+  context: AdminContext,
+  document: PHDocument,
+  parentId?: string,
+) {
+  const documentId = document.header.id;
+  const stamp = (action: Action) => context.ids.action(action);
+  const jobs = [
+    {
+      key: "create",
+      documentId,
+      scope: "document",
+      branch: "main",
+      actions: creationActions(
+        document,
+        document.header.protocolVersions ?? {},
+      ).map(stamp),
+      dependsOn: [] as string[],
+    },
+  ];
+  if (parentId)
+    jobs.push({
+      key: "parent",
+      documentId: parentId,
+      scope: "document",
+      branch: "main",
+      actions: [stamp(addRelationshipAction(parentId, documentId, "child"))],
+      dependsOn: ["create"],
+    });
+  const batch = await context.clients.write.executeBatch({ jobs });
+  await batch.readable;
+  return documentId;
+}
+
+async function create(context: AdminContext, document: PHDocument) {
+  if (context.ids.stampsCreation) {
+    await createStamped(context, document);
+    return;
+  }
+  const created = await context.clients.write.create(document);
+  await created.readable;
 }
 
 async function addTo(
@@ -141,6 +221,8 @@ async function addTo(
   document: PHDocument,
   folder?: string,
 ) {
+  if (context.ids.stampsCreation && !folder)
+    return createStamped(context, document, driveId);
   const write = await context.clients.write.drives.addFile(
     driveId,
     document,
@@ -315,8 +397,7 @@ export async function createAccount(context: AdminContext) {
   const drive = await draft(context, REACTOR_DRIVE, "Account", policy);
   drive.header.slug = homeSlug(context.caller);
   await context.permissions?.setDocumentProtection(drive.header.id, true);
-  const created = await context.clients.write.create(drive);
-  await created.readable;
+  await create(context, drive);
   const account = await draft(
     context,
     "ticket-landia/account",
@@ -396,8 +477,7 @@ export async function createWorkspace(
   const driveId = drive.header.id;
   try {
     await context.permissions?.setDocumentProtection(driveId, true);
-    const created = await context.clients.write.create(drive);
-    await created.readable;
+    await create(context, drive);
     for (const roster of rosterDrafts) await addTo(context, driveId, roster);
     const group = await context.clients.read.getDocumentModelModule(GROUP);
     const addMember = (
@@ -423,7 +503,7 @@ export async function createWorkspace(
       }),
       Workspace.actions.upsertMemberProfile({
         profile: {
-          id: generateId(),
+          id: context.ids.id(),
           address: context.caller,
           handle: `${context.caller.slice(2, 8)}`,
           displayName: null,
@@ -452,7 +532,7 @@ export async function createWorkspace(
     if (home)
       await run(context, home.documentId, [
         Account.actions.addMembership({
-          id: generateId(),
+          id: context.ids.id(),
           workspaceId,
           driveId,
           ownerUrl: context.url,
@@ -542,7 +622,7 @@ export async function createProject(
     await addTo(context, driveId, project);
     const statuses = DEFAULT_STATUSES.map(
       ([statusName, category, color, isDefault, closeReason, collapsed]) => ({
-        id: generateId(),
+        id: context.ids.id(),
         name: statusName,
         category,
         color,
@@ -582,7 +662,7 @@ export async function createProject(
     await run(context, input.workspaceId, [
       Workspace.actions.registerProject({
         entry: {
-          id: generateId(),
+          id: context.ids.id(),
           projectId,
           key: input.key,
           driveId,

@@ -23,7 +23,7 @@ It prints the drive id, the first document ids, `idsDigest` (sha256 over every i
 
 `--tickets` switches to the tracker dataset of 16 "Seed datasets": one workspace `seed-<seed>`, `--projects` projects (keys `SA`, `SB`, …) and `--tickets` tickets spread over them, plus `--members` (default 1) extra members. Everything goes through the product: `createAccount`, `createWorkspace` and `createProject` on the index subgraph; each ticket born with the ticket template and given `INIT_TICKET` through the reactor subgraph by the owner, who is in `ADMINS`, so the Switchboard signs it; the allocator numbers it. Extra members are written into the members roster as the bot with `addSecondMember` (`tests/harness/second-member/`), which UI tests use for a second browser context. Titles and priorities come from the seed. The command waits until `listTickets` lists every ticket with a number and prints the ids, the listed and numbered counts and the time.
 
-`--desktop` starts the Renown double and a desktop stack on random ports, claims the install as `owner`, approves the host key on the double's console page, then seeds it. `--keep` keeps the stack's data dir.
+Without `--desktop` the run is seeded as "How ids stay the same" says. `--desktop` starts the Renown double and a desktop stack on random ports, claims the install as `owner`, approves the host key on the double's console page, then seeds it. `--keep` keeps the stack's data dir.
 
 ## Use it from code
 
@@ -44,7 +44,15 @@ const { offlineEdits, autosaves, comments } = q17Inputs(17); // the Q17 fixtures
 
 ## How ids stay the same
 
-A `v2-required` document's id is `deriveDocumentId(documentType, createdAtUtcIso, nonce, protocolVersions)`. `seedHeader()` sets the creation time (counted from 2026-01-01) and the nonce (`seed-<seed>-<index>`) from the seed and derives the id; the reactor checks it against the header. Action ids and operation timestamps are still the reactor's own, so the operation history matches only in content. Criterion 16-4 (M1) asks for the same history; that needs seeded action ids and timestamps, which M1 adds.
+A `v2-required` document's id is `deriveDocumentId(documentType, createdAtUtcIso, nonce, protocolVersions)`. `pinHeader()` sets the creation time and the nonce and derives the id; the reactor checks it against the header. The M0 datasets use `seedHeader()`, whose time counts from 2026-01-01 by index and whose nonce is `seed-<seed>-<index>`.
+
+The tracker dataset in an in-process Switchboard pins its whole history, so the same seed gives the same document ids and operations on every machine. `startSeededTracker(seed)` (`tests/harness/seed/`) installs a `SeedTimeline` for the seed in its process and starts the Switchboard with:
+
+- the index subgraph with the timeline as the admin context's id source and clock (`AdminContext.ids`, `now`), and a fixed URL in place of the random port. The mutations then create documents from creation actions the timeline stamps, rather than through the reactor client, which draws its own ids and times. Production uses `randomIds`.
+- the product's processors, each fed one operation at a time, whose dispatched actions take their id and time (and an `at` input) from the operation that caused them.
+- a Switchboard key derived from the seed, since its key is the signer and the workspace's `switchboard.appKey`.
+
+The seed creates tickets through the Switchboard's client from actions the timeline stamps. Every id, input, time and hash then matches between runs; the action signatures don't, because Renown signs with ECDSA through WebCrypto, which uses a random nonce. `scripts/seed/tracker.test.ts` compares two runs. `--desktop` seeds over HTTP, and its ids and history are the stack's own.
 
 ## Rules
 

@@ -18,10 +18,12 @@ import { DOCUMENT_TYPES } from "./operations.js";
 
 export type { Grant, Policy, RosterIds };
 
-const TEMPLATES: Record<
-  string,
-  (rosters: RosterIds, foundingBotAddress: string) => Policy
-> = {
+export type TemplateBuilder = (
+  rosters: RosterIds,
+  foundingBotAddress: string,
+) => Policy;
+
+const TEMPLATES: Record<string, TemplateBuilder> = {
   [DOCUMENT_TYPES.ticket]: ticketPolicy,
   [DOCUMENT_TYPES.project]: projectPolicy,
   [DOCUMENT_TYPES.workspace]: workspacePolicy,
@@ -97,6 +99,22 @@ export function rosterPolicy(botAddresses: readonly string[]): Policy {
   };
 }
 
+/**
+ * Every template version this release knows, by version and document type.
+ * When a release changes a template, the previous version stays here, so a
+ * document born with it still counts as on-template and adoption brings it
+ * to the current version. Grant ids start with their version (`tl1-`), so
+ * two versions never share a grant id.
+ */
+export type TemplateVersions = ReadonlyMap<
+  number,
+  Readonly<Record<string, TemplateBuilder>>
+>;
+
+export const TEMPLATE_VERSIONS: TemplateVersions = new Map([
+  [POLICY_VERSION, TEMPLATES],
+]);
+
 export function templateFor(
   documentType: string,
   rosters: RosterIds,
@@ -116,29 +134,52 @@ const canonical = (grant: unknown) => {
 };
 
 /**
- * The check before adoption: the same grants as the template of the
+ * The check before adoption: the same grants as a template of the
  * document's type, in the same order, with the same ids, principals and
  * capabilities, and no `creator`. The founding bot may be any address the
- * workspace's bot has signed in as.
+ * workspace's bot has signed in as. Returns the version of the template the
+ * policy matches and the founding bot it names, or undefined for an
+ * off-template policy.
  */
+export function matchTemplate(
+  documentType: string,
+  auth: { grants?: unknown[]; creator?: unknown } | undefined,
+  rosters: RosterIds,
+  botAddresses: readonly string[],
+  known: TemplateVersions = TEMPLATE_VERSIONS,
+): { version: number; foundingBotAddress: string } | undefined {
+  if (!auth || auth.creator) return undefined;
+  const grants = auth.grants ?? [];
+  for (const [version, templates] of known) {
+    const build = templates[documentType];
+    if (!build) continue;
+    const foundingBotAddress = botAddresses.find((address) => {
+      const template = build(rosters, address);
+      return (
+        template.grants.length === grants.length &&
+        template.grants.every(
+          (grant, index) => canonical(grant) === canonical(grants[index]),
+        )
+      );
+    });
+    if (foundingBotAddress !== undefined)
+      return { version, foundingBotAddress };
+  }
+  return undefined;
+}
+
+/** True when the policy is a template this release knows, of any version. */
 export function onTemplate(
   documentType: string,
   auth: { grants?: unknown[]; creator?: unknown } | undefined,
   rosters: RosterIds,
   botAddresses: readonly string[],
+  known: TemplateVersions = TEMPLATE_VERSIONS,
 ): boolean {
-  if (!auth || auth.creator) return false;
-  const grants = auth.grants ?? [];
-  return botAddresses.some((address) => {
-    const template = templateFor(documentType, rosters, address);
-    return (
-      template !== undefined &&
-      template.grants.length === grants.length &&
-      template.grants.every(
-        (grant, index) => canonical(grant) === canonical(grants[index]),
-      )
-    );
-  });
+  return (
+    matchTemplate(documentType, auth, rosters, botAddresses, known) !==
+    undefined
+  );
 }
 
 /** The grants adoption sends again: every grant that names a roster, in order. */
