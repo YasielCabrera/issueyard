@@ -87,6 +87,44 @@ describe("loading a board", () => {
   });
 });
 
+describe("changing the grouping", () => {
+  it("shows none of the old grouping's groups while the new one loads", async () => {
+    // Held after the first call, so the new grouping stays loading.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    class Held extends FakeIndexApi {
+      override async ticketGroups(
+        input: Parameters<FakeIndexApi["ticketGroups"]>[0],
+      ) {
+        if (this.calls.length > 0) await held;
+        return super.ticketGroups(input);
+      }
+    }
+    const index = new Held();
+    index.rows = [row({ statusId: "tl-todo", priority: "HIGH" })];
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <IndexApiProvider api={index}>{children}</IndexApiProvider>
+    );
+    const { result, rerender } = renderHook(
+      (q: TicketQuery) => useTicketList(q),
+      { wrapper, initialProps: query() },
+    );
+    await waitFor(() =>
+      expect(result.current.groups.map((g) => g.key)).toEqual([
+        "status:tl-todo",
+      ]),
+    );
+    rerender(query({ group: "PRIORITY" }));
+    expect(result.current.groups).toEqual([]);
+    release();
+    await waitFor(() =>
+      expect(result.current.groups.map((g) => g.key)).toContain(
+        "priority:HIGH",
+      ),
+    );
+  });
+});
+
 describe("live refresh", () => {
   // AC 06-13
   it("shows another member's change after an indexChanges batch without a reload", async () => {
