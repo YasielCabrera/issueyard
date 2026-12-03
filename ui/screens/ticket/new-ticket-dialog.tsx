@@ -404,7 +404,7 @@ export function NewTicketDialog(props: {
           placeholder={t("ticket.new.titlePlaceholder")}
           value={draft.title}
           maxLength={500}
-          className="bg-transparent text-lg font-semibold outline-none placeholder:text-muted-foreground"
+          className="bg-transparent text-lg font-semibold rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
           onChange={(e) => setDraft({ title: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
@@ -418,7 +418,7 @@ export function NewTicketDialog(props: {
           placeholder={t("ticket.description.placeholder")}
           value={draft.description}
           maxLength={20_000}
-          className="field-sizing-content min-h-20 resize-none bg-transparent font-mono text-sm outline-none placeholder:text-muted-foreground"
+          className="field-sizing-content min-h-20 resize-none bg-transparent font-mono text-sm rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
           onChange={(e) => setDraft({ description: e.target.value })}
         />
         <div className="mt-4 flex flex-wrap gap-2">

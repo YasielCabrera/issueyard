@@ -655,7 +655,7 @@ function QuickAdd(props: { group: LoadedGroup }) {
         onChange={(event) => setTitle(event.target.value)}
         aria-label={t("views.table.quickAdd")}
         placeholder={t("views.table.quickAdd")}
-        className="h-8 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className="h-8 flex-1 bg-transparent text-sm rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
         disabled={busy}
       />
     </form>

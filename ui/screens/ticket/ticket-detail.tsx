@@ -653,7 +653,7 @@ function TitleField(props: {
       value={draft}
       rows={1}
       maxLength={500}
-      className="field-sizing-content w-full resize-none bg-transparent text-lg leading-snug font-semibold outline-none"
+      className="field-sizing-content w-full resize-none bg-transparent text-lg leading-snug font-semibold rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onChange={(e) => setDraft(e.target.value.replace(/[\r\n]+/g, " "))}
       onBlur={commit}
       onKeyDown={(e) => {

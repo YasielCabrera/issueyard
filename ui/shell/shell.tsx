@@ -12,6 +12,9 @@ import { Header } from "./header.js";
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {
   if (typeof document === "undefined") return true;
+  // Below 1024 px the sidebar starts as the rail (12 §7); below 768 px it is
+  // a sheet, which opens on its own.
+  if (window.innerWidth < 1024) return false;
   return !document.cookie.split("; ").includes("sidebar_state=false");
 }
 

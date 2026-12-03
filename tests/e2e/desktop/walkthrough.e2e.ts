@@ -3,47 +3,15 @@
 // ticket and edits every field, adds a sub-ticket, a relation, a comment
 // with a reply and a reaction and an attachment, undoes an edit, archives,
 // moves and deletes. The steps share one stack and run in order.
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
+import { createProject, newTicket, pick } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "walkthrough" } });
 test.describe.configure({ mode: "serial" });
 
 const panel = (page: Page) => page.locator("[data-slot=ticket-panel]");
-
-async function pick(
-  page: Page,
-  scope: Locator,
-  property: string,
-  option: string | RegExp,
-  multi = false,
-) {
-  await scope
-    .getByRole("button", { name: property, exact: true })
-    .first()
-    .click();
-  await page.getByRole("option", { name: option }).first().click();
-  if (multi) await page.keyboard.press("Escape");
-  await expect(page.getByRole("option")).toHaveCount(0);
-}
-
-async function createProject(page: Page, name: string, key: string) {
-  const dialog = page.getByRole("dialog", { name: t("project.create.title") });
-  await dialog.getByLabel(t("project.create.name")).fill(name);
-  await dialog.getByLabel(t("project.create.key")).fill(key);
-  await dialog
-    .getByRole("button", { name: t("project.create.submit") })
-    .click();
-  await expect(dialog).toHaveCount(0);
-}
-
-async function newTicket(page: Page, title: string) {
-  const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
-  await dialog.getByLabel(t("ticket.title"), { exact: true }).fill(title);
-  await dialog.getByLabel(t("ticket.title"), { exact: true }).press("Enter");
-  await expect(dialog).toHaveCount(0);
-}
 
 // AC 12-11, AC 05-1, AC 05-3, AC 05-25
 test("one person creates a workspace, projects and a ticket, and edits it end to end", async ({

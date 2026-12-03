@@ -95,37 +95,40 @@ export function ShellWorkspace(props: { children: ReactNode }) {
   useEffect(() => {
     if (found && slug) rememberWorkspace(slug);
   }, [found, slug]);
-  if (!driveId || !slug)
-    return (
-      <StatusContext.Provider value="none">
-        {props.children}
-      </StatusContext.Provider>
-    );
-  const loader = (
+  const loader = driveId && slug && (
     <Suspense fallback={null}>
       <WorkspaceLoader key={driveId} driveId={driveId} onLoad={setLoaded} />
     </Suspense>
   );
-  const status: WorkspaceStatus =
-    current?.data === null ? "missing" : current?.data ? "ready" : "loading";
-  if (!current?.data)
-    return (
-      <StatusContext.Provider value={status}>
-        {loader}
-        {props.children}
-      </StatusContext.Provider>
-    );
+  const status: WorkspaceStatus = !loader
+    ? "none"
+    : current?.data === null
+      ? "missing"
+      : current?.data
+        ? "ready"
+        : "loading";
+  const workspace = current?.data;
+  const data = useMemo(
+    () => (workspace && slug ? { ...workspace, slug } : null),
+    [workspace, slug],
+  );
+  // One tree in every state: a provider that appears only once the data
+  // arrives would remount the header, sidebar and page under it. The
+  // context holds `WorkspaceData | null`, and useOptionalWorkspace reads the
+  // null; WorkspaceProvider's prop type just doesn't say so.
   return (
     <StatusContext.Provider value={status}>
       {loader}
-      <WorkspaceProvider data={{ ...current.data, slug }}>
-        <ViewsContext.Provider value={current.views}>
+      <WorkspaceProvider data={data as WorkspaceData}>
+        <ViewsContext.Provider value={current?.views ?? NO_VIEWS}>
           {props.children}
         </ViewsContext.Provider>
       </WorkspaceProvider>
     </StatusContext.Provider>
   );
 }
+
+const NO_VIEWS: PHDocument[] = [];
 
 /** Saved view documents for tests, which render screens without the shell. */
 export function WorkspaceViewsProvider(props: {

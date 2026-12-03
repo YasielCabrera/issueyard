@@ -210,7 +210,10 @@ export function PullRequestPills(props: { row: TicketRow }) {
 
 export function UpdatedLine(props: { row: TicketRow; now: Date }) {
   return (
-    <span className="truncate text-[11px] text-muted-foreground/70">
+    <span
+      data-updated
+      className="truncate text-[11px] text-muted-foreground/70"
+    >
       {t("views.card.updated", {
         when: formatRelative(props.row.updatedAt, props.now),
       })}

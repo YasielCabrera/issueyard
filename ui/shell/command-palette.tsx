@@ -200,20 +200,24 @@ function Palette(props: {
       ? found
       : { ref: null, here: [], elsewhere: [] };
 
+  // Keyed on ids, not objects: a re-render of the workspace must not search
+  // again (each search counts against the index's rate limit).
+  const workspaceId = data?.workspaceId;
+  const projectId = inProject?.id ?? null;
   useEffect(() => {
-    if (!searchable || !data || !index) return;
+    if (!searchable || !workspaceId || !index) return;
     let live = true;
-    const scoped = thisProject && inProject ? inProject.id : null;
+    const scoped = thisProject ? projectId : null;
     void (async () => {
       const [ref, here, all] = await Promise.all([
         looksLikeRef(text)
           ? index
-              .resolveRef({ workspaceId: data.workspaceId, ref: text })
+              .resolveRef({ workspaceId: workspaceId, ref: text })
               .catch(() => null)
           : null,
         index
           .searchTickets({
-            workspaceId: data.workspaceId,
+            workspaceId: workspaceId,
             text,
             projectId: scoped,
             first: 8,
@@ -221,7 +225,7 @@ function Palette(props: {
           .catch(() => []),
         scoped
           ? index
-              .searchTickets({ workspaceId: data.workspaceId, text, first: 13 })
+              .searchTickets({ workspaceId: workspaceId, text, first: 13 })
               .catch(() => [])
           : [],
       ]);
@@ -230,7 +234,7 @@ function Palette(props: {
           ? ((
               await index
                 .ticketsByIds({
-                  workspaceId: data.workspaceId,
+                  workspaceId: workspaceId,
                   ids: [ref.ticketId],
                 })
                 .catch(() => [])
@@ -250,7 +254,7 @@ function Palette(props: {
     return () => {
       live = false;
     };
-  }, [searchable, searchKey, data, index, text, thisProject, inProject]);
+  }, [searchable, searchKey, workspaceId, index, text, thisProject, projectId]);
 
   const go = (to: string, extra: Record<string, string> = {}) => {
     props.close();
@@ -333,7 +337,10 @@ function Palette(props: {
         )}
       </div>
       <CommandList className="max-h-[420px]">
-        <CommandEmpty>{t("palette.empty")}</CommandEmpty>
+        {/* cmdk counts only the items it scored, not the index's hits. */}
+        {!hits.ref && hits.here.length === 0 && hits.elsewhere.length === 0 && (
+          <CommandEmpty>{t("palette.empty")}</CommandEmpty>
+        )}
         {page && target && (
           <TicketActionPage target={target} page={page} close={props.close} />
         )}
