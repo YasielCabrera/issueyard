@@ -1,0 +1,423 @@
+/**
+ * A workspace, a project and the recorded GitHub double, with the real
+ * reducers over in-memory documents, for github-sync's processor tests.
+ * Writes are signed by the bot unless a test signs as a member, and each
+ * applied operation is delivered to the service as `onOperations` would.
+ */
+import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
+import type { Action, OperationWithContext, PHDocument } from "document-model";
+import { generateId } from "document-model";
+import { Project } from "../../../document-models/project/index.js";
+import { projectDefaults } from "../../../document-models/project/defaults.js";
+import { Ticket } from "../../../document-models/ticket/index.js";
+import { Workspace } from "../../../document-models/workspace/index.js";
+import { signedBy } from "../../../document-models/shared/testing.js";
+import {
+  GitHubDouble,
+  type RepoState,
+} from "../../../tests/harness/github/index.js";
+import { TestClock } from "../../../tests/harness/clock/index.js";
+import { memoryRateLimits, resetClientState } from "../client.js";
+import { up } from "../migrations.js";
+import type { GithubSyncDB } from "../schema.js";
+import { GithubSyncService, type ServicePorts } from "../service.js";
+import { TokenSources } from "../sources.js";
+import { TokenStore } from "../store.js";
+import { clearHostCache } from "../hosts.js";
+import {
+  projectOf,
+  ticketOf,
+  workspaceOf,
+  type ProjectView,
+  type TicketView,
+  type WorkspaceView,
+} from "../views.js";
+
+export const BOT = "0x00000000000000000000000000000000000000b0";
+export const BOT_KEY = "did:key:bot";
+export const ALICE = "0x00000000000000000000000000000000000000a1";
+export const BOB = "0x00000000000000000000000000000000000000b2";
+export const WORKSPACE_ID = "workspace-1";
+export const DRIVE_ID = "drive-1";
+
+type Doc = PHDocument & { state: { global: unknown } };
+
+const MODELS: Record<
+  string,
+  {
+    reducer: (doc: never, action: never) => unknown;
+    utils: { createDocument(): unknown };
+  }
+> = {
+  "ticket-landia/ticket": Ticket as never,
+  "ticket-landia/project": Project as never,
+  "ticket-landia/workspace": Workspace as never,
+};
+
+process.env.TICKET_LANDIA_TOKEN_KEY ??= Buffer.alloc(32, 7).toString("base64");
+
+export class World {
+  readonly docs = new Map<string, Doc>();
+  readonly numbers: string[] = [];
+  readonly delivered: OperationWithContext[] = [];
+  service!: GithubSyncService;
+  db!: IRelationalDb<GithubSyncDB>;
+  /** Set to make the next `createInDrive` throw, as a crash would. */
+  crashOn: ((step: string, documentId: string) => boolean) | null = null;
+  projectId = "";
+  readonly rosters = {
+    owners: "roster-owners",
+    admins: "roster-admins",
+    members: "roster-members",
+    guests: "roster-guests",
+    bots: "roster-bots",
+  };
+
+  constructor(
+    readonly clock: TestClock,
+    readonly github: GitHubDouble,
+  ) {}
+
+  static async start(start = "2026-03-02T10:00:00Z"): Promise<World> {
+    resetClientState();
+    clearHostCache();
+    const clock = new TestClock(start);
+    const github = new GitHubDouble({ now: () => clock.nowMs() });
+    const world = new World(clock, github);
+    await world.open();
+    return world;
+  }
+
+  /** A fresh service over the same tables and documents: a Switchboard restart. */
+  async open(): Promise<void> {
+    this.db ??= createTestRelationalDb() as unknown as IRelationalDb<GithubSyncDB>;
+    await up(this.db);
+    resetClientState();
+    const store = new TokenStore(this.db, this.clock, this.github.resolveHost);
+    const sources = new TokenSources(store, {
+      clock: this.clock,
+      exec: this.github.exec,
+      clientId: () => this.github.clientId,
+      http: {
+        fetch: this.github.fetch,
+        resolveHost: this.github.resolveHost,
+        rates: memoryRateLimits(),
+      },
+    });
+    const ports: ServicePorts = {
+      clock: this.clock,
+      read: async (id) => this.docs.get(id) as never,
+      execute: async (id, actions) => this.apply(id, actions, BOT, BOT_KEY),
+      createInDrive: async (_driveId, document) => {
+        if (this.crashOn?.("create", document.header.id))
+          throw new Error("crash");
+        if (this.docs.has(document.header.id))
+          throw new Error("Document already exists");
+        this.docs.set(document.header.id, document as Doc);
+      },
+      reserveNumbers: async (_projectId, ids) => {
+        for (const id of ids)
+          if (!this.numbers.includes(id)) this.numbers.push(id);
+        return ids.map((id) => this.numbers.indexOf(id) + 1);
+      },
+      sortKeys: async (projectId, statusId) =>
+        this.tickets()
+          .filter((t) => t.projectId === projectId && t.statusId === statusId)
+          .map((t) => t.sortKey),
+      hostKey: () => BOT_KEY,
+      sources,
+      attachmentFragments: async () => new Map(),
+      workspaces: async () => this.ofType("ticket-landia/workspace"),
+      tickets: async () => this.ofType("ticket-landia/ticket"),
+      projects: async () => this.ofType("ticket-landia/project"),
+    };
+    this.service = new GithubSyncService(
+      this.db,
+      ports,
+      () => this.github.clientId,
+    );
+  }
+
+  private ofType(type: string) {
+    return [...this.docs.values()].filter(
+      (doc) => doc.header.documentType === type,
+    ) as never[];
+  }
+
+  /** Applies actions with the real reducer, signed as `address`, and delivers each applied one. */
+  async apply(
+    id: string,
+    actions: Action[],
+    address: string,
+    appKey: string,
+  ): Promise<boolean> {
+    let ok = true;
+    for (const raw of actions) {
+      if (this.crashOn?.("execute", id)) throw new Error("crash");
+      const doc = this.docs.get(id);
+      if (!doc) return false;
+      const model = MODELS[doc.header.documentType];
+      const action = {
+        ...signedBy(raw, address, appKey),
+        timestampUtcMs: this.clock.now().toISOString(),
+      };
+      const next = model.reducer(doc as never, action as never) as Doc;
+      const operation = (
+        next.operations as Record<string, unknown[]>
+      ).global.at(-1) as {
+        error?: string;
+      };
+      this.docs.set(id, next);
+      if (operation?.error) {
+        ok = false;
+        continue;
+      }
+      const entry = {
+        operation,
+        context: {
+          documentId: id,
+          documentType: doc.header.documentType,
+          scope: "global",
+          branch: "main",
+          ordinal: this.delivered.length + 1,
+          resultingState: JSON.stringify(next.state),
+        },
+      } as unknown as OperationWithContext;
+      this.delivered.push(entry);
+      await this.service.onOperations([entry]);
+    }
+    return ok;
+  }
+
+  /** As a member: Alice by default. */
+  as(address: string, id: string, actions: Action[]) {
+    return this.apply(id, actions, address, `did:key:${address.slice(2, 8)}`);
+  }
+
+  private create(type: string, id: string): Doc {
+    const doc = MODELS[type].utils.createDocument() as Doc;
+    (doc.header as { id: string }).id = id;
+    this.docs.set(id, doc);
+    return doc;
+  }
+
+  /** A workspace owned by this Switchboard, with Alice (admin) and Bob (member). */
+  async workspace(): Promise<void> {
+    for (const [role, id] of Object.entries(this.rosters))
+      this.docs.set(id, {
+        header: { id, documentType: "powerhouse/reactor-group" },
+        state: {
+          global: {
+            members:
+              role === "admins"
+                ? [ALICE]
+                : role === "members"
+                  ? [BOB]
+                  : role === "bots"
+                    ? [BOT]
+                    : [],
+          },
+        },
+      } as never);
+    this.create("ticket-landia/workspace", WORKSPACE_ID);
+    const at = this.clock.iso();
+    await this.apply(
+      WORKSPACE_ID,
+      [
+        Workspace.actions.initWorkspace({
+          name: "Acme",
+          slug: "acme",
+          switchboard: { address: BOT, appKey: BOT_KEY, url: null },
+          rosters: this.rosters,
+          settings: { defaultProjectId: null, autoWatch: true },
+          at,
+        }),
+        ...[ALICE, BOB].map((address, index) =>
+          Workspace.actions.upsertMemberProfile({
+            profile: {
+              id: `profile-${index}`,
+              address,
+              handle: index ? "bob" : "alice",
+              displayName: index ? "Bob" : "Alice",
+              avatarUrl: null,
+              githubLogin: null,
+              githubUserId: null,
+              autoWatch: null,
+              joinedAt: at,
+            },
+            at,
+          }),
+        ),
+      ],
+      BOT,
+      BOT_KEY,
+    );
+  }
+
+  async project(key = "WEB"): Promise<string> {
+    const id = `project-${key.toLowerCase()}`;
+    this.create("ticket-landia/project", id);
+    const defaults = projectDefaults(
+      (name) => `status-${name.toLowerCase().replace(/ /g, "-")}`,
+    );
+    await this.apply(
+      id,
+      [
+        Project.actions.initProject({
+          workspaceId: WORKSPACE_ID,
+          key,
+          name: key,
+          restricted: false,
+          rosterId: null,
+          ...defaults,
+          at: this.clock.iso(),
+        } as never),
+      ],
+      BOT,
+      BOT_KEY,
+    );
+    await this.apply(
+      WORKSPACE_ID,
+      [
+        Workspace.actions.registerProject({
+          entry: {
+            id: `entry-${id}`,
+            projectId: id,
+            key,
+            driveId: DRIVE_ID,
+            restricted: false,
+            rosterId: null,
+            archived: false,
+          },
+          at: this.clock.iso(),
+        }),
+      ],
+      BOT,
+      BOT_KEY,
+    );
+    this.projectId ||= id;
+    return id;
+  }
+
+  /** A `GH_CLI` connection owned by Alice: `gh` is logged in as `login`. */
+  async connectGhCli(login = "alice-gh", id = "connection-1"): Promise<string> {
+    this.github.ghLogin(login);
+    const secretRef = `gh-cli:github.com:${login}`;
+    await this.service.sources.store.putSecret({
+      secretRef,
+      ownerAddress: ALICE,
+      host: "github.com",
+      kind: "GH_CLI",
+      accountLogin: login,
+      githubUserId: 1,
+    });
+    await this.apply(
+      WORKSPACE_ID,
+      [
+        Workspace.actions.addGithubConnection({
+          connection: {
+            id,
+            host: "github.com",
+            kind: "GH_CLI",
+            accountLogin: login,
+            ownerAddress: ALICE,
+            secretRef,
+            createdAt: this.clock.iso(),
+          },
+          at: this.clock.iso(),
+        }),
+      ],
+      BOT,
+      BOT_KEY,
+    );
+    return id;
+  }
+
+  /** Binds `repo` to the project as Alice, which starts its import. */
+  async bind(
+    repo: RepoState,
+    options: Partial<{
+      id: string;
+      projectId: string;
+      connectionId: string;
+      syncMode: "OFF" | "IMPORT" | "TWO_WAY";
+      importClosedSince: string | null;
+      intakeStatusId: string;
+    }> = {},
+  ): Promise<string> {
+    const id = options.id ?? `repo-${generateId().slice(0, 8)}`;
+    await this.as(ALICE, options.projectId ?? this.projectId, [
+      Project.actions.addRepository({
+        repository: {
+          id,
+          host: "github.com",
+          owner: repo.owner,
+          name: repo.name,
+          githubRepoId: repo.id,
+          connectionId: options.connectionId ?? "connection-1",
+          syncMode: options.syncMode ?? "TWO_WAY",
+          intakeStatusId: options.intakeStatusId ?? "status-backlog",
+          importClosedSince: options.importClosedSince ?? null,
+          isDefault: false,
+          publishNewTickets: true,
+        },
+        at: this.clock.iso(),
+      }),
+    ]);
+    return id;
+  }
+
+  /** Lets every due run finish, then returns. */
+  async settle(): Promise<void> {
+    await this.service.scheduler.settle();
+  }
+
+  /** Moves the clock and lets the schedule run what fell due. */
+  async advance(ms: number, step = 5_000): Promise<void> {
+    for (let moved = 0; moved < ms; moved += step) {
+      this.clock.advance(Math.min(step, ms - moved));
+      await this.service.scheduler.tick();
+      await this.settle();
+    }
+  }
+
+  workspaceView(): WorkspaceView {
+    return workspaceOf(this.docs.get(WORKSPACE_ID) as never)!;
+  }
+
+  projectView(id = this.projectId): ProjectView {
+    return projectOf(this.docs.get(id) as never)!;
+  }
+
+  ticket(id: string): TicketView {
+    return ticketOf(this.docs.get(id) as never)!;
+  }
+
+  tickets(): TicketView[] {
+    return [...this.docs.values()].flatMap((doc) => {
+      const ticket = ticketOf(doc as never);
+      return ticket ? [ticket] : [];
+    });
+  }
+
+  ticketOfIssue(number: number, githubRepoId?: number): TicketView | undefined {
+    return this.tickets().find(
+      (t) =>
+        t.github?.number === number &&
+        (githubRepoId == null || t.github.githubRepoId === githubRepoId),
+    );
+  }
+
+  operations(id: string): { type: string; signer?: string }[] {
+    const doc = this.docs.get(id)!;
+    return (
+      (doc.operations as Record<string, { action: { type: string } }[]>)
+        .global ?? []
+    ).map((op) => ({ type: op.action.type }));
+  }
+
+  async close(): Promise<void> {
+    await this.db.destroy();
+  }
+}

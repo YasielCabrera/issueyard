@@ -9,6 +9,7 @@ import { up as allocatorUp } from "../../processors/allocator/migrations.js";
 import type { AllocatorDB } from "../../processors/allocator/schema.js";
 import { AllocatorService } from "../../processors/allocator/service.js";
 import { automationFactoryBuilder } from "../../processors/automation/index.js";
+import { githubSyncFactoryBuilder } from "../../processors/github-sync/index.js";
 import { processorFactoryBuilders } from "../../processors/switchboard.js";
 import {
   TicketIndex,
@@ -50,6 +51,7 @@ describe("processors", () => {
       ticketIndexFactoryBuilder,
       allocatorFactoryBuilder,
       automationFactoryBuilder,
+      githubSyncFactoryBuilder,
     ]);
     const records = [];
     for (const builder of processorFactoryBuilders) {
@@ -68,6 +70,7 @@ describe("processors", () => {
       { id: "ticket-index", startFrom: "beginning", replayState: "exact" },
       { id: "allocator", startFrom: "beginning", replayState: "latest" },
       { id: "automation", startFrom: "current", replayState: "latest" },
+      { id: "github-sync", startFrom: "current", replayState: "latest" },
     ]);
     const manifest = JSON.parse(
       readFileSync(join(REPO, "powerhouse.manifest.json"), "utf8"),
@@ -77,6 +80,7 @@ describe("processors", () => {
     expect(manifest.processors.map((p) => p.id).sort()).toEqual([
       "allocator",
       "automation",
+      "github-sync",
       "ticket-index",
     ]);
 

@@ -46,6 +46,10 @@
     {
       "name": "Automation",
       "id": "automation"
+    },
+    {
+      "name": "GitHub Sync",
+      "id": "github-sync"
     }
   ],
   "subgraphs": [

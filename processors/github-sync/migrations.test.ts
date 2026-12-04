@@ -109,6 +109,20 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "expires_at",
     "spent_at",
   ],
+  processor_locks: ["name", "holder", "heartbeat"],
+  repository_runs: [
+    "repository_id",
+    "workspace_id",
+    "project_id",
+    "last_run_at",
+    "last_synced_at",
+    "last_error",
+    "error_count",
+    "reported_error",
+    "import_state",
+    "vanished_at",
+    "open_issue_count",
+  ],
 };
 
 describe("github-sync tables", () => {

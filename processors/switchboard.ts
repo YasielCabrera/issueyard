@@ -5,10 +5,12 @@
 import type { ProcessorFactoryBuilder } from "@powerhousedao/reactor-browser";
 import { allocatorFactoryBuilder } from "./allocator/index.js";
 import { automationFactoryBuilder } from "./automation/index.js";
+import { githubSyncFactoryBuilder } from "./github-sync/index.js";
 import { ticketIndexFactoryBuilder } from "./ticket-index/index.js";
 
 export const processorFactoryBuilders: ProcessorFactoryBuilder[] = [
   ticketIndexFactoryBuilder,
   allocatorFactoryBuilder,
   automationFactoryBuilder,
+  githubSyncFactoryBuilder,
 ];

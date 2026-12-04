@@ -514,6 +514,8 @@ One convention for every field:
 | `FORBIDDEN` | The caller can read the target but lacks the role | `requiredRole` |
 | `NOT_FOUND` | The target doesn't exist or the caller can't read it | `kind` |
 | `INVALID_INPUT` | An argument is malformed: a filter set that isn't an object, a cursor from other arguments, `subGroup` equal to `group`, a `BurnupSource` without its id | `argument` |
+| `HOST_NOT_ALLOWED` | A GitHub host outside `TICKET_LANDIA_GITHUB_HOSTS`, or one that resolves to a private or link-local address ([14 §7](14-security.md#7-github-integration-hardening)) | — |
+| `ENV_NOT_ALLOWED` | An `env:` secret reference other than `GH_TOKEN` or `GITHUB_TOKEN` | — |
 | `LIMIT_EXCEEDED` | An argument is over its limit (`first`, `ids`, `text`, `filters`, `firstPerGroup`, `limit`), or a connection that already has an `indexChanges` subscription opens a second (`argument: "indexChanges"`, `limit: 1`) | `argument`, `limit` |
 | `RATE_LIMITED` | Over a rate limit of [14 §9](14-security.md#9-api-limits) | `retryAfter` (seconds) |
 | `QUERY_TIMEOUT` | The index query passed the 5 s statement timeout | — |

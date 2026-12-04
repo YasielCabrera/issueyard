@@ -131,6 +131,38 @@ export interface GithubGrantsTable {
   spent_at: Date | null;
 }
 
+/**
+ * The timer lock of 02 "Processor instances". One row per timer name.
+ * A second factory call in this process holds a different `holder` and
+ * waits until `heartbeat` expires.
+ */
+export interface ProcessorLocksTable {
+  name: string;
+  holder: string;
+  heartbeat: Date;
+}
+
+/**
+ * One row per bound repository: its last run, its error and backoff, the
+ * initial import's progress, the last vanished-issue check, and the error
+ * `SET_SYNC_STATUS` last wrote, so the project document only changes when
+ * the error does (08 "Idempotency").
+ */
+export interface RepositoryRunsTable {
+  repository_id: string;
+  workspace_id: string;
+  project_id: string;
+  last_run_at: Date | null;
+  last_synced_at: Date | null;
+  last_error: string | null;
+  error_count: number;
+  reported_error: string | null;
+  /** JSON: `{phase, page, imported, total}` while the import runs; null once done. */
+  import_state: string | null;
+  vanished_at: Date | null;
+  open_issue_count: number | null;
+}
+
 export interface GithubSyncDB {
   issue_links: IssueLinksTable;
   repository_bindings: RepositoryBindingsTable;
@@ -145,4 +177,6 @@ export interface GithubSyncDB {
   attachment_links: AttachmentLinksTable;
   github_secrets: GithubSecretsTable;
   github_grants: GithubGrantsTable;
+  processor_locks: ProcessorLocksTable;
+  repository_runs: RepositoryRunsTable;
 }

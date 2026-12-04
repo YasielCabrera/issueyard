@@ -14,6 +14,8 @@ export const GITHUB_SYNC_TABLES = [
   "attachment_links",
   "github_secrets",
   "github_grants",
+  "processor_locks",
+  "repository_runs",
 ] as const;
 
 const ID = "varchar(255)";
@@ -22,7 +24,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("issue_links")
     .addColumn("workspace_id", ID, (col) => col.notNull())
-    .addColumn("github_repo_id", "integer", (col) => col.notNull())
+    .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
     .addColumn("ticket_id", ID, (col) => col.notNull().unique())
     .addColumn("project_id", ID, (col) => col.notNull())
@@ -39,7 +41,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("repository_bindings")
     .addColumn("workspace_id", ID, (col) => col.notNull())
-    .addColumn("github_repo_id", "integer", (col) => col.notNull())
+    .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("project_id", ID, (col) => col.notNull())
     .addColumn("repository_id", ID, (col) => col.notNull().unique())
     .addColumn("bound_at", "timestamptz", (col) => col.notNull())
@@ -90,7 +92,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("issue_cursors")
     .addColumn("workspace_id", ID, (col) => col.notNull())
-    .addColumn("github_repo_id", "integer", (col) => col.notNull())
+    .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
     .addColumn("seen_updated_at", "timestamptz", (col) => col.notNull())
     .addPrimaryKeyConstraint("issue_cursors_pk", [
@@ -131,8 +133,8 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("comment_map")
     .addColumn("workspace_id", ID, (col) => col.notNull())
-    .addColumn("github_repo_id", "integer", (col) => col.notNull())
-    .addColumn("github_comment_id", "integer", (col) => col.notNull())
+    .addColumn("github_repo_id", "bigint", (col) => col.notNull())
+    .addColumn("github_comment_id", "bigint", (col) => col.notNull())
     .addColumn("ticket_id", ID, (col) => col.notNull())
     .addColumn("comment_id", ID, (col) => col.notNull())
     .addPrimaryKeyConstraint("comment_map_pk", [
@@ -170,7 +172,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("host", "text", (col) => col.notNull())
     .addColumn("kind", "text", (col) => col.notNull())
     .addColumn("account_login", "text", (col) => col.notNull())
-    .addColumn("github_user_id", "integer")
+    .addColumn("github_user_id", "bigint")
     .addColumn("access_token", "text")
     .addColumn("access_token_expires_at", "timestamptz")
     .addColumn("refresh_token", "text")
@@ -187,9 +189,33 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("host", "text", (col) => col.notNull())
     .addColumn("kind", "text", (col) => col.notNull())
     .addColumn("account_login", "text", (col) => col.notNull())
-    .addColumn("github_user_id", "integer")
+    .addColumn("github_user_id", "bigint")
     .addColumn("expires_at", "timestamptz", (col) => col.notNull())
     .addColumn("spent_at", "timestamptz")
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("processor_locks")
+    .addColumn("name", "text", (col) => col.primaryKey())
+    .addColumn("holder", "text", (col) => col.notNull())
+    .addColumn("heartbeat", "timestamptz", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("repository_runs")
+    .addColumn("repository_id", ID, (col) => col.primaryKey())
+    .addColumn("workspace_id", ID, (col) => col.notNull())
+    .addColumn("project_id", ID, (col) => col.notNull())
+    .addColumn("last_run_at", "timestamptz")
+    .addColumn("last_synced_at", "timestamptz")
+    .addColumn("last_error", "text")
+    .addColumn("error_count", "integer", (col) => col.notNull().defaultTo(0))
+    .addColumn("reported_error", "text")
+    .addColumn("import_state", "text")
+    .addColumn("vanished_at", "timestamptz")
+    .addColumn("open_issue_count", "integer")
     .ifNotExists()
     .execute();
 }

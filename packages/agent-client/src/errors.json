@@ -1158,6 +1158,20 @@
       }
     },
     {
+      "code": "HOST_NOT_ALLOWED",
+      "raisedBy": ["addGitHubConnection"],
+      "sentence": {
+        "en": "That GitHub host isn't allowed."
+      }
+    },
+    {
+      "code": "ENV_NOT_ALLOWED",
+      "raisedBy": ["addGitHubConnection"],
+      "sentence": {
+        "en": "That environment variable can't be used as a GitHub token."
+      }
+    },
+    {
       "code": "DEAD_LETTER_NOT_FOUND",
       "raisedBy": ["clearDeadLetter"],
       "sentence": {
