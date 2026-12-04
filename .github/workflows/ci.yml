@@ -4,9 +4,10 @@
 # (docs/roadmap.md, "The app runs in a browser until chunk 5").
 name: CI
 
+# Every commit of a pull request is a push, so pushes alone run CI once per
+# commit; a pull_request trigger as well ran every job twice.
 on:
   push:
-  pull_request:
   workflow_dispatch:
   schedule:
     - cron: "0 3 * * *"
