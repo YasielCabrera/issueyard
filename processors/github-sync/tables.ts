@@ -3,6 +3,7 @@
  * private tables"). Every write is an upsert or a guarded update, because
  * processors and timers deliver at least once (08 "Idempotency").
  */
+import { randomBytes } from "node:crypto";
 import type { Kysely } from "kysely";
 import type { GithubSyncDB } from "./schema.js";
 
@@ -22,7 +23,8 @@ export type Binding = {
   projectId: string;
   repositoryId: string;
   boundAt: Date;
-  modeSwitchKeep: "LOCAL" | "REMOTE" | null;
+  /** The mode-switch answer; `PENDING` while the question is open (08 "Sync modes"). */
+  modeSwitchKeep: "LOCAL" | "REMOTE" | "PENDING" | null;
   defaultBranch: string | null;
 };
 
@@ -212,7 +214,10 @@ export class SyncTables {
         .execute();
   }
 
-  async setModeSwitch(repositoryId: string, keep: "LOCAL" | "REMOTE" | null) {
+  async setModeSwitch(
+    repositoryId: string,
+    keep: "LOCAL" | "REMOTE" | "PENDING" | null,
+  ) {
     await this.db
       .updateTable("repository_bindings")
       .set({ mode_switch_keep: keep })
@@ -354,6 +359,40 @@ export class SyncTables {
           .doUpdateSet({ ticket_id: row.ticketId, comment_id: row.commentId }),
       )
       .execute();
+  }
+
+  // ---- Attachment stand-ins ----
+
+  /**
+   * The opaque id of an attachment fragment of one document: the row's id
+   * when it exists, else a new random 128-bit id (08 "Body rendering").
+   */
+  async attachmentId(input: {
+    workspaceId: string;
+    documentId: string;
+    attachmentRef: string;
+    markdown: string;
+  }): Promise<string> {
+    const known = await this.db
+      .selectFrom("attachment_links")
+      .select("id")
+      .where("workspace_id", "=", input.workspaceId)
+      .where("document_id", "=", input.documentId)
+      .where("markdown", "=", input.markdown)
+      .executeTakeFirst();
+    if (known) return known.id;
+    const id = randomBytes(16).toString("base64url");
+    await this.db
+      .insertInto("attachment_links")
+      .values({
+        id,
+        workspace_id: input.workspaceId,
+        document_id: input.documentId,
+        attachment_ref: input.attachmentRef,
+        markdown: input.markdown,
+      })
+      .execute();
+    return id;
   }
 
   // ---- Runs ----

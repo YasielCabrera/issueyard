@@ -216,43 +216,12 @@ export const ROUTES: RouteSpec[] = [
     path: "github/projects/:projectId/status-holds/:statusId/confirm",
     role: "ADMIN",
     target: "project",
-    handle: async (service, call) => {
-      const db = service.tables.db;
-      const hold = await db
-        .selectFrom("repository_status_holds")
-        .selectAll()
-        .where("project_id", "=", call.params.projectId)
-        .where("status_id", "=", call.params.statusId)
-        .executeTakeFirst();
-      if (!hold) throw new GitHubError("NOT_FOUND", "No hold for this status.");
-      const tickets = JSON.parse(hold.ticket_ids) as string[];
-      const now = service.clock.now();
-      for (const ticketId of tickets)
-        await db
-          .insertInto("push_queue")
-          .values({
-            ticket_id: ticketId,
-            comment_id: "",
-            due_at: now,
-            queued_at: now,
-            held_fields: "[]",
-            rejected: "[]",
-            error: null,
-            attempt_at: null,
-          })
-          .onConflict((conflict) =>
-            conflict
-              .columns(["ticket_id", "comment_id"])
-              .doUpdateSet({ due_at: now }),
-          )
-          .execute();
-      await db
-        .deleteFrom("repository_status_holds")
-        .where("project_id", "=", call.params.projectId)
-        .where("status_id", "=", call.params.statusId)
-        .execute();
-      return { queued: tickets.length };
-    },
+    handle: async (service, call) => ({
+      queued: await service.confirmStatusHold(
+        call.params.projectId,
+        call.params.statusId,
+      ),
+    }),
   },
   {
     method: "GET",
@@ -266,28 +235,7 @@ export const ROUTES: RouteSpec[] = [
     path: "github/tickets/:ticketId",
     role: "GUEST",
     target: "ticket",
-    handle: async (service, call) => {
-      const rows = await service.tables.db
-        .selectFrom("push_queue")
-        .selectAll()
-        .where("ticket_id", "=", call.params.ticketId)
-        .execute();
-      const ticket = rows.find((row) => row.comment_id === "");
-      return {
-        push: ticket
-          ? {
-              queued: true,
-              error: ticket.error,
-              rejected: JSON.parse(ticket.rejected) as unknown[],
-              heldFields: JSON.parse(ticket.held_fields) as string[],
-            }
-          : null,
-        comments: rows
-          .filter((row) => row.comment_id !== "")
-          .map((row) => ({ commentId: row.comment_id, error: row.error })),
-        publish: null,
-      };
-    },
+    handle: (service, call) => service.pushState(call.params.ticketId),
   },
   {
     method: "POST",
@@ -305,14 +253,10 @@ export const ROUTES: RouteSpec[] = [
     role: "MEMBER",
     target: "ticket",
     handle: async (service, call) => {
-      const commentId = text(call.body.commentId);
-      const now = service.clock.now();
-      let query = service.tables.db
-        .updateTable("push_queue")
-        .set({ error: null, rejected: "[]", held_fields: "[]", due_at: now })
-        .where("ticket_id", "=", call.params.ticketId);
-      if (commentId) query = query.where("comment_id", "=", commentId);
-      await query.execute();
+      await service.push.retry(
+        call.params.ticketId,
+        text(call.body.commentId) || undefined,
+      );
       return { queued: true };
     },
   },

@@ -21,6 +21,7 @@ import {
   resetClientState,
 } from "../../../processors/github-sync/client.js";
 import { up } from "../../../processors/github-sync/migrations.js";
+import { WRITE_GAP_MS } from "../../../processors/github-sync/config.js";
 import type { GithubSyncDB } from "../../../processors/github-sync/schema.js";
 import {
   GithubSyncService,
@@ -395,9 +396,33 @@ export class World {
     return id;
   }
 
-  /** Lets every due run finish, then returns. */
+  /**
+   * Lets every due run and push finish, then returns. The client keeps
+   * writes on one token a second apart on the clock seam, so while work is
+   * waiting on that gap the test clock steps to it, as wall time would.
+   */
   async settle(): Promise<void> {
-    await this.service.scheduler.settle();
+    let done = false;
+    const all = this.service.scheduler.settle().finally(() => {
+      done = true;
+    });
+    while (!done) {
+      await Promise.race([
+        all,
+        new Promise((resolve) => setTimeout(resolve, 5)),
+      ]);
+      if (done || !("nextDueMs" in this.clock)) continue;
+      const next = this.clock.nextDueMs();
+      if (next != null && next - this.clock.nowMs() <= WRITE_GAP_MS)
+        this.clock.set(next);
+    }
+    await all;
+  }
+
+  /** Runs the push queue's due rows now, as the next tick would. */
+  async push(): Promise<void> {
+    await this.service.scheduler.tick();
+    await this.settle();
   }
 
   /** Moves the clock and lets the schedule run what fell due. */

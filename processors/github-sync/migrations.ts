@@ -126,6 +126,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("rejected", "text", (col) => col.notNull())
     .addColumn("error", "text")
     .addColumn("attempt_at", "timestamptz")
+    .addColumn("attempts", "integer", (col) => col.notNull().defaultTo(0))
     .addPrimaryKeyConstraint("push_queue_pk", ["ticket_id", "comment_id"])
     .ifNotExists()
     .execute();

@@ -174,6 +174,7 @@ describe("connections", () => {
         rejected: "[]",
         error: null,
         attempt_at: null,
+        attempts: 0,
       })
       .execute();
 

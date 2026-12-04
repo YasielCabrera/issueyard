@@ -101,6 +101,63 @@ export function parse(
   return text;
 }
 
+/** What `render()` needs beyond the body context. */
+export type RenderContext = BodyContext & {
+  /** The opaque id of the `attachment_links` row for this fragment, made when missing. */
+  attachmentId(fragment: string): Promise<string>;
+  /** `TICKET_LANDIA_CONNECT_URL`; null on a desktop, where stand-ins carry no link. */
+  connectUrl: string | null;
+};
+
+const wrap = (kind: "md" | "file", value: string, visible: string) =>
+  `<!-- ticket-landia:${kind}=${value} -->${visible}<!-- /ticket-landia -->`;
+
+/**
+ * Local Markdown to what GitHub gets (08 "Body rendering"). Mentions and
+ * attachments go inside wrappers that `parse()` restores. An attachment's
+ * wrapper and stand-in carry only the opaque id of its `attachment_links`
+ * row, never the `attachment://` ref, because the ref holds the file's hash.
+ */
+export async function render(
+  markdown: string,
+  context: RenderContext,
+): Promise<string> {
+  const text = normalizeNewlines(markdown);
+  const parts: string[] = [];
+  let last = 0;
+  const tokens = [
+    ...[...text.matchAll(MENTION)].map((match) => ({ match, kind: "md" })),
+    ...[...text.matchAll(ATTACHMENT)].map((match) => ({
+      match,
+      kind: "file",
+    })),
+  ].sort((a, b) => a.match.index - b.match.index);
+  for (const { match, kind } of tokens) {
+    if (match.index < last) continue;
+    parts.push(text.slice(last, match.index));
+    last = match.index + match[0].length;
+    if (kind === "file") {
+      const id = await context.attachmentId(match[0]);
+      const name = match[1] || "attachment";
+      const visible = context.connectUrl
+        ? `[${name}](${context.connectUrl.replace(/\/$/, "")}/file/${id})`
+        : `${name} (attachment in ticket-landia)`;
+      parts.push(wrap("file", id, visible));
+      continue;
+    }
+    const [whole, name, agent, target] = match;
+    const member = agent ? undefined : context.member(target.toLowerCase());
+    const visible = agent
+      ? (context.agentLabel(target) ?? name)
+      : member?.githubLogin
+        ? `@${member.githubLogin}`
+        : (member?.displayName ?? name);
+    parts.push(wrap("md", encodeWrapped(whole), visible));
+  }
+  parts.push(text.slice(last));
+  return parts.join("");
+}
+
 /** `parseComment()`: the decorations of 08 "Comments outbound" go, then `parse()`. */
 export function parseComment(body: string, context: BodyContext): string {
   let text = normalizeNewlines(body).replace(COMMENT_MARKER, "");

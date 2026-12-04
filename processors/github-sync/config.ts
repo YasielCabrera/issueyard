@@ -31,6 +31,19 @@ export const VANISHED_READS = 50;
 export const SECONDARY_WAIT_MS = 60_000;
 export const SECONDARY_MAX_MS = 15 * 60_000;
 export const ABUSE_STOP_MS = 60 * 60_000;
+/** 08 "Push queue": a push is due 10 s after the last change, 2 s across the closed line, at most 60 s after the first. */
+export const PUSH_DEBOUNCE_MS = 10_000;
+export const PUSH_CLOSE_MS = 2_000;
+export const PUSH_MAX_WAIT_MS = 60_000;
+export const COMMENT_DELAY_MS = 2_000;
+export const COMMENT_EDIT_MS = 10_000;
+/** 08 "Publishing native tickets": 30 s without edits, at most 2 min after the request. */
+export const PUBLISH_QUIET_MS = 30_000;
+export const PUBLISH_MAX_WAIT_MS = 2 * 60_000;
+/** 08 "Push queue" failures: 30 s, 2 min, 8 min, 30 min, then hourly for 24 h. */
+export const PUSH_RETRY_MS = [30_000, 120_000, 480_000, 1_800_000];
+export const PUSH_RETRY_HOURLY_FOR_MS = 24 * 60 * 60_000;
+export const LABEL_CACHE_MS = 10 * 60_000;
 
 export function appClientId(): string {
   return (
@@ -89,4 +102,9 @@ export function readEnvToken(name: string): string | undefined {
   if (name === "GH_TOKEN") return process.env.GH_TOKEN;
   if (name === "GITHUB_TOKEN") return process.env.GITHUB_TOKEN;
   return undefined;
+}
+
+/** The hosted Connect's public origin; unset on a desktop, where attachment stand-ins carry no link (08 "Body rendering"). */
+export function connectUrl(): string | null {
+  return process.env.TICKET_LANDIA_CONNECT_URL?.trim() || null;
 }

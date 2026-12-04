@@ -37,12 +37,18 @@ export class Scheduler {
 
   private readonly clock: Clock;
 
+  /** Outbound work that runs on each tick: pushes, comments, publishing, pull requests. */
+  private readonly work: (() => Promise<void>)[] = [];
+
   constructor(engine: Engine, tables: SyncTables, clock: Clock) {
     this.engine = engine;
-
     this.tables = tables;
-
     this.clock = clock;
+  }
+
+  /** Adds work that each tick runs after it starts the due repositories. */
+  onTick(work: () => Promise<void>): void {
+    this.work.push(work);
   }
 
   /** A Connect client synced or queried, or an MCP request arrived (08 "Schedule"). */
@@ -89,6 +95,13 @@ export class Scheduler {
       const { nextRunAt } = await this.tables.cursor(binding.repositoryId);
       if (nextRunAt && nextRunAt.getTime() > now) continue;
       void this.start1(binding, false);
+    }
+    for (const work of this.work) {
+      const running = work().catch((error: unknown) =>
+        logGitHub("work_failed", { error: String(error) }, "error"),
+      );
+      this.pending.add(running);
+      void running.finally(() => this.pending.delete(running));
     }
   }
 

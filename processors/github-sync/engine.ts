@@ -14,6 +14,7 @@ import type { Clock } from "../shared/index.js";
 import {
   commentBodyHash,
   commentMarkerOf,
+  descriptionHash,
   parse,
   parseComment,
   publishMarkerOf,
@@ -40,11 +41,14 @@ import { logGitHub } from "./log.js";
 import {
   assigneeFor,
   issueStateOf,
+  loginOfAssignee,
   merge,
+  stateOfStatus,
   statusForRemote,
   type ApplyRemote,
   type MergeContext,
   type RemoteIssue,
+  type SyncBase,
 } from "./merge.js";
 import type { TokenSources } from "./sources.js";
 import type { Binding, SyncTables } from "./tables.js";
@@ -523,6 +527,127 @@ export class Engine {
     return false;
   }
 
+  /**
+   * Step 5 of a push (08 "Push queue"): the `PATCH` response read as a
+   * remote version of the fields the push didn't send. The pushed fields
+   * count as agreed at GitHub's values, so only the others merge. True
+   * when nothing is left unmerged: the merge found nothing, raised a
+   * conflict, or applied with every guard holding.
+   */
+  async mergeResponse(
+    context: RepoContext,
+    ticketId: string,
+    issue: IssueJson,
+    pushed: Partial<SyncBase>,
+  ): Promise<boolean> {
+    const { binding } = context;
+    for (let pass = 0; pass < 3; pass++) {
+      const ticket = ticketOf(await this.ports.read(ticketId));
+      if (!ticket?.github) return false;
+      const project = projectOf(await this.ports.read(binding.projectId))!;
+      const local = mergeTicketOf(ticket);
+      local.github.base = { ...local.github.base, ...pushed };
+      const merged = merge(
+        local,
+        remoteOf(issue),
+        await this.mergeContext(context, project, ticket, issue),
+      );
+      if (merged.kind === "skip") return true;
+      if (merged.kind === "seen") {
+        await this.tables.setSeen(
+          binding.workspaceId,
+          binding.githubRepoId,
+          issue.number,
+          issue.updated_at,
+        );
+        return true;
+      }
+      if (merged.kind === "labels") {
+        await this.createLabels(binding.projectId, merged.create);
+        continue;
+      }
+      const at = ISO(this.ports.clock.now());
+      if (merged.setConflict)
+        await this.ports.execute(ticketId, [
+          Ticket.actions.setConflict({
+            fields: merged.setConflict.fields,
+            remote: merged.setConflict.remote,
+            detectedAt: at,
+            at,
+          }),
+        ]);
+      if (!merged.applyRemote) return true;
+      await this.ports.execute(ticketId, [
+        await this.applyRemoteAction(
+          context,
+          ticket,
+          issue,
+          merged.applyRemote,
+        ),
+      ]);
+      const after = ticketOf(await this.ports.read(ticketId));
+      return (
+        !!after?.github &&
+        Date.parse(after.github.remoteUpdatedAt) ===
+          Date.parse(issue.updated_at)
+      );
+    }
+    return false;
+  }
+
+  /**
+   * "Replace local values with GitHub's" (08 "Sync modes"): reads the issue
+   * and merges it as if the ticket had not changed since `base`, so every
+   * differing field takes GitHub's value and `base` follows.
+   */
+  async takeRemote(context: RepoContext, ticket: TicketView): Promise<void> {
+    const { repository, client, binding } = context;
+    const response = await client.get<IssueJson>(
+      `/repos/${repository.owner}/${repository.name}/issues/${ticket.github!.number}`,
+      undefined,
+      { budget: "interactive" },
+    );
+    const issue = this.expect(response).body;
+    for (let pass = 0; pass < 3; pass++) {
+      const current = ticketOf(await this.ports.read(ticket.id));
+      if (!current?.github) return;
+      const project = projectOf(await this.ports.read(binding.projectId))!;
+      const mergeContext = {
+        ...(await this.mergeContext(context, project, current, issue)),
+        seenUpdatedAt: null,
+      };
+      const local = mergeTicketOf(current);
+      const members = membersOf(context.workspace);
+      local.github.base = {
+        title: current.title,
+        bodyHash: descriptionHash(current.description, mergeContext.body),
+        labels: current.labelIds.flatMap(
+          (id) => project.labels.find((l) => l.id === id)?.name ?? [],
+        ),
+        assignees: current.assignees.flatMap(
+          (a) => loginOfAssignee(a, members) ?? [],
+        ),
+        state: stateOfStatus(current.statusId, project.statuses),
+      };
+      local.github.remoteUpdatedAt = new Date(0).toISOString();
+      const merged = merge(local, remoteOf(issue), mergeContext);
+      if (merged.kind === "labels") {
+        await this.createLabels(binding.projectId, merged.create);
+        continue;
+      }
+      if (merged.kind === "dispatch" && merged.applyRemote)
+        await this.ports.execute(ticket.id, [
+          await this.applyRemoteAction(
+            context,
+            current,
+            issue,
+            merged.applyRemote,
+          ),
+        ]);
+      return;
+    }
+  }
+
   private imports(context: RepoContext, issue: IssueJson): boolean {
     if (issue.state === "open") return true;
     if (Date.parse(issue.created_at) >= context.binding.boundAt.getTime())
@@ -622,7 +747,7 @@ export class Engine {
     return key;
   }
 
-  private async createLabels(
+  async createLabels(
     projectId: string,
     labels: { name: string; color: string }[],
   ): Promise<void> {
@@ -811,7 +936,7 @@ export class Engine {
     });
   }
 
-  private async linkAction(
+  async linkAction(
     context: RepoContext,
     project: ProjectView,
     issue: IssueJson,

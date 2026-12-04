@@ -63,6 +63,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "rejected",
     "error",
     "attempt_at",
+    "attempts",
   ],
   comment_map: [
     "workspace_id",

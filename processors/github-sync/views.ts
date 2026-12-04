@@ -65,7 +65,12 @@ export type ProjectView = {
   id: string;
   workspaceId: string;
   key: string | null;
-  labels: { id: string; name: string; color: string }[];
+  labels: {
+    id: string;
+    name: string;
+    color: string;
+    description?: string | null;
+  }[];
   statuses: (StatusInfo & { name: string })[];
   repositories: RepositoryView[];
   syncStatus: { repositoryId: string; lastError: string | null }[];
@@ -74,6 +79,15 @@ export type ProjectView = {
 export type TicketComment = {
   id: string;
   body: string;
+  parentId: string | null;
+  internal: boolean;
+  author: {
+    address: string | null;
+    appKey: string | null;
+    label: string | null;
+    githubLogin: string | null;
+  };
+  createdAt: string;
   deletedAt: string | null;
   github: {
     commentId: number;
@@ -113,6 +127,20 @@ export type TicketView = {
   archivedAt: string | null;
   comments: TicketComment[];
   github: TicketGitHub | null;
+  publishRequest: { repositoryId: string; requestedAt: string } | null;
+  links: TicketLink[];
+  linkTombstones: { kind: string; key: string }[];
+};
+
+export type TicketLink = {
+  id: string;
+  kind: string;
+  key: string;
+  url: string | null;
+  title: string | null;
+  state: string | null;
+  closing: boolean | null;
+  source: string;
 };
 
 const global = <T>(document: StoredDocument | undefined, type: string) =>

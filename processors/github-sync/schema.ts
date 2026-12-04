@@ -65,8 +65,10 @@ export interface PrPassBufferTable {
 }
 
 /**
- * One row per ticket (`comment_id` empty) or per comment. `queued_at` is the
- * first queue time, which the 60s cap is measured from.
+ * One row per ticket (`comment_id` empty), per comment, or per publish
+ * request (`comment_id` `#publish`). `queued_at` is the first queue time,
+ * which the 60 s cap is measured from. `attempts` counts the failed tries
+ * that the retry steps count from.
  */
 export interface PushQueueTable {
   ticket_id: string;
@@ -77,6 +79,7 @@ export interface PushQueueTable {
   rejected: string;
   error: string | null;
   attempt_at: Date | null;
+  attempts: number;
 }
 
 export interface CommentMapTable {
