@@ -34,7 +34,9 @@ export function searchCost(limit: number): number {
 }
 
 function take(key: string, cost: number, budget: number, now: number): Slot {
-  const recent = (buckets.get(key) ?? []).filter((hit) => now - hit.at < WINDOW_MS);
+  const recent = (buckets.get(key) ?? []).filter(
+    (hit) => now - hit.at < WINDOW_MS,
+  );
   const used = recent.reduce((sum, hit) => sum + hit.cost, 0);
   buckets.set(key, recent);
   if (used + cost > budget) {
@@ -49,7 +51,11 @@ function take(key: string, cost: number, budget: number, now: number): Slot {
 }
 
 /** `shares` of the address's search budget. */
-export function consumeSearch(address: string, shares = 1, now = Date.now()): Slot {
+export function consumeSearch(
+  address: string,
+  shares = 1,
+  now = Date.now(),
+): Slot {
   return take(
     `search:${address.toLowerCase()}`,
     Math.round(shares * MILLI),

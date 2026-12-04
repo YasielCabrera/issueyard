@@ -30,9 +30,10 @@ function parse(argv: string[]): { positional: string[]; flags: Flags } {
       positional.push(arg);
       continue;
     }
-    const [name, inline] = arg.slice(2).split("=", 2);
+    const equals = arg.indexOf("=");
+    const name = equals < 0 ? arg.slice(2) : arg.slice(2, equals);
     const next = argv[index + 1];
-    if (inline !== undefined) flags[name] = inline;
+    if (equals >= 0) flags[name] = arg.slice(equals + 1);
     else if (next !== undefined && !next.startsWith("--")) {
       flags[name] = next;
       index++;
@@ -41,8 +42,10 @@ function parse(argv: string[]): { positional: string[]; flags: Flags } {
   return { positional, flags };
 }
 
-const text = (flags: Flags, name: string) =>
-  typeof flags[name] === "string" ? (flags[name] as string) : undefined;
+const text = (flags: Flags, name: string) => {
+  const value = flags[name];
+  return typeof value === "string" ? value : undefined;
+};
 
 const USAGE = `Usage:
   ticket-landia-mcp pair <server URL> [--workspace <slug>]
@@ -58,7 +61,11 @@ async function ask(question: string): Promise<string> {
   return "";
 }
 
-async function pair(url: string | undefined, flags: Flags, options: StoreOptions): Promise<number> {
+async function pair(
+  url: string | undefined,
+  flags: Flags,
+  options: StoreOptions,
+): Promise<number> {
   if (!url) {
     process.stderr.write(`${USAGE}\n`);
     return 2;
@@ -71,7 +78,9 @@ async function pair(url: string | undefined, flags: Flags, options: StoreOptions
     return 1;
   }
   process.stderr.write(`Pairing with ${new URL(base).origin}\n`);
-  const code = (text(flags, "code") ?? (await ask("Pairing code from ticket-landia: "))).toUpperCase();
+  const code = (
+    text(flags, "code") ?? (await ask("Pairing code from ticket-landia: "))
+  ).toUpperCase();
   const { crypto, keys } = await agentCrypto();
   process.stderr.write(
     `This agent's key fingerprint is ${fingerprint(crypto.did)}. Check that ticket-landia shows the same before you approve.\n`,
@@ -86,13 +95,20 @@ async function pair(url: string | undefined, flags: Flags, options: StoreOptions
     process.stderr.write(`${claimed.error}\n`);
     return 1;
   }
-  process.stderr.write("Waiting for approval in ticket-landia (Settings → Agents)…\n");
+  process.stderr.write(
+    "Waiting for approval in ticket-landia (Settings → Agents)…\n",
+  );
   const interval = Number(text(flags, "poll-ms") ?? 2000);
   const deadline = Date.now() + 10 * 60 * 1000;
   for (;;) {
-    const poll = await pollPairing(url, claimed.pairingId).catch(() => ({ status: "pending" as const }));
+    const poll = await pollPairing(url, claimed.pairingId).catch(() => ({
+      status: "pending" as const,
+    }));
     if (poll.status === "approved") {
-      if (text(flags, "workspace") && poll.workspace.slug !== text(flags, "workspace")) {
+      if (
+        text(flags, "workspace") &&
+        poll.workspace.slug !== text(flags, "workspace")
+      ) {
         process.stderr.write(
           `The approved workspace is ${poll.workspace.slug}, not ${text(flags, "workspace")}.\n`,
         );
@@ -133,7 +149,11 @@ async function pair(url: string | undefined, flags: Flags, options: StoreOptions
       process.stdout.write(`${JSON.stringify(config, null, 2)}\n`);
       return 0;
     }
-    if (poll.status === "rejected" || poll.status === "expired" || Date.now() > deadline) {
+    if (
+      poll.status === "rejected" ||
+      poll.status === "expired" ||
+      Date.now() > deadline
+    ) {
       process.stderr.write(
         poll.status === "rejected"
           ? "The member rejected this pairing.\n"
@@ -147,7 +167,8 @@ async function pair(url: string | undefined, flags: Flags, options: StoreOptions
 
 async function serve(flags: Flags, options: StoreOptions): Promise<number> {
   const paired = pairedWorkspaces(options);
-  const slug = text(flags, "workspace") ?? (paired.length === 1 ? paired[0] : undefined);
+  const slug =
+    text(flags, "workspace") ?? (paired.length === 1 ? paired[0] : undefined);
   if (!slug) {
     process.stderr.write(
       paired.length === 0
@@ -158,7 +179,9 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
   }
   const connection = loadConnection(options, slug);
   if (!connection) {
-    process.stderr.write(`This machine isn't paired with ${slug}. Run ticket-landia-mcp pair.\n`);
+    process.stderr.write(
+      `This machine isn't paired with ${slug}. Run ticket-landia-mcp pair.\n`,
+    );
     return 2;
   }
   const client = await AgentClient.open(options, connection);

@@ -4,7 +4,6 @@ import {
   type ProcessorFilter,
 } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
-import type { Kysely } from "kysely";
 import { up } from "./migrations.js";
 import type { DB } from "./schema.js";
 import { revokedAgentKeys } from "./revoked.js";
@@ -35,14 +34,16 @@ export class AgentGateway extends RelationalDbProcessor<DB> {
       const agents = raw
         ? (
             JSON.parse(raw) as {
-              state?: { global?: { agents?: { id: string; appKey: string }[] } };
+              state?: {
+                global?: { agents?: { id: string; appKey: string }[] };
+              };
             }
           ).state?.global?.agents
         : undefined;
       const appKey = agents?.find((agent) => agent.id === id)?.appKey;
       if (!appKey) continue;
       revokedAgentKeys().add(appKey);
-      await dropBatches(this.relationalDb as unknown as Kysely<DB>, appKey);
+      await dropBatches(this.relationalDb, appKey);
     }
   }
 

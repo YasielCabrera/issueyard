@@ -6,7 +6,8 @@ export const agentStrings = {
   "settings.agents.empty": "No agent is paired with this workspace.",
   "settings.agents.authorize": "Authorize agent",
   "settings.agents.label": "Label",
-  "settings.agents.labelHint": "Where the agent runs, such as Claude Code on alice-laptop.",
+  "settings.agents.labelHint":
+    "Where the agent runs, such as Claude Code on alice-laptop.",
   "settings.agents.access": "Access",
   "settings.agents.access.readOnly": "Read-only",
   "settings.agents.access.tickets": "Tickets",
@@ -18,7 +19,8 @@ export const agentStrings = {
   "settings.agents.create": "Create pairing code",
   "settings.agents.cancel": "Cancel",
   "settings.agents.code": "Pairing code",
-  "settings.agents.command": "Run this where the agent runs, then type the code:",
+  "settings.agents.command":
+    "Run this where the agent runs, then type the code:",
   "settings.agents.waiting": "Waiting for the command to run…",
   "settings.agents.request":
     "{label} (…{fingerprint}) wants to act for you in {workspace}.",
@@ -26,7 +28,8 @@ export const agentStrings = {
   "settings.agents.fingerprintHint":
     "Type the 8 characters the command printed. Approve only when they match.",
   "settings.agents.approve": "Approve",
-  "settings.agents.approving": "Approve the key in Renown, then come back here…",
+  "settings.agents.approving":
+    "Approve the key in Renown, then come back here…",
   "settings.agents.reject": "Reject",
   "settings.agents.approved": "{label} can now act for you.",
   "settings.agents.rejected": "The pairing was rejected.",

@@ -80,7 +80,8 @@ export function inputError(
   const validate = validator(tool.inputSchema);
   if (validate(args)) return undefined;
   const error = validate.errors?.[0];
-  if (!error) return { field: "arguments", message: "The arguments are invalid." };
+  if (!error)
+    return { field: "arguments", message: "The arguments are invalid." };
   const field = fieldOf(error);
   return {
     field,
@@ -94,7 +95,7 @@ export function outputErrors(name: string, result: unknown): string[] {
   if (!tool) return [`There is no tool ${name}.`];
   const validate = validator(tool.outputSchema);
   if (validate(result)) return [];
-  return (validate.errors ?? []).map(
-    (error) => `${error.instancePath || "/"} ${error.message ?? ""}`.trim(),
+  return (validate.errors ?? []).map((error) =>
+    `${error.instancePath || "/"} ${error.message ?? ""}`.trim(),
   );
 }

@@ -32,7 +32,9 @@ export function bearerKey(authorization) {
   const payload = token?.split(".")[1];
   if (!payload) return undefined;
   try {
-    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    );
     const key = claims.sub ?? claims.iss;
     return typeof key === "string" ? key : undefined;
   } catch {
@@ -50,7 +52,8 @@ export function revokedCaller(req) {
 const BODY = JSON.stringify({
   errors: [
     {
-      message: "This agent was revoked. A member can pair it again in Settings → Agents.",
+      message:
+        "This agent was revoked. A member can pair it again in Settings → Agents.",
       extensions: { code: "UNAUTHENTICATED" },
     },
   ],
@@ -65,12 +68,16 @@ export function refuseRevokedAgents(server) {
       const req = /** @type {import("node:http").IncomingMessage} */ (args[0]);
       if (revokedCaller(req)) {
         if (event === "request") {
-          const res = /** @type {import("node:http").ServerResponse} */ (args[1]);
+          const res = /** @type {import("node:http").ServerResponse} */ (
+            args[1]
+          );
           res.writeHead(401, { "content-type": "application/json" });
           res.end(BODY);
         } else {
           const socket = /** @type {import("node:stream").Duplex} */ (args[1]);
-          socket.end("HTTP/1.1 401 Unauthorized\r\nconnection: close\r\ncontent-length: 0\r\n\r\n");
+          socket.end(
+            "HTTP/1.1 401 Unauthorized\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
+          );
         }
         return true;
       }

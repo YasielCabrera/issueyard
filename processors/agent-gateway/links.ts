@@ -14,7 +14,9 @@ export type LinkTarget = {
 
 const NAME = "[A-Za-z0-9_.-]+";
 const HOST = "[A-Za-z0-9.-]+\\.[A-Za-z]{2,}";
-const REF = new RegExp(`^(?:(${HOST})/)?(${NAME})/(${NAME})#([1-9][0-9]{0,9})$`);
+const REF = new RegExp(
+  `^(?:(${HOST})/)?(${NAME})/(${NAME})#([1-9][0-9]{0,9})$`,
+);
 const REF_FORMS =
   "Use owner/repo#30, host/owner/repo#30, or a https://host/owner/repo/pull/30 URL.";
 
@@ -67,7 +69,9 @@ export function linkTarget(
         "target.repository",
         "Give the repository as owner/repo and the branch name.",
       );
-    const host = (repo[1] ?? "github.com").toLowerCase();
+    const host = (
+      (repo[1] as string | undefined) ?? "github.com"
+    ).toLowerCase();
     if (!hostAllowed(host, hosts))
       return invalid("target.repository", `No connection reaches ${host}.`);
     return {
@@ -85,12 +89,16 @@ export function linkTarget(
   let number: string;
   if (typeof target.ref === "string") {
     const match = REF.exec(target.ref.trim());
-    if (!match) return invalid("target.ref", `"${target.ref}" isn't a reference. ${REF_FORMS}`);
+    if (!match)
+      return invalid(
+        "target.ref",
+        `"${target.ref}" isn't a reference. ${REF_FORMS}`,
+      );
     [, host = "github.com", owner, repo, number] = match;
   } else {
     let parsed: URL;
     try {
-      parsed = new URL(String(target.url ?? "").trim());
+      parsed = new URL(typeof target.url === "string" ? target.url.trim() : "");
     } catch {
       return invalid("target.url", `This isn't a URL. ${REF_FORMS}`);
     }
@@ -102,7 +110,10 @@ export function linkTarget(
       !new RegExp(`^${NAME}$`).test(parts[1]) ||
       !/^[1-9][0-9]{0,9}$/.test(parts[3])
     )
-      return invalid("target.url", `This URL doesn't name a pull request or an issue. ${REF_FORMS}`);
+      return invalid(
+        "target.url",
+        `This URL doesn't name a pull request or an issue. ${REF_FORMS}`,
+      );
     if (parts[2] !== segment)
       return invalid(
         "target.url",
@@ -113,7 +124,10 @@ export function linkTarget(
   }
   host = host.toLowerCase();
   if (!hostAllowed(host, hosts))
-    return invalid("target", `No GitHub connection of this workspace reaches ${host}.`);
+    return invalid(
+      "target",
+      `No GitHub connection of this workspace reaches ${host}.`,
+    );
   return {
     kind: linkKind,
     key: `${host}/${owner}/${repo}#${number}`.toLowerCase(),

@@ -150,7 +150,9 @@ function CommentView(props: {
             {gone ? t("ticket.comment.deleted") : name}
           </span>
           {isAgent && comment.author.label && !gone ? (
-            <span className="text-muted-foreground">{comment.author.label}</span>
+            <span className="text-muted-foreground">
+              {comment.author.label}
+            </span>
           ) : null}
           <time
             className="text-muted-foreground"

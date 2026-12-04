@@ -15,7 +15,11 @@ type Message = {
   jsonrpc?: string;
   id?: string | number | null;
   method?: string;
-  params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string };
+  params?: {
+    name?: string;
+    arguments?: Record<string, unknown>;
+    protocolVersion?: string;
+  };
 };
 
 export async function serveStdio(
@@ -24,12 +28,17 @@ export async function serveStdio(
   io: { input?: NodeJS.ReadableStream; output?: NodeJS.WritableStream } = {},
 ): Promise<void> {
   const output = io.output ?? process.stdout;
-  const write = (message: unknown) => output.write(`${JSON.stringify(message)}\n`);
-  const reply = (id: Message["id"], result: unknown) => write({ jsonrpc: "2.0", id, result });
+  const write = (message: unknown) =>
+    output.write(`${JSON.stringify(message)}\n`);
+  const reply = (id: Message["id"], result: unknown) =>
+    write({ jsonrpc: "2.0", id, result });
   const failure = (id: Message["id"], code: number, message: string) =>
     write({ jsonrpc: "2.0", id, error: { code, message } });
   const pending = new Set<Promise<unknown>>();
-  const lines = createInterface({ input: io.input ?? process.stdin, terminal: false });
+  const lines = createInterface({
+    input: io.input ?? process.stdin,
+    terminal: false,
+  });
   for await (const line of lines) {
     if (!line.trim()) continue;
     let message: Message;
@@ -66,7 +75,11 @@ export async function serveStdio(
           return failure(id, -32601, `Unknown method ${message.method}.`);
       }
     })().catch((error: unknown) =>
-      failure(id, -32603, error instanceof Error ? error.message : String(error)),
+      failure(
+        id,
+        -32603,
+        error instanceof Error ? error.message : String(error),
+      ),
     );
     pending.add(task);
     void task.finally(() => pending.delete(task));

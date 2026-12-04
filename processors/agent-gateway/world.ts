@@ -100,7 +100,7 @@ export async function loadWorkspace(
     workspaceId,
     TYPES.workspace,
   );
-  if (!state?.slug || !state.rosters) return undefined;
+  if (!state?.slug) return undefined;
   const row = await index
     .selectFrom("workspaces")
     .select("drive_id")
@@ -218,7 +218,8 @@ export function resolveProject(
 
 const KEY = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d+)$/;
 const PROVISIONAL = /^([A-Za-z][A-Za-z0-9]{0,9})-·([0-9A-Za-z_-]+)$/;
-const ISSUE = /^(?:([a-z0-9.-]+)\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/i;
+const ISSUE =
+  /^(?:([a-z0-9.-]+)\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/i;
 
 /**
  * A ticket reference: `TL-42`, a provisional key, `acme/api#123` (the
@@ -307,7 +308,7 @@ export async function resolveTicket(
   const issue = ISSUE.exec(text);
   if (issue) {
     const key =
-      `${issue[1] ?? "github.com"}/${issue[2]}/${issue[3]}#${issue[4]}`.toLowerCase();
+      `${(issue[1] as string | undefined) ?? "github.com"}/${issue[2]}/${issue[3]}#${issue[4]}`.toLowerCase();
     const row = await index
       .selectFrom("ticket_links")
       .innerJoin("tickets", "tickets.id", "ticket_links.ticket_id")

@@ -120,7 +120,8 @@ export function attachmentPathError(
   const file = real(resolve(cwd, path));
   for (const root of [real(cwd), real(tmpdir())]) {
     const inside = relative(root, file);
-    if (inside && !inside.startsWith("..") && !isAbsolute(inside)) return undefined;
+    if (inside && !inside.startsWith("..") && !isAbsolute(inside))
+      return undefined;
   }
   return `${path} is outside the working directory and the temp directory. Copy the file into the project or the temp directory first.`;
 }
@@ -141,7 +142,7 @@ export class AgentClient {
     this.#crypto = crypto;
     this.#options = options;
     this.#signer = new RenownCryptoSigner(crypto, CLIENT_NAME, {
-      address: connection.address as `0x${string}`,
+      address: connection.address,
       networkId: "eip155",
       chainId: 1,
     });
@@ -187,7 +188,12 @@ export class AgentClient {
           accept: "application/json, text/event-stream",
           authorization: `Bearer ${await this.#bearer()}`,
         },
-        body: JSON.stringify({ jsonrpc: "2.0", id: generateId(), method, params }),
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: generateId(),
+          method,
+          params,
+        }),
         signal: AbortSignal.timeout(30_000),
       });
     } catch {
@@ -202,7 +208,10 @@ export class AgentClient {
       return { ...body, status: response.status };
     } catch {
       if (response.status >= 500) throw new Unreachable();
-      return { status: response.status, error: { message: text || response.statusText } };
+      return {
+        status: response.status,
+        error: { message: text || response.statusText },
+      };
     }
   }
 
@@ -229,14 +238,21 @@ export class AgentClient {
     context: CallContext = {},
   ): Promise<ToolResult> {
     if (BRIDGE_ONLY.has(name) || !name.startsWith("tl_"))
-      return toolError("invalid_input", `There is no tool ${name}.`, { field: "name" });
+      return toolError("invalid_input", `There is no tool ${name}.`, {
+        field: "name",
+      });
     const attachments = Array.isArray(args.attachments)
       ? (args.attachments as { path?: unknown }[])
       : [];
     for (const [index, attachment] of attachments.entries()) {
-      const problem = attachmentPathError(String(attachment?.path ?? ""));
+      const problem = attachmentPathError(
+        typeof attachment.path === "string" ? attachment.path : "",
+      );
       if (problem)
-        return toolError("invalid_input", problem, { field: "attachments", index });
+        return toolError("invalid_input", problem, {
+          field: "attachments",
+          index,
+        });
     }
     if (attachments.length > 0)
       return toolError(
@@ -268,11 +284,15 @@ export class AgentClient {
       },
     };
     if (isWriteTool(name)) meta["ticket-landia/revisionId"] = generateId();
-    const answer = await this.#rpc("tools/call", { name, arguments: args, _meta: meta });
+    const answer = await this.#rpc("tools/call", {
+      name,
+      arguments: args,
+      _meta: meta,
+    });
     const result = this.#result(answer);
-    const sign = (answer.result?._meta as Record<string, unknown> | undefined)?.[
-      "ticket-landia/sign"
-    ] as
+    const sign = (
+      answer.result?._meta as Record<string, unknown> | undefined
+    )?.["ticket-landia/sign"] as
       | { prepareId: string; items: { documentId: string; action: Action }[] }
       | undefined;
     if (!sign) return result;
@@ -306,7 +326,8 @@ export class AgentClient {
         answer.error?.message ?? "The server gave no answer.",
         answer.status === 403 ? { reason: "revoked" } : { retryAfter: 5 },
       );
-    const { content, structuredContent, isError } = answer.result as ToolResult;
+    const { content, structuredContent, isError } =
+      answer.result as Partial<ToolResult>;
     return {
       content: content ?? [],
       ...(structuredContent ? { structuredContent } : {}),
@@ -314,4 +335,3 @@ export class AgentClient {
     };
   }
 }
-

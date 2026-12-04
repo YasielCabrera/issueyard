@@ -22,7 +22,10 @@ export async function syncAgents(
   driveId: string,
   agents: readonly AgentEntry[],
 ): Promise<void> {
-  await db.deleteFrom("agents").where("workspace_id", "=", workspaceId).execute();
+  await db
+    .deleteFrom("agents")
+    .where("workspace_id", "=", workspaceId)
+    .execute();
   if (agents.length === 0) return;
   await db
     .insertInto("agents")

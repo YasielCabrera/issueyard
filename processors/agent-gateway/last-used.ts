@@ -17,7 +17,7 @@ export async function agentLastUsed(
       .execute();
     const latest = new Map<string, Date>();
     for (const row of rows) {
-      const at = new Date(row.at as unknown as string);
+      const at = new Date(row.at);
       const known = latest.get(row.agent_id);
       if (!known || at > known) latest.set(row.agent_id, at);
     }

@@ -59,7 +59,7 @@ export function resetPairingLimits(): void {
 function readApi(module: IProcessorHostModule): ReadApi {
   const view = documentViewReader(module);
   return {
-    get: (id) => view(id) as ReturnType<ReadApi["get"]>,
+    get: (id) => view(id),
     async operations(id) {
       const operations = await globalOperations(module.read, id).catch(
         () => [],
@@ -90,8 +90,7 @@ function readApi(module: IProcessorHostModule): ReadApi {
       return document;
     },
     async waitForJob(jobId) {
-      const job = await module.read.waitForJob(jobId);
-      return job as Awaited<ReturnType<ReadApi["waitForJob"]>>;
+      return module.read.waitForJob(jobId);
     },
   };
 }
@@ -127,13 +126,14 @@ function pairingFailure(error: unknown): Response {
       : error.code === "INVALID_INPUT"
         ? 400
         : 404;
-  return Response.json(
-    { error: error.message, code: error.code },
-    { status },
-  );
+  return Response.json({ error: error.message, code: error.code }, { status });
 }
 
-function register(http: IHttpScope, ready: Promise<Opened>, hostKey: () => string | undefined) {
+function register(
+  http: IHttpScope,
+  ready: Promise<Opened>,
+  hostKey: () => string | undefined,
+) {
   http.nodeRoute({
     method: ["POST", "GET", "DELETE"],
     path: "mcp",
@@ -212,7 +212,10 @@ function register(http: IHttpScope, ready: Promise<Opened>, hostKey: () => strin
     );
     return view
       ? Response.json(view)
-      : Response.json({ error: "This pairing doesn't exist." }, { status: 404 });
+      : Response.json(
+          { error: "This pairing doesn't exist." },
+          { status: 404 },
+        );
   });
 
   http.post("agents/pairings/:id/reject", async (_req, ctx) => {
@@ -225,7 +228,10 @@ function register(http: IHttpScope, ready: Promise<Opened>, hostKey: () => strin
     );
     return done
       ? Response.json({ status: "rejected" })
-      : Response.json({ error: "This pairing doesn't exist." }, { status: 404 });
+      : Response.json(
+          { error: "This pairing doesn't exist." },
+          { status: 404 },
+        );
   });
 
   // The bridge has no key the Switchboard knows yet: the code and the
@@ -255,24 +261,33 @@ function register(http: IHttpScope, ready: Promise<Opened>, hostKey: () => strin
 
   http.get("agents/pair/:id", { auth: "public" }, async (_req, ctx) => {
     const { db, deps } = await ready;
-    const view = await bridgeView(db, ctx.params.id, new Date(), async (row) => {
-      const workspace = await loadWorkspace(deps.read, deps.index, row.workspace_id);
-      const projects = await projectsOf(deps.index, row.workspace_id);
-      return {
-        status: "approved",
-        agentId: row.agent_id as string,
-        access: row.access === "READ_ONLY" ? "read-only" : "tickets",
-        address: row.member_address,
-        workspace: {
-          id: row.workspace_id,
-          name: workspace?.name ?? "",
-          slug: workspace?.slug ?? "",
-        },
-        projects: projects
-          .filter((project) => !project.archived)
-          .map((project) => ({ key: project.key, name: project.name })),
-      };
-    });
+    const view = await bridgeView(
+      db,
+      ctx.params.id,
+      new Date(),
+      async (row) => {
+        const workspace = await loadWorkspace(
+          deps.read,
+          deps.index,
+          row.workspace_id,
+        );
+        const projects = await projectsOf(deps.index, row.workspace_id);
+        return {
+          status: "approved",
+          agentId: row.agent_id as string,
+          access: row.access === "READ_ONLY" ? "read-only" : "tickets",
+          address: row.member_address,
+          workspace: {
+            id: row.workspace_id,
+            name: workspace?.name ?? "",
+            slug: workspace?.slug ?? "",
+          },
+          projects: projects
+            .filter((project) => !project.archived)
+            .map((project) => ({ key: project.key, name: project.name })),
+        };
+      },
+    );
     return Response.json(view);
   });
 }
@@ -341,4 +356,3 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
     return [{ processor, filter, startFrom: "current", id: "agent-gateway" }];
   };
 };
-

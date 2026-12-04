@@ -47,7 +47,6 @@ import {
   type TicketRecord,
 } from "./world.js";
 
-const PRIORITIES = new Set(["urgent", "high", "medium", "low", "none"]);
 const NUMBER_WAIT_MS = 2_000;
 
 /** The top of a status column (05 "Editing": a moved ticket goes first). */
@@ -63,17 +62,28 @@ async function topSortKey(
     .where("status_id", "=", statusId)
     .executeTakeFirst();
   try {
-    return generateKeyBetween(null, (row?.first as string | null) ?? null);
+    return generateKeyBetween(null, row?.first ?? null);
   } catch {
     return generateKeyBetween(null, null);
   }
 }
 
-function priorityOf(value: unknown): Action["input"] | ToolError {
-  const text = str(value)?.toLowerCase();
-  if (!text || !PRIORITIES.has(text))
-    return invalid("priority", "Use urgent, high, medium, low or none.");
-  return text.toUpperCase() as never;
+type Priority = "URGENT" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
+const PRIORITY: Record<string, Priority> = {
+  urgent: "URGENT",
+  high: "HIGH",
+  medium: "MEDIUM",
+  low: "LOW",
+  none: "NONE",
+};
+
+function priorityOf(value: unknown): Priority | ToolError {
+  const priority = PRIORITY[str(value)?.toLowerCase() ?? ""] as
+    | Priority
+    | undefined;
+  return (
+    priority ?? invalid("priority", "Use urgent, high, medium, low or none.")
+  );
 }
 
 /** Label names in the ticket's project, case-insensitive; unknown names list the project's labels. */
@@ -147,7 +157,9 @@ async function workspaceGet(ctx: Ctx): Promise<Perform> {
     ...(ctx.session.projectHint || ctx.session.label
       ? {
           context: {
-            ...(ctx.session.projectHint ? { project: ctx.session.projectHint } : {}),
+            ...(ctx.session.projectHint
+              ? { project: ctx.session.projectHint }
+              : {}),
             ...(ctx.session.label ? { label: ctx.session.label } : {}),
           },
         }
@@ -166,7 +178,9 @@ async function workspaceGet(ctx: Ctx): Promise<Perform> {
 async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
   const project = await projectRequired(ctx, str(args.project));
   if (isToolError(project)) return fail(project);
-  const groups = new Map(project.labelGroups.map((group) => [group.id, group.name]));
+  const groups = new Map(
+    project.labelGroups.map((group) => [group.id, group.name]),
+  );
   const { automation } = project;
   return ok({
     key: project.key,
@@ -176,7 +190,9 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
       name: status.name,
       category: status.category.toLowerCase(),
       default: status.isDefault,
-      ...(status.closeReason ? { closeReason: status.closeReason.toLowerCase() } : {}),
+      ...(status.closeReason
+        ? { closeReason: status.closeReason.toLowerCase() }
+        : {}),
     })),
     labels: project.labels.map((label) => ({
       name: label.name,
@@ -242,16 +258,22 @@ async function searchTickets(
   if (projects.length === 0) return [];
   let q = ctx.deps.index
     .selectFrom("tickets")
-    .innerJoin("ticket_search_text", "ticket_search_text.ticket_id", "tickets.id")
+    .innerJoin(
+      "ticket_search_text",
+      "ticket_search_text.ticket_id",
+      "tickets.id",
+    )
     .select(["tickets.id"])
     .where("tickets.project_id", "in", projects)
     .where("tickets.archived_at", "is", null);
   if (!fullTextAvailable()) {
-    const words = text.split(/\s+/).filter((word) => word && !word.startsWith("-"));
+    const words = text
+      .split(/\s+/)
+      .filter((word) => word && !word.startsWith("-"));
     for (const word of words) {
       const pattern = `%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
-      q = q.where(({ or, eb }) =>
-        or([
+      q = q.where((eb) =>
+        eb.or([
           eb("tickets.key", "ilike", pattern),
           eb("tickets.title", "ilike", pattern),
           eb("ticket_search_text.description", "ilike", pattern),
@@ -259,22 +281,32 @@ async function searchTickets(
         ]),
       );
     }
-    const rows = await q.orderBy("tickets.updated_at", "desc").limit(options.limit).execute();
+    const rows = await q
+      .orderBy("tickets.updated_at", "desc")
+      .limit(options.limit)
+      .execute();
     return rows.map((row) => ({ id: row.id }));
   }
   const query = sql`to_tsquery('simple', ${ts})`;
   const rows = await q
     .where(sql<SqlBool>`tickets.search @@ ${query}`)
     .select([
-      sql<number>`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`.as("rank"),
+      sql<number>`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`.as(
+        "rank",
+      ),
       sql<string>`case when to_tsvector('simple', ticket_search_text.description) @@ ${query}
         then ts_headline('simple', ticket_search_text.description, ${query}, ${SNIPPET})
         when to_tsvector('simple', ticket_search_text.comment_text) @@ ${query}
         then ts_headline('simple', ticket_search_text.comment_text, ${query}, ${SNIPPET})
         else null end`.as("snippet"),
     ])
-    .orderBy(sql`case when upper(tickets.key) = ${text.trim().toUpperCase()} then 0 else 1 end`)
-    .orderBy(sql`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`, "desc")
+    .orderBy(
+      sql`case when upper(tickets.key) = ${text.trim().toUpperCase()} then 0 else 1 end`,
+    )
+    .orderBy(
+      sql`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`,
+      "desc",
+    )
     .orderBy("tickets.updated_at", "desc")
     .limit(options.limit)
     .execute();
@@ -282,16 +314,23 @@ async function searchTickets(
     id: row.id,
     rank: Number(row.rank),
     ...(row.snippet
-      ? { snippet: row.snippet.replaceAll(MARK_START, "**").replaceAll(MARK_END, "**") }
+      ? {
+          snippet: row.snippet
+            .replaceAll(MARK_START, "**")
+            .replaceAll(MARK_END, "**"),
+        }
       : {}),
   }));
 }
 
-const REF_QUERY = /^([A-Za-z][A-Za-z0-9]{0,9}-(?:\d+|·[0-9A-Za-z_-]+))(?:\/(P\d+|P·[0-9A-Za-z_-]+)?)?$/i;
+const REF_QUERY =
+  /^([A-Za-z][A-Za-z0-9]{0,9}-(?:\d+|·[0-9A-Za-z_-]+))(?:\/(P\d+|P·[0-9A-Za-z_-]+)?)?$/i;
 
 async function search(ctx: Ctx, args: Args): Promise<Perform> {
   const query = (str(args.query) ?? "").trim();
-  const kinds = new Set(strings(args.kinds).length > 0 ? strings(args.kinds) : ["ticket"]);
+  const kinds = new Set(
+    strings(args.kinds).length > 0 ? strings(args.kinds) : ["ticket"],
+  );
   const limit = typeof args.limit === "number" ? args.limit : 10;
   let projectId: string | undefined;
   if (str(args.project) && args.project !== "*") {
@@ -305,7 +344,10 @@ async function search(ctx: Ctx, args: Args): Promise<Perform> {
   const asRef = REF_QUERY.exec(query);
   if (asRef && kinds.has("ticket")) {
     const context = await ticketContext(ctx, asRef[1]);
-    if (!isToolError(context) && (!projectId || context.project.id === projectId)) {
+    if (
+      !isToolError(context) &&
+      (!projectId || context.project.id === projectId)
+    ) {
       tickets.push({ ticket: await summarize(ctx, context) });
       seen.add(context.ticket.id);
     }
@@ -313,7 +355,7 @@ async function search(ctx: Ctx, args: Args): Promise<Perform> {
   if (kinds.has("ticket")) {
     for (const hit of await searchTickets(ctx, query, { projectId, limit })) {
       if (seen.has(hit.id) || tickets.length >= limit) continue;
-      const [summary] = await summaries(ctx, [hit.id]);
+      const summary = (await summaries(ctx, [hit.id])).at(0);
       if (!summary) continue;
       seen.add(hit.id);
       tickets.push({
@@ -353,7 +395,11 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
     if (!project)
       return fail(invalid("status", "Name a project to filter by status."));
     const category = str(args.status)!.toUpperCase();
-    if (["BACKLOG", "UNSTARTED", "STARTED", "COMPLETED", "CANCELED"].includes(category))
+    if (
+      ["BACKLOG", "UNSTARTED", "STARTED", "COMPLETED", "CANCELED"].includes(
+        category,
+      )
+    )
       q = q.where("tickets.status_category", "=", category);
     else {
       const status = resolveStatus(project, str(args.status)!);
@@ -363,20 +409,32 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
   }
   if (str(args.priority)) {
     const priority = priorityOf(args.priority);
-    if (typeof priority !== "string") return fail(priority as ToolError);
+    if (isToolError(priority)) return fail(priority);
     q = q.where("tickets.priority", "=", priority);
   }
   if (str(args.assignee)) {
     if (args.assignee === "none")
-      q = q.where(({ not, exists, selectFrom }) =>
-        not(exists(selectFrom("ticket_assignees").select("ticket_id").whereRef("ticket_assignees.ticket_id", "=", "tickets.id"))),
+      q = q.where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom("ticket_assignees")
+              .select("ticket_id")
+              .whereRef("ticket_assignees.ticket_id", "=", "tickets.id"),
+          ),
+        ),
       );
     else {
-      const member = resolveMember(ctx.session.workspace, str(args.assignee)!, ctx.session.agent.onBehalfOf);
+      const member = resolveMember(
+        ctx.session.workspace,
+        str(args.assignee)!,
+        ctx.session.agent.onBehalfOf,
+      );
       if (isToolError(member)) return fail(member);
-      q = q.where(({ exists, selectFrom }) =>
-        exists(
-          selectFrom("ticket_assignees")
+      q = q.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("ticket_assignees")
             .select("ticket_id")
             .whereRef("ticket_assignees.ticket_id", "=", "tickets.id")
             .where("ticket_assignees.address", "=", member.address),
@@ -384,18 +442,22 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
       );
     }
   }
-  if (args.agent === "me") q = q.where("tickets.agent_id", "=", ctx.session.agent.id);
-  else if (args.agent === "any") q = q.where("tickets.agent_id", "is not", null);
+  if (args.agent === "me")
+    q = q.where("tickets.agent_id", "=", ctx.session.agent.id);
+  else if (args.agent === "any")
+    q = q.where("tickets.agent_id", "is not", null);
   else if (args.agent === "none") q = q.where("tickets.agent_id", "is", null);
   const labelNames = strings(args.labels);
   if (labelNames.length > 0) {
-    if (!project) return fail(invalid("labels", "Name a project to filter by labels."));
+    if (!project)
+      return fail(invalid("labels", "Name a project to filter by labels."));
     const ids = labelIds(project, labelNames, "labels");
     if (isToolError(ids)) return fail(ids);
     for (const id of ids)
-      q = q.where(({ exists, selectFrom }) =>
-        exists(
-          selectFrom("ticket_labels")
+      q = q.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("ticket_labels")
             .select("ticket_id")
             .whereRef("ticket_labels.ticket_id", "=", "tickets.id")
             .where("ticket_labels.label_id", "=", id),
@@ -415,8 +477,8 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
     if (!ts) return ok({ tickets: [] });
     q = fullTextAvailable()
       ? q.where(sql<SqlBool>`tickets.search @@ to_tsquery('simple', ${ts})`)
-      : q.where(({ or, eb }) =>
-          or([
+      : q.where((eb) =>
+          eb.or([
             eb("tickets.title", "ilike", `%${query}%`),
             eb("tickets.key", "ilike", `%${query}%`),
           ]),
@@ -425,14 +487,21 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
   if (str(args.cursor)) {
     let cursor: ListCursor;
     try {
-      cursor = JSON.parse(Buffer.from(str(args.cursor)!, "base64url").toString()) as ListCursor;
+      cursor = JSON.parse(
+        Buffer.from(str(args.cursor)!, "base64url").toString(),
+      ) as ListCursor;
     } catch {
-      return fail(invalid("cursor", "Pass the nextCursor of the previous page."));
+      return fail(
+        invalid("cursor", "Pass the nextCursor of the previous page."),
+      );
     }
-    q = q.where(({ or, and, eb }) =>
-      or([
+    q = q.where((eb) =>
+      eb.or([
         eb("tickets.updated_at", "<", new Date(cursor.at)),
-        and([eb("tickets.updated_at", "=", new Date(cursor.at)), eb("tickets.id", "<", cursor.id)]),
+        eb.and([
+          eb("tickets.updated_at", "=", new Date(cursor.at)),
+          eb("tickets.id", "<", cursor.id),
+        ]),
       ]),
     );
   }
@@ -444,11 +513,17 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return ok({
-    tickets: await summaries(ctx, page.map((row) => row.id)),
+    tickets: await summaries(
+      ctx,
+      page.map((row) => row.id),
+    ),
     ...(rows.length > limit && last
       ? {
           nextCursor: Buffer.from(
-            JSON.stringify({ at: new Date(last.updated_at as never).toISOString(), id: last.id }),
+            JSON.stringify({
+              at: new Date(last.updated_at as never).toISOString(),
+              id: last.id,
+            }),
           ).toString("base64url"),
         }
       : {}),
@@ -472,26 +547,43 @@ async function ticketGet(ctx: Ctx, args: Args): Promise<Perform> {
   const caller = agent.onBehalfOf;
   const summary = await summarize(ctx, context);
 
-  const relations: { kind: string; ticket: { id: string; ref?: string; title: string } }[] = [];
+  const relations: {
+    kind: string;
+    ticket: { id: string; ref?: string; title: string };
+  }[] = [];
   const related = async (id: string) => {
     const other = await loadTicket(ctx.deps.read, id);
-    const project = other ? await loadProject(ctx.deps.read, other.state.projectId) : undefined;
+    const project = other
+      ? await loadProject(ctx.deps.read, other.state.projectId)
+      : undefined;
     return {
       id,
-      ...(other && project ? { ref: ticketRef(project.key, other.state.number, id) } : {}),
+      ...(other && project
+        ? { ref: ticketRef(project.key, other.state.number, id) }
+        : {}),
       title: other?.state.title ?? "A ticket you can't see",
     };
   };
   for (const relation of ticket.state.relations)
-    relations.push({ kind: relation.kind.toLowerCase(), ticket: await related(relation.targetTicketId) });
+    relations.push({
+      kind: relation.kind.toLowerCase(),
+      ticket: await related(relation.targetTicketId),
+    });
   const incoming = await ctx.deps.index
     .selectFrom("ticket_relations")
     .select(["ticket_id", "kind"])
     .where("target_ticket_id", "=", ticket.id)
     .execute();
-  const reverse: Record<string, string> = { BLOCKS: "blocked_by", DUPLICATES: "duplicate_of", RELATES: "relates" };
+  const reverse: Record<string, string> = {
+    BLOCKS: "blocked_by",
+    DUPLICATES: "duplicate_of",
+    RELATES: "relates",
+  };
   for (const row of incoming)
-    relations.push({ kind: reverse[row.kind] ?? row.kind.toLowerCase(), ticket: await related(row.ticket_id) });
+    relations.push({
+      kind: reverse[row.kind] ?? row.kind.toLowerCase(),
+      ticket: await related(row.ticket_id),
+    });
 
   const usedBy = await ctx.deps.index
     .selectFrom("plan_attachments")
@@ -499,13 +591,18 @@ async function ticketGet(ctx: Ctx, args: Args): Promise<Perform> {
     .where("ticket_id", "=", ticket.id)
     .execute();
 
-  const commentsLimit = typeof args.commentsLimit === "number" ? args.commentsLimit : 50;
+  const commentsLimit =
+    typeof args.commentsLimit === "number" ? args.commentsLimit : 50;
   const before = str(args.commentsBefore);
   const beforeAt = before
-    ? (ticket.state.comments.find((comment) => comment.id === before)?.createdAt ?? before)
+    ? (ticket.state.comments.find((comment) => comment.id === before)
+        ?.createdAt ?? before)
     : undefined;
   const comments = ticket.state.comments
-    .filter((comment) => !comment.deletedAt && (!beforeAt || comment.createdAt < beforeAt))
+    .filter(
+      (comment) =>
+        !comment.deletedAt && (!beforeAt || comment.createdAt < beforeAt),
+    )
     .slice(-commentsLimit)
     .map((comment) => ({
       id: comment.id,
@@ -514,25 +611,46 @@ async function ticketGet(ctx: Ctx, args: Args): Promise<Perform> {
       createdAt: comment.createdAt,
     }));
 
-  const activityLimit = typeof args.activityLimit === "number" ? args.activityLimit : 20;
+  const activityLimit =
+    typeof args.activityLimit === "number" ? args.activityLimit : 20;
   let activityQuery = ctx.deps.index
     .selectFrom("activity")
-    .select(["type", "at", "actor_address", "actor_kind", "actor_label", "agent_id", "summary"])
+    .select([
+      "type",
+      "at",
+      "actor_address",
+      "actor_kind",
+      "actor_label",
+      "agent_id",
+      "summary",
+    ])
     .where("ticket_id", "=", ticket.id);
   if (str(args.activityBefore))
-    activityQuery = activityQuery.where("at", "<", new Date(str(args.activityBefore)!));
-  const activityRows = await activityQuery.orderBy("at", "desc").limit(activityLimit + 1).execute();
+    activityQuery = activityQuery.where(
+      "at",
+      "<",
+      new Date(str(args.activityBefore)!),
+    );
+  const activityRows = await activityQuery
+    .orderBy("at", "desc")
+    .limit(activityLimit + 1)
+    .execute();
   const activityPage = activityRows.slice(0, activityLimit).reverse();
   const activity = activityPage.map((row) => {
-    const agentEntry = row.agent_id ? workspace.agents.find((entry) => entry.id === row.agent_id) : undefined;
+    const agentEntry = row.agent_id
+      ? workspace.agents.find((entry) => entry.id === row.agent_id)
+      : undefined;
     const who = agentEntry
-      ? actorText(workspace, { appKey: agentEntry.appKey, label: row.actor_label })
+      ? actorText(workspace, {
+          appKey: agentEntry.appKey,
+          label: row.actor_label,
+        })
       : row.actor_kind === "BOT"
         ? "Automation"
         : personName(workspace, row.actor_address);
     return {
       type: row.type,
-      at: new Date(row.at as never).toISOString(),
+      at: new Date(row.at).toISOString(),
       summary: `${who}: ${row.type.replace(/_/g, " ")}`,
     };
   });
@@ -551,7 +669,9 @@ async function ticketGet(ctx: Ctx, args: Args): Promise<Perform> {
       id: attachment.id,
       name: attachment.name,
       mimeType: attachment.mimeType,
-      plans: usedBy.filter((row) => row.attachment_id === attachment.id).map((row) => row.plan_id),
+      plans: usedBy
+        .filter((row) => row.attachment_id === attachment.id)
+        .map((row) => row.plan_id),
     })),
     comments,
     activity,
@@ -567,24 +687,33 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
   const project = await projectRequired(ctx, str(args.project));
   if (isToolError(project)) return fail(project);
   if (project.archivedAt)
-    return fail(denied("archived", "This project is archived. Pick another project."));
+    return fail(
+      denied("archived", "This project is archived. Pick another project."),
+    );
   const status = str(args.status)
     ? resolveStatus(project, str(args.status)!)
     : resolveStatus(project, "unstarted");
   if (isToolError(status)) return fail(status);
-  const priority = args.priority === undefined ? "NONE" : priorityOf(args.priority);
-  if (typeof priority !== "string") return fail(priority as ToolError);
+  const priority =
+    args.priority === undefined ? "NONE" : priorityOf(args.priority);
+  if (isToolError(priority)) return fail(priority);
   const assignees = [];
   for (const ref of strings(args.assignees)) {
-    const member = resolveMember(ctx.session.workspace, ref, ctx.session.agent.onBehalfOf);
+    const member = resolveMember(
+      ctx.session.workspace,
+      ref,
+      ctx.session.agent.onBehalfOf,
+    );
     if (isToolError(member)) return fail(member);
     assignees.push({ address: member.address });
   }
   const labels = labelIds(project, strings(args.labels), "labels");
   if (isToolError(labels)) return fail(labels);
-  const startDate = args.startDate === undefined ? null : dateOf(args.startDate, "startDate");
+  const startDate =
+    args.startDate === undefined ? null : dateOf(args.startDate, "startDate");
   if (isToolError(startDate)) return fail(startDate);
-  const dueDate = args.dueDate === undefined ? null : dateOf(args.dueDate, "dueDate");
+  const dueDate =
+    args.dueDate === undefined ? null : dateOf(args.dueDate, "dueDate");
   if (isToolError(dueDate)) return fail(dueDate);
   let parentId: string | null = null;
   if (str(args.parent)) {
@@ -593,12 +722,20 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
     parentId = parent.ticket.id;
   }
   const links = [];
-  for (const [index, target] of (Array.isArray(args.links) ? args.links : []).entries()) {
+  for (const [index, target] of (Array.isArray(args.links)
+    ? args.links
+    : []
+  ).entries()) {
     const link = linkTarget(target as Record<string, unknown>, hostsOf(ctx));
-    if (isToolError(link)) return fail({ ...link, details: { ...link.details, index } });
+    if (isToolError(link))
+      return fail({ ...link, details: { ...link.details, index } });
     links.push(link);
   }
-  const publish = publishDecision(project, ctx.session.agent, typeof args.publish === "boolean" ? args.publish : undefined);
+  const publish = publishDecision(
+    project,
+    ctx.session.agent,
+    typeof args.publish === "boolean" ? args.publish : undefined,
+  );
   if (isToolError(publish)) return fail(publish);
 
   const { workspace } = ctx.session;
@@ -617,7 +754,7 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
       revisionId: revisionIdOf(ctx, generateId),
       statusId: status.id,
       sortKey: await topSortKey(ctx, project.id, status.id),
-      priority: priority as never,
+      priority,
       source: "NATIVE",
       assignees,
       labelIds: labels,
@@ -641,7 +778,12 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
       }),
     ),
     ...(publish.publish && publish.repositoryId
-      ? [Ticket.actions.requestPublish({ repositoryId: publish.repositoryId, at })]
+      ? [
+          Ticket.actions.requestPublish({
+            repositoryId: publish.repositoryId,
+            at,
+          }),
+        ]
       : []),
   ];
   return prepare(ctx, "tl_ticket_create", args, onDocument(id, actions), {
@@ -654,7 +796,11 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
   });
 }
 
-async function writableTicket(ctx: Ctx, args: Args, commentsAllowed = false): Promise<TicketContext | ToolError> {
+async function writableTicket(
+  ctx: Ctx,
+  args: Args,
+  commentsAllowed = false,
+): Promise<TicketContext | ToolError> {
   const context = await ticketContext(ctx, str(args.ticket)!);
   if (isToolError(context)) return context;
   return archivedDenial(context, commentsAllowed) ?? context;
@@ -676,11 +822,17 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
   if (typeof args.description === "string") {
     const expected = str(args.expectedRevision);
     if (!expected)
-      return fail(invalid("expectedRevision", "Pass the descriptionRevisionId that tl_ticket_get returned with the new description."));
+      return fail(
+        invalid(
+          "expectedRevision",
+          "Pass the descriptionRevisionId that tl_ticket_get returned with the new description.",
+        ),
+      );
     if (expected !== state.descriptionRevisionId)
       return fail({
         code: "stale_revision",
-        message: "The description changed since you read it. Read the ticket again with tl_ticket_get and reapply your change.",
+        message:
+          "The description changed since you read it. Read the ticket again with tl_ticket_get and reapply your change.",
         details: { expected, actual: state.descriptionRevisionId },
       });
     fields.push("description");
@@ -700,23 +852,37 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     if (found.id !== state.statusId) {
       fields.push("status");
       actions.push(
-        Ticket.actions.setStatus({ statusId: found.id, sortKey: await topSortKey(ctx, project.id, found.id), at }),
+        Ticket.actions.setStatus({
+          statusId: found.id,
+          sortKey: await topSortKey(ctx, project.id, found.id),
+          at,
+        }),
       );
     }
   }
   if (args.priority !== undefined) {
     const priority = priorityOf(args.priority);
-    if (typeof priority !== "string") return fail(priority as ToolError);
+    if (isToolError(priority)) return fail(priority);
     if (priority !== state.priority) {
       fields.push("priority");
-      actions.push(Ticket.actions.setPriority({ priority: priority as never, at }));
+      actions.push(Ticket.actions.setPriority({ priority, at }));
     }
   }
-  for (const [field, adding] of [["addAssignees", true], ["removeAssignees", false]] as const) {
+  for (const [field, adding] of [
+    ["addAssignees", true],
+    ["removeAssignees", false],
+  ] as const) {
     for (const ref of strings(args[field])) {
-      const member = resolveMember(ctx.session.workspace, ref, ctx.session.agent.onBehalfOf);
-      if (isToolError(member)) return fail({ ...member, details: { ...member.details, field } });
-      const has = state.assignees.some((assignee) => assignee.address === member.address);
+      const member = resolveMember(
+        ctx.session.workspace,
+        ref,
+        ctx.session.agent.onBehalfOf,
+      );
+      if (isToolError(member))
+        return fail({ ...member, details: { ...member.details, field } });
+      const has = state.assignees.some(
+        (assignee) => assignee.address === member.address,
+      );
       if (has === adding) continue;
       fields.push("assignees");
       actions.push(
@@ -726,25 +892,49 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
       );
     }
   }
-  for (const [field, adding] of [["addLabels", true], ["removeLabels", false]] as const) {
+  for (const [field, adding] of [
+    ["addLabels", true],
+    ["removeLabels", false],
+  ] as const) {
     const ids = labelIds(project, strings(args[field]), field);
     if (isToolError(ids)) return fail(ids);
     for (const labelId of ids) {
       if (state.labelIds.includes(labelId) === adding) continue;
       fields.push("labels");
-      actions.push(adding ? Ticket.actions.addLabel({ labelId, at }) : Ticket.actions.removeLabel({ labelId, at }));
+      actions.push(
+        adding
+          ? Ticket.actions.addLabel({ labelId, at })
+          : Ticket.actions.removeLabel({ labelId, at }),
+      );
     }
   }
-  if (args.estimate !== undefined && (args.estimate ?? null) !== state.estimate) {
+  if (
+    args.estimate !== undefined &&
+    (args.estimate ?? null) !== state.estimate
+  ) {
     fields.push("estimate");
-    actions.push(Ticket.actions.setEstimate({ estimate: (args.estimate as number | null) ?? null, at }));
+    actions.push(
+      Ticket.actions.setEstimate({
+        estimate: (args.estimate as number | null) ?? null,
+        at,
+      }),
+    );
   }
   if (args.startDate !== undefined || args.dueDate !== undefined) {
-    const startDate = args.startDate === undefined ? (state.startDate ?? null) : dateOf(args.startDate, "startDate");
+    const startDate =
+      args.startDate === undefined
+        ? (state.startDate ?? null)
+        : dateOf(args.startDate, "startDate");
     if (isToolError(startDate)) return fail(startDate);
-    const dueDate = args.dueDate === undefined ? (state.dueDate ?? null) : dateOf(args.dueDate, "dueDate");
+    const dueDate =
+      args.dueDate === undefined
+        ? (state.dueDate ?? null)
+        : dateOf(args.dueDate, "dueDate");
     if (isToolError(dueDate)) return fail(dueDate);
-    if (startDate !== (state.startDate ?? null) || dueDate !== (state.dueDate ?? null)) {
+    if (
+      startDate !== (state.startDate ?? null) ||
+      dueDate !== (state.dueDate ?? null)
+    ) {
       fields.push("dates");
       actions.push(Ticket.actions.setDates({ startDate, dueDate, at }));
     }
@@ -771,9 +961,13 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
       .execute();
     if (used.length > 0)
       return fail(
-        denied("used_by_plan", "A plan of this ticket uses this file. Remove it from the plan first.", {
-          attachmentIds: used.map((row) => row.attachment_id),
-        }),
+        denied(
+          "used_by_plan",
+          "A plan of this ticket uses this file. Remove it from the plan first.",
+          {
+            attachmentIds: used.map((row) => row.attachment_id),
+          },
+        ),
       );
     for (const id of removeIds) {
       if (!state.attachments.some((attachment) => attachment.id === id))
@@ -791,25 +985,45 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     status,
   });
   if (posting) return fail(posting);
-  if (actions.length === 0) return ok({ ticket: await summarize(ctx, context), applied: [], failed: [] });
-  return prepare(ctx, "tl_ticket_update", args, onDocument(ticket.id, actions), {
-    extra: { ticketId: ticket.id },
-  });
+  if (actions.length === 0)
+    return ok({
+      ticket: await summarize(ctx, context),
+      applied: [],
+      failed: [],
+    });
+  return prepare(
+    ctx,
+    "tl_ticket_update",
+    args,
+    onDocument(ticket.id, actions),
+    {
+      extra: { ticketId: ticket.id },
+    },
+  );
 }
 
 /** Maps a ticket's status and labels into another project (05 "Move to another project"). */
 function mapped(ticket: TicketRecord, from: ProjectRecord, to: ProjectRecord) {
-  const current = from.statuses.find((status) => status.id === ticket.state.statusId);
+  const current = from.statuses.find(
+    (status) => status.id === ticket.state.statusId,
+  );
   const status =
-    to.statuses.find((entry) => current && entry.name.toLowerCase() === current.name.toLowerCase()) ??
-    to.statuses.find((entry) => entry.category === current?.category && entry.isDefault) ??
+    to.statuses.find(
+      (entry) =>
+        current && entry.name.toLowerCase() === current.name.toLowerCase(),
+    ) ??
+    to.statuses.find(
+      (entry) => entry.category === current?.category && entry.isDefault,
+    ) ??
     to.statuses.find((entry) => entry.isDefault)!;
   const kept: string[] = [];
   const dropped: string[] = [];
   for (const id of ticket.state.labelIds) {
     const label = from.labels.find((entry) => entry.id === id);
     if (!label) continue;
-    const match = to.labels.find((entry) => entry.name.toLowerCase() === label.name.toLowerCase());
+    const match = to.labels.find(
+      (entry) => entry.name.toLowerCase() === label.name.toLowerCase(),
+    );
     if (match) kept.push(match.id);
     else dropped.push(label.name);
   }
@@ -823,8 +1037,14 @@ async function ticketMove(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(target)) return fail(target);
   if (target.id === context.project.id)
     return fail(invalid("project", `The ticket is already in ${target.key}.`));
-  if (target.archivedAt) return fail(denied("archived", "That project is archived."));
-  const posting = postingDenial({ tool: "tl_ticket_move", agent: ctx.session.agent, ticket: context.ticket, project: context.project });
+  if (target.archivedAt)
+    return fail(denied("archived", "That project is archived."));
+  const posting = postingDenial({
+    tool: "tl_ticket_move",
+    agent: ctx.session.agent,
+    ticket: context.ticket,
+    project: context.project,
+  });
   if (posting) return fail(posting);
   // The ticket first, then its sub-tickets, each after its parent.
   const order: TicketRecord[] = [context.ticket];
@@ -836,7 +1056,8 @@ async function ticketMove(ctx: Ctx, args: Args): Promise<Perform> {
       .execute();
     for (const child of children) {
       const loaded = await loadTicket(ctx.deps.read, child.id);
-      if (loaded && !order.some((entry) => entry.id === loaded.id)) order.push(loaded);
+      if (loaded && !order.some((entry) => entry.id === loaded.id))
+        order.push(loaded);
     }
   }
   const at = now();
@@ -878,7 +1099,9 @@ async function ticketMove(ctx: Ctx, args: Args): Promise<Perform> {
 }
 
 function hostsOf(ctx: Ctx): string[] {
-  return ctx.session.workspace.githubConnections.map((connection) => connection.host.toLowerCase());
+  return ctx.session.workspace.githubConnections.map((connection) =>
+    connection.host.toLowerCase(),
+  );
 }
 
 async function ticketLink(ctx: Ctx, args: Args): Promise<Perform> {
@@ -886,10 +1109,21 @@ async function ticketLink(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(context)) return fail(context);
   const link = linkTarget(args.target as Record<string, unknown>, hostsOf(ctx));
   if (isToolError(link)) return fail(link);
-  const posting = postingDenial({ tool: "tl_ticket_link", agent: ctx.session.agent, ...context });
+  const posting = postingDenial({
+    tool: "tl_ticket_link",
+    agent: ctx.session.agent,
+    ...context,
+  });
   if (posting) return fail(posting);
-  const exists = context.ticket.state.links.some((entry) => entry.kind === link.kind && entry.key === link.key);
-  if (exists) return ok({ ticket: await summarize(ctx, context), applied: [], failed: [] });
+  const exists = context.ticket.state.links.some(
+    (entry) => entry.kind === link.kind && entry.key === link.key,
+  );
+  if (exists)
+    return ok({
+      ticket: await summarize(ctx, context),
+      applied: [],
+      failed: [],
+    });
   const action = Ticket.actions.addLink({
     id: generateId(),
     kind: link.kind,
@@ -900,9 +1134,15 @@ async function ticketLink(ctx: Ctx, args: Args): Promise<Perform> {
     closing: link.kind === "PULL_REQUEST" ? true : null,
     at: now(),
   });
-  return prepare(ctx, "tl_ticket_link", args, onDocument(context.ticket.id, [action]), {
-    extra: { ticketId: context.ticket.id },
-  });
+  return prepare(
+    ctx,
+    "tl_ticket_link",
+    args,
+    onDocument(context.ticket.id, [action]),
+    {
+      extra: { ticketId: context.ticket.id },
+    },
+  );
 }
 
 async function ticketUnlink(ctx: Ctx, args: Args): Promise<Perform> {
@@ -910,11 +1150,26 @@ async function ticketUnlink(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(context)) return fail(context);
   const kind = str(args.kind)!.toUpperCase();
   const key = str(args.key)!.trim().toLowerCase();
-  const link = context.ticket.state.links.find((entry) => entry.kind === kind && entry.key.toLowerCase() === key);
-  if (!link) return ok({ ticket: await summarize(ctx, context), applied: [], failed: [] });
-  return prepare(ctx, "tl_ticket_unlink", args, onDocument(context.ticket.id, [Ticket.actions.removeLink({ id: link.id, at: now() })]), {
-    extra: { ticketId: context.ticket.id },
-  });
+  const link = context.ticket.state.links.find(
+    (entry) => entry.kind === kind && entry.key.toLowerCase() === key,
+  );
+  if (!link)
+    return ok({
+      ticket: await summarize(ctx, context),
+      applied: [],
+      failed: [],
+    });
+  return prepare(
+    ctx,
+    "tl_ticket_unlink",
+    args,
+    onDocument(context.ticket.id, [
+      Ticket.actions.removeLink({ id: link.id, at: now() }),
+    ]),
+    {
+      extra: { ticketId: context.ticket.id },
+    },
+  );
 }
 
 async function ticketRelate(ctx: Ctx, args: Args): Promise<Perform> {
@@ -922,63 +1177,126 @@ async function ticketRelate(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(context)) return fail(context);
   const other = await ticketContext(ctx, str(args.target)!);
   if (isToolError(other)) return fail(other);
-  if (other.ticket.id === context.ticket.id) return fail(invalid("target", "A ticket can't relate to itself."));
+  if (other.ticket.id === context.ticket.id)
+    return fail(invalid("target", "A ticket can't relate to itself."));
   const kind = str(args.kind)!;
   const stored =
     kind === "blocked_by" || kind === "duplicate_of"
-      ? { source: other.ticket, target: context.ticket.id, kind: kind === "blocked_by" ? "BLOCKS" : "DUPLICATES" }
+      ? {
+          source: other.ticket,
+          target: context.ticket.id,
+          kind: kind === "blocked_by" ? "BLOCKS" : "DUPLICATES",
+        }
       : {
           source: context.ticket,
           target: other.ticket.id,
-          kind: kind === "relates" ? "RELATES" : kind === "duplicates" ? "DUPLICATES" : "BLOCKS",
+          kind:
+            kind === "relates"
+              ? "RELATES"
+              : kind === "duplicates"
+                ? "DUPLICATES"
+                : "BLOCKS",
         };
   const existing = stored.source.state.relations.find(
-    (relation) => relation.kind === stored.kind && relation.targetTicketId === stored.target,
+    (relation) =>
+      relation.kind === stored.kind &&
+      relation.targetTicketId === stored.target,
   );
   const at = now();
   let action: Action | undefined;
   if (args.remove === true) {
-    if (existing) action = Ticket.actions.removeRelation({ id: existing.id, at });
+    if (existing)
+      action = Ticket.actions.removeRelation({ id: existing.id, at });
   } else if (!existing) {
-    action = Ticket.actions.addRelation({ id: generateId(), kind: stored.kind as never, targetTicketId: stored.target, at });
+    action = Ticket.actions.addRelation({
+      id: generateId(),
+      kind: stored.kind as never,
+      targetTicketId: stored.target,
+      at,
+    });
   }
-  if (!action) return ok({ ticket: await summarize(ctx, context), applied: [], failed: [] });
-  return prepare(ctx, "tl_ticket_relate", args, onDocument(stored.source.id, [action]), {
-    extra: { ticketId: context.ticket.id },
-  });
+  if (!action)
+    return ok({
+      ticket: await summarize(ctx, context),
+      applied: [],
+      failed: [],
+    });
+  return prepare(
+    ctx,
+    "tl_ticket_relate",
+    args,
+    onDocument(stored.source.id, [action]),
+    {
+      extra: { ticketId: context.ticket.id },
+    },
+  );
 }
 
 async function ticketSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableTicket(ctx, args);
   if (isToolError(context)) return fail(context);
-  const posting = postingDenial({ tool: "tl_ticket_set_agent", agent: ctx.session.agent, ...context });
+  const posting = postingDenial({
+    tool: "tl_ticket_set_agent",
+    agent: ctx.session.agent,
+    ...context,
+  });
   if (posting) return fail(posting);
   const current = context.ticket.state.agent;
   const at = now();
   let action: Action | undefined;
   if (args.working === true) {
     const note = str(args.note)?.trim().slice(0, 200) || null;
-    if (current?.agentId !== ctx.session.agent.id || (current.note ?? null) !== note)
-      action = Ticket.actions.setAgent({ agentId: ctx.session.agent.id, note, at });
+    if (
+      current?.agentId !== ctx.session.agent.id ||
+      (current.note ?? null) !== note
+    )
+      action = Ticket.actions.setAgent({
+        agentId: ctx.session.agent.id,
+        note,
+        at,
+      });
   } else if (current?.agentId === ctx.session.agent.id) {
     // Only this agent's own marker: another agent may still be working.
     action = Ticket.actions.clearAgent({ at });
   }
-  if (!action) return ok({ ticket: await summarize(ctx, context), applied: [], failed: [] });
-  return prepare(ctx, "tl_ticket_set_agent", args, onDocument(context.ticket.id, [action]), {
-    extra: { ticketId: context.ticket.id },
-  });
+  if (!action)
+    return ok({
+      ticket: await summarize(ctx, context),
+      applied: [],
+      failed: [],
+    });
+  return prepare(
+    ctx,
+    "tl_ticket_set_agent",
+    args,
+    onDocument(context.ticket.id, [action]),
+    {
+      extra: { ticketId: context.ticket.id },
+    },
+  );
 }
 
 async function commentAdd(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableTicket(ctx, args, true);
   if (isToolError(context)) return fail(context);
   const internal = args.internal !== false;
-  const posting = postingDenial({ tool: "tl_comment_add", agent: ctx.session.agent, ...context, internal });
+  const posting = postingDenial({
+    tool: "tl_comment_add",
+    agent: ctx.session.agent,
+    ...context,
+    internal,
+  });
   if (posting) return fail(posting);
   const parentId = str(args.parentCommentId);
-  if (parentId && !context.ticket.state.comments.some((comment) => comment.id === parentId && !comment.deletedAt))
-    return fail(toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: parentId }));
+  if (
+    parentId &&
+    !context.ticket.state.comments.some(
+      (comment) => comment.id === parentId && !comment.deletedAt,
+    )
+  )
+    return fail(
+      toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: parentId }),
+    );
   const action = Ticket.actions.addComment({
     id: generateId(),
     body: str(args.body)!,
@@ -987,34 +1305,65 @@ async function commentAdd(ctx: Ctx, args: Args): Promise<Perform> {
     actorLabel: ctx.session.label ?? null,
     at: now(),
   });
-  return prepare(ctx, "tl_comment_add", args, onDocument(context.ticket.id, [action]), {
-    extra: { ticketId: context.ticket.id },
-  });
+  return prepare(
+    ctx,
+    "tl_comment_add",
+    args,
+    onDocument(context.ticket.id, [action]),
+    {
+      extra: { ticketId: context.ticket.id },
+    },
+  );
 }
 
 async function commentEdit(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await ticketContext(ctx, str(args.ticket)!);
   if (isToolError(context)) return fail(context);
-  const comment = context.ticket.state.comments.find((entry) => entry.id === str(args.commentId) && !entry.deletedAt);
-  if (!comment) return fail(toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: str(args.commentId) }));
+  const comment = context.ticket.state.comments.find(
+    (entry) => entry.id === str(args.commentId) && !entry.deletedAt,
+  );
+  if (!comment)
+    return fail(
+      toolError("COMMENT_NOT_FOUND", {
+        kind: "comment",
+        ref: str(args.commentId),
+      }),
+    );
   if (comment.author.appKey !== ctx.session.agent.appKey)
-    return fail(denied("not_author", "You can edit only the comments this agent wrote."));
-  const action = Ticket.actions.editComment({ id: comment.id, body: str(args.body)!, at: now() });
-  return prepare(ctx, "tl_comment_edit", args, onDocument(context.ticket.id, [action]), {
-    extra: { ticketId: context.ticket.id },
+    return fail(
+      denied("not_author", "You can edit only the comments this agent wrote."),
+    );
+  const action = Ticket.actions.editComment({
+    id: comment.id,
+    body: str(args.body)!,
+    at: now(),
   });
+  return prepare(
+    ctx,
+    "tl_comment_edit",
+    args,
+    onDocument(context.ticket.id, [action]),
+    {
+      extra: { ticketId: context.ticket.id },
+    },
+  );
 }
 
 /** Read-only attachments need the Switchboard's attachment service, which agents reach through the bridge. */
 function attachmentUpload(): Perform {
   return fail({
     code: "unavailable",
-    message: "This server doesn't take agent uploads yet. Leave the file out and describe it in text.",
+    message:
+      "This server doesn't take agent uploads yet. Leave the file out and describe it in text.",
     details: { retryAfter: 3600 },
   });
 }
 
-export async function ticketTool(ctx: Ctx, name: string, args: Args): Promise<Perform | undefined> {
+export async function ticketTool(
+  ctx: Ctx,
+  name: string,
+  args: Args,
+): Promise<Perform | undefined> {
   switch (name) {
     case "tl_workspace_get":
       return workspaceGet(ctx);
@@ -1056,8 +1405,12 @@ export async function ticketResult(
   ctx: Ctx,
   body: BatchBody,
 ): Promise<Record<string, unknown> | ToolError | undefined> {
-  if (!body.tool.startsWith("tl_ticket_") && !body.tool.startsWith("tl_comment_")) return undefined;
-  const ticketId = String(body.extra?.ticketId ?? "");
+  if (
+    !body.tool.startsWith("tl_ticket_") &&
+    !body.tool.startsWith("tl_comment_")
+  )
+    return undefined;
+  const ticketId = str(body.extra?.ticketId) ?? "";
   let context = await ticketContext(ctx, ticketId);
   if (body.tool === "tl_ticket_create") {
     // Wait up to 2 seconds for the number; else the provisional key.

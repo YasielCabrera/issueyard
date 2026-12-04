@@ -219,7 +219,7 @@ export async function summarize(
   const updatedAt =
     (stored?.header as { lastModifiedAtUtcIso?: string } | undefined)
       ?.lastModifiedAtUtcIso ??
-    (row ? new Date(row.updated_at as never).toISOString() : undefined) ??
+    (row ? new Date(row.updated_at).toISOString() : undefined) ??
     ticket.state.createdAt;
   return ticketSummary({
     ticket,
@@ -256,7 +256,10 @@ export async function prepare(
   tool: string,
   args: Args,
   sign: SignItem[],
-  options: { created?: PreparedDocument[]; extra?: Record<string, unknown> } = {},
+  options: {
+    created?: PreparedDocument[];
+    extra?: Record<string, unknown>;
+  } = {},
 ): Promise<Perform> {
   const body: BatchBody = {
     tool,
@@ -298,10 +301,7 @@ export async function perform(
   const ctx: Ctx = { deps, session };
   const result =
     (await ticketTool(ctx, name, args)) ?? (await planTool(ctx, name, args));
-  return (
-    result ??
-    fail(toolError("NOT_FOUND", { kind: "tool", ref: name }))
-  );
+  return result ?? fail(toolError("NOT_FOUND", { kind: "tool", ref: name }));
 }
 
 /**
@@ -315,7 +315,8 @@ export async function finish(
   body: BatchBody,
   outcomes: Outcome[],
 ): Promise<
-  { kind: "ok"; value: Record<string, unknown> } | { kind: "error"; error: ToolError }
+  | { kind: "ok"; value: Record<string, unknown> }
+  | { kind: "error"; error: ToolError }
 > {
   const ctx: Ctx = { deps, session };
   const lists = appliedAndFailed(outcomes);
@@ -333,7 +334,10 @@ export async function finish(
   const value =
     (await ticketResult(ctx, body)) ?? (await planResult(ctx, body));
   if (!value)
-    return { kind: "error", error: toolError("NOT_FOUND", { kind: "tool", ref: body.tool }) };
+    return {
+      kind: "error",
+      error: toolError("NOT_FOUND", { kind: "tool", ref: body.tool }),
+    };
   if (isToolError(value)) return { kind: "error", error: value };
   return { kind: "ok", value: { ...value, ...lists } };
 }

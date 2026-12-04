@@ -12,7 +12,6 @@ import {
 import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
 
-
 const HOUR_MS = 60 * 60 * 1000;
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 const PAIRINGS_PER_HOUR = 20;
@@ -60,7 +59,7 @@ export class PairingError extends Error {
 }
 
 function expired(row: { expires_at: Date | string }, now: Date): boolean {
-  return new Date(row.expires_at as never).getTime() <= now.getTime();
+  return new Date(row.expires_at).getTime() <= now.getTime();
 }
 
 function accessOf(value: unknown): Access | undefined {
@@ -130,7 +129,8 @@ export async function createPairing(
       member_address: input.member,
       label: label.trim(),
       access,
-      may_post_to_github: renew?.mayPostToGitHub ?? input.mayPostToGitHub === true,
+      may_post_to_github:
+        renew?.mayPostToGitHub ?? input.mayPostToGitHub === true,
       default_project_id: defaultProjectId,
       code,
       expires_at: expiresAt,
@@ -252,8 +252,7 @@ export async function claimCode(
       status: "requested",
       did,
       fingerprint: fingerprintOf(did),
-      client:
-        typeof body.client === "string" ? body.client.slice(0, 80) : null,
+      client: typeof body.client === "string" ? body.client.slice(0, 80) : null,
       client_version:
         typeof body.clientVersion === "string"
           ? body.clientVersion.slice(0, 40)
@@ -269,7 +268,9 @@ export async function claimCode(
     wrongCodes.record(input.ip, now.getTime());
     return {
       status: 404,
-      body: { error: "This code doesn't name a pairing. Check it and try again." },
+      body: {
+        error: "This code doesn't name a pairing. Check it and try again.",
+      },
     };
   }
   return { status: 200, body: { pairingId: claimed.id } };

@@ -11,7 +11,11 @@ import {
 } from "../../../components/ui/select.js";
 import { Switch } from "../../../components/ui/switch.js";
 import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
-import type { ProjectDocument, Role, WorkspaceDocument } from "../../../lib/workspace.js";
+import type {
+  ProjectDocument,
+  Role,
+  WorkspaceDocument,
+} from "../../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../../strings/index.js";
 import { SettingsGroup, SettingsPage, SettingsRow } from "../layout.js";
 import type { AgentsApi, AgentUse, NewPairing, PairingState } from "./api.js";
@@ -63,7 +67,8 @@ export function AgentsSettings(props: AgentsSettingsProps) {
     api
       .usage(workspace.header.id)
       .then((rows: AgentUse[]) => {
-        if (live) setUsage(new Map(rows.map((row) => [row.id, row.lastUsedAt])));
+        if (live)
+          setUsage(new Map(rows.map((row) => [row.id, row.lastUsedAt])));
       })
       .catch(() => undefined);
     return () => {
@@ -71,8 +76,7 @@ export function AgentsSettings(props: AgentsSettingsProps) {
     };
   }, [api, workspace.header.id, global.agents.length]);
 
-  const waitingId =
-    pairing?.step === "code" ? pairing.pairingId : undefined;
+  const waitingId = pairing?.step === "code" ? pairing.pairingId : undefined;
   const label = pairing?.step === "code" ? pairing.label : "";
   useEffect(() => {
     if (!api || !waitingId) return;
@@ -81,11 +85,21 @@ export function AgentsSettings(props: AgentsSettingsProps) {
         .pairing(waitingId)
         .then((state) => {
           if (state.status === "requested")
-            setPairing({ step: "request", pairingId: waitingId, label, state, typed: "" });
+            setPairing({
+              step: "request",
+              pairingId: waitingId,
+              label,
+              state,
+              typed: "",
+            });
           else if (state.status === "rejected" || state.status === "expired")
             setPairing({
               step: "done",
-              message: t(state.status === "expired" ? "settings.agents.expired" : "settings.agents.rejected"),
+              message: t(
+                state.status === "expired"
+                  ? "settings.agents.expired"
+                  : "settings.agents.rejected",
+              ),
             });
         })
         .catch(() => setOffline(true));
@@ -94,7 +108,9 @@ export function AgentsSettings(props: AgentsSettingsProps) {
   }, [api, waitingId, label]);
 
   const memberName = (address: string) => {
-    const member = global.members.find((entry) => entry.address === address.toLowerCase());
+    const member = global.members.find(
+      (entry) => entry.address === address.toLowerCase(),
+    );
     return member?.displayName || member?.handle || address;
   };
   const admin = props.role === "owner" || props.role === "admin";
@@ -107,7 +123,11 @@ export function AgentsSettings(props: AgentsSettingsProps) {
       setPairing({ step: "code", ...opened, label: input.label });
     } catch (error) {
       if (errorCodeOf(error as Error) === "NETWORK") setOffline(true);
-      else setPairing({ step: "done", message: errorSentence(errorCodeOf(error as Error)) });
+      else
+        setPairing({
+          step: "done",
+          message: errorSentence(errorCodeOf(error as Error)),
+        });
     }
   }
 
@@ -119,11 +139,18 @@ export function AgentsSettings(props: AgentsSettingsProps) {
         step: "request",
         pairingId: opened.pairingId,
         label: agent.label,
-        state: { status: "requested", fingerprint: agent.appKey.slice(-8), did: agent.appKey },
+        state: {
+          status: "requested",
+          fingerprint: agent.appKey.slice(-8),
+          did: agent.appKey,
+        },
         typed: agent.appKey.slice(-8),
       });
     } catch (error) {
-      setPairing({ step: "done", message: errorSentence(errorCodeOf(error as Error)) });
+      setPairing({
+        step: "done",
+        message: errorSentence(errorCodeOf(error as Error)),
+      });
     }
   }
 
@@ -137,14 +164,20 @@ export function AgentsSettings(props: AgentsSettingsProps) {
         pairingId: request.pairingId,
         fingerprint: request.typed.trim(),
       });
-      setPairing({ step: "done", message: t("settings.agents.approved", { label: request.label }) });
+      setPairing({
+        step: "done",
+        message: t("settings.agents.approved", { label: request.label }),
+      });
     } catch (error) {
       const code = errorCodeOf(error as Error);
       if (code === "NETWORK") setOffline(true);
       setPairing({
         ...request,
         busy: false,
-        error: code === "NETWORK" ? t("settings.agents.offline") : errorSentence(code),
+        error:
+          code === "NETWORK"
+            ? t("settings.agents.offline")
+            : errorSentence(code),
       });
     }
   }
@@ -155,7 +188,11 @@ export function AgentsSettings(props: AgentsSettingsProps) {
       description={t("settings.agents.description")}
       action={
         pairing === null ? (
-          <Button type="button" onClick={() => setPairing({ step: "form" })} disabled={!api}>
+          <Button
+            type="button"
+            onClick={() => setPairing({ step: "form" })}
+            disabled={!api}
+          >
             {t("settings.agents.authorize")}
           </Button>
         ) : undefined
@@ -177,15 +214,25 @@ export function AgentsSettings(props: AgentsSettingsProps) {
           )}
           {pairing.step === "code" && (
             <div className="flex flex-col gap-3 text-sm">
-              <span className="text-muted-foreground">{t("settings.agents.code")}</span>
-              <code data-testid="pairing-code" className="font-mono text-2xl tracking-widest">
+              <span className="text-muted-foreground">
+                {t("settings.agents.code")}
+              </span>
+              <code
+                data-testid="pairing-code"
+                className="font-mono text-2xl tracking-widest"
+              >
                 {pairing.code}
               </code>
-              <span className="text-muted-foreground">{t("settings.agents.command")}</span>
+              <span className="text-muted-foreground">
+                {t("settings.agents.command")}
+              </span>
               <code className="rounded-md bg-muted px-3 py-2 font-mono text-xs">
-                npx ticket-landia-mcp pair {props.serverUrl ?? ""} --workspace {global.slug}
+                npx ticket-landia-mcp pair {props.serverUrl ?? ""} --workspace{" "}
+                {global.slug}
               </code>
-              <span className="text-muted-foreground">{t("settings.agents.waiting")}</span>
+              <span className="text-muted-foreground">
+                {t("settings.agents.waiting")}
+              </span>
               <div>
                 <Button
                   type="button"
@@ -223,20 +270,27 @@ export function AgentsSettings(props: AgentsSettingsProps) {
                   maxLength={8}
                   autoComplete="off"
                   className="w-40 font-mono"
-                  onChange={(event) => setPairing({ ...pairing, typed: event.target.value })}
+                  onChange={(event) =>
+                    setPairing({ ...pairing, typed: event.target.value })
+                  }
                 />
                 <span className="text-xs text-muted-foreground">
                   {t("settings.agents.fingerprintHint")}
                 </span>
               </label>
-              {pairing.busy && <p role="status">{t("settings.agents.approving")}</p>}
+              {pairing.busy && (
+                <p role="status">{t("settings.agents.approving")}</p>
+              )}
               {pairing.error && (
                 <p role="alert" className="text-destructive">
                   {pairing.error}
                 </p>
               )}
               <div className="flex gap-2">
-                <Button type="submit" disabled={pairing.busy || pairing.typed.trim().length !== 8}>
+                <Button
+                  type="submit"
+                  disabled={pairing.busy || pairing.typed.trim().length !== 8}
+                >
                   {t("settings.agents.approve")}
                 </Button>
                 <Button
@@ -245,7 +299,10 @@ export function AgentsSettings(props: AgentsSettingsProps) {
                   disabled={pairing.busy}
                   onClick={() => {
                     void api?.reject(pairing.pairingId).catch(() => undefined);
-                    setPairing({ step: "done", message: t("settings.agents.rejected") });
+                    setPairing({
+                      step: "done",
+                      message: t("settings.agents.rejected"),
+                    });
                   }}
                 >
                   {t("settings.agents.reject")}
@@ -256,7 +313,11 @@ export function AgentsSettings(props: AgentsSettingsProps) {
           {pairing.step === "done" && (
             <div className="flex items-center justify-between gap-3 text-sm">
               <p role="status">{pairing.message}</p>
-              <Button type="button" variant="outline" onClick={() => setPairing(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPairing(null)}
+              >
                 {t("settings.agents.cancel")}
               </Button>
             </div>
@@ -265,14 +326,20 @@ export function AgentsSettings(props: AgentsSettingsProps) {
       )}
       <SettingsGroup title={t("settings.agents.list")}>
         {global.agents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("settings.agents.empty")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("settings.agents.empty")}
+          </p>
         ) : (
           <ul className="flex flex-col">
             {global.agents.map((agent) => {
               const mine = agent.onBehalfOf === props.me;
-              const expires = agent.expiresAt ? Date.parse(agent.expiresAt) : undefined;
+              const expires = agent.expiresAt
+                ? Date.parse(agent.expiresAt)
+                : undefined;
               const renewable =
-                mine && !agent.revokedAt && expires !== undefined &&
+                mine &&
+                !agent.revokedAt &&
+                expires !== undefined &&
                 expires - now().getTime() <= RENEW_WINDOW_MS;
               const lastUsed = usage.get(agent.id);
               return (
@@ -281,31 +348,50 @@ export function AgentsSettings(props: AgentsSettingsProps) {
                   data-testid="agent-row"
                   className="flex items-center gap-3 border-b border-border py-3 last:border-0"
                 >
-                  <Bot aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  <Bot
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">
                       {agent.label}
                       {agent.revokedAt && (
-                        <span className="text-muted-foreground"> · {t("settings.agents.revoked")}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {t("settings.agents.revoked")}
+                        </span>
                       )}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
                       {[
-                        t("settings.agents.for", { name: memberName(agent.onBehalfOf) }),
+                        t("settings.agents.for", {
+                          name: memberName(agent.onBehalfOf),
+                        }),
                         agent.access === "READ_ONLY"
                           ? t("settings.agents.access.readOnly")
                           : t("settings.agents.access.tickets"),
                         lastUsed
-                          ? t("settings.agents.lastUsed", { when: formatRelative(new Date(lastUsed), now()) })
+                          ? t("settings.agents.lastUsed", {
+                              when: formatRelative(new Date(lastUsed), now()),
+                            })
                           : t("settings.agents.neverUsed"),
                         ...(agent.expiresAt
-                          ? [t("settings.agents.expires", { when: formatDate(agent.expiresAt, now()) })]
+                          ? [
+                              t("settings.agents.expires", {
+                                when: formatDate(agent.expiresAt, now()),
+                              }),
+                            ]
                           : []),
                       ].join(" · ")}
                     </span>
                   </span>
                   {renewable && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void renew(agent)}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void renew(agent)}
+                    >
                       {t("settings.agents.renew")}
                     </Button>
                   )}
@@ -314,7 +400,9 @@ export function AgentsSettings(props: AgentsSettingsProps) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => void api?.revoke(workspace.header.id, agent.id)}
+                      onClick={() =>
+                        void api?.revoke(workspace.header.id, agent.id)
+                      }
                     >
                       {t("settings.agents.revoke")}
                     </Button>
@@ -351,7 +439,10 @@ function PairingForm(props: {
         });
       }}
     >
-      <SettingsRow label={t("settings.agents.label")} description={t("settings.agents.labelHint")}>
+      <SettingsRow
+        label={t("settings.agents.label")}
+        description={t("settings.agents.labelHint")}
+      >
         <Input
           aria-label={t("settings.agents.label")}
           value={label}
@@ -361,23 +452,38 @@ function PairingForm(props: {
         />
       </SettingsRow>
       <SettingsRow label={t("settings.agents.access")}>
-        <Select value={access} onValueChange={(value) => setAccess(value as NewPairing["access"])}>
-          <SelectTrigger aria-label={t("settings.agents.access")} className="w-40">
+        <Select
+          value={access}
+          onValueChange={(value) => setAccess(value as NewPairing["access"])}
+        >
+          <SelectTrigger
+            aria-label={t("settings.agents.access")}
+            className="w-40"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="tickets">{t("settings.agents.access.tickets")}</SelectItem>
-            <SelectItem value="read-only">{t("settings.agents.access.readOnly")}</SelectItem>
+            <SelectItem value="tickets">
+              {t("settings.agents.access.tickets")}
+            </SelectItem>
+            <SelectItem value="read-only">
+              {t("settings.agents.access.readOnly")}
+            </SelectItem>
           </SelectContent>
         </Select>
       </SettingsRow>
       <SettingsRow label={t("settings.agents.project")}>
         <Select value={project} onValueChange={setProject}>
-          <SelectTrigger aria-label={t("settings.agents.project")} className="w-40">
+          <SelectTrigger
+            aria-label={t("settings.agents.project")}
+            className="w-40"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NO_PROJECT}>{t("settings.agents.project.none")}</SelectItem>
+            <SelectItem value={NO_PROJECT}>
+              {t("settings.agents.project.none")}
+            </SelectItem>
             {props.projects.map((entry) => (
               <SelectItem key={entry.header.id} value={entry.header.id}>
                 {entry.state.global.name}
@@ -386,7 +492,10 @@ function PairingForm(props: {
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label={t("settings.agents.github")} description={t("settings.agents.githubHint")}>
+      <SettingsRow
+        label={t("settings.agents.github")}
+        description={t("settings.agents.githubHint")}
+      >
         <Switch
           aria-label={t("settings.agents.github")}
           checked={github}

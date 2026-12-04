@@ -41,7 +41,9 @@ export async function memberFetch(
     method: init.method ?? (init.body === undefined ? "GET" : "POST"),
     headers: {
       "content-type": "application/json",
-      ...(member ? { authorization: `Bearer ${await member.bearerToken()}` } : {}),
+      ...(member
+        ? { authorization: `Bearer ${await member.bearerToken()}` }
+        : {}),
     },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
@@ -114,7 +116,8 @@ export async function approve(
     },
     member,
   );
-  if (!result.data) throw new Error(`approveAgent: ${JSON.stringify(result.errors)}`);
+  if (!result.data)
+    throw new Error(`approveAgent: ${JSON.stringify(result.errors)}`);
   return result.data.approveAgent;
 }
 
@@ -151,7 +154,13 @@ export async function pairAgent(
     clientVersion: "test",
   });
   if ("error" in claimed) throw new Error(`pair: ${claimed.error}`);
-  const agent = await approve(tracker, workspace, member, claimed.pairingId, crypto.did);
+  const agent = await approve(
+    tracker,
+    workspace,
+    member,
+    claimed.pairingId,
+    crypto.did,
+  );
   const poll = await pollPairing(url, claimed.pairingId);
   if (poll.status !== "approved") throw new Error(`pair poll: ${poll.status}`);
   const configDir = mkdtempSync(join(tmpdir(), "tl-agent-"));
@@ -165,7 +174,10 @@ export async function pairAgent(
     pairedAt: new Date().toISOString(),
   };
   await saveConnection({ configDir }, connection, keys);
-  const client = await AgentClient.open({ configDir }, { ...connection, key: keys });
+  const client = await AgentClient.open(
+    { configDir },
+    { ...connection, key: keys },
+  );
   const bearer = () => crypto.getBearerToken(poll.address, { expiresIn: 3600 });
   return {
     client,
@@ -214,7 +226,9 @@ export async function callChecked(
   if (!result.isError) {
     const problems = outputErrors(name, result.structuredContent);
     if (problems.length > 0)
-      throw new Error(`${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`);
+      throw new Error(
+        `${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`,
+      );
   }
   return result;
 }
@@ -224,7 +238,10 @@ export function errorOf(result: ToolResult): {
   message: string;
   details: Record<string, unknown>;
 } {
-  if (!result.isError) throw new Error(`expected an error: ${JSON.stringify(result.structuredContent)}`);
+  if (!result.isError)
+    throw new Error(
+      `expected an error: ${JSON.stringify(result.structuredContent)}`,
+    );
   return result.structuredContent as never;
 }
 
@@ -257,7 +274,9 @@ export function runBridge(
     waiters.forEach((wake) => wake());
   });
   if (options.input !== undefined) child.stdin.write(options.input);
-  const exited = new Promise<number>((resolve) => child.on("exit", (code) => resolve(code ?? -1)));
+  const exited = new Promise<number>((resolve) =>
+    child.on("exit", (code) => resolve(code ?? -1)),
+  );
   return {
     child,
     stdout: () => out,
@@ -305,18 +324,27 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
     new Promise<Record<string, unknown>>((resolve) => {
       const id = next++;
       answers.set(id, resolve);
-      bridge.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+      bridge.child.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`,
+      );
     });
   return {
     request,
     async initialize() {
-      return request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+      return request("initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+      });
     },
     async tools(): Promise<{ name: string }[]> {
       const answer = await request("tools/list");
       return (answer.result as { tools: { name: string }[] }).tools;
     },
-    async call(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+    async call(
+      name: string,
+      args: Record<string, unknown> = {},
+    ): Promise<ToolResult> {
       const answer = await request("tools/call", { name, arguments: args });
       return answer.result as ToolResult;
     },

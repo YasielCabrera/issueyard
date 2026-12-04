@@ -30,12 +30,7 @@ import {
   type TicketContext,
 } from "./tools.js";
 import type { BatchBody } from "./writes.js";
-import {
-  isToolError,
-  loadPlan,
-  ticketRef,
-  type PlanRecord,
-} from "./world.js";
+import { isToolError, loadPlan, ticketRef, type PlanRecord } from "./world.js";
 
 const NUMBER_WAIT_MS = 2_000;
 const FAILED_WRITES_MS = 24 * 60 * 60 * 1000;
@@ -70,7 +65,10 @@ function numberOf(context: TicketContext, plan: PlanRecord): number | null {
 const PLAN_REF = /^(.+)\/P(?:(\d+)|·([0-9A-Za-z_-]+))$/i;
 
 /** `TL-42/P1`, `acme/api#123/P1`, a provisional plan ref, or a plan document id. */
-async function resolvePlan(ctx: Ctx, ref: string): Promise<FoundPlan | ToolError> {
+async function resolvePlan(
+  ctx: Ctx,
+  ref: string,
+): Promise<FoundPlan | ToolError> {
   const text = ref.trim();
   const missing = (provisional = false) =>
     toolError("PLAN_NOT_FOUND", {
@@ -121,13 +119,17 @@ async function resolvePlan(ctx: Ctx, ref: string): Promise<FoundPlan | ToolError
       })),
     });
   const plan = rows[0] ? await loadPlan(ctx.deps.read, rows[0].id) : undefined;
-  return plan ? { ...context, plan, number: numberOf(context, plan) } : missing(true);
+  return plan
+    ? { ...context, plan, number: numberOf(context, plan) }
+    : missing(true);
 }
 
 /** The ticket's plans by number, archived ones included, then the ones without a number yet. */
 async function plansOf(ctx: Ctx, context: TicketContext): Promise<FoundPlan[]> {
   const ids = new Map<string, number | null>();
-  for (const entry of [...context.ticket.state.plans].sort((a, b) => a.number - b.number))
+  for (const entry of [...context.ticket.state.plans].sort(
+    (a, b) => a.number - b.number,
+  ))
     if (!entry.deletedAt) ids.set(entry.planId, entry.number);
   const rows = await ctx.deps.index
     .selectFrom("plans")
@@ -188,7 +190,12 @@ async function planGet(ctx: Ctx, args: Args): Promise<Perform> {
       .where("revision", "=", args.revision)
       .executeTakeFirst();
     if (!revision)
-      return fail(toolError("NOT_FOUND", { kind: "revision", ref: String(args.revision) }));
+      return fail(
+        toolError("NOT_FOUND", {
+          kind: "revision",
+          ref: String(args.revision),
+        }),
+      );
     return ok({ plan: summary, title: revision.title, body: revision.body });
   }
   const { workspace, agent } = ctx.session;
@@ -209,7 +216,9 @@ async function planGet(ctx: Ctx, args: Args): Promise<Perform> {
       : null,
   }));
   const threads = orderPlanCommentThreads(body, comments)
-    .filter(({ comment }) => args.includeResolved === true || !comment.resolvedAt)
+    .filter(
+      ({ comment }) => args.includeResolved === true || !comment.resolvedAt,
+    )
     .map(({ comment, location }) => {
       const status = location?.status;
       return {
@@ -256,22 +265,42 @@ async function planHistory(ctx: Ctx, args: Args): Promise<Perform> {
   const limit = typeof args.limit === "number" ? args.limit : 20;
   let query = ctx.deps.index
     .selectFrom("plan_revisions")
-    .select(["revision", "title", "body", "actor_address", "agent_id", "at", "restored_from"])
+    .select([
+      "revision",
+      "title",
+      "body",
+      "actor_address",
+      "agent_id",
+      "at",
+      "restored_from",
+    ])
     .where("plan_id", "=", found.plan.id);
   const before = Number(str(args.before));
-  if (Number.isInteger(before) && before > 0) query = query.where("revision", "<", before);
-  const rows = await query.orderBy("revision", "desc").limit(limit + 1).execute();
+  if (Number.isInteger(before) && before > 0)
+    query = query.where("revision", "<", before);
+  const rows = await query
+    .orderBy("revision", "desc")
+    .limit(limit + 1)
+    .execute();
   const { workspace } = ctx.session;
   const revisions = rows.slice(0, limit).map((row, index) => {
-    const previous = rows[index + 1]?.body;
+    const previous = index + 1 < rows.length ? rows[index + 1].body : undefined;
     const agentEntry = row.agent_id
       ? workspace.agents.find((entry) => entry.id === row.agent_id)
       : undefined;
-    const delta = previous === undefined ? row.body.length : row.body.length - previous.length;
+    const delta =
+      previous === undefined
+        ? row.body.length
+        : row.body.length - previous.length;
     return {
       revision: row.revision,
-      author: actorText(workspace, agentEntry ? { appKey: agentEntry.appKey } : { address: row.actor_address }),
-      at: new Date(row.at as never).toISOString(),
+      author: actorText(
+        workspace,
+        agentEntry
+          ? { appKey: agentEntry.appKey }
+          : { address: row.actor_address },
+      ),
+      at: new Date(row.at).toISOString(),
       title: row.title,
       ...(delta >= 0 ? { charsAdded: delta } : { charsRemoved: -delta }),
       ...(row.restored_from != null ? { restoredFrom: row.restored_from } : {}),
@@ -299,20 +328,31 @@ async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
     actorLabel: ctx.session.label ?? null,
     at: now(),
   });
-  return prepare(ctx, "tl_plan_create", args, onDocument(draft.document.header.id, [action]), {
-    created: [draft],
-    extra: { planId: draft.document.header.id },
-  });
+  return prepare(
+    ctx,
+    "tl_plan_create",
+    args,
+    onDocument(draft.document.header.id, [action]),
+    {
+      created: [draft],
+      extra: { planId: draft.document.header.id },
+    },
+  );
 }
 
 function occurrences(text: string, find: string): number {
   let count = 0;
-  for (let at = text.indexOf(find); at !== -1; at = text.indexOf(find, at + 1)) count++;
+  for (let at = text.indexOf(find); at !== -1; at = text.indexOf(find, at + 1))
+    count++;
   return count;
 }
 
 /** The plan's revision number for a revision id (07 "UPDATE_PLAN is a compare-and-set"). */
-async function revisionNumber(ctx: Ctx, plan: PlanRecord, revisionId: string): Promise<number> {
+async function revisionNumber(
+  ctx: Ctx,
+  plan: PlanRecord,
+  revisionId: string,
+): Promise<number> {
   if (revisionId === plan.state.revisionId) return plan.state.revision;
   const row = await ctx.deps.index
     .selectFrom("plan_revisions")
@@ -330,16 +370,30 @@ async function planUpdate(ctx: Ctx, args: Args): Promise<Perform> {
   if (archived) return fail(archived);
   const state = found.plan.state;
   const expected = str(args.expectedRevision)!;
-  const edits = Array.isArray(args.edits) ? (args.edits as { find: string; replace: string }[]) : undefined;
+  const edits = Array.isArray(args.edits)
+    ? (args.edits as { find: string; replace: string }[])
+    : undefined;
   if (typeof args.body === "string" && edits)
     return fail(invalid("edits", "Send a new body or edits, not both."));
-  const content = typeof args.title === "string" || typeof args.body === "string" || edits !== undefined;
+  const content =
+    typeof args.title === "string" ||
+    typeof args.body === "string" ||
+    edits !== undefined;
   const ready = args.reviewStatus === "ready" && state.reviewStatus !== "READY";
   if ((content || ready) && expected !== state.revisionId)
-    return fail({ code: "stale_revision", message: STALE_PLAN, details: { expected, actual: state.revisionId } });
+    return fail({
+      code: "stale_revision",
+      message: STALE_PLAN,
+      details: { expected, actual: state.revisionId },
+    });
   const reopening = args.status === "active";
   if (state.status === "ARCHIVED" && content && !reopening)
-    return fail(denied("archived", "This plan is archived. Set status to active to change it."));
+    return fail(
+      denied(
+        "archived",
+        "This plan is archived. Set status to active to change it.",
+      ),
+    );
   if (edits) {
     let text = state.body;
     for (const [index, edit] of edits.entries()) {
@@ -355,12 +409,15 @@ async function planUpdate(ctx: Ctx, args: Args): Promise<Perform> {
           ),
         );
       const at = text.indexOf(edit.find);
-      text = text.slice(0, at) + edit.replace + text.slice(at + edit.find.length);
+      text =
+        text.slice(0, at) + edit.replace + text.slice(at + edit.find.length);
     }
   }
   const resolve = strings(args.resolveCommentIds);
   for (const id of resolve)
-    if (!state.comments.some((comment) => comment.id === id && !comment.deletedAt))
+    if (
+      !state.comments.some((comment) => comment.id === id && !comment.deletedAt)
+    )
       return fail(toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: id }));
   const action = Plan.actions.updatePlan({
     expectedRevision: await revisionNumber(ctx, found.plan, expected),
@@ -369,15 +426,27 @@ async function planUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     title: typeof args.title === "string" ? args.title : null,
     body: typeof args.body === "string" ? args.body : null,
     edits: edits ?? null,
-    reviewStatus: args.reviewStatus ? (String(args.reviewStatus).toUpperCase() as never) : null,
-    status: args.status ? (String(args.status).toUpperCase() as never) : null,
+    reviewStatus:
+      (str(args.reviewStatus)?.toUpperCase() as
+        | "DRAFT"
+        | "READY"
+        | undefined) ?? null,
+    status:
+      (str(args.status)?.toUpperCase() as "ACTIVE" | "ARCHIVED" | undefined) ??
+      null,
     resolveCommentIds: resolve.length > 0 ? resolve : null,
     actorLabel: ctx.session.label ?? null,
     at: now(),
   });
-  return prepare(ctx, "tl_plan_update", args, onDocument(found.plan.id, [action]), {
-    extra: { planId: found.plan.id },
-  });
+  return prepare(
+    ctx,
+    "tl_plan_update",
+    args,
+    onDocument(found.plan.id, [action]),
+    {
+      extra: { planId: found.plan.id },
+    },
+  );
 }
 
 async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
@@ -386,16 +455,31 @@ async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
   const archived = archivedDenial(found, true);
   if (archived) return fail(archived);
   if (found.plan.state.status === "ARCHIVED")
-    return fail(denied("archived", "This plan is archived. Restore it to comment."));
+    return fail(
+      denied("archived", "This plan is archived. Restore it to comment."),
+    );
   const parentId = str(args.parentCommentId);
   const quote = str(args.quote);
   if (parentId && quote !== undefined)
-    return fail(invalid("quote", "A reply can't quote the plan. Leave quote out."));
-  if (parentId && !found.plan.state.comments.some((comment) => comment.id === parentId && !comment.deletedAt))
-    return fail(toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: parentId }));
+    return fail(
+      invalid("quote", "A reply can't quote the plan. Leave quote out."),
+    );
+  if (
+    parentId &&
+    !found.plan.state.comments.some(
+      (comment) => comment.id === parentId && !comment.deletedAt,
+    )
+  )
+    return fail(
+      toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: parentId }),
+    );
   let anchor = null;
   if (quote !== undefined) {
-    const made = anchorFromSourceQuote(found.plan.state.body, quote, found.plan.state.revision);
+    const made = anchorFromSourceQuote(
+      found.plan.state.body,
+      quote,
+      found.plan.state.revision,
+    );
     if ("matches" in made)
       return fail(
         invalid(
@@ -421,24 +505,49 @@ async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
     actorLabel: ctx.session.label ?? null,
     at: now(),
   });
-  return prepare(ctx, "tl_plan_comment", args, onDocument(found.plan.id, [action]), {
-    extra: { planId: found.plan.id },
-  });
+  return prepare(
+    ctx,
+    "tl_plan_comment",
+    args,
+    onDocument(found.plan.id, [action]),
+    {
+      extra: { planId: found.plan.id },
+    },
+  );
 }
 
 async function planReopen(ctx: Ctx, args: Args): Promise<Perform> {
   const found = await resolvePlan(ctx, str(args.plan)!);
   if (isToolError(found)) return fail(found);
-  const comment = found.plan.state.comments.find((entry) => entry.id === str(args.commentId) && !entry.deletedAt);
-  if (!comment) return fail(toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: str(args.commentId) }));
-  if (!comment.resolvedAt) return ok({ plan: summaryOf(ctx, found), applied: [], failed: [] });
+  const comment = found.plan.state.comments.find(
+    (entry) => entry.id === str(args.commentId) && !entry.deletedAt,
+  );
+  if (!comment)
+    return fail(
+      toolError("COMMENT_NOT_FOUND", {
+        kind: "comment",
+        ref: str(args.commentId),
+      }),
+    );
+  if (!comment.resolvedAt)
+    return ok({ plan: summaryOf(ctx, found), applied: [], failed: [] });
   const action = Plan.actions.reopenPlanComment({ id: comment.id, at: now() });
-  return prepare(ctx, "tl_plan_reopen_comment", args, onDocument(found.plan.id, [action]), {
-    extra: { planId: found.plan.id },
-  });
+  return prepare(
+    ctx,
+    "tl_plan_reopen_comment",
+    args,
+    onDocument(found.plan.id, [action]),
+    {
+      extra: { planId: found.plan.id },
+    },
+  );
 }
 
-export async function planTool(ctx: Ctx, name: string, args: Args): Promise<Perform | undefined> {
+export async function planTool(
+  ctx: Ctx,
+  name: string,
+  args: Args,
+): Promise<Perform | undefined> {
   switch (name) {
     case "tl_plan_list":
       return planList(ctx, args);
@@ -474,8 +583,14 @@ export async function planSearch(
   const listing = TICKET_PLANS.exec(query);
   if (listing) {
     const context = await ticketContext(ctx, listing[1]);
-    if (isToolError(context) || (options.projectId && context.project.id !== options.projectId)) return [];
-    return (await plansOf(ctx, context)).slice(0, options.limit).map((found) => summaryOf(ctx, found));
+    if (
+      isToolError(context) ||
+      (options.projectId && context.project.id !== options.projectId)
+    )
+      return [];
+    return (await plansOf(ctx, context))
+      .slice(0, options.limit)
+      .map((found) => summaryOf(ctx, found));
   }
   const results: PlanSummary[] = [];
   const seen = new Set<string>();
@@ -495,17 +610,27 @@ export async function planSearch(
     .select(["plans.id", "plans.ticket_id"])
     .where("projects.workspace_id", "=", ctx.session.workspace.id)
     .where("projects.drive_id", "=", ctx.session.workspace.driveId);
-  if (options.projectId) rows = rows.where("projects.id", "=", options.projectId);
+  if (options.projectId)
+    rows = rows.where("projects.id", "=", options.projectId);
   for (const word of words)
-    rows = rows.where("plans.title", "ilike", `%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
-  const hits = await rows.orderBy("plans.updated_at", "desc").limit(options.limit).execute();
+    rows = rows.where(
+      "plans.title",
+      "ilike",
+      `%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`,
+    );
+  const hits = await rows
+    .orderBy("plans.updated_at", "desc")
+    .limit(options.limit)
+    .execute();
   for (const hit of hits) {
     if (seen.has(hit.id) || results.length >= options.limit) continue;
     const context = await ticketContext(ctx, hit.ticket_id);
     const plan = await loadPlan(ctx.deps.read, hit.id);
     if (isToolError(context) || !plan) continue;
     seen.add(hit.id);
-    results.push(summaryOf(ctx, { ...context, plan, number: numberOf(context, plan) }));
+    results.push(
+      summaryOf(ctx, { ...context, plan, number: numberOf(context, plan) }),
+    );
   }
   return results;
 }
@@ -516,12 +641,15 @@ export async function planResult(
   body: BatchBody,
 ): Promise<Record<string, unknown> | ToolError | undefined> {
   if (!body.tool.startsWith("tl_plan_")) return undefined;
-  const planId = String(body.extra?.planId ?? "");
+  const planId = str(body.extra?.planId) ?? "";
   let found = await resolvePlan(ctx, planId);
   if (body.tool === "tl_plan_create") {
     // Wait up to 2 seconds for the plan number; else the provisional ref.
     const deadline = Date.now() + NUMBER_WAIT_MS;
-    while ((isToolError(found) || found.number == null) && Date.now() < deadline) {
+    while (
+      (isToolError(found) || found.number == null) &&
+      Date.now() < deadline
+    ) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       found = await resolvePlan(ctx, planId);
     }

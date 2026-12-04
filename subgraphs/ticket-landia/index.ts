@@ -485,7 +485,7 @@ export class TicketLandiaSubgraph extends Subgraph {
           return agents.map((agent) => ({
             ...agent,
             lastUsedAt: lastUsed.get(agent.id)?.toISOString() ?? null,
-          })) as never;
+          }));
         },
       }),
       schema.mutation("approveAgent", {
@@ -497,7 +497,7 @@ export class TicketLandiaSubgraph extends Subgraph {
             args.input,
             (address, appKey) => delegationHeld(address, appKey),
           );
-          return { ...agent, lastUsedAt: null } as never;
+          return { ...agent, lastUsedAt: null };
         },
       }),
       schema.mutation("revokeAgent", {
@@ -509,7 +509,7 @@ export class TicketLandiaSubgraph extends Subgraph {
             args,
           );
           // Refuse the key's cached credential at once on this Switchboard (10 "Expiry and revocation").
-          await subgraph.credentials.invalidateCredential(
+          subgraph.credentials.invalidateCredential(
             agent.onBehalfOf,
             1,
             agent.appKey,

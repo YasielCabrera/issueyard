@@ -4,7 +4,14 @@
  * agent key in the OS keychain, or in that file where there is no keychain
  * or a config directory was named (tests never touch the keychain).
  */
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import type * as keyringModule from "@napi-rs/keyring";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Access } from "./schema.js";
@@ -52,17 +59,12 @@ function writePrivate(path: string, value: unknown): void {
   chmodSync(path, 0o600);
 }
 
-type Keyring = {
-  Entry: new (
-    service: string,
-    account: string,
-  ) => { setPassword(value: string): void; getPassword(): string | null };
-};
+type Keyring = typeof keyringModule;
 
 async function keyring(options: StoreOptions): Promise<Keyring | undefined> {
   if (options.configDir) return undefined;
   try {
-    return (await import("@napi-rs/keyring")) as unknown as Keyring;
+    return await import("@napi-rs/keyring");
   } catch {
     return undefined;
   }
@@ -81,9 +83,10 @@ export async function saveConnection(
   let key: Connection["key"] = keys;
   if (ring) {
     try {
-      new ring.Entry(SERVICE, account(connection.serverUrl, connection.workspace.slug)).setPassword(
-        JSON.stringify(keys),
-      );
+      new ring.Entry(
+        SERVICE,
+        account(connection.serverUrl, connection.workspace.slug),
+      ).setPassword(JSON.stringify(keys));
       key = "keychain";
     } catch {
       key = keys;
@@ -99,7 +102,9 @@ export function loadConnection(
   slug: string,
 ): Connection | undefined {
   try {
-    return JSON.parse(readFileSync(fileOf(options, slug), "utf8")) as Connection;
+    return JSON.parse(
+      readFileSync(fileOf(options, slug), "utf8"),
+    ) as Connection;
   } catch {
     return undefined;
   }
@@ -112,7 +117,10 @@ export async function loadKeys(
   if (connection.key !== "keychain") return connection.key;
   const ring = await keyring(options);
   const stored = ring
-    ? new ring.Entry(SERVICE, account(connection.serverUrl, connection.workspace.slug)).getPassword()
+    ? new ring.Entry(
+        SERVICE,
+        account(connection.serverUrl, connection.workspace.slug),
+      ).getPassword()
     : null;
   if (!stored)
     throw new Error(
@@ -133,13 +141,19 @@ export function pairedWorkspaces(options: StoreOptions): string[] {
 }
 
 /** The last `tools/list` the server answered, for when it is unreachable. */
-export function saveToolCache(options: StoreOptions, slug: string, tools: unknown): void {
+export function saveToolCache(
+  options: StoreOptions,
+  slug: string,
+  tools: unknown,
+): void {
   writePrivate(fileOf(options, slug, ".tools.json"), tools);
 }
 
 export function loadToolCache(options: StoreOptions, slug: string): unknown {
   try {
-    return JSON.parse(readFileSync(fileOf(options, slug, ".tools.json"), "utf8"));
+    return JSON.parse(
+      readFileSync(fileOf(options, slug, ".tools.json"), "utf8"),
+    );
   } catch {
     return undefined;
   }

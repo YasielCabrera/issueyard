@@ -144,9 +144,7 @@ async function resolveSession(
   const workspace = row
     ? await loadWorkspace(deps.read, deps.index, row.workspace_id)
     : undefined;
-  const agent = workspace?.agents.find(
-    (entry) => entry.appKey === user.appKey,
-  );
+  const agent = workspace?.agents.find((entry) => entry.appKey === user.appKey);
   if (!workspace || !agent || agent.onBehalfOf !== address)
     return {
       reply: rpcError(
@@ -237,8 +235,7 @@ async function answer(
   },
 ): Promise<Reply> {
   const { deps } = input;
-  if (message.id === undefined || message.id === null)
-    return { status: 202 };
+  if (message.id === undefined || message.id === null) return { status: 202 };
   if (message.method === "ping") return rpcResult(message.id, {});
   if (message.method === "initialize")
     return rpcResult(message.id, {
@@ -257,7 +254,10 @@ async function answer(
     now,
   );
   if ("reply" in resolved)
-    return { ...resolved.reply, body: { ...(resolved.reply.body as object), id: message.id } };
+    return {
+      ...resolved.reply,
+      body: { ...(resolved.reply.body as object), id: message.id },
+    };
   if (message.method === "tools/list") {
     if ("error" in resolved)
       return rpcError(message.id, -32002, resolved.error.message);

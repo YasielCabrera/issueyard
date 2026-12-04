@@ -12,7 +12,6 @@ import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
 import type { ReadApi } from "./world.js";
 
-
 export const PREPARE_TTL_MS = 60_000;
 export const RESULT_TTL_MS = 10 * 60_000;
 /** The app name the route writes into `context.signer`; the signature doesn't cover it. */
@@ -189,13 +188,14 @@ export async function commitBatch(
   if (!row || row.agent_app_key !== input.signer.appKey) return expiredBatch();
   const body = parsed<BatchBody>(row.items);
   if (row.committed_at) {
-    const age =
-      input.now.getTime() - new Date(row.committed_at as never).getTime();
-    const stored = row.result ? parsed<{ outcomes: Outcome[] }>(row.result) : undefined;
+    const age = input.now.getTime() - new Date(row.committed_at).getTime();
+    const stored = row.result
+      ? parsed<{ outcomes: Outcome[] }>(row.result)
+      : undefined;
     if (!stored || age > RESULT_TTL_MS) return expiredBatch();
     return { ok: true, body, outcomes: stored.outcomes };
   }
-  if (new Date(row.expires_at as never).getTime() <= input.now.getTime())
+  if (new Date(row.expires_at).getTime() <= input.now.getTime())
     return expiredBatch();
   if (input.items.length !== body.sign.length)
     return {
@@ -220,7 +220,7 @@ export async function commitBatch(
   }
   const heads = parsed<Record<string, number>>(row.heads);
   for (const [documentId, head] of Object.entries(heads)) {
-      if ((await headOf(deps.read, documentId)) !== head) {
+    if ((await headOf(deps.read, documentId)) !== head) {
       await db
         .deleteFrom("prepared_writes")
         .where("prepare_id", "=", input.prepareId)
@@ -240,7 +240,9 @@ export async function commitBatch(
 
   const byAction = new Map<string, Outcome>();
   const record = (items: SignItem[], results: Outcome[]) =>
-    items.forEach((item, index) => byAction.set(item.action.id, results[index]));
+    items.forEach((item, index) =>
+      byAction.set(item.action.id, results[index]),
+    );
   const failedCreate = new Set<string>();
   for (const { driveId, document } of body.created) {
     try {
@@ -275,7 +277,10 @@ export async function commitBatch(
         "main",
         items.map((item) => item.action),
       );
-      record(items, outcomesOfJob(items, await deps.read.waitForJob(submitted.id)));
+      record(
+        items,
+        outcomesOfJob(items, await deps.read.waitForJob(submitted.id)),
+      );
     } catch (error) {
       record(
         items,

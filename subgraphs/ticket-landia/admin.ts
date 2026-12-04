@@ -890,7 +890,6 @@ export const memberTicketOperations = ticketOperations.member;
 
 type AgentEntry = WorkspaceState["agents"][number];
 
-
 /** `AgentInfo` of 18, without `lastUsedAt`, which the resolver adds. */
 function agentInfo(agent: AgentEntry) {
   return {
@@ -945,7 +944,11 @@ export async function approveAgent(
       fail("DUPLICATE_AGENT_KEY", "This agent key is already registered.");
     id = existing.id;
     await run(context, input.workspaceId, [
-      Workspace.actions.updateAgent({ id, expiresAt: held.expiresAt, at: stamp }),
+      Workspace.actions.updateAgent({
+        id,
+        expiresAt: held.expiresAt,
+        at: stamp,
+      }),
     ]);
   } else {
     id = context.ids.id();
@@ -970,8 +973,9 @@ export async function approveAgent(
   }
   await markApproved(db, pairing.id, id);
   const after = await workspaceOf(context, input.workspaceId);
-  const agent = (after.state.agents).find((entry) => entry.id === id);
-  if (!agent) fail("AGENT_NOT_FOUND", "This agent isn't registered in the workspace.");
+  const agent = after.state.agents.find((entry) => entry.id === id);
+  if (!agent)
+    fail("AGENT_NOT_FOUND", "This agent isn't registered in the workspace.");
   return agentInfo(agent);
 }
 
@@ -985,10 +989,11 @@ export async function revokeAgent(
 ) {
   const workspace = await requireRole(context, input.workspaceId, "MEMBER");
   requireBot(context);
-  const agent = (workspace.state.agents).find(
+  const agent = workspace.state.agents.find(
     (entry) => entry.id === input.agentId,
   );
-  if (!agent) fail("AGENT_NOT_FOUND", "This agent isn't registered in the workspace.");
+  if (!agent)
+    fail("AGENT_NOT_FOUND", "This agent isn't registered in the workspace.");
   if (agent.onBehalfOf !== context.caller && RANK[workspace.role] < RANK.ADMIN)
     forbidden("ADMIN");
   if (!agent.revokedAt)
@@ -1002,7 +1007,10 @@ export async function revokeAgent(
 }
 
 /** `agents`: the workspace's agents, for a member of it. */
-export async function workspaceAgents(context: AdminContext, workspaceId: string) {
+export async function workspaceAgents(
+  context: AdminContext,
+  workspaceId: string,
+) {
   const workspace = await requireRole(context, workspaceId, "GUEST");
-  return (workspace.state.agents).map(agentInfo);
+  return workspace.state.agents.map(agentInfo);
 }
