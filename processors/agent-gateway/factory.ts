@@ -9,7 +9,6 @@ import type { Kysely } from "kysely";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { documentViewReader, globalOperations } from "../shared/index.js";
 import { TicketIndex } from "../ticket-index/index.js";
-import { IndexWatch } from "./lag.js";
 import { handleMcp } from "./mcp.js";
 import {
   bridgeView,
@@ -349,8 +348,9 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      documentType: ["ticket-landia/workspace"],
-      scope: ["global"],
+      // Ticket operations feed the index-lag check of the list tools.
+      documentType: ["ticket-landia/workspace", "ticket-landia/ticket"],
+      scope: ["global", "document"],
     };
     const processor = new AgentGateway(
       NAMESPACE,
@@ -366,18 +366,6 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
         startFrom: "current",
         replayState: "latest",
         id: "agent-gateway",
-      },
-      {
-        processor: new IndexWatch(driveHeader.id),
-        filter: {
-          branch: ["main"],
-          documentId: ["*"],
-          documentType: ["ticket-landia/ticket"],
-          scope: ["global", "document"],
-        },
-        startFrom: "current",
-        replayState: "operations",
-        id: "agent-gateway-index-watch",
       },
     ];
   };

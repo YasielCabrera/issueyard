@@ -5,10 +5,7 @@
  * `head_operation_index` still doesn't cover 30 seconds later means the
  * index is behind (slow, or stopped on an error).
  */
-import {
-  deletedDocumentId,
-  type IProcessor,
-} from "@powerhousedao/shared/processors";
+import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import { applied } from "../shared/index.js";
 
@@ -23,7 +20,8 @@ export class IndexLag {
 
   note(driveId: string, documentId: string, index: number, at: number) {
     let documents = this.byDrive.get(driveId);
-    if (!documents) this.byDrive.set(driveId, (documents = new Map()));
+    if (!documents)
+      this.byDrive.set(driveId, (documents = new Map<string, Noted[]>()));
     const noted = documents.get(documentId) ?? [];
     noted.push({ index, at });
     documents.set(documentId, noted.slice(-PER_DOCUMENT));
@@ -70,7 +68,7 @@ export function indexLag(): IndexLag {
 }
 
 /** Notes the applied ticket operations of one drive, as the index receives them. */
-export class IndexWatch implements IProcessor {
+export class IndexWatch {
   private readonly driveId: string;
   private readonly lag: IndexLag;
   private readonly now: () => number;
@@ -81,7 +79,7 @@ export class IndexWatch implements IProcessor {
     this.now = now;
   }
 
-  onOperations(operations: OperationWithContext[]): Promise<void> {
+  onOperations(operations: readonly OperationWithContext[]): void {
     for (const entry of operations) {
       const deleted = deletedDocumentId(entry);
       if (deleted !== undefined) this.lag.forget(this.driveId, deleted);
@@ -93,10 +91,5 @@ export class IndexWatch implements IProcessor {
           this.now(),
         );
     }
-    return Promise.resolve();
-  }
-
-  onDisconnect(): Promise<void> {
-    return Promise.resolve();
   }
 }

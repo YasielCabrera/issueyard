@@ -433,14 +433,18 @@ export class AutomationService {
     const closed = (category: string | undefined) =>
       category === "COMPLETED" || category === "CANCELED";
     const status = project?.statuses.find((item) => item.id === statusId);
-    if (!project?.closeChildrenWhenParentCloses || !closed(status?.category))
+    if (
+      !project?.closeChildrenWhenParentCloses ||
+      !status ||
+      !closed(status.category)
+    )
       return;
     if (!(await this.claim(`close-children:${entry.operation.id}`))) return;
     const held = heldMove || (await this.signedByAgent(entry));
     const target =
       project.statuses.find(
-        (item) => item.category === status!.category && item.isDefault,
-      ) ?? status!;
+        (item) => item.category === status.category && item.isDefault,
+      ) ?? status;
     for (const child of await this.index.childrenOf(ticketId)) {
       const current = await this.documents.statusOf?.(child.id);
       const category = project.statuses.find(
