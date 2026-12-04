@@ -4,7 +4,7 @@
 // stack starts, so it runs locally and in the nightly `slow` job. Opt-in like
 // stack.test.ts: `pnpm test:desktop` sets TICKET_LANDIA_STACK_TESTS=1.
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server, type Socket } from "node:net";
+import { connect, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -33,6 +33,22 @@ const connectPort = Number(
   process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
 );
 const START = 180_000;
+
+/** Whether a TCP connection to `127.0.0.1:port` succeeds. */
+function reachable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host: "127.0.0.1", port, timeout: 2000 });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+    socket.once("timeout", () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
+}
 
 async function graphql<T>(
   stack: DesktopStack,
@@ -151,6 +167,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
               }),
             },
           );
+          expect(pairings.status).toBe(201);
           const { pairingId, code } = (await pairings.json()) as {
             pairingId: string;
             code: string;
@@ -204,7 +221,8 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           await stack.stop();
         }
 
-        // AC 15-4's half: with the port held, the stack doesn't move to another.
+        // With the port held, the stack fails rather than moving to another
+        // port (15 criterion 4 checks the message on a fresh install).
         const held = new Set<Socket>();
         const squatter: Server = createServer((socket) => held.add(socket));
         await new Promise<void>((resolve) =>
@@ -216,9 +234,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             (error: unknown) => error,
           );
           expect(failed).toBeInstanceOf(StackStartError);
-          expect((failed as StackStartError).output).toContain(
-            String(switchboardPort),
-          );
+          expect(await reachable(switchboardPort + 1)).toBe(false);
         } finally {
           for (const socket of held) socket.destroy();
           await new Promise((resolve) => squatter.close(resolve));

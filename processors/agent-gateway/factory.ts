@@ -321,14 +321,19 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
         index,
         read,
         dispatch: module.dispatch,
+        // The rosters themselves, which the index follows a moment later
+        // (04 "Roles as rosters").
         isMember: async (workspace, address) => {
-          const row = await index
-            .selectFrom("members")
-            .select("address")
-            .where("workspace_id", "=", workspace.id)
-            .where("address", "=", address)
-            .executeTakeFirst();
-          return row !== undefined;
+          const { owners, admins, members, guests } = workspace.rosters;
+          for (const id of [owners, admins, members, guests]) {
+            const roster = await read.get(id);
+            const held =
+              (roster?.state.global as { members?: string[] } | undefined)
+                ?.members ?? [];
+            if (held.some((entry) => entry.toLowerCase() === address))
+              return true;
+          }
+          return false;
         },
       },
     };
