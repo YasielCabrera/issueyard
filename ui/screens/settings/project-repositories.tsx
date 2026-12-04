@@ -86,6 +86,8 @@ export function ProjectRepositories(props: {
   const [switching, setSwitching] = useState<{
     id: string;
     differing: number;
+    /** The repository is TWO_WAY already and waits for the answer. */
+    pending?: boolean;
   }>();
   const refresh = useCallback(() => {
     api?.status(workspaceId).then(setStatus, () => undefined);
@@ -207,6 +209,34 @@ export function ProjectRepositories(props: {
                     {error}
                   </p>
                 )}
+                {live?.modeSwitch === "PENDING" &&
+                  repository.syncMode === "TWO_WAY" && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="flex-1">
+                        {t("github.modeSwitch.pending")}
+                      </span>
+                      {canEdit && api && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void api
+                              .differences(repository.id)
+                              .catch(() => ({ differing: 0 }))
+                              .then(({ differing }) =>
+                                setSwitching({
+                                  id: repository.id,
+                                  differing,
+                                  pending: true,
+                                }),
+                              )
+                          }
+                        >
+                          {t("github.modeSwitch.answer")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 {live?.pausedUntil && (
                   <p className="text-xs text-muted-foreground">
                     {t("github.repository.paused", {
@@ -372,11 +402,13 @@ export function ProjectRepositories(props: {
                 key={keep}
                 variant={keep === "LOCAL" ? "default" : "outline"}
                 onClick={() => {
-                  const id = switching!.id;
+                  const { id, pending } = switching!;
                   setSwitching(undefined);
                   void api
                     ?.modeSwitch(id, keep)
-                    .then(() => update(id, { syncMode: "TWO_WAY" }));
+                    .then(() =>
+                      pending ? refresh() : update(id, { syncMode: "TWO_WAY" }),
+                    );
                 }}
               >
                 {t(
@@ -437,6 +469,8 @@ function AddRepositoryDialog(props: {
   const [closedSince, setClosedSince] = useState("");
   const [previewed, setPreviewed] = useState<{ key: string; value: Preview }>();
   const [resume, setResume] = useState(true);
+  const [created, setCreated] = useState("");
+  const [confirmLarge, setConfirmLarge] = useState(false);
   const listKey = `${connectionId}|${query}`;
   const repositories = found?.key === listKey ? found.list : undefined;
   useEffect(() => {
@@ -461,8 +495,25 @@ function AddRepositoryDialog(props: {
     );
   }, [api, connectionId, chosen, project.header.id]);
   const connection = props.connections.find((c) => c.id === connectionId);
+  const large = (preview?.openIssues ?? 0) > 1000;
+  const createLabels = () => {
+    for (const label of preview?.labels.missing ?? [])
+      props.onAdd(
+        Project.actions.createLabel({
+          id: newId(),
+          name: label.name,
+          color: label.color,
+          at: at(),
+        }),
+      );
+    setCreated(previewKey);
+  };
   const importNow = async () => {
     if (!chosen || !connection) return;
+    if (large && !confirmLarge) {
+      setConfirmLarge(true);
+      return;
+    }
     const id = newId();
     props.onAdd(
       Project.actions.addRepository({
@@ -602,14 +653,29 @@ function AddRepositoryDialog(props: {
         </div>
         {preview && (
           <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <p>
-              {t("github.add.labels", {
-                matching: preview.labels.matching,
-                toCreate: preview.labels.toCreate,
-              })}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="flex-1">
+                {t("github.add.labels", {
+                  matching: preview.labels.matching,
+                  toCreate: preview.labels.toCreate,
+                })}
+              </p>
+              {(preview.labels.missing?.length ?? 0) > 0 &&
+                (created === previewKey ? (
+                  <span>{t("github.add.labelsCreated")}</span>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={createLabels}>
+                    {t("github.add.createLabels")}
+                  </Button>
+                ))}
+            </div>
             {preview.openIssues != null && (
               <p>{t("github.add.openIssues", { count: preview.openIssues })}</p>
+            )}
+            {large && confirmLarge && (
+              <p role="alert" className="text-destructive">
+                {t("github.add.large", { count: preview.openIssues ?? 0 })}
+              </p>
             )}
             {preview.resumable > 0 && (
               <label className="flex items-center gap-2">
@@ -627,7 +693,11 @@ function AddRepositoryDialog(props: {
             disabled={!chosen || !intakeId}
             onClick={() => void importNow()}
           >
-            {t("github.add.import")}
+            {t(
+              large && confirmLarge
+                ? "github.add.importAnyway"
+                : "github.add.import",
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

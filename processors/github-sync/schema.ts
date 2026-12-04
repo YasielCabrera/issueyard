@@ -164,6 +164,8 @@ export interface RepositoryRunsTable {
   import_state: string | null;
   vanished_at: Date | null;
   open_issue_count: number | null;
+  /** The last daily re-list of tracked open issues' comments (08 "Comments inbound"). */
+  comments_checked_at: Date | null;
 }
 
 export interface GithubSyncDB {

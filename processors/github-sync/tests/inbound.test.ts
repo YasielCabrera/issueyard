@@ -386,3 +386,25 @@ function fieldsOf(ticket: ReturnType<World["ticket"]>) {
     assignees: ticket.assignees,
   };
 }
+
+describe("the daily comment check", () => {
+  // AC 05-14
+  it("finds a comment deleted on GitHub within a day, with conditional re-lists", async () => {
+    const { repo } = await imported(2);
+    const remote = world.github.addComment(repo, 1, { body: "Soon gone" });
+    await poll();
+    const ticket = world.ticketOfIssue(1)!;
+    expect(world.ticket(ticket.id).comments).toHaveLength(1);
+    world.github.deleteComment(repo, remote.id);
+    for (let hour = 0; hour < 25; hour++) {
+      world.clock.advance(60 * 60_000);
+      await poll();
+    }
+    expect(world.ticket(ticket.id).comments[0].deletedAt).not.toBeNull();
+    const relists = world.github.requests({
+      method: "GET",
+      path: /\/issues\/\d+\/comments$/,
+    });
+    expect(relists.length).toBeGreaterThan(0);
+  });
+});

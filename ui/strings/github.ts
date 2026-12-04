@@ -97,4 +97,12 @@ export const githubStrings = {
   "github.add.resume":
     "{count, plural, one {Resume tracking # ticket} other {Resume tracking # tickets}}",
   "github.add.import": "Import",
+  "github.add.createLabels": "Create all now",
+  "github.add.labelsCreated": "Labels created",
+  "github.add.large":
+    "{count, plural, other {# open issues}} will become tickets. Import all of them?",
+  "github.add.importAnyway": "Import all",
+  "github.modeSwitch.pending":
+    "Two-way sync is waiting for an answer: send local changes or take GitHub's values.",
+  "github.modeSwitch.answer": "Answer",
 } as const;

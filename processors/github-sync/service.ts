@@ -780,6 +780,7 @@ export class GithubSyncService {
           : null,
         openIssueCount: run?.openIssueCount ?? null,
         modeSwitch: binding.modeSwitchKeep,
+        statusHolds: await this.statusHolds(binding.projectId),
       });
     }
     const workspace = await this.workspace(workspaceId);
@@ -811,13 +812,14 @@ export class GithubSyncService {
     if (repo.status !== 200)
       throw new GitHubError("NOT_FOUND", "No repository with this id.");
     const base = `/repos/${repo.body.owner.login}/${repo.body.name}`;
-    const labels = await client.get<{ name: string }[]>(
+    const labels = await client.get<{ name: string; color?: string }[]>(
       `${base}/labels`,
       { per_page: 100 },
       { budget: "interactive" },
     );
     const project = projectOf(await this.ports.read(input.projectId));
-    const names = (labels.body ?? []).map((label) => label.name);
+    const remote = labels.body ?? [];
+    const names = remote.map((label) => label.name);
     const matching = names.filter((name) =>
       project?.labels.some(
         (label) => label.name.toLowerCase() === name.toLowerCase(),
@@ -840,6 +842,12 @@ export class GithubSyncService {
       labels: {
         matching: matching.length,
         toCreate: names.length - matching.length,
+        missing: remote
+          .filter((label) => !matching.includes(label.name))
+          .map((label) => ({
+            name: label.name.slice(0, 50),
+            color: `#${(label.color || "ededed").replace(/^#/, "")}`,
+          })),
       },
       openIssues: search.status === 200 ? search.body.total_count : null,
       resumable,

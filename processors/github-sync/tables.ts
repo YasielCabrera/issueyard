@@ -47,6 +47,7 @@ export type RunRow = {
   importState: ImportState | null;
   vanishedAt: Date | null;
   openIssueCount: number | null;
+  commentsCheckedAt: Date | null;
 };
 
 const date = (value: Date | string | null) =>
@@ -418,6 +419,7 @@ export class SyncTables {
         : null,
       vanishedAt: date(row.vanished_at),
       openIssueCount: row.open_issue_count,
+      commentsCheckedAt: date(row.comments_checked_at),
     };
   }
 
@@ -446,6 +448,9 @@ export class SyncTables {
       ...("vanishedAt" in patch ? { vanished_at: patch.vanishedAt } : {}),
       ...("openIssueCount" in patch
         ? { open_issue_count: patch.openIssueCount }
+        : {}),
+      ...("commentsCheckedAt" in patch
+        ? { comments_checked_at: patch.commentsCheckedAt }
         : {}),
     };
     await this.db

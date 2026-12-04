@@ -30,6 +30,8 @@ import {
 } from "./client.js";
 import {
   COMMENT_IMPORT_LIMIT,
+  COMMENTS_DEEP_GAP_MS,
+  COMMENTS_DEEP_MS,
   MAX_PAGES,
   VANISH_INTERVAL_MS,
   VANISHED_READS,
@@ -243,6 +245,9 @@ export class Engine {
         this.ports.clock.nowMs() - vanishedAt >= VANISH_INTERVAL_MS
       )
         await this.vanishedStep(context);
+      const checkedAt = run?.commentsCheckedAt?.getTime() ?? 0;
+      if (this.ports.clock.nowMs() - checkedAt >= COMMENTS_DEEP_MS)
+        await this.deepComments(context);
       await this.tables.setRun(binding.repositoryId, ids, {
         lastSyncedAt: this.ports.clock.now(),
         lastError: null,
@@ -320,7 +325,11 @@ export class Engine {
     await this.tables.setRun(
       binding.repositoryId,
       { workspaceId: binding.workspaceId, projectId: binding.projectId },
-      { importState: { phase: "open", page: 1, imported: 0, total: null } },
+      {
+        importState: { phase: "open", page: 1, imported: 0, total: null },
+        // The import reads every comment, so the daily re-list starts now.
+        commentsCheckedAt: binding.boundAt,
+      },
     );
   }
 
@@ -1146,15 +1155,76 @@ export class Engine {
     });
     if (issue.status === 200) await this.applyIssue(context, issue.body);
     else return this.vanished(context, ticket, issue);
+    await this.relistComments(context, ticketId, "interactive");
+  }
+
+  /**
+   * The deep check of 08 "Comments inbound": once a day, re-lists the
+   * comments of each tracked open issue, one conditional request a second,
+   * which finds the comments deleted on GitHub.
+   */
+  private async deepComments(context: RepoContext): Promise<void> {
+    const { binding } = context;
+    let first = true;
+    for (const link of await this.tables.linksOfRepo(
+      binding.workspaceId,
+      binding.githubRepoId,
+    )) {
+      if (link.tracking !== "TRACKED") continue;
+      const ticket = ticketOf(await this.ports.read(link.ticketId));
+      if (
+        ticket?.github?.tracking !== "TRACKED" ||
+        ticket.github.state !== "OPEN"
+      )
+        continue;
+      if (!first)
+        await new Promise<void>((resolve) =>
+          this.ports.clock.after(COMMENTS_DEEP_GAP_MS, resolve),
+        );
+      first = false;
+      await this.relistComments(context, ticket.id, "background");
+    }
+    await this.tables.setRun(
+      binding.repositoryId,
+      { workspaceId: binding.workspaceId, projectId: binding.projectId },
+      { commentsCheckedAt: this.ports.clock.now() },
+    );
+  }
+
+  /**
+   * Lists every comment of a tracked issue, applies each, and marks the
+   * synced ones the list lacks as deleted. A conditional first page that
+   * answers `304` means nothing changed.
+   */
+  private async relistComments(
+    context: RepoContext,
+    ticketId: string,
+    budget: "interactive" | "background",
+  ): Promise<void> {
+    const ticket = ticketOf(await this.ports.read(ticketId));
+    if (!ticket?.github) return;
+    const { repository, client, binding } = context;
+    const path = `/repos/${repository.owner}/${repository.name}/issues/${ticket.github.number}/comments`;
     const seen = new Set<number>();
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const response = this.expect(
-        await client.get<CommentJson[]>(
-          `${path}/comments`,
-          { per_page: PER_PAGE, page },
-          { budget: "interactive" },
-        ),
-      );
+      const query = { per_page: PER_PAGE, page };
+      const url = urlKey(path, query);
+      const response = await client.get<CommentJson[]>(path, query, {
+        budget,
+        etag:
+          budget === "background"
+            ? await this.tables.etag(binding.repositoryId, url)
+            : null,
+      });
+      if (response.notModified) {
+        if (page === 1) return;
+        for (const comment of ticketOf(await this.ports.read(ticketId))!
+          .comments)
+          if (comment.github) seen.add(comment.github.commentId);
+        break;
+      }
+      this.expect(response);
+      await this.tables.setEtag(binding.repositoryId, url, response.etag);
       const current = ticketOf(await this.ports.read(ticketId))!;
       for (const comment of response.body) {
         seen.add(comment.id);

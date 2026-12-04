@@ -123,6 +123,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "import_state",
     "vanished_at",
     "open_issue_count",
+    "comments_checked_at",
   ],
 };
 

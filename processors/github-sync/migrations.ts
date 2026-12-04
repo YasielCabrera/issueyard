@@ -217,6 +217,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("import_state", "text")
     .addColumn("vanished_at", "timestamptz")
     .addColumn("open_issue_count", "integer")
+    .addColumn("comments_checked_at", "timestamptz")
     .ifNotExists()
     .execute();
 }

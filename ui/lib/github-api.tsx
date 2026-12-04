@@ -55,6 +55,8 @@ export type RepositoryStatus = {
   pausedUntil: string | null;
   importing: { imported: number; total: number | null } | null;
   openIssueCount: number | null;
+  /** `PENDING` while the mode-switch question is open (08 "Sync modes"). */
+  modeSwitch?: "LOCAL" | "REMOTE" | "PENDING" | null;
 };
 
 export type SyncStatus = {
@@ -77,7 +79,12 @@ export type PickerRepository = {
 };
 
 export type Preview = {
-  labels: { matching: number; toCreate: number };
+  labels: {
+    matching: number;
+    toCreate: number;
+    /** The labels **Create all now** creates in the project. */
+    missing?: { name: string; color: string }[];
+  };
   openIssues: number | null;
   resumable: number;
 };

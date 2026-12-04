@@ -243,3 +243,170 @@ describe("Project settings → Repositories", () => {
     expect(screen.getByText(t("github.needsConnection"))).toBeTruthy();
   });
 });
+
+describe("Project settings → Repositories, binding and the mode switch", () => {
+  const connected = () =>
+    apply(
+      Workspace,
+      workspace({ members }),
+      [
+        Workspace.actions.addGithubConnection({
+          connection: {
+            id: "c1",
+            host: "github.com",
+            kind: "GH_CLI",
+            accountLogin: "alice-gh",
+            ownerAddress: ALICE,
+            secretRef: "gh-cli:github.com:alice-gh",
+            createdAt: AT,
+          },
+          at: AT,
+        }),
+      ],
+      BOT,
+    );
+
+  it("creates the missing labels now and confirms an import of more than 1,000 issues", async () => {
+    const store = documentStore<ProjectDocument, ProjectAction>(
+      Project,
+      project({ key: "TL" }),
+    );
+    const api: GitHubApi = {
+      ...fakeApi(mocks()),
+      repositories: () =>
+        Promise.resolve({
+          repositories: [
+            {
+              githubRepoId: 7,
+              owner: "acme",
+              name: "api",
+              private: true,
+              issuesEnabled: true,
+              boundToProject: null,
+            },
+          ],
+          nextCursor: null,
+        }),
+      preview: () =>
+        Promise.resolve({
+          labels: {
+            matching: 1,
+            toCreate: 2,
+            missing: [
+              { name: "needs-design", color: "#aa00ff" },
+              { name: "ops", color: "#123456" },
+            ],
+          },
+          openIssues: 1342,
+          resumable: 0,
+        }),
+    };
+    render(
+      <ProjectRepositories
+        project={store.document}
+        workspace={connected()}
+        role="admin"
+        dispatch={store.dispatch}
+        api={api}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByText(t("github.repositories.add")));
+    await user.click(
+      await screen.findByText(
+        t("github.repository.name", { owner: "acme", name: "api" }),
+      ),
+    );
+    await user.click(await screen.findByText(t("github.add.createLabels")));
+    expect(
+      store.document.state.global.labels.map((label) => label.name),
+    ).toEqual(expect.arrayContaining(["needs-design", "ops"]));
+    expect(screen.getByText(t("github.add.labelsCreated"))).toBeTruthy();
+
+    await user.click(screen.getByText(t("github.add.import")));
+    expect(
+      screen.getByText(t("github.add.large", { count: 1342 })),
+    ).toBeTruthy();
+    expect(store.document.state.global.repositories).toEqual([]);
+    await user.click(screen.getByText(t("github.add.importAnyway")));
+    expect(store.document.state.global.repositories).toEqual([
+      expect.objectContaining({ githubRepoId: 7 }),
+    ]);
+  });
+
+  // AC 08-26
+  it("shows the open mode-switch question on the row and records the answer without another UPDATE_REPOSITORY", async () => {
+    const intake = project({ key: "TL" }).state.global.statuses.find(
+      (status) => status.category === "BACKLOG",
+    )!.id;
+    const store = documentStore<ProjectDocument, ProjectAction>(
+      Project,
+      apply(Project, project({ key: "TL" }), [
+        Project.actions.addRepository({
+          repository: {
+            id: "r1",
+            host: "github.com",
+            owner: "acme",
+            name: "api",
+            githubRepoId: 7,
+            connectionId: "c1",
+            syncMode: "TWO_WAY",
+            intakeStatusId: intake,
+            importClosedSince: null,
+            isDefault: true,
+            publishNewTickets: true,
+          },
+          at: AT,
+        }),
+      ]),
+    );
+    const calls = mocks();
+    calls.status.mockResolvedValue({
+      repositories: [
+        {
+          repositoryId: "r1",
+          projectId: store.document.header.id,
+          lastRunAt: null,
+          lastSyncedAt: null,
+          nextRunAt: null,
+          error: null,
+          pausedUntil: null,
+          importing: null,
+          openIssueCount: null,
+          modeSwitch: "PENDING",
+        },
+      ],
+      connections: [],
+      deviceFlow: false,
+    });
+    const modeSwitch = vi.fn(() => Promise.resolve({ recorded: true }));
+    const api: GitHubApi = {
+      ...fakeApi(calls),
+      differences: () => Promise.resolve({ differing: 3 }),
+      modeSwitch,
+    };
+    render(
+      <ProjectRepositories
+        project={store.document}
+        workspace={connected()}
+        role="admin"
+        dispatch={store.dispatch}
+        api={api}
+      />,
+    );
+    const user = userEvent.setup();
+    expect(
+      await screen.findByText(t("github.modeSwitch.pending")),
+    ).toBeTruthy();
+    await user.click(screen.getByText(t("github.modeSwitch.answer")));
+    expect(
+      await screen.findByText(t("github.modeSwitch.body", { count: 3 })),
+    ).toBeTruthy();
+    const before = store.dispatched.length;
+    await user.click(screen.getByText(t("github.modeSwitch.remote")));
+    await waitFor(() =>
+      expect(modeSwitch).toHaveBeenCalledWith("r1", "REMOTE"),
+    );
+    expect(store.dispatched.length).toBe(before);
+  });
+});

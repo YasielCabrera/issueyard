@@ -26,6 +26,7 @@ import {
 } from "./roster-sync.js";
 import { fail, unauthenticated } from "./errors.js";
 import * as github from "./github.js";
+import { noteGitHubActivity } from "../../processors/github-sync/index.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
@@ -528,6 +529,8 @@ export class TicketLandiaSubgraph extends Subgraph {
   /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
   async scope(request: unknown, workspaceId: string): Promise<reads.Scope> {
     const caller = callerOf(request as Request);
+    // A Connect client queried the index: GitHub polls every 60 s (08 "Schedule").
+    noteGitHubActivity(workspaceId);
     return reads.scopeOf(this.index(), workspaceId, caller, async (driveId) => {
       const filter = await this.indexAccess(request as never, driveId);
       if (filter.kind !== "none") return filter;
