@@ -4,13 +4,14 @@
  * through `approveAgent` after matching the fingerprint, and the bridge
  * polls for the result.
  */
-import { randomBytes } from "node:crypto";
 import type { Kysely } from "kysely";
 import {
   fingerprintOf,
   pairingCode,
 } from "../../packages/agent-client/src/pairing.js";
+import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
+
 
 const HOUR_MS = 60 * 60 * 1000;
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
@@ -118,7 +119,7 @@ export async function createPairing(
     (typeof input.defaultProjectId === "string" && input.defaultProjectId
       ? input.defaultProjectId
       : null);
-  const id = randomBytes(16).toString("hex");
+  const id = randomHex();
   const code = pairingCode();
   const expiresAt = new Date(now.getTime() + PAIRING_TTL_MS);
   await db

@@ -30,10 +30,8 @@ import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
-import {
-  agentLastUsed,
-  delegationHeld,
-} from "../../processors/agent-gateway/index.js";
+import { agentLastUsed } from "../../processors/agent-gateway/index.js";
+import { delegationHeld } from "./agent-delegation.js";
 import {
   AccountInfo,
   ActivityPage,

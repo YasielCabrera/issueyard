@@ -3,17 +3,15 @@
  * Switchboard and the bridge, and the bridge's two calls that need no
  * bearer token.
  */
-import { randomInt } from "node:crypto";
-
 /** 32 symbols without 0, 1, I and O, so a code reads back cleanly (14 §5). */
 export const PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-/** 10 characters, 50 bits. */
+/** 10 characters, 50 bits: 32 divides 256, so each byte picks a symbol evenly. */
 export function pairingCode(): string {
-  let code = "";
-  for (let index = 0; index < 10; index++)
-    code += PAIRING_ALPHABET[randomInt(PAIRING_ALPHABET.length)];
-  return code;
+  return Array.from(
+    crypto.getRandomValues(new Uint8Array(10)),
+    (byte) => PAIRING_ALPHABET[byte % PAIRING_ALPHABET.length],
+  ).join("");
 }
 
 /** The last 8 characters of the `did:key`, shown by the bridge and by Connect. */

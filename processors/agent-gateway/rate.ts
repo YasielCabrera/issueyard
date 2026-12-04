@@ -15,7 +15,14 @@ const MILLI = 1000;
 const SEARCH_SHARES = 60;
 const WRITES_PER_MINUTE = 60;
 
-const buckets = new Map<string, Hit[]>();
+/**
+ * On `globalThis`: the index subgraph's `searchTickets` and this route
+ * share the search bucket, and a build may give each its own copy of this
+ * module.
+ */
+const KEY = Symbol.for("ticket-landia.rate-buckets");
+const holder = globalThis as { [KEY]?: Map<string, Hit[]> };
+const buckets = (holder[KEY] ??= new Map<string, Hit[]>());
 
 export function resetRates(): void {
   buckets.clear();

@@ -24,8 +24,11 @@ import {
   type SqlBool,
 } from "kysely";
 import type { DB } from "../../processors/ticket-index/index.js";
-import { consumeSearch } from "../../processors/agent-gateway/index.js";
+import { tsQuery } from "../../processors/ticket-index/full-text.js";
+import { consumeSearch } from "../../processors/agent-gateway/rate.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
+
+export { tsQuery };
 
 export type IndexReader = Pick<Kysely<DB>, "selectFrom">;
 
@@ -533,24 +536,6 @@ export async function prepare(
   };
 }
 
-/** The tsquery of 06 "Search": prefix words AND-ed, quoted phrases, `-word` excluded. */
-export function tsQuery(text: string): string | null {
-  const terms: string[] = [];
-  const clean = (word: string) =>
-    word.toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "");
-  for (const match of text.matchAll(/(-?)"([^"]+)"|(-?)(\S+)/g)) {
-    if (match[2] !== undefined) {
-      const words = match[2].split(/\s+/).map(clean).filter(Boolean);
-      if (words.length)
-        terms.push(`${match[1] ? "!" : ""}(${words.join(" <-> ")})`);
-    } else {
-      const word = clean(match[4]);
-      if (word) terms.push(match[3] ? `!${word}` : `${word}:*`);
-    }
-  }
-  return terms.length ? terms.join(" & ") : null;
-}
-
 function base(db: IndexReader, scope: Scope, prepared: Prepared) {
   const { query, sets, context } = prepared;
   const rows = rowQuery(db, scope);
@@ -939,7 +924,7 @@ export async function ticketCounts(
 
 // ---- Search ----
 
-export type SearchArgs = {
+type SearchArgs = {
   text: string;
   projectId?: string | null;
   includeArchived: boolean;
@@ -964,16 +949,6 @@ export async function searchTickets(
     fail("RATE_LIMITED", "Too many calls; try again shortly.", {
       retryAfter: searchSlot.retryAfter,
     });
-  return searchIndex(db, scope, args, mode);
-}
-
-/** The search behind `searchTickets`, for a caller that counts its own bucket. */
-export async function searchIndex(
-  db: IndexReader,
-  scope: Scope,
-  args: SearchArgs,
-  mode: "full-text" | "degraded" = "full-text",
-) {
   if (mode === "degraded") return degradedSearch(db, scope, args);
   const ts = tsQuery(args.text);
   if (!ts) return [];

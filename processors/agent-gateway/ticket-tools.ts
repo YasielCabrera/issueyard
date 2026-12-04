@@ -7,12 +7,7 @@ import { generateKeyBetween } from "fractional-indexing";
 import { sql, type SqlBool } from "kysely";
 import { Ticket } from "../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../document-models/ticket/policy.js";
-import { fullTextAvailable } from "../ticket-index/full-text.js";
-import {
-  searchIndex,
-  tsQuery,
-  type Scope,
-} from "../../subgraphs/ticket-landia/reads.js";
+import { fullTextAvailable, tsQuery } from "../ticket-index/full-text.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { linkTarget } from "./links.js";
 import { planSearch } from "./plan-tools.js";
@@ -54,15 +49,6 @@ import {
 
 const PRIORITIES = new Set(["urgent", "high", "medium", "low", "none"]);
 const NUMBER_WAIT_MS = 2_000;
-
-/** The caller's read scope: the workspace drive (10 "Reads"). */
-function scopeOf(ctx: Ctx): Scope {
-  return {
-    workspaceId: ctx.session.workspace.id,
-    viewer: ctx.session.agent.onBehalfOf,
-    drives: [{ driveId: ctx.session.workspace.driveId, filter: { kind: "all" } }],
-  };
-}
 
 /** The top of a status column (05 "Editing": a moved ticket goes first). */
 async function topSortKey(
@@ -232,6 +218,75 @@ async function summaries(ctx: Ctx, ids: string[]) {
   return out;
 }
 
+const MARK_START = "\uE000";
+const MARK_END = "\uE001";
+const SNIPPET =
+  "StartSel=\uE000, StopSel=\uE001, MaxWords=24, MinWords=8, ShortWord=0";
+
+/**
+ * Ranked full-text search over key, title, description, comments and
+ * labels (06 "Search"), in the workspace drive's projects; the degraded
+ * mode of 06 matches every word as a substring where the read model has no
+ * `tsvector`. A snippet marks the matches with ** around them.
+ */
+async function searchTickets(
+  ctx: Ctx,
+  text: string,
+  options: { projectId?: string; limit: number },
+): Promise<{ id: string; rank?: number; snippet?: string }[]> {
+  const ts = tsQuery(text);
+  if (!ts) return [];
+  const projects = options.projectId
+    ? [options.projectId]
+    : (await workspaceProjects(ctx)).map((row) => row.id);
+  if (projects.length === 0) return [];
+  let q = ctx.deps.index
+    .selectFrom("tickets")
+    .innerJoin("ticket_search_text", "ticket_search_text.ticket_id", "tickets.id")
+    .select(["tickets.id"])
+    .where("tickets.project_id", "in", projects)
+    .where("tickets.archived_at", "is", null);
+  if (!fullTextAvailable()) {
+    const words = text.split(/\s+/).filter((word) => word && !word.startsWith("-"));
+    for (const word of words) {
+      const pattern = `%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+      q = q.where(({ or, eb }) =>
+        or([
+          eb("tickets.key", "ilike", pattern),
+          eb("tickets.title", "ilike", pattern),
+          eb("ticket_search_text.description", "ilike", pattern),
+          eb("ticket_search_text.comment_text", "ilike", pattern),
+        ]),
+      );
+    }
+    const rows = await q.orderBy("tickets.updated_at", "desc").limit(options.limit).execute();
+    return rows.map((row) => ({ id: row.id }));
+  }
+  const query = sql`to_tsquery('simple', ${ts})`;
+  const rows = await q
+    .where(sql<SqlBool>`tickets.search @@ ${query}`)
+    .select([
+      sql<number>`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`.as("rank"),
+      sql<string>`case when to_tsvector('simple', ticket_search_text.description) @@ ${query}
+        then ts_headline('simple', ticket_search_text.description, ${query}, ${SNIPPET})
+        when to_tsvector('simple', ticket_search_text.comment_text) @@ ${query}
+        then ts_headline('simple', ticket_search_text.comment_text, ${query}, ${SNIPPET})
+        else null end`.as("snippet"),
+    ])
+    .orderBy(sql`case when upper(tickets.key) = ${text.trim().toUpperCase()} then 0 else 1 end`)
+    .orderBy(sql`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`, "desc")
+    .orderBy("tickets.updated_at", "desc")
+    .limit(options.limit)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    rank: Number(row.rank),
+    ...(row.snippet
+      ? { snippet: row.snippet.replaceAll(MARK_START, "**").replaceAll(MARK_END, "**") }
+      : {}),
+  }));
+}
+
 const REF_QUERY = /^([A-Za-z][A-Za-z0-9]{0,9}-(?:\d+|·[0-9A-Za-z_-]+))(?:\/(P\d+|P·[0-9A-Za-z_-]+)?)?$/i;
 
 async function search(ctx: Ctx, args: Args): Promise<Perform> {
@@ -255,23 +310,16 @@ async function search(ctx: Ctx, args: Args): Promise<Perform> {
       seen.add(context.ticket.id);
     }
   }
-  if (kinds.has("ticket") && tsQuery(query) !== null) {
-    const hits = await searchIndex(
-      ctx.deps.index,
-      scopeOf(ctx),
-      { text: query, projectId, includeArchived: false, first: limit },
-      fullTextAvailable() ? "full-text" : "degraded",
-    );
-    for (const hit of hits) {
-      if (seen.has(hit.row.id) || tickets.length >= limit) continue;
-      const [summary] = await summaries(ctx, [hit.row.id]);
+  if (kinds.has("ticket")) {
+    for (const hit of await searchTickets(ctx, query, { projectId, limit })) {
+      if (seen.has(hit.id) || tickets.length >= limit) continue;
+      const [summary] = await summaries(ctx, [hit.id]);
       if (!summary) continue;
-      seen.add(hit.row.id);
-      const snippet = hit.snippet?.replace(/[]/g, "");
+      seen.add(hit.id);
       tickets.push({
         ticket: summary,
-        rank: hit.rank,
-        ...(snippet ? { snippet } : {}),
+        ...(hit.rank !== undefined ? { rank: hit.rank } : {}),
+        ...(hit.snippet ? { snippet: hit.snippet } : {}),
       });
     }
   }

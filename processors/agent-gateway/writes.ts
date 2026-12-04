@@ -7,10 +7,11 @@
 import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
 import type { Action } from "document-model";
 import type { Kysely } from "kysely";
-import { randomBytes } from "node:crypto";
 import { mcpCode, sentence } from "./errors.js";
+import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
 import type { ReadApi } from "./world.js";
+
 
 export const PREPARE_TTL_MS = 60_000;
 export const RESULT_TTL_MS = 10 * 60_000;
@@ -78,7 +79,7 @@ export async function prepareBatch(
     if (created.has(documentId) || documentId in heads) continue;
     heads[documentId] = await headOf(read, documentId);
   }
-  const prepareId = randomBytes(16).toString("hex");
+  const prepareId = randomHex();
   const expiresAt = new Date(input.now.getTime() + PREPARE_TTL_MS);
   await db
     .insertInto("prepared_writes")
