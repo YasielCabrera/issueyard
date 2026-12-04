@@ -155,8 +155,16 @@ export class FakeIndexApi implements IndexApi {
       const known = this.refs.get(input.ref.toUpperCase());
       if (known) return known;
       const ref = input.ref.toLowerCase();
-      const row = this.rows.find(
-        (r) => r.key?.toLowerCase() === ref || r.id === input.ref,
+      // `owner/repo#n` and GitHub issue URLs name a linked ticket (18 "resolveRef").
+      const github =
+        /^(?:https?:\/\/)?github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d+)/.exec(
+          ref,
+        ) ?? /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(ref);
+      const row = this.rows.find((r) =>
+        github
+          ? r.githubRepo?.toLowerCase() === github[1] &&
+            r.githubNumber === Number(github[2])
+          : r.key?.toLowerCase() === ref || r.id === input.ref,
       );
       return row
         ? {

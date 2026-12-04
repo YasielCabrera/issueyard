@@ -339,10 +339,7 @@ export function TicketDetail(props: DetailProps) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {can.edit && (
-              <DropdownMenuItem
-                disabled={state.github !== null}
-                onSelect={() => setDialog("move")}
-              >
+              <DropdownMenuItem onSelect={() => setDialog("move")}>
                 {t("ticket.move.open")}
               </DropdownMenuItem>
             )}
@@ -413,7 +410,7 @@ export function TicketDetail(props: DetailProps) {
           />
           <TitleField
             title={state.title}
-            editable={can.edit}
+            editable={can.editText}
             onCommit={(title) =>
               void edit.edit(Ticket.actions.setTitle({ title, at: at() }))
             }
@@ -421,7 +418,7 @@ export function TicketDetail(props: DetailProps) {
           <DescriptionEditor
             ticket={scope.ticket}
             dispatch={scope.dispatch}
-            editable={can.edit}
+            editable={can.editText}
             context={context}
             onNote={setNote}
             onFiles={attach}

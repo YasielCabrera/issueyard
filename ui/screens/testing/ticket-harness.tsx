@@ -16,6 +16,7 @@ import {
   AttachmentServiceProvider,
   type AttachmentService,
 } from "../ticket/attachments.js";
+import { GitHubStateAskProvider } from "../ticket/github-state.js";
 import type { TicketScope } from "../ticket/scope.js";
 import { TicketDetail, type DetailProps } from "../ticket/ticket-detail.js";
 import type { TicketWriter } from "../ticket/writer.js";
@@ -75,6 +76,8 @@ export function renderTicket(options: {
   container?: DetailProps["container"];
   wide?: boolean;
   now?: Date;
+  /** The `confirmGitHubStateChange` preference; asks by default. */
+  ask?: { ask: boolean; dontAskAgain: () => void };
 }): Harness {
   const me = options.me ?? ALICE;
   const dispatched: Harness["dispatched"] = [];
@@ -134,16 +137,20 @@ export function renderTicket(options: {
       api: options.api,
     };
     return (
-      <AttachmentServiceProvider service={options.service ?? noAttachments}>
-        <TicketDetail
-          scope={scope}
-          container={options.container ?? "panel"}
-          wide={options.wide}
-          operations={ticket.operations.global}
-          activityOrder="oldest"
-          now={options.now}
-        />
-      </AttachmentServiceProvider>
+      <GitHubStateAskProvider
+        value={options.ask ?? { ask: true, dontAskAgain: () => undefined }}
+      >
+        <AttachmentServiceProvider service={options.service ?? noAttachments}>
+          <TicketDetail
+            scope={scope}
+            container={options.container ?? "panel"}
+            wide={options.wide}
+            operations={ticket.operations.global}
+            activityOrder="oldest"
+            now={options.now}
+          />
+        </AttachmentServiceProvider>
+      </GitHubStateAskProvider>
     );
   }
   const { router } = renderInRouter(<Host />, "/acme");

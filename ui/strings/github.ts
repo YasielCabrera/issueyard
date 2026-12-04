@@ -97,6 +97,13 @@ export const githubStrings = {
   "github.add.resume":
     "{count, plural, one {Resume tracking # ticket} other {Resume tracking # tickets}}",
   "github.add.import": "Import",
+  "ticket.github.stateTitle": "Change the issue on GitHub?",
+  "ticket.new.publish": "Publish to {repo}",
+  "ticket.github.closes": "This closes {ref} on GitHub.",
+  "ticket.github.reopens": "This reopens {ref} on GitHub.",
+  "ticket.github.dontAsk": "Don't ask again",
+  "ticket.github.stateCancel": "Cancel",
+  "ticket.github.stateContinue": "Continue",
   "github.add.createLabels": "Create all now",
   "github.add.labelsCreated": "Labels created",
   "github.add.large":

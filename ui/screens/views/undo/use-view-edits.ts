@@ -1,6 +1,11 @@
 // Runs a view's edit plans (06 "Drag and drop", "Selection and bulk edit")
 // with overlays, a result toast and one Undo, and undoes a gesture only
 // where its operations are still the newest on the ticket (05 "Undo").
+import {
+  crossesClosedLine,
+  useGitHubStateConfirm,
+  type StateChange,
+} from "../../ticket/github-state.js";
 import { useReactorClient } from "@powerhousedao/reactor-browser";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -86,6 +91,7 @@ export function useViewEdits(options: {
 }) {
   const { data, list, scope } = options;
   const runEdits = useRunEdits();
+  const { confirm, dialog } = useGitHubStateConfirm();
   const client = useReactorClient() as unknown as OperationReader | undefined;
   const [progress, setProgress] = useState<{
     done: number;
@@ -153,6 +159,24 @@ export function useViewEdits(options: {
               : t("views.drop.notDroppable"),
         );
       if (plan.edits.length === 0) return;
+      // One question for the whole gesture when any card would close or
+      // reopen its GitHub issue (06 "Selection and bulk edit").
+      const changes: StateChange[] = plan.edits.flatMap((e) =>
+        e.row.githubNumber != null &&
+        crossesClosedLine(e.row.statusCategory, e.patch.statusCategory)
+          ? [
+              {
+                ref: `${e.row.githubRepo ?? ""}#${e.row.githubNumber}`,
+                closes:
+                  e.patch.statusCategory === "COMPLETED" ||
+                  e.patch.statusCategory === "CANCELED",
+              },
+            ]
+          : [],
+      );
+      // Without a question the gesture is recorded at once, so ⌘Z right after
+      // the change finds it.
+      if (changes.length && !(await confirm(changes))) return;
       list.overlay(
         plan.edits.map((e) => ({
           row: { ...e.row, ...e.patch },
@@ -185,7 +209,7 @@ export function useViewEdits(options: {
         action: { label: t("views.undo"), onClick: () => void undo(done) },
       });
     },
-    [data, list, runEdits, undo],
+    [data, list, runEdits, undo, confirm],
   );
 
   const apply = useCallback(
@@ -228,5 +252,5 @@ export function useViewEdits(options: {
     });
   }, [undo]);
 
-  return { apply, bulk, undo, undoLast, progress, setProgress };
+  return { apply, bulk, undo, undoLast, progress, setProgress, dialog };
 }

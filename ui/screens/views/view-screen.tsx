@@ -483,6 +483,7 @@ export function ViewScreen(props: ViewScreenProps) {
   return (
     <ViewProvider value={api}>
       <div className="relative flex h-full min-h-0 flex-col">
+        {edits.dialog}
         <div className="flex items-center gap-2 border-b px-3 py-1.5">
           <ViewTabs
             fixed={fixedTabs}
