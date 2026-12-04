@@ -77,11 +77,11 @@ Each pull-request job finishes in under two minutes on GitHub's two-core runners
 | Job | Runs | Fails when |
 |---|---|---|
 | `check` | `pnpm tsc` (the root, `hosts/` and, after `ph run connect build` has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `ph host check`, link and anchor check over `docs/specs/` | Any error; a broken anchor |
-| `unit` | Reducer and processor tests, in two shards: `pnpm test:coverage` runs the reducer tests with coverage, `pnpm test:unit` the rest | A failure, or reducer coverage under 95% |
+| `unit` | Reducer and processor tests, in three shards: `pnpm test:coverage` runs the reducer tests with coverage, `pnpm test:unit` the rest | A failure, or reducer coverage under 95% |
 | `desktop` | From M7: `ph run connect build`, `ph build`, `ph run desktop build` on Windows, macOS and Linux runners with Rust and the Tauri CLI. Before M7 no job needs the native shell: the `e2e` job runs the `desktop` host headless | A build failure |
-| `api` | Subgraph, route and MCP tests, filter parity, the Switchboard tests of `tests/api/`, in three shards | A failure |
-| `sync` | Two-reactor suite, in two shards | A failure |
-| `e2e` | Playwright against the standalone Connect, in two shards, and against the `desktop` host in CI mode, in three | A failure; a screenshot diff over 0.5% of pixels against the approved reference for the parity screens ([12](12-design-system.md#8-acceptance-criteria)) |
+| `api` | Subgraph, route and MCP tests, filter parity, the Switchboard tests of `tests/api/`, in four shards | A failure |
+| `sync` | Two-reactor suite, in three shards | A failure |
+| `e2e` | Playwright against the standalone Connect, in three shards, and against the `desktop` host in CI mode, in four | A failure; a screenshot diff over 0.5% of pixels against the approved reference for the parity screens ([12](12-design-system.md#8-acceptance-criteria)) |
 | `topology` | The compose topology, from M8 | A failure |
 | `build` | One Connect build and `ph build`, then what reads them: token coverage, APCA contrast and the single-build stylesheet check ([12](12-design-system.md#8-acceptance-criteria)), and the `desktop` host's own suite (`pnpm test:desktop`) | Any token or pair out of range; a compiled stylesheet import; a failed `desktop` host test |
 | `perf` | Seeded 2,000 and 10,000 workspaces, recorded traces | A budget over on three consecutive runs |
