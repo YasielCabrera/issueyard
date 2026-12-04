@@ -725,7 +725,7 @@ github-sync discovers pull requests, adds links and updates snapshots; it doesn'
 
 A null target turns that move off. New projects start with In Review and Done ([03](03-domain-model.md#project-ticket-landiaproject)).
 
-`closing` is read from the link in ticket state ([Links and snapshots](#links-and-snapshots)), so the rule doesn't depend on which operation touched the link last. Which branch a merge went into isn't in state: the `UPDATE_LINK_SNAPSHOT` or `ADD_LINK` that sets `merged` carries `mergedIntoDefaultBranch` in its input, and automation records it in its fired-events table. It comes from the snapshot's writer: github-sync compares the PR's base with the repository's default branch.
+`closing` is read from the link in ticket state ([Links and snapshots](#links-and-snapshots)), so the rule doesn't depend on which operation touched the link last. Which branch a merge went into isn't in state: the `UPDATE_LINK_SNAPSHOT` that sets `merged` carries `mergedIntoDefaultBranch` in its input, and automation records it in its fired-events table. It comes from the snapshot's writer: github-sync compares the PR's base with the repository's default branch. `ADD_LINK` has no such field, so github-sync adds a link to a PR that is already merged with `ADD_LINK` followed by an `UPDATE_LINK_SNAPSHOT {state: merged, mergedIntoDefaultBranch}`, and automation evaluates the merge on the second.
 
 **The fired-events table** is automation's own ([03](03-domain-model.md#switchboard-private-tables)). It has one row per ticket, PR key and event, with a state:
 
@@ -784,7 +784,7 @@ Paths are relative to `/api/ticket-landia/github`. "Member" means member or abov
 | `GET app/installations` | Admin, hosted only | The installations of the team's app | `[{installationId, accountLogin, repositoryCount}]` | M8 |
 | `GET connections/<connectionId>/installations` | The connection's owner, or an admin | The installations an `APP_USER` token reaches. `refresh=true` (**Check again**) skips the 60 s cache | `[{installationId, accountLogin}]`, and the install link when empty | M3 |
 | `GET connections/<connectionId>/repositories` | Admin | The repository picker: `installationId?`, `query?`, `cursor?` | `{repositories: [{githubRepoId, owner, name, private, issuesEnabled, boundToProject?}], nextCursor}` | M3 |
-| `GET connections/<connectionId>/repositories/<githubRepoId>/preview?projectId` | Admin | The binding preview: label mapping, open-issue count, tickets that can resume tracking | `{labels: {matching, toCreate}, openIssues, resumable}` | M3 |
+| `GET connections/<connectionId>/repositories/<githubRepoId>/preview?projectId` | Admin | The binding preview: label mapping, open-issue count, tickets that can resume tracking | `{labels: {matching, toCreate, missing: [{name, color}]}, openIssues, resumable}`; **Create all now** creates `missing` | M3 |
 | `POST repositories/<repositoryId>/resume-tracking` | Admin | **Resume tracking N tickets** ([Binding](#binding)); github-sync dispatches `REPOINT_ISSUE` and `RESUME_TRACKING` as the bot | `{resumed}` | M3 |
 | `POST repositories/<repositoryId>/sync` | Admin | **Sync now**: runs the repository's next run at once | `{queued: true}` | M3 |
 | `GET repositories/<repositoryId>/differences` | Admin | The mode-switch count: tracked tickets with a synced field that differs from `base` | `{differing}` | M3 |
@@ -796,7 +796,7 @@ Paths are relative to `/api/ticket-landia/github`. "Member" means member or abov
 | `POST tickets/<ticketId>/refresh` | Member | Ticket **Refresh**: reads the issue and its comments now, which also finds deleted comments | `{queued: true}` | M3 |
 | `POST tickets/<ticketId>/retry` | Member | **Retry** and **Send to GitHub**: body `{commentId?}`. Clears the error, the rejected values and the agent holds of the ticket, or of one comment, and queues it | `{queued: true}` | M3 |
 | `GET tickets/<ticketId>/timeline` | Anyone who can read the ticket | The GitHub tab: the issue's timeline and milestone, read through the repository connection, cached 60 s | `{events, milestone}` | M3 |
-| `GET files/<opaque id>` | Anyone who can read the ticket | Resolves an attachment stand-in's id ([Body rendering](#body-rendering)); `404` for an unknown id or a ticket the caller can't read | `{workspaceSlug, ticketKey, attachmentId}` | M8 |
+| `GET files/<opaque id>` | Anyone who can read the ticket | Resolves an attachment stand-in's id ([Body rendering](#body-rendering)); `404` for an unknown id or a ticket the caller can't read | `{workspaceSlug, ticketKey, ticketId, attachmentId}` | M3 (the Connect route that opens it, M8) |
 | `GET issues?projectId&query` | Member | The picker of **Link GitHub issue**: issues of the project's repositories that no ticket tracks | `[{repositoryId, number, title, state}]` | M3 |
 | `GET issue?repositoryId&number` | Member | One issue's snapshot for the keep-which dialog | `{title, description, labels, assignees, state}` | M3 |
 | `POST issue/prepare` | Member | Body `{repositoryId, number}`. Reads the issue again, maps labels and assignees, and creates missing project labels as the bot | Every `LINK_ISSUE` field except `keep`, `revisionId` and `at` | M3 |
