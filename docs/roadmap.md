@@ -158,7 +158,7 @@ This chunk builds the user-token paths only. App installation tokens and webhook
 
 Entry:
 
-- The development GitHub App and the sandbox organization exist. The recorded double is made from them, so the GitHub lane can't start without them.
+- The development GitHub App and the sandbox organization exist. On 2026-12-03 the product owner chose not to wait for them: the GitHub lane records through the `GH_CLI` token source against the private repository `YasielCabrera/ticket-landia-sandbox` ([08 "Prerequisites"](specs/08-github-sync.md#prerequisites)).
 - The plan-anchor sources and their tests are in `tests/fixtures/plan-anchors/` with a `SOURCE` file.
 - Q19, Q7 and Q34 have results. All three passed on 2026-12-02.
 
@@ -262,8 +262,8 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites) as of 2
 | During chunk 1 | A person with a browser wallet, for the spike steps on the real Renown | Not listed in 13 |
 | Exit of chunks 1 and 2 | The approver of the reference screenshots | Open |
 | Exit of chunk 1 | The four spike-outcome decisions | Open |
-| Start of chunk 3 | The development GitHub App and the sandbox organization | Not created |
-| Start of chunk 3 | The plan-anchor sources, copied into this repository | Not done |
+| Start of chunk 3 | The development GitHub App and the sandbox organization | Not created; chunk 3 runs on `gh` and a sandbox repository meanwhile |
+| Start of chunk 3 | The plan-anchor sources, copied into this repository | Done on 2026-12-03 |
 | Start of chunk 5 | The production GitHub App | Not created |
 | Start of chunk 5 | The final desktop app identifier | Open |
 | Start of chunk 5 | Code-signing certificates, the update key pair, the release feed | Deferred until M0 to M6 are implemented |

@@ -1,10 +1,12 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   // The tsconfig's paths, e.g. document-models/*, which tests import.
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // Vetra Code sources kept as reference for packages/plan-anchors.
+    exclude: [...configDefaults.exclude, "tests/fixtures/plan-anchors/**"],
     tags: [
       {
         name: "slow",

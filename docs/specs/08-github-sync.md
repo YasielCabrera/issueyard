@@ -19,10 +19,12 @@ This spec covers how ticket-landia connects to GitHub, binds repositories to pro
 
 ### Prerequisites
 
-Two things must exist before M3 starts, and the product owner creates both ([13](13-open-questions.md#prerequisites)):
+The product owner creates two things ([13](13-open-questions.md#prerequisites)):
 
 - A development GitHub App with the settings in [The ticket-landia GitHub App](#the-ticket-landia-github-app-local-default), whose client id the development builds ship.
 - A sandbox GitHub organization with the app installed, for the nightly suite ([16](16-testing-and-verification.md#shared-harnesses)).
+
+Neither blocks M3 (decided 2026-12-03). Until the app exists, `github.appClientId` is empty, device flow is hidden, and development and recordings use the `GH_CLI` token source ([Token sources](#token-sources)). Until the organization exists, the private repository `YasielCabrera/ticket-landia-sandbox` is the sandbox.
 
 The production app, its owner and its client id are needed before M7, because the desktop release ships that client id.
 
@@ -38,6 +40,18 @@ A `GitHubConnection` in the workspace document names an account and points at a 
 | `APP_INSTALLATION` | The team's own GitHub App: JWT signed with its private key, exchanged for a 1 h installation token | Before expiry, automatic | Hosted Switchboards: background sync and webhooks (M8) |
 
 `GH_CLI` and environment tokens only make sense where the Switchboard runs on the user's machine; the hosted Switchboard hides them. `host` is `github.com` unless `TICKET_LANDIA_GITHUB_HOSTS` allowlists it, `env:` refs come from an allowlist, `gh` runs through `execFile` with an argument array, and redirects are followed only on the same host ([14 §7](14-security.md#7-github-integration-hardening)).
+
+### Token sources
+
+Every GitHub request goes through one client, built from a token source. Each `GitHubAuthKind` has one source: `APP_USER` reads and refreshes the device-flow pair from the token store, `GH_CLI` runs `gh auth token`, `PERSONAL_TOKEN` reads the stored or environment token, and in M8 `APP_INSTALLATION` mints installation tokens. A source answers a token and its expiry, and is told when GitHub answered `401`. Polling, pushes, publishing and the picker routes take a client and never branch on the kind, so a connection can change kind without touching sync code.
+
+The **Connect GitHub** dialog offers the sources this Switchboard can use, in this order:
+
+1. **GitHub CLI**, when `gh` is on the Switchboard's `PATH` and logged in to the host. It is the first choice whenever it is present, because it needs no app installation and no new sign-in. One button per logged-in account: "Use GitHub CLI (<login>)".
+2. **Sign in with GitHub** (device flow), when `github.appClientId` is set. Without a client id the button isn't shown.
+3. **Use a token instead**: an environment token, or a pasted token ([Fallbacks](#fallbacks)).
+
+A hosted Switchboard has no local `gh` and offers only the last two, plus app installations in M8.
 
 ### The ticket-landia GitHub App (local default)
 
