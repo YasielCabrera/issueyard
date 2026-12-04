@@ -9,7 +9,7 @@ import type { Plan } from "../../document-models/plan/index.js";
 import type { Project } from "../../document-models/project/index.js";
 import type { Ticket } from "../../document-models/ticket/index.js";
 import type { Workspace } from "../../document-models/workspace/index.js";
-import type { DB as IndexDB } from "../ticket-index/schema.js";
+import type { DB as IndexDB } from "../ticket-index/index.js";
 import { toolError, type ToolError } from "./errors.js";
 
 export type WorkspaceState = GlobalStateOf<typeof Workspace>;

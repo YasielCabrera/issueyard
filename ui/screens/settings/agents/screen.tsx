@@ -227,8 +227,10 @@ export function AgentsSettings(props: AgentsSettingsProps) {
                 {t("settings.agents.command")}
               </span>
               <code className="rounded-md bg-muted px-3 py-2 font-mono text-xs">
-                npx ticket-landia-mcp pair {props.serverUrl ?? ""} --workspace{" "}
-                {global.slug}
+                {t("settings.agents.pairCommand", {
+                  server: props.serverUrl ?? "",
+                  slug: global.slug,
+                })}
               </code>
               <span className="text-muted-foreground">
                 {t("settings.agents.waiting")}

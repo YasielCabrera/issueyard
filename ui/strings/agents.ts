@@ -21,6 +21,8 @@ export const agentStrings = {
   "settings.agents.code": "Pairing code",
   "settings.agents.command":
     "Run this where the agent runs, then type the code:",
+  "settings.agents.pairCommand":
+    "npx ticket-landia-mcp pair {server} --workspace {slug}",
   "settings.agents.waiting": "Waiting for the command to run…",
   "settings.agents.request":
     "{label} (…{fingerprint}) wants to act for you in {workspace}.",

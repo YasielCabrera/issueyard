@@ -7,7 +7,7 @@ import { generateKeyBetween } from "fractional-indexing";
 import { sql, type SqlBool } from "kysely";
 import { Ticket } from "../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../document-models/ticket/policy.js";
-import { fullTextAvailable, tsQuery } from "../ticket-index/full-text.js";
+import { fullTextAvailable, tsQuery } from "../ticket-index/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { linkTarget } from "./links.js";
 import { planSearch } from "./plan-tools.js";

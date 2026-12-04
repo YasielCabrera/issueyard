@@ -23,9 +23,8 @@ import {
   type Kysely,
   type SqlBool,
 } from "kysely";
-import type { DB } from "../../processors/ticket-index/index.js";
-import { tsQuery } from "../../processors/ticket-index/full-text.js";
-import { consumeSearch } from "../../processors/agent-gateway/rate.js";
+import { tsQuery, type DB } from "../../processors/ticket-index/index.js";
+import { consumeSearch } from "../../processors/agent-gateway/index.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
 
 export { tsQuery };
