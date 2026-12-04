@@ -176,14 +176,17 @@ export class GithubSyncService {
     if (this.isBot(entry)) return;
     const state = globalStateOf<TicketState>(entry);
     await this.push.noteEdit(ticketId);
-    if (type === "REQUEST_PUBLISH")
+    const denied = await this.postingDenied(entry, state);
+    if (type === "REQUEST_PUBLISH") {
+      if (denied) return;
       return this.push.enqueuePublish(
         ticketId,
         new Date(state?.publishRequest?.requestedAt ?? operationTime(entry)),
       );
+    }
     if (type === "CANCEL_PUBLISH") return this.push.drop(ticketId, PUBLISH_ROW);
     if (state?.github?.tracking !== "TRACKED") return;
-    if (await this.postingDenied(entry)) return;
+    if (denied) return this.holdForAgent(entry, state);
     const comment = COMMENT_OPS[type];
     if (comment) {
       const id = (entry.operation.action.input as { id: string }).id;
@@ -213,12 +216,44 @@ export class GithubSyncService {
   }
 
   /**
-   * Where the Agents lane's check slots in (08 "Agents and GitHub"): an
-   * operation signed by an agent that may not post is held, not pushed.
-   * Until that lane registers agent keys here, every signer is a member.
+   * 08 "Agents and GitHub": an operation signed by a registered agent's key
+   * counts as a member's only while that agent may post to GitHub, has
+   * `TICKETS` access and isn't revoked. The route checks this first; this
+   * catches an operation the agent's key signed without passing it.
    */
-  private async postingDenied(_entry: Entry): Promise<boolean> {
-    return false;
+  private async postingDenied(
+    entry: Entry,
+    state: TicketState | undefined,
+  ): Promise<boolean> {
+    const appKey = signerOf(entry).appKey;
+    if (!appKey || !state?.projectId) return false;
+    const workspaceId = await this.workspaceOfProject(state.projectId);
+    const workspace = workspaceId
+      ? workspaceOf(await this.ports.read(workspaceId))
+      : undefined;
+    const agent = workspace?.agents.find((item) => item.appKey === appKey);
+    if (!agent) return false;
+    return !(
+      agent.mayPostToGitHub &&
+      agent.access === "TICKETS" &&
+      !agent.revokedAt
+    );
+  }
+
+  /**
+   * Holds the synced field an agent that may not post changed, so the push
+   * worker leaves it out until a member changes it or sends it. Comments
+   * and the state within open categories send nothing, so they hold nothing.
+   */
+  private async holdForAgent(entry: Entry, state: TicketState): Promise<void> {
+    const field = SYNCED[actionType(entry)];
+    if (!field) return;
+    if (field === "state" && !(state.statusId && (await this.crossesLine(state))))
+      return;
+    await this.push.enqueue(entry.context.documentId, {
+      hold: [field],
+      holdReason: "AGENT",
+    });
   }
 
   private async crossesLine(state: TicketState): Promise<boolean> {
@@ -402,6 +437,8 @@ export class GithubSyncService {
     await this.push.enqueue(ticketId, {
       delayMs: PUSH_CLOSE_MS,
       hold: options.hold,
+      // Automation holds the state only after an agent's operation (D29).
+      ...(options.hold?.length ? { holdReason: "AGENT_AUTOMATION" } : {}),
     });
   }
 
@@ -969,6 +1006,7 @@ export class GithubSyncService {
             error: fields.error,
             rejected: fields.rejected,
             heldFields: fields.heldFields,
+            heldReason: fields.holdReason,
           }
         : null,
       comments: rows

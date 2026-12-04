@@ -109,6 +109,8 @@ export const githubStrings = {
   "ticket.github.error": "Couldn't send to GitHub: {message}",
   "ticket.github.held":
     "Not sent to GitHub: changed by an agent that may not post",
+  "ticket.github.heldAfterAgent":
+    "Not sent to GitHub: closed by automation after an agent's change",
   "ticket.github.send": "Send to GitHub",
   "ticket.github.retry": "Retry",
   "ticket.github.cancel": "Cancel",

@@ -211,7 +211,11 @@ export function GitHubNotices(props: {
     sync = t("ticket.github.error", { message: push.push.error });
     action = { label: t("ticket.github.retry"), run: retry };
   } else if (push?.push?.heldFields.length) {
-    sync = t("ticket.github.held");
+    sync = t(
+      push.push.heldReason === "AGENT_AUTOMATION"
+        ? "ticket.github.heldAfterAgent"
+        : "ticket.github.held",
+    );
     action = { label: t("ticket.github.send"), run: retry };
   } else if (push?.push?.rejected.length) {
     sync = push.push.rejected.map((item) => item.message).join(" · ");

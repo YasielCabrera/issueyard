@@ -76,6 +76,8 @@ export interface PushQueueTable {
   due_at: Date;
   queued_at: Date;
   held_fields: string;
+  /** `AGENT` or `AGENT_AUTOMATION` while `held_fields` isn't empty (08 "Agents and GitHub"). */
+  hold_reason: string | null;
   rejected: string;
   error: string | null;
   attempt_at: Date | null;

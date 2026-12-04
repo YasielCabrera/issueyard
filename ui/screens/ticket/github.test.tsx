@@ -303,6 +303,7 @@ describe("the GitHub parts of the ticket", () => {
         error: "acme/api is archived on GitHub",
         rejected: [],
         heldFields: [],
+        heldReason: null,
       },
       comments: [{ commentId: "c1", error: "NOT_CONNECTED", unposted: true }],
     });

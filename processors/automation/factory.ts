@@ -64,6 +64,7 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
         automation?: {
           prOpenedStatusId?: string | null;
           prMergedStatusId?: string | null;
+          closeChildrenWhenParentCloses?: boolean;
         };
       }>(projectId);
       if (!state?.statuses) return undefined;
@@ -72,7 +73,12 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
         deletedStatuses: state.deletedStatuses ?? [],
         prOpenedStatusId: state.automation?.prOpenedStatusId ?? null,
         prMergedStatusId: state.automation?.prMergedStatusId ?? null,
+        closeChildrenWhenParentCloses:
+          state.automation?.closeChildrenWhenParentCloses ?? false,
       };
+    },
+    async statusOf(ticketId) {
+      return (await global<{ statusId?: string }>(ticketId))?.statusId;
     },
     async parentOf(ticketId) {
       return (await global<{ parentId?: string | null }>(ticketId))?.parentId;

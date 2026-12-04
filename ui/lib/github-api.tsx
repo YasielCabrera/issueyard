@@ -96,6 +96,8 @@ export type TicketPushState = {
     error: string | null;
     rejected: { field: string; value: string; message: string }[];
     heldFields: string[];
+    /** Why the fields are held (08 "Agents and GitHub"). */
+    heldReason: "AGENT" | "AGENT_AUTOMATION" | null;
   } | null;
   comments: { commentId: string; error: string | null; unposted: boolean }[];
   publish: { queued: boolean; error: string | null } | null;

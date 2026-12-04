@@ -60,6 +60,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "due_at",
     "queued_at",
     "held_fields",
+    "hold_reason",
     "rejected",
     "error",
     "attempt_at",

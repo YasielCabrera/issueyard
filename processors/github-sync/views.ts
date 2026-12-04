@@ -43,7 +43,14 @@ export type WorkspaceView = {
     githubUserId: number | null;
   }[];
   projects: { projectId: string; driveId: string }[];
-  agents: { id: string; label: string }[];
+  agents: {
+    id: string;
+    label: string;
+    appKey: string;
+    access: "READ_ONLY" | "TICKETS";
+    mayPostToGitHub: boolean;
+    revokedAt?: string | null;
+  }[];
   githubConnections: ConnectionView[];
 };
 

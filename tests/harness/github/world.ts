@@ -219,6 +219,11 @@ export class World {
           bot: { current: BOT_KEY, previous: [] } as never,
           botAddresses: [BOT],
           rosters: this.rosters,
+          agentKeys: (
+            (this.docs.get(WORKSPACE_ID)?.state.global as {
+              agents?: { appKey: string }[];
+            }) ?? {}
+          ).agents?.map((agent) => agent.appKey) ?? [],
         }),
       },
       {
@@ -228,7 +233,12 @@ export class World {
             .map((t) => ({ id: t.id, sort_key: t.sortKey })),
         ticketsWithLabel: async () => [],
         relationsTo: async () => [],
-        childrenOf: async () => [],
+        childrenOf: async (ticketId) =>
+          this.tickets()
+            .filter(
+              (t) => (t as { parentId?: string | null }).parentId === ticketId,
+            )
+            .map((t) => ({ id: t.id, project_id: t.projectId })),
         archiveCandidates: async () => [],
       },
       {
@@ -248,6 +258,7 @@ export class World {
                 automation: {
                   prOpenedStatusId: string | null;
                   prMergedStatusId: string | null;
+                  closeChildrenWhenParentCloses: boolean;
                 };
               }
             | undefined;
@@ -257,9 +268,14 @@ export class World {
                 deletedStatuses: state.deletedStatuses ?? [],
                 prOpenedStatusId: state.automation.prOpenedStatusId,
                 prMergedStatusId: state.automation.prMergedStatusId,
+                closeChildrenWhenParentCloses:
+                  state.automation.closeChildrenWhenParentCloses,
               }
             : undefined;
         },
+        statusOf: async (ticketId) => this.docs.has(ticketId)
+          ? this.ticket(ticketId).statusId
+          : undefined,
       },
       this.clock,
     );
@@ -401,6 +417,45 @@ export class World {
       BOT,
       BOT_KEY,
     );
+  }
+
+  /** Registers an agent that acts for Alice; returns its key, which signs with `asAgent`. */
+  async agent(
+    options: Partial<{
+      access: "READ_ONLY" | "TICKETS";
+      mayPostToGitHub: boolean;
+    }> = {},
+  ): Promise<string> {
+    const appKey = `did:key:agent-${generateId().slice(0, 8)}`;
+    await this.apply(
+      WORKSPACE_ID,
+      [
+        Workspace.actions.registerAgent({
+          entry: {
+            id: generateId(),
+            label: "Claude Code on alice-laptop",
+            appKey,
+            onBehalfOf: ALICE,
+            access: options.access ?? "TICKETS",
+            mayPostToGitHub: options.mayPostToGitHub ?? false,
+            client: "ticket-landia-mcp",
+            defaultProjectId: null,
+            createdAt: this.clock.iso(),
+            expiresAt: null,
+            revokedAt: null,
+          },
+          at: this.clock.iso(),
+        }),
+      ],
+      BOT,
+      BOT_KEY,
+    );
+    return appKey;
+  }
+
+  /** As an agent's key for Alice, without the MCP route. */
+  asAgent(appKey: string, id: string, actions: Action[]) {
+    return this.apply(id, actions, ALICE, appKey);
   }
 
   async project(key = "WEB"): Promise<string> {

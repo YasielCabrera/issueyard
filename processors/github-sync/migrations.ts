@@ -1,4 +1,5 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import { sql } from "kysely";
 
 export const GITHUB_SYNC_TABLES = [
   "issue_links",
@@ -123,6 +124,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("due_at", "timestamptz", (col) => col.notNull())
     .addColumn("queued_at", "timestamptz", (col) => col.notNull())
     .addColumn("held_fields", "text", (col) => col.notNull())
+    .addColumn("hold_reason", "text")
     .addColumn("rejected", "text", (col) => col.notNull())
     .addColumn("error", "text")
     .addColumn("attempt_at", "timestamptz")
@@ -130,6 +132,10 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addPrimaryKeyConstraint("push_queue_pk", ["ticket_id", "comment_id"])
     .ifNotExists()
     .execute();
+  // Stores made before holds had a reason.
+  await sql`alter table push_queue add column if not exists hold_reason text`.execute(
+    db,
+  );
 
   await db.schema
     .createTable("comment_map")

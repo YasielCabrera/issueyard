@@ -74,6 +74,7 @@ async function setup() {
           bot: { current: BOT_KEY, former: [] },
           botAddresses: [BOT_ADDRESS.toLowerCase()],
           rosters: ROSTERS,
+          agentKeys: [],
         }),
     },
     {

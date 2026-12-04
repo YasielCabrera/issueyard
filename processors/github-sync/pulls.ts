@@ -616,17 +616,18 @@ export class PullRequests {
       const parsed = /^([^/]+)\/([^/]+)\/([^#]+)#(\d+)$/.exec(row.key);
       if (!parsed) continue;
       const [, host, owner, name, number] = parsed;
-      if (
-        repos.some(
-          (r) => r.host === host && r.owner === owner && r.name === name,
-        )
-      )
-        continue;
+      const bound = repos.some(
+        (r) => r.host === host && r.owner === owner && r.name === name,
+      );
       const ticket = ticketOf(await this.ports.read(row.ticket_id));
       const link = ticket?.links.find(
         (item) => item.kind === "PULL_REQUEST" && item.key === row.key,
       );
       if (!ticket || !link || link.state === "merged") continue;
+      // A bound repository's pass snapshots its PRs as they change. A link
+      // a person or an agent added to a PR the pass has already gone past
+      // has no snapshot until this reads it once.
+      if (bound && link.state != null) continue;
       const updated = Date.parse(link.updatedAt ?? "");
       if (link.state === "closed" && now - updated > CLOSED_KEEP_MS) continue;
       const through = repos.find((r) => r.host === host && r.owner === owner);

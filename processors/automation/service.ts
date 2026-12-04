@@ -107,6 +107,8 @@ export type Documents = {
   prProject?(projectId: string): Promise<PrProject | undefined>;
   /** The project a plan's ticket belongs to. Optional so older fakes still type-check. */
   projectIdOfTicket?(ticketId: string): Promise<string | undefined>;
+  /** A ticket's status, from its document. */
+  statusOf?(ticketId: string): Promise<string | undefined>;
   /** Whether the agent field held an agent just before the operation at `index`. */
   agentWasSet(ticketId: string, index: number): Promise<boolean>;
   /** The ticket's latest applied SET_PARENT, from its operations. */
@@ -215,7 +217,36 @@ export class AutomationService {
       send: (ticketId, actions) => this.send(ticketId, actions),
       enqueuePush: async (ticketId, options) =>
         this.pushQueue?.(ticketId, options),
+      signedByAgent: (entry) => this.signedByAgent(entry),
+      noteHeldMove: (ticketId, statusId) =>
+        this.noteHeldMove(ticketId, statusId),
     });
+  }
+
+  /** Whether a registered agent's key signed `entry`, revoked or not (D29). */
+  private async signedByAgent(entry: OperationWithContext): Promise<boolean> {
+    const appKey = signerOf(entry).appKey;
+    const projectId = globalStateOf<{ projectId?: string }>(entry)?.projectId;
+    if (!appKey || !projectId) return false;
+    return !!(await this.owned(projectId))?.agentKeys.includes(appKey);
+  }
+
+  private heldMoveKey(ticketId: string, statusId: string): string {
+    return `held-move:${ticketId}:${statusId}`;
+  }
+
+  /** Remembers that the bot's next move of the ticket to the status holds its state. */
+  private async noteHeldMove(ticketId: string, statusId: string) {
+    await this.claim(this.heldMoveKey(ticketId, statusId));
+  }
+
+  /** Whether the bot's move of the ticket to the status was a held one; forgets it. */
+  private async tookHeldMove(ticketId: string, statusId: string) {
+    const result = await this.db
+      .deleteFrom("automation_claims")
+      .where("claim", "=", this.heldMoveKey(ticketId, statusId))
+      .executeTakeFirst();
+    return result.numDeletedRows > 0n;
   }
 
   /** `suppressPr(ticketId, key)`: github-sync found a skip word (08 "Automation"). */
@@ -371,12 +402,64 @@ export class AutomationService {
         statusId: state.statusId,
         sortKey: state.sortKey ?? "",
       });
+    if (type === "SET_STATUS" && state.statusId)
+      await this.closeChildren(entry, state.projectId, state.statusId);
     if (PARENT_SETTERS.has(type) && state.parentId !== undefined)
       await this.recordParent(ticketId, state.parentId);
     if (type === "SET_AGENT") await this.agentStarted(entry, state);
     if (type === "SET_PARENT" && state.parentId) {
       await this.breakLoop(ticketId, state.parentId);
       await this.limitDepth(ticketId, state.parentId);
+    }
+  }
+
+  /**
+   * `closeChildrenWhenParentCloses` (05 "Sub-tickets"): a parent entering a
+   * closed category moves each open child to that category's default
+   * status, one level per step. When an agent's operation set the close
+   * off, directly or through a held move, each child's state is held too
+   * (08 "Agents and GitHub", D29).
+   */
+  private async closeChildren(
+    entry: OperationWithContext,
+    projectId: string,
+    statusId: string,
+  ) {
+    const ticketId = entry.context.documentId;
+    const heldMove =
+      signerOf(entry).appKey === this.workspaces.hostKey &&
+      (await this.tookHeldMove(ticketId, statusId));
+    const project = await this.documents.prProject?.(projectId);
+    const closed = (category: string | undefined) =>
+      category === "COMPLETED" || category === "CANCELED";
+    const status = project?.statuses.find((item) => item.id === statusId);
+    if (!project?.closeChildrenWhenParentCloses || !closed(status?.category))
+      return;
+    if (!(await this.claim(`close-children:${entry.operation.id}`))) return;
+    const held = heldMove || (await this.signedByAgent(entry));
+    const target =
+      project.statuses.find(
+        (item) => item.category === status!.category && item.isDefault,
+      ) ?? status!;
+    for (const child of await this.index.childrenOf(ticketId)) {
+      const current = await this.documents.statusOf?.(child.id);
+      const category = project.statuses.find(
+        (item) => item.id === current,
+      )?.category;
+      if (!current || closed(category)) continue;
+      const keys = (await this.index.ticketsInStatus(projectId, target.id))
+        .map((row) => row.sort_key)
+        .sort();
+      if (held) await this.noteHeldMove(child.id, target.id);
+      await this.send(child.id, [
+        Ticket.actions.setStatus({
+          statusId: target.id,
+          sortKey: generateKeyBetween(keys.at(-1) ?? null, null),
+          reason: "PARENT_CLOSED",
+          at: this.clock.now().toISOString(),
+        }),
+      ]);
+      await this.pushQueue?.(child.id, { hold: held ? ["state"] : [] });
     }
   }
 

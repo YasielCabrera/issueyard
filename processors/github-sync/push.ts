@@ -84,12 +84,19 @@ export type Rejected = {
   message: string;
 };
 
+/**
+ * Why a field is held (08 "Agents and GitHub"): an agent that may not post
+ * changed it, or automation closed the ticket after an agent's change.
+ */
+export type HoldReason = "AGENT" | "AGENT_AUTOMATION";
+
 export type QueueRow = {
   ticketId: string;
   commentId: string;
   dueAt: Date;
   queuedAt: Date;
   heldFields: SyncedField[];
+  holdReason: HoldReason | null;
   rejected: Rejected[];
   error: string | null;
   attemptAt: Date | null;
@@ -165,6 +172,7 @@ export class PushQueue {
     options: {
       delayMs?: number;
       hold?: SyncedField[];
+      holdReason?: HoldReason;
       release?: SyncedField[];
     } = {},
   ): Promise<void> {
@@ -196,6 +204,11 @@ export class PushQueue {
       dueAt: options.hold?.length && !released.size && row ? row.dueAt : due,
       queuedAt,
       heldFields: held,
+      holdReason: !held.length
+        ? null
+        : options.hold?.length
+          ? (options.holdReason ?? "AGENT")
+          : (row?.holdReason ?? "AGENT"),
       rejected,
       error: null,
       attemptAt: null,
@@ -218,6 +231,7 @@ export class PushQueue {
       dueAt: new Date(now.getTime() + delay),
       queuedAt: row?.queuedAt ?? now,
       heldFields: [],
+      holdReason: null,
       rejected: [],
       error: null,
       attemptAt: row?.attemptAt ?? null,
@@ -234,6 +248,7 @@ export class PushQueue {
       dueAt: this.publishDue(ticketId, requestedAt),
       queuedAt: requestedAt,
       heldFields: [],
+      holdReason: null,
       rejected: [],
       error: null,
       attemptAt: row?.attemptAt ?? null,
@@ -287,6 +302,7 @@ export class PushQueue {
         error: null,
         rejected: "[]",
         held_fields: "[]",
+        hold_reason: null,
         due_at: now,
         attempts: 0,
       })
@@ -335,6 +351,7 @@ export class PushQueue {
       due_at: row.dueAt,
       queued_at: row.queuedAt,
       held_fields: JSON.stringify(row.heldFields),
+      hold_reason: row.holdReason,
       rejected: JSON.stringify(row.rejected),
       error: row.error,
       attempt_at: row.attemptAt,
@@ -1034,6 +1051,7 @@ export class PushQueue {
           dueAt: PARKED,
           queuedAt: this.now(),
           heldFields: [],
+          holdReason: null,
           rejected,
           error: null,
           attemptAt: null,
@@ -1187,6 +1205,7 @@ function rowOf(row: {
   due_at: Date | string;
   queued_at: Date | string;
   held_fields: string;
+  hold_reason: string | null;
   rejected: string;
   error: string | null;
   attempt_at: Date | string | null;
@@ -1198,6 +1217,7 @@ function rowOf(row: {
     dueAt: new Date(row.due_at),
     queuedAt: new Date(row.queued_at),
     heldFields: JSON.parse(row.held_fields) as SyncedField[],
+    holdReason: row.hold_reason as HoldReason | null,
     rejected: JSON.parse(row.rejected) as Rejected[],
     error: row.error,
     attemptAt: row.attempt_at == null ? null : new Date(row.attempt_at),

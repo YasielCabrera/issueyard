@@ -14,7 +14,10 @@ import type { Clock } from "../shared/index.js";
 export type PrEventsTable = {
   ticket_id: string;
   pr_key: string;
-  /** `opened`, `merged` or `suppressed`. */
+  /**
+   * `opened`, `merged` or `suppressed`; `agent_linked` while an agent's
+   * link waits for its first snapshot (08 "Agents and GitHub", D29).
+   */
   event: string;
   /** `fired` or `waiting`; null for `suppressed`. */
   state: string | null;
@@ -44,6 +47,8 @@ export type PrProject = {
   deletedStatuses: { id: string; reassignTo: string }[];
   prOpenedStatusId: string | null;
   prMergedStatusId: string | null;
+  /** 05 "Sub-tickets": the parent's close moves its open children. */
+  closeChildrenWhenParentCloses: boolean;
 };
 
 export type PrDeps = {
@@ -54,6 +59,10 @@ export type PrDeps = {
   send(ticketId: string, actions: Action[]): Promise<void>;
   /** github-sync's `enqueuePush`, so a move of a tracked ticket closes its issue. */
   enqueuePush(ticketId: string, options: { hold?: string[] }): Promise<void>;
+  /** Whether a registered agent's key signed the operation, whatever its switch. */
+  signedByAgent(entry: OperationWithContext): Promise<boolean>;
+  /** Marks the move about to be sent as held, so a cascade it sets off holds too. */
+  noteHeldMove(ticketId: string, statusId: string): Promise<void>;
 };
 
 const RANK: Record<string, number> = {
@@ -108,6 +117,22 @@ export class PrAutomation {
         (item) => item.kind === input.kind && item.key === input.key,
       );
       if (!isPull(link)) return;
+      // A placeholder an agent added: github-sync's first snapshot of it
+      // tells whether the PR had merged before the agent linked it.
+      if (link.state == null && (await this.deps.signedByAgent(entry)))
+        await this.db
+          .insertInto("automation_pr_events")
+          .values({
+            ticket_id: ticketId,
+            pr_key: link.key,
+            event: "agent_linked",
+            state: null,
+            at: this.deps.clock.now(),
+          })
+          .onConflict((oc) =>
+            oc.columns(["ticket_id", "pr_key", "event"]).doNothing(),
+          )
+          .execute();
       // A member linking the PR by hand ends a skip word's suppression.
       if (input.source === "USER")
         await this.db
@@ -131,6 +156,15 @@ export class PrAutomation {
     }>(entry);
     const link = links.find((item) => item.id === input.id);
     if (!isPull(link)) return;
+    const agentLinked =
+      input.state !== undefined &&
+      (await this.db
+        .deleteFrom("automation_pr_events")
+        .where("ticket_id", "=", ticketId)
+        .where("pr_key", "=", link.key)
+        .where("event", "=", "agent_linked")
+        .executeTakeFirst()
+        .then((result) => result.numDeletedRows > 0n));
     if (input.state === "open") await this.opened(ticketId, ticket, link);
     if (input.state === "merged")
       await this.merged(
@@ -138,6 +172,7 @@ export class PrAutomation {
         ticket,
         link,
         input.mergedIntoDefaultBranch === true,
+        agentLinked,
       );
     if (
       input.state === "closed" ||
@@ -185,6 +220,7 @@ export class PrAutomation {
     ticket: TicketState,
     link: Link,
     intoDefault: boolean,
+    held: boolean,
   ) {
     if (await this.has(ticketId, link.key, "suppressed")) return;
     const row = await this.has(ticketId, link.key, "merged");
@@ -206,7 +242,7 @@ export class PrAutomation {
         .execute();
       return;
     }
-    await this.fire(ticketId, ticket, link.key);
+    await this.fire(ticketId, ticket, link.key, held);
   }
 
   /** Another closing PR of the ticket is still open or draft. */
@@ -221,7 +257,12 @@ export class PrAutomation {
   }
 
   /** Writes the merge as fired, once, and moves the ticket. */
-  private async fire(ticketId: string, ticket: TicketState, key: string) {
+  private async fire(
+    ticketId: string,
+    ticket: TicketState,
+    key: string,
+    held = false,
+  ) {
     const claimed = await this.db
       .insertInto("automation_pr_events")
       .values({
@@ -241,7 +282,13 @@ export class PrAutomation {
       .executeTakeFirst();
     if (!claimed) return;
     const project = await this.deps.project(ticket.projectId!);
-    await this.move(ticketId, ticket, project?.prMergedStatusId, "PR_MERGED");
+    await this.move(
+      ticketId,
+      ticket,
+      project?.prMergedStatusId,
+      "PR_MERGED",
+      held,
+    );
   }
 
   /** Re-evaluation: a sibling stopped blocking, so waiting merges may fire. */
@@ -268,6 +315,7 @@ export class PrAutomation {
     ticket: TicketState,
     targetId: string | null | undefined,
     reason: "PR_OPENED" | "PR_MERGED",
+    held = false,
   ) {
     if (!targetId) return;
     const project = await this.deps.project(ticket.projectId!);
@@ -286,6 +334,7 @@ export class PrAutomation {
     const rank = (status: { id: string; category: string }) =>
       (RANK[status.category] ?? -1) * 1_000 + statuses.indexOf(status as never);
     if (rank(target) <= rank(current)) return;
+    if (held) await this.deps.noteHeldMove(ticketId, target.id);
     await this.deps.send(ticketId, [
       Ticket.actions.setStatus({
         statusId: target.id,
@@ -294,9 +343,9 @@ export class PrAutomation {
         at: this.deps.clock.now().toISOString(),
       }),
     ]);
-    // Where D29's hold slots in: a move an agent's operation set off holds
-    // the state. The Agents lane passes `hold: ["state"]` for those.
-    await this.deps.enqueuePush(ticketId, { hold: [] });
+    // D29: a move an agent's operation set off moves here and holds the
+    // state until a member sends it.
+    await this.deps.enqueuePush(ticketId, { hold: held ? ["state"] : [] });
   }
 }
 
