@@ -84,6 +84,22 @@ export const AgentEntry = ph.object("AgentEntry", {
   },
 });
 
+export const AgentEntryInput = ph.input("AgentEntryInput", {
+  fields: {
+    id: ph.OID({ required: true }),
+    label: ph.String({ required: true }),
+    appKey: ph.String({ required: true }),
+    onBehalfOf: ph.EthereumAddress({ required: true }),
+    access: ph.ref(AgentAccess, { required: true }),
+    mayPostToGitHub: ph.Boolean({ required: true }),
+    client: ph.String(),
+    defaultProjectId: ph.PHID(),
+    createdAt: ph.DateTime({ required: true }),
+    expiresAt: ph.DateTime(),
+    revokedAt: ph.DateTime(),
+  },
+});
+
 export const GitHubConnection = ph.object("GitHubConnection", {
   fields: {
     id: ph.OID({ required: true }),

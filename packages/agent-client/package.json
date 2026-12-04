@@ -6,6 +6,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    "./errors.json": "./src/errors.json"
+    "./errors.json": "./src/errors.json",
+    "./tools.json": "./src/tools.json"
   }
 }

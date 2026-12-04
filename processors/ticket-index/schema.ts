@@ -209,6 +209,53 @@ export interface TicketWatchersTable {
   ticket_id: string;
 }
 
+export interface AgentsTable {
+  access: string;
+  agent_id: string;
+  app_key: string;
+  drive_id: string;
+  label: string;
+  on_behalf_of: string;
+  revoked_at: Timestamp | null;
+  workspace_id: string;
+}
+
+export interface PlanAttachmentsTable {
+  attachment_id: string;
+  drive_id: string;
+  plan_id: string;
+  ticket_id: string;
+}
+
+export interface PlanRevisionsTable {
+  actor_address: string | null;
+  actor_kind: string;
+  agent_id: string | null;
+  at: Timestamp;
+  body: string;
+  drive_id: string;
+  operation_id: string;
+  plan_id: string;
+  restored_from: number | null;
+  revision: number;
+  revision_id: string;
+  title: string;
+}
+
+export interface PlansTable {
+  drive_id: string;
+  head_operation_index: number;
+  id: string;
+  number: number | null;
+  open_comment_count: number;
+  review_status: string;
+  revision: number;
+  status: string;
+  ticket_id: string;
+  title: string;
+  updated_at: Timestamp;
+}
+
 export interface WorkspacesTable {
   bot_addresses: Json;
   bot_app_key: string;
@@ -223,11 +270,15 @@ export interface WorkspacesTable {
 
 export interface DB {
   activity: ActivityTable;
+  agents: AgentsTable;
   document_flags: DocumentFlagsTable;
   index_changes: IndexChangesTable;
   index_errors: IndexErrorsTable;
   labels: LabelsTable;
   members: MembersTable;
+  plan_attachments: PlanAttachmentsTable;
+  plan_revisions: PlanRevisionsTable;
+  plans: PlansTable;
   projects: ProjectsTable;
   status_history: StatusHistoryTable;
   statuses: StatusesTable;

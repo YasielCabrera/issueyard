@@ -3,9 +3,9 @@ import { sql } from "kysely";
 import { probeFullText } from "./full-text.js";
 
 /**
- * The `ticket-index` tables of 03 "Index tables" that M1 and M2 use (02 "Read
- * path"). The plan and agent tables arrive with M4, the cycle and initiative
- * tables with M5, and `notifications` with M6. Every table carries `drive_id`,
+ * The `ticket-index` tables of 03 "Index tables" that M1, M2 and M4 use (02
+ * "Read path"). The cycle and initiative tables arrive with M5, and
+ * `notifications` with M6. Every table carries `drive_id`,
  * the drive that holds the row's document. Dates of the `CalendarDate` scalar
  * are `YYYY-MM-DD` text, so they compare as strings and never shift by zone.
  */
@@ -28,6 +28,10 @@ export const TABLES = [
   "status_history",
   "activity",
   "index_changes",
+  "plans",
+  "plan_attachments",
+  "plan_revisions",
+  "agents",
 ] as const;
 
 const ID = "varchar(255)";
@@ -327,6 +331,73 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("entity_id", "text", (col) => col.notNull())
     .addColumn("project_id", ID)
     .addColumn("at", "timestamptz", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("plans")
+    .addColumn("id", ID, (col) => col.primaryKey())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("number", "integer")
+    .addColumn("title", "text", (col) => col.notNull())
+    .addColumn("review_status", "text", (col) => col.notNull())
+    .addColumn("status", "text", (col) => col.notNull())
+    .addColumn("revision", "integer", (col) => col.notNull())
+    .addColumn("open_comment_count", "integer", (col) => col.notNull())
+    .addColumn("updated_at", "timestamptz", (col) => col.notNull())
+    .addColumn("head_operation_index", "integer", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+  await db.schema
+    .createIndex("plans_ticket_idx")
+    .on("plans")
+    .column("ticket_id")
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("plan_attachments")
+    .addColumn("plan_id", ID, (col) => col.notNull())
+    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("attachment_id", ID, (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addPrimaryKeyConstraint("plan_attachments_pk", [
+      "plan_id",
+      "attachment_id",
+    ])
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("plan_revisions")
+    .addColumn("plan_id", ID, (col) => col.notNull())
+    .addColumn("revision", "integer", (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("revision_id", "text", (col) => col.notNull())
+    .addColumn("title", "text", (col) => col.notNull())
+    .addColumn("body", "text", (col) => col.notNull())
+    .addColumn("actor_kind", "text", (col) => col.notNull())
+    .addColumn("actor_address", "text")
+    .addColumn("agent_id", ID)
+    .addColumn("at", "timestamptz", (col) => col.notNull())
+    .addColumn("operation_id", "text", (col) => col.notNull())
+    .addColumn("restored_from", "integer")
+    .addPrimaryKeyConstraint("plan_revisions_pk", ["plan_id", "revision"])
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("agents")
+    .addColumn("workspace_id", ID, (col) => col.notNull())
+    .addColumn("agent_id", ID, (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("app_key", "text", (col) => col.notNull())
+    .addColumn("label", "text", (col) => col.notNull())
+    .addColumn("on_behalf_of", "text", (col) => col.notNull())
+    .addColumn("access", "text", (col) => col.notNull())
+    .addColumn("revoked_at", "timestamptz")
+    .addPrimaryKeyConstraint("agents_pk", ["workspace_id", "agent_id"])
     .ifNotExists()
     .execute();
 }

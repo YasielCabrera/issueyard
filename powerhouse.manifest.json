@@ -24,6 +24,10 @@
       "name": "Account"
     },
     {
+      "id": "ticket-landia/plan",
+      "name": "Plan"
+    },
+    {
       "id": "ticket-landia/view",
       "name": "View"
     }

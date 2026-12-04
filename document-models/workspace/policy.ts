@@ -21,6 +21,9 @@ export const workspaceOperations = {
     "REGISTER_PROJECT",
     "UPDATE_PROJECT_ENTRY",
     "UPSERT_MEMBER_PROFILE",
+    "REGISTER_AGENT",
+    "UPDATE_AGENT",
+    "REVOKE_AGENT",
   ],
 } as const satisfies OperationClasses;
 
