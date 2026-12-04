@@ -6,9 +6,10 @@ import {
   createContext,
   useCallback,
   useContext,
-  useMemo,
+  useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { Button } from "../../components/ui/button.js";
@@ -40,24 +41,44 @@ export type StateChange = { ref: string; closes: boolean };
 
 type Ask = { ask: boolean; dontAskAgain: () => void };
 
-const AskContext = createContext<Ask>({
-  ask: true,
-  dontAskAgain: () => undefined,
-});
+const noChanges = () => () => undefined;
 
-/** Reads `confirmGitHubStateChange` from the account for the confirmations below it. */
+const DEFAULT_ASK: Ask = { ask: true, dontAskAgain: () => undefined };
+
+const AskContext = createContext<Ask>(DEFAULT_ASK);
+
+/**
+ * Reads `confirmGitHubStateChange` from the account for the confirmations
+ * below it. The shell is prerendered, and the account read has no server
+ * snapshot, so the read mounts only on the client and hands its value up;
+ * the prerendered shell asks.
+ */
 export function GitHubStatePreference(props: { children: ReactNode }) {
-  const { preferences, set } = useAccountPreferences();
-  const value = useMemo<Ask>(
-    () => ({
-      ask: preferences.confirmGitHubStateChange !== false,
-      dontAskAgain: () => void set("confirmGitHubStateChange", false),
-    }),
-    [preferences.confirmGitHubStateChange, set],
+  const [value, setValue] = useState<Ask>(DEFAULT_ASK);
+  const onClient = useSyncExternalStore(
+    noChanges,
+    () => true,
+    () => false,
   );
   return (
-    <AskContext.Provider value={value}>{props.children}</AskContext.Provider>
+    <AskContext.Provider value={value}>
+      {onClient ? <AccountAsk onChange={setValue} /> : null}
+      {props.children}
+    </AskContext.Provider>
   );
+}
+
+function AccountAsk(props: { onChange: (value: Ask) => void }) {
+  const { preferences, set } = useAccountPreferences();
+  const { onChange } = props;
+  const ask = preferences.confirmGitHubStateChange !== false;
+  useEffect(() => {
+    onChange({
+      ask,
+      dontAskAgain: () => void set("confirmGitHubStateChange", false),
+    });
+  }, [ask, set, onChange]);
+  return null;
 }
 
 /** Gives a test or a host its own preference. */
