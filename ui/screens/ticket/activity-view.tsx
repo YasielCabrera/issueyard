@@ -22,6 +22,8 @@ import {
   type Row,
 } from "./activity.js";
 import { CommentComposer, CommentThread } from "./comments.js";
+import { usePlanRead } from "../plan/index-reads.js";
+import { planTimelineEntries } from "../plan/timeline.js";
 import { journal, matchFailures } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
 import { PRIORITY_LABEL, personName } from "./properties.js";
@@ -83,6 +85,10 @@ export function namesFor(scope: TicketScope, now: Date): Names {
           ? project.automation.autoArchive.canceledDays
           : 0;
     },
+    list: (fields) =>
+      fields
+        .map((field) => t(`github.field.${field}` as MessageKey))
+        .join(t("ticket.activity.and")),
   };
 }
 
@@ -112,6 +118,8 @@ const FAMILY_LABEL: Record<Family, MessageKey> = {
   attachments: "ticket.family.attachments",
   archive: "ticket.family.archive",
   move: "ticket.family.move",
+  plan: "plan.family",
+  github: "ticket.family.github",
 };
 
 export function ActivityView(props: {
@@ -128,10 +136,20 @@ export function ActivityView(props: {
   const [tab, setTab] = useState<Tab>("all");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [unfolded, setUnfolded] = useState(false);
+  const ticketId = scope.ticket.header.id;
+  const workspaceId = scope.workspace.header.id;
+  const planRows = usePlanRead(scope.api, workspaceId, ticketId, (api) =>
+    api.planActivity({ workspaceId, ticketId }),
+  )?.rows;
+  const ticketKey = keyOf(scope, scope.ticket);
   const entries = useMemo(
-    () => activityEntries(props.operations, namesFor(scope, now)),
+    () =>
+      [
+        ...activityEntries(props.operations, namesFor(scope, now)),
+        ...planTimelineEntries(planRows ?? [], ticketKey, scope.workspace),
+      ].sort((a, b) => a.at - b.at),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.operations, scope.project, scope.tickets, scope.workspace],
+    [props.operations, scope.project, scope.tickets, scope.workspace, planRows],
   );
   const comments = scope.ticket.state.global.comments;
   const visible = entries.filter((e) => {
@@ -150,8 +168,17 @@ export function ActivityView(props: {
 
   const line = (entry: Entry) => (
     <p className="text-xs text-muted-foreground">
-      <span className="text-foreground">{actorLabel(scope, entry.signer)}</span>{" "}
-      {t(`ticket.activity.${entry.verb}` as MessageKey, entry.values)}{" "}
+      {entry.family === "github" ? null : (
+        <>
+          <span className="text-foreground">
+            {actorLabel(scope, entry.signer)}
+          </span>{" "}
+        </>
+      )}
+      {t(
+        `${entry.family === "plan" ? "plan" : "ticket"}.activity.${entry.verb}` as MessageKey,
+        entry.values,
+      )}{" "}
       <time
         title={formatDate(new Date(entry.at), now)}
         dateTime={new Date(entry.at).toISOString()}

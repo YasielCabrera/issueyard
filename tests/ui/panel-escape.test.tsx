@@ -75,6 +75,7 @@ function renderPanel() {
     workspace: ws,
     projects: [tl],
     tickets: [document],
+    plans: [],
     me: ALICE,
     role: "owner",
     roleFor: () => "owner",

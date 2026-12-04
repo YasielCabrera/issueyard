@@ -4,11 +4,13 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action, OperationWithContext } from "document-model";
 import { afterEach, describe, expect, it } from "vitest";
+import { agentGatewayFactoryBuilder } from "../../processors/agent-gateway/index.js";
 import { allocatorFactoryBuilder } from "../../processors/allocator/index.js";
 import { up as allocatorUp } from "../../processors/allocator/migrations.js";
 import type { AllocatorDB } from "../../processors/allocator/schema.js";
 import { AllocatorService } from "../../processors/allocator/service.js";
 import { automationFactoryBuilder } from "../../processors/automation/index.js";
+import { githubSyncFactoryBuilder } from "../../processors/github-sync/index.js";
 import { processorFactoryBuilders } from "../../processors/switchboard.js";
 import {
   TicketIndex,
@@ -50,6 +52,8 @@ describe("processors", () => {
       ticketIndexFactoryBuilder,
       allocatorFactoryBuilder,
       automationFactoryBuilder,
+      agentGatewayFactoryBuilder,
+      githubSyncFactoryBuilder,
     ]);
     const records = [];
     for (const builder of processorFactoryBuilders) {
@@ -68,6 +72,8 @@ describe("processors", () => {
       { id: "ticket-index", startFrom: "beginning", replayState: "exact" },
       { id: "allocator", startFrom: "beginning", replayState: "latest" },
       { id: "automation", startFrom: "current", replayState: "latest" },
+      { id: "agent-gateway", startFrom: "current", replayState: "latest" },
+      { id: "github-sync", startFrom: "current", replayState: "latest" },
     ]);
     const manifest = JSON.parse(
       readFileSync(join(REPO, "powerhouse.manifest.json"), "utf8"),
@@ -75,8 +81,10 @@ describe("processors", () => {
       processors: { id: string }[];
     };
     expect(manifest.processors.map((p) => p.id).sort()).toEqual([
+      "agent-gateway",
       "allocator",
       "automation",
+      "github-sync",
       "ticket-index",
     ]);
 

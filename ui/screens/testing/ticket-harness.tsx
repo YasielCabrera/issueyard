@@ -4,6 +4,7 @@ import { Ticket } from "document-models/ticket";
 import { useEffect, useState } from "react";
 import type { IndexApi } from "../../lib/index-api.js";
 import type {
+  PlanDocument,
   ProjectDocument,
   Role,
   TicketAction,
@@ -15,6 +16,8 @@ import {
   AttachmentServiceProvider,
   type AttachmentService,
 } from "../ticket/attachments.js";
+import { GitHubStateAskProvider } from "../ticket/github-state.js";
+import { GitHubApiProvider, type GitHubApi } from "../../lib/github-api.js";
 import type { TicketScope } from "../ticket/scope.js";
 import { TicketDetail, type DetailProps } from "../ticket/ticket-detail.js";
 import type { TicketWriter } from "../ticket/writer.js";
@@ -64,6 +67,7 @@ export const noAttachments: AttachmentService = {
 export function renderTicket(options: {
   ticket: TicketDocument;
   tickets?: TicketDocument[];
+  plans?: PlanDocument[];
   projects: ProjectDocument[];
   workspace: WorkspaceDocument;
   role?: Role | null;
@@ -73,6 +77,10 @@ export function renderTicket(options: {
   container?: DetailProps["container"];
   wide?: boolean;
   now?: Date;
+  /** The Switchboard's GitHub routes; none by default. */
+  githubApi?: GitHubApi;
+  /** The `confirmGitHubStateChange` preference; asks by default. */
+  ask?: { ask: boolean; dontAskAgain: () => void };
 }): Harness {
   const me = options.me ?? ALICE;
   const dispatched: Harness["dispatched"] = [];
@@ -120,6 +128,7 @@ export function renderTicket(options: {
       ),
       projects: options.projects,
       tickets: [...docs.values()],
+      plans: options.plans ?? [],
       workspace: options.workspace,
       slug: "acme",
       driveId: "drive",
@@ -130,17 +139,26 @@ export function renderTicket(options: {
       writer,
       api: options.api,
     };
-    return (
-      <AttachmentServiceProvider service={options.service ?? noAttachments}>
-        <TicketDetail
-          scope={scope}
-          container={options.container ?? "panel"}
-          wide={options.wide}
-          operations={ticket.operations.global}
-          activityOrder="oldest"
-          now={options.now}
-        />
-      </AttachmentServiceProvider>
+    const body = (
+      <GitHubStateAskProvider
+        value={options.ask ?? { ask: true, dontAskAgain: () => undefined }}
+      >
+        <AttachmentServiceProvider service={options.service ?? noAttachments}>
+          <TicketDetail
+            scope={scope}
+            container={options.container ?? "panel"}
+            wide={options.wide}
+            operations={ticket.operations.global}
+            activityOrder="oldest"
+            now={options.now}
+          />
+        </AttachmentServiceProvider>
+      </GitHubStateAskProvider>
+    );
+    return options.githubApi ? (
+      <GitHubApiProvider api={options.githubApi}>{body}</GitHubApiProvider>
+    ) : (
+      body
     );
   }
   const { router } = renderInRouter(<Host />, "/acme");

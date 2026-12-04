@@ -807,6 +807,26 @@
       }
     },
     {
+      "code": "EDIT_NOT_FOUND",
+      "raisedBy": ["UPDATE_PLAN"],
+      "sentence": {
+        "en": "An edit matched nothing: its find text is not in the plan."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "EDIT_AMBIGUOUS",
+      "raisedBy": ["UPDATE_PLAN"],
+      "sentence": {
+        "en": "An edit matched more than once: add surrounding text to its find text so it matches once."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
       "code": "PLAN_ARCHIVED",
       "raisedBy": ["UPDATE_PLAN"],
       "sentence": {
@@ -1135,6 +1155,34 @@
       "raisedBy": ["addGitHubConnection"],
       "sentence": {
         "en": "The GitHub sign-in didn't finish. Try again."
+      }
+    },
+    {
+      "code": "HOST_NOT_ALLOWED",
+      "raisedBy": ["addGitHubConnection"],
+      "sentence": {
+        "en": "That GitHub host isn't allowed."
+      }
+    },
+    {
+      "code": "ENV_NOT_ALLOWED",
+      "raisedBy": ["addGitHubConnection"],
+      "sentence": {
+        "en": "That environment variable can't be used as a GitHub token."
+      }
+    },
+    {
+      "code": "RECONNECT_NEEDED",
+      "raisedBy": ["the GitHub routes of 08", "setMemberGitHub"],
+      "sentence": {
+        "en": "GitHub stopped accepting this connection. Reconnect it in Settings → GitHub."
+      }
+    },
+    {
+      "code": "GITHUB_UNAVAILABLE",
+      "raisedBy": ["the GitHub routes of 08"],
+      "sentence": {
+        "en": "GitHub can't be reached right now. Try again."
       }
     },
     {

@@ -32,7 +32,9 @@ export type Family =
   | "links"
   | "attachments"
   | "archive"
-  | "move";
+  | "move"
+  | "plan"
+  | "github";
 
 /** One change, as words the timeline formats: `verb` is a string key suffix. */
 export type Entry = {
@@ -65,6 +67,8 @@ export type Names = {
   isBot?: (signer: Signer) => boolean;
   /** The project's auto-archive days for a status, 0 when the rule is off. */
   autoArchiveDays?: (statusId: string) => number;
+  /** Synced field names as words, joined: "title and labels". */
+  list?: (fields: string[]) => string;
 };
 
 type Input = Record<string, unknown>;
@@ -287,6 +291,35 @@ export function activityEntries(
       case "RESTORE":
         push("archive", "restored");
         break;
+      case "APPLY_REMOTE": {
+        // 08 "Activity entries": "GitHub: title and labels changed", naming
+        // no GitHub user. A guarded field counts when its guard held.
+        const guard = (key: string, field: string, value: string) => {
+          const change = input[key] as Input | undefined;
+          if (!change || str(fields[field]) !== str(change[value]))
+            return false;
+          fields[field] = key === "title" ? change.value : change.statusId;
+          return true;
+        };
+        const changed = [
+          guard("title", "title", "ifLocal") ? "title" : null,
+          input.description ? "description" : null,
+          guard("status", "statusId", "ifStatusId") ? "status" : null,
+          (input.addLabelIds as unknown[] | undefined)?.length ||
+          (input.removeLabelIds as unknown[] | undefined)?.length
+            ? "labels"
+            : null,
+          (input.addAssignees as unknown[] | undefined)?.length ||
+          (input.removeAssignees as unknown[] | undefined)?.length
+            ? "assignees"
+            : null,
+        ].filter((field): field is string => field !== null);
+        if (changed.length)
+          push("github", "githubChanged", {
+            fields: names.list?.(changed) ?? changed.join(", "),
+          });
+        break;
+      }
       case "MOVE_TO_PROJECT":
         push("move", "movedProject", {
           project: names.project(str(input.projectId)),

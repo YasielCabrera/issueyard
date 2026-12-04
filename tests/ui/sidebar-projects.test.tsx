@@ -76,6 +76,7 @@ function setup(
     workspace: ws,
     projects: [api, tl, web, ops],
     tickets: [],
+    plans: [],
     me: ALICE,
     role: options.role ?? "owner",
     roleFor: () => options.role ?? "owner",

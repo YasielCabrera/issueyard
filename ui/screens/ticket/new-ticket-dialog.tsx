@@ -179,6 +179,15 @@ export function NewTicketDialog(props: {
   const createProject = useCreateProject();
   const project = props.projects.find((p) => p.header.id === draft.projectId);
   const p = project?.state.global;
+  // "Publish to owner/repo" (05, 08 "Publishing native tickets"): on by the
+  // default repository's `publishNewTickets`, off for a prefilled link (14 §7).
+  const publishTo = p?.repositories.find(
+    (repository) => repository.isDefault && repository.syncMode === "TWO_WAY",
+  );
+  const [publishChoice, setPublish] = useState<boolean>();
+  const publish =
+    !!publishTo &&
+    (publishChoice ?? (publishTo.publishNewTickets && !props.prefill.fromLink));
   // The dialog can open before its project has synced: a project created a
   // moment ago, or the first one of a workspace. When the draft's project
   // isn't here yet, it takes the first wanted project that arrives, and a
@@ -294,6 +303,14 @@ export function NewTicketDialog(props: {
                 id: newId(),
                 kind: "RELATES",
                 targetTicketId: props.prefill.relatedTo,
+                at: now,
+              }),
+            ]
+          : []),
+        ...(publish && publishTo
+          ? [
+              Ticket.actions.requestPublish({
+                repositoryId: publishTo.id,
                 at: now,
               }),
             ]
@@ -705,6 +722,20 @@ export function NewTicketDialog(props: {
             </Button>
           </div>
           <div className="flex items-center gap-3">
+            {publishTo && (
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Switch
+                  checked={publish}
+                  onCheckedChange={setPublish}
+                  aria-label={t("ticket.new.publish", {
+                    repo: `${publishTo.owner}/${publishTo.name}`,
+                  })}
+                />
+                {t("ticket.new.publish", {
+                  repo: `${publishTo.owner}/${publishTo.name}`,
+                })}
+              </label>
+            )}
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Switch
                 checked={createMore}

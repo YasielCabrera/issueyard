@@ -9,6 +9,7 @@ import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
+import { GitHubStatePreference } from "../screens/ticket/github-state.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {
@@ -26,28 +27,32 @@ export function Shell(props: { children: ReactNode }) {
   useTheme();
   return (
     <ShellWorkspace>
-      <CreateProjectHost>
-        <TooltipProvider>
-          <SidebarProvider
-            defaultOpen={sidebarOpenAtStart()}
-            className="h-svh min-h-0"
-          >
-            <AppSidebar />
-            <div
-              data-slot="shell-content"
-              className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+      <GitHubStatePreference>
+        <CreateProjectHost>
+          <TooltipProvider>
+            <SidebarProvider
+              defaultOpen={sidebarOpenAtStart()}
+              className="h-svh min-h-0"
             >
-              <Header />
-              <CredentialBanner />
-              <main className="relative min-h-0 flex-1">{props.children}</main>
-            </div>
-            <CommandLayer />
-          </SidebarProvider>
-          {/* The app's only Toaster: sonner renders every toast in each one
+              <AppSidebar />
+              <div
+                data-slot="shell-content"
+                className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+              >
+                <Header />
+                <CredentialBanner />
+                <main className="relative min-h-0 flex-1">
+                  {props.children}
+                </main>
+              </div>
+              <CommandLayer />
+            </SidebarProvider>
+            {/* The app's only Toaster: sonner renders every toast in each one
               mounted, and a toast's content can hold a tooltip. */}
-          <Toaster position="bottom-right" visibleToasts={3} />
-        </TooltipProvider>
-      </CreateProjectHost>
+            <Toaster position="bottom-right" visibleToasts={3} />
+          </TooltipProvider>
+        </CreateProjectHost>
+      </GitHubStatePreference>
     </ShellWorkspace>
   );
 }

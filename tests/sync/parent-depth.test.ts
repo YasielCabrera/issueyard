@@ -169,9 +169,13 @@ describe("a chain made too deep offline", () => {
       async () => {
         laptop.pull();
         desktop.pull();
-        return botParentChanges(x);
+        // The view of the document follows its operations a moment later.
+        return {
+          changes: await botParentChanges(x),
+          parent: await parentOn(owner, x),
+        };
       },
-      (changes) => changes.length > 0,
+      ({ changes, parent }) => changes.length > 0 && parent === null,
       30_000,
     );
     // The merged chain had 9 levels; X, whose SET_PARENT is later, leaves it.

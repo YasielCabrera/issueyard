@@ -1,0 +1,333 @@
+/**
+ * Signing writes (10 "Signing writes"): the route prepares a batch, the
+ * bridge signs each item with the agent key, and `tl_commit` submits the
+ * signed items through `module.dispatch`, which keeps their signatures
+ * (Q7). The Switchboard never signs for an agent.
+ */
+import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
+import type { Action } from "document-model";
+import type { Kysely } from "kysely";
+import { mcpCode, sentence } from "./errors.js";
+import { randomHex } from "./random.js";
+import type { DB } from "./schema.js";
+import type { ReadApi } from "./world.js";
+
+export const PREPARE_TTL_MS = 60_000;
+export const RESULT_TTL_MS = 10 * 60_000;
+/** The app name the route writes into `context.signer`; the signature doesn't cover it. */
+export const AGENT_APP_NAME = "ticket-landia-mcp";
+
+export type SignItem = { documentId: string; action: Action };
+
+export type PreparedDocument = {
+  driveId: string;
+  document: { header: { id: string } } & Record<string, unknown>;
+};
+
+/** What a prepared batch holds until `tl_commit`. */
+export type BatchBody = {
+  tool: string;
+  args: Record<string, unknown>;
+  label?: string;
+  created: PreparedDocument[];
+  sign: SignItem[];
+  /** What the tool's result adds, such as `publishReason`. */
+  extra?: Record<string, unknown>;
+};
+
+export type Outcome = {
+  operation: string;
+  documentId: string;
+  code?: string;
+  message?: string;
+};
+
+export type Signer = { address: string; appKey: string };
+
+export type CommitResult =
+  | { ok: true; body: BatchBody; outcomes: Outcome[] }
+  | { ok: false; code: "prepare_expired" | "invalid_input"; message: string };
+
+const expiredBatch = (): CommitResult => ({
+  ok: false,
+  code: "prepare_expired",
+  message: sentence("prepare_expired"),
+});
+
+/** A document's place in its global log, compared at commit. */
+async function headOf(read: ReadApi, documentId: string): Promise<number> {
+  const document = await read.get(documentId);
+  return document?.header.revision?.global ?? -1;
+}
+
+export async function prepareBatch(
+  db: Kysely<DB>,
+  read: ReadApi,
+  input: {
+    workspaceId: string;
+    appKey: string;
+    body: BatchBody;
+    now: Date;
+  },
+): Promise<{ prepareId: string; expiresAt: string; items: SignItem[] }> {
+  const created = new Set(
+    input.body.created.map((entry) => entry.document.header.id),
+  );
+  const heads: Record<string, number> = {};
+  for (const { documentId } of input.body.sign) {
+    if (created.has(documentId) || documentId in heads) continue;
+    heads[documentId] = await headOf(read, documentId);
+  }
+  const prepareId = randomHex();
+  const expiresAt = new Date(input.now.getTime() + PREPARE_TTL_MS);
+  await db
+    .insertInto("prepared_writes")
+    .values({
+      prepare_id: prepareId,
+      workspace_id: input.workspaceId,
+      agent_app_key: input.appKey,
+      expires_at: expiresAt,
+      items: JSON.stringify(input.body) as never,
+      heads: JSON.stringify(heads) as never,
+      result: null,
+      committed_at: null,
+    })
+    .execute();
+  // The bridge signs what the batch stores: a JSON round trip drops the
+  // `undefined` fields an action creator leaves.
+  return {
+    prepareId,
+    expiresAt: expiresAt.toISOString(),
+    items: (JSON.parse(JSON.stringify(input.body)) as BatchBody).sign,
+  };
+}
+
+function parsed<T>(value: unknown): T {
+  return (typeof value === "string" ? JSON.parse(value) : value) as T;
+}
+
+function signed(
+  action: Action,
+  signer: Signer,
+  signature: string,
+): Action | undefined {
+  let tuple: unknown;
+  try {
+    tuple = JSON.parse(signature);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(tuple) || !tuple.every((part) => typeof part === "string"))
+    return undefined;
+  return {
+    ...action,
+    context: {
+      ...action.context,
+      signer: {
+        user: { address: signer.address, networkId: "eip155", chainId: 1 },
+        app: { name: AGENT_APP_NAME, key: signer.appKey },
+        signatures: [tuple as never],
+      },
+    },
+  };
+}
+
+function outcomesOfJob(
+  items: SignItem[],
+  job: Awaited<ReturnType<ReadApi["waitForJob"]>> | undefined,
+  failure?: string,
+): Outcome[] {
+  return items.map(({ documentId, action }) => {
+    const base = { operation: action.type, documentId };
+    const result = job?.result?.actions.find(
+      (entry) => entry.actionId === action.id,
+    );
+    if (result?.kind === "applied") return base;
+    if (result?.kind === "reducer-error") {
+      const code = result.code ?? "INVALID_INPUT";
+      return {
+        ...base,
+        code: mcpCode(code),
+        message: result.message || sentence(code),
+      };
+    }
+    if (result)
+      return {
+        ...base,
+        code: "denied",
+        message: result.reason ?? sentence("FORBIDDEN"),
+      };
+    return {
+      ...base,
+      code: "unavailable",
+      message: failure ?? job?.error?.message ?? sentence("QUERY_TIMEOUT"),
+    };
+  });
+}
+
+/**
+ * Step 3 of signing writes. A repeated `prepareId` gets the first result
+ * for 10 minutes; a batch whose documents changed since prepare is
+ * refused, because its operations would sort before the changes (Q7).
+ */
+export async function commitBatch(
+  db: Kysely<DB>,
+  deps: { read: ReadApi; dispatch: IProcessorDispatch },
+  input: {
+    prepareId: string;
+    signer: Signer;
+    items: { id?: string; signature: string }[];
+    now: Date;
+  },
+): Promise<CommitResult> {
+  const row = await db
+    .selectFrom("prepared_writes")
+    .selectAll()
+    .where("prepare_id", "=", input.prepareId)
+    .executeTakeFirst();
+  if (!row || row.agent_app_key !== input.signer.appKey) return expiredBatch();
+  const body = parsed<BatchBody>(row.items);
+  if (row.committed_at) {
+    const age = input.now.getTime() - new Date(row.committed_at).getTime();
+    const stored = row.result
+      ? parsed<{ outcomes: Outcome[] }>(row.result)
+      : undefined;
+    if (!stored || age > RESULT_TTL_MS) return expiredBatch();
+    return { ok: true, body, outcomes: stored.outcomes };
+  }
+  if (new Date(row.expires_at).getTime() <= input.now.getTime())
+    return expiredBatch();
+  if (input.items.length !== body.sign.length)
+    return {
+      ok: false,
+      code: "invalid_input",
+      message: "Send one signature for each prepared operation, in order.",
+    };
+  const actions: SignItem[] = [];
+  for (const [index, prepared] of body.sign.entries()) {
+    const item = input.items[index];
+    const action =
+      item.id === undefined || item.id === prepared.action.id
+        ? signed(prepared.action, input.signer, item.signature)
+        : undefined;
+    if (!action)
+      return {
+        ok: false,
+        code: "invalid_input",
+        message: "The signed items don't match the prepared batch.",
+      };
+    actions.push({ documentId: prepared.documentId, action });
+  }
+  const heads = parsed<Record<string, number>>(row.heads);
+  for (const [documentId, head] of Object.entries(heads)) {
+    if ((await headOf(deps.read, documentId)) !== head) {
+      await db
+        .deleteFrom("prepared_writes")
+        .where("prepare_id", "=", input.prepareId)
+        .execute();
+      return expiredBatch();
+    }
+  }
+  // Claim the batch, so a second commit racing this one writes nothing.
+  const claimed = await db
+    .updateTable("prepared_writes")
+    .set({ committed_at: input.now })
+    .where("prepare_id", "=", input.prepareId)
+    .where("committed_at", "is", null)
+    .returning("prepare_id")
+    .executeTakeFirst();
+  if (!claimed) return expiredBatch();
+
+  const byAction = new Map<string, Outcome>();
+  const record = (items: SignItem[], results: Outcome[]) =>
+    items.forEach((item, index) =>
+      byAction.set(item.action.id, results[index]),
+    );
+  const failedCreate = new Set<string>();
+  for (const { driveId, document } of body.created) {
+    try {
+      const created = await deps.dispatch.createInDrive(
+        driveId,
+        document as never,
+      );
+      const job = await deps.read.waitForJob(created.id);
+      if (created.documentId !== document.header.id || job.status === "FAILED")
+        failedCreate.add(document.header.id);
+    } catch {
+      failedCreate.add(document.header.id);
+    }
+  }
+  const byDocument = new Map<string, SignItem[]>();
+  for (const item of actions)
+    byDocument.set(item.documentId, [
+      ...(byDocument.get(item.documentId) ?? []),
+      item,
+    ]);
+  for (const [documentId, items] of byDocument) {
+    if (failedCreate.has(documentId)) {
+      record(
+        items,
+        outcomesOfJob(items, undefined, "The document couldn't be created."),
+      );
+      continue;
+    }
+    try {
+      const submitted = await deps.dispatch.execute(
+        documentId,
+        "main",
+        items.map((item) => item.action),
+      );
+      record(
+        items,
+        outcomesOfJob(items, await deps.read.waitForJob(submitted.id)),
+      );
+    } catch (error) {
+      record(
+        items,
+        outcomesOfJob(
+          items,
+          undefined,
+          error instanceof Error ? error.message : String(error),
+        ),
+      );
+    }
+  }
+  const outcomes = body.sign.map(
+    (prepared) => byAction.get(prepared.action.id) as Outcome,
+  );
+  await db
+    .updateTable("prepared_writes")
+    .set({ result: JSON.stringify({ outcomes }) as never })
+    .where("prepare_id", "=", input.prepareId)
+    .execute();
+  return { ok: true, body, outcomes };
+}
+
+/** The `applied` and `failed` lists of every write result (10 "Results"). */
+export function appliedAndFailed(outcomes: Outcome[]) {
+  return {
+    applied: outcomes
+      .filter((outcome) => !outcome.code)
+      .map(({ operation, documentId }) => ({ operation, documentId })),
+    failed: outcomes
+      .filter((outcome) => outcome.code)
+      .map((outcome) => ({
+        operation: outcome.operation,
+        documentId: outcome.documentId,
+        code: outcome.code as string,
+        message: outcome.message ?? sentence("INVALID_INPUT"),
+      })),
+  };
+}
+
+/** Drops a revoked key's prepared batches (10 "Expiry and revocation"). */
+export async function dropBatches(
+  db: Kysely<DB>,
+  appKey: string,
+): Promise<void> {
+  await db
+    .deleteFrom("prepared_writes")
+    .where("agent_app_key", "=", appKey)
+    .where("committed_at", "is", null)
+    .execute();
+}

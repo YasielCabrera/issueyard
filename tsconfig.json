@@ -14,6 +14,7 @@
       "scalars/*": ["./scalars/*/index.ts"],
       "subgraphs": ["./subgraphs/index.ts"],
       "subgraphs/*": ["./subgraphs/*/index.ts"],
+      "@ticket-landia/plan-anchors": ["./packages/plan-anchors/src/index.ts"],
       // Connect's routes plus hosts/connect/routes/, once Vetra, a build or npm run tsc
       // generates the tree; until then the imports fall back to core's own tree.
       "@powerhousedao/connect-core/route-tree": ["./.ph/connect-routes.gen.ts"],
@@ -52,6 +53,8 @@
     "vitest.config.ts",
     "main.tsx",
     "hosts/desktop/tauri-shell",
+    // Vetra Code sources kept as reference for packages/plan-anchors; they import Vetra Code packages.
+    "tests/fixtures/plan-anchors",
     // Checked on its own by ui/routes/tsconfig.json, against its host's tree.
     "ui/routes"
   ]

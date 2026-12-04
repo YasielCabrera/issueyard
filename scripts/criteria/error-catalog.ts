@@ -65,7 +65,8 @@ export function specErrors(root: string): SpecErrors {
       isErrorsColumn,
     )) {
       const where = `${spec.file}:${line}`;
-      if (PASCAL.test(span)) result.codes.set(screamingCase(span), where);
+      const name = span.replace(/\s*\{[^}]*\}\s*$/, "");
+      if (PASCAL.test(name)) result.codes.set(screamingCase(name), where);
       else if (number === "18" && SCREAMING.test(span))
         result.codes.set(span, where);
     }

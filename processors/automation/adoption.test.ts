@@ -152,6 +152,7 @@ async function setup() {
           bot: { current: BOT_KEY, former: [] },
           botAddresses: [BOT_ADDRESS.toLowerCase()],
           rosters: ROSTERS,
+          agentKeys: [],
         }),
     },
     {
@@ -165,6 +166,7 @@ async function setup() {
       project: () => Promise.resolve(undefined),
       parentOf: () => Promise.resolve(undefined),
       lastParentChange: () => Promise.resolve(undefined),
+      agentWasSet: () => Promise.resolve(false),
     },
     undefined,
     KNOWN,

@@ -17,6 +17,7 @@ import { indexLookups } from "../ticket-index/index.js";
 import { Automation } from "./processor.js";
 import {
   AutomationService,
+  type PushQueueHook,
   type AutomationDB,
   type Documents,
   type ProjectSettings,
@@ -43,17 +44,62 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
       const state = await global<{
         statuses?: ProjectSettings["statuses"];
         deletedStatuses?: ProjectSettings["deletedStatuses"];
-        automation?: { autoArchive?: ProjectSettings["autoArchive"] };
+        automation?: {
+          autoArchive?: ProjectSettings["autoArchive"];
+          agentStartedStatusId?: string | null;
+        };
       }>(projectId);
       if (!state?.statuses || !state.automation?.autoArchive) return undefined;
       return {
         statuses: state.statuses,
         deletedStatuses: state.deletedStatuses ?? [],
         autoArchive: state.automation.autoArchive,
+        agentStartedStatusId: state.automation.agentStartedStatusId ?? null,
       };
+    },
+    async prProject(projectId) {
+      const state = await global<{
+        statuses?: { id: string; category: string; isDefault: boolean }[];
+        deletedStatuses?: { id: string; reassignTo: string }[];
+        automation?: {
+          prOpenedStatusId?: string | null;
+          prMergedStatusId?: string | null;
+          closeChildrenWhenParentCloses?: boolean;
+        };
+      }>(projectId);
+      if (!state?.statuses) return undefined;
+      return {
+        statuses: state.statuses,
+        deletedStatuses: state.deletedStatuses ?? [],
+        prOpenedStatusId: state.automation?.prOpenedStatusId ?? null,
+        prMergedStatusId: state.automation?.prMergedStatusId ?? null,
+        closeChildrenWhenParentCloses:
+          state.automation?.closeChildrenWhenParentCloses ?? false,
+      };
+    },
+    async statusOf(ticketId) {
+      return (await global<{ statusId?: string }>(ticketId))?.statusId;
     },
     async parentOf(ticketId) {
       return (await global<{ parentId?: string | null }>(ticketId))?.parentId;
+    },
+    async projectIdOfTicket(ticketId) {
+      return (await global<{ projectId?: string }>(ticketId))?.projectId;
+    },
+    async agentWasSet(ticketId, index) {
+      const operations = await globalOperations(source, ticketId).catch(
+        () => [],
+      );
+      const last = operations
+        .filter(
+          (operation) =>
+            operation.index < index &&
+            (operation.action.type === "SET_AGENT" ||
+              operation.action.type === "CLEAR_AGENT") &&
+            applied({ operation } as never),
+        )
+        .at(-1);
+      return last?.action.type === "SET_AGENT";
     },
     async lastParentChange(ticketId) {
       const operations = await globalOperations(source, ticketId).catch(
@@ -107,6 +153,8 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
     );
     stopDailyJobs?.();
     stopDailyJobs = service.startDailyJobs();
+    service.pushQueue = (ticketId, options) =>
+      pushQueue?.(ticketId, options) ?? Promise.resolve();
     return { db, service };
   })();
   opened.catch(() => undefined);
@@ -120,6 +168,7 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
       documentType: [
         "ticket-landia/project",
         "ticket-landia/ticket",
+        "ticket-landia/plan",
         "powerhouse/reactor-group",
       ],
       scope: ["global", "document"],
@@ -138,3 +187,21 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
     ];
   };
 };
+
+/** github-sync's push queue in this process; its factory registers it. */
+let pushQueue: PushQueueHook | undefined;
+
+/** Lets github-sync's `enqueuePush` follow the moves automation makes (08 "Push queue"). */
+export function setGitHubPushQueue(hook: PushQueueHook | undefined): void {
+  pushQueue = hook;
+}
+
+/**
+ * `suppressPr(ticketId, key)` (03, 08 "Automation"): github-sync records a
+ * skip word through this, and never writes automation's tables itself.
+ */
+export async function suppressPr(ticketId: string, key: string): Promise<void> {
+  if (!opened) return;
+  const { service } = await opened;
+  await service.suppressPr(ticketId, key);
+}

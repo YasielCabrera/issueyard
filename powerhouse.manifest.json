@@ -24,6 +24,10 @@
       "name": "Account"
     },
     {
+      "id": "ticket-landia/plan",
+      "name": "Plan"
+    },
+    {
       "id": "ticket-landia/view",
       "name": "View"
     }
@@ -42,6 +46,14 @@
     {
       "name": "Automation",
       "id": "automation"
+    },
+    {
+      "name": "Agent Gateway",
+      "id": "agent-gateway"
+    },
+    {
+      "name": "GitHub Sync",
+      "id": "github-sync"
     }
   ],
   "subgraphs": [

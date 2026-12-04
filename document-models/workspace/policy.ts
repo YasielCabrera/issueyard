@@ -21,6 +21,12 @@ export const workspaceOperations = {
     "REGISTER_PROJECT",
     "UPDATE_PROJECT_ENTRY",
     "UPSERT_MEMBER_PROFILE",
+    "REGISTER_AGENT",
+    "UPDATE_AGENT",
+    "REVOKE_AGENT",
+    "SET_MEMBER_GITHUB",
+    "ADD_GITHUB_CONNECTION",
+    "REMOVE_GITHUB_CONNECTION",
   ],
 } as const satisfies OperationClasses;
 

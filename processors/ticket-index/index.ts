@@ -4,4 +4,4 @@
  */
 export * from "./factory.js";
 export * from "./processor.js";
-export { fullTextAvailable } from "./full-text.js";
+export { fullTextAvailable, tsQuery } from "./full-text.js";

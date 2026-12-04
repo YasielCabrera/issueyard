@@ -3,18 +3,20 @@
  * This file is auto-generated and updated by codegen
  */
 import * as codeFirstSource0 from "./account/index.js";
-import * as codeFirstSource1 from "./project/index.js";
-import * as codeFirstSource2 from "./ticket/index.js";
-import * as codeFirstSource3 from "./view/index.js";
-import * as codeFirstSource4 from "./workspace/index.js";
+import * as codeFirstSource1 from "./plan/index.js";
+import * as codeFirstSource2 from "./project/index.js";
+import * as codeFirstSource3 from "./ticket/index.js";
+import * as codeFirstSource4 from "./view/index.js";
+import * as codeFirstSource5 from "./workspace/index.js";
 
 export { upgradeManifests } from "./upgrade-manifests.js";
 
 export const AccountV1 = codeFirstSource0.Account;
-export const ProjectV1 = codeFirstSource1.Project;
-export const TicketV1 = codeFirstSource2.Ticket;
-export const ViewV1 = codeFirstSource3.View;
-export const WorkspaceV1 = codeFirstSource4.Workspace;
+export const PlanV1 = codeFirstSource1.Plan;
+export const ProjectV1 = codeFirstSource2.Project;
+export const TicketV1 = codeFirstSource3.Ticket;
+export const ViewV1 = codeFirstSource4.View;
+export const WorkspaceV1 = codeFirstSource5.Workspace;
 
 // Not codegen's: keep this export when codegen rewrites the file. Connect's
 // reactor on 6.3.0-dev.17 registers the reactor-drive model but not the

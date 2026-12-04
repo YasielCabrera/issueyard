@@ -1,3 +1,4 @@
+import { useUnposted } from "./github-line.js";
 import { Ticket } from "document-models/ticket";
 import { Bot, Lock, MoreHorizontal, SmilePlus } from "lucide-react";
 import { useState } from "react";
@@ -123,6 +124,7 @@ function CommentView(props: {
   const now = props.now ?? new Date();
   const gone = comment.deletedAt != null;
   const name = authorName(scope, comment);
+  const unposted = useUnposted(comment.id) && !comment.internal && !gone;
   return (
     <div
       data-comment={comment.id}
@@ -149,6 +151,11 @@ function CommentView(props: {
           <span className="font-medium">
             {gone ? t("ticket.comment.deleted") : name}
           </span>
+          {isAgent && comment.author.label && !gone ? (
+            <span className="text-muted-foreground">
+              {comment.author.label}
+            </span>
+          ) : null}
           <time
             className="text-muted-foreground"
             title={formatDate(comment.createdAt, now)}
@@ -239,6 +246,11 @@ function CommentView(props: {
           </p>
         ) : (
           <Markdown text={comment.body} context={props.context} compact />
+        )}
+        {unposted && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("ticket.github.unposted")}
+          </p>
         )}
         {!gone && (
           <Reactions

@@ -24,13 +24,16 @@ type WorkspaceGlobal = {
     address?: string | null;
   }[];
   rosters?: RosterIds;
+  agents?: { appKey: string }[];
 };
 
-/** What adoption needs of a workspace: its bot and its rosters. */
+/** What adoption needs of a workspace: its bot and its rosters; automation, its agents' keys. */
 export type WorkspaceInfo = {
   bot: BotKeys;
   botAddresses: string[];
   rosters: RosterIds;
+  /** Every registered agent key, revoked ones too (08 "Agents and GitHub", D29). */
+  agentKeys: string[];
 };
 
 /** Bot keys change only with SET_SWITCHBOARD, so a short cache is enough. */
@@ -85,6 +88,7 @@ export class WorkspaceDirectory {
         ...former.map((f) => f.address),
       ].filter((address): address is string => !!address),
       rosters: state.rosters,
+      agentKeys: (state.agents ?? []).map((agent) => agent.appKey),
     };
   }
 

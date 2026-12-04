@@ -80,7 +80,7 @@ Inputs and errors of every ticket core, comment, link, attachment and watcher op
 | `REMOVE_REACTION` | `id, emoji`. An absent reaction is a no-op | `CommentNotFound` |
 | `ADD_LINK` | `id, kind, key, url?, title?, state?, source, closing?`. A link with the same kind and key is a no-op | `LinkTombstoned` (`source: AUTOMATION` and a tombstone exists), `InvalidInput` (`key` not in the normal form of its kind) |
 | `UPDATE_LINK_SNAPSHOT` | `id, url?, title?, state?, closing?, mergedIntoDefaultBranch?`. An unknown id is a no-op; a merged PR keeps its state | — |
-| `REMOVE_LINK` | `id`. An unknown id is a no-op | — |
+| `REMOVE_LINK` | `id, source?`. An unknown id is a no-op. It writes a `LinkTombstone` unless `source` is `AUTOMATION` | — |
 | `ADD_ATTACHMENT` | `id, ref, name, mimeType, sizeBytes`. A `ref` already attached is a no-op | `AttachmentLimit`, `AttachmentTooLarge`, `AttachmentEmpty` |
 | `REMOVE_ATTACHMENT` | `id`. An unknown id is a no-op | — |
 | `WATCH`, `UNWATCH` | `address` | — |
@@ -404,7 +404,7 @@ Filter tabs: All, Comments, History. Order is oldest first with the composer at 
 - Adding a link that already exists does nothing. A GitHub-linked ticket can't add an `ISSUE` link to its own issue.
 - Snapshots change only through `UPDATE_LINK_SNAPSHOT`. github-sync owns a PR or issue snapshot whenever a workspace connection can read its repository; otherwise nobody updates it, and the link keeps the snapshot it was added with. The rule is in [08](08-github-sync.md#links-and-snapshots). A merged PR snapshot never changes back.
 - For `PULL_REQUEST` links, `closing` says whether the PR closes the ticket. It is stored on the link (`Link.closing`), set by whoever adds or updates the link: true for links a member or agent adds, and corrected by github-sync from the PR's closing references. `UPDATE_LINK_SNAPSHOT` also takes `mergedIntoDefaultBranch`, which is not stored. The automation processor reads `closing` from state and `mergedIntoDefaultBranch` from the operation to decide status moves ([08](08-github-sync.md)).
-- Removing dispatches `REMOVE_LINK`, which writes a `LinkTombstone`. `ADD_LINK` from automation for a tombstoned link fails with `LinkTombstoned`. An `ADD_LINK` from a user or agent clears the tombstone.
+- Removing dispatches `REMOVE_LINK`, which writes a `LinkTombstone`. github-sync removes the links it added with `source: AUTOMATION`, which writes none, so the link comes back when the reference does ([08](08-github-sync.md#links-and-snapshots)). `ADD_LINK` from automation for a tombstoned link fails with `LinkTombstoned`. An `ADD_LINK` from a user or agent clears the tombstone.
 - The Links section lists pull requests first, then branches, issues and URLs. Each row has an icon, the short ref, title, state badge, an "auto-linked" hint for automation links, and Open, Copy and Remove.
 
 ## Archive and restore

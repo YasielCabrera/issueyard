@@ -307,7 +307,7 @@ Operations by module:
 |---|---|---|
 | core | `INIT_TICKET`, `SET_TITLE`, `SET_DESCRIPTION {description, expectedRevisionId, revisionId}`, `SET_STATUS {statusId, sortKey}`, `SET_SORT_KEY`, `SET_PRIORITY`, `ADD_ASSIGNEE`, `REMOVE_ASSIGNEE`, `SET_AGENT`, `CLEAR_AGENT`, `ADD_LABEL`, `REMOVE_LABEL`, `SET_ESTIMATE`, `SET_DATES`, `SET_CYCLE`, `SET_INITIATIVE`, `SET_PARENT`, `ADD_RELATION`, `REMOVE_RELATION`, `ARCHIVE`, `RESTORE`, `MOVE_TO_PROJECT {projectId, statusId, labelIds, parentId}` | [05](05-tickets.md) |
 | comments | `ADD_COMMENT`, `EDIT_COMMENT`, `DELETE_COMMENT`, `REDACT_COMMENT {id}` (admin-only), `ADD_REACTION`, `REMOVE_REACTION` | [05](05-tickets.md) |
-| links | `ADD_LINK`, `UPDATE_LINK_SNAPSHOT` (for PR links both take `closing`, which is stored on the link; `UPDATE_LINK_SNAPSHOT` also takes the transient input `mergedIntoDefaultBranch`), `REMOVE_LINK` (writes a tombstone so automation won't re-add it) | [05](05-tickets.md) |
+| links | `ADD_LINK`, `UPDATE_LINK_SNAPSHOT` (for PR links both take `closing`, which is stored on the link; `UPDATE_LINK_SNAPSHOT` also takes the transient input `mergedIntoDefaultBranch`), `REMOVE_LINK` (writes a tombstone so automation won't re-add it, except with `source: AUTOMATION`, which github-sync sends for the links it removes itself) | [05](05-tickets.md) |
 | attachments | `ADD_ATTACHMENT`, `REMOVE_ATTACHMENT` | [05](05-tickets.md) |
 | watchers | `WATCH {address}`, `UNWATCH {address}`. Members and guests change only their own address; for another address the operations are admin-only ([14 §4](14-security.md#4-authorization-invariants)) | [05](05-tickets.md#operation-inputs-and-errors), [11](11-notifications-and-dashboards.md) |
 | github | `LINK_ISSUE`, `REQUEST_PUBLISH`, `CANCEL_PUBLISH`, `APPLY_REMOTE` (bot), `MARK_PUSHED` (bot), `SET_CONFLICT` (bot), `RESOLVE_CONFLICT {keep: LOCAL \| REMOTE \| MERGED, merged?, revisionId}`, `STOP_TRACKING {reason}`, `RESUME_TRACKING {repositoryId}`, `REPOINT_ISSUE` (bot), `IMPORT_REMOTE_COMMENT` (bot), `APPLY_REMOTE_COMMENT_EDIT` (bot), `APPLY_REMOTE_COMMENT_DELETE` (bot) | [08](08-github-sync.md) |
@@ -618,7 +618,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 |---|---|
 | allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`, `allocator_claims`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
 | every processor factory that starts a timer | `processor_locks` (processor name, holder, heartbeat), the timer lock of [02](02-architecture.md#processor-instances). It never gates `onOperations` (Q31) |
-| github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
+| github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), repository runs (last run, error and backoff, import progress, the error `SET_SYNC_STATUS` last wrote), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
 | notifier | `notifier_ticket`, `notifier_plan`, `notifier_mentions`, `notifier_access`: snapshots for diffing and the mentions already notified; columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
 | automation | fired PR events (once per ticket, PR and event, with a state of `fired`, `waiting` or `suppressed`; github-sync records a skip word through the module's `suppressPr(ticketId, key)`), fired agent-started moves (once per ticket and `SET_AGENT`), auto-archive and cleanup progress |
 | MCP server | `agent_pairings`, `agent_calls`, `prepared_writes` |
@@ -638,7 +638,7 @@ Recovery, which a restore and a workspace move both use:
 | Issue link table | `Ticket.github` (`githubRepoId`, `number`) |
 | Comment map | `Comment.github` |
 
-Cursors, ETags and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
+Repository bindings are rebuilt from `Project.repositories`. Cursors, ETags, repository runs and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
 
 ## Acceptance criteria
 

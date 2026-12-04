@@ -657,6 +657,15 @@ export type RecoverySnapshot = {
     numberAssignedAt: Date;
     formerNumbers: { projectId: string; number: number; reason: string }[];
   }[];
+  /**
+   * Plan numbers the tickets already carry (02 "Recovery"). Absent in a
+   * snapshot that predates plans; a rebuild then leaves the plan tables empty.
+   */
+  plans?: {
+    ticketId: string;
+    planId: string;
+    number: number;
+  }[];
   /** This Switchboard's `ticket_keys` rows in state `DELETED`. */
   deletedKeys: {
     projectId: string;
@@ -679,6 +688,8 @@ export function rebuild(
     for (const table of [
       "project_counters",
       "ticket_numbers",
+      "plan_numbers",
+      "plan_counters",
       "key_reservations",
       "slug_reservations",
     ] as const)
@@ -811,6 +822,166 @@ export function rebuild(
         })
         .onConflict((oc) => oc.column("slug").doNothing())
         .execute();
+    const nextPlan = new Map<string, number>();
+    for (const plan of snapshot.plans ?? []) {
+      nextPlan.set(
+        plan.ticketId,
+        Math.max(nextPlan.get(plan.ticketId) ?? 0, plan.number),
+      );
+      await trx
+        .insertInto("plan_numbers")
+        .values({
+          ticket_id: plan.ticketId,
+          number: plan.number,
+          plan_id: plan.planId,
+          dispatched_at: now,
+        })
+        .onConflict((oc) => oc.columns(["ticket_id", "number"]).doNothing())
+        .execute();
+    }
+    for (const [ticketId, number] of nextPlan)
+      await trx
+        .insertInto("plan_counters")
+        .values({ ticket_id: ticketId, next_number: number + 1 })
+        .execute();
     return repairs;
   });
+}
+
+/** A plan number the allocator owes: `ASSIGN_PLAN_NUMBER` and `REGISTER_PLAN`. */
+export type PlanTaken = {
+  planId: string;
+  ticketId: string;
+  number: number;
+  /** The row was inserted now; false when an earlier call took the number. */
+  fresh: boolean;
+};
+
+/**
+ * The next plan number of a ticket (07 "Numbering"). The plan id is the
+ * idempotency key, and the counter never goes backwards, so a deleted plan's
+ * number is not given again. With `claimId`, null means another instance
+ * answered this trigger.
+ */
+export function takePlanNumber(
+  db: AllocatorDb,
+  planId: string,
+  ticketId: string,
+  now: Date,
+  claimId?: string,
+): Promise<PlanTaken | null> {
+  return db.transaction().execute(async (trx) => {
+    if (claimId !== undefined && !(await claimIn(trx, claimId, now)))
+      return null;
+    const existing = await trx
+      .selectFrom("plan_numbers")
+      .selectAll()
+      .where("plan_id", "=", planId)
+      .executeTakeFirst();
+    if (existing)
+      return {
+        planId,
+        ticketId: existing.ticket_id,
+        number: existing.number,
+        fresh: false,
+      };
+    const counter = await trx
+      .insertInto("plan_counters")
+      .values({ ticket_id: ticketId, next_number: 2 })
+      .onConflict((oc) =>
+        oc.column("ticket_id").doUpdateSet((eb) => ({
+          next_number: eb("plan_counters.next_number", "+", 1),
+        })),
+      )
+      .returning(["next_number"])
+      .executeTakeFirstOrThrow();
+    const number = counter.next_number - 1;
+    await trx
+      .insertInto("plan_numbers")
+      .values({
+        ticket_id: ticketId,
+        number,
+        plan_id: planId,
+        dispatched_at: null,
+      })
+      .execute();
+    return { planId, ticketId, number, fresh: true };
+  });
+}
+
+/** The plan's row, when this allocator has taken a number for it. */
+export function planNumberOf(
+  db: AllocatorDb,
+  planId: string,
+): Promise<PlanTaken | undefined> {
+  return db
+    .selectFrom("plan_numbers")
+    .select(["plan_id", "ticket_id", "number", "dispatched_at"])
+    .where("plan_id", "=", planId)
+    .executeTakeFirst()
+    .then((row) =>
+      row
+        ? {
+            planId: row.plan_id,
+            ticketId: row.ticket_id,
+            number: row.number,
+            fresh: row.dispatched_at === null,
+          }
+        : undefined,
+    );
+}
+
+/** Raises the counter above `number` and marks the dispatch stored. */
+export async function recordPlanNumber(
+  db: AllocatorDb,
+  taken: PlanTaken,
+  now: Date,
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto("plan_counters")
+      .values({ ticket_id: taken.ticketId, next_number: taken.number + 1 })
+      .onConflict((oc) =>
+        oc.column("ticket_id").doUpdateSet((eb) => ({
+          next_number: eb.fn("greatest", [
+            eb.ref("plan_counters.next_number"),
+            eb.lit(taken.number + 1),
+          ]),
+        })),
+      )
+      .execute();
+    await trx
+      .insertInto("plan_numbers")
+      .values({
+        ticket_id: taken.ticketId,
+        number: taken.number,
+        plan_id: taken.planId,
+        dispatched_at: now,
+      })
+      .onConflict((oc) =>
+        oc.columns(["ticket_id", "number"]).doUpdateSet({
+          plan_id: taken.planId,
+          dispatched_at: now,
+        }),
+      )
+      .execute();
+  });
+}
+
+/** Rows whose `ASSIGN_PLAN_NUMBER` has not been stored yet. */
+export async function pendingPlanNumbers(
+  db: AllocatorDb,
+): Promise<PlanTaken[]> {
+  const rows = await db
+    .selectFrom("plan_numbers")
+    .select(["plan_id", "ticket_id", "number"])
+    .where("dispatched_at", "is", null)
+    .orderBy("number")
+    .execute();
+  return rows.map((row) => ({
+    planId: row.plan_id,
+    ticketId: row.ticket_id,
+    number: row.number,
+    fresh: false,
+  }));
 }

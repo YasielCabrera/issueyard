@@ -96,12 +96,20 @@ export const ticketLinks = ticketModel.module("links", {
 
     removeLink: global({
       input: ph.input({
-        fields: { id: ph.OID({ required: true }), at: at() },
+        fields: {
+          id: ph.OID({ required: true }),
+          source: ph.ref(LinkSource, {
+            description:
+              "Who removes the link. AUTOMATION leaves no tombstone; absent means a person.",
+          }),
+          at: at(),
+        },
       }),
       reduce(state, input) {
         const link = state.links.find((l) => l.id === input.id);
         if (!link) return;
         state.links = state.links.filter((l) => l.id !== input.id);
+        if (input.source === "AUTOMATION") return;
         state.linkTombstones.push({
           kind: link.kind,
           key: link.key,

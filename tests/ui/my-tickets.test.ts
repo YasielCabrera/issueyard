@@ -89,4 +89,50 @@ describe("My tickets", () => {
     // No agent works for anyone before agents arrive (M4), so the tab is empty.
     expect(await tab("agent")).toEqual([]);
   });
+
+  // AC 06-27
+  it("includes in Assigned to me the tickets assigned to the viewer's mapped GitHub login", async () => {
+    db = createTestRelationalDb();
+    const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+    const docs = documents();
+    (docs.workspace.members[0] as { githubLogin: string | null }).githubLogin =
+      "alice-gh";
+    const index = new TicketIndex(
+      TicketIndex.getNamespace("d"),
+      {},
+      store,
+      "d",
+      docs.resolver,
+    );
+    await index.initAndUpgrade();
+    await index.onOperations([
+      docs.initWorkspace(),
+      docs.initProject("p1", "TL"),
+      docs.initTicket("t1", "p1", { signer: BOB }),
+      docs.ticketOp("t1", "ADD_ASSIGNEE", (s) =>
+        s.assignees.push({ githubLogin: "alice-gh" }),
+      ),
+      docs.assignNumber("t1", 1),
+      docs.initTicket("t2", "p1", { signer: BOB }),
+      docs.ticketOp("t2", "ADD_ASSIGNEE", (s) =>
+        s.assignees.push({ githubLogin: "someone-else" }),
+      ),
+      docs.assignNumber("t2", 2),
+    ]);
+    const scope = await reads.scopeOf(store, "w1", ALICE, () =>
+      Promise.resolve({ kind: "all" as const }),
+    );
+    const fixed = myTicketsTabs().find((t) => t.id === "assigned")!;
+    const query = buildQuery({
+      workspaceId: "w1",
+      scope: { kind: "workspace" },
+      filterSets: [...fixed.fixedFilters, fixed.base.filters],
+      search: "",
+      display: fixed.base.display,
+      layout: "table",
+      now: new Date("2026-06-01T12:00:00Z"),
+    });
+    const page = await reads.listTickets(store, scope, query, { first: 50 });
+    expect(page.rows.map((row) => String(row.key))).toEqual(["TL-1"]);
+  });
 });

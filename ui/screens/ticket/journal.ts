@@ -2,7 +2,12 @@
 // dispatched operations, kept 14 days, matched against the operations a
 // document stores with an error or a denial after sync.
 import { errorCodeOf } from "../../lib/errors.js";
-import type { TicketAction } from "../../lib/workspace.js";
+
+type RecordedAction = {
+  id: string;
+  type: string;
+  input: unknown;
+};
 
 export type JournalEntry = {
   actionId: string;
@@ -41,7 +46,7 @@ function store(next: JournalEntry[], nowMs = Date.now()) {
 }
 
 export const journal = {
-  record(documentId: string, actions: readonly TicketAction[]) {
+  record(documentId: string, actions: readonly RecordedAction[]) {
     const added = actions.map((a) => ({
       actionId: a.id,
       documentId,
@@ -74,6 +79,25 @@ export const journal = {
     return load().filter(
       (e) => e.documentId === documentId && e.failed && !e.dismissed,
     );
+  },
+  /**
+   * The latest content edit of a plan that lost to a concurrent edit and
+   * the user hasn't settled: what the lost-edit banner offers back (07
+   * "Edits that lose after sync").
+   */
+  stalePlan(documentId: string): JournalEntry | undefined {
+    return load()
+      .filter(
+        (e) =>
+          e.documentId === documentId &&
+          e.type === "UPDATE_PLAN" &&
+          e.failed === "STALE_REVISION" &&
+          !e.dismissed &&
+          (typeof e.input.body === "string" ||
+            typeof e.input.title === "string" ||
+            Array.isArray(e.input.edits)),
+      )
+      .at(-1);
   },
   /**
    * The newest description edit of `documentId` that a merge refused as

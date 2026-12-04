@@ -11,9 +11,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "..");
 const run = promisify(execFile);
 
-/** The models at M2, by document type. */
+/** The models ph model check loads, by document type. */
 const MODELS = [
   "ticket-landia/account",
+  "ticket-landia/plan",
   "ticket-landia/project",
   "ticket-landia/ticket",
   "ticket-landia/view",
@@ -21,12 +22,10 @@ const MODELS = [
 ];
 
 /**
- * Shared enums whose models arrive later: plans in M4, initiatives in M5.
- * Each leaves this list when its model is declared.
+ * Shared enums whose models arrive later. Each leaves this list when its
+ * model is declared. PlanStatus and ReviewStatus left with the plan model.
  */
 const LATER_ENUMS: Record<string, string> = {
-  ReviewStatus: "plan, M4",
-  PlanStatus: "plan, M4",
   InitiativeStatus: "initiative, M5",
 };
 

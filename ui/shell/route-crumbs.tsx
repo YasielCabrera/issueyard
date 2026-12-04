@@ -16,6 +16,8 @@ import {
   PROJECT_SECTIONS,
   WORKSPACE_SECTIONS,
 } from "../screens/settings/settings-nav.js";
+import { planBySegment, plansOfTicket } from "../screens/plan/documents.js";
+import { planPathSegment, planRef } from "../screens/plan/model.js";
 import { keyOf } from "../screens/ticket/scope.js";
 import { ancestorsOf } from "../screens/ticket/tree.js";
 import { savedViewOf } from "../screens/views/model/view-state.js";
@@ -165,6 +167,52 @@ export const TicketCrumbs: BreadcrumbSource = ({
           text: key,
           label: <CurrentKey ticketKey={key} provisional={provisional} />,
           href: paths.ticket(slug, key),
+        },
+      ]}
+    />
+  );
+};
+
+/** `TL-42 › P1 Plan title` on a plan page (12 §4.2). */
+export const PlanCrumbs: BreadcrumbSource = ({
+  params,
+}: {
+  params: Params;
+}) => {
+  const data = useOptionalWorkspace();
+  if (!data) return null;
+  const { tickets, projects, plans, slug } = data;
+  const ticket = findTicket(params.ticketKey, tickets, projects);
+  if (!ticket) return null;
+  const key = keyOf({ projects }, ticket);
+  const plan = planBySegment(
+    plansOfTicket(plans, ticket.header.id),
+    params.planNumber,
+  );
+  const ref = plan
+    ? planRef(key, plan.state.global.number, plan.header.id).slice(
+        key.length + 1,
+      )
+    : params.planNumber;
+  return (
+    <Crumbs
+      segments={[
+        {
+          id: ticket.header.id,
+          text: key,
+          label: <span className="tabular-nums">{key}</span>,
+          href: paths.ticket(slug, key),
+        },
+        {
+          id: plan?.header.id ?? "plan",
+          text: plan ? `${ref} ${plan.state.global.title}` : ref,
+          href: paths.plan(
+            slug,
+            key,
+            plan
+              ? planPathSegment(plan.state.global.number, plan.header.id)
+              : params.planNumber,
+          ),
         },
       ]}
     />

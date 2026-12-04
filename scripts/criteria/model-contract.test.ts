@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Account } from "../../document-models/account/index.ts";
 import { accountOperations } from "../../document-models/account/policy.ts";
+import { Plan } from "../../document-models/plan/index.ts";
+import { planOperations } from "../../document-models/plan/policy.ts";
 import { Project } from "../../document-models/project/index.ts";
 import { projectOperations } from "../../document-models/project/policy.ts";
 import type { OperationClasses } from "../../document-models/shared/policy.ts";
@@ -62,6 +64,7 @@ const models = [
   contract("Workspace", Workspace),
   contract("Project", Project),
   contract("Ticket", Ticket),
+  contract("Plan", Plan),
   contract("Account", Account),
   contract("View", View),
 ];
@@ -74,6 +77,7 @@ describe("the models match 03", () => {
         spec("05-tickets.md"),
         models,
         readMilestone(root, process.env.MILESTONE),
+        spec("07-plans.md"),
       ),
     ).toEqual([]);
   });
@@ -134,6 +138,7 @@ describe("the policy templates of 04 name every operation once", () => {
     ["Project", projectOperations],
     ["Ticket", ticketOperations],
     ["View", viewOperations],
+    ["Plan", planOperations],
   ];
   it.each(cases)("%s", (name, classes) => {
     const listed = Object.values(classes).flat();

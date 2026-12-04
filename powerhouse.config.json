@@ -82,5 +82,9 @@
   },
   "assistant": {
     "port": 4910
+  },
+  "github": {
+    "appClientId": "",
+    "appSlug": ""
   }
 }

@@ -172,7 +172,13 @@ export function matchContext(
   return {
     scope: scope.kind,
     viewer: data.viewer ?? "",
-    viewerGithubLogins: [],
+    // "Assigned to me" also matches the viewer's mapped GitHub login (06).
+    viewerGithubLogins: data.members.flatMap((m) =>
+      m.address.toLowerCase() === (data.viewer ?? "").toLowerCase() &&
+      m.githubLogin
+        ? [m.githubLogin]
+        : [],
+    ),
     ...viewerClock(now),
     features: {
       cycles: on("cycles"),

@@ -163,6 +163,7 @@ export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
     workspace: document,
     projects: views.projects.map((p) => projectDocument(p, views.workspaceId)),
     tickets: [],
+    plans: [],
     me: views.viewer,
     role: views.role,
     roleFor: (address) => roleOf(address, rosters),

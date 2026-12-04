@@ -2,6 +2,7 @@ import { RelationalDbProcessor } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { ROSTER_TYPE, rosterOperated } from "../shared/index.js";
+import { upPrEvents } from "./pull-requests.js";
 import type { AutomationDB, AutomationService } from "./service.js";
 
 export async function up(db: IRelationalDb<any>): Promise<void> {
@@ -37,6 +38,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("at", "timestamptz", (col) => col.notNull())
     .ifNotExists()
     .execute();
+  await upPrEvents(db);
 }
 
 /** One instance per drive on one namespace and one service (02 "Processor instances"). */

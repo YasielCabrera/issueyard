@@ -212,6 +212,8 @@ export function AttachmentsSection(props: {
   documentId: string;
   attachments: Attachment[];
   editable: boolean;
+  /** The plan ref that uses a file; such a file can't be removed (07 "Attachments"). */
+  usedBy?: (attachment: Attachment) => string | undefined;
   onRemove: (attachment: Attachment) => void;
 }) {
   const uploads = usePending();
@@ -231,6 +233,7 @@ export function AttachmentsSection(props: {
       <ul className="flex flex-wrap gap-2">
         {props.attachments.map((attachment) => {
           const upload = uploads.get(attachment.id);
+          const usedBy = props.usedBy?.(attachment);
           return (
             <li
               key={attachment.id}
@@ -260,6 +263,14 @@ export function AttachmentsSection(props: {
                     ? t("ticket.attachment.failed")
                     : sizeText(attachment.sizeBytes)}
               </span>
+              {usedBy && (
+                <span
+                  data-used-by={usedBy}
+                  className="truncate text-[11px] text-muted-foreground"
+                >
+                  {t("plan.attachment.usedBy", { ref: usedBy })}
+                </span>
+              )}
               <div className="flex gap-1">
                 {upload?.stage === "failed" && (
                   <Button
@@ -311,7 +322,13 @@ export function AttachmentsSection(props: {
                     aria-label={t("ticket.attachment.remove", {
                       name: attachment.name,
                     })}
-                    onClick={() => setRemoving(attachment)}
+                    onClick={() =>
+                      usedBy
+                        ? toast.error(
+                            t("plan.attachment.usedBy", { ref: usedBy }),
+                          )
+                        : setRemoving(attachment)
+                    }
                   >
                     <Trash2 aria-hidden />
                   </Button>

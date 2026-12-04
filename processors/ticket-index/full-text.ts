@@ -20,3 +20,21 @@ export async function probeFullText(db: Kysely<any>): Promise<boolean> {
   }
   return available;
 }
+
+/** The tsquery of 06 "Search": prefix words AND-ed, quoted phrases, `-word` excluded. */
+export function tsQuery(text: string): string | null {
+  const terms: string[] = [];
+  const clean = (word: string) =>
+    word.toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "");
+  for (const match of text.matchAll(/(-?)"([^"]+)"|(-?)(\S+)/g)) {
+    if (match[2] !== undefined) {
+      const words = match[2].split(/\s+/).map(clean).filter(Boolean);
+      if (words.length)
+        terms.push(`${match[1] ? "!" : ""}(${words.join(" <-> ")})`);
+    } else {
+      const word = clean(match[4]);
+      if (word) terms.push(match[3] ? `!${word}` : `${word}:*`);
+    }
+  }
+  return terms.length ? terms.join(" & ") : null;
+}

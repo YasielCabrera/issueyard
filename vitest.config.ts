@@ -1,10 +1,18 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   // The tsconfig's paths, e.g. document-models/*, which tests import.
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // Vetra Code sources kept as reference for packages/plan-anchors.
+    // `*.staging.*` reach the GitHub sandbox; only `pnpm test:staging`
+    // (the nightly job) runs them, so CI's other jobs never reach the network.
+    exclude: [
+      ...configDefaults.exclude,
+      "tests/fixtures/plan-anchors/**",
+      ...(process.env.TICKET_LANDIA_STAGING ? [] : ["**/*.staging.*"]),
+    ],
     tags: [
       {
         name: "slow",

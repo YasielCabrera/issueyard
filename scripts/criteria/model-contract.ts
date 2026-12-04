@@ -25,46 +25,21 @@ export type ModelContract = {
  * code until its milestone, and leaves this list when it is declared.
  */
 export const LATER: Record<string, Record<string, number>> = {
-  Workspace: {
-    SET_MEMBER_GITHUB: 3,
-    ADD_GITHUB_CONNECTION: 3,
-    REMOVE_GITHUB_CONNECTION: 3,
-    REGISTER_AGENT: 4,
-    UPDATE_AGENT: 4,
-    REVOKE_AGENT: 4,
-  },
+  Workspace: {},
   Project: {
-    ADD_REPOSITORY: 3,
-    UPDATE_REPOSITORY: 3,
-    REMOVE_REPOSITORY: 3,
-    SET_SYNC_STATUS: 3,
     ADD_CYCLE: 5,
     UPDATE_CYCLE: 5,
     FINISH_CYCLE: 5,
     START_NEXT_CYCLE: 5,
     DELETE_CYCLE: 5,
   },
-  Ticket: {
-    LINK_ISSUE: 3,
-    REQUEST_PUBLISH: 3,
-    CANCEL_PUBLISH: 3,
-    APPLY_REMOTE: 3,
-    MARK_PUSHED: 3,
-    SET_CONFLICT: 3,
-    RESOLVE_CONFLICT: 3,
-    STOP_TRACKING: 3,
-    RESUME_TRACKING: 3,
-    REPOINT_ISSUE: 3,
-    IMPORT_REMOTE_COMMENT: 3,
-    APPLY_REMOTE_COMMENT_EDIT: 3,
-    APPLY_REMOTE_COMMENT_DELETE: 3,
-  },
+  Ticket: {},
   Account: { REGISTER_DEVICE: 8, TOUCH_DEVICE: 8, REVOKE_DEVICE: 8 },
   View: {},
 };
 
 /** Shared enums of 03 that belong to models of later milestones. */
-const LATER_ENUMS = new Set(["ReviewStatus", "PlanStatus", "InitiativeStatus"]);
+const LATER_ENUMS = new Set(["InitiativeStatus"]);
 
 const OPERATION = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 const PASCAL = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
@@ -139,6 +114,13 @@ export function specOperations(spec: string, model: string): string[] {
     const list = match[1].split("Dashboard operations:")[0];
     leadingOperations(list).forEach((op) => found.add(op));
   }
+  // The plan section lists its operations as bullets, not in that sentence.
+  if (found.size === 0) {
+    for (const { text } of lines) {
+      if (!text.startsWith("- ")) continue;
+      leadingOperations(text).forEach((op) => found.add(op));
+    }
+  }
   return [...found];
 }
 
@@ -158,11 +140,18 @@ function inputFields(cell: string): string[] | null {
   const spans = codeSpans(first);
   if (spans.length === 0) return null;
   return spans.flatMap((span) =>
-    span.split(",").flatMap((part) => {
-      const name = FIELD.exec(part.trim())?.[0];
-      return name ? [name] : [];
-    }),
+    span.split(",").flatMap((part) =>
+      part.split("|").flatMap((alternative) => {
+        const name = FIELD.exec(alternative.trim())?.[0];
+        return name ? [name] : [];
+      }),
+    ),
   );
+}
+
+/** `EditNotFound {index}` names the error EditNotFound. */
+function errorToken(span: string): string {
+  return span.replace(/\s*\{[^}]*\}\s*$/, "");
 }
 
 /** The rows of the operation tables of 03 and 05: Operation, Input, Errors. */
@@ -178,9 +167,9 @@ export function catalogRows(file: string, text: string): CatalogRow[] {
         where: `${file}:${row.line}`,
         operations: leadingOperations(row.cells[operation] ?? ""),
         fields: inputFields(row.cells[input] ?? ""),
-        errors: codeSpans(withoutParentheses(row.cells[errors] ?? "")).filter(
-          (span) => PASCAL.test(span),
-        ),
+        errors: codeSpans(withoutParentheses(row.cells[errors] ?? ""))
+          .map(errorToken)
+          .filter((span) => PASCAL.test(span)),
       });
     }
   }
@@ -237,12 +226,14 @@ export function compareModels(
   ticketSpec: string,
   models: ModelContract[],
   milestone: number,
+  planSpec = "",
 ): string[] {
   const failures: string[] = [];
   const shared = graphqlBlocks(rawSection(domainSpec, "## Shared types"));
   const rows = [
     ...catalogRows("03-domain-model.md", domainSpec),
     ...catalogRows("05-tickets.md", ticketSpec),
+    ...(planSpec === "" ? [] : catalogRows("07-plans.md", planSpec)),
   ];
   const declaredEnums = new Set<string>();
 

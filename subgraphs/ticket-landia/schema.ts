@@ -1,15 +1,22 @@
 /**
- * The types of the index subgraph's M1 and M2 fields, transcribed from the
- * SDL of 18 "Schema" and "Administrative mutations". The enums shared with the
- * document models are the models' own descriptors, so both declare the same
- * members (18 "How the subgraph is built").
+ * The types of the index subgraph, transcribed from the SDL of 18 "Schema"
+ * and "Administrative mutations". M1, M2 and M3 fields are registered in
+ * `getSchema`. The M4 types below stay unregistered until the Plans and
+ * Agents lanes add their resolvers: AC 18-1 compares `getSchema` with the
+ * fields at or below the milestone the schema test names.
+ * The enums shared with the document models are the models' own descriptors,
+ * so both declare the same members (18 "How the subgraph is built").
  */
 import { hostScalars, ph } from "document-model";
 import {
   ActorKind,
+  AgentAccess,
+  GitHubAuthKind,
   IssueState,
+  PlanStatus,
   Priority,
   RelationKind,
+  ReviewStatus,
   StatusCategory,
   TicketSource,
   calendarDate,
@@ -17,9 +24,12 @@ import {
 
 export {
   ActorKind,
+  AgentAccess,
   IssueState,
+  PlanStatus,
   Priority,
   RelationKind,
+  ReviewStatus,
   StatusCategory,
   TicketSource,
 };
@@ -325,5 +335,148 @@ export const CreateProjectResult = ph.object("CreateProjectResult", {
     projectId: ph.PHID(required),
     driveId: ph.PHID(required),
     key: ph.String(required),
+  },
+});
+
+// ---- Plans and agents (M4). Resolvers register these in getSchema. ----
+
+export const PlanRow = ph.object("PlanRow", {
+  fields: {
+    id: ph.PHID(required),
+    ticketId: ph.PHID(required),
+    number: ph.Int(),
+    title: ph.String(required),
+    reviewStatus: ph.ref(ReviewStatus, required),
+    status: ph.ref(PlanStatus, required),
+    revision: ph.Int(required),
+    openCommentCount: ph.Int(required),
+    updatedAt: ph.DateTime(required),
+    attachmentIds: list(ph.OID(required)),
+  },
+});
+
+export const ActorRef = ph.object("ActorRef", {
+  fields: {
+    kind: ph.ref(ActorKind, required),
+    address: ph.EthereumAddress(),
+    agentId: ph.OID(),
+    label: ph.String(),
+  },
+});
+
+export const PlanRevision = ph.object("PlanRevision", {
+  fields: {
+    revision: ph.Int(required),
+    revisionId: ph.OID(required),
+    title: ph.String(required),
+    body: ph.String(),
+    charsAdded: ph.Int(required),
+    charsRemoved: ph.Int(required),
+    actor: ph.ref(ActorRef, required),
+    at: ph.DateTime(required),
+    operationId: ph.String(required),
+    restoredFrom: ph.Int(),
+  },
+});
+
+export const PlanRevisionPage = ph.object("PlanRevisionPage", {
+  fields: {
+    rows: list(ph.ref(PlanRevision, required)),
+    endCursor: ph.String(),
+    hasMore: ph.Boolean(required),
+  },
+});
+
+export const ActivityFamily = ph.enum("ActivityFamily", {
+  values: [
+    "CREATED",
+    "COMMENT",
+    "STATUS",
+    "FIELDS",
+    "PEOPLE",
+    "LABELS",
+    "RELATIONS",
+    "LINKS",
+    "ATTACHMENTS",
+    "GITHUB",
+    "PLAN",
+    "ARCHIVE",
+    "MOVE",
+  ],
+});
+
+export const ActivityRow = ph.object("ActivityRow", {
+  fields: {
+    id: ph.ID(required),
+    ticketId: ph.PHID(required),
+    ticketKey: ph.String(),
+    ticketTitle: ph.String(required),
+    planId: ph.PHID(),
+    planNumber: ph.Int(),
+    operationId: ph.String(required),
+    type: ph.String(required),
+    family: ph.ref(ActivityFamily, required),
+    actor: ph.ref(ActorRef, required),
+    agentCallId: ph.ID(),
+    at: ph.DateTime(required),
+    summary: hostScalars.JSONObject(required),
+  },
+});
+
+export const ActivityPage = ph.object("ActivityPage", {
+  fields: {
+    rows: list(ph.ref(ActivityRow, required)),
+    endCursor: ph.String(),
+    hasMore: ph.Boolean(required),
+  },
+});
+
+export const AgentInfo = ph.object("AgentInfo", {
+  fields: {
+    id: ph.OID(required),
+    label: ph.String(required),
+    appKey: ph.String(required),
+    onBehalfOf: ph.EthereumAddress(required),
+    access: ph.ref(AgentAccess, required),
+    revokedAt: ph.DateTime(),
+    lastUsedAt: ph.DateTime(),
+  },
+});
+
+export const ApproveAgentInput = ph.input("ApproveAgentInput", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    pairingId: ph.ID(required),
+    fingerprint: ph.String(required),
+  },
+});
+
+// ---- GitHub (08, M3) ----
+
+export const RepoConflictCount = ph.object("RepoConflictCount", {
+  fields: {
+    projectId: ph.PHID(required),
+    githubRepo: ph.String(required),
+    linked: ph.Int(required),
+    conflicts: ph.Int(required),
+  },
+});
+
+export const AddGitHubConnectionInput = ph.input("AddGitHubConnectionInput", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    id: ph.OID(required),
+    grantId: ph.ID(required),
+  },
+});
+
+export const GitHubConnectionInfo = ph.object("GitHubConnectionInfo", {
+  fields: {
+    id: ph.OID(required),
+    host: ph.String(required),
+    kind: ph.ref(GitHubAuthKind, required),
+    accountLogin: ph.String(required),
+    ownerAddress: ph.EthereumAddress(required),
+    createdAt: ph.DateTime(required),
   },
 });

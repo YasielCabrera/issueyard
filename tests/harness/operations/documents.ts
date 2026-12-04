@@ -5,6 +5,8 @@
  * 04 "Building and adopting a policy" requires.
  */
 import type { OperationWithContext } from "document-model";
+import type { StoredDocument } from "../../../processors/shared/index.js";
+import { planPolicy } from "../../../document-models/plan/policy.js";
 import { projectPolicy } from "../../../document-models/project/policy.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
 import { ticketPolicy } from "../../../document-models/ticket/policy.js";
@@ -45,6 +47,25 @@ type ProjectDraft = {
   statuses: typeof STATUSES;
   labels: { id: string; name: string; color: string; groupId: null }[];
   numberFloor: number;
+  [field: string]: unknown;
+};
+
+export type PlanDraft = {
+  ticketId: string;
+  number: number | null;
+  title: string;
+  body: string;
+  revision: number;
+  revisionId: string;
+  reviewStatus: string;
+  status: string;
+  comments: {
+    id: string;
+    parentId: string | null;
+    deletedAt: string | null;
+    resolvedAt: string | null;
+  }[];
+  updatedAt: string;
   [field: string]: unknown;
 };
 
@@ -98,6 +119,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
   };
   const projects = new Map<string, ProjectDraft>();
   const tickets = new Map<string, TicketDraft>();
+  const plans = new Map<string, PlanDraft>();
   const drives = new Map<string, string>([[workspaceId, driveId]]);
 
   const auth = (policy: { grants: unknown[]; creator?: unknown }) => ({
@@ -110,10 +132,19 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
     workspace,
     projects,
     tickets,
+    plans,
     drives,
     resolver: {
       driveOf: (id: string) => Promise.resolve(drives.get(id) ?? driveId),
-      read: () => Promise.resolve(undefined),
+      // Tickets only: a plan's index rows read its ticket's attachments.
+      read: (id: string) =>
+        Promise.resolve(
+          tickets.has(id)
+            ? ({
+                state: { global: structuredClone(tickets.get(id)) },
+              } as unknown as StoredDocument)
+            : undefined,
+        ),
     },
 
     initWorkspace(): OperationWithContext {
@@ -294,6 +325,88 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
           input: { number, projectId },
         },
       );
+    },
+
+    initPlan(
+      id: string,
+      ticketId: string,
+      options: {
+        title?: string;
+        body?: string;
+        signer?: { address: string | null; appKey: string };
+        input?: Record<string, unknown>;
+        at?: string;
+      } = {},
+    ) {
+      const at = options.at ?? "2026-01-01T00:00:00.000Z";
+      const state: PlanDraft = {
+        ticketId,
+        number: null,
+        title: options.title ?? `Plan ${id}`,
+        body: options.body ?? "",
+        revision: 1,
+        revisionId: `${id}-r1`,
+        reviewStatus: "DRAFT",
+        status: "ACTIVE",
+        comments: [],
+        updatedAt: at,
+      };
+      plans.set(id, state);
+      return fixture({
+        documentId: id,
+        documentType: "ticket-landia/plan",
+        type: "INIT_PLAN",
+        input: {
+          ticketId,
+          title: state.title,
+          body: state.body,
+          revisionId: state.revisionId,
+          ...options.input,
+        },
+        signer: options.signer ?? member,
+        at,
+        state: structuredClone(state),
+        scopes: auth(planPolicy(ROSTERS, BOT_ADDRESS)),
+      });
+    },
+
+    /** An operation on a plan after `change` edits its state; none on `error`. */
+    planOp(
+      id: string,
+      type: string,
+      change: (state: PlanDraft) => void,
+      options: {
+        input?: Record<string, unknown>;
+        signer?: { address: string | null; appKey: string };
+        error?: string;
+        at?: string;
+      } = {},
+    ) {
+      const state = plans.get(id)!;
+      if (!options.error) change(state);
+      return fixture({
+        documentId: id,
+        documentType: "ticket-landia/plan",
+        type,
+        input: options.input ?? {},
+        signer: options.signer ?? member,
+        error: options.error,
+        at: options.at,
+        state: structuredClone(state),
+        scopes: auth(planPolicy(ROSTERS, BOT_ADDRESS)),
+      });
+    },
+
+    deletePlan(id: string) {
+      plans.delete(id);
+      return fixture({
+        documentId: id,
+        documentType: "ticket-landia/plan",
+        type: "DELETE_DOCUMENT",
+        scope: "document",
+        input: { documentId: id },
+        signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
+      });
     },
 
     deleteTicket(id: string) {

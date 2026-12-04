@@ -1,0 +1,81 @@
+import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
+import { sql } from "kysely";
+import { afterEach, describe, expect, it } from "vitest";
+import { TABLES, up } from "./migrations.js";
+
+let db: IRelationalDb | undefined;
+
+afterEach(async () => {
+  await db?.destroy();
+  db = undefined;
+});
+
+const COLUMNS: Record<(typeof TABLES)[number], string[]> = {
+  agent_pairings: [
+    "id",
+    "workspace_id",
+    "member_address",
+    "label",
+    "access",
+    "may_post_to_github",
+    "default_project_id",
+    "code",
+    "expires_at",
+    "status",
+    "did",
+    "fingerprint",
+    "client",
+    "client_version",
+    "agent_id",
+    "failed_fingerprints",
+    "created_at",
+  ],
+  agent_calls: [
+    "id",
+    "workspace_id",
+    "agent_id",
+    "tool",
+    "label",
+    "operation_ids",
+    "at",
+  ],
+  prepared_writes: [
+    "prepare_id",
+    "workspace_id",
+    "agent_app_key",
+    "expires_at",
+    "items",
+    "heads",
+    "result",
+    "committed_at",
+  ],
+};
+
+describe("agent gateway tables", () => {
+  it("creates the Switchboard-private tables of 03 and 10, and a second run changes nothing", async () => {
+    db = createTestRelationalDb();
+    const store = await db.createNamespace("AgentGateway");
+    await up(store);
+    await up(store);
+
+    const { rows } = await sql<{ table_name: string; column_name: string }>`
+      select table_name, column_name from information_schema.columns
+      where table_schema not in ('pg_catalog', 'information_schema')`.execute(
+      store,
+    );
+    const created = new Map<string, string[]>();
+    for (const row of rows)
+      created.set(row.table_name, [
+        ...(created.get(row.table_name) ?? []),
+        row.column_name,
+      ]);
+
+    expect([...created.keys()].sort()).toEqual([...TABLES].sort());
+    for (const table of TABLES) {
+      expect([...(created.get(table) ?? [])].sort(), table).toEqual(
+        [...COLUMNS[table]].sort(),
+      );
+    }
+  });
+});

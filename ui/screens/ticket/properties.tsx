@@ -1,3 +1,4 @@
+import { crossesClosedLine, useGitHubStateConfirm } from "./github-state.js";
 import { useDispatch } from "@powerhousedao/reactor-browser";
 import { Project } from "document-models/project";
 import { Ticket } from "document-models/ticket";
@@ -166,6 +167,8 @@ export function StatusControl(props: {
   const status = project
     ? shownStatus(project, scope.ticket.state.global.statusId)
     : undefined;
+  const github = scope.ticket.state.global.github;
+  const { confirm, dialog } = useGitHubStateConfirm();
   const items: PickerItem[] = project
     ? orderedStatuses(project.statuses).map((s) => ({
         value: s.id,
@@ -181,10 +184,23 @@ export function StatusControl(props: {
         items={items}
         selected={status ? [status.id] : []}
         disabled={!can.edit}
-        onPick={(statusId) => {
+        onPick={async (statusId) => {
           if (statusId === scope.ticket.state.global.statusId) return;
-          const name =
-            project?.statuses.find((s) => s.id === statusId)?.name ?? "";
+          const target = project?.statuses.find((s) => s.id === statusId);
+          const name = target?.name ?? "";
+          if (
+            github?.tracking === "TRACKED" &&
+            crossesClosedLine(status?.category, target?.category) &&
+            !(await confirm([
+              {
+                ref: `${github.owner}/${github.name}#${github.number}`,
+                closes:
+                  target?.category === "COMPLETED" ||
+                  target?.category === "CANCELED",
+              },
+            ]))
+          )
+            return;
           void edit.edit(
             Ticket.actions.setStatus({
               statusId,
@@ -214,6 +230,7 @@ export function StatusControl(props: {
           </Trigger>
         }
       />
+      {dialog}
     </Row>
   );
 }

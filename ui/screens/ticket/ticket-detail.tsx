@@ -59,6 +59,14 @@ import {
   useAttachmentService,
 } from "./attachments.js";
 import { agentPrompt, branchName } from "./copy-text.js";
+import { plansOfTicket } from "../plan/documents.js";
+import { planRef } from "../plan/model.js";
+import {
+  askAgentToPlan,
+  PlansSection,
+  plansUsing,
+  useNewPlan,
+} from "../plan/section.js";
 import { DescriptionEditor, type SaveNote } from "./description-editor.js";
 import { journal, type JournalEntry } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
@@ -93,6 +101,16 @@ import {
   relationsOf,
 } from "./sections.js";
 import { DeleteDialog, MoveDialog } from "./ticket-dialogs.js";
+import { useGitHubApi } from "../../lib/github-api.js";
+import {
+  GitHubNotices,
+  PushStateContext,
+  useTicketPushState,
+  LinkIssueDialog,
+  StopTrackingDialog,
+  publishTarget,
+  resumeTarget,
+} from "./github-line.js";
 
 type Edit = ReturnType<typeof useTicketEdit>;
 type Order = "oldest" | "newest";
@@ -133,12 +151,25 @@ export function TicketDetail(props: DetailProps) {
   const can = permissions(scope);
   const [note, setNote] = useState<SaveNote>("saved");
   const [dialog, setDialog] = useState<
-    "move" | "delete" | "relation" | "link" | "existing" | null
+    | "move"
+    | "delete"
+    | "relation"
+    | "link"
+    | "existing"
+    | "stopTracking"
+    | "linkIssue"
+    | null
   >(null);
+  const githubApi = useGitHubApi();
+  const [pushState, reloadPush] = useTicketPushState(scope);
+  const resumeTo = resumeTarget(scope);
+  const publishTo = publishTarget(scope);
   const service = useAttachmentService();
   const fileInput = useRef<HTMLInputElement>(null);
   const state = scope.ticket.state.global;
   const key = keyOf(scope, scope.ticket);
+  const ticketPlans = plansOfTicket(scope.plans, scope.ticket.header.id);
+  const newPlan = useNewPlan(scope);
   const provisional = state.number == null;
   const slug = scope.slug;
   const subTickets = scope.project?.state.global.features.subTickets ?? true;
@@ -328,11 +359,77 @@ export function TicketDetail(props: DetailProps) {
               {t("ticket.copyTitle")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            {state.github && (
+              <>
+                {state.github.tracking === "TRACKED" && githubApi && (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void githubApi
+                        .refreshTicket(scope.ticket.header.id)
+                        .catch(() => undefined)
+                    }
+                  >
+                    {t("ticket.github.refresh")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onSelect={() =>
+                    window.open(state.github!.url, "_blank", "noopener")
+                  }
+                >
+                  {t("ticket.github.open")}
+                </DropdownMenuItem>
+                {can.edit && state.github.tracking === "TRACKED" && (
+                  <DropdownMenuItem onSelect={() => setDialog("stopTracking")}>
+                    {t("ticket.github.stop")}
+                  </DropdownMenuItem>
+                )}
+                {can.edit && resumeTo && (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void edit.edit(
+                        Ticket.actions.resumeTracking({
+                          repositoryId: resumeTo.id,
+                          at: at(),
+                        }),
+                        { undoable: false },
+                      )
+                    }
+                  >
+                    {t("ticket.github.resume")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {!state.github && can.edit && (
+              <>
+                {publishTo && !state.publishRequest && (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void edit.edit(
+                        Ticket.actions.requestPublish({
+                          repositoryId: publishTo.id,
+                          at: at(),
+                        }),
+                        { undoable: false },
+                      )
+                    }
+                  >
+                    {t("ticket.github.publish")}
+                  </DropdownMenuItem>
+                )}
+                {(scope.project?.state.global.repositories.length ?? 0) > 0 &&
+                  githubApi && (
+                    <DropdownMenuItem onSelect={() => setDialog("linkIssue")}>
+                      {t("ticket.github.link")}
+                    </DropdownMenuItem>
+                  )}
+                <DropdownMenuSeparator />
+              </>
+            )}
             {can.edit && (
-              <DropdownMenuItem
-                disabled={state.github !== null}
-                onSelect={() => setDialog("move")}
-              >
+              <DropdownMenuItem onSelect={() => setDialog("move")}>
                 {t("ticket.move.open")}
               </DropdownMenuItem>
             )}
@@ -379,197 +476,245 @@ export function TicketDetail(props: DetailProps) {
   );
 
   return (
-    <div
-      className="flex flex-col gap-6"
-      onDragOver={(e) =>
-        can.edit && e.dataTransfer.types.includes("Files") && e.preventDefault()
-      }
-      onDrop={(e) => {
-        if (!can.edit || e.dataTransfer.files.length === 0) return;
-        e.preventDefault();
-        void attach([...e.dataTransfer.files]);
-      }}
-    >
-      {header}
+    <PushStateContext.Provider value={{ state: pushState, reload: reloadPush }}>
       <div
-        className={cn("flex gap-10", props.wide ? "items-start" : "flex-col")}
+        className="flex flex-col gap-6"
+        onDragOver={(e) =>
+          can.edit &&
+          e.dataTransfer.types.includes("Files") &&
+          e.preventDefault()
+        }
+        onDrop={(e) => {
+          if (!can.edit || e.dataTransfer.files.length === 0) return;
+          e.preventDefault();
+          void attach([...e.dataTransfer.files]);
+        }}
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <Notices
-            scope={scope}
-            edit={edit}
-            blockers={blockers.map((b) => keyOf(scope, b))}
-            onRestore={archive}
-          />
-          <TitleField
-            title={state.title}
-            editable={can.edit}
-            onCommit={(title) =>
-              void edit.edit(Ticket.actions.setTitle({ title, at: at() }))
-            }
-          />
-          <DescriptionEditor
-            ticket={scope.ticket}
-            dispatch={scope.dispatch}
-            editable={can.edit}
-            context={context}
-            onNote={setNote}
-            onFiles={attach}
-          />
-          {can.edit && (
-            <div
-              className="flex flex-wrap gap-1"
-              aria-label={t("ticket.addBar")}
-            >
-              <input
-                ref={fileInput}
-                type="file"
-                multiple
-                hidden
-                aria-label={t("ticket.add.attach")}
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])];
-                  e.target.value = "";
-                  void attach(files);
-                }}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!service.available}
-                title={
-                  service.available ? undefined : t("ticket.attachment.offline")
-                }
-                onClick={() => fileInput.current?.click()}
+        {header}
+        <div
+          className={cn("flex gap-10", props.wide ? "items-start" : "flex-col")}
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
+            <Notices
+              scope={scope}
+              edit={edit}
+              blockers={blockers.map((b) => keyOf(scope, b))}
+              onRestore={archive}
+            />
+            <GitHubNotices scope={scope} edit={edit} now={props.now} />
+            <TitleField
+              title={state.title}
+              editable={can.editText}
+              onCommit={(title) =>
+                void edit.edit(Ticket.actions.setTitle({ title, at: at() }))
+              }
+            />
+            <DescriptionEditor
+              ticket={scope.ticket}
+              dispatch={scope.dispatch}
+              editable={can.editText}
+              context={context}
+              onNote={setNote}
+              onFiles={attach}
+            />
+            {can.edit && (
+              <div
+                className="flex flex-wrap gap-1"
+                aria-label={t("ticket.addBar")}
               >
-                <Paperclip aria-hidden />
-                {t("ticket.add.attach")}
-              </Button>
-              {subTickets && (
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  hidden
+                  aria-label={t("ticket.add.attach")}
+                  onChange={(e) => {
+                    const files = [...(e.target.files ?? [])];
+                    e.target.value = "";
+                    void attach(files);
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={!service.available}
+                  title={
+                    service.available
+                      ? undefined
+                      : t("ticket.attachment.offline")
+                  }
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <Paperclip aria-hidden />
+                  {t("ticket.add.attach")}
+                </Button>
+                {subTickets && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm">
+                        <Plus aria-hidden />
+                        {t("ticket.add.subTicket")}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          props.onCreateRelated?.({
+                            parentId: scope.ticket.header.id,
+                          })
+                        }
+                      >
+                        {t("ticket.subTickets.create")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setDialog("existing")}>
+                        {t("ticket.subTickets.addExisting")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="sm">
                       <Plus aria-hidden />
-                      {t("ticket.add.subTicket")}
+                      {t("ticket.add.relation")}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => setDialog("relation")}>
+                      {t("ticket.relation.add")}
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() =>
                         props.onCreateRelated?.({
-                          parentId: scope.ticket.header.id,
+                          relatedTo: scope.ticket.header.id,
                         })
                       }
                     >
-                      {t("ticket.subTickets.create")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setDialog("existing")}>
-                      {t("ticket.subTickets.addExisting")}
+                      {t("ticket.relation.createRelated")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm">
-                    <Plus aria-hidden />
-                    {t("ticket.add.relation")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onSelect={() => setDialog("relation")}>
-                    {t("ticket.relation.add")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      props.onCreateRelated?.({
-                        relatedTo: scope.ticket.header.id,
-                      })
-                    }
-                  >
-                    {t("ticket.relation.createRelated")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDialog("link")}
-              >
-                <Link2 aria-hidden />
-                {t("ticket.add.link")}
-              </Button>
-            </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDialog("link")}
+                >
+                  <Link2 aria-hidden />
+                  {t("ticket.add.link")}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm">
+                      <Plus aria-hidden />
+                      {t("plan.add")}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={newPlan}>
+                      {t("plan.new")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => askAgentToPlan(key)}>
+                      {t("plan.askAgent")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
+            {!props.wide && properties("pills")}
+            <SubTicketsSection
+              scope={scope}
+              onCreate={() =>
+                props.onCreateRelated?.({ parentId: scope.ticket.header.id })
+              }
+              onAddExisting={() => setDialog("existing")}
+            />
+            <RelationsSection scope={scope} edit={edit} />
+            <LinksSection scope={scope} edit={edit} />
+            <PlansSection
+              scope={scope}
+              context={context}
+              container={props.container}
+            />
+            <AttachmentsSection
+              documentId={scope.ticket.header.id}
+              attachments={state.attachments}
+              editable={can.edit}
+              usedBy={(a) => {
+                const [plan] = plansUsing(ticketPlans, a.ref);
+                return plan
+                  ? planRef(key, plan.state.global.number, plan.header.id)
+                  : undefined;
+              }}
+              onRemove={(a) =>
+                void edit.edit(
+                  Ticket.actions.removeAttachment({ id: a.id, at: at() }),
+                )
+              }
+            />
+            <ActivityView
+              scope={scope}
+              edit={edit}
+              context={context}
+              operations={props.operations}
+              order={props.activityOrder}
+              onOrderChange={props.onActivityOrderChange}
+              now={props.now}
+            />
+          </div>
+          {props.wide && (
+            <aside
+              data-slot="ticket-properties"
+              className="sticky top-16 w-[340px] shrink-0"
+            >
+              {properties("rows")}
+            </aside>
           )}
-          {!props.wide && properties("pills")}
-          <SubTicketsSection
-            scope={scope}
-            onCreate={() =>
-              props.onCreateRelated?.({ parentId: scope.ticket.header.id })
-            }
-            onAddExisting={() => setDialog("existing")}
-          />
-          <RelationsSection scope={scope} edit={edit} />
-          <LinksSection scope={scope} edit={edit} />
-          <AttachmentsSection
-            documentId={scope.ticket.header.id}
-            attachments={state.attachments}
-            editable={can.edit}
-            onRemove={(a) =>
-              void edit.edit(
-                Ticket.actions.removeAttachment({ id: a.id, at: at() }),
-              )
-            }
-          />
-          <ActivityView
+        </div>
+        {dialog === "stopTracking" && (
+          <StopTrackingDialog
             scope={scope}
             edit={edit}
-            context={context}
-            operations={props.operations}
-            order={props.activityOrder}
-            onOrderChange={props.onActivityOrderChange}
-            now={props.now}
+            onClose={() => setDialog(null)}
           />
-        </div>
-        {props.wide && (
-          <aside
-            data-slot="ticket-properties"
-            className="sticky top-16 w-[340px] shrink-0"
-          >
-            {properties("rows")}
-          </aside>
         )}
+        {dialog === "linkIssue" && (
+          <LinkIssueDialog
+            scope={scope}
+            edit={edit}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        <MoveDialog
+          scope={scope}
+          open={dialog === "move"}
+          onOpenChange={(o) => setDialog(o ? "move" : null)}
+        />
+        <DeleteDialog
+          scope={scope}
+          open={dialog === "delete"}
+          onOpenChange={(o) => setDialog(o ? "delete" : null)}
+          onArchive={archive}
+          onDeleted={() => props.onDeleted?.()}
+        />
+        <AddRelationDialog
+          scope={scope}
+          edit={edit}
+          open={dialog === "relation"}
+          onOpenChange={(o) => setDialog(o ? "relation" : null)}
+        />
+        <AddLinkDialog
+          scope={scope}
+          edit={edit}
+          open={dialog === "link"}
+          onOpenChange={(o) => setDialog(o ? "link" : null)}
+        />
+        <AddExistingSubTicket
+          scope={scope}
+          open={dialog === "existing"}
+          onOpenChange={(o) => setDialog(o ? "existing" : null)}
+        />
       </div>
-      <MoveDialog
-        scope={scope}
-        open={dialog === "move"}
-        onOpenChange={(o) => setDialog(o ? "move" : null)}
-      />
-      <DeleteDialog
-        scope={scope}
-        open={dialog === "delete"}
-        onOpenChange={(o) => setDialog(o ? "delete" : null)}
-        onArchive={archive}
-        onDeleted={() => props.onDeleted?.()}
-      />
-      <AddRelationDialog
-        scope={scope}
-        edit={edit}
-        open={dialog === "relation"}
-        onOpenChange={(o) => setDialog(o ? "relation" : null)}
-      />
-      <AddLinkDialog
-        scope={scope}
-        edit={edit}
-        open={dialog === "link"}
-        onOpenChange={(o) => setDialog(o ? "link" : null)}
-      />
-      <AddExistingSubTicket
-        scope={scope}
-        open={dialog === "existing"}
-        onOpenChange={(o) => setDialog(o ? "existing" : null)}
-      />
-    </div>
+    </PushStateContext.Provider>
   );
 }
 

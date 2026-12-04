@@ -74,6 +74,14 @@ export class TestClock implements Clock {
     this.#nowMs = target;
   }
 
+  /** When the next waiting callback falls due, or null when none waits. */
+  nextDueMs(): number | null {
+    let next: number | null = null;
+    for (const pending of this.#pending)
+      if (next == null || pending.dueMs < next) next = pending.dueMs;
+    return next;
+  }
+
   /** The number of callbacks waiting to fall due. */
   pendingCount(): number {
     return this.#pending.length;

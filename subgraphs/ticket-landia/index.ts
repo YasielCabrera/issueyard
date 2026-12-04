@@ -25,19 +25,32 @@ import {
   type RosterOperation,
 } from "./roster-sync.js";
 import { fail, unauthenticated } from "./errors.js";
+import * as github from "./github.js";
+import { noteGitHubActivity } from "../../processors/github-sync/index.js";
+import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
+import { agentLastUsed } from "../../processors/agent-gateway/index.js";
+import { delegationHeld } from "./agent-delegation.js";
 import {
   AccountInfo,
+  ActivityPage,
+  AddGitHubConnectionInput,
+  AgentInfo,
+  ApproveAgentInput,
   ChangeBatch,
   CreateProjectInput,
   CreateProjectResult,
   CreateWorkspaceInput,
   CreateWorkspaceResult,
+  GitHubConnectionInfo,
   IndexStatus,
+  PlanRevisionPage,
+  PlanRow,
   RefResult,
   RelationRow,
+  RepoConflictCount,
   SearchHit,
   ServerInfo,
   TicketCounts,
@@ -110,7 +123,8 @@ let rosterSync:
 /**
  * The index subgraph of spec 18: the desktop's first-run routes, the install
  * claim and the host key's delegation, and the GraphQL fields that 18 tags
- * M1 and M2. The Index and API lane writes their resolvers.
+ * M1, M2 and M3. The Index and API lane writes the M1 and M2 resolvers. The
+ * M3 resolvers throw until the GitHub sync lane replaces them.
  */
 export class TicketLandiaSubgraph extends Subgraph {
   static override readonly subgraphName = "ticket-landia";
@@ -276,6 +290,19 @@ export class TicketLandiaSubgraph extends Subgraph {
         type: ph.ref(ServerInfo, required),
         resolve: () => serverInfo(),
       }),
+      schema.query("githubConflictCounts", {
+        args: {
+          workspaceId,
+          projectIds: ph.list(ph.PHID(required)),
+        },
+        type: ph.list(ph.ref(RepoConflictCount, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          github.githubConflictCounts(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.projectIds,
+          ) as never,
+      }),
       schema.subscription("indexChanges", {
         args: { workspaceId, cursor: ph.String() },
         type: ph.ref(ChangeBatch, required),
@@ -340,6 +367,37 @@ export class TicketLandiaSubgraph extends Subgraph {
             args,
           ) as Promise<never>,
       }),
+      schema.mutation("setMemberGitHub", {
+        args: {
+          workspaceId,
+          address: ph.EthereumAddress(),
+          connectionId: ph.OID(),
+        },
+        type: ph.Boolean(required),
+        resolve: ({ args, request, subgraph }) =>
+          github.setMemberGitHub(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
+      }),
+      schema.mutation("addGitHubConnection", {
+        args: { input: ph.ref(AddGitHubConnectionInput, required) },
+        type: ph.ref(GitHubConnectionInfo, required),
+        resolve: ({ args, request, subgraph }) =>
+          github.addGitHubConnection(
+            subgraph.adminContext(request),
+            args.input,
+          ) as Promise<never>,
+      }),
+      schema.mutation("removeGitHubConnection", {
+        args: { workspaceId, id: ph.OID(required) },
+        type: ph.Boolean(required),
+        resolve: ({ args, request, subgraph }) =>
+          github.removeGitHubConnection(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
+      }),
       schema.mutation("clearDeadLetter", {
         args: { remoteName: ph.String(required), id: ph.String(required) },
         type: ph.Boolean(required),
@@ -365,6 +423,101 @@ export class TicketLandiaSubgraph extends Subgraph {
           return true;
         },
       }),
+      schema.query("ticketPlans", {
+        args: {
+          workspaceId,
+          ticketId: ph.PHID(required),
+          includeArchived: ph.Boolean({ required: true, defaultValue: false }),
+        },
+        type: ph.list(ph.ref(PlanRow, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          plans.ticketPlans(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+          ) as never,
+      }),
+      schema.query("planRevisions", {
+        args: {
+          workspaceId,
+          planId: ph.PHID(required),
+          revision: ph.Int(),
+          withBody: ph.Boolean({ required: true, defaultValue: false }),
+          first: ph.Int({ required: true, defaultValue: 50 }),
+          after: ph.String(),
+        },
+        type: ph.ref(PlanRevisionPage, required),
+        resolve: async ({ args, request, subgraph }) =>
+          plans.planRevisions(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+          ) as never,
+      }),
+      schema.query("planActivity", {
+        args: {
+          workspaceId,
+          ticketId: ph.PHID(),
+          planId: ph.PHID(),
+          first: ph.Int({ required: true, defaultValue: 50 }),
+          after: ph.String(),
+        },
+        type: ph.ref(ActivityPage, required),
+        resolve: async ({ args, request, subgraph }) =>
+          plans.planActivity(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+          ) as never,
+      }),
+      schema.query("agents", {
+        args: { workspaceId },
+        type: ph.list(ph.ref(AgentInfo, required), required),
+        resolve: async ({ args, request, subgraph }) => {
+          const agents = await admin.workspaceAgents(
+            subgraph.adminContext(request),
+            args.workspaceId,
+          );
+          // Null on a replica, which has no agent_calls (18 "Reads outside the index tables").
+          const lastUsed = await agentLastUsed(
+            subgraph.relationalDb,
+            args.workspaceId,
+          );
+          return agents.map((agent) => ({
+            ...agent,
+            lastUsedAt: lastUsed.get(agent.id)?.toISOString() ?? null,
+          }));
+        },
+      }),
+      schema.mutation("approveAgent", {
+        args: { input: ph.ref(ApproveAgentInput, required) },
+        type: ph.ref(AgentInfo, required),
+        resolve: async ({ args, request, subgraph }) => {
+          const agent = await admin.approveAgent(
+            subgraph.adminContext(request),
+            args.input,
+            (address, appKey) => delegationHeld(address, appKey),
+          );
+          return { ...agent, lastUsedAt: null };
+        },
+      }),
+      schema.mutation("revokeAgent", {
+        args: { workspaceId, agentId: ph.OID(required) },
+        type: ph.Boolean(required),
+        resolve: async ({ args, request, subgraph }) => {
+          const agent = await admin.revokeAgent(
+            subgraph.adminContext(request),
+            args,
+          );
+          // Refuse the key's cached credential at once on this Switchboard (10 "Expiry and revocation").
+          subgraph.credentials.invalidateCredential(
+            agent.onBehalfOf,
+            1,
+            agent.appKey,
+          );
+          return true;
+        },
+      }),
     ];
   }
 
@@ -376,6 +529,8 @@ export class TicketLandiaSubgraph extends Subgraph {
   /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
   async scope(request: unknown, workspaceId: string): Promise<reads.Scope> {
     const caller = callerOf(request as Request);
+    // A Connect client queried the index: GitHub polls every 60 s (08 "Schedule").
+    noteGitHubActivity(workspaceId);
     return reads.scopeOf(this.index(), workspaceId, caller, async (driveId) => {
       const filter = await this.indexAccess(request as never, driveId);
       if (filter.kind !== "none") return filter;

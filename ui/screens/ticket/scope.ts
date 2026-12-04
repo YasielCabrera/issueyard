@@ -14,6 +14,7 @@ import type { IndexApi } from "../../lib/index-api.js";
 import {
   atLeast,
   ticketKey,
+  type PlanDocument,
   type ProjectDocument,
   type Role,
   type TicketAction,
@@ -33,6 +34,8 @@ export type TicketScope = {
   project: ProjectDocument | undefined;
   projects: ProjectDocument[];
   tickets: TicketDocument[];
+  /** The plans of the workspace's tickets, from this device's copy of the drive. */
+  plans: PlanDocument[];
   workspace: WorkspaceDocument;
   /** The URL's workspace segment. */
   slug: string;
@@ -60,14 +63,28 @@ export function keyOf(
   );
 }
 
+/** The sync mode of the repository a tracked ticket syncs with, or null. */
+export function syncModeOf(scope: TicketScope): string | null {
+  const github = scope.ticket.state.global.github;
+  if (github?.tracking !== "TRACKED") return null;
+  return (
+    scope.project?.state.global.repositories.find(
+      (repository) => repository.id === github.repositoryId,
+    )?.syncMode ?? null
+  );
+}
+
 /** What the caller may do on this ticket (04 "Role rules", 05 "Archive and restore"). */
 export function permissions(scope: TicketScope) {
   const member = atLeast(scope.role, "member");
   const archived = scope.ticket.state.global.archivedAt != null;
   const projectArchived = scope.project?.state.global.archivedAt != null;
+  const edit = member && !archived && !projectArchived;
   return {
     /** Change fields, relations, links and attachments. */
-    edit: member && !archived && !projectArchived,
+    edit,
+    /** Change the title and description: read-only on an `IMPORT` repository's tracked ticket (08 "Sync modes"). */
+    editText: edit && syncModeOf(scope) !== "IMPORT",
     comment: scope.role !== null,
     archive: member && !projectArchived,
     admin: atLeast(scope.role, "admin"),

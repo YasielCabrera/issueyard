@@ -77,6 +77,7 @@ export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
         "ticket-landia/workspace",
         "ticket-landia/project",
         "ticket-landia/ticket",
+        "ticket-landia/plan",
       ],
       scope: ["global", "document"],
     };
@@ -156,6 +157,55 @@ export const indexLookups = {
   async archiveCandidates() {
     if (!opened) return [];
     return archiveCandidates(await opened);
+  },
+  /** The ticket a key names in a workspace, the project key compared without case (08 "References"). */
+  async ticketByKey(workspaceId: string, projectKey: string, number: number) {
+    if (!opened) return undefined;
+    const row = await (
+      await opened
+    )
+      .selectFrom("ticket_keys")
+      .innerJoin("projects", "projects.id", "ticket_keys.project_id")
+      .select("ticket_keys.ticket_id")
+      .where("projects.workspace_id", "=", workspaceId)
+      .where((eb) =>
+        eb(eb.fn("lower", ["projects.key"]), "=", projectKey.toLowerCase()),
+      )
+      .where("ticket_keys.number", "=", number)
+      .where("ticket_keys.state", "!=", "DELETED")
+      .executeTakeFirst();
+    return row?.ticket_id;
+  },
+  /** The tickets that carry a link of this kind and key. */
+  async ticketsWithLink(kind: string, key: string) {
+    if (!opened) return [];
+    const rows = await (
+      await opened
+    )
+      .selectFrom("ticket_links")
+      .select("ticket_id")
+      .where("kind", "=", kind)
+      .where("key", "=", key)
+      .execute();
+    return rows.map((row) => row.ticket_id);
+  },
+  /** A workspace's pull-request links whose snapshot isn't merged (08 "Links and snapshots"). */
+  async openPullLinks(workspaceId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("ticket_links")
+      .innerJoin("tickets", "tickets.id", "ticket_links.ticket_id")
+      .innerJoin("projects", "projects.id", "tickets.project_id")
+      .select(["ticket_links.ticket_id", "ticket_links.key"])
+      .where("projects.workspace_id", "=", workspaceId)
+      .where("ticket_links.kind", "=", "PULL_REQUEST")
+      .where((eb) =>
+        eb.or([
+          eb("ticket_links.state", "is", null),
+          eb("ticket_links.state", "!=", "merged"),
+        ]),
+      )
+      .execute();
   },
 };
 

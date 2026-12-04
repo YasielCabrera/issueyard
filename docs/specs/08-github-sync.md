@@ -19,10 +19,12 @@ This spec covers how ticket-landia connects to GitHub, binds repositories to pro
 
 ### Prerequisites
 
-Two things must exist before M3 starts, and the product owner creates both ([13](13-open-questions.md#prerequisites)):
+The product owner creates two things ([13](13-open-questions.md#prerequisites)):
 
 - A development GitHub App with the settings in [The ticket-landia GitHub App](#the-ticket-landia-github-app-local-default), whose client id the development builds ship.
 - A sandbox GitHub organization with the app installed, for the nightly suite ([16](16-testing-and-verification.md#shared-harnesses)).
+
+Neither blocks M3 (decided 2026-12-03). Until the app exists, `github.appClientId` is empty, device flow is hidden, and development and recordings use the `GH_CLI` token source ([Token sources](#token-sources)). Until the organization exists, the private repository `YasielCabrera/ticket-landia-sandbox` is the sandbox.
 
 The production app, its owner and its client id are needed before M7, because the desktop release ships that client id.
 
@@ -38,6 +40,18 @@ A `GitHubConnection` in the workspace document names an account and points at a 
 | `APP_INSTALLATION` | The team's own GitHub App: JWT signed with its private key, exchanged for a 1 h installation token | Before expiry, automatic | Hosted Switchboards: background sync and webhooks (M8) |
 
 `GH_CLI` and environment tokens only make sense where the Switchboard runs on the user's machine; the hosted Switchboard hides them. `host` is `github.com` unless `TICKET_LANDIA_GITHUB_HOSTS` allowlists it, `env:` refs come from an allowlist, `gh` runs through `execFile` with an argument array, and redirects are followed only on the same host ([14 §7](14-security.md#7-github-integration-hardening)).
+
+### Token sources
+
+Every GitHub request goes through one client, built from a token source. Each `GitHubAuthKind` has one source: `APP_USER` reads and refreshes the device-flow pair from the token store, `GH_CLI` runs `gh auth token`, `PERSONAL_TOKEN` reads the stored or environment token, and in M8 `APP_INSTALLATION` mints installation tokens. A source answers a token and its expiry, and is told when GitHub answered `401`. Polling, pushes, publishing and the picker routes take a client and never branch on the kind, so a connection can change kind without touching sync code.
+
+The **Connect GitHub** dialog offers the sources this Switchboard can use, in this order:
+
+1. **GitHub CLI**, when `gh` is on the Switchboard's `PATH` and logged in to the host. It is the first choice whenever it is present, because it needs no app installation and no new sign-in. One button per logged-in account: "Use GitHub CLI (<login>)".
+2. **Sign in with GitHub** (device flow), when `github.appClientId` is set. Without a client id the button isn't shown.
+3. **Use a token instead**: an environment token, or a pasted token ([Fallbacks](#fallbacks)).
+
+A hosted Switchboard has no local `gh` and offers only the last two, plus app installations in M8.
 
 ### The ticket-landia GitHub App (local default)
 
@@ -197,8 +211,8 @@ Changing `IMPORT` or `OFF` to `TWO_WAY` asks first, because local values may dif
 Runs right after binding, as a background job with progress on the repository row ("Importing 120 of 342").
 
 1. Labels: list the repository's labels and show the [label mapping](#labels) preview before the import starts.
-2. Open issues: `GET /repos/{o}/{r}/issues?state=open&sort=created&direction=asc&per_page=100`. Items with a `pull_request` key are skipped. For each page the import builds the new documents' headers, which fix their ids, calls the allocator's `reserveNumbers(projectId, ticketIds[])` with those ids in issue order ([02](02-architecture.md#allocator-protocol)), and then creates the documents. Ticket numbers therefore follow issue creation order, whatever order the allocator processor sees the documents in.
-3. Closed issues, only when `importClosedSince` is set: `state=closed&since=<date>`, keeping those whose `closed_at` is on or after the date.
+2. Open issues: `GET /repos/{o}/{r}/issues?state=open&sort=created&direction=asc&per_page=100`. Items with a `pull_request` key are skipped. For each page the import builds the new documents' headers, which fix their ids, calls the allocator's `reserveNumbers(projectId, ticketIds[])` with those ids in issue order ([02](02-architecture.md#allocator-protocol)), and then creates the documents. Ticket numbers therefore follow issue creation order, whatever order the allocator processor sees the documents in. A ticket's id derives from its workspace, repository and issue number, so a crash between the link row and the document leaves nothing to duplicate.
+3. Closed issues, only when `importClosedSince` is set. Then step 2 reads `state=all` in the same order and keeps the open issues and those whose `closed_at` is on or after the date, so numbers follow creation order across open and closed issues. A separate `state=closed&since=<date>` pass would number every closed issue after every open one.
 4. Comments: for each imported issue with `comments > 0`, all its comments, up to 1,000 per issue. A ticket with more shows "Older comments are on GitHub".
 5. The watermark is set to the bind time, so incremental sync picks up anything that changed during the import.
 
@@ -397,11 +411,11 @@ An agent acts for a human, and each agent has a switch, "may post to GitHub" (`A
 The route's check is the main one. github-sync repeats it, because an agent's key can sign an operation that never passed the route. For every ticket operation whose signer's app key is a registered agent key, the processor reads that agent's entry in the workspace document:
 
 1. `mayPostToGitHub` is true, `access` is `TICKETS` and the agent isn't revoked: treat the operation as a member's.
-2. Otherwise, for an operation that touches a synced field: queue nothing, and add the touched fields to `heldFields` on the ticket's `push_queue` row. The push worker leaves held fields out of every `PATCH`, as it does for conflicted fields.
+2. Otherwise, for an operation that touches a synced field: queue nothing, and add the touched fields to `heldFields` on the ticket's `push_queue` row, with `holdReason: AGENT`. The push worker leaves held fields out of every `PATCH`, as it does for conflicted fields.
 3. Otherwise, for a non-internal `ADD_COMMENT`, `EDIT_COMMENT` or `DELETE_COMMENT`: don't post, edit or delete on GitHub. For `REQUEST_PUBLISH`: don't publish.
 4. The ticket shows "Not sent to GitHub: changed by an agent that may not post" with **Send to GitHub**. A hold on a field ends when a member's operation changes that field, or when a member clicks **Send to GitHub**, which calls the Retry route.
 
-**Automation that an agent sets off (D29).** An agent can't move a tracked ticket across the closed line itself, but two automations can do it on the back of an agent's operation: the merge move, when an agent links a pull request that is already merged ([Automation](#automation)), and the sub-ticket rules, when an agent closes a native parent whose children are tracked ([05](05-tickets.md#sub-tickets)). The automation still moves the ticket in ticket-landia. When the operation that set the move off was signed by an agent's key, the automation calls `enqueuePush` with the state held: `state` goes into `heldFields`, nothing is sent, and the ticket shows "Not sent to GitHub: closed by automation after an agent's change" with **Send to GitHub**. The hold follows a cascade, so a move set off by a held move is held too. This applies to every agent, whatever its switch says, like the closed line itself. A merge move that follows a later change on GitHub (the pull request merges after the agent linked it) was set off by github-sync's snapshot update and not by the agent, and pushes as usual.
+**Automation that an agent sets off (D29).** An agent can't move a tracked ticket across the closed line itself, but two automations can do it on the back of an agent's operation: the merge move, when an agent links a pull request that is already merged ([Automation](#automation)), and the sub-ticket rules, when an agent closes a native parent whose children are tracked ([05](05-tickets.md#sub-tickets)). The automation still moves the ticket in ticket-landia. When the operation that set the move off was signed by an agent's key, the automation calls `enqueuePush` with the state held: `state` goes into `heldFields` with `holdReason: AGENT_AUTOMATION`, nothing is sent, and the ticket shows "Not sent to GitHub: closed by automation after an agent's change" with **Send to GitHub**. The hold follows a cascade, so a move set off by a held move is held too. This applies to every agent, whatever its switch says, like the closed line itself. Automation tells the two merge cases apart by the link's first snapshot: an agent's `tl_ticket_link` adds the link with no snapshot state, and when github-sync's first `UPDATE_LINK_SNAPSHOT` of that link already says `merged`, the PR merged before the agent linked it. A merge move that follows a later change on GitHub (the pull request merges after the agent linked it) was set off by github-sync's snapshot update and not by the agent, and pushes as usual.
 
 ### Push queue
 
@@ -690,8 +704,8 @@ For `Fixes #123` on a tracked issue, GitHub itself closes the issue when the PR 
   - github-sync corrects it after each parse of the PR. On a link it added, `closing` follows the latest parse. On a link someone else added, it raises `closing` to true when the parse finds a closing reference and never lowers it for a non-closing word. A skip word sets it to false on any link.
   - A PR link with no `closing` value counts as non-closing.
 - **Who updates a PR snapshot.** github-sync is authoritative whenever it can read the PR's repository, whoever added the link. Otherwise nobody updates it: the link keeps the snapshot it was added with, and automation doesn't fire for it. Nobody but github-sync rewrites a PR snapshot.
-- **Linked PRs in repositories no project binds** aren't covered by step 3, so step 4 of the run reads them one by one, every 5 minutes per workspace:
-  1. Take the `PULL_REQUEST` links of the workspace's tickets whose repository no project binds and whose snapshot isn't `merged`. A `closed` PR leaves the list 30 days after its last change.
+- **Linked PRs in repositories no project binds** aren't covered by step 3, so step 4 of the run reads them one by one, every 5 minutes per workspace. The same step reads a link that a person or an agent added to a PR of a bound repository while it has no snapshot yet, because step 3 only sees PRs updated since its watermark:
+  1. Take the `PULL_REQUEST` links of the workspace's tickets whose repository no project binds and whose snapshot isn't `merged`, and the links of bound repositories with no snapshot state. A `closed` PR leaves the list 30 days after its last change.
   2. For each repository, pick a connection: one through which the workspace binds another repository of the same host and owner. With none, github-sync isn't authoritative for that repository and sends no request. A connection that answers `404` or `403` for a repository isn't tried for it again for 24 hours.
   3. Read each PR with `GET /repos/{o}/{r}/pulls/{n}` and its stored ETag, least recently checked first, at most 100 per run. A `304` costs nothing.
   4. The reads count against the background budget of [Rate limits](#rate-limits-and-backoff): they stop when the token's remaining requests drop below the threshold and resume after the reset.
@@ -711,7 +725,7 @@ github-sync discovers pull requests, adds links and updates snapshots; it doesn'
 
 A null target turns that move off. New projects start with In Review and Done ([03](03-domain-model.md#project-ticket-landiaproject)).
 
-`closing` is read from the link in ticket state ([Links and snapshots](#links-and-snapshots)), so the rule doesn't depend on which operation touched the link last. Which branch a merge went into isn't in state: the `UPDATE_LINK_SNAPSHOT` or `ADD_LINK` that sets `merged` carries `mergedIntoDefaultBranch` in its input, and automation records it in its fired-events table. It comes from the snapshot's writer: github-sync compares the PR's base with the repository's default branch.
+`closing` is read from the link in ticket state ([Links and snapshots](#links-and-snapshots)), so the rule doesn't depend on which operation touched the link last. Which branch a merge went into isn't in state: the `UPDATE_LINK_SNAPSHOT` that sets `merged` carries `mergedIntoDefaultBranch` in its input, and automation records it in its fired-events table. It comes from the snapshot's writer: github-sync compares the PR's base with the repository's default branch. `ADD_LINK` has no such field, so github-sync adds a link to a PR that is already merged with `ADD_LINK` followed by an `UPDATE_LINK_SNAPSHOT {state: merged, mergedIntoDefaultBranch}`, and automation evaluates the merge on the second.
 
 **The fired-events table** is automation's own ([03](03-domain-model.md#switchboard-private-tables)). It has one row per ticket, PR key and event, with a state:
 
@@ -770,19 +784,19 @@ Paths are relative to `/api/ticket-landia/github`. "Member" means member or abov
 | `GET app/installations` | Admin, hosted only | The installations of the team's app | `[{installationId, accountLogin, repositoryCount}]` | M8 |
 | `GET connections/<connectionId>/installations` | The connection's owner, or an admin | The installations an `APP_USER` token reaches. `refresh=true` (**Check again**) skips the 60 s cache | `[{installationId, accountLogin}]`, and the install link when empty | M3 |
 | `GET connections/<connectionId>/repositories` | Admin | The repository picker: `installationId?`, `query?`, `cursor?` | `{repositories: [{githubRepoId, owner, name, private, issuesEnabled, boundToProject?}], nextCursor}` | M3 |
-| `GET connections/<connectionId>/repositories/<githubRepoId>/preview?projectId` | Admin | The binding preview: label mapping, open-issue count, tickets that can resume tracking | `{labels: {matching, toCreate}, openIssues, resumable}` | M3 |
+| `GET connections/<connectionId>/repositories/<githubRepoId>/preview?projectId` | Admin | The binding preview: label mapping, open-issue count, tickets that can resume tracking | `{labels: {matching, toCreate, missing: [{name, color}]}, openIssues, resumable}`; **Create all now** creates `missing` | M3 |
 | `POST repositories/<repositoryId>/resume-tracking` | Admin | **Resume tracking N tickets** ([Binding](#binding)); github-sync dispatches `REPOINT_ISSUE` and `RESUME_TRACKING` as the bot | `{resumed}` | M3 |
 | `POST repositories/<repositoryId>/sync` | Admin | **Sync now**: runs the repository's next run at once | `{queued: true}` | M3 |
 | `GET repositories/<repositoryId>/differences` | Admin | The mode-switch count: tracked tickets with a synced field that differs from `base` | `{differing}` | M3 |
 | `POST repositories/<repositoryId>/mode-switch` | Admin | Body `{keep: LOCAL \| REMOTE}`. Records the answer; the client then dispatches `UPDATE_REPOSITORY` | `{recorded: true}` | M3 |
 | `POST projects/<projectId>/status-holds/<statusId>/confirm` | Admin | P16 **Confirm**: clears the hold and queues a push for each held ticket | `{queued}` | M3 |
 | P16 **Revert** | Admin | No route: the admin's own `UPDATE_STATUS {id, category}`, with the previous category from the status route | — | M3 |
-| `GET status?workspaceId` | Member | Live sync status: per repository the last and next run, the pause reason, import progress, webhook health, the open mode-switch question and the status holds | `{repositories: [...]}` | M3 |
+| `GET status?workspaceId` | Member | Live sync status: per repository the last and next run, the pause reason, import progress, webhook health, the open mode-switch question and the status holds; per connection Connected, Reconnect needed or Rate limited; and whether Sign in with GitHub is offered | `{repositories: [...], connections: [{id, state, pausedUntil}], deviceFlow}` | M3 |
 | `GET tickets/<ticketId>` | Anyone who can read the ticket | A ticket's push state: queued, sending, error, rejected values, held fields, unposted comments | `{push, comments, publish}` | M3 |
 | `POST tickets/<ticketId>/refresh` | Member | Ticket **Refresh**: reads the issue and its comments now, which also finds deleted comments | `{queued: true}` | M3 |
 | `POST tickets/<ticketId>/retry` | Member | **Retry** and **Send to GitHub**: body `{commentId?}`. Clears the error, the rejected values and the agent holds of the ticket, or of one comment, and queues it | `{queued: true}` | M3 |
 | `GET tickets/<ticketId>/timeline` | Anyone who can read the ticket | The GitHub tab: the issue's timeline and milestone, read through the repository connection, cached 60 s | `{events, milestone}` | M3 |
-| `GET files/<opaque id>` | Anyone who can read the ticket | Resolves an attachment stand-in's id ([Body rendering](#body-rendering)); `404` for an unknown id or a ticket the caller can't read | `{workspaceSlug, ticketKey, attachmentId}` | M8 |
+| `GET files/<opaque id>` | Anyone who can read the ticket | Resolves an attachment stand-in's id ([Body rendering](#body-rendering)); `404` for an unknown id or a ticket the caller can't read | `{workspaceSlug, ticketKey, ticketId, attachmentId}` | M3 (the Connect route that opens it, M8) |
 | `GET issues?projectId&query` | Member | The picker of **Link GitHub issue**: issues of the project's repositories that no ticket tracks | `[{repositoryId, number, title, state}]` | M3 |
 | `GET issue?repositoryId&number` | Member | One issue's snapshot for the keep-which dialog | `{title, description, labels, assignees, state}` | M3 |
 | `POST issue/prepare` | Member | Body `{repositoryId, number}`. Reads the issue again, maps labels and assignees, and creates missing project labels as the bot | Every `LINK_ISSUE` field except `keep`, `revisionId` and `at` | M3 |
