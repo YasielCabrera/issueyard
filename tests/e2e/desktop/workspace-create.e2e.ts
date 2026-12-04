@@ -21,42 +21,44 @@ async function openSwitcher(page: Page) {
   return popover;
 }
 
-test("Create workspace adds a second workspace, and each row shows its role", async ({
-  page,
-}) => {
-  await onboard(page, "owner", "Acme");
-  await firstProject(page, "Tracker", "TL");
-  await anotherProject(page, "acme", "Operations", "OPS");
-  await (
-    await openSwitcher(page)
-  )
-    .getByRole("button", { name: t("switcher.create") })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: t("switcher.createTitle"),
-  });
-  await dialog.getByLabel(t("onboarding.workspace.name")).fill("Beta");
-  await dialog
-    .getByRole("button", { name: t("onboarding.workspace.create") })
-    .click();
-  await page.waitForURL(/\/beta$/);
-  await expect(page.getByText(t("project.first.title"))).toBeVisible();
+test(
+  "Create workspace adds a second workspace, and each row shows its role",
+  { tag: "@slow" },
+  async ({ page }) => {
+    await onboard(page, "owner", "Acme");
+    await firstProject(page, "Tracker", "TL");
+    await anotherProject(page, "acme", "Operations", "OPS");
+    await (
+      await openSwitcher(page)
+    )
+      .getByRole("button", { name: t("switcher.create") })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: t("switcher.createTitle"),
+    });
+    await dialog.getByLabel(t("onboarding.workspace.name")).fill("Beta");
+    await dialog
+      .getByRole("button", { name: t("onboarding.workspace.create") })
+      .click();
+    await page.waitForURL(/\/beta$/);
+    await expect(page.getByText(t("project.first.title"))).toBeVisible();
 
-  const popover = await openSwitcher(page);
-  for (const slug of ["acme", "beta"])
-    await expect(popover.locator(`[data-workspace-row=${slug}]`)).toContainText(
-      t("role.owner"),
-    );
-  // Acme is attached but not open: its projects come from its own drive.
-  await popover.locator("[data-workspace-row=acme]").hover();
-  await expect(
-    popover
-      .getByRole("region", { name: t("switcher.group.all") })
-      .locator("[data-project-row]"),
-  ).toHaveText([/OPS/, /TL/]);
-  await page.screenshot({
-    path: path.join(SCREENS, "switcher-two-workspaces.png"),
-  });
-  await popover.locator("[data-workspace-row=acme]").click();
-  await page.waitForURL(/\/acme(\/|$)/);
-});
+    const popover = await openSwitcher(page);
+    for (const slug of ["acme", "beta"])
+      await expect(
+        popover.locator(`[data-workspace-row=${slug}]`),
+      ).toContainText(t("role.owner"));
+    // Acme is attached but not open: its projects come from its own drive.
+    await popover.locator("[data-workspace-row=acme]").hover();
+    await expect(
+      popover
+        .getByRole("region", { name: t("switcher.group.all") })
+        .locator("[data-project-row]"),
+    ).toHaveText([/OPS/, /TL/]);
+    await page.screenshot({
+      path: path.join(SCREENS, "switcher-two-workspaces.png"),
+    });
+    await popover.locator("[data-workspace-row=acme]").click();
+    await page.waitForURL(/\/acme(\/|$)/);
+  },
+);

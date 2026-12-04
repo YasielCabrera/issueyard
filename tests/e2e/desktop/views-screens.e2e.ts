@@ -135,130 +135,140 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("every Views screen and state, from the board to the palette", async () => {
-  await page.goto(boardView);
-  await chooseTheme(page, "light");
-  await openBoard();
+test(
+  "every Views screen and state, from the board to the palette",
+  { tag: "@slow" },
+  async () => {
+    await page.goto(boardView);
+    await chooseTheme(page, "light");
+    await openBoard();
 
-  // A card opens the panel; ↑/↓ step through the view; Escape closes it.
-  await card("Write the docs").click();
-  await expect(page).toHaveURL(/[?&]ticket=TL-/);
-  await expect(panel()).toBeVisible();
-  await shot("panel-from-card");
-  await page.keyboard.press("Escape");
-  await expect(panel()).toHaveCount(0);
+    // A card opens the panel; ↑/↓ step through the view; Escape closes it.
+    await card("Write the docs").click();
+    await expect(page).toHaveURL(/[?&]ticket=TL-/);
+    await expect(panel()).toBeVisible();
+    await shot("panel-from-card");
+    await page.keyboard.press("Escape");
+    await expect(panel()).toHaveCount(0);
 
-  // The table, grouped by status, then by priority.
-  await page.keyboard.press("2");
-  await expect(page.getByTestId("ticket-table")).toBeVisible();
-  await expect(page.getByTestId("ticket-row")).toHaveCount(6);
-  await shot("table");
-  // The title, not the middle of the row, where a property's picker sits.
-  await page
-    .getByTestId("ticket-row")
-    .getByText("Fix label sync when the repository is archived")
-    .click();
-  await expect(panel()).toBeVisible();
-  await shot("panel-from-row");
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("1");
+    // The table, grouped by status, then by priority.
+    await page.keyboard.press("2");
+    await expect(page.getByTestId("ticket-table")).toBeVisible();
+    await expect(page.getByTestId("ticket-row")).toHaveCount(6);
+    await shot("table");
+    // The title, not the middle of the row, where a property's picker sits.
+    await page
+      .getByTestId("ticket-row")
+      .getByText("Fix label sync when the repository is archived")
+      .click();
+    await expect(panel()).toBeVisible();
+    await shot("panel-from-row");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("1");
 
-  // The filter bar with a priority condition.
-  await page.getByRole("button", { name: t("views.toolbar.filter") }).click();
-  await page.getByRole("option", { name: t("views.field.priority") }).click();
-  await shot("filter-picker");
-  await page.getByRole("option", { name: t("priority.HIGH") }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("ticket-card")).toHaveCount(1);
-  await shot("filtered-board");
-  await page
-    .getByRole("button", {
-      name: t("views.filter.remove", { field: t("views.field.priority") }),
-    })
-    .click();
-  await expect(page.getByTestId("ticket-card")).toHaveCount(6);
+    // The filter bar with a priority condition.
+    await page.getByRole("button", { name: t("views.toolbar.filter") }).click();
+    await page.getByRole("option", { name: t("views.field.priority") }).click();
+    await shot("filter-picker");
+    await page.getByRole("option", { name: t("priority.HIGH") }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("ticket-card")).toHaveCount(1);
+    await shot("filtered-board");
+    await page
+      .getByRole("button", {
+        name: t("views.filter.remove", { field: t("views.field.priority") }),
+      })
+      .click();
+    await expect(page.getByTestId("ticket-card")).toHaveCount(6);
 
-  // A column's + opens the dialog in that status.
-  await columns()
-    .filter({ hasText: "In Review" })
-    .getByRole("button", { name: t("views.board.newTicket") })
-    .click();
-  const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
-  await expect(
-    dialog.getByRole("button", {
-      name: t("ticket.property.status"),
-      exact: true,
-    }),
-  ).toContainText("In Review");
-  await shot("new-ticket-from-column");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+    // A column's + opens the dialog in that status.
+    await columns()
+      .filter({ hasText: "In Review" })
+      .getByRole("button", { name: t("views.board.newTicket") })
+      .click();
+    const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
+    await expect(
+      dialog.getByRole("button", {
+        name: t("ticket.property.status"),
+        exact: true,
+      }),
+    ).toContainText("In Review");
+    await shot("new-ticket-from-column");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
 
-  // Selection and the bulk bar.
-  await card("Fix login redirect").click({ modifiers: ["ControlOrMeta"] });
-  await card("Write the docs").click({ modifiers: ["ControlOrMeta"] });
-  await expect(page.getByTestId("bulk-bar")).toBeVisible();
-  await shot("bulk-bar");
-  await page.keyboard.press("Escape");
+    // Selection and the bulk bar.
+    await card("Fix login redirect").click({ modifiers: ["ControlOrMeta"] });
+    await card("Write the docs").click({ modifiers: ["ControlOrMeta"] });
+    await expect(page.getByTestId("bulk-bar")).toBeVisible();
+    await shot("bulk-bar");
+    await page.keyboard.press("Escape");
 
-  // The palette finds a ticket by its key and opens it.
-  await page.keyboard.press("ControlOrMeta+k");
-  const palette = page.getByRole("dialog", { name: t("palette.title") });
-  await palette.getByRole("combobox").fill("TL-1");
-  await expect(palette.getByRole("option").first()).toContainText("TL-1");
-  await shot("palette-ref");
-  await palette.getByRole("option").first().click();
-  await expect(page).toHaveURL(/[?&]ticket=TL-1\b/);
-  await expect(panel()).toBeVisible();
-  await panel()
-    .getByRole("button", { name: t("ticket.close") })
-    .click();
+    // The palette finds a ticket by its key and opens it.
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: t("palette.title") });
+    await palette.getByRole("combobox").fill("TL-1");
+    await expect(palette.getByRole("option").first()).toContainText("TL-1");
+    await shot("palette-ref");
+    await palette.getByRole("option").first().click();
+    await expect(page).toHaveURL(/[?&]ticket=TL-1\b/);
+    await expect(panel()).toBeVisible();
+    await panel()
+      .getByRole("button", { name: t("ticket.close") })
+      .click();
 
-  // Search in the palette, then All tickets and My tickets.
-  await expect(panel()).toHaveCount(0);
-  await page.getByRole("button", { name: t("header.search") }).click();
-  await palette.getByRole("combobox").fill("label sync");
-  await expect(
-    palette.getByRole("option").filter({ hasText: "Fix label sync" }),
-  ).toBeVisible();
-  await shot("palette-search");
-  await page.keyboard.press("Escape");
-  await page.goto(`/${world.slug}/all`);
-  await expect(page.getByTestId("ticket-card").first()).toBeVisible({
-    timeout: 60_000,
-  });
-  await shot("all-tickets");
-  await page.goto(`/${world.slug}/my`);
-  await expect(page.getByRole("main")).toContainText(t("views.tabs.assigned"));
-  await shot("my-tickets");
+    // Search in the palette, then All tickets and My tickets.
+    await expect(panel()).toHaveCount(0);
+    await page.getByRole("button", { name: t("header.search") }).click();
+    await palette.getByRole("combobox").fill("label sync");
+    await expect(
+      palette.getByRole("option").filter({ hasText: "Fix label sync" }),
+    ).toBeVisible();
+    await shot("palette-search");
+    await page.keyboard.press("Escape");
+    await page.goto(`/${world.slug}/all`);
+    await expect(page.getByTestId("ticket-card").first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await shot("all-tickets");
+    await page.goto(`/${world.slug}/my`);
+    await expect(page.getByRole("main")).toContainText(
+      t("views.tabs.assigned"),
+    );
+    await shot("my-tickets");
 
-  // Dark theme, the board and the panel.
-  await chooseTheme(page, "dark");
-  await openBoard();
-  await card("Review drag and drop").click();
-  await expect(panel()).toBeVisible();
-  await shot("panel-dark");
-  await page.keyboard.press("Escape");
-});
+    // Dark theme, the board and the panel.
+    await chooseTheme(page, "dark");
+    await openBoard();
+    await card("Review drag and drop").click();
+    await expect(panel()).toBeVisible();
+    await shot("panel-dark");
+    await page.keyboard.press("Escape");
+  },
+);
 
 // AC 12-7
-test("shows none of Connect's chrome, and /d/ and /settings lead to the workspace", async () => {
-  await page.goto(`/d/${world.driveId}`);
-  // /d/ lands on /$workspace, and that URL opens the last project (12 §6).
-  await expect(page).toHaveURL(new RegExp(`/${world.slug}/TL$`));
-  const sidebar = page.getByRole("navigation", { name: t("sidebar.label") });
-  await expect(sidebar).toContainText("Tracker");
-  // One sidebar, ours, and no Connect home cards or drive views.
-  await expect(page.locator("[data-slot=sidebar]")).toHaveCount(1);
-  await expect(page.getByText("Drives", { exact: true })).toHaveCount(0);
-  await expect(page.locator("[data-testid*=drive-view]")).toHaveCount(0);
-  for (const path of ["/settings", "/settings/packages"]) {
-    await page.goto(path);
-    // Home is the last workspace.
-    await expect(page).toHaveURL(new RegExp(`/${world.slug}(/[A-Z]+)?$`));
+test(
+  "shows none of Connect's chrome, and /d/ and /settings lead to the workspace",
+  { tag: "@slow" },
+  async () => {
+    await page.goto(`/d/${world.driveId}`);
+    // /d/ lands on /$workspace, and that URL opens the last project (12 §6).
+    await expect(page).toHaveURL(new RegExp(`/${world.slug}/TL$`));
+    const sidebar = page.getByRole("navigation", { name: t("sidebar.label") });
+    await expect(sidebar).toContainText("Tracker");
+    // One sidebar, ours, and no Connect home cards or drive views.
     await expect(page.locator("[data-slot=sidebar]")).toHaveCount(1);
-  }
-});
+    await expect(page.getByText("Drives", { exact: true })).toHaveCount(0);
+    await expect(page.locator("[data-testid*=drive-view]")).toHaveCount(0);
+    for (const path of ["/settings", "/settings/packages"]) {
+      await page.goto(path);
+      // Home is the last workspace.
+      await expect(page).toHaveURL(new RegExp(`/${world.slug}(/[A-Z]+)?$`));
+      await expect(page.locator("[data-slot=sidebar]")).toHaveCount(1);
+    }
+  },
+);
 
 /** Tabs through the page until focus comes back, returning each stop's ring. */
 async function tabStops(limit = 250) {
@@ -302,96 +312,108 @@ const controls = (scope: Locator) =>
   );
 
 // AC 12-8
-test("reaches every control by Tab with a visible ring in both themes, and nothing moves under reduced motion", async () => {
-  for (const theme of ["light", "dark"] as const) {
-    await chooseTheme(page, theme);
-    for (const path of ["/TL", "/TL?ticket=TL-2", "/settings/general"]) {
-      await page.goto(`/${world.slug}${path}`);
-      await expect(page.getByRole("main")).toBeVisible();
-      if (path === "/TL")
-        await expect(page.getByTestId("ticket-card")).toHaveCount(6);
-      if (path.includes("ticket=")) await expect(panel()).toBeVisible();
-      if (path.includes("settings"))
-        await expect(page.getByLabel(t("settings.workspace.name"))).toHaveValue(
-          "Acme",
+test(
+  "reaches every control by Tab with a visible ring in both themes, and nothing moves under reduced motion",
+  { tag: "@slow" },
+  async () => {
+    for (const theme of ["light", "dark"] as const) {
+      await chooseTheme(page, theme);
+      for (const path of ["/TL", "/TL?ticket=TL-2", "/settings/general"]) {
+        await page.goto(`/${world.slug}${path}`);
+        await expect(page.getByRole("main")).toBeVisible();
+        if (path === "/TL")
+          await expect(page.getByTestId("ticket-card")).toHaveCount(6);
+        if (path.includes("ticket=")) await expect(panel()).toBeVisible();
+        if (path.includes("settings"))
+          await expect(
+            page.getByLabel(t("settings.workspace.name")),
+          ).toHaveValue("Acme");
+        const stops = await tabStops();
+        expect(stops.length).toBeGreaterThan(5);
+        const unringed = stops
+          .filter((s) => s.visible && !s.ring)
+          .map((s) => s.html);
+        expect(unringed, `${theme} ${path}: stops without a ring`).toEqual([]);
+        const reached = new Set(stops.map((s) => s.id));
+        const missed = await controls(page.locator("body")).evaluateAll(
+          (els, ids) =>
+            els
+              .filter((el) => {
+                const reached = (node: Element) =>
+                  ids.includes((node as HTMLElement).dataset.tabStop ?? "");
+                if (el.closest("[aria-hidden=true], [inert]") || reached(el))
+                  return false;
+                // A tab list is one Tab stop, its other tabs a roving tabindex
+                // reached with the arrow keys (the WAI-ARIA tabs pattern).
+                const group = el.closest("[role=tablist], [role=radiogroup]");
+                return !(
+                  group && [...group.querySelectorAll("*")].some(reached)
+                );
+              })
+              .map((el) => el.outerHTML.slice(0, 120)),
+          [...reached],
         );
-      const stops = await tabStops();
-      expect(stops.length).toBeGreaterThan(5);
-      const unringed = stops
-        .filter((s) => s.visible && !s.ring)
-        .map((s) => s.html);
-      expect(unringed, `${theme} ${path}: stops without a ring`).toEqual([]);
-      const reached = new Set(stops.map((s) => s.id));
-      const missed = await controls(page.locator("body")).evaluateAll(
-        (els, ids) =>
-          els
-            .filter((el) => {
-              const reached = (node: Element) =>
-                ids.includes((node as HTMLElement).dataset.tabStop ?? "");
-              if (el.closest("[aria-hidden=true], [inert]") || reached(el))
-                return false;
-              // A tab list is one Tab stop, its other tabs a roving tabindex
-              // reached with the arrow keys (the WAI-ARIA tabs pattern).
-              const group = el.closest("[role=tablist], [role=radiogroup]");
-              return !(group && [...group.querySelectorAll("*")].some(reached));
-            })
-            .map((el) => el.outerHTML.slice(0, 120)),
-        [...reached],
-      );
-      expect(missed, `${theme} ${path}: controls Tab never reached`).toEqual(
-        [],
-      );
+        expect(missed, `${theme} ${path}: controls Tab never reached`).toEqual(
+          [],
+        );
+      }
     }
-  }
 
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`/${world.slug}/TL`);
-  await card("Write the docs").click();
-  await expect(panel()).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+k");
-  const moving = await page.evaluate(() =>
-    document
-      .getAnimations()
-      .filter((a) => {
-        const effect = a.effect as KeyframeEffect | null;
-        const timing = effect?.getComputedTiming();
-        return (timing?.duration as number) > 0;
-      })
-      .map((a) => (a.effect as KeyframeEffect).target?.outerHTML.slice(0, 80)),
-  );
-  expect(moving).toEqual([]);
-  await page.keyboard.press("Escape");
-  await page.emulateMedia({ reducedMotion: null });
-});
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/${world.slug}/TL`);
+    await card("Write the docs").click();
+    await expect(panel()).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    const moving = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => {
+          const effect = a.effect as KeyframeEffect | null;
+          const timing = effect?.getComputedTiming();
+          return (timing?.duration as number) > 0;
+        })
+        .map((a) =>
+          (a.effect as KeyframeEffect).target?.outerHTML.slice(0, 80),
+        ),
+    );
+    expect(moving).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.emulateMedia({ reducedMotion: null });
+  },
+);
 
 // AC 12-9
-test("shows a rail at 800 px and a sheet at 700 px, with no horizontal page scroll", async () => {
-  for (const width of [800, 700]) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const path of ["/TL", "/my", "/settings/general"]) {
-      await page.goto(`/${world.slug}${path}`);
-      await expect(page.getByRole("main")).toBeVisible();
-      if (width === 800)
-        await expect(page.locator("[data-slot=sidebar]")).toHaveAttribute(
-          "data-state",
-          "collapsed",
-        );
-      else {
-        await expect(page.locator("[data-slot=sidebar]:visible")).toHaveCount(
-          0,
-        );
-        await page
-          .getByRole("button", { name: t("header.toggleSidebar") })
-          .click();
-        await expect(page.locator("[data-mobile=true]")).toBeVisible();
-        await page.keyboard.press("Escape");
+test(
+  "shows a rail at 800 px and a sheet at 700 px, with no horizontal page scroll",
+  { tag: "@slow" },
+  async () => {
+    for (const width of [800, 700]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ["/TL", "/my", "/settings/general"]) {
+        await page.goto(`/${world.slug}${path}`);
+        await expect(page.getByRole("main")).toBeVisible();
+        if (width === 800)
+          await expect(page.locator("[data-slot=sidebar]")).toHaveAttribute(
+            "data-state",
+            "collapsed",
+          );
+        else {
+          await expect(page.locator("[data-slot=sidebar]:visible")).toHaveCount(
+            0,
+          );
+          await page
+            .getByRole("button", { name: t("header.toggleSidebar") })
+            .click();
+          await expect(page.locator("[data-mobile=true]")).toBeVisible();
+          await page.keyboard.press("Escape");
+        }
+        // The board's track scrolls inside itself; the page never does.
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        await shot(`width-${width}${path.replace(/\//g, "-")}`);
       }
-      // The board's track scrolls inside itself; the page never does.
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(width);
-      await shot(`width-${width}${path.replace(/\//g, "-")}`);
     }
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
-});
+    await page.setViewportSize({ width: 1440, height: 900 });
+  },
+);

@@ -61,7 +61,7 @@ The scaffold's `Dockerfile` and `docker/` folder are removed in M0 ([02](02-arch
 | Powerhouse | `6.3.0-dev.17`, exact | `package.json` ([02](02-architecture.md#versioning)) |
 | Rust and the Tauri CLI | Stable | Needed only for `ph run desktop dev` and `ph run desktop build`; CI installs them in the desktop job |
 
-A new checkout runs `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check` and `pnpm test:coverage`, which is what the `check` and `unit` jobs run.
+A new checkout runs `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `pnpm test:coverage` and `pnpm test:unit`, which is what the `check` and `unit` jobs run.
 
 Before changing code, read the Powerhouse docs installed with the project (`node_modules/@powerhousedao/ph-cli/dist/docs/README.md`), as `AGENTS.md` says. Where they differ from these specs on how the platform behaves, the docs win and the spec gets a fix in the same pull request.
 

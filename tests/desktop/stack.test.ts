@@ -440,6 +440,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
 
     it(
       "reuses its secrets at the next start and keeps the install unclaimed",
+      { tags: ["slow"], timeout: 2 * START },
       async () => {
         const dataDir = freshDataDir("second-start");
         const first = await startDesktopStack({ ...ports, dataDir });
@@ -463,11 +464,11 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           rmSync(dataDir, { recursive: true, force: true });
         }
       },
-      2 * START,
     );
 
     it(
       "makes the install record's address the admin at start",
+      { tags: ["slow"], timeout: START },
       async () => {
         const dataDir = freshDataDir("record");
         const dir = path.join(dataDir, ".ph", "ticket-landia");
@@ -489,12 +490,12 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           rmSync(dataDir, { recursive: true, force: true });
         }
       },
-      START,
     );
 
     // AC 15-3
     it(
       "sets the claimed address as the only admin, and keeps the host key's delegation, at the next start",
+      { tags: ["slow"], timeout: 2 * START },
       async () => {
         const dataDir = freshDataDir("claimed");
         const first = await startDesktopStack({
@@ -540,7 +541,6 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           rmSync(dataDir, { recursive: true, force: true });
         }
       },
-      2 * START,
     );
 
     // AC 15-4
@@ -598,6 +598,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
     // AC 02-1
     it(
       "starts the hosted switchboard host with exactly its plugins, and no claim route",
+      { tags: ["slow"], timeout: START },
       async () => {
         const url = `http://127.0.0.1:${switchboardPort}`;
         const host = await startPhRun({
@@ -622,33 +623,36 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           await host.stop();
         }
       },
-      START,
     );
 
     // AC 02-1
-    it("passes ph host check for every host", () => {
-      const hosts = [
-        "assistant",
-        "connect",
-        "desktop",
-        "dev",
-        "switchboard",
-        "vetra",
-      ];
-      for (const host of hosts) {
-        const check = spawnSync(
-          path.join(projectRoot, "node_modules", ".bin", "ph-cli"),
-          ["host", "check", host],
-          {
-            cwd: projectRoot,
-            encoding: "utf8",
-          },
-        );
-        expect(
-          `${host}: ${check.status}\n${check.stdout}${check.stderr}`,
-        ).toMatch(new RegExp(`^${host}: 0\\n`));
-      }
-    }, 120_000);
+    it(
+      "passes ph host check for every host",
+      { tags: ["slow"], timeout: 120_000 },
+      () => {
+        const hosts = [
+          "assistant",
+          "connect",
+          "desktop",
+          "dev",
+          "switchboard",
+          "vetra",
+        ];
+        for (const host of hosts) {
+          const check = spawnSync(
+            path.join(projectRoot, "node_modules", ".bin", "ph-cli"),
+            ["host", "check", host],
+            {
+              cwd: projectRoot,
+              encoding: "utf8",
+            },
+          );
+          expect(
+            `${host}: ${check.status}\n${check.stdout}${check.stderr}`,
+          ).toMatch(new RegExp(`^${host}: 0\\n`));
+        }
+      },
+    );
 
     // AC 17-2
     it("builds the root with pnpm build, and every workspace package with pnpm -r --if-present build", () => {

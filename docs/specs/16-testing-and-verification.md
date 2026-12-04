@@ -72,18 +72,21 @@ The current milestone is the `MILESTONE` value in the CI configuration (`.github
 
 ## CI jobs
 
+Each pull-request job finishes in under two minutes on GitHub's two-core runners, and stops at five. A test too long for that is tagged slow: the pull-request jobs skip it, a local run includes it, and the scheduled `slow` job runs it. AGENTS.md, "CI under two minutes", has the rules. The `unit`, `api`, `sync` and `e2e` jobs run as shards, each a share of the files.
+
 | Job | Runs | Fails when |
 |---|---|---|
 | `check` | `pnpm tsc` (the root, `hosts/` and, after `ph run connect build` has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `ph host check`, link and anchor check over `docs/specs/` | Any error; a broken anchor |
-| `unit` | Reducer and processor tests, with `pnpm test:coverage` | A failure, or reducer coverage under 95% |
+| `unit` | Reducer and processor tests, in two shards: `pnpm test:coverage` runs the reducer tests with coverage, `pnpm test:unit` the rest | A failure, or reducer coverage under 95% |
 | `desktop` | From M7: `ph run connect build`, `ph build`, `ph run desktop build` on Windows, macOS and Linux runners with Rust and the Tauri CLI. Before M7 no job needs the native shell: the `e2e` job runs the `desktop` host headless | A build failure |
-| `api` | Subgraph, route and MCP tests, filter parity | A failure |
-| `sync` | Two-reactor suite | A failure |
-| `e2e` | Playwright against the `desktop` host in CI mode | A failure; a screenshot diff over 0.5% of pixels against the approved reference for the parity screens ([12](12-design-system.md#8-acceptance-criteria)) |
+| `api` | Subgraph, route and MCP tests, filter parity, the Switchboard tests of `tests/api/`, in three shards | A failure |
+| `sync` | Two-reactor suite, in two shards | A failure |
+| `e2e` | Playwright against the standalone Connect, in two shards, and against the `desktop` host in CI mode, in three | A failure; a screenshot diff over 0.5% of pixels against the approved reference for the parity screens ([12](12-design-system.md#8-acceptance-criteria)) |
 | `topology` | The compose topology, from M8 | A failure |
-| `tokens` | Token coverage, APCA contrast, single-build stylesheet check ([12](12-design-system.md#8-acceptance-criteria)) | Any token or pair out of range; a compiled stylesheet import |
+| `build` | One Connect build and `ph build`, then what reads them: token coverage, APCA contrast and the single-build stylesheet check ([12](12-design-system.md#8-acceptance-criteria)), and the `desktop` host's own suite (`pnpm test:desktop`) | Any token or pair out of range; a compiled stylesheet import; a failed `desktop` host test |
 | `perf` | Seeded 2,000 and 10,000 workspaces, recorded traces | A budget over on three consecutive runs |
 | `criteria` | Reads every numbered acceptance criterion in `docs/specs/*.md` with its tags and maps it to a test by id (`// AC 05-12`). Writes the release checklist from the `[manual]` criteria. Checks the error tables of 03, 05, 07 and 09 against `errors.json` ([17](17-engineering-conventions.md#error-catalog)). Runs the other checks 17 assigns to it: the JSX-literal script, the configuration keys read by code, the import boundaries | A criterion without a milestone tag; an automated criterion at or below `MILESTONE` without a test; a test id that names no criterion; an error in a spec table and not in `errors.json`, or the reverse |
+| `slow` | On the nightly schedule and on a manual run: the tests tagged slow, which the jobs above skip | A failure |
 | `nightly` | The staging run: every `[staging]` criterion at or below `MILESTONE`. The GitHub suite against the sandbox organization, which also re-records fixtures; from M8, the suite against a self-hosted deployment | A failure; a recording diff that changes a passing test |
 
 ## Spikes

@@ -44,7 +44,7 @@ test.describe("AC 12-10 loading screen", () => {
 });
 
 // AC 12-5
-test.describe("AC 12-5 dark mode", () => {
+test.describe("AC 12-5 dark mode", { tag: "@slow" }, () => {
   test("the theme menu changes every surface and survives a reload", async ({
     page,
   }) => {
