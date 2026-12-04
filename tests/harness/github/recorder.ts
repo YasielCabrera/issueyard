@@ -31,7 +31,9 @@ export function recordingFetch(
 ): typeof fetch {
   return async (input, init = {}) => {
     const response = await target(input, init);
-    const url = new URL(typeof input === "string" ? input : input.toString());
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+    );
     if (url.host !== "api.github.com") return response;
     const text = await response.clone().text();
     const headers: Record<string, string> = {};

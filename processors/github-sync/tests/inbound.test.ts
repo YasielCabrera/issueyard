@@ -89,7 +89,7 @@ describe("polling", () => {
       family: "GITHUB",
       summary: { fields: ["title"] },
     });
-    const timeline = activityEntries(operations as never, names());
+    const timeline = activityEntries(operations, names());
     const last = timeline.at(-1)!;
     expect(last.family).toBe("github");
     expect(last.values).toEqual({ fields: "title" });

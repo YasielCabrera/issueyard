@@ -94,7 +94,7 @@ export function ProjectRepositories(props: {
   const run = (action: ProjectAction) =>
     void save(() => dispatchAsync(props.dispatch, action));
   const update = (id: string, patch: Record<string, unknown>) =>
-    run(Project.actions.updateRepository({ id, ...patch, at: at() } as never));
+    run(Project.actions.updateRepository({ id, ...patch, at: at() }));
   const connections = workspace.state.global.githubConnections;
   const intake = p.statuses.filter((status) => INTAKE.has(status.category));
   const now = props.now ?? new Date();
@@ -222,7 +222,7 @@ export function ProjectRepositories(props: {
                       onValueChange={(value) =>
                         void changeMode(
                           repository.id,
-                          repository.syncMode as SyncMode,
+                          repository.syncMode,
                           value as SyncMode,
                         )
                       }
@@ -422,7 +422,10 @@ function AddRepositoryDialog(props: {
     props.connections[0]?.id ?? "",
   );
   const [query, setQuery] = useState("");
-  const [repositories, setRepositories] = useState<PickerRepository[]>();
+  const [found, setFound] = useState<{
+    key: string;
+    list: PickerRepository[];
+  }>();
   const [chosen, setChosen] = useState<PickerRepository>();
   const [mode, setMode] = useState<SyncMode>("TWO_WAY");
   const intake = p.statuses.filter((status) => INTAKE.has(status.category));
@@ -432,22 +435,30 @@ function AddRepositoryDialog(props: {
       "",
   );
   const [closedSince, setClosedSince] = useState("");
-  const [preview, setPreview] = useState<Preview>();
+  const [previewed, setPreviewed] = useState<{ key: string; value: Preview }>();
   const [resume, setResume] = useState(true);
+  const listKey = `${connectionId}|${query}`;
+  const repositories = found?.key === listKey ? found.list : undefined;
   useEffect(() => {
     if (!connectionId) return;
-    setRepositories(undefined);
     api.repositories(workspaceId, connectionId, { query }).then(
-      (answer) => setRepositories(answer.repositories),
-      () => setRepositories([]),
+      (answer) =>
+        setFound({
+          key: `${connectionId}|${query}`,
+          list: answer.repositories,
+        }),
+      () => setFound({ key: `${connectionId}|${query}`, list: [] }),
     );
   }, [api, workspaceId, connectionId, query]);
+  const previewKey = chosen ? `${connectionId}|${chosen.githubRepoId}` : "";
+  const preview = previewed?.key === previewKey ? previewed.value : undefined;
   useEffect(() => {
-    setPreview(undefined);
     if (!chosen) return;
-    api
-      .preview(connectionId, chosen.githubRepoId, project.header.id)
-      .then(setPreview, () => undefined);
+    const key = `${connectionId}|${chosen.githubRepoId}`;
+    api.preview(connectionId, chosen.githubRepoId, project.header.id).then(
+      (value) => setPreviewed({ key, value }),
+      () => undefined,
+    );
   }, [api, connectionId, chosen, project.header.id]);
   const connection = props.connections.find((c) => c.id === connectionId);
   const importNow = async () => {

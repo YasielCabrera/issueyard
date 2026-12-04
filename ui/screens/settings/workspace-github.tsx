@@ -173,7 +173,7 @@ export function WorkspaceGitHub(props: {
           {t("github.revoke")}
         </p>
       </SettingsGroup>
-      {api && (
+      {api && connecting && (
         <ConnectGitHubDialog
           open={connecting}
           onOpenChange={setConnecting}
@@ -216,14 +216,11 @@ export function ConnectGitHubDialog(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [pasted, setPasted] = useState("");
+  // The dialog mounts each time it opens, so its state starts fresh.
   useEffect(() => {
-    if (!props.open) return;
-    setStep({ kind: "choose" });
-    setError(undefined);
-    setPasted("");
     api.localAccounts(workspaceId).then(setAccounts, () => setAccounts([]));
     api.secrets(workspaceId).then(setSecrets, () => setSecrets([]));
-  }, [props.open, api, workspaceId]);
+  }, [api, workspaceId]);
 
   const finish = useCallback(
     async (grant: Promise<Grant>, appUser = false) => {

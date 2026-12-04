@@ -23,7 +23,7 @@ import { GitHubError } from "./errors.js";
 import { descriptionHash } from "./body.js";
 import { Scheduler } from "./schedule.js";
 import type { GithubSyncDB } from "./schema.js";
-import { TokenSources } from "./sources.js";
+import type { TokenSources } from "./sources.js";
 import { SyncTables } from "./tables.js";
 import {
   bodyContextOf,

@@ -51,9 +51,9 @@ const MODELS: Record<
     utils: { createDocument(): unknown };
   }
 > = {
-  "ticket-landia/ticket": Ticket as never,
-  "ticket-landia/project": Project as never,
-  "ticket-landia/workspace": Workspace as never,
+  "ticket-landia/ticket": Ticket,
+  "ticket-landia/project": Project,
+  "ticket-landia/workspace": Workspace,
 };
 
 process.env.TICKET_LANDIA_TOKEN_KEY ??= Buffer.alloc(32, 7).toString("base64");
@@ -67,7 +67,9 @@ export type Transport = {
 };
 
 /** The clock a world runs on: a `TestClock`, or wall time in the staging suite. */
-export type WorldClock = TestClock | (Clock & { iso(): string; advance(ms: number): void });
+export type WorldClock =
+  | TestClock
+  | (Clock & { iso(): string; advance(ms: number): void });
 
 export class World {
   readonly docs = new Map<string, Doc>();
@@ -112,7 +114,11 @@ export class World {
       createTestRelationalDb() as unknown as IRelationalDb<GithubSyncDB>;
     await up(this.db);
     resetClientState();
-    const store = new TokenStore(this.db, this.clock, this.transport.resolveHost);
+    const store = new TokenStore(
+      this.db,
+      this.clock,
+      this.transport.resolveHost,
+    );
     const sources = new TokenSources(store, {
       clock: this.clock,
       exec: this.transport.exec,
@@ -125,7 +131,7 @@ export class World {
     });
     const ports: ServicePorts = {
       clock: this.clock,
-      read: async (id) => this.docs.get(id) as never,
+      read: async (id) => this.docs.get(id),
       execute: async (id, actions) => this.apply(id, actions, BOT, BOT_KEY),
       createInDrive: async (_driveId, document) => {
         if (this.crashOn?.("create", document.header.id))
@@ -290,7 +296,7 @@ export class World {
           rosterId: null,
           ...defaults,
           at: this.clock.iso(),
-        } as never),
+        }),
       ],
       BOT,
       BOT_KEY,
@@ -401,20 +407,20 @@ export class World {
   }
 
   workspaceView(): WorkspaceView {
-    return workspaceOf(this.docs.get(WORKSPACE_ID) as never)!;
+    return workspaceOf(this.docs.get(WORKSPACE_ID))!;
   }
 
   projectView(id = this.projectId): ProjectView {
-    return projectOf(this.docs.get(id) as never)!;
+    return projectOf(this.docs.get(id))!;
   }
 
   ticket(id: string): TicketView {
-    return ticketOf(this.docs.get(id) as never)!;
+    return ticketOf(this.docs.get(id))!;
   }
 
   tickets(): TicketView[] {
     return [...this.docs.values()].flatMap((doc) => {
-      const ticket = ticketOf(doc as never);
+      const ticket = ticketOf(doc);
       return ticket ? [ticket] : [];
     });
   }

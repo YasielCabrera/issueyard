@@ -15,7 +15,9 @@ afterEach(async () => {
 describe("the sandbox recording", () => {
   // AC 16-9
   it("replays the nightly suite's import, quiet poll and title edit without network", async () => {
-    const recording = loadRecording(join(REPO_ROOT, "tests/fixtures/github/sandbox.json"));
+    const recording = loadRecording(
+      join(REPO_ROOT, "tests/fixtures/github/sandbox.json"),
+    );
     const meta = recording.meta as {
       owner: string;
       name: string;
@@ -40,13 +42,19 @@ describe("the sandbox recording", () => {
       "staging: import fixture",
     );
     const ticketId = world.ticketOfIssue(meta.runIssue)!.id;
-    for (let run = 0; run < 30 && world.ticket(ticketId).title !== meta.editedTitle; run++) {
+    for (
+      let run = 0;
+      run < 30 && world.ticket(ticketId).title !== meta.editedTitle;
+      run++
+    ) {
       clock.advance(5_000);
       await world.service.scheduler.runNow(repositoryId, false);
       await world.settle();
     }
     expect(world.ticket(ticketId).title).toBe(meta.editedTitle);
     expect(github.misses).toEqual([]);
-    expect(github.log.every((entry) => entry.host === "api.github.com")).toBe(true);
+    expect(github.log.every((entry) => entry.host === "api.github.com")).toBe(
+      true,
+    );
   });
 });

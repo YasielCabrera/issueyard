@@ -612,7 +612,7 @@ export class Engine {
       removeAssignees: apply.removeAssignees,
       base: apply.base,
       at,
-    } as never);
+    });
   }
 
   private async endOfColumn(projectId: string, statusId: string, after = 0) {
@@ -808,7 +808,7 @@ export class Engine {
         githubLogin: issue.user?.login ?? null,
       },
       at: ISO(this.ports.clock.now()),
-    } as never);
+    });
   }
 
   private async linkAction(
@@ -847,7 +847,7 @@ export class Engine {
         statusId: ticket.statusId,
       },
       at: ISO(this.ports.clock.now()),
-    } as never);
+    });
   }
 
   /** A published ticket's issue, found by its marker before `LINK_ISSUE` landed (08 "Publishing"). */
@@ -1206,7 +1206,7 @@ export class Engine {
         state: issue.body.state,
         source: "AUTOMATION",
         at,
-      } as never),
+      }),
     ]);
   }
 

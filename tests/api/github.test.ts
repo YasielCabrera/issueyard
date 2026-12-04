@@ -30,6 +30,11 @@ let dave: TestIdentity;
 const traffic: string[] = [];
 
 /** The harness loads the package as `ticket-landia-test-package`; production serves `/api/ticket-landia/`. */
+/** A route's JSON answer, loosely: each test reads the fields it expects. */
+type Answer = Record<string, string> & {
+  repositories?: { lastSyncedAt: string | null }[];
+};
+
 const base = () => `${tracker.switchboard.url}/api/ticket-landia-test-package/`;
 
 async function route(
@@ -49,7 +54,10 @@ async function route(
   });
   const text = await response.text();
   traffic.push(JSON.stringify(body ?? {}), text);
-  return { status: response.status, body: text ? JSON.parse(text) : null };
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : {}) as Answer,
+  };
 }
 
 async function gql<T = Record<string, unknown>>(
@@ -76,10 +84,8 @@ async function deviceGrant(caller: TestIdentity, login: string) {
     workspaceId: workspace.workspaceId,
   });
   expect(started.status).toBe(200);
-  expect(started.body).toMatchObject({
-    userCode: expect.any(String),
-    verificationUri: "https://github.com/login/device",
-  });
+  expect(started.body.userCode).toMatch(/\S/);
+  expect(started.body.verificationUri).toBe("https://github.com/login/device");
   const path = `github/device/${started.body.attemptId}?workspaceId=${workspace.workspaceId}`;
   expect((await route("GET", path, caller)).body).toEqual({
     status: "pending",
@@ -87,7 +93,7 @@ async function deviceGrant(caller: TestIdentity, login: string) {
   github.approveDevice(started.body.userCode, login);
   const done = await route("GET", path, caller);
   expect(done.body).toMatchObject({ status: "done", accountLogin: login });
-  return done.body.grantId as string;
+  return done.body.grantId;
 }
 
 beforeAll(async () => {
@@ -158,12 +164,10 @@ describe("Connect GitHub", () => {
     )!;
     expect(profile.githubLogin).toBe("alice-gh");
     expect(profile.githubUserId).toEqual(expect.any(Number));
-    expect(state.githubConnections).toEqual([
-      expect.objectContaining({
-        kind: "APP_USER",
-        secretRef: expect.not.stringMatching(/^gh[our]_/),
-      }),
+    expect(state.githubConnections.map((item) => item.kind)).toEqual([
+      "APP_USER",
     ]);
+    expect(state.githubConnections[0].secretRef).not.toMatch(/^gh[our]_/);
 
     const operations = await tracker.switchboard.client.read.getOperations(
       workspace.workspaceId,
@@ -229,10 +233,10 @@ describe("routes", () => {
           `github/status?workspaceId=${workspace.workspaceId}`,
           alice,
         ),
-      (answer) => answer.body?.repositories?.[0]?.lastSyncedAt != null,
+      (answer) => answer.body.repositories?.[0]?.lastSyncedAt != null,
       15_000,
     );
-    expect(status.body.repositories[0]).toMatchObject({
+    expect(status.body.repositories?.[0]).toMatchObject({
       repositoryId,
       error: null,
     });

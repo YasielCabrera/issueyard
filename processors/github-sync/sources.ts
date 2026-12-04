@@ -31,8 +31,8 @@ export const execFileText: ExecFile = (file, args) =>
       [...args],
       { timeout: 10_000, windowsHide: true },
       (error, stdout, stderr) => {
-        if (error) reject(error);
-        else resolve({ stdout: String(stdout), stderr: String(stderr) });
+        if (error) reject(new Error(`${file} failed`, { cause: error }));
+        else resolve({ stdout, stderr });
       },
     );
   });
@@ -445,7 +445,10 @@ export async function ghAccounts(
         })),
     );
   } catch (error) {
-    const output = error as { stdout?: string; stderr?: string };
+    const output = ((error as { cause?: unknown }).cause ?? error) as {
+      stdout?: string;
+      stderr?: string;
+    };
     const text = `${output.stdout ?? ""}\n${output.stderr ?? ""}`;
     return [...text.matchAll(/Logged in to (\S+) account (\S+)/g)].map(
       (match) => ({ host: match[1].toLowerCase(), login: match[2] }),

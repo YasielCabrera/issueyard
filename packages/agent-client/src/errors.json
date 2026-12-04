@@ -1172,6 +1172,20 @@
       }
     },
     {
+      "code": "RECONNECT_NEEDED",
+      "raisedBy": ["the GitHub routes of 08", "setMemberGitHub"],
+      "sentence": {
+        "en": "GitHub stopped accepting this connection. Reconnect it in Settings → GitHub."
+      }
+    },
+    {
+      "code": "GITHUB_UNAVAILABLE",
+      "raisedBy": ["the GitHub routes of 08"],
+      "sentence": {
+        "en": "GitHub can't be reached right now. Try again."
+      }
+    },
+    {
       "code": "DEAD_LETTER_NOT_FOUND",
       "raisedBy": ["clearDeadLetter"],
       "sentence": {

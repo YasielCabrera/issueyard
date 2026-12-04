@@ -57,12 +57,14 @@ async function github<T>(path: string, init: RequestInit = {}): Promise<T> {
       "user-agent": "ticket-landia-staging",
     },
   });
-  if (!response.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${response.status}`);
+  if (!response.ok)
+    throw new Error(`${init.method ?? "GET"} ${path}: ${response.status}`);
   return (await response.json()) as T;
 }
 
 const rateUsed = async () =>
-  (await github<{ resources: { core: { used: number } } }>("/rate_limit")).resources.core.used;
+  (await github<{ resources: { core: { used: number } } }>("/rate_limit"))
+    .resources.core.used;
 
 beforeAll(async () => {
   token =
@@ -79,7 +81,9 @@ beforeAll(async () => {
         body: JSON.stringify({ state: "closed", state_reason: "not_planned" }),
       });
   const fixture = (
-    await github<{ title: string }[]>(`/repos/${OWNER}/${NAME}/issues?state=open&per_page=100`)
+    await github<{ title: string }[]>(
+      `/repos/${OWNER}/${NAME}/issues?state=open&per_page=100`,
+    )
   ).some((issue) => issue.title === "staging: import fixture");
   if (!fixture)
     await github(`/repos/${OWNER}/${NAME}/issues`, {
@@ -120,8 +124,10 @@ beforeAll(async () => {
   recording = newRecording();
   const real = recordingFetch(globalThis.fetch, recording);
   world = new World(wall, new GitHubDouble(), {
-    fetch: (input, init) => (recordingOn ? real : globalThis.fetch)(input, init),
-    resolveHost: async (host) => (await lookup(host, { all: true })).map((row) => row.address),
+    fetch: (input, init) =>
+      (recordingOn ? real : globalThis.fetch)(input, init),
+    resolveHost: async (host) =>
+      (await lookup(host, { all: true })).map((row) => row.address),
     exec,
     clientId: "",
   });
@@ -131,7 +137,12 @@ beforeAll(async () => {
   await world.connectGhCli(login);
   repositoryId = await world.bind({ owner: OWNER, name: NAME, id: repo.id });
   await world.settle();
-  recording.meta = { owner: OWNER, name: NAME, githubRepoId: repo.id, runIssue };
+  recording.meta = {
+    owner: OWNER,
+    name: NAME,
+    githubRepoId: repo.id,
+    runIssue,
+  };
 }, 120_000);
 
 afterAll(async () => {
@@ -145,37 +156,50 @@ afterAll(async () => {
 
 describe("the sandbox repository", () => {
   // AC 16-9
-  it("imports the sandbox's open issues and polls it", { timeout: 120_000 }, async () => {
-    const titles = world.tickets().map((ticket) => ticket.title);
-    expect(titles).toContain("staging: import fixture");
-    expect(world.ticketOfIssue(runIssue)).toBeDefined();
-    expect(world.projectView().labels.map((label) => label.name)).toContain("staging");
-    const from = recording.exchanges.length;
-    await world.service.scheduler.runNow(repositoryId, false);
-    await world.settle();
-    expect(recording.exchanges.length).toBeGreaterThan(from);
-  });
-
-  // AC 08-10
-  it("shows a title edited on GitHub on the ticket within 90 s", { timeout: 150_000 }, async () => {
-    const title = `staging: edit renamed ${Date.now()}`;
-    const ticketId = world.ticketOfIssue(runIssue)!.id;
-    const started = Date.now();
-    await github(`/repos/${OWNER}/${NAME}/issues/${runIssue}`, {
-      method: "PATCH",
-      body: JSON.stringify({ title }),
-    });
-    while (world.ticket(ticketId).title !== title && Date.now() - started < 90_000) {
+  it(
+    "imports the sandbox's open issues and polls it",
+    { timeout: 120_000 },
+    async () => {
+      const titles = world.tickets().map((ticket) => ticket.title);
+      expect(titles).toContain("staging: import fixture");
+      expect(world.ticketOfIssue(runIssue)).toBeDefined();
+      expect(world.projectView().labels.map((label) => label.name)).toContain(
+        "staging",
+      );
+      const from = recording.exchanges.length;
       await world.service.scheduler.runNow(repositoryId, false);
       await world.settle();
-      if (world.ticket(ticketId).title !== title) await sleep(5_000);
-    }
-    expect(world.ticket(ticketId).title).toBe(title);
-    expect(Date.now() - started).toBeLessThanOrEqual(90_000);
-    recording.meta = { ...recording.meta, editedTitle: title };
-    recordingOn = false;
-    saveRecording(SANDBOX_RECORDING, recording);
-  });
+      expect(recording.exchanges.length).toBeGreaterThan(from);
+    },
+  );
+
+  // AC 08-10
+  it(
+    "shows a title edited on GitHub on the ticket within 90 s",
+    { timeout: 150_000 },
+    async () => {
+      const title = `staging: edit renamed ${Date.now()}`;
+      const ticketId = world.ticketOfIssue(runIssue)!.id;
+      const started = Date.now();
+      await github(`/repos/${OWNER}/${NAME}/issues/${runIssue}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title }),
+      });
+      while (
+        world.ticket(ticketId).title !== title &&
+        Date.now() - started < 90_000
+      ) {
+        await world.service.scheduler.runNow(repositoryId, false);
+        await world.settle();
+        if (world.ticket(ticketId).title !== title) await sleep(5_000);
+      }
+      expect(world.ticket(ticketId).title).toBe(title);
+      expect(Date.now() - started).toBeLessThanOrEqual(90_000);
+      recording.meta = { ...recording.meta, editedTitle: title };
+      recordingOn = false;
+      saveRecording(SANDBOX_RECORDING, recording);
+    },
+  );
 
   // AC 08-8
   it.runIf(process.env.CI)(

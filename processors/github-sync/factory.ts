@@ -98,7 +98,7 @@ function portsOf(
     },
     async createInDrive(driveId, document) {
       try {
-        await module.dispatch.createInDrive(driveId, document as PHDocument);
+        await module.dispatch.createInDrive(driveId, document);
       } catch (error) {
         // A crash between creating the document and linking it: the
         // document exists, and the next run completes it.

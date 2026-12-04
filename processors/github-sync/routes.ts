@@ -367,11 +367,12 @@ export function registerRoutes(
 ): void {
   for (const handle of handles.splice(0)) handle.dispose();
   for (const spec of ROUTES) {
-    const register = spec.method === "GET" ? http.get : http.post;
+    const handler = (request: Request, ctx: RouteContext) =>
+      serve(spec, request, ctx, service);
     handles.push(
-      register.call(http, spec.path, { auth: "renown" }, (request, ctx) =>
-        serve(spec, request, ctx, service),
-      ),
+      spec.method === "GET"
+        ? http.get(spec.path, { auth: "renown" }, handler)
+        : http.post(spec.path, { auth: "renown" }, handler),
     );
   }
 }
@@ -711,7 +712,7 @@ async function repositories(service: GithubSyncService, call: Call) {
     );
   const list: RepoJson[] = Array.isArray(response.body)
     ? response.body
-    : (response.body as { repositories: RepoJson[] }).repositories;
+    : response.body.repositories;
   const query = (call.query.get("query") ?? "").toLowerCase();
   const bindings = await service.tables.bindings();
   const out = [];

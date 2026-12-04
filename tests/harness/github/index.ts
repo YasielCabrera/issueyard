@@ -466,7 +466,9 @@ export class GitHubDouble {
     input: string | URL | Request,
     init: RequestInit = {},
   ): Promise<Response> => {
-    const url = new URL(typeof input === "string" ? input : input.toString());
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+    );
     const method = (init.method ?? "GET").toUpperCase();
     const headers = lowerHeaders(init.headers);
     const text = typeof init.body === "string" ? init.body : undefined;
@@ -772,7 +774,7 @@ export class GitHubDouble {
         return { status: 422, body: { message: "Validation Failed" } };
       const label = {
         name,
-        color: String(input.color ?? "ededed"),
+        color: typeof input.color === "string" ? input.color : "ededed",
         description: input.description as string | undefined,
       };
       repo.labels.push(label);
@@ -893,7 +895,7 @@ export class GitHubDouble {
             body: { message: "Repository was archived so is read-only." },
           };
         this.editIssue(repo, issue.number, {
-          ...(input.title !== undefined ? { title: String(input.title) } : {}),
+          ...(typeof input.title === "string" ? { title: input.title } : {}),
           ...(input.body !== undefined ? { body: input.body as string } : {}),
           ...(input.labels ? { labels: input.labels as string[] } : {}),
           ...(input.assignees
