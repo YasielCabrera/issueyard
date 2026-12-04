@@ -31,6 +31,7 @@ import {
 } from "../shared/index.js";
 import { onTemplate } from "../shared/index.js";
 import type { StoredDocument } from "../shared/index.js";
+import { agentOfKey, syncAgents } from "./agents.js";
 import type { DB } from "./schema.js";
 
 export type IndexDb = Kysely<DB>;
@@ -70,6 +71,7 @@ type WorkspaceGlobal = {
     avatarUrl?: string | null;
     githubLogin?: string | null;
   }[];
+  agents?: Parameters<typeof syncAgents>[3];
 };
 
 type ProjectGlobal = {
@@ -189,6 +191,7 @@ export class Projection {
     const known = await this.workspaceRow(id);
     if (known && (await this.forged(entry, known, known.drive_id))) return;
     const row = await this.upsertWorkspace(id, state, entry.operation.index);
+    await syncAgents(this.db, id, row.drive_id, state.agents ?? []);
     await this.change(row.drive_id, "member", id, null);
   }
 
@@ -519,6 +522,9 @@ export class Projection {
         }
       : null;
     const isBot = signedByBot(signer, workspace.bot, at);
+    const agentId = isBot
+      ? undefined
+      : await agentOfKey(this.db, workspace.id, signer.appKey);
     const input = inputOf<Record<string, unknown>>(entry);
     const activity = applied(entry)
       ? activityFor(
@@ -535,6 +541,7 @@ export class Projection {
         )
       : null;
     const creator = creatorOf(state, type, signer, isBot, at);
+    if (agentId && type === "INIT_TICKET") creator.created_by_kind = "AGENT";
     const key = state.number !== null ? `${project.key}-${state.number}` : null;
     const values = {
       id,
@@ -579,7 +586,11 @@ export class Projection {
     await this.indexKeys(id, driveId, state, type, at);
     await this.indexStatusHistory(id, driveId, state.statusId, category, at);
     if (activity) {
-      const kind = isBot ? (creatorKind(state, type) ?? "BOT") : "HUMAN";
+      const kind = isBot
+        ? (creatorKind(state, type) ?? "BOT")
+        : agentId
+          ? "AGENT"
+          : "HUMAN";
       await this.db
         .insertInto("activity")
         .values({
@@ -594,7 +605,7 @@ export class Projection {
           type: activity.type,
           actor_kind: kind,
           actor_address: signer.address,
-          agent_id: null,
+          agent_id: agentId ?? null,
           agent_call_id: null,
           actor_label: isBot
             ? null

@@ -1,0 +1,283 @@
+/**
+ * The bridge harness (16 "Test doubles"): pairs agents with members of a
+ * tracker's workspace through the real pairing routes and `approveAgent`,
+ * with the member's delegation issued by the Renown double, and starts the
+ * `ticket-landia-mcp` binary against the in-process Switchboard. No key is
+ * registered without a delegation (10 criterion 16).
+ */
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  agentCrypto,
+  AgentClient,
+  claimPairing,
+  fingerprint,
+  pollPairing,
+  saveConnection,
+  type Connection,
+  type ToolResult,
+} from "../../../packages/agent-client/src/index.js";
+import type { TestIdentity } from "../renown/index.js";
+import { REPO_ROOT } from "../switchboard/index.js";
+import type { Tracker, TrackerWorkspace } from "../tracker/index.js";
+
+/** The package name the test Switchboard serves its routes under. */
+export const TEST_PACKAGE = "ticket-landia-test-package";
+
+export function serverUrl(tracker: Tracker): string {
+  return `${tracker.switchboard.url}/api/${TEST_PACKAGE}`;
+}
+
+export async function memberFetch(
+  tracker: Tracker,
+  member: TestIdentity | undefined,
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<Response> {
+  return fetch(`${serverUrl(tracker)}/${path}`, {
+    method: init.method ?? (init.body === undefined ? "GET" : "POST"),
+    headers: {
+      "content-type": "application/json",
+      ...(member ? { authorization: `Bearer ${await member.bearerToken()}` } : {}),
+    },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+  });
+}
+
+export type PairingOptions = {
+  label?: string;
+  access?: "read-only" | "tickets";
+  mayPostToGitHub?: boolean;
+  defaultProjectId?: string;
+};
+
+/** `POST …/agents/pairings` as the member, as Connect's dialog does. */
+export async function openPairing(
+  tracker: Tracker,
+  workspace: TrackerWorkspace,
+  member: TestIdentity,
+  options: PairingOptions = {},
+): Promise<{ pairingId: string; code: string }> {
+  const response = await memberFetch(tracker, member, "agents/pairings", {
+    body: {
+      workspaceId: workspace.workspaceId,
+      label: options.label ?? "Claude Code on test-laptop",
+      access: options.access ?? "tickets",
+      mayPostToGitHub: options.mayPostToGitHub ?? false,
+      defaultProjectId: options.defaultProjectId ?? null,
+    },
+  });
+  if (response.status !== 201)
+    throw new Error(`pairings: ${response.status} ${await response.text()}`);
+  return (await response.json()) as { pairingId: string; code: string };
+}
+
+const APPROVE = `mutation ($input: ApproveAgentInput!) {
+  approveAgent(input: $input) { id label appKey onBehalfOf access revokedAt lastUsedAt }
+}`;
+
+/**
+ * Points `approveAgent`'s delegation check at the tracker's Renown double,
+ * as the desktop bootstrap does from `auth.renown.url`
+ * (`TICKET_LANDIA_RENOWN_URL`, 17). The Switchboard runs in this process.
+ * Returns the restore.
+ */
+export function useRenownDouble(tracker: Tracker): () => void {
+  const before = process.env.TICKET_LANDIA_RENOWN_URL;
+  process.env.TICKET_LANDIA_RENOWN_URL = tracker.renown.url;
+  return () => {
+    if (before === undefined) delete process.env.TICKET_LANDIA_RENOWN_URL;
+    else process.env.TICKET_LANDIA_RENOWN_URL = before;
+  };
+}
+
+/** The member delegates the key in Renown, then approves in Connect. */
+export async function approve(
+  tracker: Tracker,
+  workspace: TrackerWorkspace,
+  member: TestIdentity,
+  pairingId: string,
+  did: string,
+): Promise<{ id: string }> {
+  await tracker.renown.issue(member.wallet, did, "ticket-landia-mcp");
+  const result = await tracker.call<{ approveAgent: { id: string } }>(
+    APPROVE,
+    {
+      input: {
+        workspaceId: workspace.workspaceId,
+        pairingId,
+        fingerprint: fingerprint(did),
+      },
+    },
+    member,
+  );
+  if (!result.data) throw new Error(`approveAgent: ${JSON.stringify(result.errors)}`);
+  return result.data.approveAgent;
+}
+
+export type PairedAgent = {
+  client: AgentClient;
+  connection: Connection;
+  did: string;
+  agentId: string;
+  configDir: string;
+  dispose(): void;
+};
+
+/** Pairs an agent in process, with the calls the bridge's `pair` makes. */
+export async function pairAgent(
+  tracker: Tracker,
+  workspace: TrackerWorkspace,
+  member: TestIdentity,
+  options: PairingOptions = {},
+): Promise<PairedAgent> {
+  const url = serverUrl(tracker);
+  const { code } = await openPairing(tracker, workspace, member, options);
+  const { crypto, keys } = await agentCrypto();
+  const claimed = await claimPairing(url, {
+    code,
+    did: crypto.did,
+    client: "ticket-landia-mcp",
+    clientVersion: "test",
+  });
+  if ("error" in claimed) throw new Error(`pair: ${claimed.error}`);
+  const agent = await approve(tracker, workspace, member, claimed.pairingId, crypto.did);
+  const poll = await pollPairing(url, claimed.pairingId);
+  if (poll.status !== "approved") throw new Error(`pair poll: ${poll.status}`);
+  const configDir = mkdtempSync(join(tmpdir(), "tl-agent-"));
+  const connection = {
+    serverUrl: url,
+    workspace: poll.workspace,
+    agentId: poll.agentId,
+    address: poll.address,
+    access: poll.access,
+    projects: poll.projects,
+    pairedAt: new Date().toISOString(),
+  };
+  await saveConnection({ configDir }, connection, keys);
+  const client = await AgentClient.open({ configDir }, { ...connection, key: keys });
+  return {
+    client,
+    connection: { ...connection, key: keys },
+    did: crypto.did,
+    agentId: agent.id,
+    configDir,
+    dispose: () => rmSync(configDir, { recursive: true, force: true }),
+  };
+}
+
+/** A tool result's structured content, or a failure naming the error. */
+export function structured<T = Record<string, unknown>>(result: ToolResult): T {
+  if (result.isError)
+    throw new Error(`tool failed: ${JSON.stringify(result.structuredContent)}`);
+  return result.structuredContent as T;
+}
+
+export function errorOf(result: ToolResult): {
+  code: string;
+  message: string;
+  details: Record<string, unknown>;
+} {
+  if (!result.isError) throw new Error(`expected an error: ${JSON.stringify(result.structuredContent)}`);
+  return result.structuredContent as never;
+}
+
+const BIN = join(REPO_ROOT, "packages/mcp-bridge/bin.mjs");
+
+/** Runs `ticket-landia-mcp` with arguments; `input` is written to its stdin. */
+export function runBridge(
+  args: string[],
+  options: { cwd?: string; input?: string } = {},
+): {
+  child: ChildProcessWithoutNullStreams;
+  stdout: () => string;
+  stderr: () => string;
+  exited: Promise<number>;
+  waitFor(pattern: RegExp, ms?: number): Promise<RegExpMatchArray>;
+} {
+  const child = spawn(process.execPath, [BIN, ...args], {
+    cwd: options.cwd ?? REPO_ROOT,
+    stdio: "pipe",
+  });
+  let out = "";
+  let err = "";
+  const waiters = new Set<() => void>();
+  child.stdout.on("data", (chunk: Buffer) => {
+    out += chunk.toString();
+    waiters.forEach((wake) => wake());
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    err += chunk.toString();
+    waiters.forEach((wake) => wake());
+  });
+  if (options.input !== undefined) child.stdin.write(options.input);
+  const exited = new Promise<number>((resolve) => child.on("exit", (code) => resolve(code ?? -1)));
+  return {
+    child,
+    stdout: () => out,
+    stderr: () => err,
+    exited,
+    waitFor(pattern, ms = 20_000) {
+      return new Promise((resolve, reject) => {
+        const check = () => {
+          const match = (out + err).match(pattern);
+          if (!match) return;
+          waiters.delete(check);
+          clearTimeout(timer);
+          resolve(match);
+        };
+        const timer = setTimeout(() => {
+          waiters.delete(check);
+          reject(new Error(`no ${pattern} in ${ms} ms:\n${out}\n${err}`));
+        }, ms);
+        waiters.add(check);
+        check();
+      });
+    },
+  };
+}
+
+/** A scripted MCP client over a running `ticket-landia-mcp serve`. */
+export function mcpSession(bridge: ReturnType<typeof runBridge>) {
+  let next = 1;
+  let buffer = "";
+  const answers = new Map<number, (message: Record<string, unknown>) => void>();
+  bridge.child.stdout.on("data", (chunk: Buffer) => {
+    buffer += chunk.toString();
+    let newline = buffer.indexOf("\n");
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline);
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf("\n");
+      if (!line.trim()) continue;
+      const message = JSON.parse(line) as { id: number };
+      answers.get(message.id)?.(message);
+      answers.delete(message.id);
+    }
+  });
+  const request = (method: string, params: Record<string, unknown> = {}) =>
+    new Promise<Record<string, unknown>>((resolve) => {
+      const id = next++;
+      answers.set(id, resolve);
+      bridge.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    });
+  return {
+    request,
+    async initialize() {
+      return request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    },
+    async tools(): Promise<{ name: string }[]> {
+      const answer = await request("tools/list");
+      return (answer.result as { tools: { name: string }[] }).tools;
+    },
+    async call(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+      const answer = await request("tools/call", { name, arguments: args });
+      return answer.result as ToolResult;
+    },
+    close() {
+      bridge.child.stdin.end();
+    },
+  };
+}

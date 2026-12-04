@@ -1,0 +1,424 @@
+/**
+ * The MCP route (10 "MCP server"): Streamable HTTP at
+ * `/api/ticket-landia/mcp`, answering each JSON-RPC request with one JSON
+ * response. One session serves one workspace for one agent key.
+ */
+import type { RouteUser } from "@powerhousedao/shared/processors";
+import { generateId } from "document-model";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import {
+  inputError,
+  isWriteTool,
+  listedTools,
+  outputErrors,
+} from "../../packages/agent-client/src/schema.js";
+import { denied, invalid, sentence, type ToolError } from "./errors.js";
+import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
+import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
+import { commitBatch } from "./writes.js";
+import { loadWorkspace } from "./world.js";
+
+const MAX_BODY = 1024 * 1024;
+const PROTOCOL = "2025-06-18";
+
+type Rpc = {
+  jsonrpc?: string;
+  id?: number | string | null;
+  method?: string;
+  params?: {
+    name?: string;
+    arguments?: Record<string, unknown>;
+    _meta?: Record<string, unknown>;
+    protocolVersion?: string;
+  };
+};
+
+type Reply = { status: number; body?: unknown };
+
+function send(res: ServerResponse, reply: Reply) {
+  if (reply.body === undefined) {
+    res.writeHead(reply.status).end();
+    return;
+  }
+  const payload = JSON.stringify(reply.body);
+  res.writeHead(reply.status, {
+    "content-type": "application/json",
+    "content-length": Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+const rpcResult = (id: Rpc["id"], result: unknown): Reply => ({
+  status: 200,
+  body: { jsonrpc: "2.0", id: id ?? null, result },
+});
+
+const rpcError = (
+  id: Rpc["id"],
+  code: number,
+  message: string,
+  status = 200,
+): Reply => ({
+  status,
+  body: { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
+});
+
+/** A result with `structuredContent` and a short text copy (10 "Results"). */
+export function toolResult(value: Record<string, unknown>) {
+  return {
+    content: [{ type: "text", text: JSON.stringify(value) }],
+    structuredContent: value,
+    isError: false,
+  };
+}
+
+export function toolFailure(error: ToolError) {
+  return {
+    content: [{ type: "text", text: `${error.code}: ${error.message}` }],
+    structuredContent: {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+    },
+    isError: true,
+  };
+}
+
+async function readBody(req: IncomingMessage): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) return undefined;
+    chunks.push(Buffer.from(chunk as Buffer));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** The per-call context the bridge sends (10 "Project context"): defaults and labels, never permissions. */
+function contextOf(meta: Record<string, unknown> | undefined) {
+  const context = meta?.["ticket-landia/context"] as
+    | { project?: unknown; label?: unknown }
+    | undefined;
+  const project =
+    typeof context?.project === "string" && context.project.trim()
+      ? context.project.trim()
+      : undefined;
+  const label =
+    typeof context?.label === "string" && context.label.trim()
+      ? context.label.trim().slice(0, 80)
+      : undefined;
+  const revisionId = meta?.["ticket-landia/revisionId"];
+  return {
+    projectHint: project,
+    label,
+    revisionId:
+      typeof revisionId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(revisionId)
+        ? revisionId
+        : undefined,
+  };
+}
+
+type Resolved =
+  | { session: Omit<Session, "projectHint" | "label" | "revisionId"> }
+  | { error: ToolError }
+  | { reply: Reply };
+
+/**
+ * The agent behind a verified token. The Switchboard checked the token
+ * and that Renown binds its key to `user.address`; this checks the key is
+ * a registered, unrevoked, unexpired agent of a member, here on its owner.
+ */
+async function resolveSession(
+  deps: GatewayDeps,
+  user: RouteUser,
+  hostKey: string | undefined,
+  now: Date,
+): Promise<Resolved> {
+  const address = user.address.toLowerCase();
+  const row = await deps.index
+    .selectFrom("agents")
+    .select(["workspace_id"])
+    .where("app_key", "=", user.appKey)
+    .executeTakeFirst();
+  const workspace = row
+    ? await loadWorkspace(deps.read, deps.index, row.workspace_id)
+    : undefined;
+  const agent = workspace?.agents.find(
+    (entry) => entry.appKey === user.appKey,
+  );
+  if (!workspace || !agent || agent.onBehalfOf !== address)
+    return {
+      reply: rpcError(
+        null,
+        -32001,
+        "This key isn't paired with a workspace on this server. Run ticket-landia-mcp pair.",
+        403,
+      ),
+    };
+  if (workspace.switchboard.appKey !== hostKey)
+    return {
+      error: {
+        code: "unavailable",
+        message: sentence("NOT_OWNER"),
+        details: { retryAfter: 60 },
+      },
+    };
+  if (agent.revokedAt)
+    return {
+      error: denied(
+        "revoked",
+        "This agent was revoked. Ask the member to pair it again in Settings → Agents.",
+      ),
+    };
+  if (agent.expiresAt && Date.parse(agent.expiresAt) <= now.getTime())
+    return {
+      error: denied(
+        "expired",
+        "This agent's delegation expired. Renew it in Settings → Agents, then call again.",
+      ),
+    };
+  if (!(await deps.isMember(workspace, address)))
+    return {
+      error: denied(
+        "revoked",
+        "The member this agent acts for left the workspace.",
+      ),
+    };
+  return {
+    session: {
+      agent,
+      workspace,
+      access: agent.access === "READ_ONLY" ? "read-only" : "tickets",
+    },
+  };
+}
+
+export async function handleMcp(
+  req: IncomingMessage,
+  res: ServerResponse,
+  input: {
+    deps: GatewayDeps;
+    user: RouteUser | undefined;
+    hostKey: string | undefined;
+  },
+): Promise<void> {
+  if (!input.user) {
+    send(res, rpcError(null, -32001, "Sign in to continue.", 401));
+    return;
+  }
+  if (req.method !== "POST") {
+    // No server-initiated stream: every answer is the POST's own response.
+    res.setHeader("allow", "POST");
+    send(res, rpcError(null, -32000, "This server answers POST only.", 405));
+    return;
+  }
+  const text = await readBody(req);
+  if (text === undefined) {
+    send(res, rpcError(null, -32600, "The request is larger than 1 MiB.", 413));
+    return;
+  }
+  let message: Rpc;
+  try {
+    message = JSON.parse(text) as Rpc;
+  } catch {
+    send(res, rpcError(null, -32700, "The request isn't JSON.", 400));
+    return;
+  }
+  send(res, await answer(message, input));
+}
+
+async function answer(
+  message: Rpc,
+  input: {
+    deps: GatewayDeps;
+    user: RouteUser | undefined;
+    hostKey: string | undefined;
+  },
+): Promise<Reply> {
+  const { deps } = input;
+  if (message.id === undefined || message.id === null)
+    return { status: 202 };
+  if (message.method === "ping") return rpcResult(message.id, {});
+  if (message.method === "initialize")
+    return rpcResult(message.id, {
+      protocolVersion: message.params?.protocolVersion ?? PROTOCOL,
+      capabilities: { tools: { listChanged: false } },
+      serverInfo: { name: "ticket-landia", version: "1.0.0" },
+    });
+  if (message.method !== "tools/list" && message.method !== "tools/call")
+    return rpcError(message.id, -32601, `Unknown method ${message.method}.`);
+
+  const now = new Date();
+  const resolved = await resolveSession(
+    deps,
+    input.user as RouteUser,
+    input.hostKey,
+    now,
+  );
+  if ("reply" in resolved)
+    return { ...resolved.reply, body: { ...(resolved.reply.body as object), id: message.id } };
+  if (message.method === "tools/list") {
+    if ("error" in resolved)
+      return rpcError(message.id, -32002, resolved.error.message);
+    return rpcResult(message.id, {
+      tools: listedTools(resolved.session.access),
+    });
+  }
+  type Called =
+    | { kind: "ok"; tool: string; value: Record<string, unknown> }
+    | { kind: "error"; error: ToolError }
+    | {
+        kind: "sign";
+        sign: { prepareId: string; expiresAt: string; items: unknown };
+      };
+  const fail = (error: ToolError): Called => ({ kind: "error", error });
+  const call = async (): Promise<Called> => {
+    if ("error" in resolved) return fail(resolved.error);
+    const name = message.params?.name ?? "";
+    const args = message.params?.arguments ?? {};
+    const session: Session = {
+      ...resolved.session,
+      ...contextOf(message.params?._meta),
+    };
+    if (name === "tl_commit") return commit(deps, session, args, now);
+    if (isWriteTool(name) && session.access === "read-only")
+      return fail(
+        denied(
+          "access_level",
+          "This agent is read-only. A member can pair a tickets agent in Settings → Agents.",
+        ),
+      );
+    const shape = inputError(name, args);
+    if (shape) return fail(invalid(shape.field, shape.message));
+    if (isWriteTool(name)) {
+      const slot = consumeWrite(session.agent.appKey, now.getTime());
+      if (!slot.ok)
+        return fail({
+          code: "rate_limited",
+          message: `Too many writes this minute. Wait ${slot.retryAfter} seconds and call again.`,
+          details: { retryAfter: slot.retryAfter, bucket: "writes" },
+        });
+    }
+    if (name === "tl_search" || (name === "tl_ticket_list" && args.query)) {
+      const limit = typeof args.limit === "number" ? args.limit : 10;
+      const slot = consumeSearch(
+        session.agent.onBehalfOf,
+        name === "tl_search" ? searchCost(limit) : 1,
+        now.getTime(),
+      );
+      if (!slot.ok)
+        return fail({
+          code: "rate_limited",
+          message: `Too many searches this minute. Wait ${slot.retryAfter} seconds and search again.`,
+          details: { retryAfter: slot.retryAfter, bucket: "search" },
+        });
+    }
+    const outcome = await perform(deps, session, name, args);
+    if (outcome.kind === "error") return outcome;
+    if (outcome.kind === "sign")
+      return {
+        kind: "sign",
+        sign: {
+          prepareId: outcome.prepareId,
+          expiresAt: outcome.expiresAt,
+          items: outcome.items,
+        },
+      };
+    await recordCall(deps, session, name, []);
+    return { kind: "ok", tool: name, value: outcome.value };
+  };
+  let called: Called;
+  try {
+    called = await call();
+  } catch (error) {
+    // A route bug shows as a retryable error, never as a stack trace.
+    console.error("ticket-landia MCP tool failed", error);
+    called = fail({
+      code: "unavailable",
+      message: "The server couldn't finish this call. Try again shortly.",
+      details: { retryAfter: 5 },
+    });
+  }
+  if (called.kind === "error")
+    return rpcResult(message.id, toolFailure(called.error));
+  if (called.kind === "sign")
+    return rpcResult(message.id, {
+      content: [],
+      _meta: { "ticket-landia/sign": called.sign },
+    });
+  const problems = outputErrors(called.tool, called.value);
+  if (problems.length > 0)
+    console.error(
+      `ticket-landia ${called.tool} result doesn't fit tools.json`,
+      problems,
+    );
+  return rpcResult(message.id, toolResult(called.value));
+}
+
+async function commit(
+  deps: GatewayDeps,
+  session: Session,
+  args: Record<string, unknown>,
+  now: Date,
+): Promise<
+  | { kind: "ok"; tool: string; value: Record<string, unknown> }
+  | { kind: "error"; error: ToolError }
+> {
+  const fail = (error: ToolError) => ({ kind: "error" as const, error });
+  if (session.access === "read-only")
+    return fail(denied("access_level", "This agent is read-only."));
+  const shape = inputError("tl_commit", args);
+  if (shape) return fail(invalid(shape.field, shape.message));
+  const committed = await commitBatch(deps.db, deps, {
+    prepareId: String(args.prepareId),
+    signer: {
+      address: session.agent.onBehalfOf,
+      appKey: session.agent.appKey,
+    },
+    items: args.items as { id?: string; signature: string }[],
+    now,
+  });
+  if (!committed.ok)
+    return fail({
+      code: committed.code,
+      message: committed.message,
+      details: {},
+    });
+  await recordCall(deps, session, committed.body.tool, committed.body.sign);
+  const done = await finish(
+    deps,
+    { ...session, label: committed.body.label },
+    committed.body,
+    committed.outcomes,
+  );
+  if (done.kind === "error") return done;
+  return { kind: "ok", tool: committed.body.tool, value: done.value };
+}
+
+/** `agent_calls`, the audit log of agent calls (10 "Attribution"). */
+async function recordCall(
+  deps: GatewayDeps,
+  session: Session,
+  tool: string,
+  operations: { documentId: string; action: { id: string; type: string } }[],
+) {
+  await deps.db
+    .insertInto("agent_calls")
+    .values({
+      id: generateId(),
+      workspace_id: session.workspace.id,
+      agent_id: session.agent.id,
+      tool,
+      label: session.label ?? null,
+      operation_ids: JSON.stringify(
+        operations.map(({ documentId, action }) => ({
+          documentId,
+          actionId: action.id,
+          type: action.type,
+        })),
+      ) as never,
+      at: new Date(),
+    })
+    .execute();
+}

@@ -43,13 +43,17 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
       const state = await global<{
         statuses?: ProjectSettings["statuses"];
         deletedStatuses?: ProjectSettings["deletedStatuses"];
-        automation?: { autoArchive?: ProjectSettings["autoArchive"] };
+        automation?: {
+          autoArchive?: ProjectSettings["autoArchive"];
+          agentStartedStatusId?: string | null;
+        };
       }>(projectId);
       if (!state?.statuses || !state.automation?.autoArchive) return undefined;
       return {
         statuses: state.statuses,
         deletedStatuses: state.deletedStatuses ?? [],
         autoArchive: state.automation.autoArchive,
+        agentStartedStatusId: state.automation.agentStartedStatusId ?? null,
       };
     },
     async parentOf(ticketId) {
@@ -57,6 +61,21 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
     },
     async projectIdOfTicket(ticketId) {
       return (await global<{ projectId?: string }>(ticketId))?.projectId;
+    },
+    async agentWasSet(ticketId, index) {
+      const operations = await globalOperations(source, ticketId).catch(
+        () => [],
+      );
+      const last = operations
+        .filter(
+          (operation) =>
+            operation.index < index &&
+            (operation.action.type === "SET_AGENT" ||
+              operation.action.type === "CLEAR_AGENT") &&
+            applied({ operation } as never),
+        )
+        .at(-1);
+      return last?.action.type === "SET_AGENT";
     },
     async lastParentChange(ticketId) {
       const operations = await globalOperations(source, ticketId).catch(

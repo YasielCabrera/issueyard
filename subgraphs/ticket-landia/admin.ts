@@ -13,6 +13,7 @@ import {
   generateId,
   setGrant,
   type Action,
+  type GlobalStateOf,
   type PHDocument,
 } from "document-model";
 import { GraphQLError } from "graphql";
@@ -23,6 +24,13 @@ import { projectPolicy } from "../../document-models/project/policy.js";
 import { ticketOperations } from "../../document-models/ticket/policy.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import { workspacePolicy } from "../../document-models/workspace/policy.js";
+import {
+  checkApproval,
+  dropBatches,
+  gateway,
+  markApproved,
+  PairingError,
+} from "../../processors/agent-gateway/index.js";
 import {
   dropSlug,
   releaseKey,
@@ -310,6 +318,7 @@ type WorkspaceState = {
     [field: string]: unknown;
   }[];
   projects: { id: string; projectId: string; key: string | null }[];
+  agents: GlobalStateOf<typeof Workspace>["agents"];
 };
 
 export async function workspaceOf(context: AdminContext, workspaceId: string) {
@@ -875,3 +884,123 @@ export async function deleteWorkspaceDocument(
 
 /** The operations a member's ticket may run, for tests that check the template. */
 export const memberTicketOperations = ticketOperations.member;
+
+// ---- Agents (10 "Pairing", "Expiry and revocation") ----
+
+type AgentEntry = WorkspaceState["agents"][number];
+
+
+/** `AgentInfo` of 18, without `lastUsedAt`, which the resolver adds. */
+function agentInfo(agent: AgentEntry) {
+  return {
+    id: agent.id,
+    label: agent.label,
+    appKey: agent.appKey,
+    onBehalfOf: agent.onBehalfOf,
+    access: agent.access,
+    revokedAt: agent.revokedAt ?? null,
+  };
+}
+
+function pairingFailed(error: unknown): never {
+  if (error instanceof PairingError) fail(error.code, error.message);
+  throw error;
+}
+
+/**
+ * `approveAgent`: the caller made the pairing, the fingerprint matches,
+ * and Renown holds the member's delegation to the key. Only then is the
+ * key registered, in every workspace and mode (D13, 10 criterion 16).
+ */
+export async function approveAgent(
+  context: AdminContext,
+  input: { workspaceId: string; pairingId: string; fingerprint: string },
+  delegation: (
+    address: string,
+    appKey: string,
+  ) => Promise<{ held: boolean; expiresAt: string | null }>,
+) {
+  const workspace = await requireRole(context, input.workspaceId, "MEMBER");
+  requireBot(context);
+  const { db } = await gateway();
+  const pairing = await checkApproval(
+    db,
+    { ...input, caller: context.caller },
+    context.now(),
+  ).catch(pairingFailed);
+  const held = await delegation(pairing.member, pairing.did);
+  if (!held.held)
+    fail(
+      "DELEGATION_MISSING",
+      "Renown holds no delegation from your account to this agent's key. Approve it in Renown, then try again.",
+    );
+  const agents = workspace.state.agents;
+  const existing = agents.find((agent) => agent.appKey === pairing.did);
+  const stamp = at(context);
+  let id: string;
+  if (existing) {
+    // A renewal repeats the approval for the same key (10 "Expiry and revocation").
+    if (existing.revokedAt || existing.onBehalfOf !== context.caller)
+      fail("DUPLICATE_AGENT_KEY", "This agent key is already registered.");
+    id = existing.id;
+    await run(context, input.workspaceId, [
+      Workspace.actions.updateAgent({ id, expiresAt: held.expiresAt, at: stamp }),
+    ]);
+  } else {
+    id = context.ids.id();
+    await run(context, input.workspaceId, [
+      Workspace.actions.registerAgent({
+        entry: {
+          id,
+          label: pairing.label,
+          appKey: pairing.did,
+          onBehalfOf: pairing.member,
+          access: pairing.access,
+          mayPostToGitHub: pairing.mayPostToGitHub,
+          client: pairing.client,
+          defaultProjectId: pairing.defaultProjectId,
+          createdAt: stamp,
+          expiresAt: held.expiresAt,
+          revokedAt: null,
+        },
+        at: stamp,
+      }),
+    ]);
+  }
+  await markApproved(db, pairing.id, id);
+  const after = await workspaceOf(context, input.workspaceId);
+  const agent = (after.state.agents).find((entry) => entry.id === id);
+  if (!agent) fail("AGENT_NOT_FOUND", "This agent isn't registered in the workspace.");
+  return agentInfo(agent);
+}
+
+/**
+ * `revokeAgent`: the agent's member or an admin. `REVOKE_AGENT`, then the
+ * key's prepared batches go; the resolver refuses its cached credential.
+ */
+export async function revokeAgent(
+  context: AdminContext,
+  input: { workspaceId: string; agentId: string },
+) {
+  const workspace = await requireRole(context, input.workspaceId, "MEMBER");
+  requireBot(context);
+  const agent = (workspace.state.agents).find(
+    (entry) => entry.id === input.agentId,
+  );
+  if (!agent) fail("AGENT_NOT_FOUND", "This agent isn't registered in the workspace.");
+  if (agent.onBehalfOf !== context.caller && RANK[workspace.role] < RANK.ADMIN)
+    forbidden("ADMIN");
+  if (!agent.revokedAt)
+    await run(context, input.workspaceId, [
+      Workspace.actions.revokeAgent({ id: agent.id, at: at(context) }),
+    ]);
+  const { db } = await gateway();
+  await dropBatches(db, agent.appKey);
+  return agent;
+}
+
+/** `agents`: the workspace's agents, for a member of it. */
+export async function workspaceAgents(context: AdminContext, workspaceId: string) {
+  const workspace = await requireRole(context, workspaceId, "GUEST");
+  return (workspace.state.agents).map(agentInfo);
+}

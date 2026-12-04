@@ -31,9 +31,15 @@ import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 import {
+  agentLastUsed,
+  delegationHeld,
+} from "../../processors/agent-gateway/index.js";
+import {
   AccountInfo,
   ActivityPage,
   AddGitHubConnectionInput,
+  AgentInfo,
+  ApproveAgentInput,
   ChangeBatch,
   CreateProjectInput,
   CreateProjectResult,
@@ -464,6 +470,54 @@ export class TicketLandiaSubgraph extends Subgraph {
             await subgraph.scope(request, args.workspaceId),
             args,
           ) as never,
+      }),
+      schema.query("agents", {
+        args: { workspaceId },
+        type: ph.list(ph.ref(AgentInfo, required), required),
+        resolve: async ({ args, request, subgraph }) => {
+          const agents = await admin.workspaceAgents(
+            subgraph.adminContext(request),
+            args.workspaceId,
+          );
+          // Null on a replica, which has no agent_calls (18 "Reads outside the index tables").
+          const lastUsed = await agentLastUsed(
+            subgraph.relationalDb,
+            args.workspaceId,
+          );
+          return agents.map((agent) => ({
+            ...agent,
+            lastUsedAt: lastUsed.get(agent.id)?.toISOString() ?? null,
+          })) as never;
+        },
+      }),
+      schema.mutation("approveAgent", {
+        args: { input: ph.ref(ApproveAgentInput, required) },
+        type: ph.ref(AgentInfo, required),
+        resolve: async ({ args, request, subgraph }) => {
+          const agent = await admin.approveAgent(
+            subgraph.adminContext(request),
+            args.input,
+            (address, appKey) => delegationHeld(address, appKey),
+          );
+          return { ...agent, lastUsedAt: null } as never;
+        },
+      }),
+      schema.mutation("revokeAgent", {
+        args: { workspaceId, agentId: ph.OID(required) },
+        type: ph.Boolean(required),
+        resolve: async ({ args, request, subgraph }) => {
+          const agent = await admin.revokeAgent(
+            subgraph.adminContext(request),
+            args,
+          );
+          // Refuse the key's cached credential at once on this Switchboard (10 "Expiry and revocation").
+          await subgraph.credentials.invalidateCredential(
+            agent.onBehalfOf,
+            1,
+            agent.appKey,
+          );
+          return true;
+        },
       }),
     ];
   }

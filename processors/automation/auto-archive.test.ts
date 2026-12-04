@@ -93,6 +93,7 @@ async function world() {
         }),
       parentOf: () => Promise.resolve(undefined),
       lastParentChange: () => Promise.resolve(undefined),
+      agentWasSet: () => Promise.resolve(false),
     },
     clock,
   );

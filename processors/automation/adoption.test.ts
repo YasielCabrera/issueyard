@@ -165,6 +165,7 @@ async function setup() {
       project: () => Promise.resolve(undefined),
       parentOf: () => Promise.resolve(undefined),
       lastParentChange: () => Promise.resolve(undefined),
+      agentWasSet: () => Promise.resolve(false),
     },
     undefined,
     KNOWN,

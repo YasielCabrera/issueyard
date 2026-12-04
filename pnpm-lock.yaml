@@ -315,6 +315,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.0.3
         version: 5.0.3(vitest@5.0.3)
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -414,6 +417,10 @@ importers:
   packages/agent-client: {}
 
   packages/filters: {}
+
+  packages/mcp-bridge: {}
+
+  packages/plan-anchors: {}
 
 packages:
 

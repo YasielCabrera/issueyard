@@ -1,0 +1,15 @@
+{
+  "name": "ticket-landia-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "ticket-landia-mcp": "./bin.mjs"
+  },
+  "description": "ticket-landia's stdio MCP server: pairs a machine with a workspace and serves the tl_* tools to any MCP client.",
+  "files": [
+    "bin.mjs",
+    "src"
+  ]
+}

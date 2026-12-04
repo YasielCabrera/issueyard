@@ -8,6 +8,7 @@
  * each adoption by document id and template version, so a redelivery and a
  * second drive's instance do nothing. Nothing escapes `onOperations`.
  */
+import { generateKeyBetween } from "fractional-indexing";
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import {
   removeGrant,
@@ -80,9 +81,10 @@ export type IndexLookups = {
 
 /** What the jobs read of a project's own document. */
 export type ProjectSettings = {
-  statuses: { id: string }[];
+  statuses: { id: string; category?: string }[];
   deletedStatuses: { id: string; reassignTo: string }[];
   autoArchive: { completedDays: number; canceledDays: number };
+  agentStartedStatusId?: string | null;
 };
 
 /**
@@ -95,6 +97,8 @@ export type Documents = {
   parentOf(ticketId: string): Promise<string | null | undefined>;
   /** The project a plan's ticket belongs to. Optional so older fakes still type-check. */
   projectIdOfTicket?(ticketId: string): Promise<string | undefined>;
+  /** Whether the agent field held an agent just before the operation at `index`. */
+  agentWasSet(ticketId: string, index: number): Promise<boolean>;
   /** The ticket's latest applied SET_PARENT, from its operations. */
   lastParentChange(
     ticketId: string,
@@ -295,7 +299,12 @@ export class AutomationService {
    */
   private async ticketChanged(entry: OperationWithContext) {
     const type = actionType(entry);
-    if (!STATUS_SETTERS.has(type) && !PARENT_SETTERS.has(type)) return;
+    if (
+      !STATUS_SETTERS.has(type) &&
+      !PARENT_SETTERS.has(type) &&
+      type !== "SET_AGENT"
+    )
+      return;
     const state = globalStateOf<{
       projectId?: string;
       statusId?: string;
@@ -311,10 +320,46 @@ export class AutomationService {
       });
     if (PARENT_SETTERS.has(type) && state.parentId !== undefined)
       await this.recordParent(ticketId, state.parentId);
+    if (type === "SET_AGENT") await this.agentStarted(entry, state);
     if (type === "SET_PARENT" && state.parentId) {
       await this.breakLoop(ticketId, state.parentId);
       await this.limitDepth(ticketId, state.parentId);
     }
+  }
+
+  /**
+   * Filling an empty agent field moves a BACKLOG or UNSTARTED ticket to the
+   * project's agent-started status (05 "Agent field", P20): forward only,
+   * once per agent start, claimed by the `SET_AGENT` operation.
+   */
+  private async agentStarted(
+    entry: OperationWithContext,
+    state: { projectId?: string; statusId?: string },
+  ) {
+    if (!applied(entry) || !state.projectId || !state.statusId) return;
+    const ticketId = entry.context.documentId;
+    if (await this.documents.agentWasSet(ticketId, entry.operation.index))
+      return;
+    const project = await this.documents.project(state.projectId);
+    const target = project?.agentStartedStatusId;
+    if (!project || !target || target === state.statusId) return;
+    const category = project.statuses.find(
+      (status) => status.id === state.statusId,
+    )?.category;
+    if (category !== "BACKLOG" && category !== "UNSTARTED") return;
+    if (!project.statuses.some((status) => status.id === target)) return;
+    if (!(await this.claim(`agent-started:${entry.operation.id}`))) return;
+    const first = (await this.index.ticketsInStatus(state.projectId, target))
+      .map((row) => row.sort_key)
+      .sort()[0];
+    await this.send(ticketId, [
+      Ticket.actions.setStatus({
+        statusId: target,
+        sortKey: generateKeyBetween(null, first ?? null),
+        reason: "AGENT_STARTED",
+        at: this.clock.now().toISOString(),
+      }),
+    ]);
   }
 
   private async recordParent(ticketId: string, parentId: string | null) {

@@ -24,6 +24,7 @@ import {
   type SqlBool,
 } from "kysely";
 import type { DB } from "../../processors/ticket-index/index.js";
+import { consumeSearch } from "../../processors/agent-gateway/index.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
 
 export type IndexReader = Pick<Kysely<DB>, "selectFrom">;
@@ -938,7 +939,7 @@ export async function ticketCounts(
 
 // ---- Search ----
 
-type SearchArgs = {
+export type SearchArgs = {
   text: string;
   projectId?: string | null;
   includeArchived: boolean;
@@ -957,7 +958,22 @@ export async function searchTickets(
 ) {
   limit("text", args.text.length, 200);
   limit("first", args.first, 50);
-  rateLimit(`searchTickets:${scope.viewer}`, 60, 60_000);
+  // One bucket with `tl_search` and `tl_ticket_list` with `query` (14 §9).
+  const searchSlot = consumeSearch(scope.viewer, 1);
+  if (!searchSlot.ok)
+    fail("RATE_LIMITED", "Too many calls; try again shortly.", {
+      retryAfter: searchSlot.retryAfter,
+    });
+  return searchIndex(db, scope, args, mode);
+}
+
+/** The search behind `searchTickets`, for a caller that counts its own bucket. */
+export async function searchIndex(
+  db: IndexReader,
+  scope: Scope,
+  args: SearchArgs,
+  mode: "full-text" | "degraded" = "full-text",
+) {
   if (mode === "degraded") return degradedSearch(db, scope, args);
   const ts = tsQuery(args.text);
   if (!ts) return [];

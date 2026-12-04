@@ -87,6 +87,7 @@ async function setup() {
       project: () => Promise.resolve(undefined),
       parentOf: (id) => Promise.resolve(parents.get(id)),
       lastParentChange: (id) => Promise.resolve(changes.get(id)),
+      agentWasSet: () => Promise.resolve(false),
     },
   );
   /** A SET_PARENT as the owner stores it: the documents show it at once. */
