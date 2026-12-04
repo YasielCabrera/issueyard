@@ -43,7 +43,8 @@ type Target =
   | "project"
   | "repository"
   | "ticket"
-  | "projectQuery";
+  | "projectQuery"
+  | "file";
 
 type RouteSpec = {
   method: "GET" | "POST";
@@ -269,6 +270,13 @@ export const ROUTES: RouteSpec[] = [
   },
   {
     method: "GET",
+    path: "github/files/:opaqueId",
+    role: "GUEST",
+    target: "file",
+    handle: resolveFile,
+  },
+  {
+    method: "GET",
     path: "github/issues",
     role: "MEMBER",
     target: "projectQuery",
@@ -388,6 +396,14 @@ async function workspaceOf(
   if (target === "repository")
     return service.workspaceOfRepository(params.repositoryId);
   if (target === "ticket") return service.workspaceOfTicket(params.ticketId);
+  if (target === "file") {
+    const row = await service.tables.db
+      .selectFrom("attachment_links")
+      .select("document_id")
+      .where("id", "=", params.opaqueId)
+      .executeTakeFirst();
+    return row ? service.workspaceOfTicket(row.document_id) : undefined;
+  }
   if (target === "projectQuery") {
     const projectId = query.get("projectId");
     return projectId ? service.workspaceOfProject(projectId) : undefined;
@@ -716,6 +732,35 @@ async function timeline(service: GithubSyncService, call: Call) {
   };
   timelineCache.set(ticket.id, { at: now, value });
   return value;
+}
+
+/**
+ * `GET files/<opaque id>`: which ticket an attachment stand-in on GitHub
+ * belongs to, for a reader who can read it (08 "Body rendering"). It
+ * answers where to look and never the file's bytes or hash.
+ */
+async function resolveFile(service: GithubSyncService, call: Call) {
+  const row = await service.tables.db
+    .selectFrom("attachment_links")
+    .selectAll()
+    .where("id", "=", call.params.opaqueId)
+    .executeTakeFirst();
+  const ticket = row && ticketOf(await service.ports.read(row.document_id));
+  if (!row || !ticket)
+    throw new GitHubError("NOT_FOUND", "No attachment with this id.");
+  const project = projectOf(await service.ports.read(ticket.projectId));
+  const workspace = await service.workspace(call.workspaceId);
+  const attachment = (
+    ticket as { attachments?: { id: string; ref: string }[] }
+  ).attachments?.find((item) => item.ref === row.attachment_ref);
+  const number = (ticket as { number?: number | null }).number;
+  return {
+    workspaceSlug: (workspace as { slug?: string } | undefined)?.slug ?? null,
+    ticketKey:
+      project?.key && number != null ? `${project.key}-${number}` : null,
+    ticketId: ticket.id,
+    attachmentId: attachment?.id ?? null,
+  };
 }
 
 /** The picker of **Link GitHub issue**: issues of the project's repositories that no ticket tracks. */

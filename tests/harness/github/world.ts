@@ -21,6 +21,7 @@ import {
   resetClientState,
 } from "../../../processors/github-sync/client.js";
 import { up } from "../../../processors/github-sync/migrations.js";
+import { ROUTES, serve } from "../../../processors/github-sync/routes.js";
 import { WRITE_GAP_MS } from "../../../processors/github-sync/config.js";
 import type { GithubSyncDB } from "../../../processors/github-sync/schema.js";
 import {
@@ -155,7 +156,14 @@ export class World {
           .map((t) => t.sortKey),
       hostKey: () => BOT_KEY,
       sources,
-      attachmentFragments: async () => new Map(),
+      attachmentFragments: async (ids) => {
+        const rows = await this.db
+          .selectFrom("attachment_links")
+          .select(["id", "markdown"])
+          .where("id", "in", ids)
+          .execute();
+        return new Map(rows.map((row) => [row.id, row.markdown]));
+      },
       workspaces: async () => this.ofType("ticket-landia/workspace"),
       tickets: async () => this.ofType("ticket-landia/ticket"),
       projects: async () => this.ofType("ticket-landia/project"),
@@ -396,6 +404,73 @@ export class World {
     return id;
   }
 
+  /** A native ticket Alice creates in the project. */
+  async nativeTicket(
+    input: Partial<{
+      title: string;
+      description: string;
+      statusId: string;
+      labelIds: string[];
+      assignees: { address?: string; githubLogin?: string }[];
+    }> = {},
+  ): Promise<string> {
+    const id = `ticket-${generateId().slice(0, 8)}`;
+    this.create("ticket-landia/ticket", id);
+    await this.as(ALICE, id, [
+      Ticket.actions.initTicket({
+        projectId: this.projectId,
+        title: input.title ?? "Native ticket",
+        description: input.description ?? "",
+        revisionId: generateId(),
+        statusId: input.statusId ?? "status-todo",
+        sortKey: "a0",
+        priority: "NONE",
+        source: "NATIVE",
+        labelIds: input.labelIds ?? [],
+        assignees: input.assignees ?? [],
+        at: this.clock.iso(),
+      }),
+    ]);
+    return id;
+  }
+
+  /** Calls one github-sync route as `caller`, or without a token. */
+  async route(
+    method: "GET" | "POST",
+    path: string,
+    caller: string | null,
+    input: {
+      params?: Record<string, string>;
+      query?: Record<string, string>;
+      body?: unknown;
+    } = {},
+  ): Promise<{ status: number; body: unknown }> {
+    const spec = ROUTES.find((r) => r.method === method && r.path === path);
+    if (!spec) throw new Error(`No route ${method} ${path}`);
+    const url = new URL(`https://switchboard.test/api/ticket-landia/${path}`);
+    for (const [key, value] of Object.entries(input.query ?? {}))
+      url.searchParams.set(key, value);
+    const request = new Request(url, {
+      method,
+      ...(method === "POST"
+        ? {
+            body: JSON.stringify(input.body ?? {}),
+            headers: { "content-type": "application/json" },
+          }
+        : {}),
+    });
+    const response = await serve(
+      spec,
+      request,
+      {
+        params: input.params ?? {},
+        user: caller ? ({ address: caller } as never) : undefined,
+      } as never,
+      async () => this.service,
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
   /**
    * Lets every due run and push finish, then returns. The client keeps
    * writes on one token a second apart on the clock seam, so while work is
@@ -469,7 +544,12 @@ export class World {
     ).map((op) => ({ type: op.action.type }));
   }
 
+  private closed = false;
+
+  /** Closes the tables once; a second call does nothing. */
   async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
     await this.db.destroy();
   }
 }
