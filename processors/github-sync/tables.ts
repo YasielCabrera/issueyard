@@ -51,7 +51,11 @@ const date = (value: Date | string | null) =>
   value == null ? null : new Date(value);
 
 export class SyncTables {
-  constructor(readonly db: Kysely<GithubSyncDB>) {}
+  readonly db: Kysely<GithubSyncDB>;
+
+  constructor(db: Kysely<GithubSyncDB>) {
+    this.db = db;
+  }
 
   // ---- Issue links ----
 

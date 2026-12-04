@@ -165,6 +165,8 @@ export class GitHubDouble {
   /** Answers the next refresh with this error, e.g. `bad_refresh_token`. */
   refreshError: string | null = null;
   readonly clientId = "Iv1.double";
+  /** Seconds between device-flow polls GitHub asks for; tests set 0. */
+  deviceInterval = 5;
 
   private readonly refreshTokens = new Map<string, GitHubUser>();
   private readonly devices: DeviceCode[] = [];
@@ -616,7 +618,7 @@ export class GitHubDouble {
         user_code: code.userCode,
         verification_uri: "https://github.com/login/device",
         expires_in: 900,
-        interval: 5,
+        interval: this.deviceInterval,
       };
     }
     if (path !== "/login/oauth/access_token") return { error: "not_found" };

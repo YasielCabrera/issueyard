@@ -66,10 +66,10 @@ export class TokenSources {
   private readonly clientId: () => string;
   readonly http: GitHubClientOptions;
 
-  constructor(
-    readonly store: TokenStore,
-    options: SourceOptions = {},
-  ) {
+  readonly store: TokenStore;
+
+  constructor(store: TokenStore, options: SourceOptions = {}) {
+    this.store = store;
     this.clock = options.clock ?? systemClock;
     this.exec = options.exec ?? execFileText;
     this.clientId = options.clientId ?? (() => "");
@@ -179,15 +179,43 @@ class AppUserSource implements TokenSource {
     | { access: string; expiresAt: number; refresh: string }
     | undefined;
 
+  readonly ref: string;
+
+  readonly host: string;
+
+  private readonly store: TokenStore;
+
+  private readonly site: () => GitHubClient;
+
+  private readonly clientId: () => string;
+
+  private readonly clock: Clock;
+
+  private readonly lost: () => Promise<void>;
+
   constructor(
-    readonly ref: string,
-    readonly host: string,
-    private readonly store: TokenStore,
-    private readonly site: () => GitHubClient,
-    private readonly clientId: () => string,
-    private readonly clock: Clock,
-    private readonly lost: () => Promise<void>,
-  ) {}
+    ref: string,
+    host: string,
+    store: TokenStore,
+    site: () => GitHubClient,
+    clientId: () => string,
+    clock: Clock,
+    lost: () => Promise<void>,
+  ) {
+    this.ref = ref;
+
+    this.host = host;
+
+    this.store = store;
+
+    this.site = site;
+
+    this.clientId = clientId;
+
+    this.clock = clock;
+
+    this.lost = lost;
+  }
 
   token(): Promise<string> {
     return this.once(false);
@@ -274,14 +302,38 @@ class GhCliSource implements TokenSource {
   readonly kind = "GH_CLI" as const;
   private cached: { token: string; at: number } | undefined;
 
+  readonly ref: string;
+
+  readonly host: string;
+
+  private readonly login: string;
+
+  private readonly exec: ExecFile;
+
+  private readonly clock: Clock;
+
+  private readonly lost: () => Promise<void>;
+
   constructor(
-    readonly ref: string,
-    readonly host: string,
-    private readonly login: string,
-    private readonly exec: ExecFile,
-    private readonly clock: Clock,
-    private readonly lost: () => Promise<void>,
-  ) {}
+    ref: string,
+    host: string,
+    login: string,
+    exec: ExecFile,
+    clock: Clock,
+    lost: () => Promise<void>,
+  ) {
+    this.ref = ref;
+
+    this.host = host;
+
+    this.login = login;
+
+    this.exec = exec;
+
+    this.clock = clock;
+
+    this.lost = lost;
+  }
 
   async token(): Promise<string> {
     if (this.cached && this.clock.nowMs() - this.cached.at < GH_CLI_REREAD_MS)
@@ -310,12 +362,28 @@ class GhCliSource implements TokenSource {
 class PersonalTokenSource implements TokenSource {
   readonly kind = "PERSONAL_TOKEN" as const;
 
+  readonly ref: string;
+
+  readonly host: string;
+
+  private readonly store: TokenStore;
+
+  private readonly lost: () => Promise<void>;
+
   constructor(
-    readonly ref: string,
-    readonly host: string,
-    private readonly store: TokenStore,
-    private readonly lost: () => Promise<void>,
-  ) {}
+    ref: string,
+    host: string,
+    store: TokenStore,
+    lost: () => Promise<void>,
+  ) {
+    this.ref = ref;
+
+    this.host = host;
+
+    this.store = store;
+
+    this.lost = lost;
+  }
 
   async token(): Promise<string> {
     if (this.ref.startsWith("env:")) {

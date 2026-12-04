@@ -59,11 +59,19 @@ export type DevicePoll = {
 export class DeviceFlow {
   private readonly attempts = new Map<string, Attempt>();
 
-  constructor(
-    private readonly sources: TokenSources,
-    private readonly clientId: () => string,
-    private readonly clock: Clock,
-  ) {}
+  private readonly sources: TokenSources;
+
+  private readonly clientId: () => string;
+
+  private readonly clock: Clock;
+
+  constructor(sources: TokenSources, clientId: () => string, clock: Clock) {
+    this.sources = sources;
+
+    this.clientId = clientId;
+
+    this.clock = clock;
+  }
 
   async start(caller: string, host: string): Promise<DeviceStart> {
     const clientId = this.clientId();

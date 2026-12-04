@@ -12,12 +12,16 @@ import type { GithubSyncService } from "./service.js";
  */
 export class GithubSync extends RelationalDbProcessor<GithubSyncDB> {
   service: GithubSyncService | undefined;
+  /** Called once when the host disconnects this instance. */
+  disconnected: (() => void) | undefined;
 
   override onOperations(operations: OperationWithContext[]): Promise<void> {
     return this.service?.onOperations(operations) ?? Promise.resolve();
   }
 
   override onDisconnect(): Promise<void> {
+    this.disconnected?.();
+    this.disconnected = undefined;
     return Promise.resolve();
   }
 

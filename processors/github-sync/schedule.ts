@@ -15,6 +15,7 @@ import {
   POLL_IDLE_MS,
 } from "./config.js";
 import type { Engine, RunOutcome } from "./engine.js";
+import { logGitHub } from "./log.js";
 import type { Binding, SyncTables } from "./tables.js";
 
 /** How often the loop looks for due repositories. */
@@ -30,11 +31,19 @@ export class Scheduler {
   private cancel: (() => void) | undefined;
   private ticking: Promise<void> | undefined;
 
-  constructor(
-    private readonly engine: Engine,
-    private readonly tables: SyncTables,
-    private readonly clock: Clock,
-  ) {}
+  private readonly engine: Engine;
+
+  private readonly tables: SyncTables;
+
+  private readonly clock: Clock;
+
+  constructor(engine: Engine, tables: SyncTables, clock: Clock) {
+    this.engine = engine;
+
+    this.tables = tables;
+
+    this.clock = clock;
+  }
 
   /** A Connect client synced or queried, or an MCP request arrived (08 "Schedule"). */
   noteActivity(workspaceId: string): void {
@@ -51,10 +60,14 @@ export class Scheduler {
     let stopped = false;
     const loop = () => {
       if (stopped) return;
-      this.ticking = this.tick().finally(() => {
-        this.ticking = undefined;
-        if (!stopped) this.cancel = this.clock.after(TICK_MS, loop);
-      });
+      this.ticking = this.tick()
+        .catch((error: unknown) =>
+          logGitHub("tick_failed", { error: String(error) }, "error"),
+        )
+        .finally(() => {
+          this.ticking = undefined;
+          if (!stopped) this.cancel = this.clock.after(TICK_MS, loop);
+        });
     };
     this.cancel = this.clock.after(0, loop);
     return () => {
@@ -111,6 +124,10 @@ export class Scheduler {
           nextRunAt: await this.next(binding, outcome),
         });
         return outcome;
+      })
+      .catch((error: unknown): RunOutcome => {
+        logGitHub("run_failed", { error: String(error) }, "error");
+        return { kind: "error", message: "GitHub sync failed." };
       })
       .finally(() => {
         this.inFlight.delete(binding.repositoryId);

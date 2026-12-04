@@ -132,10 +132,13 @@ const PER_PAGE = 100;
 const ISO = (date: Date) => date.toISOString();
 
 export class Engine {
-  constructor(
-    readonly tables: SyncTables,
-    readonly ports: EnginePorts,
-  ) {}
+  readonly tables: SyncTables;
+  readonly ports: EnginePorts;
+
+  constructor(tables: SyncTables, ports: EnginePorts) {
+    this.tables = tables;
+    this.ports = ports;
+  }
 
   // ---- Context ----
 

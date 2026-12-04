@@ -62,11 +62,14 @@ export class GithubSyncService {
   readonly device: DeviceFlow;
   readonly clock: Clock;
 
+  readonly ports: ServicePorts;
+
   constructor(
     db: Kysely<GithubSyncDB>,
-    readonly ports: ServicePorts,
+    ports: ServicePorts,
     clientId: () => string,
   ) {
+    this.ports = ports;
     this.clock = ports.clock;
     this.tables = new SyncTables(db);
     this.engine = new Engine(this.tables, ports);

@@ -51,11 +51,19 @@ export type NewSecret = {
  * they reach a column. A grant lasts ten minutes and is spent once.
  */
 export class TokenStore {
+  readonly db: Kysely<GithubSyncDB>;
+  private readonly clock: Clock;
+  private readonly resolveHost?: HostResolver;
+
   constructor(
-    readonly db: Kysely<GithubSyncDB>,
-    private readonly clock: Clock = systemClock,
-    private readonly resolveHost?: HostResolver,
-  ) {}
+    db: Kysely<GithubSyncDB>,
+    clock: Clock = systemClock,
+    resolveHost?: HostResolver,
+  ) {
+    this.db = db;
+    this.clock = clock;
+    this.resolveHost = resolveHost;
+  }
 
   async putSecret(input: NewSecret): Promise<StoredSecret> {
     await assertPublicHost(input.host, this.resolveHost);

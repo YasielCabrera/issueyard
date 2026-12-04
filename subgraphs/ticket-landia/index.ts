@@ -25,6 +25,7 @@ import {
   type RosterOperation,
 } from "./roster-sync.js";
 import { fail, unimplemented, unauthenticated } from "./errors.js";
+import * as github from "./github.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
@@ -290,7 +291,12 @@ export class TicketLandiaSubgraph extends Subgraph {
           projectIds: ph.list(ph.PHID(required)),
         },
         type: ph.list(ph.ref(RepoConflictCount, required), required),
-        resolve: () => unimplemented("githubConflictCounts"),
+        resolve: async ({ args, request, subgraph }) =>
+          github.githubConflictCounts(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args.projectIds,
+          ) as never,
       }),
       schema.subscription("indexChanges", {
         args: { workspaceId, cursor: ph.String() },
@@ -363,17 +369,29 @@ export class TicketLandiaSubgraph extends Subgraph {
           connectionId: ph.OID(),
         },
         type: ph.Boolean(required),
-        resolve: () => unimplemented("setMemberGitHub"),
+        resolve: ({ args, request, subgraph }) =>
+          github.setMemberGitHub(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
       }),
       schema.mutation("addGitHubConnection", {
         args: { input: ph.ref(AddGitHubConnectionInput, required) },
         type: ph.ref(GitHubConnectionInfo, required),
-        resolve: () => unimplemented("addGitHubConnection"),
+        resolve: ({ args, request, subgraph }) =>
+          github.addGitHubConnection(
+            subgraph.adminContext(request),
+            args.input,
+          ) as Promise<never>,
       }),
       schema.mutation("removeGitHubConnection", {
         args: { workspaceId, id: ph.OID(required) },
         type: ph.Boolean(required),
-        resolve: () => unimplemented("removeGitHubConnection"),
+        resolve: ({ args, request, subgraph }) =>
+          github.removeGitHubConnection(
+            subgraph.adminContext(request),
+            args,
+          ) as Promise<never>,
       }),
       schema.mutation("clearDeadLetter", {
         args: { remoteName: ph.String(required), id: ph.String(required) },

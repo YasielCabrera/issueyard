@@ -59,6 +59,8 @@ const hook = () =>
 let openedFor: unknown;
 let opened: Promise<{ service: GithubSyncService }> | undefined;
 let stopLoop: (() => void) | undefined;
+/** Live processor instances; the loop stops with the last one (a host shutting down). */
+let live = 0;
 
 type Job = { status?: string; result?: { actions?: { kind?: string }[] } };
 
@@ -129,6 +131,7 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
   if (openedFor !== module.relationalDb) {
     openedFor = module.relationalDb;
     opened = undefined;
+    live = 0;
     stopLoop?.();
     stopLoop = undefined;
   }
@@ -183,6 +186,14 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
     const processor = new GithubSync(NAMESPACE, filter, db, driveHeader.id);
     await processor.initAndUpgrade();
     processor.service = service;
+    live += 1;
+    processor.disconnected = () => {
+      live -= 1;
+      if (live === 0) {
+        stopLoop?.();
+        stopLoop = undefined;
+      }
+    };
     return [
       {
         processor,

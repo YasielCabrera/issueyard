@@ -119,6 +119,7 @@ const FAMILY_LABEL: Record<Family, MessageKey> = {
   archive: "ticket.family.archive",
   move: "ticket.family.move",
   plan: "plan.family",
+  github: "ticket.family.github",
 };
 
 export function ActivityView(props: {
