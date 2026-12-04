@@ -14,6 +14,7 @@ import {
   AgentClient,
   claimPairing,
   fingerprint,
+  outputErrors,
   pollPairing,
   saveConnection,
   type Connection,
@@ -123,6 +124,13 @@ export type PairedAgent = {
   did: string;
   agentId: string;
   configDir: string;
+  /** A bearer token the agent mints, as the bridge does. */
+  bearer(): Promise<string>;
+  /** One raw JSON-RPC request to the MCP route, with the agent's token. */
+  rpc(
+    method: string,
+    params?: Record<string, unknown>,
+  ): Promise<{ status: number; body: Record<string, unknown> }>;
   dispose(): void;
 };
 
@@ -158,12 +166,29 @@ export async function pairAgent(
   };
   await saveConnection({ configDir }, connection, keys);
   const client = await AgentClient.open({ configDir }, { ...connection, key: keys });
+  const bearer = () => crypto.getBearerToken(poll.address, { expiresIn: 3600 });
   return {
     client,
     connection: { ...connection, key: keys },
     did: crypto.did,
     agentId: agent.id,
     configDir,
+    bearer,
+    async rpc(method, params = {}) {
+      const response = await fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${await bearer()}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    },
     dispose: () => rmSync(configDir, { recursive: true, force: true }),
   };
 }
@@ -173,6 +198,25 @@ export function structured<T = Record<string, unknown>>(result: ToolResult): T {
   if (result.isError)
     throw new Error(`tool failed: ${JSON.stringify(result.structuredContent)}`);
   return result.structuredContent as T;
+}
+
+/**
+ * Calls a tool and checks a result against the tool's output schema in
+ * `tools.json`, as every api test's results must (10 criterion 1).
+ */
+export async function callChecked(
+  agent: PairedAgent,
+  name: string,
+  args: Record<string, unknown> = {},
+  context: { project?: string; label?: string } = {},
+): Promise<ToolResult> {
+  const result = await agent.client.callTool(name, args, context);
+  if (!result.isError) {
+    const problems = outputErrors(name, result.structuredContent);
+    if (problems.length > 0)
+      throw new Error(`${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`);
+  }
+  return result;
 }
 
 export function errorOf(result: ToolResult): {

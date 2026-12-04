@@ -35,6 +35,8 @@ export default {
       "./hosts/switchboard/plugins/reactor-writes.js",
       // Refuses pages outside the accepted origins (14 §2).
       "./hosts/switchboard/plugins/origin-check.js",
+      // Refuses a revoked agent key's bearer token (10, 04 criterion 7).
+      "./hosts/switchboard/plugins/agent-revocation.js",
       {
         module: "./hosts/switchboard/plugins/protect-drives.js",
         config: { driveIds: [SYSTEM_DRIVE.id] },

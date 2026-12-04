@@ -30,6 +30,7 @@ import {
   gateway,
   markApproved,
   PairingError,
+  revokedAgentKeys,
 } from "../../processors/agent-gateway/index.js";
 import {
   dropSlug,
@@ -994,6 +995,7 @@ export async function revokeAgent(
     await run(context, input.workspaceId, [
       Workspace.actions.revokeAgent({ id: agent.id, at: at(context) }),
     ]);
+  revokedAgentKeys().add(agent.appKey);
   const { db } = await gateway();
   await dropBatches(db, agent.appKey);
   return agent;

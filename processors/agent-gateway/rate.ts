@@ -1,39 +1,36 @@
 /**
- * The write and search buckets of 10 "Rate limits" and 14 criterion 18.
- * Search shares one budget per address with `searchTickets`. A `tl_search`
- * page of 10 or more costs one share, and a smaller page costs `limit/25`,
- * so 60 calls at limit 10 or 20 fill a minute and 300 calls at limit 5 do too.
+ * The writes and search buckets (10 "Rate limits", 14 §9). Search is one
+ * budget per address, shared with `searchTickets` in Connect: 60 shares a
+ * minute. A call costs one share; a `tl_search` page smaller than the
+ * default of 10 costs `limit / 25`, so 60 pages of 20 fill a minute and
+ * 300 pages of 5 fit in one (14 criterion 18).
  */
 
 type Hit = { at: number; cost: number };
-
-const buckets = new Map<string, Hit[]>();
+type Slot = { ok: true } | { ok: false; retryAfter: number };
 
 const WINDOW_MS = 60_000;
-const SHARE = 1000;
-const SEARCH_BUDGET = 60 * SHARE;
-const WRITE_BUDGET = 60;
+/** Costs are counted in thousandths of a share, so small pages add up exactly. */
+const MILLI = 1000;
+const SEARCH_SHARES = 60;
+const WRITES_PER_MINUTE = 60;
+
+const buckets = new Map<string, Hit[]>();
 
 export function resetRates(): void {
   buckets.clear();
 }
 
+/** The shares one `tl_search` call costs for its page size. */
 export function searchCost(limit: number): number {
-  return limit >= 10 ? SHARE : Math.round((limit / 25) * SHARE);
+  return limit >= 10 ? 1 : limit / 25;
 }
 
-function take(
-  key: string,
-  cost: number,
-  budget: number,
-  now: number,
-): { ok: true } | { ok: false; retryAfter: number } {
-  const recent = (buckets.get(key) ?? []).filter(
-    (hit) => now - hit.at < WINDOW_MS,
-  );
+function take(key: string, cost: number, budget: number, now: number): Slot {
+  const recent = (buckets.get(key) ?? []).filter((hit) => now - hit.at < WINDOW_MS);
   const used = recent.reduce((sum, hit) => sum + hit.cost, 0);
+  buckets.set(key, recent);
   if (used + cost > budget) {
-    buckets.set(key, recent);
     const oldest = recent[0]?.at ?? now;
     return {
       ok: false,
@@ -41,24 +38,20 @@ function take(
     };
   }
   recent.push({ at: now, cost });
-  buckets.set(key, recent);
   return { ok: true };
 }
 
-/** One search share, or a fraction for a small `tl_search` page. */
-export function consumeSearch(
-  address: string,
-  shares = 1,
-  now = Date.now(),
-): { ok: true } | { ok: false; retryAfter: number } {
-  const cost = Math.max(1, Math.round(shares * SHARE));
-  return take(`search:${address.toLowerCase()}`, cost, SEARCH_BUDGET, now);
+/** `shares` of the address's search budget. */
+export function consumeSearch(address: string, shares = 1, now = Date.now()): Slot {
+  return take(
+    `search:${address.toLowerCase()}`,
+    Math.round(shares * MILLI),
+    SEARCH_SHARES * MILLI,
+    now,
+  );
 }
 
-/** A write tool call. `tl_commit` is not a write for this bucket. */
-export function consumeWrite(
-  sessionKey: string,
-  now = Date.now(),
-): { ok: true } | { ok: false; retryAfter: number } {
-  return take(`writes:${sessionKey}`, 1, WRITE_BUDGET, now);
+/** One write call of a session; `tl_commit` isn't one. */
+export function consumeWrite(sessionKey: string, now = Date.now()): Slot {
+  return take(`writes:${sessionKey}`, 1, WRITES_PER_MINUTE, now);
 }

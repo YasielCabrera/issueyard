@@ -21,6 +21,7 @@ import {
   type NewPairing,
 } from "./pairings.js";
 import { AgentGateway } from "./processor.js";
+import { revokedAgentKeys } from "./revoked.js";
 import type { DB } from "./schema.js";
 import type { GatewayDeps } from "./tools.js";
 import { loadWorkspace, projectsOf, type ReadApi } from "./world.js";
@@ -290,6 +291,14 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
     await (await import("./migrations.js")).up(db as never);
     const index = TicketIndex.query("", module.relationalDb);
     const read = readApi(module);
+    // Keys revoked before this start; the processor adds later ones.
+    const revoked = await index
+      .selectFrom("agents")
+      .select("app_key")
+      .where("revoked_at", "is not", null)
+      .execute()
+      .catch(() => []);
+    for (const row of revoked) revokedAgentKeys().add(row.app_key);
     return {
       db,
       deps: {

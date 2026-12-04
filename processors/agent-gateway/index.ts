@@ -15,4 +15,5 @@ export {
 } from "./pairings.js";
 export { consumeSearch, resetRates } from "./rate.js";
 export { dropBatches } from "./writes.js";
+export { revokedAgentKeys } from "./revoked.js";
 export type { DB } from "./schema.js";
