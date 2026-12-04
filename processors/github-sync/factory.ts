@@ -12,7 +12,7 @@ import type {
 } from "@powerhousedao/reactor-browser";
 import type { Action, PHDocument, PHDocumentHeader } from "document-model";
 import { reserveNumbers } from "../allocator/index.js";
-import { setGitHubPushQueue, suppressPr } from "../automation/factory.js";
+import { setGitHubPushQueue, suppressPr } from "../automation/index.js";
 import {
   documentViewReader,
   documentsOfType,
