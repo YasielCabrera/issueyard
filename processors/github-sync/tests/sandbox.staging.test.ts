@@ -18,7 +18,7 @@ import {
 } from "../../../tests/harness/github/recorder.js";
 import { REPO_ROOT } from "../../../tests/harness/switchboard/index.js";
 import { execFileText, type ExecFile } from "../sources.js";
-import { World, type WorldClock } from "./world.js";
+import { World, type WorldClock } from "../../../tests/harness/github/world.js";
 
 const OWNER = "YasielCabrera";
 const NAME = "ticket-landia-sandbox";

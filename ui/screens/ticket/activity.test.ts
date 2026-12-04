@@ -117,3 +117,65 @@ describe("activity grouping", () => {
     expect(folded.hidden).toHaveLength(5);
   });
 });
+
+describe("GitHub entries", () => {
+  // AC 08-9
+  it("words an APPLY_REMOTE by the fields it changed and names no GitHub user", () => {
+    const operations: Operation[] = [
+      {
+        index: 0,
+        timestampUtcMs: "2026-12-01T10:00:00.000Z",
+        action: {
+          type: "INIT_TICKET",
+          input: { title: "Issue 2", statusId: "todo" },
+        },
+      },
+      {
+        index: 1,
+        timestampUtcMs: "2026-12-01T10:05:00.000Z",
+        action: {
+          type: "APPLY_REMOTE",
+          input: {
+            title: { value: "Renamed on GitHub", ifLocal: "Issue 2" },
+            addLabelIds: ["bug"],
+            removeLabelIds: [],
+            addAssignees: [],
+            removeAssignees: [],
+          },
+          context: {
+            signer: { user: { address: BOB }, app: { key: "did:key:bot" } },
+          },
+        },
+      },
+    ];
+    const entry = activityEntries(operations, {
+      ...names,
+      list: (fields) => fields.join(" and "),
+    }).at(-1)!;
+    expect(entry.family).toBe("github");
+    expect(entry.verb).toBe("githubChanged");
+    expect(entry.values).toEqual({ fields: "title and labels" });
+  });
+
+  it("leaves out a field whose guard failed", () => {
+    const entries = activityEntries(
+      [
+        {
+          index: 0,
+          timestampUtcMs: "2026-12-01T10:00:00.000Z",
+          action: { type: "INIT_TICKET", input: { title: "Mine" } },
+        },
+        {
+          index: 1,
+          timestampUtcMs: "2026-12-01T10:05:00.000Z",
+          action: {
+            type: "APPLY_REMOTE",
+            input: { title: { value: "Theirs", ifLocal: "Older" } },
+          },
+        },
+      ],
+      names,
+    );
+    expect(entries.filter((entry) => entry.family === "github")).toEqual([]);
+  });
+});

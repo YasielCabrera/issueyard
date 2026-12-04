@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { World } from "./world.js";
+import { World } from "../../../tests/harness/github/world.js";
 
 let world: World;
 

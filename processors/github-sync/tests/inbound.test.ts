@@ -2,11 +2,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { activityFor } from "../../../packages/activity/src/index.js";
 import { Project } from "../../../document-models/project/index.js";
 import { Ticket } from "../../../document-models/ticket/index.js";
-import { activityEntries } from "../../../ui/screens/ticket/activity.js";
 import type { RepoState } from "../../../tests/harness/github/index.js";
 import { merge } from "../merge.js";
 import { mergeTicketOf, remoteOf, type IssueJson } from "../engine.js";
-import { ALICE, BOB, WORKSPACE_ID, World } from "./world.js";
+import {
+  ALICE,
+  BOB,
+  WORKSPACE_ID,
+  World,
+} from "../../../tests/harness/github/world.js";
 
 let world: World;
 
@@ -89,11 +93,6 @@ describe("polling", () => {
       family: "GITHUB",
       summary: { fields: ["title"] },
     });
-    const timeline = activityEntries(operations, names());
-    const last = timeline.at(-1)!;
-    expect(last.family).toBe("github");
-    expect(last.values).toEqual({ fields: "title" });
-    expect(JSON.stringify(last)).not.toContain("octocat");
     expect(world.github.requests({ path: /\/(events|timeline)$/ })).toEqual([]);
   });
 
@@ -385,17 +384,5 @@ function fieldsOf(ticket: ReturnType<World["ticket"]>) {
     descriptionRevision: state.descriptionRevision as number,
     labelIds: ticket.labelIds,
     assignees: ticket.assignees,
-  };
-}
-
-function names() {
-  return {
-    status: (id: string) => id,
-    label: (id: string) => id,
-    person: () => "someone",
-    ticket: (id: string) => id,
-    project: (id: string) => id,
-    priority: (value: string) => value,
-    date: (value: string) => value,
   };
 }

@@ -4,7 +4,7 @@ import { TestClock } from "../../../tests/harness/clock/index.js";
 import { GitHubDouble } from "../../../tests/harness/github/index.js";
 import { loadRecording } from "../../../tests/harness/github/recorder.js";
 import { REPO_ROOT } from "../../../tests/harness/switchboard/index.js";
-import { World } from "./world.js";
+import { World } from "../../../tests/harness/github/world.js";
 
 let world: World;
 

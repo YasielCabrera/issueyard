@@ -13,19 +13,22 @@ import { projectDefaults } from "../../../document-models/project/defaults.js";
 import { Ticket } from "../../../document-models/ticket/index.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
 import { signedBy } from "../../../document-models/shared/testing.js";
+import { GitHubDouble, type RepoState } from "./index.js";
+import { TestClock } from "../clock/index.js";
+import type { Clock } from "../../../processors/shared/index.js";
 import {
-  GitHubDouble,
-  type RepoState,
-} from "../../../tests/harness/github/index.js";
-import { TestClock } from "../../../tests/harness/clock/index.js";
-import type { Clock } from "../../shared/index.js";
-import { memoryRateLimits, resetClientState } from "../client.js";
-import { up } from "../migrations.js";
-import type { GithubSyncDB } from "../schema.js";
-import { GithubSyncService, type ServicePorts } from "../service.js";
-import { TokenSources } from "../sources.js";
-import { TokenStore } from "../store.js";
-import { clearHostCache } from "../hosts.js";
+  memoryRateLimits,
+  resetClientState,
+} from "../../../processors/github-sync/client.js";
+import { up } from "../../../processors/github-sync/migrations.js";
+import type { GithubSyncDB } from "../../../processors/github-sync/schema.js";
+import {
+  GithubSyncService,
+  type ServicePorts,
+} from "../../../processors/github-sync/service.js";
+import { TokenSources } from "../../../processors/github-sync/sources.js";
+import { TokenStore } from "../../../processors/github-sync/store.js";
+import { clearHostCache } from "../../../processors/github-sync/hosts.js";
 import {
   projectOf,
   ticketOf,
@@ -33,7 +36,7 @@ import {
   type ProjectView,
   type TicketView,
   type WorkspaceView,
-} from "../views.js";
+} from "../../../processors/github-sync/views.js";
 
 export const BOT = "0x00000000000000000000000000000000000000b0";
 export const BOT_KEY = "did:key:bot";

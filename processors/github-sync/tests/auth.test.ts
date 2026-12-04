@@ -10,7 +10,14 @@ import {
 import { decryptToken } from "../crypto.js";
 import { GitHubError } from "../errors.js";
 import { GITHUB_SYNC_TABLES, up } from "../migrations.js";
-import { ALICE, BOB, BOT, BOT_KEY, WORKSPACE_ID, World } from "./world.js";
+import {
+  ALICE,
+  BOB,
+  BOT,
+  BOT_KEY,
+  WORKSPACE_ID,
+  World,
+} from "../../../tests/harness/github/world.js";
 
 let world: World;
 
