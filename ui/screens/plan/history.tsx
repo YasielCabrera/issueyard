@@ -101,8 +101,12 @@ export function HistoryTab(props: {
         api.planRevisions({ workspaceId, planId }),
         api.planActivity({ workspaceId, planId }),
       ]);
-      return itemsOf(revisions.rows, events.rows);
+      return {
+        items: itemsOf(revisions.rows, events.rows),
+        newest: revisions.rows[0]?.revision ?? 0,
+      };
     },
+    (loaded) => loaded.newest >= state.revision,
   );
   const [open, setOpen] = useState<PlanRevision | null>(null);
   if (!data)
@@ -113,7 +117,7 @@ export function HistoryTab(props: {
     );
   return (
     <ol className="flex flex-col gap-3" data-plan-history="">
-      {data.map((item) =>
+      {data.items.map((item) =>
         item.kind === "revision" ? (
           <li
             key={`r${item.row.revision}`}

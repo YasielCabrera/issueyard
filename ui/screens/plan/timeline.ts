@@ -41,7 +41,8 @@ export function planTimelineEntries(
       return {
         id: row.id,
         family: "plan",
-        groupKey: `plan:${row.planId}`,
+        // Creation never merges (05 "Grouping"); the rest merge per plan.
+        groupKey: row.type === "plan_created" ? row.id : `plan:${row.planId}`,
         at: Date.parse(row.at),
         signer: {
           address: row.actor.address?.toLowerCase() ?? null,
