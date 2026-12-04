@@ -93,6 +93,8 @@ export type ProjectSettings = {
 export type Documents = {
   project(projectId: string): Promise<ProjectSettings | undefined>;
   parentOf(ticketId: string): Promise<string | null | undefined>;
+  /** The project a plan's ticket belongs to. Optional so older fakes still type-check. */
+  projectIdOfTicket?(ticketId: string): Promise<string | undefined>;
   /** The ticket's latest applied SET_PARENT, from its operations. */
   lastParentChange(
     ticketId: string,
@@ -118,6 +120,7 @@ export type Dispatcher = {
 /** Documents the bot adopts: a ticket names its project, a project its workspace. */
 const ADOPTED = new Set<string>([
   DOCUMENT_TYPES.ticket,
+  DOCUMENT_TYPES.plan,
   DOCUMENT_TYPES.project,
 ]);
 
@@ -574,7 +577,11 @@ export class AutomationService {
     const projectId =
       documentType === DOCUMENT_TYPES.project
         ? documentId
-        : globalStateOf<{ projectId?: string }>(entry)?.projectId;
+        : documentType === DOCUMENT_TYPES.plan
+          ? await this.documents.projectIdOfTicket?.(
+              globalStateOf<{ ticketId?: string }>(entry)?.ticketId ?? "",
+            )
+          : globalStateOf<{ projectId?: string }>(entry)?.projectId;
     if (!projectId) return;
     const workspace =
       documentType === DOCUMENT_TYPES.project

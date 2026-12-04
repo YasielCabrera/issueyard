@@ -77,6 +77,7 @@ export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
         "ticket-landia/workspace",
         "ticket-landia/project",
         "ticket-landia/ticket",
+        "ticket-landia/plan",
       ],
       scope: ["global", "document"],
     };

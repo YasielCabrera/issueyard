@@ -182,6 +182,12 @@ export function activityFor(
         summary: { key: link.key, state },
       };
     }
+    case "UNREGISTER_PLAN":
+      return {
+        type: "plan_deleted",
+        family: "PLAN",
+        summary: { planId: input.planId, number: input.number },
+      };
     case "ADD_ATTACHMENT":
     case "REMOVE_ATTACHMENT": {
       const id = text(input.id);
@@ -248,4 +254,81 @@ export function ruleText(entry: ActivityEntry): string | null {
 /** Operations whose entry is visible move `tickets.updated_at` (03 "Index tables"). */
 export function movesUpdatedAt(entry: ActivityEntry | null): boolean {
   return entry !== null;
+}
+
+/** Content edits by one actor to one plan within this window show as one entry (07). */
+export const PLAN_EDIT_WINDOW_MS = 5 * 60 * 1000;
+
+export type PlanActivityOperation = {
+  type: string;
+  input: Record<string, unknown>;
+  /** The operation changed the plan's title or body. */
+  contentChanged: boolean;
+  /** The operation is stored with an error, as an edit that lost after sync is. */
+  failed?: boolean;
+};
+
+const PLAN_CONTENT_INPUTS = ["title", "body", "edits"] as const;
+
+/**
+ * The entries a plan operation adds to its ticket's timeline (07 "Activity
+ * on the ticket"), in the order the reducer applies its parts. Comments and
+ * replies add none. `plan_deleted` comes from the ticket's `UNREGISTER_PLAN`
+ * through `activityFor`.
+ */
+export function planActivityFor(
+  operation: PlanActivityOperation,
+): ActivityEntry[] {
+  const { type, input } = operation;
+  const entry = (
+    type: string,
+    summary: Record<string, unknown> = {},
+  ): ActivityEntry => ({ type, family: "PLAN", summary });
+  if (type === "INIT_PLAN")
+    return operation.failed
+      ? []
+      : [entry("plan_created", { title: input.title })];
+  if (type !== "UPDATE_PLAN") return [];
+  if (operation.failed)
+    return PLAN_CONTENT_INPUTS.some((key) => input[key] !== undefined)
+      ? [entry("plan_edit_failed")]
+      : [];
+  const entries: ActivityEntry[] = [];
+  const restoredFrom = input.restoredFromRevision;
+  if (operation.contentChanged)
+    entries.push(
+      typeof restoredFrom === "number"
+        ? entry("plan_revision_restored", { revision: restoredFrom })
+        : entry("plan_edited"),
+    );
+  const resolved = Array.isArray(input.resolveCommentIds)
+    ? input.resolveCommentIds.length
+    : 0;
+  if (resolved > 0)
+    entries.push(entry("plan_comments_resolved", { count: resolved }));
+  if (input.status === "ARCHIVED") entries.push(entry("plan_archived"));
+  if (input.status === "ACTIVE") entries.push(entry("plan_restored"));
+  if (input.reviewStatus === "READY" || input.reviewStatus === "DRAFT")
+    entries.push(
+      entry("plan_review_status_changed", { reviewStatus: input.reviewStatus }),
+    );
+  return entries;
+}
+
+const FAMILY_OF_TYPE: Record<string, ActivityFamily> = {
+  ticket_created: "CREATED",
+  set_status: "STATUS",
+  move_to_project: "MOVE",
+  renumber: "MOVE",
+  watch: "PEOPLE",
+  unwatch: "PEOPLE",
+  add_attachment: "ATTACHMENTS",
+  remove_attachment: "ATTACHMENTS",
+};
+
+/** The family of a stored `activity.type`, for readers of the `activity` rows. */
+export function familyOfType(type: string): ActivityFamily {
+  if (type.startsWith("plan_")) return "PLAN";
+  if (type.startsWith("pull_request_")) return "LINKS";
+  return FAMILY_OF_TYPE[type] ?? FAMILY[type.toUpperCase()] ?? "FIELDS";
 }

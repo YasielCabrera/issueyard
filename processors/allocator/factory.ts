@@ -156,6 +156,7 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     const service = new AllocatorService(db, module.dispatch, {
       hostKey: module.host?.key,
       botKeysOfProject: (projectId) => directory.botKeysOfProject(projectId),
+      read: documentViewReader(module),
     });
     // Before any operation is handled: a lost table would otherwise give a
     // new ticket a number another ticket carries (02 "Recovery").
@@ -179,7 +180,11 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      documentType: ["ticket-landia/project", "ticket-landia/ticket"],
+      documentType: [
+        "ticket-landia/project",
+        "ticket-landia/ticket",
+        "ticket-landia/plan",
+      ],
       scope: ["global", "document"],
     };
     const processor = new Allocator(NAMESPACE, filter, db, driveHeader.id);

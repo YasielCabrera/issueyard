@@ -1170,6 +1170,56 @@ export async function resolveRef(
           key: row.key,
         }
       : NOT_FOUND;
+  const asPlan = (
+    row:
+      | {
+          id: string;
+          ticket_id: string;
+          project_id: string;
+          key: string | null;
+        }
+      | undefined,
+  ): RefResult =>
+    row
+      ? {
+          kind: "PLAN",
+          ticketId: row.ticket_id,
+          planId: row.id,
+          projectId: row.project_id,
+          key: row.key,
+        }
+      : NOT_FOUND;
+  const plans = () =>
+    db
+      .selectFrom("plans")
+      .innerJoin("tickets", "tickets.id", "plans.ticket_id")
+      .select([
+        "plans.id",
+        "plans.ticket_id",
+        "tickets.project_id",
+        "tickets.key",
+      ])
+      .where(readable(scope, "plans", "id"));
+
+  // 07 "Numbering and references": `<ticket ref>/P1` or `<ticket ref>/P·a1b2`,
+  // where the ticket ref is any form below, an old moved key included.
+  const planRef = /^(.+)\/P(?:(\d+)|·([0-9A-Za-z]+))$/i.exec(text);
+  if (planRef) {
+    const ticket = await resolveRef(db, scope, planRef[1], lookup);
+    if (ticket.kind !== "TICKET" && ticket.kind !== "MOVED") return NOT_FOUND;
+    const query = plans().where("plans.ticket_id", "=", ticket.ticketId!);
+    if (planRef[2])
+      return asPlan(
+        await query
+          .where("plans.number", "=", Number(planRef[2]))
+          .executeTakeFirst(),
+      );
+    const matches = await query
+      .where("plans.id", "like", `${planRef[3]}%`)
+      .limit(2)
+      .execute();
+    return matches.length === 1 ? asPlan(matches[0]) : NOT_FOUND;
+  }
 
   const github =
     /^(?:https?:\/\/)?github\.com\/([\w.-]+)\/([\w.-]+)\/(?:issues|pull)\/(\d+)/i.exec(
@@ -1198,11 +1248,16 @@ export async function resolveRef(
     return asTicket(link);
   }
 
-  const key =
-    /^([A-Za-z][A-Za-z0-9]{0,9})-(?:(\d+)(?:\/P(\d+))?|·([0-9A-Za-z]+))$/i.exec(
-      text,
+  const key = /^([A-Za-z][A-Za-z0-9]{0,9})-(?:(\d+)|·([0-9A-Za-z]+))$/i.exec(
+    text,
+  );
+  if (!key) {
+    const ticket = await ticketById(text);
+    if (ticket) return asTicket(ticket);
+    return asPlan(
+      await plans().where("plans.id", "=", text).executeTakeFirst(),
     );
-  if (!key) return asTicket(await ticketById(text));
+  }
   const project = await db
     .selectFrom("projects")
     .select(["id", "key"])
@@ -1212,20 +1267,17 @@ export async function resolveRef(
     .executeTakeFirst();
   if (!project) return NOT_FOUND;
 
-  if (key[4] !== undefined) {
+  if (key[3] !== undefined) {
     const matches = await db
       .selectFrom("tickets")
       .select(["id", "project_id", "key"])
       .where("project_id", "=", project.id)
-      .where("id", "like", `${key[4].replace(/[\\%_]/g, "")}%`)
+      .where("id", "like", `${key[3].replace(/[\\%_]/g, "")}%`)
       .where(readable(scope, "tickets", "id"))
       .limit(2)
       .execute();
     return matches.length === 1 ? asTicket(matches[0]) : NOT_FOUND;
   }
-  // Plan keys need the plans table of M4.
-  if (key[3] !== undefined) return NOT_FOUND;
-
   const number = Number(key[2]);
   const rows = await db
     .selectFrom("ticket_keys")

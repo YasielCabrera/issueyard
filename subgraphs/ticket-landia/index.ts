@@ -25,11 +25,13 @@ import {
   type RosterOperation,
 } from "./roster-sync.js";
 import { fail, unimplemented, unauthenticated } from "./errors.js";
+import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 import {
   AccountInfo,
+  ActivityPage,
   AddGitHubConnectionInput,
   ChangeBatch,
   CreateProjectInput,
@@ -38,6 +40,8 @@ import {
   CreateWorkspaceResult,
   GitHubConnectionInfo,
   IndexStatus,
+  PlanRevisionPage,
+  PlanRow,
   RefResult,
   RelationRow,
   RepoConflictCount,
@@ -395,6 +399,53 @@ export class TicketLandiaSubgraph extends Subgraph {
           }
           return true;
         },
+      }),
+      schema.query("ticketPlans", {
+        args: {
+          workspaceId,
+          ticketId: ph.PHID(required),
+          includeArchived: ph.Boolean({ required: true, defaultValue: false }),
+        },
+        type: ph.list(ph.ref(PlanRow, required), required),
+        resolve: async ({ args, request, subgraph }) =>
+          plans.ticketPlans(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+          ) as never,
+      }),
+      schema.query("planRevisions", {
+        args: {
+          workspaceId,
+          planId: ph.PHID(required),
+          revision: ph.Int(),
+          withBody: ph.Boolean({ required: true, defaultValue: false }),
+          first: ph.Int({ required: true, defaultValue: 50 }),
+          after: ph.String(),
+        },
+        type: ph.ref(PlanRevisionPage, required),
+        resolve: async ({ args, request, subgraph }) =>
+          plans.planRevisions(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+          ) as never,
+      }),
+      schema.query("planActivity", {
+        args: {
+          workspaceId,
+          ticketId: ph.PHID(),
+          planId: ph.PHID(),
+          first: ph.Int({ required: true, defaultValue: 50 }),
+          after: ph.String(),
+        },
+        type: ph.ref(ActivityPage, required),
+        resolve: async ({ args, request, subgraph }) =>
+          plans.planActivity(
+            subgraph.index(),
+            await subgraph.scope(request, args.workspaceId),
+            args,
+          ) as never,
       }),
     ];
   }

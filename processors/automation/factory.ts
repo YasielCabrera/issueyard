@@ -55,6 +55,9 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
     async parentOf(ticketId) {
       return (await global<{ parentId?: string | null }>(ticketId))?.parentId;
     },
+    async projectIdOfTicket(ticketId) {
+      return (await global<{ projectId?: string }>(ticketId))?.projectId;
+    },
     async lastParentChange(ticketId) {
       const operations = await globalOperations(source, ticketId).catch(
         () => [],
@@ -120,6 +123,7 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
       documentType: [
         "ticket-landia/project",
         "ticket-landia/ticket",
+        "ticket-landia/plan",
         "powerhouse/reactor-group",
       ],
       scope: ["global", "document"],

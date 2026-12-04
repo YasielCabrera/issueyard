@@ -15,8 +15,8 @@ import { codeSpans, proseLines, sections, tables } from "./markdown.ts";
 import { TicketLandiaSubgraph } from "../../subgraphs/ticket-landia/index.ts";
 
 /**
- * Fields through M3. M4 stays out until that contract lands; chunk 3 commits
- * M3 and M4 separately, and this file's milestone moves with the one present.
+ * Fields through M3 must all be registered. Chunk 3's lanes register their M4
+ * fields one at a time, so a later field is compared once it is present.
  */
 const CONTRACT_MILESTONE = 3;
 const ROOTS = new Set(["Query", "Mutation", "Subscription"]);
@@ -68,14 +68,21 @@ function milestones() {
 const named = (type: TypeNode): string =>
   type.kind === Kind.NAMED_TYPE ? type.name.value : named(type.type);
 
-/** The spec's SDL for the root fields at or below the contract milestone. */
-function specSdl(): DocumentNode {
+function fullSpec(): DocumentNode {
   const blocks = [...spec.matchAll(/```graphql\n([\s\S]*?)```/g)];
-  const document = parse(blocks.map((block) => block[1]).join("\n"));
+  return parse(blocks.map((block) => block[1]).join("\n"));
+}
+
+/** Root fields kept when comparing against the contract milestone. */
+function atMilestone(
+  document: DocumentNode,
+  milestone: number,
+  present: Set<string>,
+): DocumentNode {
   const { fields, args } = milestones();
   const due = (name: string, table: Map<string, number>) =>
-    (table.get(name) ?? Number.POSITIVE_INFINITY) <= CONTRACT_MILESTONE;
-
+    present.has(name) ||
+    (table.get(name) ?? Number.POSITIVE_INFINITY) <= milestone;
   const trimmed = visit(document, {
     ObjectTypeDefinition(node) {
       if (!ROOTS.has(node.name.value)) return undefined;
@@ -92,7 +99,6 @@ function specSdl(): DocumentNode {
       return kept.length ? { ...node, fields: kept } : null;
     },
   });
-
   const byName = new Map(
     trimmed.definitions.flatMap((d) =>
       "name" in d && d.name ? [[d.name.value, d] as const] : [],
@@ -117,6 +123,23 @@ function specSdl(): DocumentNode {
       (d) => "name" in d && d.name && reached.has(d.name.value),
     ),
   };
+}
+
+/**
+ * The spec's SDL for the root fields at or below the contract milestone, plus
+ * the later fields a lane has already registered.
+ */
+function specSdl(present: Set<string>): DocumentNode {
+  return atMilestone(fullSpec(), CONTRACT_MILESTONE, present);
+}
+
+/** Root field names of a document. */
+function rootFields(document: DocumentNode): string[] {
+  return document.definitions.flatMap((node) =>
+    node.kind === Kind.OBJECT_TYPE_DEFINITION && ROOTS.has(node.name.value)
+      ? (node.fields ?? []).map((field) => field.name.value)
+      : [],
+  );
 }
 
 /** Each definition printed without descriptions, fields and arguments sorted. */
@@ -151,9 +174,15 @@ function normalized(document: DocumentNode): Map<string, string> {
 
 describe("the ticket-landia subgraph schema", () => {
   // AC 18-1
-  it("equals the SDL of 18 for the fields through M3", () => {
-    const want = normalized(specSdl());
-    const have = normalized(producedSdl());
+  it("equals the SDL of 18 for the fields through M3 and the later fields present", () => {
+    const produced = producedSdl();
+    const present = new Set(rootFields(produced));
+    const outside = [...present].filter(
+      (name) => !rootFields(fullSpec()).includes(name),
+    );
+    expect(outside).toEqual([]);
+    const want = normalized(specSdl(present));
+    const have = normalized(produced);
     const differences = [...new Set([...want.keys(), ...have.keys()])]
       .sort()
       .filter((name) => want.get(name) !== have.get(name))

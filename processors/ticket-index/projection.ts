@@ -3,7 +3,9 @@
  * state. `head_operation_index` on a document's main row makes a redelivery
  * and a second instance harmless (02 "Processor instances").
  */
+import { planOperations } from "../../document-models/plan/policy.js";
 import { fullTextAvailable } from "./full-text.js";
+import { deletePlanRows, indexPlan, openPlanComments } from "./plans.js";
 import type { OperationWithContext } from "document-model";
 import { sql, type Kysely } from "kysely";
 import {
@@ -139,6 +141,7 @@ type WorkspaceRow = {
 
 const BOT_ONLY: Record<string, readonly string[]> = {
   [DOCUMENT_TYPES.ticket]: ticketOperations.bot,
+  [DOCUMENT_TYPES.plan]: planOperations.bot,
   [DOCUMENT_TYPES.project]: projectOperations.bot,
   [DOCUMENT_TYPES.workspace]: workspaceOperations.bot,
 };
@@ -165,6 +168,8 @@ export class Projection {
         return this.project(entry);
       case DOCUMENT_TYPES.ticket:
         return this.ticket(entry);
+      case DOCUMENT_TYPES.plan:
+        return this.plan(entry);
     }
   }
 
@@ -560,7 +565,7 @@ export class Projection {
       comment_count: state.comments.filter((comment) => !comment.deletedAt)
         .length,
       plan_count: state.plans.filter((plan) => !plan.deletedAt).length,
-      open_plan_comment_count: 0,
+      open_plan_comment_count: await openPlanComments(this.db, id),
       head_operation_index: entry.operation.index,
     };
     await this.db
@@ -580,7 +585,10 @@ export class Projection {
           id: entry.operation.id,
           drive_id: driveId,
           ticket_id: id,
-          plan_id: null,
+          plan_id:
+            activity.type === "plan_deleted" && typeof input.planId === "string"
+              ? input.planId
+              : null,
           operation_id: entry.operation.id,
           type: activity.type,
           actor_kind: kind,
@@ -857,6 +865,60 @@ export class Projection {
       .execute();
   }
 
+  // ---- Plans ----
+
+  private async plan(entry: OperationWithContext): Promise<void> {
+    const state = globalStateOf<{ ticketId?: string }>(entry);
+    if (!state?.ticketId) return;
+    const ticketId = state.ticketId;
+    const ticket = async () =>
+      (await this.resolver.read(ticketId))?.state.global as
+        | { projectId?: string; attachments?: { id: string; ref: string }[] }
+        | undefined;
+    const projectId =
+      (
+        await this.db
+          .selectFrom("tickets")
+          .select("project_id")
+          .where("id", "=", ticketId)
+          .executeTakeFirst()
+      )?.project_id ?? (await ticket())?.projectId;
+    if (!projectId)
+      throw new Error(`The ticket ${ticketId} of this plan isn't indexed yet.`);
+    const project = await this.projectRow(projectId);
+    if (!project)
+      throw new Error(`The project ${projectId} isn't indexed yet.`);
+    const workspace = await this.workspaceRow(project.workspace_id);
+    if (!workspace)
+      throw new Error(
+        `The workspace ${project.workspace_id} isn't indexed yet.`,
+      );
+    const driveId = project.drive_id;
+    if (!(await this.admit(entry, workspace, driveId))) return;
+    if (await this.forged(entry, workspace, driveId)) return;
+    await indexPlan(this.db, entry, {
+      driveId,
+      bot: workspace.bot,
+      attachmentIds: async (refs) => {
+        const wanted = new Set(refs);
+        return ((await ticket())?.attachments ?? [])
+          .filter((attachment) => wanted.has(attachment.ref))
+          .map((attachment) => attachment.id);
+      },
+      agentId: async (appKey) => {
+        if (!appKey) return null;
+        const agent = await this.db
+          .selectFrom("agents")
+          .select("agent_id")
+          .where("app_key", "=", appKey)
+          .where("workspace_id", "=", workspace.id)
+          .executeTakeFirst();
+        return agent?.agent_id ?? null;
+      },
+    });
+    await this.change(driveId, "plan", entry.context.documentId, projectId);
+  }
+
   // ---- Deletion ----
 
   /**
@@ -872,6 +934,11 @@ export class Projection {
       .select(["drive_id", "project_id"])
       .where("id", "=", documentId)
       .executeTakeFirst();
+    const plan = await this.db
+      .selectFrom("plans")
+      .select(["drive_id"])
+      .where("id", "=", documentId)
+      .executeTakeFirst();
     await this.deleteRows(documentId, documentType);
     if (ticket)
       await this.change(
@@ -880,6 +947,7 @@ export class Projection {
         documentId,
         ticket.project_id,
       );
+    else if (plan) await this.change(plan.drive_id, "plan", documentId, null);
   }
 
   private async deleteRows(
@@ -923,6 +991,8 @@ export class Projection {
         .deleteFrom("projects")
         .where("id", "=", documentId)
         .execute();
+    } else if (documentType === DOCUMENT_TYPES.plan) {
+      await deletePlanRows(this.db, documentId);
     } else if (documentType === DOCUMENT_TYPES.workspace) {
       await this.db
         .deleteFrom("members")

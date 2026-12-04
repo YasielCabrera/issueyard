@@ -26,6 +26,7 @@ type TicketState = {
   projectId?: string;
   number?: number | null;
   formerNumbers?: { projectId: string; number: number; reason: string }[];
+  plans?: { planId: string; number: number; deletedAt?: string | null }[];
 };
 
 export type DeletedKey = store.RecoverySnapshot["deletedKeys"][number];
@@ -65,6 +66,7 @@ export async function readSnapshot(
   });
   const ownedProjects = new Set(projects.map((p) => p.id));
   const tickets: store.RecoverySnapshot["tickets"] = [];
+  const plans: NonNullable<store.RecoverySnapshot["plans"]> = [];
   for (const doc of await documentsOfType(source, DOCUMENT_TYPES.ticket)) {
     const state = doc.state.global as TicketState;
     if (!state.projectId || !ownedProjects.has(state.projectId)) continue;
@@ -89,11 +91,18 @@ export async function readSnapshot(
         (former) => former.reason === "MOVED",
       ),
     });
+    for (const plan of state.plans ?? [])
+      plans.push({
+        ticketId: doc.header.id,
+        planId: plan.planId,
+        number: plan.number,
+      });
   }
   return {
     workspaces,
     projects,
     tickets,
+    plans,
     deletedKeys: (await deletedKeys()).filter((key) =>
       ownedProjects.has(key.projectId),
     ),
@@ -114,7 +123,8 @@ export async function tablesLost(
   return (
     snapshot.workspaces.length > 0 ||
     snapshot.projects.some((p) => p.numberFloor > 0) ||
-    snapshot.tickets.some((t) => t.number !== null)
+    snapshot.tickets.some((t) => t.number !== null) ||
+    (snapshot.plans ?? []).length > 0
   );
 }
 

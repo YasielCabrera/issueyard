@@ -4,6 +4,7 @@
  * `createWorkspace` writes. Document templates come from each model's
  * `policy.ts`; drives and rosters have no model of ours, so theirs live here.
  */
+import { planPolicy } from "../../document-models/plan/policy.js";
 import { projectPolicy } from "../../document-models/project/policy.js";
 import {
   AUTH_LANGUAGE_VERSION,
@@ -26,6 +27,7 @@ export type TemplateBuilder = (
 
 const TEMPLATES: Record<string, TemplateBuilder> = {
   [DOCUMENT_TYPES.ticket]: ticketPolicy,
+  [DOCUMENT_TYPES.plan]: planPolicy,
   [DOCUMENT_TYPES.project]: projectPolicy,
   [DOCUMENT_TYPES.workspace]: workspacePolicy,
   [DOCUMENT_TYPES.view]: viewPolicy,

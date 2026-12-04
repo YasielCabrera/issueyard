@@ -6,6 +6,7 @@
  */
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import type { Action, OperationWithContext } from "document-model";
+import { Plan } from "../../document-models/plan/index.js";
 import { Project } from "../../document-models/project/index.js";
 import { Ticket } from "../../document-models/ticket/index.js";
 import {
@@ -27,14 +28,20 @@ import {
   observeFloor,
   pendingFloors,
   pendingNumbers,
+  pendingPlanNumbers,
+  planNumberOf,
   raiseFloorFor,
   recordError,
+  recordPlanNumber,
   recordStoredNumber,
   takeNumber,
+  takePlanNumber,
   type AllocatorDb,
   type FloorDispatch,
   type NumberDispatch,
+  type PlanTaken,
 } from "./store.js";
+import type { DocumentReader } from "../shared/index.js";
 
 /** The sweep repeats a dispatch whose row is this old and still not stored. */
 export const REDISPATCH_AFTER_MS = 60_000;
@@ -53,6 +60,8 @@ export type Ownership = {
   hostKey: string | undefined;
   /** The bot keys of the project's workspace; undefined while it can't be read. */
   botKeysOfProject(projectId: string): Promise<BotKeys | undefined>;
+  /** The document, for plan numbering. Absent in tests that never create a plan. */
+  read?: DocumentReader;
 };
 
 type TicketState = {
@@ -114,6 +123,7 @@ export class AllocatorService {
         await observeFloor(this.db, documentId, state.numberFloor);
       return;
     }
+    if (documentType === DOCUMENT_TYPES.plan) return this.onPlan(entry);
     if (documentType !== DOCUMENT_TYPES.ticket) return;
 
     const deleted = deletedDocumentId(entry);
@@ -136,6 +146,8 @@ export class AllocatorService {
       case "ASSIGN_NUMBER":
       case "RENUMBER":
         return this.onNumber(entry);
+      case "REGISTER_PLAN":
+        return this.onPlanRegistered(entry);
     }
   }
 
@@ -253,6 +265,128 @@ export class AllocatorService {
   }
 
   /**
+   * `INIT_PLAN` takes the ticket's next plan number and dispatches it to the
+   * plan and the ticket (07 "Numbering"). A deleted plan unregisters and
+   * keeps the number.
+   */
+  private async onPlan(entry: OperationWithContext): Promise<void> {
+    const planId = entry.context.documentId;
+    const deleted = deletedDocumentId(entry);
+    if (deleted !== undefined) {
+      const row = await planNumberOf(this.db, deleted);
+      if (row)
+        await this.dispatchPlan(row, { register: false, unregister: true });
+      return;
+    }
+    if (entry.context.scope !== "global") return;
+    const type = actionType(entry);
+    if (type === "ASSIGN_PLAN_NUMBER") return this.onPlanNumber(entry);
+    if (type !== "INIT_PLAN" || !applied(entry)) return;
+    const state = globalStateOf<{ ticketId?: string; number?: number | null }>(
+      entry,
+    );
+    if (!state?.ticketId || state.number != null) return;
+    const projectId = await this.projectOfTicket(state.ticketId);
+    if (!projectId || !(await this.owns(projectId))) return;
+    const taken = await takePlanNumber(
+      this.db,
+      planId,
+      state.ticketId,
+      this.clock(),
+      entry.operation.id,
+    );
+    if (!taken?.fresh) return;
+    await this.dispatchPlan(taken, { register: true, unregister: false });
+  }
+
+  private async onPlanNumber(entry: OperationWithContext): Promise<void> {
+    const input = inputOf<{ number: number }>(entry);
+    const state = globalStateOf<{ ticketId?: string; number?: number | null }>(
+      entry,
+    );
+    if (!state?.ticketId) return;
+    const projectId = await this.projectOfTicket(state.ticketId);
+    const keys = projectId
+      ? await this.ownership.botKeysOfProject(projectId)
+      : undefined;
+    if (!keys || !signedByBot(signerOf(entry), keys, operationTime(entry)))
+      return;
+    const planId = entry.context.documentId;
+    const stored =
+      applied(entry) || (state.number === input.number && input.number != null);
+    if (!stored) return;
+    await recordPlanNumber(
+      this.db,
+      { planId, ticketId: state.ticketId, number: input.number, fresh: false },
+      this.clock(),
+    );
+  }
+
+  private async onPlanRegistered(entry: OperationWithContext): Promise<void> {
+    if (!applied(entry)) return;
+    const input = inputOf<{ planId: string; number: number }>(entry);
+    const keys = await this.botKeysOfTicket(entry.context.documentId);
+    if (!keys || !signedByBot(signerOf(entry), keys, operationTime(entry)))
+      return;
+    await recordPlanNumber(
+      this.db,
+      {
+        planId: input.planId,
+        ticketId: entry.context.documentId,
+        number: input.number,
+        fresh: false,
+      },
+      this.clock(),
+    );
+  }
+
+  private async projectOfTicket(ticketId: string): Promise<string | undefined> {
+    const document = await this.ownership.read?.(ticketId);
+    const projectId = (
+      document?.state.global as { projectId?: string } | undefined
+    )?.projectId;
+    return projectId || undefined;
+  }
+
+  private async botKeysOfTicket(
+    ticketId: string,
+  ): Promise<BotKeys | undefined> {
+    const projectId = await this.projectOfTicket(ticketId);
+    return projectId ? this.ownership.botKeysOfProject(projectId) : undefined;
+  }
+
+  private async dispatchPlan(
+    taken: PlanTaken,
+    which: { register: boolean; unregister: boolean },
+  ): Promise<void> {
+    const at = this.clock().toISOString();
+    const run = async (documentId: string, actions: Action[]) => {
+      try {
+        await this.dispatcher.execute(documentId, "main", actions);
+      } catch (error) {
+        await this.fail(documentId, error);
+      }
+    };
+    if (!which.unregister)
+      await run(taken.planId, [
+        Plan.actions.assignPlanNumber({ number: taken.number, at }),
+      ]);
+    await run(taken.ticketId, [
+      which.unregister
+        ? Ticket.actions.unregisterPlan({
+            planId: taken.planId,
+            number: taken.number,
+            at,
+          })
+        : Ticket.actions.registerPlan({
+            planId: taken.planId,
+            number: taken.number,
+            at,
+          }),
+    ]);
+  }
+
+  /**
    * 02 "Re-dispatch": repeats every dispatch the documents don't show yet.
    * The timer passes no project and keeps the 60-second grace; **Retry** on a
    * project's banner passes the project and `graceMs: 0`.
@@ -281,6 +415,16 @@ export class AllocatorService {
         await this.dispatchFloor(floor);
         floors += 1;
       }
+      if (!options.projectId)
+        for (const pending of await pendingPlanNumbers(this.db)) {
+          const projectId = await this.projectOfTicket(pending.ticketId);
+          if (!projectId || !(await this.owns(projectId))) continue;
+          await this.dispatchPlan(pending, {
+            register: true,
+            unregister: false,
+          });
+          numbers += 1;
+        }
     } catch (error) {
       await this.fail(options.projectId ?? "sweep", error);
     }
