@@ -61,9 +61,13 @@ export class Scheduler {
     const loop = () => {
       if (stopped) return;
       this.ticking = this.tick()
-        .catch((error: unknown) =>
-          logGitHub("tick_failed", { error: String(error) }, "error"),
-        )
+        .catch((error: unknown) => {
+          // The host closed the store on shutdown without disconnecting the
+          // processors: the loop ends with it.
+          if (/destroyed|acquire a connection/i.test(String(error)))
+            stopped = true;
+          else logGitHub("tick_failed", { error: String(error) }, "error");
+        })
         .finally(() => {
           this.ticking = undefined;
           if (!stopped) this.cancel = this.clock.after(TICK_MS, loop);
