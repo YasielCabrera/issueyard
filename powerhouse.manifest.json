@@ -48,6 +48,10 @@
       "id": "automation"
     },
     {
+      "name": "Agent Gateway",
+      "id": "agent-gateway"
+    },
+    {
       "name": "GitHub Sync",
       "id": "github-sync"
     }

@@ -353,6 +353,14 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
       driveHeader.id,
     );
     await processor.initAndUpgrade();
-    return [{ processor, filter, startFrom: "current", id: "agent-gateway" }];
+    return [
+      {
+        processor,
+        filter,
+        startFrom: "current",
+        replayState: "latest",
+        id: "agent-gateway",
+      },
+    ];
   };
 };

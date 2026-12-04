@@ -4,6 +4,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action, OperationWithContext } from "document-model";
 import { afterEach, describe, expect, it } from "vitest";
+import { agentGatewayFactoryBuilder } from "../../processors/agent-gateway/index.js";
 import { allocatorFactoryBuilder } from "../../processors/allocator/index.js";
 import { up as allocatorUp } from "../../processors/allocator/migrations.js";
 import type { AllocatorDB } from "../../processors/allocator/schema.js";
@@ -51,6 +52,7 @@ describe("processors", () => {
       ticketIndexFactoryBuilder,
       allocatorFactoryBuilder,
       automationFactoryBuilder,
+      agentGatewayFactoryBuilder,
       githubSyncFactoryBuilder,
     ]);
     const records = [];
@@ -70,6 +72,7 @@ describe("processors", () => {
       { id: "ticket-index", startFrom: "beginning", replayState: "exact" },
       { id: "allocator", startFrom: "beginning", replayState: "latest" },
       { id: "automation", startFrom: "current", replayState: "latest" },
+      { id: "agent-gateway", startFrom: "current", replayState: "latest" },
       { id: "github-sync", startFrom: "current", replayState: "latest" },
     ]);
     const manifest = JSON.parse(
@@ -78,6 +81,7 @@ describe("processors", () => {
       processors: { id: string }[];
     };
     expect(manifest.processors.map((p) => p.id).sort()).toEqual([
+      "agent-gateway",
       "allocator",
       "automation",
       "github-sync",
