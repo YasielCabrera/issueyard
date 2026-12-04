@@ -61,6 +61,8 @@ export class GithubSyncService {
   readonly scheduler: Scheduler;
   readonly device: DeviceFlow;
   readonly clock: Clock;
+  /** `github.appClientId`: device flow is offered only when it is set (08 "Token sources"). */
+  readonly clientId: () => string;
 
   readonly ports: ServicePorts;
 
@@ -75,6 +77,7 @@ export class GithubSyncService {
     this.engine = new Engine(this.tables, ports);
     this.scheduler = new Scheduler(this.engine, this.tables, ports.clock);
     this.device = new DeviceFlow(ports.sources, clientId, ports.clock);
+    this.clientId = clientId;
   }
 
   get sources(): TokenSources {
@@ -429,7 +432,17 @@ export class GithubSyncService {
         modeSwitch: binding.modeSwitchKeep,
       });
     }
-    return { repositories: out };
+    const workspace = await this.workspace(workspaceId);
+    const connections = [];
+    for (const connection of workspace?.githubConnections ?? [])
+      connections.push({
+        id: connection.id,
+        ...(await this.connectionState(connection).catch(() => ({
+          state: "CONNECTED" as const,
+          pausedUntil: null,
+        }))),
+      });
+    return { repositories: out, connections, deviceFlow: !!this.clientId() };
   }
 
   /** The binding preview: label mapping, open issues, tickets that can resume (08 "Binding"). */
