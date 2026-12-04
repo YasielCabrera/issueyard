@@ -235,7 +235,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/ticket-landia-public",
         );
         expect(log).toMatch(
-          /composition: 7 plugin\(s\) in order — ticket-landia-bootstrap, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-protect-drives/,
+          /composition: 8 plugin\(s\) in order — ticket-landia-bootstrap, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives/,
         );
       });
 
@@ -612,7 +612,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         });
         try {
           expect(host.log()).toMatch(
-            /composition: 6 plugin\(s\) in order — ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-protect-drives\n/,
+            /composition: 7 plugin\(s\) in order — ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives\n/,
           );
           const claim = await fetch(
             `${url}/api/ticket-landia/bootstrap/claim`,
