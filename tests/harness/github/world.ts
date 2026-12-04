@@ -235,6 +235,7 @@ export class World {
         project: async () => undefined,
         parentOf: async () => null,
         lastParentChange: async () => undefined,
+        agentWasSet: async () => false,
         prProject: async (projectId) => {
           const state = this.docs.get(projectId)?.state.global as
             | {

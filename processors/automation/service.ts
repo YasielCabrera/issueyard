@@ -17,7 +17,6 @@ import {
   type OperationWithContext,
 } from "document-model";
 import type { Kysely } from "kysely";
-import { generateKeyBetween } from "fractional-indexing";
 import { Ticket } from "../../document-models/ticket/index.js";
 import {
   PrAutomation,
