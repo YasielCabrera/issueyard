@@ -296,6 +296,7 @@ describe("the GitHub parts of the ticket", () => {
 
   it("shows the sync state with Retry, stops tracking after asking, and marks an unposted comment", async () => {
     const tl = bound();
+    const retry = vi.fn(() => Promise.resolve({ queued: true }));
     const api = githubApi({
       push: {
         queued: false,
@@ -305,6 +306,7 @@ describe("the GitHub parts of the ticket", () => {
       },
       comments: [{ commentId: "c1", error: "NOT_CONNECTED", unposted: true }],
     });
+    api.retry = retry;
     const harness = renderTicket({
       ticket: apply(Ticket, linked(tl), [
         Ticket.actions.addComment({
@@ -327,7 +329,7 @@ describe("the GitHub parts of the ticket", () => {
     ).toBeTruthy();
     expect(screen.getByText(t("ticket.github.unposted"))).toBeTruthy();
     await user.click(screen.getByText(t("ticket.github.retry")));
-    expect(api.retry).toHaveBeenCalledWith(harness.ticket().header.id);
+    expect(retry).toHaveBeenCalledWith(harness.ticket().header.id);
 
     await user.click(screen.getByRole("button", { name: t("ticket.menu") }));
     await user.click(await screen.findByText(t("ticket.github.stop")));
