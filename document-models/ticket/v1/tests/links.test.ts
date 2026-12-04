@@ -210,6 +210,19 @@ describe("REMOVE_LINK", () => {
     ]);
   });
 
+  it("leaves no tombstone when automation removes its own link", () => {
+    const document = apply(
+      created(),
+      pr("AUTOMATION"),
+      actions.removeLink({ id: "link-1", source: "AUTOMATION", at }),
+      pr("AUTOMATION", "link-2"),
+    );
+    expect(document.state.global.linkTombstones).toStrictEqual([]);
+    expect(document.state.global.links.map((link) => link.id)).toStrictEqual([
+      "link-2",
+    ]);
+  });
+
   // AC 05-31
   it("treats an unknown id as a no-op", () => {
     expectNoOp(

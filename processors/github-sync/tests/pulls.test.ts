@@ -204,7 +204,9 @@ describe("pull-request automation", () => {
     pr.body = "Fixes TL-1";
     merge(pr);
     await poll();
-    expect(pullLinks(ticket)).toEqual([]);
+    expect(pullLinks(ticket)).toEqual([
+      expect.objectContaining({ state: "merged", source: "AUTOMATION" }),
+    ]);
     expect(status(ticket)).toBe("status-todo");
 
     world.github.addIssue(repo, { title: "Tracked issue" });
@@ -220,6 +222,33 @@ describe("pull-request automation", () => {
     await poll();
     expect(pullLinks(tracked.id)).toEqual([
       expect.objectContaining({ closing: true, source: "AUTOMATION" }),
+    ]);
+  });
+
+  it("adds back an auto link it removed when the reference comes back", async () => {
+    const { repo, tickets } = await setup(1);
+    const ticket = tickets[0];
+    const pr = world.github.addPull(repo, {
+      title: "Work",
+      head: "feature",
+      body: "Fixes TL-1",
+    });
+    await poll();
+    expect(pullLinks(ticket)).toEqual([
+      expect.objectContaining({ source: "AUTOMATION", closing: true }),
+    ]);
+
+    pr.body = "Work in progress";
+    touch(pr);
+    await poll();
+    expect(pullLinks(ticket)).toEqual([]);
+    expect(world.ticket(ticket).linkTombstones).toEqual([]);
+
+    pr.body = "Fixes TL-1 after all";
+    touch(pr);
+    await poll();
+    expect(pullLinks(ticket)).toEqual([
+      expect.objectContaining({ source: "AUTOMATION", closing: true }),
     ]);
   });
 

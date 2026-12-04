@@ -400,7 +400,11 @@ export class PullRequests {
         await this.ports.suppressPr(ticketId, key);
         if (link?.source === "AUTOMATION")
           await this.ports.execute(ticketId, [
-            Ticket.actions.removeLink({ id: link.id, at }),
+            Ticket.actions.removeLink({
+              id: link.id,
+              source: "AUTOMATION",
+              at,
+            }),
           ]);
         else if (link && link.closing !== false)
           await this.ports.execute(ticketId, [
@@ -415,7 +419,11 @@ export class PullRequests {
       if (!kind) {
         if (link?.source === "AUTOMATION")
           await this.ports.execute(ticketId, [
-            Ticket.actions.removeLink({ id: link.id, at }),
+            Ticket.actions.removeLink({
+              id: link.id,
+              source: "AUTOMATION",
+              at,
+            }),
           ]);
         else if (link) await this.snapshot(ticketId, link, pr, intoDefault);
         continue;
