@@ -119,6 +119,36 @@ function contextOf(meta: Record<string, unknown> | undefined) {
   };
 }
 
+/**
+ * The workspace a key is registered in: from the index's `agents` rows, or,
+ * in the moment before the index has an agent approveAgent just registered,
+ * from the documents of the workspaces this Switchboard owns.
+ */
+async function workspaceOfKey(
+  deps: GatewayDeps,
+  appKey: string,
+  hostKey: string | undefined,
+) {
+  const row = await deps.index
+    .selectFrom("agents")
+    .select(["workspace_id"])
+    .where("app_key", "=", appKey)
+    .executeTakeFirst();
+  if (row) return loadWorkspace(deps.read, deps.index, row.workspace_id);
+  if (!hostKey) return undefined;
+  const owned = await deps.index
+    .selectFrom("workspaces")
+    .select("id")
+    .where("bot_app_key", "=", hostKey)
+    .execute();
+  for (const { id } of owned) {
+    const workspace = await loadWorkspace(deps.read, deps.index, id);
+    if (workspace?.agents.some((entry) => entry.appKey === appKey))
+      return workspace;
+  }
+  return undefined;
+}
+
 type Resolved =
   | { session: Omit<Session, "projectHint" | "label" | "revisionId"> }
   | { error: ToolError }
@@ -136,14 +166,7 @@ async function resolveSession(
   now: Date,
 ): Promise<Resolved> {
   const address = user.address.toLowerCase();
-  const row = await deps.index
-    .selectFrom("agents")
-    .select(["workspace_id"])
-    .where("app_key", "=", user.appKey)
-    .executeTakeFirst();
-  const workspace = row
-    ? await loadWorkspace(deps.read, deps.index, row.workspace_id)
-    : undefined;
+  const workspace = await workspaceOfKey(deps, user.appKey, hostKey);
   const agent = workspace?.agents.find((entry) => entry.appKey === user.appKey);
   if (!workspace || !agent || agent.onBehalfOf !== address)
     return {
