@@ -6,9 +6,10 @@ import {
   actionSignerIdentity,
   actionSigningTarget,
 } from "@powerhousedao/shared/document-model";
-import type { Action } from "document-model";
+import { generateId, type Action } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
+import { Project } from "../../document-models/project/index.js";
 import { Ticket } from "../../document-models/ticket/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -459,5 +460,265 @@ describe("rate limits", () => {
       query: "y".repeat(201),
     });
     expect(errorOf(long).code).toBe("invalid_input");
+  }, 60_000);
+});
+
+/** A write the bot signs, as github-sync would. */
+async function asBot(documentId: string, action: Action) {
+  const job = await tracker.switchboard.client.write.execute(
+    documentId,
+    "main",
+    [action],
+  );
+  await job.readable;
+}
+
+type ProjectState = {
+  statuses: { id: string; name: string; category: string }[];
+};
+type TicketState = {
+  title: string;
+  priority: string;
+  statusId: string;
+  labelIds: string[];
+  comments: { body: string }[];
+  publishRequest: { repositoryId: string } | null;
+};
+
+describe("GitHub and the posting switch", () => {
+  let projectId: string;
+  let statuses: ProjectState["statuses"];
+  const repositories: Record<"TWO_WAY" | "IMPORT" | "OFF", string> = {
+    TWO_WAY: "",
+    IMPORT: "",
+    OFF: "",
+  };
+  const statusNamed = (name: string) =>
+    statuses.find((status) => status.name === name)!.id;
+  let issues = 0;
+
+  /** A ticket linked to an issue of the repository, tracked, signed by the bot. */
+  async function tracked(syncMode: keyof typeof repositories) {
+    const title = `Tracked in ${syncMode}`;
+    const id = await tracker.createTicket(workspace, projectId, title);
+    issues += 1;
+    await asBot(
+      id,
+      Ticket.actions.linkIssue({
+        repositoryId: repositories[syncMode],
+        githubRepoId: { TWO_WAY: 901, IMPORT: 902, OFF: 903 }[syncMode],
+        owner: "acme",
+        name: syncMode.toLowerCase(),
+        number: issues,
+        nodeId: `I_${issues}`,
+        url: `https://github.com/acme/${syncMode.toLowerCase()}/issues/${issues}`,
+        state: "OPEN",
+        stateReason: null,
+        author: "octocat",
+        remoteUpdatedAt: new Date().toISOString(),
+        base: {
+          title,
+          bodyHash: "",
+          labels: [],
+          assignees: [],
+          state: "OPEN",
+        },
+        keep: "LOCAL",
+        remote: {
+          title,
+          description: "",
+          labelIds: [],
+          assignees: [],
+          statusId: statusNamed("Todo"),
+        },
+        at: new Date().toISOString(),
+      }),
+    );
+    return id;
+  }
+
+  beforeAll(async () => {
+    projectId = await tracker.createProject(alice, workspace, "GH");
+    statuses = (await globalState<ProjectState>(projectId)).statuses;
+    await asBot(
+      projectId,
+      Project.actions.createLabel({
+        id: generateId(),
+        name: "Bug",
+        color: "#ff0000",
+        at: new Date().toISOString(),
+      }),
+    );
+    // No workspace connection: github-sync sends nothing for these.
+    for (const [index, syncMode] of (
+      ["TWO_WAY", "IMPORT", "OFF"] as const
+    ).entries()) {
+      repositories[syncMode] = generateId();
+      await asBot(
+        projectId,
+        Project.actions.addRepository({
+          repository: {
+            id: repositories[syncMode],
+            host: "github.com",
+            owner: "acme",
+            name: syncMode.toLowerCase(),
+            githubRepoId: 901 + index,
+            connectionId: "no-connection",
+            syncMode,
+            intakeStatusId: statusNamed("Todo"),
+            importClosedSince: null,
+            isDefault: syncMode === "TWO_WAY",
+            publishNewTickets: true,
+          },
+          at: new Date().toISOString(),
+        }),
+      );
+    }
+  }, 60_000);
+
+  // AC 10-7
+  it("keeps an agent from moving a GitHub ticket across the closed line", async () => {
+    const ticket = await tracked("TWO_WAY");
+    const done = await callChecked(agent, "tl_ticket_update", {
+      ticket,
+      status: "Done",
+    });
+    expect(errorOf(done)).toMatchObject({
+      code: "denied",
+      details: { reason: "github_closed_line" },
+    });
+    const review = structured<WriteResult>(
+      await callChecked(agent, "tl_ticket_update", {
+        ticket,
+        status: "In Review",
+      }),
+    );
+    expect(review.ticket.status.name).toBe("In Review");
+    expect(review.failed).toEqual([]);
+  }, 60_000);
+
+  // AC 10-8
+  // AC 08-41
+  // AC 14-19
+  it("refuses synced fields of a tracked two-way ticket while the switch is off, and allows the rest", async () => {
+    const twoWay = await tracked("TWO_WAY");
+    const refused = await callChecked(agent, "tl_ticket_update", {
+      ticket: twoWay,
+      title: "Renamed by the agent",
+      priority: "high",
+    });
+    expect(errorOf(refused)).toMatchObject({
+      code: "denied",
+      details: { reason: "github_posting", fields: ["title"] },
+    });
+    const kept = await globalState<TicketState>(twoWay);
+    expect(kept.title).toBe("Tracked in TWO_WAY");
+    expect(kept.priority).toBe("NONE");
+
+    const native = await tracker.createTicket(workspace, projectId, "Native");
+    for (const ticket of [native, await tracked("OFF")]) {
+      const result = structured<WriteResult>(
+        await callChecked(agent, "tl_ticket_update", {
+          ticket,
+          title: "Renamed by the agent",
+          priority: "high",
+        }),
+      );
+      expect(result.ticket.title).toBe("Renamed by the agent");
+      expect(result.failed).toEqual([]);
+    }
+
+    const imported = await tracked("IMPORT");
+    const label = await callChecked(agent, "tl_ticket_update", {
+      ticket: imported,
+      addLabels: ["Bug"],
+    });
+    expect(structured<WriteResult>(label).failed).toEqual([]);
+    expect(
+      errorOf(
+        await callChecked(agent, "tl_ticket_update", {
+          ticket: imported,
+          title: "Renamed by the agent",
+        }),
+      ),
+    ).toMatchObject({
+      code: "denied",
+      details: { reason: "import_read_only" },
+    });
+
+    expect(
+      errorOf(
+        await callChecked(agent, "tl_comment_add", {
+          ticket: twoWay,
+          body: "Posted to the issue",
+          internal: false,
+        }),
+      ),
+    ).toMatchObject({ code: "denied", details: { reason: "github_posting" } });
+    await callChecked(agent, "tl_comment_add", {
+      ticket: twoWay,
+      body: "Only here",
+      internal: true,
+    });
+    expect(
+      (await globalState<TicketState>(twoWay)).comments.map((c) => c.body),
+    ).toEqual(["Only here"]);
+  }, 60_000);
+
+  // AC 10-9
+  // AC 08-41
+  it("leaves a new ticket unpublished while the switch is off, and publishes it with the switch on", async () => {
+    type Created = WriteResult & {
+      published: boolean;
+      publishReason?: string;
+    };
+    const quiet = structured<Created>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "Not on GitHub",
+        project: "GH",
+      }),
+    );
+    expect(quiet).toMatchObject({
+      published: false,
+      publishReason: "github_posting",
+    });
+    expect(
+      (await globalState<TicketState>(quiet.ticket.id)).publishRequest,
+    ).toBeNull();
+
+    const before = (await callChecked(agent, "tl_ticket_list", {
+      project: "GH",
+    })) as { structuredContent?: { tickets: unknown[] } };
+    const explicit = await callChecked(agent, "tl_ticket_create", {
+      title: "Asked to publish",
+      project: "GH",
+      publish: true,
+    });
+    expect(errorOf(explicit)).toMatchObject({
+      code: "denied",
+      details: { reason: "github_posting" },
+    });
+    const after = (await callChecked(agent, "tl_ticket_list", {
+      project: "GH",
+    })) as { structuredContent?: { tickets: unknown[] } };
+    expect(after.structuredContent?.tickets.length).toBe(
+      before.structuredContent?.tickets.length,
+    );
+
+    const poster = await paired(alice, {
+      label: "Claude Code that posts",
+      mayPostToGitHub: true,
+    });
+    const published = structured<Created>(
+      await callChecked(poster, "tl_ticket_create", {
+        title: "On GitHub",
+        project: "GH",
+      }),
+    );
+    expect(published.published).toBe(true);
+    expect(published.publishReason).toBeUndefined();
+    expect(
+      (await globalState<TicketState>(published.ticket.id)).publishRequest,
+    ).toMatchObject({ repositoryId: repositories.TWO_WAY });
   }, 60_000);
 });
