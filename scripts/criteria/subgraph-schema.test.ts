@@ -14,11 +14,8 @@ import { describe, expect, it } from "vitest";
 import { codeSpans, proseLines, sections, tables } from "./markdown.ts";
 import { TicketLandiaSubgraph } from "../../subgraphs/ticket-landia/index.ts";
 
-/**
- * Fields through M3 must all be registered. Chunk 3's lanes register their M4
- * fields one at a time, so a later field is compared once it is present.
- */
-const CONTRACT_MILESTONE = 3;
+/** The schema holds exactly the fields of 18 at or below this milestone. */
+const CONTRACT_MILESTONE = 4;
 const ROOTS = new Set(["Query", "Mutation", "Subscription"]);
 
 const spec = readFileSync(
@@ -74,14 +71,9 @@ function fullSpec(): DocumentNode {
 }
 
 /** Root fields kept when comparing against the contract milestone. */
-function atMilestone(
-  document: DocumentNode,
-  milestone: number,
-  present: Set<string>,
-): DocumentNode {
+function atMilestone(document: DocumentNode, milestone: number): DocumentNode {
   const { fields, args } = milestones();
   const due = (name: string, table: Map<string, number>) =>
-    present.has(name) ||
     (table.get(name) ?? Number.POSITIVE_INFINITY) <= milestone;
   const trimmed = visit(document, {
     ObjectTypeDefinition(node) {
@@ -125,21 +117,9 @@ function atMilestone(
   };
 }
 
-/**
- * The spec's SDL for the root fields at or below the contract milestone, plus
- * the later fields a lane has already registered.
- */
-function specSdl(present: Set<string>): DocumentNode {
-  return atMilestone(fullSpec(), CONTRACT_MILESTONE, present);
-}
-
-/** Root field names of a document. */
-function rootFields(document: DocumentNode): string[] {
-  return document.definitions.flatMap((node) =>
-    node.kind === Kind.OBJECT_TYPE_DEFINITION && ROOTS.has(node.name.value)
-      ? (node.fields ?? []).map((field) => field.name.value)
-      : [],
-  );
+/** The spec's SDL for the root fields at or below the contract milestone. */
+function specSdl(): DocumentNode {
+  return atMilestone(fullSpec(), CONTRACT_MILESTONE);
 }
 
 /** Each definition printed without descriptions, fields and arguments sorted. */
@@ -174,14 +154,9 @@ function normalized(document: DocumentNode): Map<string, string> {
 
 describe("the ticket-landia subgraph schema", () => {
   // AC 18-1
-  it("equals the SDL of 18 for the fields through M3 and the later fields present", () => {
+  it("equals the SDL of 18 for the fields through M4", () => {
     const produced = producedSdl();
-    const present = new Set(rootFields(produced));
-    const outside = [...present].filter(
-      (name) => !rootFields(fullSpec()).includes(name),
-    );
-    expect(outside).toEqual([]);
-    const want = normalized(specSdl(present));
+    const want = normalized(specSdl());
     const have = normalized(produced);
     const differences = [...new Set([...want.keys(), ...have.keys()])]
       .sort()

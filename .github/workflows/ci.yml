@@ -22,7 +22,7 @@ concurrency:
 env:
   # The current milestone (16 "Milestone tags on criteria"). The pull request
   # that closes a milestone raises it.
-  MILESTONE: 2
+  MILESTONE: 4
   # Every job below but `slow` and `nightly` skips the tests tagged slow.
   TICKET_LANDIA_SKIP_SLOW: "1"
   BUDGET_SECONDS: 120
