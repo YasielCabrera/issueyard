@@ -1,4 +1,4 @@
-// 05 "Sub-tickets": the depth half of the parent cleanup, in both orders
+// 05 "Sub-tickets": the parent cleanup. The depth half runs in both orders
 // the two offline SET_PARENT operations can reach the owner. The chains are
 // R1 > R2 > R3 > R4 and S1 > S2 > S3 > S4; one device sets S1 under R4, the
 // other, later, sets X under S4: 9 levels together. The index knows no
@@ -39,8 +39,19 @@ async function setup() {
     ["x", null],
   ]);
   // Every chain was built at 09:00; the offline edits come at 10:00 and 10:05.
-  const changes = new Map<string, string>(
-    [...parents].map(([id]) => [id, "2026-03-01T09:00:00.000Z"]),
+  // Each ticket's latest SET_PARENT in its operations.
+  const changes = new Map<
+    string,
+    { id: string; timestampUtcMs: string; parentId: string | null }
+  >(
+    [...parents].map(([id, parentId]) => [
+      id,
+      {
+        id: `${id}@09:00`,
+        timestampUtcMs: "2026-03-01T09:00:00.000Z",
+        parentId,
+      },
+    ]),
   );
   const sent: { documentId: string; type: string; input: unknown }[] = [];
   db ??= createTestRelationalDb();
@@ -75,14 +86,13 @@ async function setup() {
     {
       project: () => Promise.resolve(undefined),
       parentOf: (id) => Promise.resolve(parents.get(id)),
-      lastParentChange: (id) =>
-        Promise.resolve({ id: `set-${id}`, timestampUtcMs: changes.get(id)! }),
+      lastParentChange: (id) => Promise.resolve(changes.get(id)),
     },
   );
   /** A SET_PARENT as the owner stores it: the documents show it at once. */
   const setParent = (id: string, parentId: string, at: string) => {
     parents.set(id, parentId);
-    changes.set(id, at);
+    changes.set(id, { id: `${id}@${at}`, timestampUtcMs: at, parentId });
     return fixture({
       documentId: id,
       documentType: "ticket-landia/ticket",
@@ -100,7 +110,10 @@ async function setup() {
       await service.onOperations([
         setParent(id, parentId, "2026-03-01T09:00:00.000Z"),
       ]);
-  return { service, sent, setParent };
+  /** A SET_PARENT that reached the operations before the documents show it. */
+  const logOnly = (id: string, parentId: string | null, at: string) =>
+    changes.set(id, { id: `${id}@${at}`, timestampUtcMs: at, parentId });
+  return { service, sent, setParent, logOnly };
 }
 
 const cleared = (
@@ -140,5 +153,19 @@ describe("a chain deeper than 8 levels", () => {
       setParent("s1", "r4", "2026-03-01T10:00:00.000Z"),
     ]);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("a parent loop made offline", () => {
+  it("clears the later SET_PARENT's parent once, though the documents still show the loop after the bot's clear", async () => {
+    const { service, sent, setParent, logOnly } = await setup();
+    const laptop = setParent("x", "r1", "2026-03-01T10:00:00.000Z");
+    const desktop = setParent("r1", "x", "2026-03-01T10:05:00.000Z");
+    await service.onOperations([laptop, desktop]);
+    expect(cleared(sent)).toEqual([["r1", "SET_PARENT", null, "LOOP"]]);
+    // The bot's clear is in R1's operations; R1's document still names X.
+    logOnly("r1", null, "2026-03-01T10:06:00.000Z");
+    await service.onOperations([laptop]);
+    expect(cleared(sent)).toEqual([["r1", "SET_PARENT", null, "LOOP"]]);
   });
 });

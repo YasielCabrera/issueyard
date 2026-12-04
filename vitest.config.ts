@@ -14,7 +14,9 @@ export default defineConfig({
     ],
     ...(process.env.TICKET_LANDIA_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
     // GitHub's runners have two cores, where Vitest's default is one worker.
-    ...(process.env.CI ? { maxWorkers: 2 } : {}),
+    // Two workers share them, so a test that does real work runs at half
+    // speed there: the 5 s default timeout becomes 15 s.
+    ...(process.env.CI ? { maxWorkers: 2, testTimeout: 15_000 } : {}),
     coverage: {
       provider: "v8",
       include: [
