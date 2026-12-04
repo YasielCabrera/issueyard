@@ -15,8 +15,10 @@ import { postingDenial, publishDecision } from "./posting.js";
 import { actorText } from "./summary.js";
 import {
   archivedDenial,
+  attachmentActions,
   draftDocument,
   fail,
+  indexBehind,
   now,
   ok,
   onDocument,
@@ -386,6 +388,11 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
   const projects = await workspaceProjects(ctx);
   const projectIds = project ? [project.id] : projects.map((row) => row.id);
   if (projectIds.length === 0) return ok({ tickets: [] });
+  const lagging = await indexBehind(
+    ctx,
+    projects.filter((row) => projectIds.includes(row.id)),
+  );
+  if (lagging) return fail(lagging);
   let q = ctx.deps.index
     .selectFrom("tickets")
     .select(["tickets.id", "tickets.updated_at"])
@@ -598,17 +605,27 @@ async function ticketGet(ctx: Ctx, args: Args): Promise<Perform> {
     ? (ticket.state.comments.find((comment) => comment.id === before)
         ?.createdAt ?? before)
     : undefined;
+  type StoredComment = (typeof ticket.state.comments)[number];
+  const line = (comment: StoredComment) => ({
+    id: comment.id,
+    author: actorText(workspace, comment.author, caller),
+    body: comment.redactedAt ? "(removed)" : comment.body,
+    createdAt: comment.createdAt,
+  });
+  // Threads: a page of top-level comments, each with its replies (one level).
   const comments = ticket.state.comments
     .filter(
       (comment) =>
-        !comment.deletedAt && (!beforeAt || comment.createdAt < beforeAt),
+        !comment.deletedAt &&
+        !comment.parentId &&
+        (!beforeAt || comment.createdAt < beforeAt),
     )
     .slice(-commentsLimit)
     .map((comment) => ({
-      id: comment.id,
-      author: actorText(workspace, comment.author, caller),
-      body: comment.redactedAt ? "(removed)" : comment.body,
-      createdAt: comment.createdAt,
+      ...line(comment),
+      replies: ticket.state.comments
+        .filter((reply) => reply.parentId === comment.id && !reply.deletedAt)
+        .map(line),
     }));
 
   const activityLimit =
@@ -737,6 +754,9 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
     typeof args.publish === "boolean" ? args.publish : undefined,
   );
   if (isToolError(publish)) return fail(publish);
+  const at = now();
+  const files = attachmentActions(undefined, args.attachments, at);
+  if (isToolError(files)) return fail(files);
 
   const { workspace } = ctx.session;
   const draft = await draftDocument(
@@ -745,7 +765,6 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
     ticketPolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
   const id = draft.document.header.id;
-  const at = now();
   const actions: Action[] = [
     Ticket.actions.initTicket({
       projectId: project.id,
@@ -777,6 +796,7 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
         at,
       }),
     ),
+    ...files,
     ...(publish.publish && publish.repositoryId
       ? [
           Ticket.actions.requestPublish({
@@ -950,6 +970,12 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
       fields.push("parent");
       actions.push(Ticket.actions.setParent({ parentId, at }));
     }
+  }
+  const files = attachmentActions(ticket, args.attachments, at);
+  if (isToolError(files)) return fail(files);
+  if (files.length > 0) {
+    fields.push("attachments");
+    actions.push(...files);
   }
   const removeIds = strings(args.removeAttachmentIds);
   if (removeIds.length > 0) {
@@ -1349,13 +1375,75 @@ async function commentEdit(ctx: Ctx, args: Args): Promise<Perform> {
   );
 }
 
-/** Read-only attachments need the Switchboard's attachment service, which agents reach through the bridge. */
-function attachmentUpload(): Perform {
-  return fail({
-    code: "unavailable",
-    message:
-      "This server doesn't take agent uploads yet. Leave the file out and describe it in text.",
-    details: { retryAfter: 3600 },
+/**
+ * `tl_attachment_upload` (10 "Attachments"): reserves an upload with the
+ * Switchboard's attachment service as the calling agent, whose token the
+ * route forwards, and answers where the bridge puts the bytes. A file the
+ * Switchboard already holds needs no upload.
+ */
+async function attachmentUpload(ctx: Ctx, args: Args): Promise<Perform> {
+  const sha256 = str(args.sha256)!.toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(sha256))
+    return fail(invalid("sha256", "Give the file's SHA-256 as 64 hex digits."));
+  const origin = ctx.deps.origin.replace(/\/$/, "");
+  const unavailable = (message: string) =>
+    fail({ code: "unavailable", message, details: { retryAfter: 60 } });
+  let response: Response;
+  try {
+    response = await fetch(`${origin}/attachments/reservations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(ctx.session.bearer ? { authorization: ctx.session.bearer } : {}),
+      },
+      body: JSON.stringify({
+        mimeType: str(args.mimeType),
+        fileName: str(args.name),
+        clientHash: sha256,
+        sizeBytes: args.sizeBytes,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return unavailable(
+      "The attachment service can't be reached. Try again shortly.",
+    );
+  }
+  const body = (await response.json().catch(() => ({}))) as {
+    ref?: string;
+    reservationId?: string;
+    expiresAtUtc?: string;
+    uploadTarget?: { url: string; headers?: Record<string, string> };
+  };
+  if (response.status === 409 && body.ref)
+    return ok({ ref: body.ref, stored: true });
+  if (response.status === 413)
+    return fail(
+      invalid(
+        "sizeBytes",
+        "The file is too large: images can be up to 10 MiB and other files up to 50 MiB.",
+      ),
+    );
+  if (response.status === 400)
+    return fail(
+      invalid(
+        "mimeType",
+        "Give the file a media type such as image/png and a name without control characters.",
+      ),
+    );
+  if (response.status !== 201 || !body.ref || !body.reservationId)
+    return unavailable(
+      "This server takes no uploads right now. Leave the file out and describe it in text.",
+    );
+  const headers = body.uploadTarget?.headers ?? {};
+  return ok({
+    ref: body.ref,
+    uploadUrl:
+      body.uploadTarget?.url ??
+      `${origin}/attachments/reservations/${body.reservationId}`,
+    ...(Object.keys(headers).length > 0 ? { uploadHeaders: headers } : {}),
+    expiresAt:
+      body.expiresAtUtc ?? new Date(Date.now() + 86_400_000).toISOString(),
   });
 }
 
@@ -1394,7 +1482,7 @@ export async function ticketTool(
     case "tl_comment_edit":
       return commentEdit(ctx, args);
     case "tl_attachment_upload":
-      return attachmentUpload();
+      return attachmentUpload(ctx, args);
     default:
       return undefined;
   }

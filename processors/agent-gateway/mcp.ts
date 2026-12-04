@@ -246,7 +246,8 @@ export async function handleMcp(
     send(res, rpcError(null, -32700, "The request isn't JSON.", 400));
     return;
   }
-  send(res, await answer(message, input));
+  const authorization = req.headers.authorization;
+  send(res, await answer(message, { ...input, authorization }));
 }
 
 async function answer(
@@ -255,6 +256,7 @@ async function answer(
     deps: GatewayDeps;
     user: RouteUser | undefined;
     hostKey: string | undefined;
+    authorization?: string;
   },
 ): Promise<Reply> {
   const { deps } = input;
@@ -303,6 +305,7 @@ async function answer(
     const session: Session = {
       ...resolved.session,
       ...contextOf(message.params?._meta),
+      bearer: input.authorization,
     };
     if (name === "tl_commit") return commit(deps, session, args, now);
     if (isWriteTool(name) && session.access === "read-only")

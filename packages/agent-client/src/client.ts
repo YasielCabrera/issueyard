@@ -11,9 +11,10 @@ import {
   type RenownCrypto,
 } from "@renown/sdk/node";
 import { generateId, type Action } from "document-model";
-import { realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, relative, resolve } from "node:path";
+import { basename, extname, isAbsolute, relative, resolve } from "node:path";
 import { apiBase } from "./pairing.js";
 import {
   BRIDGE_ONLY,
@@ -125,6 +126,36 @@ export function attachmentPathError(
   }
   return `${path} is outside the working directory and the temp directory. Copy the file into the project or the temp directory first.`;
 }
+
+/** Media types by extension; anything else uploads as `application/octet-stream`. */
+const MEDIA_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".pdf": "application/pdf",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".csv": "text/csv",
+  ".json": "application/json",
+  ".log": "text/plain",
+  ".zip": "application/zip",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+};
+
+export const mediaTypeOf = (path: string) =>
+  MEDIA_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
+
+type Uploaded = {
+  attachmentRef: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+};
 
 export class AgentClient {
   readonly #connection: Connection;
@@ -254,13 +285,15 @@ export class AgentClient {
           index,
         });
     }
-    if (attachments.length > 0)
-      return toolError(
-        "unavailable",
-        "This server doesn't take agent uploads yet. Leave the file out and describe it in text.",
-        { retryAfter: 3600 },
-      );
     try {
+      if (attachments.length > 0) {
+        const uploaded = await this.#upload(
+          attachments as { path: string; alias?: string }[],
+          context,
+        );
+        if ("content" in uploaded) return uploaded;
+        args = uploaded.args(args);
+      }
       const first = await this.#callOnce(name, args, context);
       // A batch that expired or went stale is prepared again once (10 "Errors").
       if (first.structuredContent?.code === "prepare_expired")
@@ -270,6 +303,95 @@ export class AgentClient {
       if (error instanceof Unreachable) return unavailable();
       throw error;
     }
+  }
+
+  /**
+   * 10 "Attachments": reads each file, reserves its upload with
+   * `tl_attachment_upload`, sends the bytes, and returns how to rewrite the
+   * call: the uploaded form in place of each path, and every
+   * `attachment-alias://<alias>` in the text replaced by the file's ref.
+   */
+  async #upload(
+    attachments: { path: string; alias?: string }[],
+    context: CallContext,
+  ): Promise<
+    | ToolResult
+    | { args: (args: Record<string, unknown>) => Record<string, unknown> }
+  > {
+    const files: Uploaded[] = [];
+    const aliases = new Map<string, string>();
+    for (const [index, attachment] of attachments.entries()) {
+      let bytes: Buffer;
+      try {
+        bytes = readFileSync(resolve(attachment.path));
+      } catch {
+        return toolError(
+          "invalid_input",
+          `${attachment.path} can't be read. Check the path and call again.`,
+          { field: "attachments", index },
+        );
+      }
+      const file = {
+        name: basename(attachment.path),
+        mimeType: mediaTypeOf(attachment.path),
+        sizeBytes: bytes.length,
+      };
+      const reserved = await this.#callOnce(
+        "tl_attachment_upload",
+        { ...file, sha256: createHash("sha256").update(bytes).digest("hex") },
+        context,
+      );
+      if (reserved.isError) return reserved;
+      const target = reserved.structuredContent as {
+        ref: string;
+        uploadUrl?: string;
+        uploadHeaders?: Record<string, string>;
+        stored?: boolean;
+      };
+      if (!target.stored && target.uploadUrl) {
+        const own =
+          new URL(target.uploadUrl).origin ===
+          new URL(this.#connection.serverUrl).origin;
+        let response: Response;
+        try {
+          response = await fetch(target.uploadUrl, {
+            method: "PUT",
+            headers: {
+              "content-type": "application/octet-stream",
+              ...target.uploadHeaders,
+              ...(own
+                ? { authorization: `Bearer ${await this.#bearer()}` }
+                : {}),
+            },
+            body: new Uint8Array(bytes),
+            signal: AbortSignal.timeout(120_000),
+          });
+        } catch {
+          throw new Unreachable();
+        }
+        if (!response.ok)
+          return toolError(
+            response.status === 413 || response.status === 422
+              ? "invalid_input"
+              : "unavailable",
+            `The upload of ${file.name} failed (${response.status}). Leave the file out or call again.`,
+            response.status === 413 || response.status === 422
+              ? { field: "attachments", index }
+              : { retryAfter: 5 },
+          );
+      }
+      files.push({ attachmentRef: target.ref, ...file });
+      if (attachment.alias) aliases.set(attachment.alias, target.ref);
+    }
+    return {
+      args: (args) => {
+        const text = JSON.stringify({ ...args, attachments: files }).replace(
+          /attachment-alias:\/\/([^\s)"\\]+)/g,
+          (whole, alias: string) => aliases.get(alias) ?? whole,
+        );
+        return JSON.parse(text) as Record<string, unknown>;
+      },
+    };
   }
 
   async #callOnce(

@@ -248,7 +248,10 @@ export class GithubSyncService {
   private async holdForAgent(entry: Entry, state: TicketState): Promise<void> {
     const field = SYNCED[actionType(entry)];
     if (!field) return;
-    if (field === "state" && !(state.statusId && (await this.crossesLine(state))))
+    if (
+      field === "state" &&
+      !(state.statusId && (await this.crossesLine(state)))
+    )
       return;
     await this.push.enqueue(entry.context.documentId, {
       hold: [field],

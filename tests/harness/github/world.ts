@@ -219,11 +219,12 @@ export class World {
           bot: { current: BOT_KEY, previous: [] } as never,
           botAddresses: [BOT],
           rosters: this.rosters,
-          agentKeys: (
-            (this.docs.get(WORKSPACE_ID)?.state.global as {
-              agents?: { appKey: string }[];
-            }) ?? {}
-          ).agents?.map((agent) => agent.appKey) ?? [],
+          agentKeys:
+            (
+              (this.docs.get(WORKSPACE_ID)?.state.global as {
+                agents?: { appKey: string }[];
+              }) ?? {}
+            ).agents?.map((agent) => agent.appKey) ?? [],
         }),
       },
       {
@@ -273,9 +274,8 @@ export class World {
               }
             : undefined;
         },
-        statusOf: async (ticketId) => this.docs.has(ticketId)
-          ? this.ticket(ticketId).statusId
-          : undefined,
+        statusOf: async (ticketId) =>
+          this.docs.has(ticketId) ? this.ticket(ticketId).statusId : undefined,
       },
       this.clock,
     );

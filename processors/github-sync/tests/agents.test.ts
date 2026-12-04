@@ -221,10 +221,7 @@ describe("automation an agent sets off (D29)", () => {
 
     await sendToGitHub(tickets[0]);
     await poll();
-    expect(repo.issues.map((issue) => issue.state)).toEqual([
-      "closed",
-      "open",
-    ]);
+    expect(repo.issues.map((issue) => issue.state)).toEqual(["closed", "open"]);
   });
 
   // AC 08-46

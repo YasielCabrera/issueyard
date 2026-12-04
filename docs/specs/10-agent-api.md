@@ -163,9 +163,9 @@ Plan behavior is in [plans](07-plans.md).
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `tl_attachment_upload` | `name`, `mimeType`, `sizeBytes`, `sha256` | Reserves an upload with the Switchboard's attachment service and returns `{ref, uploadUrl, expiresAt}`. |
+| `tl_attachment_upload` | `name`, `mimeType`, `sizeBytes`, `sha256` | Reserves an upload with the Switchboard's attachment service, as the calling agent, and returns `{ref, uploadUrl, uploadHeaders?, expiresAt}`. When the Switchboard already holds the bytes it returns `{ref, stored: true}` and nothing is uploaded. |
 
-Write tools take `attachments: [{path, alias?}]`. The bridge reads the file, uploads it and sends `{attachmentRef, name, mimeType, sizeBytes}`; a body may place the file with `attachment-alias://<alias>`, which the bridge rewrites to the stored ref. The bridge reads a `path` only under its working directory or the OS temp directory, and answers `invalid_input` for any other. It hides `tl_attachment_upload` from the model. The Switchboard never reads a path an agent names. Limits are those of [tickets](05-tickets.md#attachments).
+Write tools take `attachments: [{path, alias?}]`. The bridge reads the file, uploads it and sends `{attachmentRef, name, mimeType, sizeBytes}`, which the route turns into `ADD_ATTACHMENT` on the ticket (a ref the ticket already has reuses its entry); a body may place the file with `attachment-alias://<alias>`, which the bridge rewrites to the stored ref. The bridge reads a `path` only under its working directory or the OS temp directory, and answers `invalid_input` for any other. It hides `tl_attachment_upload` from the model. The Switchboard never reads a path an agent names. Limits are those of [tickets](05-tickets.md#attachments).
 
 #### Protocol tool
 

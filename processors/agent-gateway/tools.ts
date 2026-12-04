@@ -5,9 +5,11 @@
  * tool's result.
  */
 import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
-import type { Action } from "document-model";
+import { generateId, type Action } from "document-model";
+import { Ticket } from "../../document-models/ticket/index.js";
 import type { Kysely } from "kysely";
-import { denied, toolError, type ToolError } from "./errors.js";
+import { denied, invalid, toolError, type ToolError } from "./errors.js";
+import { indexLag } from "./lag.js";
 import { planTool, planResult } from "./plan-tools.js";
 import type { DB } from "./schema.js";
 import {
@@ -53,6 +55,8 @@ export type Session = {
   label?: string;
   /** The fresh `revisionId` the bridge adds to a content change. */
   revisionId?: string;
+  /** The call's own `Authorization` header, which reserves uploads as the agent. */
+  bearer?: string;
 };
 
 export type GatewayDeps = {
@@ -99,22 +103,109 @@ export function revisionIdOf(ctx: Ctx, fresh: () => string): string {
 
 export const base = (ctx: Ctx) => connectBase(ctx.deps.origin);
 
-/** A project's own document, after its row says it's in this workspace's open drive. */
+/**
+ * Whether the agent's member may read the project (04 "Restricted
+ * projects"): every project of the workspace drive, and a restricted
+ * project when its roster, or the owners' or admins' roster, holds them.
+ */
+export async function mayReadProject(
+  workspace: Pick<WorkspaceRecord, "driveId" | "rosters" | "projects">,
+  address: string,
+  row: Pick<ProjectRow, "id" | "driveId">,
+  rosterMembers: (rosterId: string) => Promise<readonly string[]>,
+): Promise<boolean> {
+  if (row.driveId === workspace.driveId) return true;
+  const entry = workspace.projects.find((item) => item.projectId === row.id);
+  if (!entry?.restricted || entry.driveId !== row.driveId) return false;
+  for (const rosterId of [
+    entry.rosterId,
+    workspace.rosters.owners,
+    workspace.rosters.admins,
+  ]) {
+    if (!rosterId) continue;
+    const members = await rosterMembers(rosterId);
+    if (members.some((member) => member.toLowerCase() === address)) return true;
+  }
+  return false;
+}
+
+/** The projects the session's member may read, once per call. */
+const readable = new WeakMap<Session, Promise<ProjectRow[]>>();
+
+/** A project's own document, after its row says the member may read it. */
 async function readableProject(
   ctx: Ctx,
   row: ProjectRow,
 ): Promise<ProjectRecord | ToolError> {
-  // Agents see the projects of the workspace drive; a restricted project
-  // looks the same as a missing one (10 "Errors").
-  if (row.driveId !== ctx.session.workspace.driveId)
+  // A restricted project the member can't read looks the same as a
+  // missing one (10 "Errors").
+  if (!(await workspaceProjects(ctx)).some((item) => item.id === row.id))
     return toolError("NOT_FOUND", { kind: "project", ref: row.key });
   const project = await loadProject(ctx.deps.read, row.id);
   return project ?? toolError("NOT_FOUND", { kind: "project", ref: row.key });
 }
 
-export async function workspaceProjects(ctx: Ctx): Promise<ProjectRow[]> {
-  const rows = await projectsOf(ctx.deps.index, ctx.session.workspace.id);
-  return rows.filter((row) => row.driveId === ctx.session.workspace.driveId);
+/**
+ * 10 "Errors": `unavailable` for a list while the index is more than 30 s
+ * behind on the drives of these projects. A document the index flagged
+ * and never indexes doesn't count.
+ */
+export async function indexBehind(
+  ctx: Ctx,
+  rows: readonly ProjectRow[],
+): Promise<ToolError | undefined> {
+  const behind = await indexLag().behind(
+    rows.map((row) => row.driveId),
+    Date.now(),
+    async (ids) => {
+      const heads = await ctx.deps.index
+        .selectFrom("tickets")
+        .select(["id", "head_operation_index"])
+        .where("id", "in", ids)
+        .execute();
+      const flagged = await ctx.deps.index
+        .selectFrom("document_flags")
+        .select("document_id")
+        .where("document_id", "in", ids)
+        .execute();
+      return new Map([
+        ...heads.map((row) => [row.id, row.head_operation_index] as const),
+        ...flagged.map((row) => [row.document_id, Infinity] as const),
+      ]);
+    },
+  );
+  if (!behind) return undefined;
+  return {
+    code: "unavailable",
+    message:
+      "The ticket index is catching up with recent changes, so a list could miss some. Call again in a few seconds, or read single tickets with tl_ticket_get.",
+    details: { retryAfter: 5 },
+  };
+}
+
+export function workspaceProjects(ctx: Ctx): Promise<ProjectRow[]> {
+  let rows = readable.get(ctx.session);
+  if (!rows) {
+    const { workspace, agent } = ctx.session;
+    rows = (async () => {
+      const all = await projectsOf(ctx.deps.index, workspace.id);
+      const out: ProjectRow[] = [];
+      for (const row of all)
+        if (
+          await mayReadProject(workspace, agent.onBehalfOf, row, async (id) => {
+            const roster = await ctx.deps.read.get(id);
+            return (
+              (roster?.state.global as { members?: string[] } | undefined)
+                ?.members ?? []
+            );
+          })
+        )
+          out.push(row);
+      return out;
+    })();
+    readable.set(ctx.session, rows);
+  }
+  return rows;
 }
 
 /**
@@ -276,6 +367,54 @@ export async function prepare(
     now: new Date(),
   });
   return { kind: "sign", ...prepared };
+}
+
+type AttachmentRef = `attachment://v${number}:${string}`;
+const isAttachmentRef = (value: unknown): value is AttachmentRef =>
+  typeof value === "string" && /^attachment:\/\/v1:[0-9a-f]{64}$/.test(value);
+
+/**
+ * 10 "Attachments": the bridge uploads each file a write names and sends
+ * `{attachmentRef, name, mimeType, sizeBytes}`. Each becomes `ADD_ATTACHMENT`
+ * on the ticket, before the write's own operations; a ref the ticket
+ * already has reuses its entry (05 "Attachments").
+ */
+export function attachmentActions(
+  ticket: TicketRecord | undefined,
+  value: unknown,
+  at: string,
+): Action[] | ToolError {
+  const actions: Action[] = [];
+  const known = new Set(
+    ticket?.state.attachments.map((attachment) => attachment.ref) ?? [],
+  );
+  for (const [index, item] of (Array.isArray(value) ? value : []).entries()) {
+    const file = item as {
+      attachmentRef?: unknown;
+      name: string;
+      mimeType: string;
+      sizeBytes: number;
+    };
+    if (!isAttachmentRef(file.attachmentRef))
+      return invalid(
+        "attachments",
+        "Attachments reach this server through the ticket-landia-mcp bridge, which uploads each path and sends its ref. Call the tool through the bridge.",
+        { index },
+      );
+    if (known.has(file.attachmentRef)) continue;
+    known.add(file.attachmentRef);
+    actions.push(
+      Ticket.actions.addAttachment({
+        id: generateId(),
+        ref: file.attachmentRef,
+        name: file.name,
+        mimeType: file.mimeType,
+        sizeBytes: file.sizeBytes,
+        at,
+      }),
+    );
+  }
+  return actions;
 }
 
 export function onDocument(documentId: string, actions: Action[]): SignItem[] {

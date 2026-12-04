@@ -72,7 +72,7 @@ export function postingDenial(check: PostingCheck): ToolError | undefined {
     if (mayPost(check.agent)) return undefined;
     return denied(
       "github_posting",
-      "This agent may not post to GitHub, so it can only add internal comments to this ticket. Leave out internal: false, or ask a member to turn on \"may post to GitHub\" in Settings → Agents.",
+      'This agent may not post to GitHub, so it can only add internal comments to this ticket. Leave out internal: false, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
     );
   }
   if (check.tool !== "tl_ticket_update") return undefined;

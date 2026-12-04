@@ -6,9 +6,15 @@ import {
   actionSignerIdentity,
   actionSigningTarget,
 } from "@powerhousedao/shared/document-model";
+import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import { generateId, type Action } from "document-model";
+import { createHash } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
+import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import { Project } from "../../document-models/project/index.js";
 import { Ticket } from "../../document-models/ticket/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -101,7 +107,12 @@ async function asMember(
 }
 
 beforeAll(async () => {
-  tracker = await startTracker();
+  tracker = await startTracker({
+    plugins: {
+      "./hosts/switchboard/plugins/attachment-guard.js": attachmentGuard,
+      "@powerhousedao/switchboard/plugins/attachments": attachmentsPlugin,
+    },
+  });
   restore = useRenownDouble(tracker);
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "acme");
@@ -720,5 +731,94 @@ describe("GitHub and the posting switch", () => {
     expect(
       (await globalState<TicketState>(published.ticket.id)).publishRequest,
     ).toMatchObject({ repositoryId: repositories.TWO_WAY });
+  }, 60_000);
+});
+
+describe("tickets in full", () => {
+  // AC 10-1
+  it("return comment threads with their replies, and estimates with two decimals", async () => {
+    const created = structured<WriteResult & { ticket: { estimate: number } }>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "Threads",
+        project: "TL",
+        estimate: 2.5,
+      }),
+    );
+    expect(created.ticket.estimate).toBe(2.5);
+    const ticket = created.ticket.id;
+    await callChecked(agent, "tl_comment_add", { ticket, body: "First" });
+    const [first] = (await globalState<{ comments: { id: string }[] }>(ticket))
+      .comments;
+    await callChecked(agent, "tl_comment_add", {
+      ticket,
+      body: "A reply",
+      parentCommentId: first.id,
+    });
+    const read = structured<{
+      comments: { body: string; replies: { body: string }[] }[];
+    }>(await callChecked(agent, "tl_ticket_get", { ticket }));
+    expect(read.comments).toEqual([
+      expect.objectContaining({
+        body: "First",
+        replies: [expect.objectContaining({ body: "A reply" })],
+      }),
+    ]);
+    const updated = structured<WriteResult & { ticket: { estimate: number } }>(
+      await callChecked(agent, "tl_ticket_update", { ticket, estimate: 0.25 }),
+    );
+    expect(updated.ticket.estimate).toBe(0.25);
+  }, 60_000);
+
+  it("upload a file a write names and place it in the text by its alias", async () => {
+    const bytes = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 7,
+    ]);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const path = join(mkdtempSync(join(tmpdir(), "tl-upload-")), "shot.png");
+    writeFileSync(path, bytes);
+    const created = structured<WriteResult>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "With a screenshot",
+        project: "TL",
+        description: "See ![shot](attachment-alias://shot)",
+        attachments: [{ path, alias: "shot" }],
+      }),
+    );
+    expect(created.failed).toEqual([]);
+    type Stored = {
+      description: string;
+      attachments: { ref: string; name: string; mimeType: string }[];
+    };
+    const state = await globalState<Stored>(created.ticket.id);
+    expect(state.attachments).toEqual([
+      expect.objectContaining({
+        ref: `attachment://v1:${hash}`,
+        name: "shot.png",
+        mimeType: "image/png",
+      }),
+    ]);
+    expect(state.description).toBe(`See ![shot](attachment://v1:${hash})`);
+    const download = await until(
+      async () =>
+        fetch(
+          `${tracker.switchboard.url}/attachments/${hash}?documentId=${created.ticket.id}`,
+          { headers: { authorization: `Bearer ${await alice.bearerToken()}` } },
+        ),
+      (response) => response.status === 200,
+      10_000,
+    );
+    expect(new Uint8Array(await download.arrayBuffer())).toEqual(bytes);
+
+    // The same bytes again: nothing to upload, and the ticket keeps one entry.
+    const again = structured<WriteResult>(
+      await callChecked(agent, "tl_ticket_update", {
+        ticket: created.ticket.id,
+        attachments: [{ path }],
+      }),
+    );
+    expect(again.failed).toEqual([]);
+    expect(
+      (await globalState<Stored>(created.ticket.id)).attachments,
+    ).toHaveLength(1);
   }, 60_000);
 });

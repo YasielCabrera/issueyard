@@ -375,7 +375,7 @@
                     "estimate": {
                       "anyOf": [
                         {
-                          "type": "integer"
+                          "type": "number"
                         },
                         {
                           "type": "null"
@@ -787,7 +787,7 @@
                 "estimate": {
                   "anyOf": [
                     {
-                      "type": "integer"
+                      "type": "number"
                     },
                     {
                       "type": "null"
@@ -1100,7 +1100,7 @@
           "estimate": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number"
               },
               {
                 "type": "null"
@@ -1333,8 +1333,22 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "properties": {},
-                    "required": [],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "type": "string",
+                        "description": "Rendered actor, for example Claude Code on alice-laptop (for Alice)."
+                      },
+                      "body": {
+                        "type": "string"
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "author", "body", "createdAt"],
                     "additionalProperties": false
                   }
                 }
@@ -1420,12 +1434,15 @@
           "estimate": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Points, with up to two decimals."
           },
           "startDate": {
             "anyOf": [
@@ -1473,18 +1490,55 @@
           "attachments": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string"
+              "anyOf": [
+                {
+                  "type": "object",
+                  "description": "A local file. The bridge uploads it and sends the uploaded form.",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "Under the working directory or the OS temp directory."
+                    },
+                    "alias": {
+                      "type": "string",
+                      "description": "Name to place the file in the text with attachment-alias://<alias>."
+                    }
+                  },
+                  "required": ["path"],
+                  "additionalProperties": false
                 },
-                "alias": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "description": "A file the bridge uploaded, with its ref from tl_attachment_upload.",
+                  "properties": {
+                    "attachmentRef": {
+                      "type": "string",
+                      "pattern": "^attachment://v1:[0-9a-f]{64}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "attachmentRef",
+                    "name",
+                    "mimeType",
+                    "sizeBytes"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": ["path"],
-              "additionalProperties": false
-            }
+              ]
+            },
+            "maxItems": 100
           },
           "publish": {
             "type": "boolean"
@@ -1590,7 +1644,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -1854,12 +1908,15 @@
           "estimate": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Points, with up to two decimals."
           },
           "startDate": {
             "anyOf": [
@@ -1894,18 +1951,55 @@
           "attachments": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string"
+              "anyOf": [
+                {
+                  "type": "object",
+                  "description": "A local file. The bridge uploads it and sends the uploaded form.",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "Under the working directory or the OS temp directory."
+                    },
+                    "alias": {
+                      "type": "string",
+                      "description": "Name to place the file in the text with attachment-alias://<alias>."
+                    }
+                  },
+                  "required": ["path"],
+                  "additionalProperties": false
                 },
-                "alias": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "description": "A file the bridge uploaded, with its ref from tl_attachment_upload.",
+                  "properties": {
+                    "attachmentRef": {
+                      "type": "string",
+                      "pattern": "^attachment://v1:[0-9a-f]{64}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "attachmentRef",
+                    "name",
+                    "mimeType",
+                    "sizeBytes"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": ["path"],
-              "additionalProperties": false
-            }
+              ]
+            },
+            "maxItems": 100
           },
           "removeAttachmentIds": {
             "type": "array",
@@ -2015,7 +2109,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -2343,7 +2437,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -2752,7 +2846,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -3073,7 +3167,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -3405,7 +3499,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -3727,7 +3821,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -4053,7 +4147,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -4376,7 +4470,7 @@
               "estimate": {
                 "anyOf": [
                   {
-                    "type": "integer"
+                    "type": "number"
                   },
                   {
                     "type": "null"
@@ -5005,18 +5099,55 @@
           "attachments": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string"
+              "anyOf": [
+                {
+                  "type": "object",
+                  "description": "A local file. The bridge uploads it and sends the uploaded form.",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "Under the working directory or the OS temp directory."
+                    },
+                    "alias": {
+                      "type": "string",
+                      "description": "Name to place the file in the text with attachment-alias://<alias>."
+                    }
+                  },
+                  "required": ["path"],
+                  "additionalProperties": false
                 },
-                "alias": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "description": "A file the bridge uploaded, with its ref from tl_attachment_upload.",
+                  "properties": {
+                    "attachmentRef": {
+                      "type": "string",
+                      "pattern": "^attachment://v1:[0-9a-f]{64}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "attachmentRef",
+                    "name",
+                    "mimeType",
+                    "sizeBytes"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": ["path"],
-              "additionalProperties": false
-            }
+              ]
+            },
+            "maxItems": 100
           }
         },
         "required": ["ticket", "title"],
@@ -5210,18 +5341,55 @@
           "attachments": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string"
+              "anyOf": [
+                {
+                  "type": "object",
+                  "description": "A local file. The bridge uploads it and sends the uploaded form.",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "Under the working directory or the OS temp directory."
+                    },
+                    "alias": {
+                      "type": "string",
+                      "description": "Name to place the file in the text with attachment-alias://<alias>."
+                    }
+                  },
+                  "required": ["path"],
+                  "additionalProperties": false
                 },
-                "alias": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "description": "A file the bridge uploaded, with its ref from tl_attachment_upload.",
+                  "properties": {
+                    "attachmentRef": {
+                      "type": "string",
+                      "pattern": "^attachment://v1:[0-9a-f]{64}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "attachmentRef",
+                    "name",
+                    "mimeType",
+                    "sizeBytes"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": ["path"],
-              "additionalProperties": false
-            }
+              ]
+            },
+            "maxItems": 100
           }
         },
         "required": ["plan", "expectedRevision"],
@@ -5688,11 +5856,21 @@
           "uploadUrl": {
             "type": "string"
           },
+          "uploadHeaders": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "expiresAt": {
             "type": "string"
+          },
+          "stored": {
+            "type": "boolean",
+            "description": "True when the server already holds the bytes; nothing needs uploading."
           }
         },
-        "required": ["ref", "uploadUrl", "expiresAt"],
+        "required": ["ref"],
         "additionalProperties": false
       }
     },

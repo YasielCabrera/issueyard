@@ -13,12 +13,14 @@ import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { actorText, planSummary, type PlanSummary } from "./summary.js";
 import {
   archivedDenial,
+  attachmentActions,
   base,
   draftDocument,
   fail,
   now,
   ok,
   onDocument,
+  workspaceProjects,
   prepare,
   revisionIdOf,
   str,
@@ -320,19 +322,25 @@ async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
     "ticket-landia/plan",
     planPolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
+  const at = now();
+  const files = attachmentActions(context.ticket, args.attachments, at);
+  if (isToolError(files)) return fail(files);
   const action = Plan.actions.initPlan({
     ticketId: context.ticket.id,
     title: str(args.title)!.trim(),
     body: str(args.body) ?? "",
     revisionId: revisionIdOf(ctx, generateId),
     actorLabel: ctx.session.label ?? null,
-    at: now(),
+    at,
   });
   return prepare(
     ctx,
     "tl_plan_create",
     args,
-    onDocument(draft.document.header.id, [action]),
+    [
+      ...onDocument(context.ticket.id, files),
+      ...onDocument(draft.document.header.id, [action]),
+    ],
     {
       created: [draft],
       extra: { planId: draft.document.header.id },
@@ -438,11 +446,16 @@ async function planUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     actorLabel: ctx.session.label ?? null,
     at: now(),
   });
+  const files = attachmentActions(found.ticket, args.attachments, now());
+  if (isToolError(files)) return fail(files);
   return prepare(
     ctx,
     "tl_plan_update",
     args,
-    onDocument(found.plan.id, [action]),
+    [
+      ...onDocument(found.ticket.id, files),
+      ...onDocument(found.plan.id, [action]),
+    ],
     {
       extra: { planId: found.plan.id },
     },
@@ -609,7 +622,11 @@ export async function planSearch(
     .innerJoin("projects", "projects.id", "tickets.project_id")
     .select(["plans.id", "plans.ticket_id"])
     .where("projects.workspace_id", "=", ctx.session.workspace.id)
-    .where("projects.drive_id", "=", ctx.session.workspace.driveId);
+    .where(
+      "projects.id",
+      "in",
+      (await workspaceProjects(ctx)).map((row) => row.id).concat(""),
+    );
   if (options.projectId)
     rows = rows.where("projects.id", "=", options.projectId);
   for (const word of words)
