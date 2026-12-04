@@ -1,9 +1,9 @@
 /**
  * The types of the index subgraph, transcribed from the SDL of 18 "Schema"
- * and "Administrative mutations". M1 and M2 fields are registered in
+ * and "Administrative mutations". M1, M2 and M3 fields are registered in
  * `getSchema`. The M4 types below stay unregistered until the Plans and
  * Agents lanes add their resolvers: AC 18-1 compares `getSchema` with the
- * fields at or below M2, the same way chunk 2 left later fields out.
+ * fields at or below the milestone the schema test names.
  * The enums shared with the document models are the models' own descriptors,
  * so both declare the same members (18 "How the subgraph is built").
  */
@@ -11,6 +11,7 @@ import { hostScalars, ph } from "document-model";
 import {
   ActorKind,
   AgentAccess,
+  GitHubAuthKind,
   IssueState,
   PlanStatus,
   Priority,
@@ -447,5 +448,35 @@ export const ApproveAgentInput = ph.input("ApproveAgentInput", {
     workspaceId: ph.PHID(required),
     pairingId: ph.ID(required),
     fingerprint: ph.String(required),
+  },
+});
+
+// ---- GitHub (08, M3) ----
+
+export const RepoConflictCount = ph.object("RepoConflictCount", {
+  fields: {
+    projectId: ph.PHID(required),
+    githubRepo: ph.String(required),
+    linked: ph.Int(required),
+    conflicts: ph.Int(required),
+  },
+});
+
+export const AddGitHubConnectionInput = ph.input("AddGitHubConnectionInput", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    id: ph.OID(required),
+    grantId: ph.ID(required),
+  },
+});
+
+export const GitHubConnectionInfo = ph.object("GitHubConnectionInfo", {
+  fields: {
+    id: ph.OID(required),
+    host: ph.String(required),
+    kind: ph.ref(GitHubAuthKind, required),
+    accountLogin: ph.String(required),
+    ownerAddress: ph.EthereumAddress(required),
+    createdAt: ph.DateTime(required),
   },
 });

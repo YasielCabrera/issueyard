@@ -14,8 +14,11 @@ import { describe, expect, it } from "vitest";
 import { codeSpans, proseLines, sections, tables } from "./markdown.ts";
 import { TicketLandiaSubgraph } from "../../subgraphs/ticket-landia/index.ts";
 
-/** The last milestone of chunk 2, whose fields are the contract. */
-const CONTRACT_MILESTONE = 2;
+/**
+ * Fields through M3. M4 stays out until that contract lands; chunk 3 commits
+ * M3 and M4 separately, and this file's milestone moves with the one present.
+ */
+const CONTRACT_MILESTONE = 3;
 const ROOTS = new Set(["Query", "Mutation", "Subscription"]);
 
 const spec = readFileSync(
@@ -148,7 +151,7 @@ function normalized(document: DocumentNode): Map<string, string> {
 
 describe("the ticket-landia subgraph schema", () => {
   // AC 18-1
-  it("equals the SDL of 18 for the fields of M1 and M2", () => {
+  it("equals the SDL of 18 for the fields through M3", () => {
     const want = normalized(specSdl());
     const have = normalized(producedSdl());
     const differences = [...new Set([...want.keys(), ...have.keys()])]
@@ -165,6 +168,8 @@ describe("the ticket-landia subgraph schema", () => {
     const { fields, args } = milestones();
     expect(fields.get("listTickets")).toBe(1);
     expect(fields.get("indexChanges")).toBe(2);
+    expect(fields.get("githubConflictCounts")).toBe(3);
+    expect(fields.get("addGitHubConnection")).toBe(3);
     expect(fields.get("inbox")).toBe(6);
     expect(fields.get("editComment")).toBe(Number.POSITIVE_INFINITY);
     expect(args.get("createAccount.import")).toBe(8);

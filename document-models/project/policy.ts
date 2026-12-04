@@ -24,9 +24,17 @@ export const projectOperations = {
     "CREATE_LABEL_GROUP",
     "UPDATE_LABEL_GROUP",
     "DELETE_LABEL_GROUP",
+    "ADD_REPOSITORY",
+    "UPDATE_REPOSITORY",
+    "REMOVE_REPOSITORY",
   ],
   owner: [],
-  bot: ["INIT_PROJECT", "SET_PROJECT_KEY", "RAISE_NUMBER_FLOOR"],
+  bot: [
+    "INIT_PROJECT",
+    "SET_PROJECT_KEY",
+    "RAISE_NUMBER_FLOOR",
+    "SET_SYNC_STATUS",
+  ],
 } as const satisfies OperationClasses;
 
 export const projectPolicy = (rosters: RosterIds, foundingBotAddress: string) =>

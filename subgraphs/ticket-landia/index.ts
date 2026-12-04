@@ -24,20 +24,23 @@ import {
   type OwnedWorkspace,
   type RosterOperation,
 } from "./roster-sync.js";
-import { fail, unauthenticated } from "./errors.js";
+import { fail, unimplemented, unauthenticated } from "./errors.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 import {
   AccountInfo,
+  AddGitHubConnectionInput,
   ChangeBatch,
   CreateProjectInput,
   CreateProjectResult,
   CreateWorkspaceInput,
   CreateWorkspaceResult,
+  GitHubConnectionInfo,
   IndexStatus,
   RefResult,
   RelationRow,
+  RepoConflictCount,
   SearchHit,
   ServerInfo,
   TicketCounts,
@@ -110,7 +113,8 @@ let rosterSync:
 /**
  * The index subgraph of spec 18: the desktop's first-run routes, the install
  * claim and the host key's delegation, and the GraphQL fields that 18 tags
- * M1 and M2. The Index and API lane writes their resolvers.
+ * M1, M2 and M3. The Index and API lane writes the M1 and M2 resolvers. The
+ * M3 resolvers throw until the GitHub sync lane replaces them.
  */
 export class TicketLandiaSubgraph extends Subgraph {
   static override readonly subgraphName = "ticket-landia";
@@ -276,6 +280,14 @@ export class TicketLandiaSubgraph extends Subgraph {
         type: ph.ref(ServerInfo, required),
         resolve: () => serverInfo(),
       }),
+      schema.query("githubConflictCounts", {
+        args: {
+          workspaceId,
+          projectIds: ph.list(ph.PHID(required)),
+        },
+        type: ph.list(ph.ref(RepoConflictCount, required), required),
+        resolve: () => unimplemented("githubConflictCounts"),
+      }),
       schema.subscription("indexChanges", {
         args: { workspaceId, cursor: ph.String() },
         type: ph.ref(ChangeBatch, required),
@@ -339,6 +351,25 @@ export class TicketLandiaSubgraph extends Subgraph {
             subgraph.adminContext(request),
             args,
           ) as Promise<never>,
+      }),
+      schema.mutation("setMemberGitHub", {
+        args: {
+          workspaceId,
+          address: ph.EthereumAddress(),
+          connectionId: ph.OID(),
+        },
+        type: ph.Boolean(required),
+        resolve: () => unimplemented("setMemberGitHub"),
+      }),
+      schema.mutation("addGitHubConnection", {
+        args: { input: ph.ref(AddGitHubConnectionInput, required) },
+        type: ph.ref(GitHubConnectionInfo, required),
+        resolve: () => unimplemented("addGitHubConnection"),
+      }),
+      schema.mutation("removeGitHubConnection", {
+        args: { workspaceId, id: ph.OID(required) },
+        type: ph.Boolean(required),
+        resolve: () => unimplemented("removeGitHubConnection"),
       }),
       schema.mutation("clearDeadLetter", {
         args: { remoteName: ph.String(required), id: ph.String(required) },

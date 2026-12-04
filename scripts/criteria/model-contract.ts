@@ -25,37 +25,15 @@ export type ModelContract = {
  * code until its milestone, and leaves this list when it is declared.
  */
 export const LATER: Record<string, Record<string, number>> = {
-  Workspace: {
-    SET_MEMBER_GITHUB: 3,
-    ADD_GITHUB_CONNECTION: 3,
-    REMOVE_GITHUB_CONNECTION: 3,
-  },
+  Workspace: {},
   Project: {
-    ADD_REPOSITORY: 3,
-    UPDATE_REPOSITORY: 3,
-    REMOVE_REPOSITORY: 3,
-    SET_SYNC_STATUS: 3,
     ADD_CYCLE: 5,
     UPDATE_CYCLE: 5,
     FINISH_CYCLE: 5,
     START_NEXT_CYCLE: 5,
     DELETE_CYCLE: 5,
   },
-  Ticket: {
-    LINK_ISSUE: 3,
-    REQUEST_PUBLISH: 3,
-    CANCEL_PUBLISH: 3,
-    APPLY_REMOTE: 3,
-    MARK_PUSHED: 3,
-    SET_CONFLICT: 3,
-    RESOLVE_CONFLICT: 3,
-    STOP_TRACKING: 3,
-    RESUME_TRACKING: 3,
-    REPOINT_ISSUE: 3,
-    IMPORT_REMOTE_COMMENT: 3,
-    APPLY_REMOTE_COMMENT_EDIT: 3,
-    APPLY_REMOTE_COMMENT_DELETE: 3,
-  },
+  Ticket: {},
   Account: { REGISTER_DEVICE: 8, TOUCH_DEVICE: 8, REVOKE_DEVICE: 8 },
   View: {},
 };
