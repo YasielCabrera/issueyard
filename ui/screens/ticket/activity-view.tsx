@@ -85,6 +85,10 @@ export function namesFor(scope: TicketScope, now: Date): Names {
           ? project.automation.autoArchive.canceledDays
           : 0;
     },
+    list: (fields) =>
+      fields
+        .map((field) => t(`github.field.${field}` as MessageKey))
+        .join(t("ticket.activity.and")),
   };
 }
 
@@ -163,7 +167,13 @@ export function ActivityView(props: {
 
   const line = (entry: Entry) => (
     <p className="text-xs text-muted-foreground">
-      <span className="text-foreground">{actorLabel(scope, entry.signer)}</span>{" "}
+      {entry.family === "github" ? null : (
+        <>
+          <span className="text-foreground">
+            {actorLabel(scope, entry.signer)}
+          </span>{" "}
+        </>
+      )}
       {t(
         `${entry.family === "plan" ? "plan" : "ticket"}.activity.${entry.verb}` as MessageKey,
         entry.values,

@@ -91,7 +91,8 @@ export class World {
 
   /** A fresh service over the same tables and documents: a Switchboard restart. */
   async open(): Promise<void> {
-    this.db ??= createTestRelationalDb() as unknown as IRelationalDb<GithubSyncDB>;
+    this.db ??=
+      createTestRelationalDb() as unknown as IRelationalDb<GithubSyncDB>;
     await up(this.db);
     resetClientState();
     const store = new TokenStore(this.db, this.clock, this.github.resolveHost);

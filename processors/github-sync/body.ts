@@ -34,9 +34,7 @@ function sha256(text: string): string {
 /** What `parse()` and the hash form need to know about the workspace. */
 export type BodyContext = {
   /** A member's handle and GitHub login, by lowercase address. */
-  member(
-    address: string,
-  ):
+  member(address: string):
     | {
         handle: string;
         githubLogin?: string | null;

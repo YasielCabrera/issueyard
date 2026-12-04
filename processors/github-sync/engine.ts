@@ -1152,6 +1152,20 @@ export class Engine {
       target.body.id,
     );
     if (targetBinding?.projectId === binding.projectId) {
+      // The target's poll may have imported the moved issue first: the
+      // older ticket stays and the newer stops (08 "Creating a ticket").
+      const taken = await this.tables.link(
+        binding.workspaceId,
+        target.body.id,
+        issue.body.number,
+      );
+      if (taken && taken.ticketId !== ticket.id) {
+        const other = ticketOf(await this.ports.read(taken.ticketId));
+        if (other?.github?.tracking === "TRACKED")
+          await this.ports.execute(taken.ticketId, [
+            Ticket.actions.stopTracking({ reason: "DUPLICATE_LINK", at }),
+          ]);
+      }
       await this.ports.execute(ticket.id, [
         Ticket.actions.repointIssue({
           repositoryId: targetBinding.repositoryId,

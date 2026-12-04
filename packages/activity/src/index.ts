@@ -35,6 +35,10 @@ export type TicketFields = {
   parentId: string | null;
   links?: readonly { key: string; kind: string; state?: string | null }[];
   attachments?: readonly { id: string; name: string }[];
+  /** For the fields an `APPLY_REMOTE` changed (08 "Activity entries"). */
+  descriptionRevision?: number;
+  labelIds?: readonly string[];
+  assignees?: readonly unknown[];
 };
 
 export type ActivityEntry = {
@@ -188,6 +192,27 @@ export function activityFor(
         family: "PLAN",
         summary: { planId: input.planId, number: input.number },
       };
+    case "APPLY_REMOTE": {
+      // 08 "Activity entries": the fields GitHub changed, naming no GitHub user.
+      if (before === null) return null;
+      const same = (a: unknown, b: unknown) =>
+        JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      const fields = [
+        ["title", before.title !== after.title],
+        [
+          "description",
+          (before.descriptionRevision ?? 0) !==
+            (after.descriptionRevision ?? 0),
+        ],
+        ["status", before.statusId !== after.statusId],
+        ["labels", !same(before.labelIds, after.labelIds)],
+        ["assignees", !same(before.assignees, after.assignees)],
+      ]
+        .filter(([, changed]) => changed)
+        .map(([field]) => field as string);
+      if (!fields.length) return null;
+      return { type: "apply_remote", family: "GITHUB", summary: { fields } };
+    }
     case "ADD_ATTACHMENT":
     case "REMOVE_ATTACHMENT": {
       const id = text(input.id);

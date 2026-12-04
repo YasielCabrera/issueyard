@@ -101,6 +101,7 @@ export type TicketGlobal = {
   source: string;
   title: string;
   description: string;
+  descriptionRevision?: number;
   statusId: string;
   sortKey: string;
   priority: string;
@@ -1021,6 +1022,9 @@ function fieldsOf(state: TicketGlobal): TicketFields {
     parentId: state.parentId ?? null,
     links: state.links,
     attachments: state.attachments,
+    descriptionRevision: state.descriptionRevision,
+    labelIds: state.labelIds,
+    assignees: state.assignees,
   };
 }
 
