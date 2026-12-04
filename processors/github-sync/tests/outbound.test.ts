@@ -75,7 +75,7 @@ describe("conflicts", () => {
         revisionId: generateId(),
         expectedRevisionId: world.ticketOfIssue(1)!.descriptionRevisionId,
         at: at(),
-      } as never),
+      }),
     ]);
     await poll();
     await world.advance(30_000, 5_000);
@@ -142,12 +142,9 @@ describe("comments", () => {
     );
     expect(local.find((c) => c.id === "c-internal")!.github).toBeNull();
     expect(local.find((c) => c.id === "c-bob")!.github).toBeNull();
-    const state = (await world.route(
-      "GET",
-      "github/tickets/:ticketId",
-      ALICE,
-      { params: { ticketId: ticket.id } },
-    )) as { body: { comments: { commentId: string; unposted: boolean }[] } };
+    const state = (await world.route("GET", "github/tickets/:ticketId", ALICE, {
+      params: { ticketId: ticket.id },
+    })) as { body: { comments: { commentId: string; unposted: boolean }[] } };
     expect(state.body.comments).toEqual([
       expect.objectContaining({ commentId: "c-bob", unposted: true }),
     ]);
@@ -165,7 +162,9 @@ describe("comments", () => {
     await world.advance(5_000, 1_000);
     expect(posted.deleted).toBe(true);
     expect(
-      world.github.requests().some((r) => r.body && JSON.stringify(r.body).includes("Secret")),
+      world.github
+        .requests()
+        .some((r) => r.body && JSON.stringify(r.body).includes("Secret")),
     ).toBe(false);
   });
 
@@ -287,7 +286,7 @@ describe("requeues", () => {
         revisionId: generateId(),
         expectedRevisionId: ticket.descriptionRevisionId,
         at: at(),
-      } as never),
+      }),
     ]);
     await world.advance(15_000, 1_000);
     expect(repo.issues[0].labels.map((l) => l.name)).toEqual(["Old name"]);
@@ -436,7 +435,9 @@ describe("publishing", () => {
     await world.open();
     await world.advance(3 * 60_000, 5_000);
     expect(repo.issues).toHaveLength(1);
-    expect(world.github.requests({ method: "POST", path: /\/issues$/ })).toHaveLength(1);
+    expect(
+      world.github.requests({ method: "POST", path: /\/issues$/ }),
+    ).toHaveLength(1);
     const issue = repo.issues[0];
     expect(issue.title).toBe("Publish me");
     expect(issue.body).toBe(

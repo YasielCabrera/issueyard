@@ -465,7 +465,7 @@ export class World {
       {
         params: input.params ?? {},
         user: caller ? ({ address: caller } as never) : undefined,
-      } as never,
+      },
       async () => this.service,
     );
     return { status: response.status, body: await response.json() };
