@@ -33,6 +33,9 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
+  // Tests tagged @slow are too long for CI's two-minute budget (AGENTS.md,
+  // "CI under two minutes"); TICKET_LANDIA_SKIP_SLOW=1 skips them.
+  grepInvert: process.env.TICKET_LANDIA_SKIP_SLOW ? /@slow/ : undefined,
   reporter: process.env.CI ? "github" : "list",
   // Connect's first paint in a new browser context takes about 3 s on a
   // developer machine and longer on a two-core CI runner, so the default 5 s
@@ -56,7 +59,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "connect", testIgnore: "desktop/**" },
+    // Each connect test opens its own page against the one static server, so
+    // CI's shards can split these by test rather than by file.
+    { name: "connect", testIgnore: "desktop/**", fullyParallel: true },
     { name: "desktop", testMatch: "desktop/**/*.e2e.ts" },
   ],
   webServer: {

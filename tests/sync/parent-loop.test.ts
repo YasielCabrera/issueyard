@@ -128,13 +128,18 @@ describe("a parent loop made offline", () => {
         (operation) =>
           operation.type === "SET_PARENT" && operation.signerAddress === bot,
       );
+    // The operation lands in the log before the document state shows it, so
+    // wait for both.
     await until(
       async () => {
         laptop.pull();
         desktop.pull();
-        return botParentChanges(b);
+        return {
+          changes: await botParentChanges(b),
+          parent: await parentOn(owner, b),
+        };
       },
-      (changes) => changes.length > 0,
+      ({ changes, parent }) => changes.length > 0 && parent === null,
       30_000,
     );
     expect(await parentOn(owner, a)).toBe(b);

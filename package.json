@@ -68,7 +68,8 @@
   "scripts": {
     "test": "vitest run --passWithNoTests --maxWorkers=2",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage --passWithNoTests --exclude 'tests/sync/**' --exclude 'tests/tokens/**'",
+    "test:coverage": "vitest run --coverage document-models/",
+    "test:unit": "vitest run --passWithNoTests --exclude 'document-models/**' --exclude 'tests/sync/**' --exclude 'tests/tokens/**' --exclude 'tests/api/**' --exclude 'subgraphs/**' --exclude 'processors/agent-gateway/**'",
     "tokens": "vitest run tests/tokens",
     "e2e": "node tests/desktop/stack.ts --build-only && playwright test -c tests/e2e",
     "e2e:linux": "bash scripts/e2e-linux.sh",
@@ -84,7 +85,7 @@
     "build": "ph-cli build",
     "vetra": "ph-cli run vetra",
     "mcp": "ph-cli mcp",
-    "test:api": "vitest run --passWithNoTests subgraphs/ processors/agent-gateway/",
+    "test:api": "vitest run --passWithNoTests subgraphs/ processors/agent-gateway/ tests/api/",
     "test:sync": "vitest run --passWithNoTests tests/sync/",
     "test:perf": "vitest run --passWithNoTests tests/perf/",
     "test:topology": "vitest run --passWithNoTests tests/topology/",

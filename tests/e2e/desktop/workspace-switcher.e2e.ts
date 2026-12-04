@@ -27,46 +27,51 @@ const recent = (page: Page) =>
     .locator("[data-project-row]");
 
 // AC 12-16
-test("a project opened from the switcher is first under Recently opened after a reload, and rows show roles, not times", async ({
-  page,
-}) => {
-  await onboard(page, "owner", "Acme");
-  await firstProject(page, "Tracker", "TL");
-  await anotherProject(page, "acme", "Operations", "OPS");
+test(
+  "a project opened from the switcher is first under Recently opened after a reload, and rows show roles, not times",
+  { tag: "@slow" },
+  async ({ page }) => {
+    await onboard(page, "owner", "Acme");
+    await firstProject(page, "Tracker", "TL");
+    await anotherProject(page, "acme", "Operations", "OPS");
 
-  // A fresh load that opens no project, so the next project opened is this
-  // session's first write of recentProjects, which the once-a-minute limit
-  // on churn keys (03 "Account preferences") sends at once.
-  await page.goto("/acme/settings/projects");
-  const popover = await openSwitcher(page);
-  const row = popover.locator("[data-workspace-row=acme]");
-  await expect(row).toContainText("Acme");
-  await expect(row).toContainText(t("role.owner"));
-  await expect(popover.locator("time")).toHaveCount(0);
-  await expect(popover).not.toContainText(/ ago|yesterday|last active/i);
-  await page.screenshot({ path: path.join(SCREENS, "switcher-open.png") });
+    // A fresh load that opens no project, so the next project opened is this
+    // session's first write of recentProjects, which the once-a-minute limit
+    // on churn keys (03 "Account preferences") sends at once.
+    await page.goto("/acme/settings/projects");
+    const popover = await openSwitcher(page);
+    const row = popover.locator("[data-workspace-row=acme]");
+    await expect(row).toContainText("Acme");
+    await expect(row).toContainText(t("role.owner"));
+    await expect(popover.locator("time")).toHaveCount(0);
+    await expect(popover).not.toContainText(/ ago|yesterday|last active/i);
+    await page.screenshot({ path: path.join(SCREENS, "switcher-open.png") });
 
-  await popover
-    .getByRole("region", { name: t("switcher.group.all") })
-    .locator("[data-project-row=OPS]")
-    .click();
-  await page.waitForURL(/\/acme\/OPS$/);
-  await openSwitcher(page);
-  await expect(recent(page).first()).toHaveAttribute("data-project-row", "OPS");
-
-  // A reload drops this session's own list, so the order now comes from the
-  // account document. Connect holds one tab at a time, so the same tab
-  // reloads until the local write has landed.
-  await expect(async () => {
-    await page.reload();
-    await page.getByRole("button", { name: t("switcher.open") }).click();
+    await popover
+      .getByRole("region", { name: t("switcher.group.all") })
+      .locator("[data-project-row=OPS]")
+      .click();
+    await page.waitForURL(/\/acme\/OPS$/);
+    await openSwitcher(page);
     await expect(recent(page).first()).toHaveAttribute(
       "data-project-row",
       "OPS",
-      { timeout: 5_000 },
     );
-  }).toPass({ timeout: 60_000 });
-  await page.screenshot({
-    path: path.join(SCREENS, "switcher-after-reload.png"),
-  });
-});
+
+    // A reload drops this session's own list, so the order now comes from the
+    // account document. Connect holds one tab at a time, so the same tab
+    // reloads until the local write has landed.
+    await expect(async () => {
+      await page.reload();
+      await page.getByRole("button", { name: t("switcher.open") }).click();
+      await expect(recent(page).first()).toHaveAttribute(
+        "data-project-row",
+        "OPS",
+        { timeout: 5_000 },
+      );
+    }).toPass({ timeout: 60_000 });
+    await page.screenshot({
+      path: path.join(SCREENS, "switcher-after-reload.png"),
+    });
+  },
+);

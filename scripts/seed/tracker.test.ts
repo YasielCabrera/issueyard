@@ -1,3 +1,4 @@
+/** @module-tag slow */
 // 16 "Shared harnesses": the seed generator writes the same document ids
 // and operation history for the same seed on two machines. Two runs into two
 // fresh Switchboards, each with its own stores, stand in for the machines.

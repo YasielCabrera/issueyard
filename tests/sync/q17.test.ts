@@ -74,36 +74,44 @@ describe("Q17 fixtures on two reactors", () => {
     });
   }, 600_000);
 
-  it(`a ${sizes.comments}-comment import goes after an earlier offline edit`, async () => {
-    const result = await commentImport(run, SEED, sizes.comments);
-    expectCleanMerge(result);
-    expect(result.anyError).toBe(false);
-    expect(result.peers.switchboard?.state).toMatchObject({
-      text: "alice offline",
-      items: sizes.comments,
-    });
-  }, 900_000);
-
-  it(`an offline edit of a document whose state grows with each of ${sizes.registry} operations`, async () => {
-    const result = await registryDocument(run, SEED, sizes.registry);
-    if (sizes.registry < 10_000) {
+  it(
+    `a ${sizes.comments}-comment import goes after an earlier offline edit`,
+    { tags: ["slow"], timeout: 900_000 },
+    async () => {
+      const result = await commentImport(run, SEED, sizes.comments);
       expectCleanMerge(result);
       expect(result.anyError).toBe(false);
       expect(result.peers.switchboard?.state).toMatchObject({
         text: "alice offline",
-        items: sizes.registry + 1,
+        items: sizes.comments,
       });
-      return;
-    }
-    // Observed on 6.3.0-dev.17: the first sync page passes the 30 s job
-    // timeout on each client peer and is dead-lettered. If this starts to
-    // merge, record it in 13 and spikes/q17/README.md.
-    expect(result.converged).toBe(false);
-    for (const name of ["peer", "bob"]) {
-      expect(result.peers[name]?.syncStatus).toBe("ERROR");
-      expect(result.peers[name]?.deadLetters[0]?.errorMessage).toContain(
-        "aborted due to timeout",
-      );
-    }
-  }, 1_800_000);
+    },
+  );
+
+  it(
+    `an offline edit of a document whose state grows with each of ${sizes.registry} operations`,
+    { tags: ["slow"], timeout: 1_800_000 },
+    async () => {
+      const result = await registryDocument(run, SEED, sizes.registry);
+      if (sizes.registry < 10_000) {
+        expectCleanMerge(result);
+        expect(result.anyError).toBe(false);
+        expect(result.peers.switchboard?.state).toMatchObject({
+          text: "alice offline",
+          items: sizes.registry + 1,
+        });
+        return;
+      }
+      // Observed on 6.3.0-dev.17: the first sync page passes the 30 s job
+      // timeout on each client peer and is dead-lettered. If this starts to
+      // merge, record it in 13 and spikes/q17/README.md.
+      expect(result.converged).toBe(false);
+      for (const name of ["peer", "bob"]) {
+        expect(result.peers[name]?.syncStatus).toBe("ERROR");
+        expect(result.peers[name]?.deadLetters[0]?.errorMessage).toContain(
+          "aborted due to timeout",
+        );
+      }
+    },
+  );
 });

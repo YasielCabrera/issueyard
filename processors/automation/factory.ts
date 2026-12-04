@@ -67,7 +67,13 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
         )
         .at(-1);
       return last
-        ? { id: last.id, timestampUtcMs: last.timestampUtcMs }
+        ? {
+            id: last.id,
+            timestampUtcMs: last.timestampUtcMs,
+            parentId:
+              (last.action.input as { parentId?: string | null }).parentId ??
+              null,
+          }
         : undefined;
     },
   };

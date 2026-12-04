@@ -9,3 +9,12 @@ Read that path directly with your file tool; searches skip `node_modules`. If th
 <!-- powerhouse:end -->
 
 ## Project notes
+
+### CI under two minutes
+
+Each pull-request job in `.github/workflows/ci.yml` finishes in under two minutes on GitHub's two-core runners. Five minutes is the hard stop (`timeout-minutes`). CI runs every test that fits in that time. A test that doesn't fit is tagged slow: CI skips it, a local run includes it, and the scheduled `slow` job runs it every night.
+
+- Tag a Vitest test with `{ tags: ["slow"] }`, or a whole file with `/** @module-tag slow */` as its first line. Tag a Playwright test with `{ tag: "@slow" }`.
+- `TICKET_LANDIA_SKIP_SLOW=1` skips the slow tests, as CI does. Plain `pnpm test`, `pnpm e2e` and `pnpm test:desktop` run everything. Run the suites your change touches locally before you push.
+- The last step of each job warns when the job ran longer than `BUDGET_SECONDS` (120 s). When a job goes over, tag its slowest tests slow, or add a shard to its matrix (`api`, `sync` or `e2e`). A desktop e2e file starts its own stack, and the first test that uses a seeded world pays for seeding it, so time a new one before it joins CI.
+- Keep a test in CI when a spec criterion names the CI job that runs it. For example, criterion 16-7 has the `e2e` job compare the parity screens against their references.

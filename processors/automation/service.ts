@@ -93,10 +93,12 @@ export type ProjectSettings = {
 export type Documents = {
   project(projectId: string): Promise<ProjectSettings | undefined>;
   parentOf(ticketId: string): Promise<string | null | undefined>;
-  /** The id and timestamp of the ticket's latest applied SET_PARENT. */
+  /** The ticket's latest applied SET_PARENT, from its operations. */
   lastParentChange(
     ticketId: string,
-  ): Promise<{ id: string; timestampUtcMs: string } | undefined>;
+  ): Promise<
+    { id: string; timestampUtcMs: string; parentId: string | null } | undefined
+  >;
 };
 
 export type Workspaces = {
@@ -364,9 +366,12 @@ export class AutomationService {
     }
     if (current !== ticketId) return;
     let latest: { ticketId: string; id: string; at: number } | undefined;
-    for (const member of members) {
+    for (const [index, member] of members.entries()) {
       const change = await this.documents.lastParentChange(member);
       if (!change) continue;
+      // The documents trail their operations: a member moved since is the
+      // check of the operation that moved it.
+      if (change.parentId !== members[(index + 1) % members.length]) return;
       const at = timeOf(change.timestampUtcMs);
       if (
         !latest ||
@@ -413,9 +418,12 @@ export class AutomationService {
     if (chain.length <= MAX_LEVELS) return;
     // The root has no parent to clear.
     let latest: { ticketId: string; id: string; at: number } | undefined;
-    for (const member of chain.slice(1)) {
+    for (const [index, member] of chain.entries()) {
+      if (index === 0) continue;
       const change = await this.documents.lastParentChange(member);
       if (!change) continue;
+      // As in breakLoop: a member moved since is its own operation's check.
+      if (change.parentId !== chain[index - 1]) return;
       const at = timeOf(change.timestampUtcMs);
       if (
         !latest ||
