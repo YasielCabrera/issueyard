@@ -17,6 +17,7 @@ import {
   type AttachmentService,
 } from "../ticket/attachments.js";
 import { GitHubStateAskProvider } from "../ticket/github-state.js";
+import { GitHubApiProvider, type GitHubApi } from "../../lib/github-api.js";
 import type { TicketScope } from "../ticket/scope.js";
 import { TicketDetail, type DetailProps } from "../ticket/ticket-detail.js";
 import type { TicketWriter } from "../ticket/writer.js";
@@ -76,6 +77,8 @@ export function renderTicket(options: {
   container?: DetailProps["container"];
   wide?: boolean;
   now?: Date;
+  /** The Switchboard's GitHub routes; none by default. */
+  githubApi?: GitHubApi;
   /** The `confirmGitHubStateChange` preference; asks by default. */
   ask?: { ask: boolean; dontAskAgain: () => void };
 }): Harness {
@@ -136,7 +139,7 @@ export function renderTicket(options: {
       writer,
       api: options.api,
     };
-    return (
+    const body = (
       <GitHubStateAskProvider
         value={options.ask ?? { ask: true, dontAskAgain: () => undefined }}
       >
@@ -151,6 +154,11 @@ export function renderTicket(options: {
           />
         </AttachmentServiceProvider>
       </GitHubStateAskProvider>
+    );
+    return options.githubApi ? (
+      <GitHubApiProvider api={options.githubApi}>{body}</GitHubApiProvider>
+    ) : (
+      body
     );
   }
   const { router } = renderInRouter(<Host />, "/acme");

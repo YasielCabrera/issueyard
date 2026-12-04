@@ -64,6 +64,12 @@ function fakeApi(calls: ReturnType<typeof mocks>): GitHubApi {
     syncNow: never,
     differences: never,
     modeSwitch: never,
+    ticketState: never,
+    retry: never,
+    refreshTicket: never,
+    issues: never,
+    issue: never,
+    prepareIssue: never,
   };
 }
 

@@ -89,6 +89,34 @@ export type Preview = {
   resumable: number;
 };
 
+/** A ticket's push state (08 `GET tickets/<ticketId>`). */
+export type TicketPushState = {
+  push: {
+    queued: boolean;
+    error: string | null;
+    rejected: { field: string; value: string; message: string }[];
+    heldFields: string[];
+  } | null;
+  comments: { commentId: string; error: string | null; unposted: boolean }[];
+  publish: { queued: boolean; error: string | null } | null;
+};
+
+/** One untracked issue in the **Link GitHub issue** picker. */
+export type IssueChoice = {
+  repositoryId: string;
+  number: number;
+  title: string;
+  state: "OPEN" | "CLOSED";
+};
+
+export type IssueSnapshot = {
+  title: string;
+  description: string;
+  labels: string[];
+  assignees: string[];
+  state: "OPEN" | "CLOSED";
+};
+
 export type ConnectionInfo = {
   id: string;
   host: string;
@@ -141,6 +169,21 @@ export interface GitHubApi {
     connectionId: string | null,
     address?: string,
   ): Promise<boolean>;
+  ticketState(ticketId: string): Promise<TicketPushState>;
+  retry(ticketId: string, commentId?: string): Promise<{ queued: boolean }>;
+  refreshTicket(ticketId: string): Promise<{ queued: boolean }>;
+  issues(projectId: string, query: string): Promise<IssueChoice[]>;
+  issue(
+    workspaceId: string,
+    repositoryId: string,
+    number: number,
+  ): Promise<IssueSnapshot>;
+  /** Every `LINK_ISSUE` field but `keep`, `revisionId` and `at`. */
+  prepareIssue(
+    workspaceId: string,
+    repositoryId: string,
+    number: number,
+  ): Promise<Record<string, unknown>>;
 }
 
 /** A failed call: `code` is the `{code}` of the answer, or `NETWORK`. */
@@ -301,6 +344,26 @@ export function httpGitHubApi(options: {
         connectionId,
         address: address ?? null,
       }),
+    ticketState: (ticketId) =>
+      call("GET", `tickets/${encodeURIComponent(ticketId)}`),
+    retry: (ticketId, commentId) =>
+      call(
+        "POST",
+        `tickets/${encodeURIComponent(ticketId)}/retry`,
+        {},
+        commentId ? { commentId } : {},
+      ),
+    refreshTicket: (ticketId) =>
+      call("POST", `tickets/${encodeURIComponent(ticketId)}/refresh`),
+    issues: (projectId, query) => call("GET", "issues", { projectId, query }),
+    issue: (workspaceId, repositoryId, number) =>
+      call("GET", "issue", {
+        workspaceId,
+        repositoryId,
+        number: String(number),
+      }),
+    prepareIssue: (workspaceId, repositoryId, number) =>
+      call("POST", "issue/prepare", {}, { workspaceId, repositoryId, number }),
   };
 }
 
