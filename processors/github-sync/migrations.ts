@@ -131,13 +131,6 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addPrimaryKeyConstraint("push_queue_pk", ["ticket_id", "comment_id"])
     .ifNotExists()
     .execute();
-  // Stores made before holds had a reason; a store that has the column
-  // refuses the second add, which is the only way this fails.
-  await db.schema
-    .alterTable("push_queue")
-    .addColumn("hold_reason", "text")
-    .execute()
-    .catch(() => undefined);
 
   await db.schema
     .createTable("comment_map")
