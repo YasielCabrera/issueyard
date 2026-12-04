@@ -112,6 +112,20 @@ export type EnginePorts = {
   hostKey(): string | undefined;
   sources: TokenSources;
   attachmentFragments(ids: string[]): Promise<Map<string, string>>;
+  /** The ticket a key such as `TL-42` names in the workspace (08 "References"). */
+  ticketByKey(
+    workspaceId: string,
+    projectKey: string,
+    number: number,
+  ): Promise<string | undefined>;
+  /** The tickets that carry a link of this kind and key. */
+  ticketsWithLink(kind: string, key: string): Promise<string[]>;
+  /** The workspace's pull-request links whose snapshot isn't merged. */
+  openPullLinks(
+    workspaceId: string,
+  ): Promise<{ ticket_id: string; key: string }[]>;
+  /** Automation's `suppressPr`: github-sync never writes automation's tables. */
+  suppressPr(ticketId: string, key: string): Promise<void>;
 };
 
 /** Why a repository didn't run; shown on its row and in `SET_SYNC_STATUS`. */
@@ -138,6 +152,8 @@ const ISO = (date: Date) => date.toISOString();
 export class Engine {
   readonly tables: SyncTables;
   readonly ports: EnginePorts;
+  /** Step 3 of a run, the pull-request pass; it runs whatever the sync mode. */
+  pullStep: ((context: RepoContext) => Promise<void>) | undefined;
 
   constructor(tables: SyncTables, ports: EnginePorts) {
     this.tables = tables;
@@ -195,7 +211,16 @@ export class Engine {
       await this.report(binding, context);
       return { kind: "error", message: context };
     }
-    if (context.repository.syncMode === "OFF") return { kind: "skipped" };
+    if (context.repository.syncMode === "OFF") {
+      try {
+        await this.pullStep?.(context);
+      } catch (error) {
+        if (error instanceof RateLimited)
+          return { kind: "paused", until: error.until };
+        return this.failed(binding, error);
+      }
+      return { kind: "skipped" };
+    }
     const ids = {
       workspaceId: binding.workspaceId,
       projectId: binding.projectId,
@@ -211,6 +236,7 @@ export class Engine {
       }
       await this.issuesStep(context);
       await this.commentsStep(context);
+      await this.pullStep?.(context);
       const vanishedAt = run?.vanishedAt?.getTime() ?? 0;
       if (
         options.deep ||

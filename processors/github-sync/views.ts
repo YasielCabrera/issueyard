@@ -141,6 +141,7 @@ export type TicketLink = {
   state: string | null;
   closing: boolean | null;
   source: string;
+  updatedAt?: string;
 };
 
 const global = <T>(document: StoredDocument | undefined, type: string) =>

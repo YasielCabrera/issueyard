@@ -12,6 +12,7 @@ import type {
 } from "@powerhousedao/reactor-browser";
 import type { Action, PHDocument, PHDocumentHeader } from "document-model";
 import { reserveNumbers } from "../allocator/index.js";
+import { setGitHubPushQueue, suppressPr } from "../automation/factory.js";
 import {
   documentViewReader,
   documentsOfType,
@@ -38,6 +39,7 @@ import type { GithubSyncDB } from "./schema.js";
 import { GithubSyncService, type Role, type ServicePorts } from "./service.js";
 import { TokenSources, execFileText, type ExecFile } from "./sources.js";
 import { TokenStore } from "./store.js";
+import type { SyncedField } from "./push.js";
 
 const NAMESPACE = GithubSync.getNamespace("");
 
@@ -119,6 +121,11 @@ function portsOf(
         .execute();
       return new Map(rows.map((row) => [row.id, row.markdown]));
     },
+    ticketByKey: (workspaceId, projectKey, number) =>
+      indexLookups.ticketByKey(workspaceId, projectKey, number),
+    ticketsWithLink: (kind, key) => indexLookups.ticketsWithLink(kind, key),
+    openPullLinks: (workspaceId) => indexLookups.openPullLinks(workspaceId),
+    suppressPr,
     workspaces: () => documentsOfType(module.read, "ticket-landia/workspace"),
     tickets: () => documentsOfType(module.read, "ticket-landia/ticket"),
     projects: () => documentsOfType(module.read, "ticket-landia/project"),
@@ -154,6 +161,11 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
       () => hook()?.clientId ?? appClientId(),
     );
     if (module.http) registerRoutes(module.http, () => githubSync());
+    setGitHubPushQueue((ticketId, options) =>
+      service.enqueuePush(ticketId, {
+        hold: options.hold as SyncedField[] | undefined,
+      }),
+    );
     if (module.host?.key) {
       const empty = !(await db
         .selectFrom("repository_bindings")

@@ -22,6 +22,8 @@ import {
 } from "../../../processors/github-sync/client.js";
 import { up } from "../../../processors/github-sync/migrations.js";
 import { ROUTES, serve } from "../../../processors/github-sync/routes.js";
+import { AutomationService } from "../../../processors/automation/service.js";
+import { up as upAutomation } from "../../../processors/automation/processor.js";
 import { WRITE_GAP_MS } from "../../../processors/github-sync/config.js";
 import type { GithubSyncDB } from "../../../processors/github-sync/schema.js";
 import {
@@ -81,6 +83,8 @@ export class World {
   readonly numbers: string[] = [];
   readonly delivered: OperationWithContext[] = [];
   service!: GithubSyncService;
+  /** The automation processor's service, for the PR moves of 08 "Automation". */
+  automation!: AutomationService;
   db!: IRelationalDb<GithubSyncDB>;
   /** Set to make the next `createInDrive` throw, as a crash would. */
   crashOn: ((step: string, documentId: string) => boolean) | null = null;
@@ -164,6 +168,33 @@ export class World {
           .execute();
         return new Map(rows.map((row) => [row.id, row.markdown]));
       },
+      ticketByKey: async (workspaceId, projectKey, number) => {
+        const project = [...this.docs.values()]
+          .map((doc) => projectOf(doc))
+          .find(
+            (p) =>
+              p?.workspaceId === workspaceId &&
+              p.key?.toLowerCase() === projectKey.toLowerCase(),
+          );
+        return project
+          ? this.tickets().find(
+              (t) =>
+                t.projectId === project.id &&
+                (t as { number?: number | null }).number === number,
+            )?.id
+          : undefined;
+      },
+      ticketsWithLink: async (kind, key) =>
+        this.tickets()
+          .filter((t) => t.links.some((l) => l.kind === kind && l.key === key))
+          .map((t) => t.id),
+      openPullLinks: async () =>
+        this.tickets().flatMap((t) =>
+          t.links
+            .filter((l) => l.kind === "PULL_REQUEST" && l.state !== "merged")
+            .map((l) => ({ ticket_id: t.id, key: l.key })),
+        ),
+      suppressPr: (ticketId, key) => this.automation.suppressPr(ticketId, key),
       workspaces: async () => this.ofType("ticket-landia/workspace"),
       tickets: async () => this.ofType("ticket-landia/ticket"),
       projects: async () => this.ofType("ticket-landia/project"),
@@ -172,6 +203,84 @@ export class World {
       this.db,
       ports,
       () => this.github.clientId,
+    );
+    await upAutomation(this.db as never);
+    this.automation = new AutomationService(
+      this.db as never,
+      {
+        execute: async (id, _branch, actions) =>
+          this.apply(id, actions, BOT, BOT_KEY),
+      },
+      {
+        hostKey: BOT_KEY,
+        workspaceOfProject: async (projectId) =>
+          projectOf(this.docs.get(projectId))?.workspaceId,
+        info: async () => ({
+          bot: { current: BOT_KEY, previous: [] } as never,
+          botAddresses: [BOT],
+          rosters: this.rosters,
+        }),
+      },
+      {
+        ticketsInStatus: async (projectId, statusId) =>
+          this.tickets()
+            .filter((t) => t.projectId === projectId && t.statusId === statusId)
+            .map((t) => ({ id: t.id, sort_key: t.sortKey })),
+        ticketsWithLabel: async () => [],
+        relationsTo: async () => [],
+        childrenOf: async () => [],
+        archiveCandidates: async () => [],
+      },
+      {
+        project: async () => undefined,
+        parentOf: async () => null,
+        lastParentChange: async () => undefined,
+        prProject: async (projectId) => {
+          const state = this.docs.get(projectId)?.state.global as
+            | {
+                statuses: {
+                  id: string;
+                  category: string;
+                  isDefault: boolean;
+                }[];
+                deletedStatuses?: { id: string; reassignTo: string }[];
+                automation: {
+                  prOpenedStatusId: string | null;
+                  prMergedStatusId: string | null;
+                };
+              }
+            | undefined;
+          return state
+            ? {
+                statuses: state.statuses,
+                deletedStatuses: state.deletedStatuses ?? [],
+                prOpenedStatusId: state.automation.prOpenedStatusId,
+                prMergedStatusId: state.automation.prMergedStatusId,
+              }
+            : undefined;
+        },
+      },
+      this.clock,
+    );
+    this.automation.pushQueue = (ticketId, options) =>
+      this.service.enqueuePush(ticketId, {
+        hold: options.hold as never,
+      });
+  }
+
+  /** Gives a ticket its number, as the allocator would. */
+  async assignNumber(ticketId: string, number: number): Promise<void> {
+    await this.apply(
+      ticketId,
+      [
+        Ticket.actions.assignNumber({
+          number,
+          projectId: this.ticket(ticketId).projectId,
+          at: this.clock.iso(),
+        }),
+      ],
+      BOT,
+      BOT_KEY,
     );
   }
 
@@ -222,6 +331,8 @@ export class World {
       } as unknown as OperationWithContext;
       this.delivered.push(entry);
       await this.service.onOperations([entry]);
+      if (doc.header.documentType === "ticket-landia/ticket")
+        await this.automation.onOperations([entry]);
     }
     return ok;
   }

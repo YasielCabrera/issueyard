@@ -17,7 +17,14 @@ import {
   type OperationWithContext,
 } from "document-model";
 import type { Kysely } from "kysely";
+import { generateKeyBetween } from "fractional-indexing";
 import { Ticket } from "../../document-models/ticket/index.js";
+import {
+  PrAutomation,
+  type PrDB,
+  type PrEventsTable,
+  type PrProject,
+} from "./pull-requests.js";
 import {
   DOCUMENT_TYPES,
   actionType,
@@ -55,6 +62,8 @@ export interface AutomationDB {
     adopted_at: Date;
   };
   automation_errors: { document_id: string; error: string; at: Date };
+  /** Fired PR events (03, 08 "Automation"): once per ticket, PR key and event. */
+  automation_pr_events: PrEventsTable;
 }
 
 export type IndexLookups = {
@@ -95,6 +104,8 @@ export type ProjectSettings = {
 export type Documents = {
   project(projectId: string): Promise<ProjectSettings | undefined>;
   parentOf(ticketId: string): Promise<string | null | undefined>;
+  /** The statuses and PR targets the PR moves read (08 "Automation"). */
+  prProject?(projectId: string): Promise<PrProject | undefined>;
   /** The project a plan's ticket belongs to. Optional so older fakes still type-check. */
   projectIdOfTicket?(ticketId: string): Promise<string | undefined>;
   /** Whether the agent field held an agent just before the operation at `index`. */
@@ -141,6 +152,15 @@ const MAX_WALK = 64;
 /** 05 "Sub-tickets": a chain from a root to its deepest descendant. */
 export const MAX_LEVELS = 8;
 
+/** The link operations the PR moves react to. */
+const LINK_OPS = new Set(["ADD_LINK", "UPDATE_LINK_SNAPSHOT", "REMOVE_LINK"]);
+
+/** github-sync's `enqueuePush`, set by its factory in this process. */
+export type PushQueueHook = (
+  ticketId: string,
+  options: { hold?: string[] },
+) => Promise<void>;
+
 /** The operations that can set a ticket's parent. */
 const PARENT_SETTERS = new Set([
   "INIT_TICKET",
@@ -163,6 +183,9 @@ export class AutomationService {
   private readonly clock: Clock;
   private readonly templates: TemplateVersions;
   private readonly currentVersion: number;
+  private readonly pulls: PrAutomation;
+  /** github-sync's push queue; unset where github-sync doesn't run. */
+  pushQueue: PushQueueHook | undefined;
 
   constructor(
     db: Kysely<AutomationDB>,
@@ -181,6 +204,24 @@ export class AutomationService {
     this.clock = clock;
     this.templates = templates;
     this.currentVersion = Math.max(...templates.keys());
+    this.pulls = new PrAutomation(db as unknown as Kysely<PrDB>, {
+      clock,
+      project: async (projectId) => this.documents.prProject?.(projectId),
+      endOfColumn: async (projectId, statusId) => {
+        const keys = (await this.index.ticketsInStatus(projectId, statusId))
+          .map((row) => row.sort_key)
+          .sort();
+        return generateKeyBetween(keys.at(-1) ?? null, null);
+      },
+      send: (ticketId, actions) => this.send(ticketId, actions),
+      enqueuePush: async (ticketId, options) =>
+        this.pushQueue?.(ticketId, options),
+    });
+  }
+
+  /** `suppressPr(ticketId, key)`: github-sync found a skip word (08 "Automation"). */
+  suppressPr(ticketId: string, key: string): Promise<void> {
+    return this.pulls.suppress(ticketId, key);
   }
 
   async onOperations(entries: readonly OperationWithContext[]): Promise<void> {
@@ -284,10 +325,13 @@ export class AutomationService {
       for (const ticket of await this.index.ticketsWithLabel(
         documentId,
         input.id,
-      ))
+      )) {
         await this.send(ticket.id, [
           Ticket.actions.removeLabel({ labelId: input.id, at }),
         ]);
+        // Label removals push (08 "Labels"); bot operations queue nothing.
+        await this.pushQueue?.(ticket.id, {});
+      }
     }
   }
 
@@ -299,6 +343,16 @@ export class AutomationService {
    */
   private async ticketChanged(entry: OperationWithContext) {
     const type = actionType(entry);
+    if (LINK_OPS.has(type)) {
+      const projectId = globalStateOf<{ projectId?: string }>(entry)?.projectId;
+      if (
+        projectId &&
+        (await this.owned(projectId)) &&
+        (await this.claim(`pr:${entry.operation.id}`))
+      )
+        await this.pulls.onLink(entry);
+      return;
+    }
     if (
       !STATUS_SETTERS.has(type) &&
       !PARENT_SETTERS.has(type) &&

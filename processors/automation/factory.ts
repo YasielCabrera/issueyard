@@ -17,6 +17,7 @@ import { indexLookups } from "../ticket-index/index.js";
 import { Automation } from "./processor.js";
 import {
   AutomationService,
+  type PushQueueHook,
   type AutomationDB,
   type Documents,
   type ProjectSettings,
@@ -54,6 +55,23 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
         deletedStatuses: state.deletedStatuses ?? [],
         autoArchive: state.automation.autoArchive,
         agentStartedStatusId: state.automation.agentStartedStatusId ?? null,
+      };
+    },
+    async prProject(projectId) {
+      const state = await global<{
+        statuses?: { id: string; category: string; isDefault: boolean }[];
+        deletedStatuses?: { id: string; reassignTo: string }[];
+        automation?: {
+          prOpenedStatusId?: string | null;
+          prMergedStatusId?: string | null;
+        };
+      }>(projectId);
+      if (!state?.statuses) return undefined;
+      return {
+        statuses: state.statuses,
+        deletedStatuses: state.deletedStatuses ?? [],
+        prOpenedStatusId: state.automation?.prOpenedStatusId ?? null,
+        prMergedStatusId: state.automation?.prMergedStatusId ?? null,
       };
     },
     async parentOf(ticketId) {
@@ -129,6 +147,8 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
     );
     stopDailyJobs?.();
     stopDailyJobs = service.startDailyJobs();
+    service.pushQueue = (ticketId, options) =>
+      pushQueue?.(ticketId, options) ?? Promise.resolve();
     return { db, service };
   })();
   opened.catch(() => undefined);
@@ -161,3 +181,21 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
     ];
   };
 };
+
+/** github-sync's push queue in this process; its factory registers it. */
+let pushQueue: PushQueueHook | undefined;
+
+/** Lets github-sync's `enqueuePush` follow the moves automation makes (08 "Push queue"). */
+export function setGitHubPushQueue(hook: PushQueueHook | undefined): void {
+  pushQueue = hook;
+}
+
+/**
+ * `suppressPr(ticketId, key)` (03, 08 "Automation"): github-sync records a
+ * skip word through this, and never writes automation's tables itself.
+ */
+export async function suppressPr(ticketId: string, key: string): Promise<void> {
+  if (!opened) return;
+  const { service } = await opened;
+  await service.suppressPr(ticketId, key);
+}

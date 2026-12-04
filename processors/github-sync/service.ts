@@ -24,6 +24,7 @@ import { descriptionHash } from "./body.js";
 import { stateOfStatus } from "./merge.js";
 import { PUBLISH_ROW, PushQueue, type SyncedField } from "./push.js";
 import { PUSH_CLOSE_MS, PUSH_DEBOUNCE_MS } from "./config.js";
+import { PullRequests } from "./pulls.js";
 import { Scheduler } from "./schedule.js";
 import type { GithubSyncDB } from "./schema.js";
 import type { TokenSources } from "./sources.js";
@@ -91,6 +92,7 @@ export class GithubSyncService {
   readonly engine: Engine;
   readonly scheduler: Scheduler;
   readonly push: PushQueue;
+  readonly pulls: PullRequests;
   readonly device: DeviceFlow;
   readonly clock: Clock;
   /** `github.appClientId`: device flow is offered only when it is set (08 "Token sources"). */
@@ -109,7 +111,10 @@ export class GithubSyncService {
     this.engine = new Engine(this.tables, ports);
     this.scheduler = new Scheduler(this.engine, this.tables, ports.clock);
     this.push = new PushQueue(this.tables, this.engine, ports);
+    this.pulls = new PullRequests(this.tables, ports);
+    this.engine.pullStep = (context) => this.pulls.pass(context);
     this.scheduler.onTick(() => this.push.runDue());
+    this.scheduler.onTick(() => this.pulls.unboundTick());
     this.device = new DeviceFlow(ports.sources, clientId, ports.clock);
     this.clientId = clientId;
   }
