@@ -24,7 +24,7 @@ import {
   type OwnedWorkspace,
   type RosterOperation,
 } from "./roster-sync.js";
-import { fail, unimplemented, unauthenticated } from "./errors.js";
+import { fail, unauthenticated } from "./errors.js";
 import * as github from "./github.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
