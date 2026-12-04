@@ -23,11 +23,14 @@ export type PlanSourceContext = {
   readonly suffix: string;
 };
 
-/** The anchor a comment stores. `quote` is absent for a whole block. */
+/**
+ * The anchor a comment stores. `quote` is absent for a whole block. The plan
+ * document stores an absent field as null, so null reads as absent.
+ */
 export type PlanAnchor = {
-  readonly quote?: PlanQuote;
+  readonly quote?: PlanQuote | null;
   readonly source: string;
-  readonly sourceContext?: PlanSourceContext;
+  readonly sourceContext?: PlanSourceContext | null;
   readonly revision: number;
 };
 
@@ -161,7 +164,7 @@ export function anchorFromRenderedSelection(
   revision: number,
 ): PlanAnchor {
   let focus = { start: span.start, end: span.start };
-  if (quote !== undefined) {
+  if (quote != null) {
     const found = quoteFinder(body)(quote);
     if (found !== null && found.start >= span.start && found.end <= span.end) {
       focus = found;
@@ -175,7 +178,7 @@ export function anchorFromRenderedSelection(
     }
   }
   return {
-    ...(quote === undefined ? {} : { quote }),
+    ...(quote == null ? {} : { quote }),
     ...sourceWindow(body, span, focus),
     revision,
   };
@@ -249,10 +252,7 @@ function locateSource(body: string, anchor: PlanAnchor): PlanSourceSpan | null {
     start = body.indexOf(source, start + 1)
   ) {
     const end = start + source.length;
-    if (
-      sourceContext !== undefined &&
-      !contextFits(body, start, end, sourceContext)
-    )
+    if (sourceContext != null && !contextFits(body, start, end, sourceContext))
       continue;
     if (found !== null) return null;
     found = { start, end };
@@ -267,8 +267,8 @@ function quoteFinder(
   return (quote) => {
     searched ??= [searchText(body), searchText(body, markupMask(body))];
     return matchQuote(searched, quote, ({ offsets }, start, end) => ({
-      start: offsets[start]!,
-      end: offsets[end - 1]! + 1,
+      start: offsets[start],
+      end: offsets[end - 1] + 1,
     }));
   };
 }
@@ -281,13 +281,13 @@ function quoteFinder(
 function markupMask(body: string): Uint8Array {
   const hidden = new Uint8Array(body.length);
   for (let index = 0; index < body.length; index += 1) {
-    if (RENDERED_MARKERS.has(body[index]!)) hidden[index] = 1;
+    if (RENDERED_MARKERS.has(body[index])) hidden[index] = 1;
   }
   for (const link of body.matchAll(LINK)) {
     hidden[link.index] = 1;
     hidden.fill(
       1,
-      link.index + 1 + link[1]!.length,
+      link.index + 1 + link[1].length,
       link.index + link[0].length,
     );
   }

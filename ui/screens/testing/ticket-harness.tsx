@@ -4,6 +4,7 @@ import { Ticket } from "document-models/ticket";
 import { useEffect, useState } from "react";
 import type { IndexApi } from "../../lib/index-api.js";
 import type {
+  PlanDocument,
   ProjectDocument,
   Role,
   TicketAction,
@@ -64,6 +65,7 @@ export const noAttachments: AttachmentService = {
 export function renderTicket(options: {
   ticket: TicketDocument;
   tickets?: TicketDocument[];
+  plans?: PlanDocument[];
   projects: ProjectDocument[];
   workspace: WorkspaceDocument;
   role?: Role | null;
@@ -120,6 +122,7 @@ export function renderTicket(options: {
       ),
       projects: options.projects,
       tickets: [...docs.values()],
+      plans: options.plans ?? [],
       workspace: options.workspace,
       slug: "acme",
       driveId: "drive",

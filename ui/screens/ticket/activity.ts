@@ -32,7 +32,8 @@ export type Family =
   | "links"
   | "attachments"
   | "archive"
-  | "move";
+  | "move"
+  | "plan";
 
 /** One change, as words the timeline formats: `verb` is a string key suffix. */
 export type Entry = {

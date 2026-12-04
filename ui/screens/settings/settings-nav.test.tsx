@@ -19,6 +19,7 @@ function data(): WorkspaceData {
     workspace: workspace({ name: "Acme", slug: "acme" }),
     projects: [project({ key: "TL", name: "Tracker" })],
     tickets: [],
+    plans: [],
     me: ALICE,
     role: "owner",
     roleFor: () => "owner",

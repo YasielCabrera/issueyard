@@ -15,9 +15,9 @@ export function searchText(source: string, hidden?: Uint8Array): SearchText {
   const offsets: Array<number> = [];
   for (let index = 0; index < source.length; index += 1) {
     if (hidden?.[index] === 1) continue;
-    const space = WHITESPACE.test(source[index]!);
+    const space = WHITESPACE.test(source[index]);
     if (space && characters.at(-1) === " ") continue;
-    characters.push(space ? " " : source[index]!);
+    characters.push(space ? " " : source[index]);
     offsets.push(index);
   }
   return { text: characters.join(""), offsets };

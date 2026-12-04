@@ -35,6 +35,7 @@ export function useTicketScope(ticket: TicketDocument): TicketScope {
     ),
     projects: data.projects,
     tickets: data.tickets,
+    plans: data.plans,
     workspace: data.workspace,
     slug: data.slug,
     driveId: data.driveId,

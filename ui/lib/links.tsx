@@ -10,6 +10,8 @@ export const paths = {
   workspace: (slug: string) => `/${slug}`,
   project: (slug: string, key: string) => `/${slug}/${segment(key)}`,
   ticket: (slug: string, key: string) => `/${slug}/ticket/${segment(key)}`,
+  plan: (slug: string, key: string, planNumber: string) =>
+    `/${slug}/ticket/${segment(key)}/plans/${segment(planNumber)}`,
   workspaceSettings: (slug: string, section = "general") =>
     `/${slug}/settings/${section}`,
   projectSettings: (slug: string, key: string, section = "general") =>

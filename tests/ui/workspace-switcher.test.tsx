@@ -170,6 +170,7 @@ function setup(options: { role?: Role } = {}) {
     workspace: ws,
     projects: all,
     tickets: [],
+    plans: [],
     me: ALICE,
     role,
     roleFor: () => role,

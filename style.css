@@ -164,4 +164,19 @@
   .tl-md .is-empty::before {
     color: var(--muted-foreground);
   }
+  /* 12 §5.4: on the plan page the body is text-base at 28 px, and the
+     passages of open comments sit on secondary (07 "Document"). */
+  [data-plan-document] .tl-md {
+    font-size: var(--text-base);
+    line-height: 1.75;
+  }
+}
+
+::highlight(plan-comment) {
+  background-color: color-mix(in oklab, var(--secondary) 70%, transparent);
+}
+::highlight(plan-comment-focus) {
+  background-color: var(--secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
 }

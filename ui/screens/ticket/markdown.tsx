@@ -1,7 +1,7 @@
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
 import { FileText, Image, ImageOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { StatusIcon } from "../../components/status-icon.js";
 import { AppLink, withTicket } from "../../lib/links.js";
@@ -22,6 +22,7 @@ type Node = {
   value?: string;
   url?: string;
   children?: Node[];
+  position?: unknown;
 };
 
 /**
@@ -36,7 +37,11 @@ function remarkTickets(isKey: (token: string) => boolean) {
     const next: Node[] = [];
     for (const child of node.children) {
       if (child.type === "html") {
-        next.push({ type: "text", value: child.value ?? "" });
+        next.push({
+          type: "text",
+          value: child.value ?? "",
+          position: child.position,
+        });
         continue;
       }
       if (child.type === "text" && child.value) {
@@ -88,6 +93,10 @@ export function Markdown(props: {
   context: MarkdownContext;
   className?: string;
   compact?: boolean;
+  /** Plugins after GFM and the ticket chips, such as the plan's source offsets. */
+  remarkPlugins?: Options["remarkPlugins"];
+  /** Element renderers that replace the defaults below. */
+  components?: Components;
 }) {
   const { context } = props;
   const keys = new Set(
@@ -130,11 +139,15 @@ export function Markdown(props: {
   return (
     <div className={cn("tl-md", props.className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkTickets(isKey)]}
+        remarkPlugins={[
+          remarkGfm,
+          remarkTickets(isKey),
+          ...(props.remarkPlugins ?? []),
+        ]}
         urlTransform={(url) =>
           SCHEMES.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : ""
         }
-        components={components}
+        components={{ ...components, ...props.components }}
       >
         {props.text}
       </ReactMarkdown>

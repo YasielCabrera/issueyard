@@ -81,6 +81,7 @@ function data(tickets = [root12, mid20, leaf42, waiting]): WorkspaceData {
     workspace: workspace({ name: "Acme", slug: "acme" }),
     projects: [tl],
     tickets,
+    plans: [],
     me: ALICE,
     role: "owner",
     roleFor: () => "owner",

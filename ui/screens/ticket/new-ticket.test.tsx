@@ -189,6 +189,7 @@ describe("the provisional key", () => {
       workspace: ws,
       projects: [tl],
       tickets: h.tickets(),
+      plans: [],
       me: ALICE,
       role: "owner",
       roleFor: () => "owner",

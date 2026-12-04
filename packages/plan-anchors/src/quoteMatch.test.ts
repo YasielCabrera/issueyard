@@ -42,8 +42,8 @@ describe("matchQuote", () => {
       searchText(source, new Uint8Array([0, 0, 1])),
     ];
     const place = ({ offsets }: SearchText, start: number, end: number) => ({
-      start: offsets[start]!,
-      end: offsets[end - 1]! + 1,
+      start: offsets[start],
+      end: offsets[end - 1] + 1,
     });
     expect(texts[1]).toEqual({
       text: "x y x y",

@@ -11,6 +11,7 @@ import {
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
 import type { ActionOf, DocumentOf, PHDocument } from "document-model";
+import type { Plan } from "document-models/plan";
 import type { Project } from "document-models/project";
 import type { Ticket } from "document-models/ticket";
 import type { Workspace } from "document-models/workspace";
@@ -19,11 +20,13 @@ import { useEffect, useMemo, useState } from "react";
 export const WORKSPACE_TYPE = "ticket-landia/workspace";
 export const PROJECT_TYPE = "ticket-landia/project";
 export const TICKET_TYPE = "ticket-landia/ticket";
+export const PLAN_TYPE = "ticket-landia/plan";
 export const ROSTER_TYPE = "powerhouse/reactor-group";
 
 export type WorkspaceDocument = DocumentOf<typeof Workspace>;
 export type ProjectDocument = DocumentOf<typeof Project>;
 export type TicketDocument = DocumentOf<typeof Ticket>;
+export type PlanDocument = DocumentOf<typeof Plan>;
 export type WorkspaceAction = ActionOf<typeof Workspace>;
 export type ProjectAction = ActionOf<typeof Project>;
 export type TicketAction = ActionOf<typeof Ticket>;
@@ -159,6 +162,8 @@ export type WorkspaceData = {
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
   tickets: TicketDocument[];
+  /** The plans of every ticket of the drive (07). */
+  plans: PlanDocument[];
   /** The signed-in address, lowercase. */
   me: string | undefined;
   role: Role | null;
@@ -201,6 +206,7 @@ export function useWorkspaceData(
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
   const projects = useDocuments(ids(PROJECT_TYPE)) as ProjectDocument[];
   const tickets = useDocuments(ids(TICKET_TYPE)) as TicketDocument[];
+  const plans = useDocuments(ids(PLAN_TYPE)) as PlanDocument[];
   const rosterMembers = useRosterMembers(
     workspace?.state.global.rosters,
     ids(ROSTER_TYPE),
@@ -217,6 +223,7 @@ export function useWorkspaceData(
       workspace,
       projects,
       tickets,
+      plans,
       me,
       role: me ? roleFor(me) : null,
       roleFor,
@@ -229,6 +236,7 @@ export function useWorkspaceData(
     workspace,
     projects,
     tickets,
+    plans,
     rosterMembers,
     me,
   ]);

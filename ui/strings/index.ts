@@ -3,6 +3,7 @@ import { breadcrumbStrings } from "./breadcrumb.js";
 import { en } from "./en.js";
 import { onboardingStrings } from "./onboarding.js";
 import { palette } from "./palette.js";
+import { planStrings } from "./plan.js";
 import { settingsStrings } from "./settings.js";
 import { switcher } from "./switcher.js";
 import { ticketStrings } from "./ticket.js";
@@ -24,6 +25,7 @@ export const messages = {
   ...views,
   ...viewsActions,
   ...palette,
+  ...planStrings,
   ...switcher,
   ...breadcrumbStrings,
 } as const;
@@ -36,6 +38,7 @@ export const AREAS = {
   views,
   viewsActions,
   palette,
+  plan: planStrings,
   switcher,
   breadcrumb: breadcrumbStrings,
 };

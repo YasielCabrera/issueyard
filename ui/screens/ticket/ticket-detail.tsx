@@ -59,6 +59,14 @@ import {
   useAttachmentService,
 } from "./attachments.js";
 import { agentPrompt, branchName } from "./copy-text.js";
+import { plansOfTicket } from "../plan/documents.js";
+import { planRef } from "../plan/model.js";
+import {
+  askAgentToPlan,
+  PlansSection,
+  plansUsing,
+  useNewPlan,
+} from "../plan/section.js";
 import { DescriptionEditor, type SaveNote } from "./description-editor.js";
 import { journal, type JournalEntry } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
@@ -139,6 +147,8 @@ export function TicketDetail(props: DetailProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const state = scope.ticket.state.global;
   const key = keyOf(scope, scope.ticket);
+  const ticketPlans = plansOfTicket(scope.plans, scope.ticket.header.id);
+  const newPlan = useNewPlan(scope);
   const provisional = state.number == null;
   const slug = scope.slug;
   const subTickets = scope.project?.state.global.features.subTickets ?? true;
@@ -499,6 +509,22 @@ export function TicketDetail(props: DetailProps) {
                 <Link2 aria-hidden />
                 {t("ticket.add.link")}
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm">
+                    <Plus aria-hidden />
+                    {t("plan.add")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={newPlan}>
+                    {t("plan.new")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => askAgentToPlan(key)}>
+                    {t("plan.askAgent")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           )}
           {!props.wide && properties("pills")}
@@ -511,10 +537,21 @@ export function TicketDetail(props: DetailProps) {
           />
           <RelationsSection scope={scope} edit={edit} />
           <LinksSection scope={scope} edit={edit} />
+          <PlansSection
+            scope={scope}
+            context={context}
+            container={props.container}
+          />
           <AttachmentsSection
             documentId={scope.ticket.header.id}
             attachments={state.attachments}
             editable={can.edit}
+            usedBy={(a) => {
+              const [plan] = plansUsing(ticketPlans, a.ref);
+              return plan
+                ? planRef(key, plan.state.global.number, plan.header.id)
+                : undefined;
+            }}
             onRemove={(a) =>
               void edit.edit(
                 Ticket.actions.removeAttachment({ id: a.id, at: at() }),

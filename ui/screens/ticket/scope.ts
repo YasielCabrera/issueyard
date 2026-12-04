@@ -14,6 +14,7 @@ import type { IndexApi } from "../../lib/index-api.js";
 import {
   atLeast,
   ticketKey,
+  type PlanDocument,
   type ProjectDocument,
   type Role,
   type TicketAction,
@@ -33,6 +34,8 @@ export type TicketScope = {
   project: ProjectDocument | undefined;
   projects: ProjectDocument[];
   tickets: TicketDocument[];
+  /** The plans of the workspace's tickets, from this device's copy of the drive. */
+  plans: PlanDocument[];
   workspace: WorkspaceDocument;
   /** The URL's workspace segment. */
   slug: string;

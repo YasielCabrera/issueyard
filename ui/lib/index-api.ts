@@ -198,6 +198,43 @@ export type TicketCounts = {
   byLabel: { id: string; count: number }[];
 };
 
+export type ActorRef = {
+  kind: "HUMAN" | "AGENT" | "BOT" | "GITHUB";
+  address: string | null;
+  agentId: string | null;
+  label: string | null;
+};
+
+export type PlanRevision = {
+  revision: number;
+  revisionId: string;
+  title: string;
+  /** Only when asked for `withBody`. */
+  body: string | null;
+  charsAdded: number;
+  charsRemoved: number;
+  actor: ActorRef;
+  at: string;
+  operationId: string;
+  restoredFrom: number | null;
+};
+
+export type ActivityRow = {
+  id: string;
+  ticketId: string;
+  planId: string | null;
+  planNumber: number | null;
+  operationId: string;
+  /** `activity.type`, such as `plan_created`. */
+  type: string;
+  family: string;
+  actor: ActorRef;
+  at: string;
+  summary: Record<string, unknown>;
+};
+
+export type Page<T> = { rows: T[]; endCursor: string | null; hasMore: boolean };
+
 export interface IndexApi {
   account(): Promise<AccountInfo | null>;
   createAccount(): Promise<AccountInfo>;
@@ -271,6 +308,23 @@ export interface IndexApi {
     first?: number;
   }): Promise<SearchHit[]>;
   indexStatus(input: { workspaceId: string }): Promise<IndexStatus>;
+  /** A plan's revisions, newest first; `first` at most 50. */
+  planRevisions(input: {
+    workspaceId: string;
+    planId: string;
+    revision?: number | null;
+    withBody?: boolean;
+    first?: number;
+    after?: string | null;
+  }): Promise<Page<PlanRevision>>;
+  /** Plan activity of a ticket or of one plan, newest first; `first` at most 100. */
+  planActivity(input: {
+    workspaceId: string;
+    ticketId?: string | null;
+    planId?: string | null;
+    first?: number;
+    after?: string | null;
+  }): Promise<Page<ActivityRow>>;
   /**
    * Calls `onBatch` for each `indexChanges` batch (06 "Live refresh"). Falls
    * back to polling `indexStatus` while the subscription can't connect; a
@@ -296,6 +350,7 @@ const ROW = `id projectId number key title statusId statusCategory priority sort
 const PAGE = `rows { ${ROW} } endCursor hasMore`;
 const ACCOUNT = `address homeUrl driveId documentId createdAt memberships { id workspaceId driveId ownerUrl slug name joinedAt leftAt }`;
 const REF = `id key title`;
+const ACTOR = `actor { kind address agentId label }`;
 
 /** Every operation the client sends, by method name. */
 export const INDEX_OPERATIONS = {
@@ -319,6 +374,8 @@ export const INDEX_OPERATIONS = {
   ticketRelations: `query TicketRelations($workspaceId: PHID!, $ticketIds: [PHID!]!) { ticketRelations(workspaceId: $workspaceId, ticketIds: $ticketIds) { id kind sourceStatusCategory targetStatusCategory source { ${REF} } target { ${REF} } } }`,
   searchTickets: `query SearchTickets($workspaceId: PHID!, $text: String!, $projectId: PHID, $includeArchived: Boolean!, $first: Int!) { searchTickets(workspaceId: $workspaceId, text: $text, projectId: $projectId, includeArchived: $includeArchived, first: $first) { row { ${ROW} } rank titleMarked snippet snippetSource } }`,
   indexStatus: `query IndexStatus($workspaceId: PHID!) { indexStatus(workspaceId: $workspaceId) { state indexed total cursor error } }`,
+  planRevisions: `query PlanRevisions($workspaceId: PHID!, $planId: PHID!, $revision: Int, $withBody: Boolean!, $first: Int!, $after: String) { planRevisions(workspaceId: $workspaceId, planId: $planId, revision: $revision, withBody: $withBody, first: $first, after: $after) { rows { revision revisionId title body charsAdded charsRemoved ${ACTOR} at operationId restoredFrom } endCursor hasMore } }`,
+  planActivity: `query PlanActivity($workspaceId: PHID!, $ticketId: PHID, $planId: PHID, $first: Int!, $after: String) { planActivity(workspaceId: $workspaceId, ticketId: $ticketId, planId: $planId, first: $first, after: $after) { rows { id ticketId planId planNumber operationId type family ${ACTOR} at summary } endCursor hasMore } }`,
   indexChanges: `subscription IndexChanges($workspaceId: PHID!, $cursor: String) { indexChanges(workspaceId: $workspaceId, cursor: $cursor) { cursor changes { kind id projectId } reset } }`,
 } as const satisfies Record<OperationName, string>;
 
@@ -441,6 +498,23 @@ export function graphqlIndexApi(options: {
         first: input.first ?? 20,
       }),
     indexStatus: (input) => call("indexStatus", input),
+    planRevisions: (input) =>
+      call("planRevisions", {
+        workspaceId: input.workspaceId,
+        planId: input.planId,
+        revision: input.revision ?? null,
+        withBody: input.withBody ?? false,
+        first: input.first ?? 50,
+        after: input.after ?? null,
+      }),
+    planActivity: (input) =>
+      call("planActivity", {
+        workspaceId: input.workspaceId,
+        ticketId: input.ticketId ?? null,
+        planId: input.planId ?? null,
+        first: input.first ?? 100,
+        after: input.after ?? null,
+      }),
     watchChanges(input, onBatch) {
       return watchChanges({
         origin: options.origin,

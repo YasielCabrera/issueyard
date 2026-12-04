@@ -5,6 +5,8 @@
 import {
   IndexApiError,
   type AccountInfo,
+  type ActivityRow,
+  type PlanRevision,
   type ChangeBatch,
   type IndexApi,
   type RefResult,
@@ -28,6 +30,10 @@ export class FakeIndexApi implements IndexApi {
   unmatched = new Set<string>();
   relations: RelationRow[] = [];
   hits: SearchHit[] = [];
+  /** Revisions by plan id, newest first. */
+  revisions = new Map<string, PlanRevision[]>();
+  /** Activity rows, newest first. */
+  activity: ActivityRow[] = [];
   /** Answers of resolveRef by uppercase ref, before the rows' keys: a moved key. */
   refs = new Map<string, RefResult>();
   takenSlugs = new Set(["taken"]);
@@ -261,6 +267,25 @@ export class FakeIndexApi implements IndexApi {
   }
   searchTickets(input: Input<"searchTickets">) {
     return this.record("searchTickets", input, () => this.hits);
+  }
+  planRevisions(input: Input<"planRevisions">) {
+    return this.record("planRevisions", input, () => {
+      const rows = (this.revisions.get(input.planId) ?? [])
+        .filter((r) => input.revision == null || r.revision === input.revision)
+        .map((r) => ({ ...r, body: input.withBody ? r.body : null }));
+      return { rows, endCursor: null, hasMore: false };
+    });
+  }
+  planActivity(input: Input<"planActivity">) {
+    return this.record("planActivity", input, () => ({
+      rows: this.activity.filter(
+        (r) =>
+          (!input.ticketId || r.ticketId === input.ticketId) &&
+          (!input.planId || r.planId === input.planId),
+      ),
+      endCursor: null,
+      hasMore: false,
+    }));
   }
   indexStatus(input: Input<"indexStatus">) {
     return this.record("indexStatus", input, () => ({
