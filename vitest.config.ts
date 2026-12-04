@@ -6,7 +6,13 @@ export default defineConfig({
   test: {
     globals: true,
     // Vetra Code sources kept as reference for packages/plan-anchors.
-    exclude: [...configDefaults.exclude, "tests/fixtures/plan-anchors/**"],
+    // `*.staging.*` reach the GitHub sandbox; only `pnpm test:staging`
+    // (the nightly job) runs them, so CI's other jobs never reach the network.
+    exclude: [
+      ...configDefaults.exclude,
+      "tests/fixtures/plan-anchors/**",
+      ...(process.env.TICKET_LANDIA_STAGING ? [] : ["**/*.staging.*"]),
+    ],
     tags: [
       {
         name: "slow",

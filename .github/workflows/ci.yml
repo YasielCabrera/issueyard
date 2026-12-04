@@ -206,13 +206,3 @@ jobs:
           path: .ph/e2e-results
           include-hidden-files: true
           if-no-files-found: ignore
-
-  nightly:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    env:
-      TICKET_LANDIA_SKIP_SLOW: ""
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm test:staging

@@ -95,6 +95,8 @@ export type RateState = {
 export type Recording = {
   /** The time the recording started, for a replay's clock. */
   startedAt: string;
+  /** What the scenario that made it needs to replay it: repository, titles. */
+  meta?: Record<string, unknown>;
   exchanges: RecordedExchange[];
 };
 

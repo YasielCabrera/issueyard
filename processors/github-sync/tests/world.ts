@@ -18,6 +18,7 @@ import {
   type RepoState,
 } from "../../../tests/harness/github/index.js";
 import { TestClock } from "../../../tests/harness/clock/index.js";
+import type { Clock } from "../../shared/index.js";
 import { memoryRateLimits, resetClientState } from "../client.js";
 import { up } from "../migrations.js";
 import type { GithubSyncDB } from "../schema.js";
@@ -57,6 +58,17 @@ const MODELS: Record<
 
 process.env.TICKET_LANDIA_TOKEN_KEY ??= Buffer.alloc(32, 7).toString("base64");
 
+/** What reaches GitHub: the double in CI, the real service in the staging suite. */
+export type Transport = {
+  fetch: typeof fetch;
+  resolveHost: (host: string) => Promise<string[]>;
+  exec: GitHubDouble["exec"];
+  clientId: string;
+};
+
+/** The clock a world runs on: a `TestClock`, or wall time in the staging suite. */
+export type WorldClock = TestClock | (Clock & { iso(): string; advance(ms: number): void });
+
 export class World {
   readonly docs = new Map<string, Doc>();
   readonly numbers: string[] = [];
@@ -74,10 +86,15 @@ export class World {
     bots: "roster-bots",
   };
 
-  constructor(
-    readonly clock: TestClock,
-    readonly github: GitHubDouble,
-  ) {}
+  readonly clock: WorldClock;
+  readonly github: GitHubDouble;
+  readonly transport: Transport;
+
+  constructor(clock: WorldClock, github: GitHubDouble, transport?: Transport) {
+    this.clock = clock;
+    this.github = github;
+    this.transport = transport ?? github;
+  }
 
   static async start(start = "2026-03-02T10:00:00Z"): Promise<World> {
     resetClientState();
@@ -95,14 +112,14 @@ export class World {
       createTestRelationalDb() as unknown as IRelationalDb<GithubSyncDB>;
     await up(this.db);
     resetClientState();
-    const store = new TokenStore(this.db, this.clock, this.github.resolveHost);
+    const store = new TokenStore(this.db, this.clock, this.transport.resolveHost);
     const sources = new TokenSources(store, {
       clock: this.clock,
-      exec: this.github.exec,
-      clientId: () => this.github.clientId,
+      exec: this.transport.exec,
+      clientId: () => this.transport.clientId,
       http: {
-        fetch: this.github.fetch,
-        resolveHost: this.github.resolveHost,
+        fetch: this.transport.fetch,
+        resolveHost: this.transport.resolveHost,
         rates: memoryRateLimits(),
       },
     });
@@ -303,7 +320,7 @@ export class World {
 
   /** A `GH_CLI` connection owned by Alice: `gh` is logged in as `login`. */
   async connectGhCli(login = "alice-gh", id = "connection-1"): Promise<string> {
-    this.github.ghLogin(login);
+    if (this.transport === this.github) this.github.ghLogin(login);
     const secretRef = `gh-cli:github.com:${login}`;
     await this.service.sources.store.putSecret({
       secretRef,
@@ -337,7 +354,7 @@ export class World {
 
   /** Binds `repo` to the project as Alice, which starts its import. */
   async bind(
-    repo: RepoState,
+    repo: Pick<RepoState, "owner" | "name" | "id">,
     options: Partial<{
       id: string;
       projectId: string;

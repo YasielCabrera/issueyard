@@ -1,0 +1,53 @@
+# The `nightly` job of docs/specs/16-testing-and-verification.md, "CI jobs":
+# the [staging] criteria against the GitHub sandbox, which until the
+# sandbox organization exists is the private repository
+# YasielCabrera/ticket-landia-sandbox (08 "Prerequisites"). The suite
+# records its exchanges with GitHub through the GH_CLI token source; the
+# replay test then runs the pull-request jobs' copy of the scenario against
+# the fresh recording, so a recording that would change a passing test
+# fails this job. The fresh recording is uploaded for a person to commit.
+name: nightly
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TICKET_LANDIA_SANDBOX_TOKEN: ${{ secrets.TICKET_LANDIA_SANDBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Check the sandbox token is set
+        run: |
+          if [ -z "$TICKET_LANDIA_SANDBOX_TOKEN" ]; then
+            echo "::error::The TICKET_LANDIA_SANDBOX_TOKEN secret isn't set."
+            exit 1
+          fi
+      - name: The [staging] suite against the sandbox, recording
+        run: pnpm test:staging
+      - name: No token in the recordings
+        run: |
+          if grep -rEn 'gh[opsur]_[A-Za-z0-9_]{6,}|github_pat_|Bearer ' tests/fixtures/github; then
+            echo "::error::A recording holds a token."
+            exit 1
+          fi
+      - name: The fresh recordings replay without network
+        run: pnpm vitest run processors/github-sync/tests/replay.test.ts
+      - name: What changed in the recordings
+        run: git diff --stat -- tests/fixtures/github
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-recordings
+          path: tests/fixtures/github
