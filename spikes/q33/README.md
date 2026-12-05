@@ -186,7 +186,7 @@ all tabs closed, a new tab: boots; held by a new client; pending: none
 
 ## Window part: results of 2026-12-05
 
-This part was listed as "For chunk 5, with the Tauri window". It ran on Windows 11 with Powerhouse `6.3.0-dev.17`, `@tauri-apps/cli` 2.13.0, `tauri` 2.13.0, `ph-desktop-shell` 0.1.2 and WebView2 158, with the scaffold's dev identifier `inc.powerhouse.desktop.ticket-landia`. The probes drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` lets Playwright attach to the window's WebView2, so a script evaluates and clicks inside the Tauri window itself. The probe outputs are in the chunk 5 lane notes, `t1-*.json`.
+This part was planned for chunk 5, once the Tauri window exists. It ran on Windows 11 with Powerhouse `6.3.0-dev.17`, `@tauri-apps/cli` 2.13.0, `tauri` 2.13.0, `ph-desktop-shell` 0.1.2 and WebView2 158, with the scaffold's dev identifier `inc.powerhouse.desktop.ticket-landia`. The probes drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` lets Playwright attach to the window's WebView2, so a script evaluates and clicks inside the Tauri window itself. The probe outputs are in the chunk 5 lane notes, `t1-*.json`.
 
 | Item                                                                            | Result                                                                                                |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -255,4 +255,4 @@ In the dev window the bootstrap logs `secrets_ready … "store":"keychain"` and 
 
 For the real service, in a browser with a wallet: the same redirect sign-in and claim, step 1 of the [wallet checklist](../wallet-checklist.md). The same step in the installed window is part of it.
 
-For chunk 5, with the Tauri window, the part above ran; what remains of it is the installed app's start, the keychain staging and the port, which the product changes in "What follows" settle.
+The window part above ran in chunk 5; what remains of it is the installed app's start, the keychain staging and the port, which the product changes in "What follows" settle.

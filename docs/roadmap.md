@@ -204,6 +204,8 @@ Entry:
 
 Exit: a person installs the release on a clean Windows machine and a clean macOS machine, signs in, creates a workspace and a ticket, and connects an agent, with no help. The installers pass the signature check of each operating system. `MILESTONE` is 7.
 
+Status on 2026-12-05: `MILESTONE` is 7 and the three automated criteria pass (03-3, 15-9, 15-14). The window parts of Q33 and Q28 and the Tauri part of Q13 ran on Windows ([13](specs/13-open-questions.md#already-checked-on-630-dev17)), and `.github/workflows/desktop.yml` builds unsigned installers on three systems. The chunk is not closed: 14-23 and 15-15 are not ticked on the release checklist, and the installed app can't start its stack until an upstream fix or a product decision ([13](specs/13-open-questions.md#platform-defects-found-on-630-dev17)). The table under "What the product owner provides" lists the rest.
+
 ## Chunk 6: sharing and hosted release
 
 Closes M8 and M9: the self-hosted home Switchboard, one account on several devices, teams, invitations, GitHub App installations with webhooks, the workspace move, then the hardened images.
@@ -255,7 +257,7 @@ Inside chunk 3, the Plans and Agents lanes need no GitHub service. When only the
 
 ## What the product owner provides
 
-The Status column repeats [13](specs/13-open-questions.md#prerequisites) as of 2026-12-01. The wallet signatures are not in that table. The spike procedures of 16 require them.
+The Status column repeats [13](specs/13-open-questions.md#prerequisites), with the chunk 5 items as of 2026-12-05. The wallet signatures are not in that table. The spike procedures of 16 require them.
 
 | Needed at | Item | Status |
 |---|---|---|
@@ -264,9 +266,18 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites) as of 2
 | Exit of chunk 1 | The four spike-outcome decisions | Open |
 | Start of chunk 3 | The development GitHub App and the sandbox organization | Not created; chunk 3 runs on `gh` and a sandbox repository meanwhile |
 | Start of chunk 3 | The plan-anchor sources, copied into this repository | Done on 2026-12-03 |
-| Start of chunk 5 | The production GitHub App | Not created |
-| Start of chunk 5 | The final desktop app identifier | Open |
-| Start of chunk 5 | Code-signing certificates, the update key pair, the release feed | Deferred until M0 to M6 are implemented |
+| Start of chunk 5 | The production GitHub App: its client id and slug, for `powerhouse.config.json` | Not created; no M7 criterion waits on it |
+| Start of chunk 5 | The final desktop app identifier and product name, for `hosts/desktop/app.json` and `hosts/desktop/host.js` | Open; a `v*` tag build of `desktop.yml` fails until it is set |
+| Start of chunk 5 | The Tauri update key pair: `pnpm exec tauri signer generate`, the public key in `app.json` `updates.pubkey`, the private key and its password in the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Not created; deferred until M0 to M6 were implemented. Gates 14-23 |
+| Start of chunk 5 | The release feed: a public repository for `updates.github`, or an https host. Releases of this private repository can't feed the updater | Open. Gates 14-23 |
+| Start of chunk 5 | Windows code signing: a certificate in a cloud signing service (Azure Trusted Signing is wired, and swappable), and its credentials as secrets | Not created. Gates 14-23 and the exit |
+| Start of chunk 5 | An Apple Developer ID Application certificate and notarization credentials, as the `APPLE_*` secrets | Not created. Gates 14-23, 15-15 on macOS and the exit |
+| Exit of chunk 5 | A person with a browser wallet to sign in on the real Renown in the installed window, then 15-15 on a clean Windows machine and a clean macOS machine | Open. Closes the real-Renown rows of Q33 and Q26, and 15-15 |
+| Exit of chunk 5 | By-eye checks: the toast and the taskbar or dock badge in the Tauri window (Q13, 11-24), and the installed loading page's "Port 7879 is in use" message (15-4) | Open; Windows first, macOS and Linux need a machine |
+| Exit of chunk 5 | A Mac, or the decision to verify macOS only by the CI build and the 15-15 tester | Open |
+| Exit of chunk 5 | Authorization to push the branch, so `desktop.yml` runs on GitHub's three runners | Open; the workflow has not run on GitHub |
+| Exit of chunk 5 | Upstream fix: the shell's sign-in gate check, so the installed app starts its stack. Or the product taking `signIn: true` | Open. Blocks 15-15 and 14-23, which both install the app |
+| Exit of chunk 5 | Upstream fix: the runner stages the dependencies that `hosts/` files name, so the installed app uses the OS keychain | Open. Until then the installed app keeps its secrets in `secrets.json` |
 | Start of chunk 6 | A domain, TLS, Postgres and S3 for the reference deployment | Decided when M8 is scheduled |
 
 The two items for chunk 3 are the first ones that can stop work. Create them while chunk 2 is built.

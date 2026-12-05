@@ -186,7 +186,7 @@ The inbox fields are `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, the s
 | Host | Mechanism |
 |---|---|
 | Connect in a browser or installed PWA | The Web Notification API, from an open tab |
-| Desktop app (Tauri) | The Tauri notification plugin, from the webview. The window may be hidden. |
+| Desktop app (Tauri) | The Web Notification API of the webview, as in a browser: `ph-desktop-shell` 0.1.2 has no notification plugin. In the window `Notification` exists, `requestPermission()` answers `denied` with no prompt, and after a grant a notification fires `show`; whether a toast appears is checked by eye ([13](13-open-questions.md#already-checked-on-630-dev17), Q13). `setAppBadge` exists and resolves; whether the icon draws it is checked by eye too. The window may be hidden. |
 
 Neither shows anything while the app isn't running; background delivery is Later.
 

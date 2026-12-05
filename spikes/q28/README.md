@@ -1,6 +1,6 @@
 # Q28: CORS on the loopback Switchboard, and the page's CSP
 
-Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode. The CSP half, which "needs the Tauri window", ran on 2026-12-05 in the dev window on Windows 11 ([Result: the CSP half](#result-the-csp-half-failed)). Both halves failed.
+Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode. The CSP half ran on 2026-12-05 in the dev window on Windows 11 ([Result: the CSP half](#result-the-csp-half-failed)). Both halves failed.
 
 ## Question
 

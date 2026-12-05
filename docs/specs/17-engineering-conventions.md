@@ -158,6 +158,7 @@ Where the keys and secrets that are not variables live:
 | Desktop attachment signing secret | OS keychain, item `ticket-landia/attachment-signing` | [15](15-deployment-and-operations.md#per-install-secrets) |
 | Desktop token-store key | OS keychain, item `ticket-landia/token-key` | [15](15-deployment-and-operations.md#per-install-secrets) |
 | Desktop install record | `${userData}/.ph/ticket-landia/install.json` (`address`, `claimedAt`, optional `port`) | [15](15-deployment-and-operations.md#desktop-bootstrap) |
+| Desktop release record | `${userData}/.ph/ticket-landia/version.json` (`version`, `lastGoodVersion`, `pendingUpgrade`), and the copy of the previous stores in `previous/<fromVersion>/` beside it | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
 | Desktop secrets without a keychain | `${userData}/.ph/ticket-landia/secrets.json`, mode `0600`, keyed by item name | [15](15-deployment-and-operations.md#per-install-secrets) |
 
 ### Powerhouse variables

@@ -1,7 +1,7 @@
 # The CI jobs of docs/specs/16-testing-and-verification.md, "CI jobs", within
 # the budget of AGENTS.md, "CI under two minutes". The desktop job, which
-# builds installers with Rust and the Tauri CLI, starts in M7
-# (docs/roadmap.md, "The app runs in a browser until chunk 5").
+# builds installers with Rust and the Tauri CLI, isn't here: it runs in
+# .github/workflows/desktop.yml, nightly, by hand and on version tags.
 name: CI
 
 # Every commit of a pull request is a push, so pushes alone run CI once per
@@ -22,7 +22,7 @@ concurrency:
 env:
   # The current milestone (16 "Milestone tags on criteria"). The pull request
   # that closes a milestone raises it.
-  MILESTONE: 6
+  MILESTONE: 7
   # Every job below but `slow` and `nightly` skips the tests tagged slow.
   TICKET_LANDIA_SKIP_SLOW: "1"
   BUDGET_SECONDS: 120
