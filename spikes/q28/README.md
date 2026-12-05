@@ -1,6 +1,6 @@
-# Q28: CORS on the loopback Switchboard
+# Q28: CORS on the loopback Switchboard, and the page's CSP
 
-Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode.
+Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode. The CSP half, which "needs the Tauri window", ran on 2026-12-05 in the dev window on Windows 11 ([Result: the CSP half](#result-the-csp-half-failed)). Both halves failed.
 
 ## Question
 
@@ -41,4 +41,22 @@ What protects the desktop today: `REQUIRE_AUTHENTICATED_CALLER` refuses the toke
 
 The fallback in [13](../../docs/specs/13-open-questions.md) applies, and it is what [14 §2](../../docs/specs/14-security.md#origin) already specifies. The routes and the index subgraph check `Origin` themselves. The claim route does: `subgraphs/ticket-landia/bootstrap-claim.ts` answers `403 ORIGIN_NOT_ALLOWED` to any origin other than the desktop's Connect origin. `/graphql` relies on `REQUIRE_AUTHENTICATED_CALLER` and the token.
 
-The second half of the Q28 question, whether the desktop shell can set its page's CSP at start, needs the Tauri window. It stays open in 13 until chunk 5.
+The second half of the Q28 question, whether the desktop shell can set its page's CSP at start, ran in the Tauri window and failed too ([below](#result-the-csp-half-failed)).
+
+## Result: the CSP half failed
+
+`node --import ./tests/harness/register-native-ts.mjs spikes/q28/window-csp.ts` starts `ph run desktop dev`, attaches to the window's WebView2 over its DevTools port and reads what the desktop Connect serves and what the window enforces. Powerhouse `6.3.0-dev.17`, `ph-desktop-shell` 0.1.2, Tauri 2.13.0, WebView2 158, on 2026-12-05.
+
+**By source, the shell can't set it.** The generated `tauri.conf.json` has `app.security.csp: null` (`@powerhousedao/desktop` `shell-FYHRx89Y.mjs:1420`), and nothing in the desktop runner or in `ph-desktop-shell` 0.1.2 mentions a CSP. `app.json` has no field for one, and its schema is strict. Tauri applies `csp` only to its own protocol pages, and the window shows Connect from `http://127.0.0.1:6879`, a remote origin to it.
+
+**By probe, Connect already carries a fixed policy, and the shell has no hand in it.** Neither Connect (`/` and `/onboarding`) nor the Switchboard sends a `Content-Security-Policy` header (the Switchboard answers `access-control-allow-origin: *`, the CORS half). Connect's served HTML has one `<meta http-equiv>`, baked at build time (`@powerhousedao/builder-tools` `dist/index.mjs:4411`; `ph run connect serve` only appends the package registry's origin):
+
+```text
+script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'self';
+```
+
+It has no `default-src`, `connect-src`, `img-src` or `frame-ancestors`, so nothing restricts the hosts the window fetches (a fetch to a foreign host failed on DNS, with no violation event). In the window, `new Function("return 1")()` works, an injected inline script runs, and no `securitypolicyviolation` event fires. `script-src 'self'` isn't in force either: it carries `'unsafe-inline'` and `'unsafe-eval'`.
+
+## Decision for the CSP half
+
+The fallback in [13](../../docs/specs/13-open-questions.md) is `connect-src` allowing `https` hosts plus the loopback Switchboard, relying on `script-src 'self'` and the sanitizer. Neither half of that exists: no setting adds `connect-src` to the desktop build, and the `script-src` it would rely on allows inline scripts and `eval`. [14 §8](../../docs/specs/14-security.md#8-input-handling) must say what the desktop serves today, and the missing `connect-src` and the loose `script-src` go to 13 as a finding for M9 hardening. A change would be in `builder-tools`'s baked policy or a Connect build option, not in the shell. Nothing else in the specs depends on it.
