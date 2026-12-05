@@ -20,8 +20,10 @@ import { errorSentence } from "../../lib/errors.js";
 import {
   GitHubApiError,
   useGitHubApi,
+  useHostedGitHubApi,
   type DeviceStart,
   type GitHubApi,
+  type HostedGitHubApi,
   type Grant,
   type GrantSource,
   type LocalAccount,
@@ -35,6 +37,7 @@ import {
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { formatDate, t, type MessageKey } from "../../strings/index.js";
+import { GitHubHosted } from "./github-hosted.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 
 const KIND_LABEL: Record<string, MessageKey> = {
@@ -55,6 +58,7 @@ export function WorkspaceGitHubRoute() {
       role={role}
       me={me}
       api={useGitHubApi()}
+      hosted={useHostedGitHubApi()}
     />
   );
 }
@@ -64,6 +68,8 @@ export function WorkspaceGitHub(props: {
   role: Role | null;
   me: string | undefined;
   api: GitHubApi | undefined;
+  /** The hosted Switchboard's routes: the app's installations and webhook URL. */
+  hosted?: HostedGitHubApi;
   /** For tests: "now" for the rate-limit time. */
   now?: Date;
 }) {
@@ -173,6 +179,18 @@ export function WorkspaceGitHub(props: {
           {t("github.revoke")}
         </p>
       </SettingsGroup>
+      {api && props.hosted && admin && (
+        <GitHubHosted
+          workspaceId={workspaceId}
+          api={api}
+          hosted={props.hosted}
+          connectedLogins={workspace.state.global.githubConnections
+            .filter((connection) => connection.kind === "APP_INSTALLATION")
+            .map((connection) => connection.accountLogin)}
+          onChanged={refresh}
+          now={props.now}
+        />
+      )}
       {api && connecting && (
         <ConnectGitHubDialog
           open={connecting}

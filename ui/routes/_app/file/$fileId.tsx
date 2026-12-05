@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../shell/screen-placeholder.js";
+import { OpenFileRoute } from "../../../screens/file/open-file.js";
 
 export const Route = createFileRoute("/_app/file/$fileId")({
-  component: () => <ScreenPlaceholder screen="screen.file" />,
+  component: FileRoute,
 });
+
+function FileRoute() {
+  const { fileId } = Route.useParams();
+  return <OpenFileRoute fileId={fileId} />;
+}
