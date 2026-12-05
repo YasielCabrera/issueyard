@@ -200,6 +200,41 @@ export function runningVersion() {
   return null;
 }
 
+const SEMVER =
+  /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/;
+
+/**
+ * Whether release `a` is below release `b` by semver precedence. A string
+ * that isn't a version is never lower. The same order as `compareVersions` in
+ * `packages/agent-client/src/version.ts`, which this plain-JS plugin can't
+ * import; the bootstrap test holds them equal.
+ * @param {string} a
+ * @param {string} b
+ */
+export function isLowerVersion(a, b) {
+  const left = SEMVER.exec(a.trim());
+  const right = SEMVER.exec(b.trim());
+  if (!left || !right) return false;
+  for (let i = 1; i <= 3; i++) {
+    const diff = Number(left[i]) - Number(right[i]);
+    if (diff !== 0) return diff < 0;
+  }
+  const preA = left[4]?.split(".");
+  const preB = right[4]?.split(".");
+  if (!preA || !preB) return Boolean(preA);
+  for (let i = 0; i < Math.min(preA.length, preB.length); i++) {
+    const x = preA[i];
+    const y = preB[i];
+    if (x === y) continue;
+    const numX = /^\d+$/.test(x);
+    const numY = /^\d+$/.test(y);
+    if (numX && numY) return Number(x) < Number(y);
+    if (numX !== numY) return numX;
+    return x < y;
+  }
+  return preA.length < preB.length;
+}
+
 /**
  * Before any store opens: when the stores were last opened by another
  * release (or by one that left no record), keeps a copy of them in
@@ -223,9 +258,14 @@ export function prepareUpgrade({ dir, running, logger }) {
   }
   const record = readReleaseRecord(dir) ?? {};
   const pending = record.pendingUpgrade;
-  if (pending && record.version === running && pending.to !== running) {
-    // An older release is back after a newer one started on its stores. The
-    // copy is the last clean state, so it stays until a release reaches ready.
+  if (
+    pending &&
+    pending.to !== running &&
+    (record.version === running || isLowerVersion(running, pending.to))
+  ) {
+    // An older release is back after a newer one started on its stores: the
+    // release that was there, or an even older one. The copy is the last
+    // clean state, so it stays until a release reaches ready.
     log(logger, "warn", "upgrade_abandoned", pending);
     return;
   }

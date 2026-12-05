@@ -10,12 +10,14 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   bootstrap,
+  isLowerVersion,
   keychainSecretStore,
   readInstallRecord,
   readReleaseRecord,
   recordReady,
   SECRETS,
 } from "../../hosts/desktop/plugins/bootstrap.js";
+import { compareVersions } from "../../packages/agent-client/src/version.ts";
 import { claimInstall } from "../../subgraphs/ticket-landia/bootstrap-claim.ts";
 
 /** @type {string} */
@@ -338,6 +340,31 @@ describe("desktop bootstrap plugin", () => {
     });
 
     // AC 15-14
+    it("keeps the clean copy when an even older release runs twice after a crashed upgrade", () => {
+      startToReady("1.0.0");
+      seedStores();
+      start({ version: "2.0.0" });
+
+      const first = startToReady("0.9.0");
+      expect(first.lines.join("\n")).toContain('"event":"upgrade_abandoned"');
+      const second = start({ version: "0.9.0" });
+      expect(second.lines.join("\n")).not.toContain("previous_stores_removed");
+      startToReady("0.9.0");
+      start({ version: "0.9.0" });
+
+      expect(readReleaseRecord(dir)?.pendingUpgrade).toEqual({
+        from: "1.0.0",
+        to: "2.0.0",
+      });
+      expect(
+        readFileSync(
+          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
+          "utf8",
+        ),
+      ).toBe("reactor-storage");
+    });
+
+    // AC 15-14
     it("deletes the copy only after the upgrade it was made for reaches ready", () => {
       startToReady("1.0.0");
       seedStores();
@@ -393,4 +420,35 @@ describe("desktop bootstrap plugin", () => {
       }
     },
   );
+});
+
+describe("isLowerVersion", () => {
+  // AC 15-14
+  it("orders releases as the client version gate does", () => {
+    const versions = [
+      "0.9.0",
+      "1.0.0-alpha",
+      "1.0.0-alpha.1",
+      "1.0.0-alpha.beta",
+      "1.0.0-beta.2",
+      "1.0.0-beta.11",
+      "1.0.0-rc.1",
+      "1.0.0",
+      "1.0.0+build5",
+      "1.9.9",
+      "1.10.0",
+      "2.0.0",
+    ];
+    for (const a of versions)
+      for (const b of versions)
+        expect(isLowerVersion(a, b), `${a} < ${b}`).toBe(
+          compareVersions(a, b) < 0,
+        );
+  });
+
+  // AC 15-14
+  it("never calls a string that isn't a version lower", () => {
+    expect(isLowerVersion("unknown", "1.0.0")).toBe(false);
+    expect(isLowerVersion("1.0.0", "unknown")).toBe(false);
+  });
 });
