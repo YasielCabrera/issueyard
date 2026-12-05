@@ -17,13 +17,17 @@ import {
   onIndexChanged,
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
-import { onRosterOperation } from "../../processors/shared/index.js";
+import {
+  minimumClientVersion,
+  onRosterOperation,
+} from "../../processors/shared/index.js";
 import * as admin from "./admin.js";
 import {
   RosterSync,
   type OwnedWorkspace,
   type RosterOperation,
 } from "./roster-sync.js";
+import { withClientGate } from "./client-version.js";
 import { fail, unauthenticated } from "./errors.js";
 import * as github from "./github.js";
 import { cycleEntries } from "./cycles.js";
@@ -107,8 +111,7 @@ function packageVersion(): string {
 export function serverInfo() {
   return {
     version: packageVersion(),
-    minimumClientVersion:
-      process.env.TICKET_LANDIA_MIN_CLIENT_VERSION ?? "0.0.0",
+    minimumClientVersion: minimumClientVersion(),
     appKey: hostIdentity()?.key ?? "",
     trustedTeamMode: false,
   };
@@ -134,8 +137,9 @@ export class TicketLandiaSubgraph extends Subgraph {
   static override readonly subgraphName = "ticket-landia";
 
   static override getSchema(
-    schema: SchemaBuilder<TicketLandiaSubgraph>,
+    builder: SchemaBuilder<TicketLandiaSubgraph>,
   ): readonly SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+    const schema = withClientGate(builder);
     const workspaceId = ph.PHID(required);
     return [
       schema.query("ticketGroups", {

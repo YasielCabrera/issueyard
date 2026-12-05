@@ -13,6 +13,7 @@ import { planStrings } from "./plan.js";
 import { settingsStrings } from "./settings.js";
 import { switcher } from "./switcher.js";
 import { ticketStrings } from "./ticket.js";
+import { updateStrings } from "./update.js";
 import { views } from "./views.js";
 import { viewsActions } from "./views-actions.js";
 
@@ -40,6 +41,7 @@ export const messages = {
   ...initiativeStrings,
   ...notificationStrings,
   ...dashboardStrings,
+  ...updateStrings,
 } as const;
 
 export const AREAS = {
@@ -59,6 +61,7 @@ export const AREAS = {
   initiatives: initiativeStrings,
   notifications: notificationStrings,
   dashboards: dashboardStrings,
+  update: updateStrings,
 };
 
 export type MessageKey = keyof typeof messages;

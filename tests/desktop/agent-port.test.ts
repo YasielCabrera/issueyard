@@ -3,6 +3,10 @@
 // stored URL because the Switchboard never moves off its pinned port. Three
 // stack starts, so it runs locally and in the nightly `slow` job. Opt-in like
 // stack.test.ts: `pnpm test:desktop` sets TICKET_LANDIA_STACK_TESTS=1.
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -159,6 +163,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
               method: "POST",
               headers: {
                 "content-type": "application/json",
+                [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
                 authorization: `Bearer ${token}`,
               },
               body: JSON.stringify({

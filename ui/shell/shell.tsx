@@ -12,6 +12,7 @@ import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
+import { UpdateRequired } from "./update-required.js";
 import { GitHubStatePreference } from "../screens/ticket/github-state.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
@@ -43,6 +44,7 @@ export function Shell(props: { children: ReactNode }) {
                 className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
               >
                 <Header />
+                <UpdateRequired />
                 <CredentialBanner />
                 <main className="relative min-h-0 flex-1">
                   {props.children}

@@ -10,6 +10,10 @@ import { generateId, type Action } from "document-model";
 import { Ticket } from "../../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../../document-models/ticket/policy.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../../packages/agent-client/src/version.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
 import {
   RenownDouble,
@@ -144,6 +148,7 @@ export async function startTracker(
   ): Promise<GraphQLResult<T>> => {
     const all: Record<string, string> = {
       "content-type": "application/json",
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
       ...headers,
     };
     if (caller) all.authorization = `Bearer ${await caller.bearerToken()}`;

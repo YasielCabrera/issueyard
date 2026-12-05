@@ -15,6 +15,7 @@ import {
   pairedWorkspaces,
   pollPairing,
   saveConnection,
+  updateRequired,
   type StoreOptions,
 } from "../../agent-client/src/index.js";
 import { serveStdio } from "./serve.js";
@@ -75,6 +76,11 @@ async function pair(
     base = apiBase(url);
   } catch (error) {
     process.stderr.write(`${(error as Error).message}\n`);
+    return 1;
+  }
+  const outdated = await updateRequired(url);
+  if (outdated) {
+    process.stderr.write(`${outdated}\n`);
     return 1;
   }
   process.stderr.write(`Pairing with ${new URL(base).origin}\n`);
@@ -183,6 +189,11 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
       `This machine isn't paired with ${slug}. Run ticket-landia-mcp pair.\n`,
     );
     return 2;
+  }
+  const outdated = await updateRequired(connection.serverUrl);
+  if (outdated) {
+    process.stderr.write(`${outdated}\n`);
+    return 1;
   }
   const client = await AgentClient.open(options, connection);
   await serveStdio(client, {

@@ -1,6 +1,10 @@
 // 08 "Authentication" and "Routes and mutations" on an in-process
 // Switchboard that runs the project's package, with GitHub replaced by the
 // recorded double (16 "Shared harnesses").
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Project } from "../../document-models/project/index.js";
@@ -45,6 +49,7 @@ async function route(
 ) {
   const headers: Record<string, string> = {
     "content-type": "application/json",
+    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
   };
   if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
   const response = await fetch(base() + path, {

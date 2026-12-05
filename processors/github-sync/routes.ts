@@ -19,6 +19,11 @@ import {
   isEnvTokenName,
   readEnvToken,
 } from "./config.js";
+import {
+  CLIENT_TOO_OLD_MESSAGE,
+  clientTooOld,
+  tooOldDetails,
+} from "../shared/index.js";
 import { RateLimited, Unauthorized } from "./client.js";
 import { assertSecretRefAllowed } from "./connections.js";
 import { remoteBodyHash, parse } from "./body.js";
@@ -336,6 +341,8 @@ export async function serve(
   ctx: Pick<RouteContext, "params" | "user">,
   service: () => Promise<GithubSyncService>,
 ): Promise<Response> {
+  if (clientTooOld(request.headers))
+    return json({ ...tooOldDetails(), message: CLIENT_TOO_OLD_MESSAGE }, 426);
   const caller = ctx.user?.address?.toLowerCase();
   if (!caller)
     return json(

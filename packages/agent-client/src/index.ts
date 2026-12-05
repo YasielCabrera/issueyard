@@ -3,7 +3,6 @@ export {
   AgentClient,
   attachmentPathError,
   CLIENT_NAME,
-  CLIENT_VERSION,
   fingerprint,
   toolError,
   type CallContext,
@@ -15,6 +14,7 @@ export {
   fingerprintOf,
   pairingCode,
   pollPairing,
+  updateRequired,
   PAIRING_ALPHABET,
   type PairPoll,
 } from "./pairing.js";
@@ -38,3 +38,8 @@ export {
   type Connection,
   type StoreOptions,
 } from "./store.js";
+export {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+  compareVersions,
+} from "./version.js";
