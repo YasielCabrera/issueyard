@@ -2,7 +2,7 @@
 // one job per ticket, 25 tickets at a time, each ticket's actions in order.
 // The local reactor applies them at once; the list overlays the rows until
 // the index catches up.
-import { useReactorClient } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "../../../lib/reactor.js";
 import type { Action } from "document-model";
 import { useCallback } from "react";
 import type { TicketEdit } from "../model/edits.js";

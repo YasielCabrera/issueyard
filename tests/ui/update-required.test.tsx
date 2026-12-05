@@ -2,8 +2,40 @@
 // "Update required" (15 "Upgrades and version skew"): a Connect below the
 // server's `minimumClientVersion` says so and writes nothing, through the
 // document dispatch and through the index client alike.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
+import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
+import type { WorkspaceData } from "../../ui/lib/workspace.js";
+import {
+  ALICE,
+  project,
+  ticket,
+  workspace,
+} from "../../ui/screens/testing/documents.js";
+import { fixedBase } from "../../ui/screens/views/model/view-state.js";
+import { TicketPanelHost } from "../../ui/screens/ticket/ticket-panel.js";
+import { OPS, row } from "../views/fixture.js";
+import { renderView, stubLayout } from "../views/harness.js";
+import { reactor, resetReactor } from "../views/reactor-mock.js";
 import { setMinimumClientVersion } from "../../ui/lib/client-gate.js";
 import { dispatchAsync, type Dispatch } from "../../ui/lib/dispatch.js";
 import { graphqlIndexApi } from "../../ui/lib/index-api.js";
@@ -12,8 +44,34 @@ import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { UpdateRequired } from "../../ui/shell/update-required.js";
 import { t } from "../../ui/strings/index.js";
 
+const dispatched: unknown[] = [];
+
+vi.mock("@powerhousedao/reactor-browser", async (orig) => {
+  const base = await (
+    await import("../views/reactor-mock.js")
+  ).mockReactorBrowser(orig);
+  return {
+    ...base,
+    useDispatch: (document: unknown) => [
+      document,
+      (actions: unknown) => {
+        dispatched.push(actions);
+      },
+    ],
+    useDocumentOperations: () => ({
+      operations: [],
+      hasNextPage: false,
+      isLoading: false,
+      fetchNextPage: () => undefined,
+    }),
+  };
+});
+
+beforeAll(() => stubLayout());
 afterEach(() => {
   cleanup();
+  resetReactor();
+  dispatched.length = 0;
   setMinimumClientVersion(undefined);
 });
 
@@ -77,5 +135,144 @@ describe("Update required", () => {
     );
     await index(fetch).resolveRef({ workspaceId: "w", ref: "TL-1" });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+const banner = (view: ReactNode) => (
+  <>
+    <UpdateRequired />
+    {view}
+  </>
+);
+
+function renderOutdatedView(
+  index: FakeIndexApi,
+  folders?: WorkspaceData["folders"],
+) {
+  index.minimumClientVersion = "99.0.0";
+  return renderView({
+    index,
+    folders,
+    fixed: [
+      {
+        id: "all",
+        label: "All",
+        fixedFilters: [],
+        base: { ...fixedBase("board"), layout: "table" as const },
+      },
+    ],
+    around: banner,
+  });
+}
+
+describe("Update required through the screens", () => {
+  // AC 15-9
+  it("sends nothing to the reactor when a ticket's title is edited in the side panel", async () => {
+    const tl = project({ key: "TL" });
+    const data: WorkspaceData = {
+      driveId: "drive",
+      slug: "acme",
+      workspace: workspace(),
+      projects: [tl],
+      tickets: [
+        ticket({ projectId: tl.header.id, number: 1, title: "Fix login" }),
+      ],
+      plans: [],
+      me: ALICE,
+      role: "owner",
+      roleFor: () => "owner",
+      folders: new Map(),
+    };
+    const api = new FakeIndexApi();
+    api.minimumClientVersion = "99.0.0";
+    const page = () => (
+      <WorkspaceProvider data={data}>
+        <IndexApiProvider api={api}>
+          <TooltipProvider>
+            <UpdateRequired />
+            <TicketPanelHost />
+          </TooltipProvider>
+        </IndexApiProvider>
+      </WorkspaceProvider>
+    );
+    const root = createRootRoute();
+    render(
+      <RouterProvider
+        router={createRouter({
+          routeTree: root.addChildren([
+            createRoute({
+              getParentRoute: () => root,
+              path: "$",
+              component: page,
+            }),
+          ]),
+          history: createMemoryHistory({
+            initialEntries: ["/acme/TL?ticket=TL-1"],
+          }),
+        })}
+      />,
+    );
+    await screen.findByText(t("update.required"));
+    const title = await screen.findByLabelText(t("ticket.title"));
+    await userEvent.click(title);
+    await userEvent.type(title, " now{Enter}");
+    expect(dispatched).toEqual([]);
+    expect(reactor.writes).toEqual([]);
+  });
+
+  // AC 15-9
+  it("sends nothing to the reactor when a ticket is created from the table's quick add", async () => {
+    const index = new FakeIndexApi();
+    index.rows = [row({ title: "Existing" })];
+    renderOutdatedView(index);
+    await screen.findByText(t("update.required"));
+    const input = await screen.findByLabelText(t("views.table.quickAdd"));
+    fireEvent.change(input, { target: { value: "Brand new" } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(reactor.added).toEqual([]);
+    expect(reactor.writes).toEqual([]);
+  });
+
+  // AC 15-9
+  it("sends nothing to the reactor when tickets are moved to another project", async () => {
+    const index = new FakeIndexApi();
+    index.rows = [row({ title: "Alpha" })];
+    renderOutdatedView(
+      index,
+      new Map([[OPS.id, { root: "f-ops", tickets: "f-ops-t" }]]),
+    );
+    await screen.findByText(t("update.required"));
+    fireEvent.click(await screen.findByText("Alpha"), { ctrlKey: true });
+    const bar = await screen.findByTestId("bulk-bar");
+    fireEvent.click(within(bar).getByText(t("views.move.menu")));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await within(dialog).findByText(t("views.move.confirm")));
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").length).toBeGreaterThan(0),
+    );
+    expect(reactor.writes).toEqual([]);
+    expect(reactor.moves).toEqual([]);
+  });
+});
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sources(path);
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+
+describe("The write door", () => {
+  // AC 15-9
+  it("is the only importer of the reactor's dispatch, client and document creation under ui/", () => {
+    const door = join("ui", "lib", "reactor.ts");
+    const raw =
+      /import\s*(?:type\s*)?\{[^}]*(useDispatch|useReactorClient|getFullReactorClient|addDocument)[^}]*\}\s*from\s*"@powerhousedao\/reactor-browser"/;
+    const offenders = sources("ui").filter(
+      (file) => file !== door && raw.test(readFileSync(file, "utf8")),
+    );
+    expect(offenders).toEqual([]);
   });
 });

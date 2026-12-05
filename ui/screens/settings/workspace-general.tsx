@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { Workspace } from "document-models/workspace";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
 import {

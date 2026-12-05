@@ -1,7 +1,5 @@
-import {
-  getFullReactorClient,
-  markLocalDriveWrite,
-} from "@powerhousedao/reactor-browser";
+import { markLocalDriveWrite } from "@powerhousedao/reactor-browser";
+import { getFullReactorClient } from "../../lib/reactor.js";
 import { Plan } from "document-models/plan";
 import { planPolicy } from "../../../document-models/plan/policy.js";
 import { at, newId } from "../../lib/dispatch.js";

@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog.js";
 import { at, newId } from "../../lib/dispatch.js";
+import { assertWritable } from "../../lib/reactor.js";
 import type { TicketAction, TicketState } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 
@@ -67,6 +68,7 @@ const reactorService = (available: boolean): AttachmentService => ({
       mimeType: prepared.options.mimeType,
       name: file.name,
       upload: async (onProgress) => {
+        assertWritable();
         await client.upload(
           { preprocessed: prepared },
           {

@@ -1,7 +1,7 @@
 // Saved view documents (06 "Saved views"): create, rename, change icon,
 // duplicate, share and delete, and the per-person tab order, hidden tabs and
 // favorites kept in the account document (03 "Account preferences").
-import { addDocument, useReactorClient } from "@powerhousedao/reactor-browser";
+import { addDocument, useReactorClient } from "../../../lib/reactor.js";
 import type { Action } from "document-model";
 import { useCallback, useMemo } from "react";
 import { ViewV1 } from "../../../../document-models/index.js";

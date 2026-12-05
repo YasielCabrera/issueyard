@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
 import {
@@ -30,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
 import type { TicketRow } from "../../lib/index-api.js";
+import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { GroupGlyph } from "./board.js";
@@ -654,6 +656,9 @@ function QuickAdd(props: { group: LoadedGroup }) {
           subGroupKey: props.group.subKey,
         })
           .then(() => setTitle(""))
+          .catch((error: Error) =>
+            toast.error(errorSentence(errorCodeOf(error))),
+          )
           .finally(() => setBusy(false));
       }}
     >

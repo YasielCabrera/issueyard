@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";

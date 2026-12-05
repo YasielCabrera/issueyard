@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { useRouterState } from "@tanstack/react-router";
 import { SearchX, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";

@@ -1,11 +1,8 @@
 // The dashboard documents of a scope (11 "Dashboards page"): listed from the
 // workspace drive as saved views are, created born with the dashboard policy,
 // and the favorites and last tab kept in the account.
-import {
-  getFullReactorClient,
-  markLocalDriveWrite,
-  useReactorClient,
-} from "@powerhousedao/reactor-browser";
+import { markLocalDriveWrite } from "@powerhousedao/reactor-browser";
+import { getFullReactorClient, useReactorClient } from "../../lib/reactor.js";
 import type { PHDocument } from "document-model";
 import {
   createContext,
