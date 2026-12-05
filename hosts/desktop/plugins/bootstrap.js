@@ -233,7 +233,11 @@ export function prepareUpgrade({ dir, running, logger }) {
     return;
   }
   const phDir = path.dirname(dir);
-  const stores = STORES.filter((name) => existsSync(path.join(phDir, name)));
+  // The runner may create an empty store folder before the plugins run.
+  const stores = STORES.filter((name) => {
+    const store = path.join(phDir, name);
+    return existsSync(store) && readdirSync(store).length > 0;
+  });
   if (record.version === running || stores.length === 0) return;
 
   const from = record.version ?? "unknown";

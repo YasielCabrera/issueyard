@@ -318,6 +318,15 @@ describe("desktop bootstrap plugin", () => {
       ).toBe(true);
     });
 
+    it("copies nothing from store folders that hold no data yet", () => {
+      for (const name of ["reactor-storage", "read-storage"]) {
+        mkdirSync(path.join(phDir(), name), { recursive: true });
+      }
+      const { lines } = start({ version: "1.0.0" });
+      expect(lines.join("\n")).not.toContain("stores_copied");
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+    });
+
     it("warns and copies nothing when the running version can't be read", () => {
       seedStores();
       const { lines } = start({ version: null });
