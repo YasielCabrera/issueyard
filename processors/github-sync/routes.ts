@@ -341,14 +341,14 @@ export async function serve(
   ctx: Pick<RouteContext, "params" | "user">,
   service: () => Promise<GithubSyncService>,
 ): Promise<Response> {
-  if (clientTooOld(request.headers))
-    return json({ ...tooOldDetails(), message: CLIENT_TOO_OLD_MESSAGE }, 426);
   const caller = ctx.user?.address?.toLowerCase();
   if (!caller)
     return json(
       { code: "UNAUTHENTICATED", message: "Sign in to continue." },
       401,
     );
+  if (clientTooOld(request.headers))
+    return json({ ...tooOldDetails(), message: CLIENT_TOO_OLD_MESSAGE }, 426);
   try {
     const sync = await service();
     const url = new URL(request.url);

@@ -7,7 +7,8 @@
 # Unsigned until the secrets below exist (docs/roadmap.md, "What the product
 # owner provides"). Each signing step switches on by its own secrets; an
 # artifact of a build that was not signed carries `-unsigned` in its name, and
-# a tag publishes only the signed ones.
+# a tag publishes only the signed ones. Linux has no OS signature check, so
+# its installers are never named `-unsigned` and a tag always publishes them.
 name: desktop
 
 on:

@@ -31,8 +31,8 @@ export function declaredClientVersion(
 }
 
 /**
- * Whether a request is refused: below the minimum, or, with `requireHeader`,
- * unlabelled. The MCP route passes `requireHeader: false` because a
+ * Whether a request is refused: below the minimum, malformed, or, with
+ * `requireHeader`, unlabelled. The MCP route passes `requireHeader: false` because a
  * third-party MCP client has no version to send.
  */
 export function clientTooOld(
@@ -41,7 +41,13 @@ export function clientTooOld(
 ): boolean {
   const declared = declaredClientVersion(headers);
   if (declared === undefined) return requireHeader;
-  return compareVersions(declared, minimumClientVersion()) < 0;
+  try {
+    return compareVersions(declared, minimumClientVersion()) < 0;
+  } catch {
+    // A malformed header, or a malformed minimum, refuses the request: a
+    // typo in the environment must not switch the gate off.
+    return true;
+  }
 }
 
 /** The sentence and extensions every refusal carries. */

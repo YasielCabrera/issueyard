@@ -204,11 +204,12 @@ export function runningVersion() {
  * Before any store opens: when the stores were last opened by another
  * release (or by one that left no record), keeps a copy of them in
  * `previous/<from>/`, and removes that copy at the first start after the
- * new release reached ready. Each step converges after a crash: a copy is
- * built in a `.partial` folder and renamed, a finished copy is never made
- * again (the failed start may have changed the stores since), and deleting
- * is repeatable. Attachments are content-addressed and never migrated, so
- * they aren't copied.
+ * new release reached ready. A copy whose upgrade never reached ready stays
+ * while the old release runs again. Each step converges after a crash: a
+ * copy is built in a `.partial` folder and renamed, a finished copy is never
+ * made again (the failed start may have changed the stores since), and
+ * deleting is repeatable. Attachments are content-addressed and never
+ * migrated, so they aren't copied.
  * @param {{ dir: string, running: string, logger: BootstrapLogger }} input
  */
 export function prepareUpgrade({ dir, running, logger }) {
@@ -221,6 +222,13 @@ export function prepareUpgrade({ dir, running, logger }) {
     }
   }
   const record = readReleaseRecord(dir) ?? {};
+  const pending = record.pendingUpgrade;
+  if (pending && record.version === running && pending.to !== running) {
+    // An older release is back after a newer one started on its stores. The
+    // copy is the last clean state, so it stays until a release reaches ready.
+    log(logger, "warn", "upgrade_abandoned", pending);
+    return;
+  }
   if (
     record.version === running &&
     record.lastGoodVersion === running &&
@@ -265,6 +273,7 @@ export function prepareUpgrade({ dir, running, logger }) {
  */
 export function recordReady({ dir, running, logger }) {
   const pending = readReleaseRecord(dir)?.pendingUpgrade;
+  if (pending && pending.to !== running) return;
   writePrivateJson(path.join(dir, "version.json"), {
     version: running,
     lastGoodVersion: running,

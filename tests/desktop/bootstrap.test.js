@@ -310,6 +310,51 @@ describe("desktop bootstrap plugin", () => {
     });
 
     // AC 15-14
+    it("keeps the clean copy when the old release is reinstalled after a crashed upgrade", () => {
+      startToReady("1.0.0");
+      seedStores();
+      start({ version: "1.1.0" });
+      writeFileSync(
+        path.join(phDir(), "reactor-storage", "base", "page"),
+        "half-migrated",
+      );
+
+      const back = startToReady("1.0.0");
+      expect(back.lines.join("\n")).toContain('"event":"upgrade_abandoned"');
+      expect(back.lines.join("\n")).not.toContain("upgrade_succeeded");
+      expect(readReleaseRecord(dir)?.pendingUpgrade).toEqual({
+        from: "1.0.0",
+        to: "1.1.0",
+      });
+
+      const next = start({ version: "1.0.0" });
+      expect(next.lines.join("\n")).not.toContain("previous_stores_removed");
+      expect(
+        readFileSync(
+          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
+          "utf8",
+        ),
+      ).toBe("reactor-storage");
+    });
+
+    // AC 15-14
+    it("deletes the copy only after the upgrade it was made for reaches ready", () => {
+      startToReady("1.0.0");
+      seedStores();
+      start({ version: "1.1.0" });
+      startToReady("1.0.0");
+
+      startToReady("1.1.0");
+      expect(readReleaseRecord(dir)).toEqual({
+        version: "1.1.0",
+        lastGoodVersion: "1.1.0",
+      });
+      expect(existsSync(previous("1.0.0"))).toBe(true);
+      start({ version: "1.1.0" });
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+    });
+
+    // AC 15-14
     it("copies the stores of an install that left no release record, as unknown", () => {
       seedStores();
       start({ version: "1.0.0" });

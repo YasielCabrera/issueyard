@@ -148,12 +148,19 @@ const tooOld = (
       )
     : undefined;
 
-/** A pairing route that answers 426 `CLIENT_TOO_OLD` to a client below the minimum. */
-function current<Args extends [Request, ...unknown[]]>(
+/**
+ * A pairing route that answers 426 `CLIENT_TOO_OLD` to a client below the
+ * minimum. With `signedIn`, an anonymous caller gets 401 first, as on the
+ * MCP route.
+ */
+function current<Args extends [Request, { user?: unknown }]>(
   handler: (...args: Args) => Promise<Response>,
+  signedIn = false,
 ) {
   return async (...args: Args) =>
-    tooOld(args[0].headers) ?? (await handler(...args));
+    (signedIn && !args[1].user ? unauthenticated() : undefined) ??
+    tooOld(args[0].headers) ??
+    (await handler(...args));
 }
 
 function register(
@@ -228,7 +235,7 @@ function register(
       } catch (error) {
         return pairingFailure(error);
       }
-    }),
+    }, true),
   );
 
   http.get(
@@ -248,7 +255,7 @@ function register(
             { error: "This pairing doesn't exist." },
             { status: 404 },
           );
-    }),
+    }, true),
   );
 
   http.post(
@@ -267,7 +274,7 @@ function register(
             { error: "This pairing doesn't exist." },
             { status: 404 },
           );
-    }),
+    }, true),
   );
 
   // The bridge has no key the Switchboard knows yet: the code and the

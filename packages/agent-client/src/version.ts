@@ -7,29 +7,39 @@ export const CLIENT_VERSION = "1.0.0";
 /** Sent by Connect, the bridge and this package on every call (17 "Naming"). */
 export const CLIENT_VERSION_HEADER = "X-Ticket-Landia-Client-Version";
 
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
 /**
- * Orders `x.y.z` versions numerically. A prerelease (`1.0.0-rc.1`) is lower
- * than its release, and build metadata is ignored. Negative, zero or positive.
+ * Orders semver versions by precedence: the numbers first, a prerelease below
+ * its release, prerelease identifiers one by one (numeric ones numerically
+ * and below alphanumeric ones, a shorter list below a longer one it starts
+ * with). Build metadata is ignored. Negative, zero or positive. Throws a
+ * `RangeError` for a string that isn't valid semver, so a caller decides
+ * what a malformed version means.
  */
 export function compareVersions(a: string, b: string): number {
-  const [coreA, preA] = split(a);
-  const [coreB, preB] = split(b);
-  for (let i = 0; i < 3; i++) {
-    const diff = (coreA[i] ?? 0) - (coreB[i] ?? 0);
+  const left = SEMVER.exec(a.trim());
+  const right = SEMVER.exec(b.trim());
+  if (!left || !right) {
+    throw new RangeError(`Not a semver version: ${left ? b : a}`);
+  }
+  for (let i = 1; i <= 3; i++) {
+    const diff = Number(left[i]) - Number(right[i]);
     if (diff !== 0) return diff;
   }
-  if (preA === preB) return 0;
-  if (preA === undefined) return 1;
-  if (preB === undefined) return -1;
-  return preA < preB ? -1 : 1;
-}
-
-function split(version: string): [number[], string | undefined] {
-  const [rest = ""] = version.trim().split("+");
-  const dash = rest.indexOf("-");
-  const core = dash < 0 ? rest : rest.slice(0, dash);
-  return [
-    core.split(".").map((part) => Number.parseInt(part, 10) || 0),
-    dash < 0 ? undefined : rest.slice(dash + 1),
-  ];
+  const preA = left[4]?.split(".");
+  const preB = right[4]?.split(".");
+  if (!preA || !preB) return preA ? -1 : preB ? 1 : 0;
+  for (let i = 0; i < Math.min(preA.length, preB.length); i++) {
+    const x = preA[i];
+    const y = preB[i];
+    if (x === y) continue;
+    const numX = /^\d+$/.test(x);
+    const numY = /^\d+$/.test(y);
+    if (numX && numY) return Number(x) - Number(y);
+    if (numX !== numY) return numX ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return preA.length - preB.length;
 }
