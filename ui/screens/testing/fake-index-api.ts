@@ -37,6 +37,8 @@ export class FakeIndexApi implements IndexApi {
   activity: ActivityRow[] = [];
   /** Answers of resolveRef by uppercase ref, before the rows' keys: a moved key. */
   refs = new Map<string, RefResult>();
+  /** What `serverInfo` reports as the oldest client the server accepts. */
+  minimumClientVersion = "1.0.0";
   takenSlugs = new Set(["taken"]);
   /** The most groups ticketGroups returns before LIMIT_EXCEEDED. */
   groupLimit = 500;
@@ -132,7 +134,7 @@ export class FakeIndexApi implements IndexApi {
   serverInfo() {
     return this.record("serverInfo", undefined, () => ({
       version: "1.0.0",
-      minimumClientVersion: "1.0.0",
+      minimumClientVersion: this.minimumClientVersion,
       appKey: "did:key:bot",
       trustedTeamMode: false,
     }));
