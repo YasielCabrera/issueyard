@@ -13,13 +13,17 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 /**
@@ -48,6 +52,16 @@ export const SECRETS = {
  * @property {string} [address]
  * @property {string} [claimedAt]
  * @property {number} [port]
+ */
+
+/**
+ * `${userData}/.ph/ticket-landia/version.json`: which release last started
+ * on these stores, kept apart from the install record because the claim
+ * route creates that file exclusively.
+ * @typedef {object} ReleaseRecord
+ * @property {string} [version] The release that last opened the stores.
+ * @property {string} [lastGoodVersion] The last release that reached `onDrivesReady`.
+ * @property {{ from: string, to: string }} [pendingUpgrade] Set when the stores were copied, until the new release is ready.
  */
 
 /**
@@ -154,6 +168,108 @@ export function restrictIdentityFiles(phDir) {
   }
 }
 
+/** The stores a release migrates at its first start, under `${userData}/.ph`. */
+const STORES = ["reactor-storage", "read-storage"];
+
+/**
+ * @param {string} dir
+ * @returns {ReleaseRecord | null}
+ */
+export function readReleaseRecord(dir) {
+  const file = path.join(dir, "version.json");
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+}
+
+/**
+ * The release version of the running build, from the project's
+ * `package.json`, or null when no readable one is near.
+ * @returns {string | null}
+ */
+export function runningVersion() {
+  for (const file of [
+    fileURLToPath(new URL("../../../package.json", import.meta.url)),
+    path.join(process.cwd(), "package.json"),
+  ]) {
+    try {
+      const { version } = JSON.parse(readFileSync(file, "utf8"));
+      if (typeof version === "string") return version;
+    } catch {
+      // Try the next place.
+    }
+  }
+  return null;
+}
+
+/**
+ * Before any store opens: when the stores were last opened by another
+ * release (or by one that left no record), keeps a copy of them in
+ * `previous/<from>/`, and removes that copy at the first start after the
+ * new release reached ready. Each step converges after a crash: a copy is
+ * built in a `.partial` folder and renamed, a finished copy is never made
+ * again (the failed start may have changed the stores since), and deleting
+ * is repeatable. Attachments are content-addressed and never migrated, so
+ * they aren't copied.
+ * @param {{ dir: string, running: string, logger: BootstrapLogger }} input
+ */
+export function prepareUpgrade({ dir, running, logger }) {
+  const previousDir = path.join(dir, "previous");
+  if (existsSync(previousDir)) {
+    for (const name of readdirSync(previousDir)) {
+      if (name.endsWith(".partial")) {
+        rmSync(path.join(previousDir, name), { recursive: true, force: true });
+      }
+    }
+  }
+  const record = readReleaseRecord(dir) ?? {};
+  if (
+    record.version === running &&
+    record.lastGoodVersion === running &&
+    !record.pendingUpgrade
+  ) {
+    if (existsSync(previousDir)) {
+      rmSync(previousDir, { recursive: true, force: true });
+      log(logger, "info", "previous_stores_removed", {});
+    }
+    return;
+  }
+  const phDir = path.dirname(dir);
+  const stores = STORES.filter((name) => existsSync(path.join(phDir, name)));
+  if (record.version === running || stores.length === 0) return;
+
+  const from = record.version ?? "unknown";
+  const target = path.join(previousDir, from.replace(/[^\w.+-]/g, "_"));
+  if (!existsSync(target)) {
+    const partial = `${target}.partial`;
+    mkdirSync(partial, { recursive: true, mode: 0o700 });
+    for (const name of stores) {
+      cpSync(path.join(phDir, name), path.join(partial, name), {
+        recursive: true,
+      });
+    }
+    renameSync(partial, target);
+    log(logger, "info", "stores_copied", { from, to: running, stores });
+  }
+  writePrivateJson(path.join(dir, "version.json"), {
+    ...record,
+    pendingUpgrade: { from, to: running },
+  });
+}
+
+/**
+ * At `onDrivesReady`: the stores opened and migrated on this release.
+ * @param {{ dir: string, running: string, logger: BootstrapLogger }} input
+ */
+export function recordReady({ dir, running, logger }) {
+  const pending = readReleaseRecord(dir)?.pendingUpgrade;
+  writePrivateJson(path.join(dir, "version.json"), {
+    version: running,
+    lastGoodVersion: running,
+  });
+  if (pending) {
+    log(logger, "info", "upgrade_succeeded", pending);
+  }
+}
+
 /**
  * Reads both secrets, creating each one that is absent. A fresh install
  * folder means the user data dir was reset, so its old items are replaced.
@@ -212,6 +328,7 @@ export function requestedPort(env, record) {
  * @property {BootstrapConfig} config
  * @property {{ attachmentServiceUrl?: string | undefined }} options
  * @property {BootstrapLogger} logger
+ * @property {string | null} version The running release; null skips the stores' copy.
  */
 
 /**
@@ -219,13 +336,27 @@ export function requestedPort(env, record) {
  * `env` in place.
  * @param {BootstrapInput} input
  */
-export function bootstrap({ dir, env, keychain, config, options, logger }) {
+export function bootstrap({
+  dir,
+  env,
+  keychain,
+  config,
+  options,
+  logger,
+  version,
+}) {
   const fresh = !existsSync(dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   restrictIdentityFiles(path.dirname(dir));
   const store = keychain ?? fileSecretStore(dir);
   const secrets = ensureSecrets(store, fresh);
   log(logger, "info", "secrets_ready", { store: store.kind, fresh });
+
+  if (version === null) {
+    log(logger, "warn", "version_unknown", {});
+  } else {
+    prepareUpgrade({ dir, running: version, logger });
+  }
 
   config.attachments.urlSigningSecret = secrets.attachmentSigning;
   env.TICKET_LANDIA_TOKEN_KEY = secrets.tokenKey;
@@ -299,7 +430,7 @@ export const configSchema = z.strictObject({
  * origin the claim route accepts. `TICKET_LANDIA_CONNECT_PORT` wins, for a
  * stack started with `--connect-port`.
  * @param {BootstrapPluginConfig} config
- * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown> }, BootstrapPluginConfig>}
+ * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: BootstrapLogger }) => Promise<void> }, BootstrapPluginConfig>}
  */
 export default (config) => ({
   name: "ticket-landia-bootstrap",
@@ -317,9 +448,16 @@ export default (config) => ({
         config: ctx.config,
         options: ctx.options,
         logger: ctx.logger,
+        version: runningVersion(),
       });
       if (ctx.renown) Reflect.set(globalThis, HOST_RENOWN, ctx.renown);
       return options;
+    },
+    onDrivesReady: async (ctx) => {
+      const running = runningVersion();
+      if (running !== null) {
+        recordReady({ dir: installDir(), running, logger: ctx.logger });
+      }
     },
   },
 });
