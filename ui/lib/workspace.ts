@@ -3,12 +3,15 @@
 // root (02 "createProject"), plus the five rosters that give the caller a
 // role (04 "Roles as rosters").
 import {
-  useDocumentById,
   useDocumentsByIds,
   useGetDocuments,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
-import { getFullReactorClient, useReactorClient } from "./reactor.js";
+import {
+  getFullReactorClient,
+  useDocumentById,
+  useReactorClient,
+} from "./reactor.js";
 import type { ActionOf, DocumentOf, PHDocument } from "document-model";
 import type { Plan } from "document-models/plan";
 import type { Project } from "document-models/project";

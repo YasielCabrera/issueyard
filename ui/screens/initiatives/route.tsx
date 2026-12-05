@@ -1,5 +1,4 @@
-import { useDocumentById } from "@powerhousedao/reactor-browser";
-import { useDispatch } from "../../lib/reactor.js";
+import { useDispatch, useDocumentById } from "../../lib/reactor.js";
 import { SearchX } from "lucide-react";
 import { Suspense } from "react";
 import { useWorkspaceFiles } from "../../lib/workspace-shell.js";

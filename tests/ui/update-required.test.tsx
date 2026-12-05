@@ -38,6 +38,10 @@ import { OPS, row } from "../views/fixture.js";
 import { renderView, stubLayout } from "../views/harness.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
 import { setMinimumClientVersion } from "../../ui/lib/client-gate.js";
+import {
+  getFullReactorClient,
+  useSelectedDocumentSafe,
+} from "../../ui/lib/reactor.js";
 import { dispatchAsync, type Dispatch } from "../../ui/lib/dispatch.js";
 import { graphqlIndexApi } from "../../ui/lib/index-api.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
@@ -193,7 +197,7 @@ describe("Update required checks again", () => {
         minimumClientVersion: next,
       };
     });
-    api.serverInfo = serverInfo as typeof api.serverInfo;
+    api.serverInfo = serverInfo;
     render(
       <IndexApiProvider api={api}>
         <UpdateRequired />
@@ -353,15 +357,103 @@ function sources(dir: string): string[] {
   });
 }
 
+describe("The reactor client gate", () => {
+  // AC 15-9
+  it("refuses a top-level execute and every other non-read call while update required, and lets reads through", async () => {
+    setMinimumClientVersion("99.0.0");
+    const client = getFullReactorClient()!;
+    expect(() => client.execute("doc", "main", [])).toThrow(
+      expect.objectContaining({ code: "CLIENT_TOO_OLD" }),
+    );
+    expect(() => client.write.execute("doc", "main", [])).toThrow(
+      expect.objectContaining({ code: "CLIENT_TOO_OLD" }),
+    );
+    expect(() =>
+      client.write.drives.moveNode("drive", "node", "folder"),
+    ).toThrow(expect.objectContaining({ code: "CLIENT_TOO_OLD" }));
+    expect(reactor.writes).toEqual([]);
+    expect(reactor.moves).toEqual([]);
+    await expect(client.find({})).resolves.toBeDefined();
+    await expect(client.read.getOperations("doc")).resolves.toBeDefined();
+  });
+
+  // AC 15-9
+  it("lets the same calls through once this build meets the minimum", async () => {
+    setMinimumClientVersion(undefined);
+    await getFullReactorClient()!.execute("doc", "main", []);
+    expect(reactor.writes).toHaveLength(1);
+  });
+
+  // AC 15-9
+  it("guards the dispatch a document hook returns", () => {
+    setMinimumClientVersion("99.0.0");
+    const onErrors = vi.fn();
+    const seen: unknown[] = [];
+    function Probe() {
+      const [, dispatch] = useSelectedDocumentSafe();
+      seen.push(dispatch);
+      return null;
+    }
+    render(<Probe />);
+    (seen[0] as (a: unknown, e: typeof onErrors) => void)({}, onErrors);
+    expect(onErrors).toHaveBeenCalledWith([
+      expect.objectContaining({ code: "CLIENT_TOO_OLD" }),
+    ]);
+  });
+});
+
 describe("The write door", () => {
+  const GATED = [
+    "useDispatch",
+    "useReactorClient",
+    "getFullReactorClient",
+    "addDocument",
+    "useDocumentById",
+    "useDocumentOfType",
+    "useDriveById",
+    "useSelectedDocument",
+    "useSelectedDocumentSafe",
+    "useSelectedDocumentOfType",
+    "useSelectedDrive",
+    "useSelectedDriveSafe",
+    "useReactorHalves",
+    "dispatchActions",
+    "createDispatch",
+  ];
+  const named = new RegExp(
+    String.raw`import\s*(?:type\s*)?\{[^}]*\b(?:${GATED.join("|")})\b[^}]*\}\s*from\s*"@powerhousedao/reactor-browser"`,
+  );
+  const namespace =
+    /import\s*\*\s*as\s+\w+\s+from\s*"@powerhousedao\/reactor-browser"/;
+
   // AC 15-9
   it("is the only importer of the reactor's dispatch, client and document creation under ui/", () => {
     const door = join("ui", "lib", "reactor.ts");
-    const raw =
-      /import\s*(?:type\s*)?\{[^}]*(useDispatch|useReactorClient|getFullReactorClient|addDocument)[^}]*\}\s*from\s*"@powerhousedao\/reactor-browser"/;
-    const offenders = sources("ui").filter(
-      (file) => file !== door && raw.test(readFileSync(file, "utf8")),
-    );
+    const offenders = sources("ui").filter((file) => {
+      if (file === door) return false;
+      const text = readFileSync(file, "utf8");
+      return named.test(text) || namespace.test(text);
+    });
     expect(offenders).toEqual([]);
+  });
+
+  // AC 15-9
+  it("recognises each way of importing past the door", () => {
+    for (const name of GATED)
+      expect(
+        named.test(
+          `import { a, ${name}, b } from "@powerhousedao/reactor-browser";`,
+        ),
+      ).toBe(true);
+    expect(
+      namespace.test(
+        'import * as reactor from "@powerhousedao/reactor-browser";',
+      ),
+    ).toBe(true);
+    expect(
+      named.test(
+        'import { useDocumentsByIds } from "@powerhousedao/reactor-browser";',
+      ),
+    ).toBe(false);
   });
 });
