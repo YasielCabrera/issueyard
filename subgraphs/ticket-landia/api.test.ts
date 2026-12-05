@@ -1,3 +1,7 @@
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Ticket } from "../../document-models/ticket/index.js";
@@ -41,6 +45,7 @@ async function call(
 ): Promise<Result> {
   const headers: Record<string, string> = {
     "content-type": "application/json",
+    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
   };
   if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
   const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {

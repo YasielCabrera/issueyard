@@ -1,5 +1,9 @@
 // The local Switchboard as a test calls it with a bearer token: its own
 // writes, which it signs as the bot, and the first-run routes.
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
 import { initializeAuth } from "document-model";
 
 export type Signer = { address: string; key: string };
@@ -20,6 +24,7 @@ export function switchboardGraphql(switchboardUrl: string, token: string) {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
         authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ query: text, variables }),

@@ -4,6 +4,10 @@
 // function with a file secret store, so the test never writes to the OS
 // keychain of the machine it runs on.
 import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
+import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -146,6 +150,7 @@ async function clearAs(caller: TestIdentity) {
     method: "POST",
     headers: {
       "content-type": "application/json",
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
       authorization: `Bearer ${await caller.bearerToken()}`,
     },
     body: JSON.stringify({ query: CLEAR }),

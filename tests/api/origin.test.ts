@@ -1,6 +1,10 @@
 // The Origin check of 14 §2 on a Switchboard with the origin-check plugin,
 // in the hosted shape: TICKET_LANDIA_ALLOWED_ORIGINS names the accepted
 // pages. The plugin reads the environment at each request.
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import originCheck from "../../hosts/switchboard/plugins/origin-check.js";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -36,6 +40,7 @@ const ACCOUNT = `mutation { createAccount { address } }`;
 async function post(path: string, origin?: string) {
   const headers: Record<string, string> = {
     "content-type": "application/json",
+    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
     authorization: `Bearer ${await alice.bearerToken()}`,
   };
   if (origin) headers.origin = origin;
