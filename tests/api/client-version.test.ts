@@ -118,6 +118,19 @@ describe("client version gate", () => {
   });
 
   // AC 15-9
+  it("refuses every versioned request when the minimum isn't a semver version", async () => {
+    process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = "v2.0.0";
+    try {
+      const answer = await graphql(MUTATION, "3.0.0");
+      expect(answer.errors?.[0]?.extensions).toMatchObject({
+        code: "CLIENT_TOO_OLD",
+      });
+    } finally {
+      process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = MINIMUM;
+    }
+  });
+
+  // AC 15-9
   it("serves the MCP route without the header and refuses a client that declares an older version", async () => {
     const body = { jsonrpc: "2.0", id: 1, method: "ping" };
     const unlabelled = await send("/mcp", undefined, {

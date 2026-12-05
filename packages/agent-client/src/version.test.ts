@@ -19,4 +19,35 @@ describe("client version", () => {
     expect(compareVersions("2.0.0-rc.1", "2.0.0")).toBeLessThan(0);
     expect(compareVersions("2.0.0+build5", "2.0.0")).toBe(0);
   });
+
+  // AC 15-9
+  it("orders prerelease identifiers by semver precedence", () => {
+    const ascending = [
+      "2.0.0-alpha",
+      "2.0.0-alpha.1",
+      "2.0.0-alpha.beta",
+      "2.0.0-beta",
+      "2.0.0-beta.2",
+      "2.0.0-beta.11",
+      "2.0.0-rc.1",
+      "2.0.0-rc.9",
+      "2.0.0-rc.10",
+      "2.0.0",
+    ];
+    for (let i = 1; i < ascending.length; i++) {
+      expect(compareVersions(ascending[i - 1], ascending[i])).toBeLessThan(0);
+      expect(compareVersions(ascending[i], ascending[i - 1])).toBeGreaterThan(
+        0,
+      );
+    }
+  });
+
+  // AC 15-9
+  it("refuses a version that isn't strict semver instead of reading it as 0.x", () => {
+    for (const bad of ["v2.0.0", "2.0", "2", "", "abc", "2.0.0-", "01.0.0"]) {
+      expect(() => compareVersions(bad, "1.0.0")).toThrow(RangeError);
+      expect(() => compareVersions("1.0.0", bad)).toThrow(RangeError);
+    }
+    expect(compareVersions("2.0.0-rc.1+build.5", "2.0.0-rc.1")).toBe(0);
+  });
 });
