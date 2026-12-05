@@ -37,7 +37,9 @@ export type CapturedModel = {
 
 export const captured = new Map<string, CapturedModel>();
 
-export function captureDefinitions(actual: typeof DocumentModel) {
+export function captureDefinitions(
+  actual: typeof DocumentModel,
+): Record<string, unknown> {
   const define = actual.defineDocumentModel as unknown as (
     config: ModelConfig,
   ) => ModelContext;

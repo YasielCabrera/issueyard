@@ -156,7 +156,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         { url: stack.switchboardUrl, owner, renown },
         { seed: 1514, tickets: 1, projects: 1, members: 0 },
       );
-      const projectId = projectIds[0]!;
+      const projectId = projectIds[0];
       const listed = await waitFor(async () => {
         const rows = await listTickets(stack, workspaceId, projectId);
         return rows[0]?.key ? rows[0] : undefined;
@@ -192,7 +192,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           body: comment,
           internal: false,
           at,
-        } as never),
+        }),
       );
       await execute(
         Ticket.actions.addAttachment({
@@ -229,7 +229,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         {
           method: "PUT",
           headers: { "content-type": "application/octet-stream", ...headers },
-          body: BYTES as Uint8Array<ArrayBuffer>,
+          body: BYTES,
         },
       );
       expect(uploaded.status).toBe(200);

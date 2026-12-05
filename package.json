@@ -94,6 +94,7 @@
     "desktop:ci": "node tests/desktop/stack.ts",
     "check:links": "node scripts/check-links.ts docs/specs",
     "criteria": "node scripts/criteria/main.ts",
+    "released-versions": "node --import ./tests/harness/register-native-ts.mjs document-models/released-versions.ts --write",
     "seed": "node --import ./tests/harness/register-native-ts.mjs scripts/seed/cli.ts",
     "spike:q18": "node --import ./tests/harness/register-native-ts.mjs spikes/q18/run.ts",
     "spike:q17": "node --import ./tests/harness/register-native-ts.mjs spikes/q17/run.ts",
