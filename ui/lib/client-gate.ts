@@ -34,8 +34,3 @@ export class ClientTooOldError extends Error {
     super("Update the app to make changes.");
   }
 }
-
-/** Throws `ClientTooOldError` while the gate is closed. */
-export function assertWritable(): void {
-  if (minimum !== undefined) throw new ClientTooOldError(minimum);
-}

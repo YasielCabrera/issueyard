@@ -23,7 +23,7 @@ import {
   CLIENT_TOO_OLD_MESSAGE,
   clientTooOld,
   tooOldDetails,
-} from "../../subgraphs/ticket-landia/client-version.js";
+} from "../shared/index.js";
 import { RateLimited, Unauthorized } from "./client.js";
 import { assertSecretRefAllowed } from "./connections.js";
 import { remoteBodyHash, parse } from "./body.js";

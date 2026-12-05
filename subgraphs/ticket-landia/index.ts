@@ -17,14 +17,17 @@ import {
   onIndexChanged,
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
-import { onRosterOperation } from "../../processors/shared/index.js";
+import {
+  minimumClientVersion,
+  onRosterOperation,
+} from "../../processors/shared/index.js";
 import * as admin from "./admin.js";
 import {
   RosterSync,
   type OwnedWorkspace,
   type RosterOperation,
 } from "./roster-sync.js";
-import { minimumClientVersion, withClientGate } from "./client-version.js";
+import { withClientGate } from "./client-version.js";
 import { fail, unauthenticated } from "./errors.js";
 import * as github from "./github.js";
 import { cycleEntries } from "./cycles.js";

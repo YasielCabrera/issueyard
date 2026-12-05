@@ -1,7 +1,8 @@
-import release from "../../../package.json" with { type: "json" };
-
-/** The release this build belongs to: the root `package.json` version (15 "Upgrades and version skew"). */
-export const CLIENT_VERSION: string = release.version;
+/**
+ * The release this build belongs to. `packages/` can't import the root
+ * `package.json`, so version.test.ts holds this equal to its version.
+ */
+export const CLIENT_VERSION = "1.0.0";
 
 /** Sent by Connect, the bridge and this package on every call (17 "Naming"). */
 export const CLIENT_VERSION_HEADER = "X-Ticket-Landia-Client-Version";

@@ -15,7 +15,7 @@ import {
   CLIENT_TOO_OLD_MESSAGE,
   clientTooOld,
   tooOldDetails,
-} from "../../subgraphs/ticket-landia/client-version.js";
+} from "../shared/index.js";
 import { documentViewReader, globalOperations } from "../shared/index.js";
 import { TicketIndex } from "../ticket-index/index.js";
 import { handleMcp } from "./mcp.js";

@@ -5,7 +5,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setMinimumClientVersion } from "../../ui/lib/client-gate.js";
-import { dispatchAsync } from "../../ui/lib/dispatch.js";
+import { dispatchAsync, type Dispatch } from "../../ui/lib/dispatch.js";
 import { graphqlIndexApi } from "../../ui/lib/index-api.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
@@ -58,8 +58,8 @@ describe("Update required", () => {
     renderBanner("1.0.0");
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 
-    const dispatch = vi.fn((_actions, _onErrors, onSuccess) =>
-      onSuccess({}, { rejected: [] }),
+    const dispatch = vi.fn<Dispatch<unknown>>((_actions, _onErrors, done) =>
+      done?.({}, { rejected: [] }),
     );
     await dispatchAsync(dispatch, { type: "CREATE_TICKET" });
     expect(dispatch).toHaveBeenCalledOnce();

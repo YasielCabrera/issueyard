@@ -48,7 +48,7 @@ describe("ticket-landia-mcp against a server above its version", () => {
       { stdio: ["ignore", "ignore", "pipe"] },
     );
     let stderr = "";
-    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk));
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
     const status = await new Promise<number | null>((done) =>
       child.on("close", done),
     );
