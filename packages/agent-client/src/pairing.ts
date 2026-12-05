@@ -91,6 +91,15 @@ export async function pollPairing(
   return (await response.json()) as PairPoll;
 }
 
+/** Below `minimum`; a minimum that isn't a version counts as above. */
+function isBelow(version: string, minimum: string): boolean {
+  try {
+    return compareVersions(version, minimum) < 0;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * "Update required" (15 "Upgrades and version skew"): the line to show when
  * the server's `minimumClientVersion` is above this build's, else undefined.
@@ -116,7 +125,7 @@ export async function updateRequired(
       data?: { publicServerInfo?: { minimumClientVersion?: string } };
     };
     const minimum = body.data?.publicServerInfo?.minimumClientVersion;
-    return minimum && compareVersions(CLIENT_VERSION, minimum) < 0
+    return minimum && isBelow(CLIENT_VERSION, minimum)
       ? `Update required: ${serverUrl} needs ticket-landia-mcp ${minimum} or newer and this is ${CLIENT_VERSION}. Update ticket-landia-mcp and run it again.`
       : undefined;
   } catch {

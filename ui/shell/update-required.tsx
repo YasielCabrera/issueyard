@@ -8,26 +8,54 @@ import {
 import { useIndexApi } from "../lib/use-index-api.js";
 import { t } from "../strings/index.js";
 
+const RETRY_FIRST_MS = 2_000;
+const RETRY_MAX_MS = 60_000;
+const RECHECK_MS = 10 * 60_000;
+
 /**
  * Blocks writes and says "Update required" when the Switchboard's
  * `minimumClientVersion` is above this build's version. Queries keep
- * answering, so the screens behind it still show their data.
+ * answering, so the screens behind it still show their data. A failed check
+ * retries with a capped backoff; a good one repeats every ten minutes and
+ * whenever the window regains focus or the network returns. Writes are never
+ * held while a check is pending: Connect is local-first and works offline.
  */
 export function UpdateRequired() {
   const api = useIndexApi();
   const [minimum, setMinimum] = useState<string>();
   useEffect(() => {
+    if (!api) return;
     let current = true;
-    api?.serverInfo().then(
-      (info) => {
+    let running = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      if (running) return;
+      running = true;
+      clearTimeout(timer);
+      let delay = RECHECK_MS;
+      try {
+        const info = await api.serverInfo();
         if (!current) return;
+        failures = 0;
         setMinimumClientVersion(info.minimumClientVersion);
         setMinimum(updateRequiredFor());
-      },
-      () => {},
-    );
+      } catch {
+        delay = Math.min(RETRY_FIRST_MS * 2 ** failures++, RETRY_MAX_MS);
+      } finally {
+        running = false;
+      }
+      if (current) timer = setTimeout(() => void check(), delay);
+    };
+    const recheck = () => void check();
+    void check();
+    window.addEventListener("focus", recheck);
+    window.addEventListener("online", recheck);
     return () => {
       current = false;
+      clearTimeout(timer);
+      window.removeEventListener("focus", recheck);
+      window.removeEventListener("online", recheck);
     };
   }, [api]);
   if (!minimum) return null;

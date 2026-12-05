@@ -12,6 +12,25 @@ import {
 export const minimumClientVersion = (): string =>
   process.env.TICKET_LANDIA_MIN_CLIENT_VERSION || CLIENT_VERSION;
 
+const MINIMUM_VARIABLE = "TICKET_LANDIA_MIN_CLIENT_VERSION";
+
+/**
+ * Throws, naming the variable and the expected form, when the configured
+ * minimum isn't a version. The server calls it at startup: a typo must stop
+ * the start, not lock every client out without a word.
+ */
+export function assertMinimumClientVersion(): void {
+  try {
+    compareVersions(minimumClientVersion(), CLIENT_VERSION);
+  } catch {
+    throw new Error(
+      `${MINIMUM_VARIABLE}="${minimumClientVersion()}" is not a version. Use x.y.z or x.y.z-pre, for example 2.0.0.`,
+    );
+  }
+}
+
+let reportedMalformedMinimum = false;
+
 type Headers = Pick<globalThis.Headers, "get"> | Record<string, unknown>;
 
 /** The version a request declared, from a `Headers` or a Node header map. */
@@ -46,6 +65,14 @@ export function clientTooOld(
   } catch {
     // A malformed header, or a malformed minimum, refuses the request: a
     // typo in the environment must not switch the gate off.
+    if (!reportedMalformedMinimum) {
+      try {
+        assertMinimumClientVersion();
+      } catch (error) {
+        reportedMalformedMinimum = true;
+        console.error((error as Error).message);
+      }
+    }
     return true;
   }
 }
