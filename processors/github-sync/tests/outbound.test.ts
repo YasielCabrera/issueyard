@@ -509,6 +509,7 @@ describe("attachments", () => {
 
   // AC 08-29
   // AC 14-12
+  // AC 08-47
   it("pushes an attachment as a stand-in with an opaque id and round-trips its ref through a GitHub edit", async () => {
     const { repo, repositoryId } = await imported({ count: 0 });
     const description = `See ![design.png](${ref}) for the layout.`;
@@ -542,7 +543,51 @@ describe("attachments", () => {
     expect(JSON.stringify(known.body)).not.toMatch(/[0-9a-f]{64}|attachment:/);
   });
 
+  // AC 08-47
+  it("answers 404 to a member who can't read the ticket's restricted project, and 200 once its roster holds them", async () => {
+    world = await World.start();
+    await world.workspace();
+    await world.project("WEB", { readers: [] });
+    await world.connectGhCli();
+    const repo = world.github.addRepo({ owner: "acme", name: "api" });
+    const repositoryId = await world.bind(repo);
+    await world.settle();
+    const ticketId = await world.nativeTicket({
+      description: `[spec.pdf](${ref})`,
+    });
+    await world.as(ALICE, ticketId, [
+      Ticket.actions.requestPublish({ repositoryId, at: at() }),
+    ]);
+    await world.advance(35_000, 5_000);
+    const id = /ticket-landia:file=([A-Za-z0-9_-]+)/.exec(
+      repo.issues[0].body!,
+    )![1];
+    const file = (caller: string) =>
+      world.route("GET", "github/files/:opaqueId", caller, {
+        params: { opaqueId: id },
+      });
+    const state = (caller: string) =>
+      world.route("GET", "github/tickets/:ticketId", caller, {
+        params: { ticketId },
+      });
+
+    expect((await file(ALICE)).status).toBe(200);
+    expect((await file(BOB)).status).toBe(404);
+    expect((await state(BOB)).status).toBe(404);
+
+    (
+      world.docs.get("roster-project-web")!.state.global as {
+        members: string[];
+      }
+    ).members.push(BOB);
+    const opened = await file(BOB);
+    expect(opened.status).toBe(200);
+    expect(opened.body).toMatchObject({ ticketId, workspaceSlug: "acme" });
+    expect((await state(BOB)).status).toBe(200);
+  });
+
   // AC 14-12
+  // AC 08-47
   it("links a stand-in to the hosted Connect by opaque id when the origin is set", async () => {
     process.env.TICKET_LANDIA_CONNECT_URL = "https://tl.acme.dev";
     const { repo, repositoryId } = await imported({ count: 0 });

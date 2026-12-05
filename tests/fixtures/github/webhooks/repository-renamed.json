@@ -1,0 +1,32 @@
+{
+  "synthetic": true,
+  "source": "Synthetic: built from the payload shapes in GitHub's webhook events documentation (docs.github.com/en/webhooks/webhook-events-and-payloads), trimmed to the fields github-sync reads. Replace with recordings from the sandbox organization once the production App exists.",
+  "event": "repository",
+  "payload": {
+    "action": "renamed",
+    "changes": {
+      "repository": {
+        "name": {
+          "from": "api"
+        }
+      }
+    },
+    "repository": {
+      "id": 1,
+      "name": "api2",
+      "full_name": "acme/api2",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "id": 9
+      }
+    },
+    "installation": {
+      "id": 1
+    },
+    "sender": {
+      "login": "octocat",
+      "id": 583231
+    }
+  }
+}

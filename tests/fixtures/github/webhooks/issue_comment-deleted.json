@@ -1,0 +1,41 @@
+{
+  "synthetic": true,
+  "source": "Synthetic: built from the payload shapes in GitHub's webhook events documentation (docs.github.com/en/webhooks/webhook-events-and-payloads), trimmed to the fields github-sync reads. Replace with recordings from the sandbox organization once the production App exists.",
+  "event": "issue_comment",
+  "payload": {
+    "action": "deleted",
+    "issue": {
+      "number": 1,
+      "title": "Issue 1",
+      "state": "open",
+      "user": {
+        "login": "octocat",
+        "id": 583231
+      },
+      "labels": [],
+      "assignees": [],
+      "body": "Body"
+    },
+    "comment": {
+      "id": 501,
+      "body": "Gone"
+    },
+    "repository": {
+      "id": 1,
+      "name": "api",
+      "full_name": "acme/api",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "id": 9
+      }
+    },
+    "installation": {
+      "id": 1
+    },
+    "sender": {
+      "login": "octocat",
+      "id": 583231
+    }
+  }
+}
