@@ -118,6 +118,25 @@ describe("client version gate", () => {
   });
 
   // AC 15-9
+  it("answers 401 before 426 to a caller that isn't signed in", async () => {
+    const routes = [
+      ["GET", "/github/status?workspaceId=w"],
+      ["POST", "/agents/pairings"],
+      ["GET", "/agents/pairings/p"],
+      ["POST", "/agents/pairings/p/reject"],
+    ] as const;
+    for (const [method, path] of routes) {
+      const refused = await send(path, undefined, {
+        method,
+        body: {},
+        signedIn: false,
+      });
+      expect(refused.status, `${method} ${path}`).toBe(401);
+      await refused.arrayBuffer();
+    }
+  });
+
+  // AC 15-9
   it("refuses every versioned request when the minimum isn't a semver version", async () => {
     process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = "v2.0.0";
     try {
