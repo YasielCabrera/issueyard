@@ -67,6 +67,7 @@ async function graphql<T>(
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${token}`,
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
       },
       body: JSON.stringify({ query, variables }),
     },
