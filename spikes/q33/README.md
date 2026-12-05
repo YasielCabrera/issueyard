@@ -2,18 +2,23 @@
 
 Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode (`tests/desktop/stack.ts`), with headless Chromium from `chrome-headless-shell` 1248 and Playwright's Chromium.
 
-**Browser part: passed with the Renown double.** A signed-out Connect signs in through the redirect under `requireAuthenticatedCaller`, the claim with a real token makes the address the admin without a restart, and `ctx.user` on a route carries the app key. The same sign-in against the real Renown is step 1 of the [wallet checklist](../wallet-checklist.md). The window part stays open for chunk 5 ([Still open](#still-open)), so Q33 stays open in [13](../../docs/specs/13-open-questions.md).
+**Browser part: passed with the Renown double.** A signed-out Connect signs in through the redirect under `requireAuthenticatedCaller`, the claim with a real token makes the address the admin without a restart, and `ctx.user` on a route carries the app key. The same sign-in against the real Renown is step 1 of the [wallet checklist](../wallet-checklist.md). **Window part, 2026-12-05: mixed.** Sign-in into the Tauri window passes with the double. The installed app does not start its stack, the staged stack lacks the OS keychain binding, and the shell can't move the Switchboard's port ([Window part](#window-part-results-of-2026-12-05)). The real-Renown run stays open ([Still open](#still-open)), so Q33 stays open in [13](../../docs/specs/13-open-questions.md).
 
 ## Scripts
 
-| Script                                                     | Shows                                                                                                                                                                                                                  |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node spikes/q33/hook-experiment.ts [port]`                | What `transformServerOptions` may change. It writes a throwaway host, `hosts/q33-probe/host.js`, which is the desktop Switchboard member plus `observe-plugin.js`. It starts the host twice and removes the host file. |
-| `node spikes/q33/browser-probe.ts <url> [seconds]`         | What a signed-out browser sees: console lines, exceptions, failed requests, workers, and the page text.                                                                                                                |
-| `pnpm test:desktop`                                        | The stack tests in `tests/desktop/stack.test.ts`, which start the stack the same way, now with the Renown double: the claim with a real token.                                                                         |
-| `pnpm exec playwright test -c tests/e2e --project=desktop` | The first run in a browser: redirect sign-in through the double, the claim, the signed-in shell, a second account, the offline first run and the offline start (`tests/e2e/desktop/`).                                 |
-| `pnpm spike:q33-route-user`                                | What `ctx.user` holds on a package route with `auth: "renown"`: an in-process Switchboard with auth on and a throwaway subgraph, [`route-user-subgraph.ts`](route-user-subgraph.ts).                                   |
-| `pnpm spike:q33-second-tab`                                | Two Connect tabs in one browser context on the desktop stack: each tab's Web Locks, banner and the worker targets.                                                                                                     |
+| Script                                                                             | Shows                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node spikes/q33/hook-experiment.ts [port]`                                        | What `transformServerOptions` may change. It writes a throwaway host, `hosts/q33-probe/host.js`, which is the desktop Switchboard member plus `observe-plugin.js`. It starts the host twice and removes the host file.                                    |
+| `node spikes/q33/browser-probe.ts <url> [seconds]`                                 | What a signed-out browser sees: console lines, exceptions, failed requests, workers, and the page text.                                                                                                                                                   |
+| `pnpm test:desktop`                                                                | The stack tests in `tests/desktop/stack.test.ts`, which start the stack the same way, now with the Renown double: the claim with a real token.                                                                                                            |
+| `pnpm exec playwright test -c tests/e2e --project=desktop`                         | The first run in a browser: redirect sign-in through the double, the claim, the signed-in shell, a second account, the offline first run and the offline start (`tests/e2e/desktop/`).                                                                    |
+| `pnpm spike:q33-route-user`                                                        | What `ctx.user` holds on a package route with `auth: "renown"`: an in-process Switchboard with auth on and a throwaway subgraph, [`route-user-subgraph.ts`](route-user-subgraph.ts).                                                                      |
+| `pnpm spike:q33-second-tab`                                                        | Two Connect tabs in one browser context on the desktop stack: each tab's Web Locks, banner and the worker targets.                                                                                                                                        |
+| `node spikes/q33/window-staged.ts`                                                 | Window part, item 2: what the staged stack (`hosts/desktop/tauri-shell/dist-stack/`) carries: the bootstrap plugin and the `@napi-rs/keyring` binaries.                                                                                                   |
+| `node spikes/q33/window-installed.ts [--reuse-install]`                            | Window part, installed app (Windows): installs the NSIS build per user, launches the installed exe, then starts the staged stack on its own with the shell's data folder, and cleans up (uninstall, data folders, both credentials). Dev identifier only. |
+| `node --import ./tests/harness/register-native-ts.mjs spikes/q33/window-signin.ts` | Window part, items 1 and 4: `ph run desktop dev` with `RENOWN_URL` at the double, WebView2 driven over its DevTools port: sign-in, claim, host-key approval, the window's origin, the keychain.                                                           |
+| `node --import ./tests/harness/register-native-ts.mjs spikes/q33/window-port.ts`   | Window part, item 3: the Switchboard's port from `TICKET_LANDIA_SWITCHBOARD_PORT` and from `port` in `install.json`, under the shell.                                                                                                                     |
+| `spikes/q33/window-lib.ts`, `window-dev.ts`                                        | Shared: the shell's per-user paths and cleanup, and the dev-window launcher with the DevTools port.                                                                                                                                                       |
 
 ## Results
 
@@ -179,13 +184,75 @@ all tabs closed, a new tab: boots; held by a new client; pending: none
 
 **For users.** One Connect tab per browser profile. A second tab shows "Waiting for another Connect tab" until every tab is closed, so the hint to close or reload "the other Connect tabs" doesn't work as written. The desktop window holds one page and is unaffected. Report it to Powerhouse with `second-tab.ts`.
 
+## Window part: results of 2026-12-05
+
+This part was listed as "For chunk 5, with the Tauri window". It ran on Windows 11 with Powerhouse `6.3.0-dev.17`, `@tauri-apps/cli` 2.13.0, `tauri` 2.13.0, `ph-desktop-shell` 0.1.2 and WebView2 158, with the scaffold's dev identifier `inc.powerhouse.desktop.ticket-landia`. The probes drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` lets Playwright attach to the window's WebView2, so a script evaluates and clicks inside the Tauri window itself. The probe outputs are in the chunk 5 lane notes, `t1-*.json`.
+
+| Item                                                                            | Result                                                                                                |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1. Sign-in returns into the window, and the page's origin                       | **Passes with the double** in `ph run desktop dev`                                                    |
+| 2. The staged stack carries `bootstrap.js` and the `@napi-rs/keyring` binary    | **Fails**: the plugin is staged, the keychain binding is not                                          |
+| 3. The installed app starts the stack                                           | **Fails**: the installed app never starts it (not in the plan's list; found while running item 2)     |
+| 4. `--switchboard-port` from `TICKET_LANDIA_SWITCHBOARD_PORT` or `install.json` | **Fails**: neither moves the Switchboard                                                              |
+| 5. The OS keychain on Windows                                                   | **Passes in the dev window** (both Credential Manager items); the staged stack falls back to the file |
+
+### Sign-in into the window: passes with the double, origin `http://127.0.0.1:6879`
+
+`window-signin.ts` starts `ph run desktop dev` with `RENOWN_URL` at the Renown double and opens `/onboarding` in the window. The shell offers `window.phDesktop` (`openExternal`, `switchIdentity`, `update`), so the first-run page's "Sign in with Renown" calls `phDesktop.openExternal` with the double's console URL (`/console?session=…&connect=…&app=…`), which the shell hands to the default browser. The probe approves that session through the double's HTTP API, as a person would on the page. Then, with no manual step:
+
+```text
+install.json: { address: 0xaaae…2c74 (the double's "owner"), claimedAt: … }
+the first-run page moves on to the host-key step; its link also goes through openExternal
+the second console session approved; the Switchboard logs host_key_delegated for that address
+window page after both: http://127.0.0.1:6879/onboarding (no popup, no second window)
+Origin header on the window's 7 requests to the Switchboard: http://127.0.0.1:6879
+```
+
+So the redirect never leaves the window: with the shell's `openExternal` the sign-in is Renown's console session, the polling page stays where it is, and the claim and the host-key approval land. The page's origin is Connect's pinned loopback origin, which the claim route and `origin-check` accept. The decision rule holds: the bootstrap stays and the `signIn` fallback is not taken. The probe ran three times: it passed twice and timed out once at 60 s waiting for the sign-in button on the first-run page; the cause wasn't found, and a re-run passed.
+
+### The staged stack lacks `@napi-rs/keyring`: fails
+
+`window-staged.ts`: `dist-stack/hosts/desktop/plugins/bootstrap.js` is present. `dist-stack/node_modules/@napi-rs/keyring` and every `@napi-rs/keyring-<platform>` binary are absent (511 packages staged). The staged `package.json` lists three dependencies, `host-core`, `ph-run` and `switchboard`. `keychainSecretStore` then returns null and the bootstrap uses `secrets.json` in the install folder, as on a machine without a keychain.
+
+**Cause, from `bundleStack` and `pieceDependencies` in `@powerhousedao/desktop`.** The runner writes the staged dependencies from three sources only: `ph-run` and `host-core`, the plugin entries of the host files that are package names (`pluginPackagesOf` skips every `./` path, so the bootstrap plugin adds nothing), and `pieceDependencies`. The last one keeps a name from the project's own `dependencies` only when it appears in the manifests or the code under `dist/node/pieces/` of the staged stack. This project has no `dependencies` (everything is a `devDependency`) and no pieces, so the list stays empty. Moving `@napi-rs/keyring` to `dependencies` doesn't change that: nothing under `dist/node/pieces/` names it, and `bootstrap.js` is copied as a host file, which the runner never scans.
+
+**No supported setting in the product.** `runner.vendorStack`, `phCliVersion`, `phCliSpec` and `bundleBackend` don't take extra packages (`phCliSpec` is one quoted `npm install` argument), and `app.json` has no field for it. The ways around it are all outside what the runner supports: a dummy piece that names the package, a published plugin package that depends on the keyring (a registry install brings the `optionalDependencies` of the build host), or committing the binding under `hosts/`. None is taken here.
+
+**What each platform gets.** The staging is an `npm install --omit=dev` on the build machine, so even with the package named only that machine's binary package (`@napi-rs/keyring-win32-x64-msvc` on this one) lands in the stack. That fits the runner's model, because the installers (`tauriBundlesForHost`) and the node sidecar are per build host too: the Windows build ships the Windows binding, and the macOS and Linux builds ship theirs.
+
+The smallest upstream fix: let `pieceDependencies` also keep a `dependencies` entry that the staged `hosts/` files name, the same quoted-name test it runs on the pieces. Until then the desktop uses `secrets.json` (mode `0600`) next to the install record, the fallback of [15](../../docs/specs/15-deployment-and-operations.md#per-install-secrets), and an installed app never reaches the OS keychain.
+
+### The installed app never starts its stack: fails
+
+`window-installed.ts` installs the 74 MB NSIS build per user (`/S`, 126 to 163 s, 484 MB under `%LOCALAPPDATA%\ticket-landia`) and launches the installed exe. `http://127.0.0.1:7879/health` never answers (90 s), no `node` sidecar starts, and the shell log stops after `root : %APPDATA%\inc.powerhouse.desktop.ticket-landia`. The window is on `http://127.0.0.1:6879/`, but that is the shell's own sign-in server, and `/sign-in.html` and `/` return the same loading page.
+
+The cause is in `ph-desktop-shell` 0.1.2 `lib.rs:490`: with a bundled stack, it checks `app.asset_resolver().get("sign-in.html").is_some()` to decide whether the app has a sign-in page, and if so it opens the gate and starts nothing until someone has signed in. `AssetResolver::get` calls `get_asset` (`tauri-2.13.0/src/manager/mod.rs`), which tries `<path>`, `<path>.html`, `<path>/index.html` and then falls back to `index.html` (line 434). The runner always embeds `ui/index.html` (the loading page), so in a packaged build the lookup for `sign-in.html` always succeeds, and the generated app (no `signIn` in `app.json`, so no `sign-in.html` and no script) waits on a gate that nothing can finish. `ph run desktop dev` doesn't embed the assets (`get_for_scheme` reads `frontendDist` from disk under `devUrl`), so the same shell starts the stack there.
+
+**No fix without forking the shell (checked 2026-12-05).**
+
+- **Pin an earlier `tauri`.** The `index.html` fallback is in `get_asset` of tauri 2.0.0, 2.4.0, 2.8.0 and 2.13.0 (read from the crate sources), and `ph-desktop-shell` asks for `tauri = "2"`, so no 2.x release lacks it.
+- **A runner or `app.json` setting.** `projectShell` (`shell-*.mjs`) writes `build.frontendDist: "./ui"` and `ui/index.html` unconditionally, and deletes a stale `ui/sign-in.html` when `signIn` is off. `app.json` has no field that changes either, and the shell reads no setting for the check. The only other way to skip it is `PH_RUN_PROJECT` and `PH_RUN_CLI` in the environment (`supervised_mode`), which an installed app doesn't have. `runner.shell.project` selects a hand-maintained shell, which is a fork.
+- **A newer shell.** `ph-desktop-shell` 0.1.3-dev.21 (crates.io, 2026-12-05) has the same line at `lib.rs:490`. `@powerhousedao/desktop` 6.3.0-dev.18 carries the same `shell-*.mjs` (same crate floor 0.1.2, same file hash), so moving the Powerhouse line doesn't change it.
+
+The smallest upstream fix: have the shell test for the sign-in page without the fallback, for example by reading the embedded asset list (`asset_resolver().iter()` and a key of `sign-in.html`), or by reading `signIn` from `tauri.conf.json`, which the runner can write. Until then the installed app can't start (the 15-15 install). The way out that needs no upstream change is `signIn: true` in `app.json`, which makes the gate real: the gate decides the folder and the admin before the stack starts. That is a product decision, not taken here.
+
+The staged stack alone is fine. Started as the shell does (the installed `node.exe`, `ph-run run desktop`, `PH_USER_DATA_DIR` at the shell's data folder), it answers `/health` 200, `POST /api/ticket-landia/bootstrap/claim` without a token answers 401 (the plugin ran and the route exists), and `${userData}/.ph/ticket-landia/` is created under `%APPDATA%\inc.powerhouse.desktop.ticket-landia`. The secrets are in `secrets.json`, with no Credential Manager item. The probe uninstalls, deletes the data folders and both credentials afterwards, and checks that nothing is left.
+
+### The port: fails
+
+`window-port.ts` asks for 17979, once through `TICKET_LANDIA_SWITCHBOARD_PORT` and once through `port` in `install.json`. Both starts bind 7879 and log `port_override_not_applied` (`requested: 17979, bound: 7879`). The shell passes no `--switchboard-port` to `ph run desktop`, and `app.json` has no field for one, so the Switchboard stays on its pinned port (`strictPort`: a busy port fails the start instead of moving it), so on an installed app the port changes only with a build that carries another `reactor.port` ([15](../../docs/specs/15-deployment-and-operations.md#the-pinned-port)), and the env variable and the install record's `port` do nothing.
+
+### The keychain on Windows
+
+In the dev window the bootstrap logs `secrets_ready … "store":"keychain"` and Credential Manager holds `install-<hash of %APPDATA%\<identifier>\.ph\ticket-landia>.ticket-landia/token-key` and `…/attachment-signing`. In the staged stack the same code logs `"store":"file"`, for the reason above. macOS and Linux (Secret Service) were not run; the staging gap is the same on every platform.
+
+### What follows
+
+- Both defects need an upstream change or a product decision ([the start](#the-installed-app-never-starts-its-stack-fails) and [the keychain](#the-staged-stack-lacks-napi-rskeyring-fails) above): no pin, setting or product file fixes either without forking the shell or leaving the supported runner surface. The lead decides whether the installed app takes `signIn: true` and whether the desktop accepts the file store until the runner stages the keychain binding.
+- Not run: the real-Renown sign-in in the window (B7, below), and macOS and Linux.
+
 ## Still open
 
-For the real service, in a browser with a wallet: the same redirect sign-in and claim, step 1 of the [wallet checklist](../wallet-checklist.md).
+For the real service, in a browser with a wallet: the same redirect sign-in and claim, step 1 of the [wallet checklist](../wallet-checklist.md). The same step in the installed window is part of it.
 
-For chunk 5, with the Tauri window:
-
-1. The redirect sign-in returns into the window, and the origin of the window's page. Note that `openRenown()` hands the sign-in to `window.phDesktop.openExternal` when the shell offers it, and then signs in through Renown's console session (`consoleLogin`) instead of the redirect.
-2. The staged desktop build carries `hosts/desktop/plugins/bootstrap.js` and the packages it imports, including the `@napi-rs/keyring` binary for each platform.
-3. Whether the shell can start the stack with `--switchboard-port` from `TICKET_LANDIA_SWITCHBOARD_PORT` or the install record's `port`.
-4. The OS keychain on Windows and macOS, and on Linux with a Secret Service.
+For chunk 5, with the Tauri window, the part above ran; what remains of it is the installed app's start, the keychain staging and the port, which the product changes in "What follows" settle.
