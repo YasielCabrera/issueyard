@@ -26,6 +26,10 @@ import { Project } from "../../../document-models/project/index.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
 import { Ticket } from "../../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../../document-models/ticket/policy.js";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../../packages/agent-client/src/version.js";
 import { t } from "../../../ui/strings/index.js";
 import { type Desktop, expect, finishFirstRun } from "./fixture.js";
 
@@ -82,6 +86,7 @@ function graphql(url: string, token: () => Promise<string>): Graphql {
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${await token()}`,
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
       },
       body: JSON.stringify({ query, variables }),
     });

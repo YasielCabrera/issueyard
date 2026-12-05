@@ -18,6 +18,7 @@ import {
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
 import {
+  assertMinimumClientVersion,
   minimumClientVersion,
   onRosterOperation,
 } from "../../processors/shared/index.js";
@@ -792,6 +793,7 @@ export class TicketLandiaSubgraph extends Subgraph {
   }
 
   override onSetup(): Promise<void> {
+    assertMinimumClientVersion();
     this.startRosterSync();
     watchSync(this);
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();

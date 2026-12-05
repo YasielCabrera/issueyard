@@ -89,6 +89,9 @@ export class FakeReactor {
     },
   };
 
+  /** The full client's own `execute`, beside the browser halves'. */
+  execute = this.write.execute;
+
   read = {
     newDocument: async (documentType: string) => {
       this.created += 1;

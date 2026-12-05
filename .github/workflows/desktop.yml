@@ -8,7 +8,8 @@
 # owner provides"). Each signing step switches on by its own secrets; an
 # artifact of a build that was not signed carries `-unsigned` in its name, and
 # a tag publishes only the signed ones. Linux has no OS signature check, so
-# its installers are never named `-unsigned` and a tag always publishes them.
+# its installers are never named `-unsigned`; they ride along in a release
+# that a signed Windows or macOS build opens, and never open one alone.
 name: desktop
 
 on:
@@ -135,10 +136,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           rm -rf artifacts/*-unsigned
-          files=$(find artifacts -type f)
-          if [ -z "$files" ]; then
-            echo "::warning::No platform was signed, so nothing is attached to $TAG. The unsigned installers stay in the run's artifacts."
+          # Linux is always releasable, so it alone isn't a release: wait for
+          # a signed Windows or macOS build.
+          if [ ! -d artifacts/desktop-windows ] && [ ! -d artifacts/desktop-macos ]; then
+            echo "::warning::No platform was signed, so no release is created for $TAG. The unsigned installers stay in the run's artifacts."
             exit 0
           fi
+          files=$(find artifacts -type f)
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" --notes ""
           echo "$files" | xargs -d '\n' gh release upload "$TAG" --clobber

@@ -15,13 +15,30 @@ export const clientVersionHeaders = {
 };
 
 let minimum: string | undefined;
+const reported = new Set<string>();
 
-/** Records what `serverInfo` reported; a version this build meets lifts the gate. */
+/**
+ * Records what `serverInfo` reported; a version this build meets lifts the
+ * gate. A minimum that isn't a version keeps writes refused (and is logged
+ * once), the way the server refuses on one.
+ */
 export function setMinimumClientVersion(version: string | undefined): void {
-  minimum =
-    version !== undefined && compareVersions(CLIENT_VERSION, version) < 0
-      ? version
-      : undefined;
+  if (version === undefined) {
+    minimum = undefined;
+    return;
+  }
+  try {
+    minimum =
+      compareVersions(CLIENT_VERSION, version) < 0 ? version : undefined;
+  } catch (error) {
+    minimum = version;
+    if (!reported.has(version)) {
+      reported.add(version);
+      console.error(
+        `The server's minimum client version "${version}" is not a version: ${(error as Error).message}`,
+      );
+    }
+  }
 }
 
 /** The minimum version this build is below, or undefined while writes are allowed. */

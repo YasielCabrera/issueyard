@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { updateRequired } from "./pairing.js";
 import { CLIENT_VERSION, compareVersions } from "./version.js";
 
 describe("client version", () => {
@@ -49,5 +50,36 @@ describe("client version", () => {
       expect(() => compareVersions("1.0.0", bad)).toThrow(RangeError);
     }
     expect(compareVersions("2.0.0-rc.1+build.5", "2.0.0-rc.1")).toBe(0);
+  });
+});
+
+describe("updateRequired", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const answer = (minimumClientVersion: string) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              data: { publicServerInfo: { minimumClientVersion } },
+            }),
+          ),
+      ),
+    );
+
+  // AC 15-9
+  it("reports update required for a minimum above this build and for one that isn't a version", async () => {
+    answer("99.0.0");
+    expect(await updateRequired("https://example.test")).toContain("99.0.0");
+    answer("two");
+    expect(await updateRequired("https://example.test")).toContain("two");
+  });
+
+  // AC 15-9
+  it("reports nothing when this build meets the minimum", async () => {
+    answer("1.0.0");
+    expect(await updateRequired("https://example.test")).toBeUndefined();
   });
 });

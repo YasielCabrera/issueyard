@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -37,6 +38,10 @@ import { OPS, row } from "../views/fixture.js";
 import { renderView, stubLayout } from "../views/harness.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
 import { setMinimumClientVersion } from "../../ui/lib/client-gate.js";
+import {
+  getFullReactorClient,
+  useSelectedDocumentSafe,
+} from "../../ui/lib/reactor.js";
 import { dispatchAsync, type Dispatch } from "../../ui/lib/dispatch.js";
 import { graphqlIndexApi } from "../../ui/lib/index-api.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
@@ -112,6 +117,20 @@ describe("Update required", () => {
   });
 
   // AC 15-9
+  it("fails closed and logs once when the server's minimum isn't a version", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderBanner("two");
+    expect(await screen.findByText(t("update.required"))).toBeTruthy();
+    setMinimumClientVersion("two");
+    expect(error).toHaveBeenCalledOnce();
+    const dispatch = vi.fn();
+    await expect(
+      dispatchAsync(dispatch, { type: "CREATE_TICKET" }),
+    ).rejects.toMatchObject({ code: "CLIENT_TOO_OLD" });
+    error.mockRestore();
+  });
+
+  // AC 15-9
   it("shows nothing and lets writes through when this build meets the minimum", async () => {
     renderBanner("1.0.0");
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -164,6 +183,80 @@ function renderOutdatedView(
     around: banner,
   });
 }
+
+describe("Update required checks again", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function renderFlaky(answers: (string | Error)[]) {
+    const api = new FakeIndexApi();
+    const serverInfo = vi.fn(async () => {
+      const next = answers.length > 1 ? answers.shift()! : answers[0];
+      if (next instanceof Error) throw next;
+      return {
+        ...(await FakeIndexApi.prototype.serverInfo.call(api)),
+        minimumClientVersion: next,
+      };
+    });
+    api.serverInfo = serverInfo;
+    render(
+      <IndexApiProvider api={api}>
+        <UpdateRequired />
+      </IndexApiProvider>,
+    );
+    return serverInfo;
+  }
+  const banner = () => screen.queryByText(t("update.required"));
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  // AC 15-9
+  it("retries a failed check with a growing delay, and gates once one answers", async () => {
+    vi.useFakeTimers();
+    const serverInfo = renderFlaky([
+      new Error("offline"),
+      new Error("offline"),
+      "99.0.0",
+    ]);
+    await tick(0);
+    expect(serverInfo).toHaveBeenCalledTimes(1);
+    expect(banner()).toBeNull();
+    await tick(2_000);
+    expect(serverInfo).toHaveBeenCalledTimes(2);
+    await tick(3_999);
+    expect(serverInfo).toHaveBeenCalledTimes(2);
+    await tick(1);
+    expect(serverInfo).toHaveBeenCalledTimes(3);
+    expect(banner()).toBeTruthy();
+  });
+
+  // AC 15-9
+  it("caps the retry delay", async () => {
+    vi.useFakeTimers();
+    const serverInfo = renderFlaky([new Error("offline")]);
+    await tick(10 * 60_000);
+    const calls = serverInfo.mock.calls.length;
+    await tick(60_000);
+    expect(serverInfo.mock.calls.length).toBe(calls + 1);
+  });
+
+  // AC 15-9
+  it("sees a minimum raised mid-session after ten minutes, and on focus or coming online", async () => {
+    vi.useFakeTimers();
+    const serverInfo = renderFlaky(["1.0.0", "99.0.0", "1.0.0", "99.0.0"]);
+    await tick(0);
+    expect(banner()).toBeNull();
+    await tick(10 * 60_000 - 1);
+    expect(banner()).toBeNull();
+    await tick(1);
+    expect(banner()).toBeTruthy();
+    window.dispatchEvent(new Event("focus"));
+    await tick(0);
+    expect(banner()).toBeNull();
+    window.dispatchEvent(new Event("online"));
+    await tick(0);
+    expect(banner()).toBeTruthy();
+    expect(serverInfo).toHaveBeenCalledTimes(4);
+  });
+});
 
 describe("Update required through the screens", () => {
   // AC 15-9
@@ -264,15 +357,103 @@ function sources(dir: string): string[] {
   });
 }
 
+describe("The reactor client gate", () => {
+  // AC 15-9
+  it("refuses a top-level execute and every other non-read call while update required, and lets reads through", async () => {
+    setMinimumClientVersion("99.0.0");
+    const client = getFullReactorClient()!;
+    expect(() => client.execute("doc", "main", [])).toThrow(
+      expect.objectContaining({ code: "CLIENT_TOO_OLD" }),
+    );
+    expect(() => client.write.execute("doc", "main", [])).toThrow(
+      expect.objectContaining({ code: "CLIENT_TOO_OLD" }),
+    );
+    expect(() =>
+      client.write.drives.moveNode("drive", "node", "folder"),
+    ).toThrow(expect.objectContaining({ code: "CLIENT_TOO_OLD" }));
+    expect(reactor.writes).toEqual([]);
+    expect(reactor.moves).toEqual([]);
+    await expect(client.find({})).resolves.toBeDefined();
+    await expect(client.read.getOperations("doc")).resolves.toBeDefined();
+  });
+
+  // AC 15-9
+  it("lets the same calls through once this build meets the minimum", async () => {
+    setMinimumClientVersion(undefined);
+    await getFullReactorClient()!.execute("doc", "main", []);
+    expect(reactor.writes).toHaveLength(1);
+  });
+
+  // AC 15-9
+  it("guards the dispatch a document hook returns", () => {
+    setMinimumClientVersion("99.0.0");
+    const onErrors = vi.fn();
+    const seen: unknown[] = [];
+    function Probe() {
+      const [, dispatch] = useSelectedDocumentSafe();
+      seen.push(dispatch);
+      return null;
+    }
+    render(<Probe />);
+    (seen[0] as (a: unknown, e: typeof onErrors) => void)({}, onErrors);
+    expect(onErrors).toHaveBeenCalledWith([
+      expect.objectContaining({ code: "CLIENT_TOO_OLD" }),
+    ]);
+  });
+});
+
 describe("The write door", () => {
+  const GATED = [
+    "useDispatch",
+    "useReactorClient",
+    "getFullReactorClient",
+    "addDocument",
+    "useDocumentById",
+    "useDocumentOfType",
+    "useDriveById",
+    "useSelectedDocument",
+    "useSelectedDocumentSafe",
+    "useSelectedDocumentOfType",
+    "useSelectedDrive",
+    "useSelectedDriveSafe",
+    "useReactorHalves",
+    "dispatchActions",
+    "createDispatch",
+  ];
+  const named = new RegExp(
+    String.raw`import\s*(?:type\s*)?\{[^}]*\b(?:${GATED.join("|")})\b[^}]*\}\s*from\s*"@powerhousedao/reactor-browser"`,
+  );
+  const namespace =
+    /import\s*\*\s*as\s+\w+\s+from\s*"@powerhousedao\/reactor-browser"/;
+
   // AC 15-9
   it("is the only importer of the reactor's dispatch, client and document creation under ui/", () => {
     const door = join("ui", "lib", "reactor.ts");
-    const raw =
-      /import\s*(?:type\s*)?\{[^}]*(useDispatch|useReactorClient|getFullReactorClient|addDocument)[^}]*\}\s*from\s*"@powerhousedao\/reactor-browser"/;
-    const offenders = sources("ui").filter(
-      (file) => file !== door && raw.test(readFileSync(file, "utf8")),
-    );
+    const offenders = sources("ui").filter((file) => {
+      if (file === door) return false;
+      const text = readFileSync(file, "utf8");
+      return named.test(text) || namespace.test(text);
+    });
     expect(offenders).toEqual([]);
+  });
+
+  // AC 15-9
+  it("recognises each way of importing past the door", () => {
+    for (const name of GATED)
+      expect(
+        named.test(
+          `import { a, ${name}, b } from "@powerhousedao/reactor-browser";`,
+        ),
+      ).toBe(true);
+    expect(
+      namespace.test(
+        'import * as reactor from "@powerhousedao/reactor-browser";',
+      ),
+    ).toBe(true);
+    expect(
+      named.test(
+        'import { useDocumentsByIds } from "@powerhousedao/reactor-browser";',
+      ),
+    ).toBe(false);
   });
 });
