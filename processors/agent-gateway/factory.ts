@@ -6,7 +6,16 @@ import type {
 import type { IHttpScope } from "@powerhousedao/shared/processors";
 import type { PHDocumentHeader } from "document-model";
 import type { Kysely } from "kysely";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type {
+  IncomingHttpHeaders,
+  IncomingMessage,
+  ServerResponse,
+} from "node:http";
+import {
+  CLIENT_TOO_OLD_MESSAGE,
+  clientTooOld,
+  tooOldDetails,
+} from "../../subgraphs/ticket-landia/client-version.js";
 import { documentViewReader, globalOperations } from "../shared/index.js";
 import { TicketIndex } from "../ticket-index/index.js";
 import { handleMcp } from "./mcp.js";
@@ -129,6 +138,24 @@ function pairingFailure(error: unknown): Response {
   return Response.json({ error: error.message, code: error.code }, { status });
 }
 
+const tooOld = (
+  headers: Headers | IncomingHttpHeaders,
+): Response | undefined =>
+  clientTooOld(headers)
+    ? Response.json(
+        { error: CLIENT_TOO_OLD_MESSAGE, ...tooOldDetails() },
+        { status: 426 },
+      )
+    : undefined;
+
+/** A pairing route that answers 426 `CLIENT_TOO_OLD` to a client below the minimum. */
+function current<Args extends [Request, ...unknown[]]>(
+  handler: (...args: Args) => Promise<Response>,
+) {
+  return async (...args: Args) =>
+    tooOld(args[0].headers) ?? (await handler(...args));
+}
+
 function register(
   http: IHttpScope,
   ready: Promise<Opened>,
@@ -148,91 +175,100 @@ function register(
     },
   });
 
-  http.post("agents/pairings", async (req, ctx) => {
-    if (!ctx.user) return unauthenticated();
-    const { db, deps } = await ready;
-    const member = ctx.user.address.toLowerCase();
-    const body = (await req.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    const workspaceId =
-      typeof body.workspaceId === "string" ? body.workspaceId : "";
-    const workspace = await loadWorkspace(deps.read, deps.index, workspaceId);
-    if (!workspace || !(await deps.isMember(workspace, member)))
-      return Response.json(
-        { error: "This workspace doesn't exist or you can't see it." },
-        { status: 404 },
-      );
-    let renew: NewPairing["renew"];
-    if (typeof body.agentId === "string") {
-      const agent = workspace.agents.find((item) => item.id === body.agentId);
-      if (!agent || agent.onBehalfOf !== member || agent.revokedAt)
+  http.post(
+    "agents/pairings",
+    current(async (req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const { db, deps } = await ready;
+      const member = ctx.user.address.toLowerCase();
+      const body = (await req.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      const workspaceId =
+        typeof body.workspaceId === "string" ? body.workspaceId : "";
+      const workspace = await loadWorkspace(deps.read, deps.index, workspaceId);
+      if (!workspace || !(await deps.isMember(workspace, member)))
         return Response.json(
-          { error: "This agent isn't yours, or it was revoked." },
+          { error: "This workspace doesn't exist or you can't see it." },
           { status: 404 },
         );
-      renew = {
-        agentId: agent.id,
-        appKey: agent.appKey,
-        label: agent.label,
-        access: agent.access,
-        mayPostToGitHub: agent.mayPostToGitHub,
-        defaultProjectId: agent.defaultProjectId ?? null,
-      };
-    }
-    try {
-      const created = await createPairing(
+      let renew: NewPairing["renew"];
+      if (typeof body.agentId === "string") {
+        const agent = workspace.agents.find((item) => item.id === body.agentId);
+        if (!agent || agent.onBehalfOf !== member || agent.revokedAt)
+          return Response.json(
+            { error: "This agent isn't yours, or it was revoked." },
+            { status: 404 },
+          );
+        renew = {
+          agentId: agent.id,
+          appKey: agent.appKey,
+          label: agent.label,
+          access: agent.access,
+          mayPostToGitHub: agent.mayPostToGitHub,
+          defaultProjectId: agent.defaultProjectId ?? null,
+        };
+      }
+      try {
+        const created = await createPairing(
+          db,
+          {
+            workspaceId: workspace.id,
+            member,
+            label: body.label,
+            access: body.access,
+            mayPostToGitHub: body.mayPostToGitHub,
+            defaultProjectId: body.defaultProjectId,
+            renew,
+          },
+          new Date(),
+        );
+        return Response.json(created, { status: 201 });
+      } catch (error) {
+        return pairingFailure(error);
+      }
+    }),
+  );
+
+  http.get(
+    "agents/pairings/:id",
+    current(async (_req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const { db } = await ready;
+      const view = await memberView(
         db,
-        {
-          workspaceId: workspace.id,
-          member,
-          label: body.label,
-          access: body.access,
-          mayPostToGitHub: body.mayPostToGitHub,
-          defaultProjectId: body.defaultProjectId,
-          renew,
-        },
+        ctx.params.id,
+        ctx.user.address.toLowerCase(),
         new Date(),
       );
-      return Response.json(created, { status: 201 });
-    } catch (error) {
-      return pairingFailure(error);
-    }
-  });
+      return view
+        ? Response.json(view)
+        : Response.json(
+            { error: "This pairing doesn't exist." },
+            { status: 404 },
+          );
+    }),
+  );
 
-  http.get("agents/pairings/:id", async (_req, ctx) => {
-    if (!ctx.user) return unauthenticated();
-    const { db } = await ready;
-    const view = await memberView(
-      db,
-      ctx.params.id,
-      ctx.user.address.toLowerCase(),
-      new Date(),
-    );
-    return view
-      ? Response.json(view)
-      : Response.json(
-          { error: "This pairing doesn't exist." },
-          { status: 404 },
-        );
-  });
-
-  http.post("agents/pairings/:id/reject", async (_req, ctx) => {
-    if (!ctx.user) return unauthenticated();
-    const { db } = await ready;
-    const done = await rejectPairing(
-      db,
-      ctx.params.id,
-      ctx.user.address.toLowerCase(),
-    );
-    return done
-      ? Response.json({ status: "rejected" })
-      : Response.json(
-          { error: "This pairing doesn't exist." },
-          { status: 404 },
-        );
-  });
+  http.post(
+    "agents/pairings/:id/reject",
+    current(async (_req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const { db } = await ready;
+      const done = await rejectPairing(
+        db,
+        ctx.params.id,
+        ctx.user.address.toLowerCase(),
+      );
+      return done
+        ? Response.json({ status: "rejected" })
+        : Response.json(
+            { error: "This pairing doesn't exist." },
+            { status: 404 },
+          );
+    }),
+  );
 
   // The bridge has no key the Switchboard knows yet: the code and the
   // pairing id are the proof (10 "Pairing", 14 §2 "Callers without a token").
@@ -241,6 +277,10 @@ function register(
     path: "agents/pair",
     auth: "public",
     handler: async (req, res) => {
+      if (clientTooOld(req.headers)) {
+        json(res, 426, { error: CLIENT_TOO_OLD_MESSAGE, ...tooOldDetails() });
+        return;
+      }
       const { db } = await ready;
       let body: unknown;
       try {
@@ -259,37 +299,41 @@ function register(
     },
   });
 
-  http.get("agents/pair/:id", { auth: "public" }, async (_req, ctx) => {
-    const { db, deps } = await ready;
-    const view = await bridgeView(
-      db,
-      ctx.params.id,
-      new Date(),
-      async (row) => {
-        const workspace = await loadWorkspace(
-          deps.read,
-          deps.index,
-          row.workspace_id,
-        );
-        const projects = await projectsOf(deps.index, row.workspace_id);
-        return {
-          status: "approved",
-          agentId: row.agent_id as string,
-          access: row.access === "READ_ONLY" ? "read-only" : "tickets",
-          address: row.member_address,
-          workspace: {
-            id: row.workspace_id,
-            name: workspace?.name ?? "",
-            slug: workspace?.slug ?? "",
-          },
-          projects: projects
-            .filter((project) => !project.archived)
-            .map((project) => ({ key: project.key, name: project.name })),
-        };
-      },
-    );
-    return Response.json(view);
-  });
+  http.get(
+    "agents/pair/:id",
+    { auth: "public" },
+    current(async (_req, ctx) => {
+      const { db, deps } = await ready;
+      const view = await bridgeView(
+        db,
+        ctx.params.id,
+        new Date(),
+        async (row) => {
+          const workspace = await loadWorkspace(
+            deps.read,
+            deps.index,
+            row.workspace_id,
+          );
+          const projects = await projectsOf(deps.index, row.workspace_id);
+          return {
+            status: "approved",
+            agentId: row.agent_id as string,
+            access: row.access === "READ_ONLY" ? "read-only" : "tickets",
+            address: row.member_address,
+            workspace: {
+              id: row.workspace_id,
+              name: workspace?.name ?? "",
+              slug: workspace?.slug ?? "",
+            },
+            projects: projects
+              .filter((project) => !project.archived)
+              .map((project) => ({ key: project.key, name: project.name })),
+          };
+        },
+      );
+      return Response.json(view);
+    }),
+  );
 }
 
 export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (

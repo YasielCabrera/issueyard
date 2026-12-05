@@ -13,6 +13,8 @@ import {
   agentCrypto,
   AgentClient,
   claimPairing,
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
   fingerprint,
   outputErrors,
   pollPairing,
@@ -41,6 +43,7 @@ export async function memberFetch(
     method: init.method ?? (init.body === undefined ? "GET" : "POST"),
     headers: {
       "content-type": "application/json",
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
       ...(member
         ? { authorization: `Bearer ${await member.bearerToken()}` }
         : {}),
@@ -191,6 +194,7 @@ export async function pairAgent(
         method: "POST",
         headers: {
           "content-type": "application/json",
+          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
           authorization: `Bearer ${await bearer()}`,
         },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),

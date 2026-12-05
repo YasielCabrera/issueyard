@@ -4,7 +4,8 @@
  * approve and revoke mutations, and the Renown approval that delegates the
  * agent's key to the member.
  */
-import { IndexApiError } from "../../../lib/index-api.js";
+import { clientVersionHeaders } from "../../../lib/client-gate.js";
+import { IndexApiError, refuseWhenOutdated } from "../../../lib/index-api.js";
 
 export type PairingStatus =
   | "waiting"
@@ -63,6 +64,7 @@ export function httpAgentsApi(options: {
     const token = await options.token();
     return {
       "content-type": "application/json",
+      ...clientVersionHeaders,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     };
   };
@@ -92,6 +94,7 @@ export function httpAgentsApi(options: {
     query: string,
     variables: Record<string, unknown>,
   ): Promise<T> {
+    refuseWhenOutdated(query);
     let response: Response;
     try {
       response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {

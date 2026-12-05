@@ -12,6 +12,10 @@ import {
   listedTools,
   outputErrors,
 } from "../../packages/agent-client/src/schema.js";
+import {
+  CLIENT_TOO_OLD_MESSAGE,
+  clientTooOld,
+} from "../../subgraphs/ticket-landia/client-version.js";
 import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
 import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
@@ -226,6 +230,11 @@ export async function handleMcp(
 ): Promise<void> {
   if (!input.user) {
     send(res, rpcError(null, -32001, "Sign in to continue.", 401));
+    return;
+  }
+  // Our clients label themselves; a third-party MCP client has no version to fall behind.
+  if (clientTooOld(req.headers, false)) {
+    send(res, rpcError(null, -32000, CLIENT_TOO_OLD_MESSAGE, 426));
     return;
   }
   if (req.method !== "POST") {

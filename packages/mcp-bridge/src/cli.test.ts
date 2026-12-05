@@ -1,4 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -25,5 +27,56 @@ describe("ticket-landia-mcp", () => {
     );
     expect(run.status).toBe(1);
     expect(run.stderr).toContain("neither https nor 127.0.0.1");
+  });
+});
+
+describe("ticket-landia-mcp against a server above its version", () => {
+  async function runAgainst(minimum: string, args: string[]) {
+    const server = createServer((request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify({
+          data: { publicServerInfo: { minimumClientVersion: minimum } },
+        }),
+      );
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    const child = spawn(
+      process.execPath,
+      [BIN, ...args.map((arg) => arg.replace("PORT", String(port)))],
+      { stdio: ["ignore", "ignore", "pipe"] },
+    );
+    let stderr = "";
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk));
+    const status = await new Promise<number | null>((done) =>
+      child.on("close", done),
+    );
+    server.close();
+    return { status, stderr };
+  }
+
+  // AC 15-9
+  it("prints Update required and exits without pairing", async () => {
+    const run = await runAgainst("99.0.0", [
+      "pair",
+      "http://127.0.0.1:PORT",
+      "--code",
+      "ABCDEFGHJK",
+    ]);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("Update required");
+    expect(run.stderr).toContain("99.0.0");
+  });
+
+  // AC 15-9
+  it("goes on to pair when the server's minimum is met", async () => {
+    const run = await runAgainst("1.0.0", [
+      "pair",
+      "http://127.0.0.1:PORT",
+      "--code",
+      "ABCDEFGHJK",
+    ]);
+    expect(run.stderr).not.toContain("Update required");
   });
 });

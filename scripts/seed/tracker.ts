@@ -10,6 +10,10 @@
 import type { IReactorClient } from "@powerhousedao/reactor";
 import { addRelationshipAction } from "@powerhousedao/reactor";
 import { creationActions, generateId, type Action } from "document-model";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
 import { Ticket } from "../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../document-models/ticket/policy.js";
@@ -70,6 +74,7 @@ function caller(url: string, owner: TestIdentity): Call {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
         authorization: `Bearer ${await owner.bearerToken()}`,
       },
       body: JSON.stringify({ query, variables }),

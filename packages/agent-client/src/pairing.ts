@@ -3,6 +3,12 @@
  * Switchboard and the bridge, and the bridge's two calls that need no
  * bearer token.
  */
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+  compareVersions,
+} from "./version.js";
+
 /** 32 symbols without 0, 1, I and O, so a code reads back cleanly (14 §5). */
 export const PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -52,7 +58,10 @@ export async function claimPairing(
 ): Promise<{ pairingId: string } | { error: string; status: number }> {
   const response = await fetch(`${apiBase(serverUrl)}/agents/pair`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+    },
     body: JSON.stringify(input),
   });
   const body = (await response.json().catch(() => ({}))) as {
@@ -76,7 +85,41 @@ export async function pollPairing(
 ): Promise<PairPoll> {
   const response = await fetch(
     `${apiBase(serverUrl)}/agents/pair/${encodeURIComponent(pairingId)}`,
+    { headers: { [CLIENT_VERSION_HEADER]: CLIENT_VERSION } },
   );
   if (!response.ok) return { status: "expired" };
   return (await response.json()) as PairPoll;
+}
+
+/**
+ * "Update required" (15 "Upgrades and version skew"): the line to show when
+ * the server's `minimumClientVersion` is above this build's, else undefined.
+ * A server that doesn't answer is not a reason to refuse here: the first
+ * call reports it.
+ */
+export async function updateRequired(
+  serverUrl: string,
+): Promise<string | undefined> {
+  try {
+    const response = await fetch(
+      `${new URL(apiBase(serverUrl)).origin}/graphql/ticket-landia-public`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          query: "{ publicServerInfo { minimumClientVersion } }",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const body = (await response.json()) as {
+      data?: { publicServerInfo?: { minimumClientVersion?: string } };
+    };
+    const minimum = body.data?.publicServerInfo?.minimumClientVersion;
+    return minimum && compareVersions(CLIENT_VERSION, minimum) < 0
+      ? `Update required: ${serverUrl} needs ticket-landia-mcp ${minimum} or newer and this is ${CLIENT_VERSION}. Update ticket-landia-mcp and run it again.`
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }

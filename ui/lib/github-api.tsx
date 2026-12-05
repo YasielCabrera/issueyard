@@ -7,6 +7,7 @@ import {
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { clientVersionHeaders, updateRequiredFor } from "./client-gate.js";
 import { switchboardOrigin } from "./use-index-api.js";
 
 export type LocalAccount = {
@@ -205,6 +206,15 @@ const MUTATIONS = {
   setMemberGitHub: `mutation SetMemberGitHub($workspaceId: PHID!, $address: EthereumAddress, $connectionId: OID) { setMemberGitHub(workspaceId: $workspaceId, address: $address, connectionId: $connectionId) }`,
 };
 
+/** A write is refused locally while this build is below the server's minimum. */
+function refuseWhenOutdated(): void {
+  if (updateRequiredFor() !== undefined)
+    throw new GitHubApiError(
+      "CLIENT_TOO_OLD",
+      "Update the app to make changes.",
+    );
+}
+
 export function httpGitHubApi(options: {
   origin: string;
   token: () => Promise<string | undefined>;
@@ -215,6 +225,7 @@ export function httpGitHubApi(options: {
     const token = await options.token();
     return {
       "content-type": "application/json",
+      ...clientVersionHeaders,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     };
   };
@@ -229,6 +240,7 @@ export function httpGitHubApi(options: {
         (entry): entry is [string, string] => !!entry[1],
       ),
     ).toString();
+    if (method === "POST") refuseWhenOutdated();
     let response: Response;
     try {
       response = await fetchFn(
@@ -257,6 +269,7 @@ export function httpGitHubApi(options: {
     field: string,
     variables: Record<string, unknown>,
   ): Promise<T> {
+    refuseWhenOutdated();
     let response: Response;
     try {
       response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {

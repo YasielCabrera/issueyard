@@ -16,6 +16,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, isAbsolute, relative, resolve } from "node:path";
 import { apiBase } from "./pairing.js";
+import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./version.js";
 import {
   BRIDGE_ONLY,
   isWriteTool,
@@ -35,7 +36,6 @@ import {
 const TOKEN_SECONDS = 60 * 60;
 const RENEW_BEFORE_MS = 5 * 60 * 1000;
 export const CLIENT_NAME = "ticket-landia-mcp";
-export const CLIENT_VERSION = "0.1.0";
 
 export type ToolResult = {
   content: { type: "text"; text: string }[];
@@ -218,6 +218,7 @@ export class AgentClient {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
           authorization: `Bearer ${await this.#bearer()}`,
+          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
@@ -358,6 +359,7 @@ export class AgentClient {
             method: "PUT",
             headers: {
               "content-type": "application/octet-stream",
+              [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
               ...target.uploadHeaders,
               ...(own
                 ? { authorization: `Bearer ${await this.#bearer()}` }

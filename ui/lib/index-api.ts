@@ -5,6 +5,7 @@
 // subgraphs/ticket-landia/schema.ts produces, so a field renamed in the
 // contract fails a test. Tests render screens against the fake in
 // ui/screens/testing/fake-index-api.ts.
+import { clientVersionHeaders, updateRequiredFor } from "./client-gate.js";
 
 export type StatusCategory =
   | "BACKLOG"
@@ -391,6 +392,18 @@ export class IndexApiError extends Error {
   }
 }
 
+/** Throws `CLIENT_TOO_OLD` for a mutation while this build is below the server's minimum (15 "Upgrades and version skew"). */
+export function refuseWhenOutdated(query: string): void {
+  if (!query.trimStart().startsWith("mutation")) return;
+  const minimum = updateRequiredFor();
+  if (minimum !== undefined)
+    throw new IndexApiError(
+      "CLIENT_TOO_OLD",
+      "Update the app to make changes.",
+      { minimumClientVersion: minimum },
+    );
+}
+
 /** The error code of anything a call threw: a GraphQL code, or `NETWORK`. */
 export const errorCode = (error: unknown) =>
   error instanceof IndexApiError ? error.code : "NETWORK";
@@ -417,6 +430,7 @@ export function graphqlIndexApi(options: {
     name: Exclude<OperationName, "indexChanges">,
     variables: Record<string, unknown> = {},
   ): Promise<T> {
+    refuseWhenOutdated(INDEX_OPERATIONS[name]);
     const token = await options.token();
     let response: Response;
     try {
@@ -424,6 +438,7 @@ export function graphqlIndexApi(options: {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          ...clientVersionHeaders,
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ query: INDEX_OPERATIONS[name], variables }),

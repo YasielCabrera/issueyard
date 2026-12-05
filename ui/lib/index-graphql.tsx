@@ -7,7 +7,8 @@ import {
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { IndexApiError } from "./index-api.js";
+import { clientVersionHeaders } from "./client-gate.js";
+import { IndexApiError, refuseWhenOutdated } from "./index-api.js";
 import { switchboardOrigin } from "./use-index-api.js";
 
 /** Sends one operation and returns its `data` object. */
@@ -31,6 +32,7 @@ export function indexGraphql(options: {
     query: string,
     variables: Record<string, unknown> = {},
   ): Promise<T> => {
+    refuseWhenOutdated(query);
     const token = await options.token();
     let response: Response;
     try {
@@ -38,6 +40,7 @@ export function indexGraphql(options: {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          ...clientVersionHeaders,
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ query, variables }),

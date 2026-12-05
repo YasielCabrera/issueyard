@@ -1,5 +1,6 @@
 // Dispatching to a document and learning whether it applied (docs, "Show
 // rejected actions"): a promise over the dispatch callbacks.
+import { assertWritable } from "./client-gate.js";
 import { systemClock, type Clock } from "./clock.js";
 
 export type Dispatch<A> = (
@@ -8,9 +9,19 @@ export type Dispatch<A> = (
   onSuccess?: (document: unknown, outcome: { rejected: Error[] }) => void,
 ) => void;
 
-/** Resolves when every action applied; rejects with the first rejection. */
+/**
+ * Resolves when every action applied; rejects with the first rejection.
+ * Rejects with `ClientTooOldError`, without dispatching, below the server's
+ * minimum client version.
+ */
 export function dispatchAsync<A>(dispatch: Dispatch<A>, actions: A | A[]) {
   return new Promise<void>((resolve, reject) => {
+    try {
+      assertWritable();
+    } catch (error) {
+      reject(error);
+      return;
+    }
     let failed = false;
     dispatch(
       actions,
