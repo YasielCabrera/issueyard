@@ -95,7 +95,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
     afterAll(async () => {
       await renown?.stop();
       rmSync(dataDir, { recursive: true, force: true });
-    });
+    }, 60_000);
 
     const reactor = async <T>(
       stack: DesktopStack,
