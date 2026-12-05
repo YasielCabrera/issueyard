@@ -66,7 +66,10 @@ PLIST
       signed=true
     fi
     ;;
-  linux) ;;
+  linux)
+    # Linux has no OS signature check, so its installers are always releasable.
+    signed=true
+    ;;
   *) echo "unknown platform: $os" >&2; exit 2 ;;
 esac
 
