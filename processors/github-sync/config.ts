@@ -47,6 +47,12 @@ export const PUBLISH_MAX_WAIT_MS = 2 * 60_000;
 export const PUSH_RETRY_MS = [30_000, 120_000, 480_000, 1_800_000];
 export const PUSH_RETRY_HOURLY_FOR_MS = 24 * 60 * 60_000;
 export const LABEL_CACHE_MS = 10 * 60_000;
+/** 08 "Webhooks": a repository with a delivery in the last 24 h is polled every 10 min. */
+export const POLL_WEBHOOK_MS = 10 * 60_000;
+export const WEBHOOK_HEALTHY_MS = 24 * 60 * 60_000;
+export const WEBHOOK_DEBOUNCE_MS = 2_000;
+/** GitHub accepts an app JWT for at most ten minutes. */
+export const APP_JWT_TTL_MS = 9 * 60_000;
 
 export function appClientId(): string {
   return (
@@ -110,4 +116,20 @@ export function readEnvToken(name: string): string | undefined {
 /** The hosted Connect's public origin; unset on a desktop, where attachment stand-ins carry no link (08 "Body rendering"). */
 export function connectUrl(): string | null {
   return process.env.TICKET_LANDIA_CONNECT_URL?.trim() || null;
+}
+
+/** The team's own GitHub App (08 "Hosted Switchboards"); none on a desktop or an unconfigured home. */
+export function appCredentials():
+  | { appId: string; privateKey: string }
+  | undefined {
+  const appId = process.env.TICKET_LANDIA_GITHUB_APP_ID?.trim();
+  const privateKey = process.env.TICKET_LANDIA_GITHUB_PRIVATE_KEY?.replaceAll(
+    "\\n",
+    "\n",
+  ).trim();
+  return appId && privateKey ? { appId, privateKey } : undefined;
+}
+
+export function webhookSecret(): string | undefined {
+  return process.env.TICKET_LANDIA_GITHUB_WEBHOOK_SECRET?.trim() || undefined;
 }

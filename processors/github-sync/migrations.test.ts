@@ -126,6 +126,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "open_issue_count",
     "comments_checked_at",
   ],
+  repository_deliveries: ["repository_id", "last_delivery_at"],
 };
 
 describe("github-sync tables", () => {

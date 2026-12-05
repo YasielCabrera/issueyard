@@ -21,7 +21,7 @@ import {
 } from "../shared/index.js";
 import { indexLookups } from "../ticket-index/index.js";
 import { tableRateLimits } from "./client.js";
-import { appClientId } from "./config.js";
+import { appClientId, isDesktop } from "./config.js";
 import {
   addGitHubConnection as addConnection,
   removeGitHubConnection as removeConnection,
@@ -35,6 +35,7 @@ import { logGitHub } from "./log.js";
 import { up } from "./migrations.js";
 import { GithubSync } from "./processor.js";
 import { registerRoutes } from "./routes.js";
+import { registerWebhooks } from "./webhooks.js";
 import type { GithubSyncDB } from "./schema.js";
 import { GithubSyncService, type Role, type ServicePorts } from "./service.js";
 import { TokenSources, execFileText, type ExecFile } from "./sources.js";
@@ -160,7 +161,16 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
       portsOf(module, store),
       () => hook()?.clientId ?? appClientId(),
     );
-    if (module.http) registerRoutes(module.http, () => githubSync());
+    if (module.http) {
+      registerRoutes(module.http, () => githubSync());
+      if (!isDesktop())
+        service.webhooks = await registerWebhooks(module.http, () =>
+          githubSync(),
+        ).catch((error: unknown) => {
+          logGitHub("webhooks_failed", { error: String(error) }, "warn");
+          return undefined;
+        });
+    }
     setGitHubPushQueue((ticketId, options) =>
       service.enqueuePush(ticketId, {
         hold: options.hold as SyncedField[] | undefined,

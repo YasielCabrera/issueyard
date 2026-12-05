@@ -25,6 +25,8 @@ import {
   tooOldDetails,
 } from "../shared/index.js";
 import { RateLimited, Unauthorized } from "./client.js";
+import { installationRef, listInstallations } from "./app.js";
+import { APP_ENDPOINT, repoEndpoint } from "./webhooks.js";
 import { assertSecretRefAllowed } from "./connections.js";
 import { remoteBodyHash, parse } from "./body.js";
 import { GitHubError } from "./errors.js";
@@ -58,6 +60,8 @@ type RouteSpec = {
   /** Where the workspace comes from: a query or body field, or the path. */
   target: Target;
   desktopOnly?: boolean;
+  /** Answers `404` on a desktop: the team's app and its webhooks are a hosted thing (08 "Hosted Switchboards"). */
+  hostedOnly?: boolean;
   handle(service: GithubSyncService, call: Call): Promise<unknown>;
 };
 
@@ -138,6 +142,30 @@ export const ROUTES: RouteSpec[] = [
     role: "MEMBER",
     target: "workspace",
     handle: grantFor,
+  },
+  {
+    method: "GET",
+    path: "github/app/installations",
+    role: "ADMIN",
+    target: "workspace",
+    hostedOnly: true,
+    handle: appInstallations,
+  },
+  {
+    method: "GET",
+    path: "github/webhooks",
+    role: "ADMIN",
+    target: "workspace",
+    hostedOnly: true,
+    handle: webhookEndpoints,
+  },
+  {
+    method: "POST",
+    path: "github/webhooks/rotate",
+    role: "ADMIN",
+    target: "workspace",
+    hostedOnly: true,
+    handle: rotateWebhook,
   },
   {
     method: "GET",
@@ -366,6 +394,14 @@ export async function serve(
     const role = workspaceId ? await sync.roleOf(workspaceId, caller) : null;
     if (!workspaceId || !role)
       return json({ code: "NOT_FOUND", message: "Not found." }, 404);
+    const projectId = await projectOfTarget(
+      sync,
+      spec.target,
+      ctx.params,
+      url.searchParams,
+    );
+    if (projectId && !(await sync.canReadProject(projectId, caller, role)))
+      return json({ code: "NOT_FOUND", message: "Not found." }, 404);
     if (RANK[role] < RANK[spec.role])
       return json(
         {
@@ -375,7 +411,7 @@ export async function serve(
         },
         403,
       );
-    if (spec.desktopOnly && !isDesktop())
+    if ((spec.desktopOnly && !isDesktop()) || (spec.hostedOnly && isDesktop()))
       return json({ code: "NOT_FOUND", message: "Not found." }, 404);
     sync.scheduler.noteActivity(workspaceId);
     const result = await spec.handle(sync, {
@@ -390,6 +426,35 @@ export async function serve(
   } catch (error) {
     return failure(error);
   }
+}
+
+/** The project a route's target lives in, for the restricted-project check. */
+async function projectOfTarget(
+  service: GithubSyncService,
+  target: Target,
+  params: Record<string, string>,
+  query: URLSearchParams,
+): Promise<string | undefined> {
+  if (target === "project") return params.projectId;
+  if (target === "projectQuery") return query.get("projectId") ?? undefined;
+  if (target === "repository")
+    return (await service.tables.binding(params.repositoryId))?.projectId;
+  if (target === "ticket" || target === "file") {
+    const ticketId =
+      target === "ticket"
+        ? params.ticketId
+        : (
+            await service.tables.db
+              .selectFrom("attachment_links")
+              .select("document_id")
+              .where("id", "=", params.opaqueId)
+              .executeTakeFirst()
+          )?.document_id;
+    return ticketId
+      ? ticketOf(await service.ports.read(ticketId))?.projectId
+      : undefined;
+  }
+  return undefined;
 }
 
 async function workspaceOf(
@@ -575,6 +640,8 @@ async function grantFor(service: GithubSyncService, call: Call) {
     });
     return { grantId: grant.grant_id, accountLogin: user.body.login };
   }
+  if (call.body.installationId !== undefined)
+    return installationGrant(service, call, host);
   const secretId = text(call.body.secretId);
   if (secretId) {
     const secret = await store.getSecret(secretId);
@@ -595,6 +662,132 @@ async function grantFor(service: GithubSyncService, call: Call) {
     return { grantId: grant.grant_id, accountLogin: secret.account_login };
   }
   throw new GitHubError("INVALID_INPUT", "Choose a GitHub account.");
+}
+
+/**
+ * `POST grants {installationId}`: an admin's grant on one installation of
+ * the team's app. The secret holds no token: the private key stays in the
+ * environment and the source mints installation tokens from it.
+ */
+async function installationGrant(
+  service: GithubSyncService,
+  call: Call,
+  host: string,
+) {
+  if (isDesktop()) throw new GitHubError("NOT_FOUND", "Not found.");
+  if (RANK[call.role] < RANK.ADMIN)
+    throw new GitHubError("FORBIDDEN", "Only an admin adds an installation.");
+  const installationId = Number(call.body.installationId);
+  if (!Number.isSafeInteger(installationId) || installationId <= 0)
+    throw new GitHubError("INVALID_INPUT", "Choose an installation.");
+  const secretRef = installationRef(installationId);
+  await assertSecretRefAllowed(
+    secretRef,
+    host,
+    service.sources.http.resolveHost,
+  );
+  const found = (await listInstallations(service.sources.appClient(host))).find(
+    (item) => item.installationId === installationId,
+  );
+  if (!found)
+    throw new GitHubError("NOT_FOUND", "No installation with this id.");
+  const store = service.sources.store;
+  await store.putSecret({
+    secretRef,
+    ownerAddress: call.caller,
+    host,
+    kind: "APP_INSTALLATION",
+    accountLogin: found.accountLogin,
+    githubUserId: null,
+  });
+  service.sources.forget(secretRef);
+  const grant = await store.createGrant({
+    callerAddress: call.caller,
+    secretRef,
+    host,
+    kind: "APP_INSTALLATION",
+    accountLogin: found.accountLogin,
+    githubUserId: null,
+  });
+  return { grantId: grant.grant_id, accountLogin: found.accountLogin };
+}
+
+/** `GET app/installations`: the installations of the team's app, with their repository counts. */
+async function appInstallations(service: GithubSyncService, call: Call) {
+  const host = text(call.query.get("host")).toLowerCase() || "github.com";
+  await assertSecretRefAllowed("app", host, service.sources.http.resolveHost);
+  const installations = await listInstallations(
+    service.sources.appClient(host),
+  );
+  return Promise.all(
+    installations.map(async (item) => ({
+      installationId: item.installationId,
+      accountLogin: item.accountLogin,
+      repositoryCount: await service.sources
+        .installationClient(item.installationId, host)
+        .get<{ total_count?: number }>(
+          "/installation/repositories",
+          { per_page: 1 },
+          { budget: "interactive" },
+        )
+        .then((response) =>
+          response.status === 200 ? (response.body.total_count ?? null) : null,
+        )
+        .catch(() => null),
+    })),
+  );
+}
+
+/** `GET webhooks`: the app endpoint's URL and each hand-made repository endpoint of this workspace. */
+async function webhookEndpoints(service: GithubSyncService, call: Call) {
+  const endpoints = service.webhooks;
+  if (!endpoints) return [];
+  const mine = (await service.tables.bindings()).filter(
+    (binding) => binding.workspaceId === call.workspaceId,
+  );
+  const delivered = async (repositoryIds: string[]) => {
+    const times: number[] = [];
+    for (const id of repositoryIds) {
+      const at = await service.tables.lastDelivery(id);
+      if (at) times.push(at.getTime());
+    }
+    return times.length ? new Date(Math.max(...times)).toISOString() : null;
+  };
+  const rows = [
+    {
+      key: APP_ENDPOINT,
+      url: (await endpoints.endpointFor(APP_ENDPOINT)).url,
+      lastDeliveryAt: await delivered(mine.map((item) => item.repositoryId)),
+    },
+  ];
+  for (const endpoint of await endpoints.list()) {
+    const binding = mine.find(
+      (item) => repoEndpoint(item.repositoryId) === endpoint.key,
+    );
+    if (binding)
+      rows.push({
+        key: endpoint.key,
+        url: endpoint.url,
+        lastDeliveryAt: await delivered([binding.repositoryId]),
+      });
+  }
+  return rows;
+}
+
+/** `POST webhooks/rotate {key}`: revokes the endpoint and makes a new one; also makes a repository's first. */
+async function rotateWebhook(service: GithubSyncService, call: Call) {
+  const endpoints = service.webhooks;
+  const key = text(call.body.key);
+  const repositoryId = key.startsWith("repo:") ? key.slice(5) : null;
+  const known =
+    key === APP_ENDPOINT ||
+    (repositoryId != null &&
+      (await service.workspaceOfRepository(repositoryId)) === call.workspaceId);
+  if (!endpoints || !known)
+    throw new GitHubError("NOT_FOUND", "No webhook endpoint with this key.");
+  await endpoints.revoke(key);
+  const made = await endpoints.endpointFor(key);
+  return { key, url: made.url, lastDeliveryAt: null };
 }
 
 /** The installations an `APP_USER` token reaches; **Check again** skips the 60 s cache. */

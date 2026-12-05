@@ -72,6 +72,8 @@ export type ProjectView = {
   id: string;
   workspaceId: string;
   key: string | null;
+  restricted: boolean;
+  rosterId: string | null;
   labels: {
     id: string;
     name: string;
