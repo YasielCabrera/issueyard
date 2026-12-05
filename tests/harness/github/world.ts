@@ -21,6 +21,10 @@ import {
   resetClientState,
 } from "../../../processors/github-sync/client.js";
 import { up } from "../../../processors/github-sync/migrations.js";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../../packages/agent-client/src/version.js";
 import { ROUTES, serve } from "../../../processors/github-sync/routes.js";
 import { AutomationService } from "../../../processors/automation/service.js";
 import { up as upAutomation } from "../../../processors/automation/processor.js";
@@ -621,12 +625,11 @@ export class World {
       url.searchParams.set(key, value);
     const request = new Request(url, {
       method,
-      ...(method === "POST"
-        ? {
-            body: JSON.stringify(input.body ?? {}),
-            headers: { "content-type": "application/json" },
-          }
-        : {}),
+      headers: {
+        "content-type": "application/json",
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+      },
+      ...(method === "POST" ? { body: JSON.stringify(input.body ?? {}) } : {}),
     });
     const response = await serve(
       spec,
