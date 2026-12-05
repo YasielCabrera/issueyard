@@ -655,6 +655,7 @@ In `IMPORT` mode the merge runs the same way, but nothing is pushed, and a title
 | `LINK_ISSUE` | "Alice linked acme/api#12"; for imports "Imported from acme/api#12 (opened by @octocat)"; after publishing "Published as acme/api#57" |
 | `REQUEST_PUBLISH` | "Alice asked to publish to acme/api" |
 | `MARK_PUSHED` | Not shown; the local edit it confirms already has an entry |
+| `IMPORT_REMOTE_COMMENT` | The comment itself, as for `ADD_COMMENT` ([tickets](05-tickets.md#activity-timeline)): the row (`import_remote_comment`, family `COMMENT`) carries the comment's id and excerpt and names no GitHub user; the comment shows its author's login. |
 | `APPLY_REMOTE` | "GitHub: title and labels changed". The entry lists the fields that changed and names no GitHub user. |
 | `SET_CONFLICT` / `RESOLVE_CONFLICT` | "Conflict with GitHub on title" / "Alice kept GitHub's title" |
 | `STOP_TRACKING` / `RESUME_TRACKING` | "Alice stopped tracking acme/api#12", "Deleted on GitHub", "Transferred to acme/web#40" / "Alice resumed tracking" |

@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../../shell/screen-placeholder.js";
+import { CyclesRoute } from "../../../../../screens/cycles/list.js";
+import { ProjectScope } from "../../../../../lib/workspace-context.js";
 
 export const Route = createFileRoute("/_app/$workspace/$projectKey/cycles/")({
-  component: () => <ScreenPlaceholder screen="screen.cycles" />,
+  component: CyclesScreen,
 });
+
+function CyclesScreen() {
+  const { projectKey } = Route.useParams();
+  return (
+    <ProjectScope projectKey={projectKey}>
+      <CyclesRoute />
+    </ProjectScope>
+  );
+}

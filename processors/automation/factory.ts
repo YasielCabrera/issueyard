@@ -169,6 +169,8 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
         "ticket-landia/project",
         "ticket-landia/ticket",
         "ticket-landia/plan",
+        "ticket-landia/initiative",
+        "ticket-landia/dashboard",
         "powerhouse/reactor-group",
       ],
       scope: ["global", "document"],

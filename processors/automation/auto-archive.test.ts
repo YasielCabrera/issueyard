@@ -83,6 +83,8 @@ async function world() {
       relationsTo: () => Promise.resolve([]),
       childrenOf: () => Promise.resolve([]),
       archiveCandidates: () => archiveCandidates(store),
+      ticketsInCycle: () => Promise.resolve([]),
+      ticketsInInitiative: () => Promise.resolve([]),
     },
     {
       // The project's defaults (03 "Project"): 28 days done, 7 canceled.

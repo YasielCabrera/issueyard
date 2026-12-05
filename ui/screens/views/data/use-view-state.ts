@@ -4,6 +4,7 @@ import { useReactorClient } from "@powerhousedao/reactor-browser";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ViewV1 } from "../../../../document-models/index.js";
 import { readLocal, writeLocal } from "../../../lib/local-store.js";
+import { tabScopeKey } from "./saved-views.js";
 import type { Display, Layout } from "../model/display.js";
 import type { FilterSet } from "../model/filters.js";
 import {
@@ -17,6 +18,32 @@ import {
 
 const storageKey = (id: string) => `view-overlay:${id}`;
 
+/**
+ * The overlay id of a scope's fixed All tab, the one `ViewScreen` keys the
+ * overlay by: a workspace's tab, or a project's (`projectId` given).
+ */
+export const fixedOverlayId = (scope: {
+  workspaceId: string;
+  projectId?: string;
+}) =>
+  `fixed:${scope.workspaceId}:${tabScopeKey(
+    scope.projectId
+      ? { kind: "project", projectId: scope.projectId }
+      : { kind: "workspace" },
+  )}:all`;
+
+/** Writes an overlay under `overlayId` before its view opens (a dashboard's Open as view). */
+export function seedViewOverlay(
+  overlayId: string,
+  overlay: Overlay,
+): Promise<void> {
+  return writeLocal(storageKey(overlayId), overlay);
+}
+
+/** The overlay stored under `overlayId`, if any. */
+export const readViewOverlay = (overlayId: string) =>
+  readLocal<Overlay>(storageKey(overlayId));
+
 export function useViewState(
   overlayId: string,
   base: ViewBase,
@@ -28,7 +55,7 @@ export function useViewState(
 
   useEffect(() => {
     let live = true;
-    void readLocal<Overlay>(storageKey(overlayId)).then((stored) => {
+    void readViewOverlay(overlayId).then((stored) => {
       if (!live) return;
       setOverlay(stored);
       setLoadedFor(overlayId);

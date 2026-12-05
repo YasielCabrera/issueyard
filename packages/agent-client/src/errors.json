@@ -27,7 +27,6 @@
         "SET_VIEW_NAME",
         "INIT_DASHBOARD",
         "SET_DASHBOARD_DETAILS",
-        "SET_DASHBOARD_POSITION",
         "ADD_CYCLE",
         "UPDATE_CYCLE",
         "createWorkspace",
@@ -500,7 +499,12 @@
     },
     {
       "code": "ICON_INVALID",
-      "raisedBy": ["INIT_VIEW", "SET_VIEW_ICON"],
+      "raisedBy": [
+        "INIT_VIEW",
+        "SET_VIEW_ICON",
+        "INIT_DASHBOARD",
+        "SET_DASHBOARD_DETAILS"
+      ],
       "sentence": {
         "en": "Pick one of the offered icons."
       }
@@ -543,12 +547,7 @@
     },
     {
       "code": "INVALID_WIDGET_GEOMETRY",
-      "raisedBy": [
-        "INIT_DASHBOARD",
-        "SET_DASHBOARD_DETAILS",
-        "SET_DASHBOARD_POSITION",
-        "SET_LAYOUT"
-      ],
+      "raisedBy": ["INIT_DASHBOARD", "SET_LAYOUT"],
       "sentence": {
         "en": "The widget doesn't fit the 12-column grid."
       }
@@ -570,14 +569,14 @@
     },
     {
       "code": "TOO_MANY_WIDGETS",
-      "raisedBy": ["SET_LAYOUT"],
+      "raisedBy": ["INIT_DASHBOARD", "SET_LAYOUT"],
       "sentence": {
         "en": "A dashboard holds at most 50 widgets."
       }
     },
     {
       "code": "CONFIG_TOO_LARGE",
-      "raisedBy": ["SET_LAYOUT"],
+      "raisedBy": ["INIT_DASHBOARD", "SET_LAYOUT"],
       "sentence": {
         "en": "This widget's settings are too large."
       }

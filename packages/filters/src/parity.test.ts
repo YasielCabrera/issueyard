@@ -16,6 +16,7 @@ const WORKSPACE: FilterContext = {
   viewerGithubLogins: ["alice-gh"],
   today: "2026-12-02",
   timeZone: "UTC",
+  cycleToday: "2026-12-02",
   features: {
     cycles: true,
     initiatives: true,
@@ -80,6 +81,9 @@ const ROWS: MatchRow[] = [
     statusCategory: "UNSTARTED",
     priority: "HIGH",
     assignees: [{ address: ALICE, githubLogin: null }],
+    cycleId: "c2",
+    initiativeId: "i1",
+    initiativeStatus: "ACTIVE",
     labels: [label("l-bug")],
     estimate: 3,
     dueDate: "2026-12-05",
@@ -113,6 +117,7 @@ const ROWS: MatchRow[] = [
     statusId: "s2-review",
     statusCategory: "STARTED",
     assignees: [{ address: null, githubLogin: "alice-gh" }],
+    cycleId: "c1",
     createdBy: null,
     createdByKind: "GITHUB",
     labels: [label("l2-bug"), label("l2-ui")],
@@ -130,6 +135,8 @@ const ROWS: MatchRow[] = [
     assignees: [{ address: BOB, githubLogin: null }],
     createdBy: "0x00000000000000000000000000000000000000ce",
     createdByKind: "AGENT",
+    initiativeId: "i2",
+    initiativeStatus: "PLANNED",
     dueDate: "2026-11-01",
     completedDay: "2026-12-01",
     planCount: 1,
@@ -143,9 +150,44 @@ const ROWS: MatchRow[] = [
     statusCategory: "CANCELED",
     priority: "MEDIUM",
     estimate: 0,
+    cycleId: "deleted",
+    initiativeId: "deleted",
     title: "Won't do",
   },
 ];
+
+const CYCLES = [
+  {
+    project: "p1",
+    id: "c1",
+    start: "2026-12-01",
+    end: "2026-12-14",
+    done: false,
+  },
+  {
+    project: "p1",
+    id: "c2",
+    start: "2026-12-15",
+    end: "2026-12-28",
+    done: false,
+  },
+  {
+    project: "p2",
+    id: "c1",
+    start: "2026-12-01",
+    end: "2026-12-14",
+    done: true,
+  },
+];
+
+/** What Connect works out from the project document and its own UTC date. */
+const cycleStateOf = (row: MatchRow, today: string) => {
+  const cycle = CYCLES.find(
+    (entry) => entry.project === row.projectId && entry.id === row.cycleId,
+  );
+  if (!cycle || cycle.done || today > cycle.end) return null;
+  return today < cycle.start ? "UPCOMING" : "ACTIVE";
+};
 
 const statusName = (row: MatchRow) =>
   STATUSES.find((s) => s.project_id === row.projectId && s.id === row.statusId)!
@@ -329,9 +371,60 @@ const CASES: Case[] = [
     expected: ["t1", "t3", "t4", "t5"],
   },
   {
-    name: "cycle status matches nothing before M5",
+    name: "active cycle, resolved in each ticket's own project",
     set: all(c("cycle", "is", ["status:ACTIVE"])),
-    expected: [],
+    expected: ["t2"],
+  },
+  {
+    name: "upcoming cycle",
+    set: all(c("cycle", "is", ["status:UPCOMING"])),
+    expected: ["t1"],
+  },
+  {
+    name: "not in an active cycle keeps tickets with no cycle",
+    set: all(c("cycle", "is_not", ["status:ACTIVE"])),
+    expected: ["t1", "t3", "t4", "t5"],
+  },
+  {
+    name: "active cycle or no cycle",
+    set: all(c("cycle", "is", ["status:ACTIVE", null])),
+    expected: ["t2", "t4", "t5"],
+  },
+  {
+    name: "the same set a day later, by the server date",
+    set: all(c("cycle", "is", ["status:ACTIVE"])),
+    context: { ...WORKSPACE, cycleToday: "2026-12-15" },
+    expected: ["t1"],
+  },
+  {
+    name: "initiative status",
+    set: all(c("initiative", "is", ["status:ACTIVE", "status:PLANNED"])),
+    expected: ["t1", "t4"],
+  },
+  {
+    name: "initiative status and id",
+    set: all(c("initiative", "is", ["status:PLANNED", "i1"])),
+    expected: ["t1", "t4"],
+  },
+  {
+    name: "initiative not planned",
+    set: all(c("initiative", "is_not", ["status:PLANNED"])),
+    expected: ["t1", "t2", "t3", "t5"],
+  },
+  {
+    name: "a missing initiative counts as no initiative",
+    set: all(c("initiative", "is", [null])),
+    expected: ["t2", "t3", "t5"],
+  },
+  {
+    name: "a missing initiative is not any initiative",
+    set: all(c("initiative", "is_not", ["deleted"])),
+    expected: ["t1", "t2", "t3", "t4", "t5"],
+  },
+  {
+    name: "a deleted cycle counts as no cycle",
+    set: all(c("cycle", "is", [null])),
+    expected: ["t4", "t5"],
   },
   { name: "cycle by id or none", set: all(c("cycle", "is", ["c1", null])) },
   {
@@ -410,12 +503,58 @@ beforeAll(async () => {
     await create.execute();
   }
   await schema
+    .createTable("cycles")
+    .addColumn("project_id", "text")
+    .addColumn("id", "text")
+    .addColumn("start_date", "text")
+    .addColumn("end_date", "text")
+    .addColumn("completed_at", "timestamptz")
+    .execute();
+  await schema
+    .createTable("initiatives")
+    .addColumn("id", "text")
+    .addColumn("status", "text")
+    .execute();
+  await schema
     .createTable("status_history")
     .addColumn("ticket_id", "text")
     .addColumn("category", "text")
     .addColumn("entered_at", "timestamptz")
     .execute();
 
+  await db
+    .insertInto("cycles")
+    .values([
+      {
+        project_id: "p1",
+        id: "c1",
+        start_date: "2026-12-01",
+        end_date: "2026-12-14",
+        completed_at: null,
+      },
+      {
+        project_id: "p1",
+        id: "c2",
+        start_date: "2026-12-15",
+        end_date: "2026-12-28",
+        completed_at: null,
+      },
+      {
+        project_id: "p2",
+        id: "c1",
+        start_date: "2026-12-01",
+        end_date: "2026-12-14",
+        completed_at: new Date("2026-12-01T12:00:00Z"),
+      },
+    ])
+    .execute();
+  await db
+    .insertInto("initiatives")
+    .values([
+      { id: "i1", status: "ACTIVE" },
+      { id: "i2", status: "PLANNED" },
+    ])
+    .execute();
   await db.insertInto("statuses").values(STATUSES).execute();
   await db.insertInto("labels").values(LABELS).execute();
   for (const row of ROWS) {
@@ -498,6 +637,7 @@ afterAll(async () => {
 
 describe("filter parity", () => {
   // AC 06-8
+  // AC 09-19
   it.each(CASES)(
     "$name: SQL and the client matcher select the same tickets",
     async (entry) => {
@@ -512,7 +652,20 @@ describe("filter parity", () => {
       ).map((row) => row.id);
       const clientIds = ROWS.filter((row) =>
         matchFilterSet(
-          { ...row, statusName: statusName(row) },
+          {
+            ...row,
+            statusName: statusName(row),
+            cycleState: cycleStateOf(row, context.cycleToday),
+            initiativeKnown:
+              row.initiativeId === null ||
+              ["i1", "i2"].includes(row.initiativeId),
+            cycleKnown:
+              row.cycleId === null ||
+              CYCLES.some(
+                (entry) =>
+                  entry.project === row.projectId && entry.id === row.cycleId,
+              ),
+          },
           entry.set,
           context,
         ),

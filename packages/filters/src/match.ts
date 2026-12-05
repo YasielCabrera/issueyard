@@ -26,7 +26,15 @@ export type MatchRow = {
   createdByKind: string;
   labels: readonly { id: string; name: string }[];
   cycleId: string | null;
+  /** False when the ticket's project no longer lists `cycleId`; the ticket then counts as "No cycle" (09). Defaults to true. */
+  cycleKnown?: boolean;
+  /** The ticket's cycle `ACTIVE` or `UPCOMING` on Connect's UTC date; null with no cycle or an unknown one. */
+  cycleState?: string | null;
   initiativeId: string | null;
+  /** False when the viewer can't read `initiativeId`'s initiative; the ticket then counts as "No initiative" (09). Defaults to true. */
+  initiativeKnown?: boolean;
+  /** The ticket's initiative's status, when Connect knows it. */
+  initiativeStatus?: string | null;
   parentId: string | null;
   source: string;
   githubRepo: string | null;
@@ -141,11 +149,26 @@ function conditionMatches(
       );
     case "cycle":
     case "initiative": {
+      const isCycle = c.field === "cycle";
       const ids = values.filter(
         (v) => typeof v !== "string" || !v.startsWith("status:"),
       );
-      const actual = c.field === "cycle" ? row.cycleId : row.initiativeId;
-      return setOp(c.op, scalarIs(actual, ids));
+      const state = isCycle ? row.cycleState : row.initiativeStatus;
+      const byState = values.some(
+        (v) =>
+          typeof v === "string" &&
+          v.startsWith("status:") &&
+          state != null &&
+          v.slice("status:".length) === state,
+      );
+      const actual = isCycle
+        ? row.cycleKnown === false
+          ? null
+          : row.cycleId
+        : row.initiativeKnown === false
+          ? null
+          : row.initiativeId;
+      return setOp(c.op, scalarIs(actual, ids) || byState);
     }
     case "parent":
       return setOp(c.op, scalarIs(row.parentId, values));

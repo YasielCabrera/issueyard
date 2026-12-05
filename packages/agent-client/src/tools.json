@@ -224,6 +224,33 @@
             },
             "required": [],
             "additionalProperties": false
+          },
+          "cycles": {
+            "type": "array",
+            "description": "Current and upcoming cycles.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "startDate", "endDate", "state"],
+              "additionalProperties": false
+            },
+            "x-milestone": 5
           }
         },
         "required": [
@@ -506,6 +533,34 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "cycle": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false,
+                      "x-milestone": 5
+                    },
+                    "initiative": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "additionalProperties": false,
+                      "x-milestone": 5
                     }
                   },
                   "required": [
@@ -683,6 +738,16 @@
           },
           "cursor": {
             "type": "string"
+          },
+          "cycle": {
+            "type": "string",
+            "description": "Cycle id, cycle name, or current.",
+            "x-milestone": 5
+          },
+          "initiative": {
+            "type": "string",
+            "description": "Initiative id.",
+            "x-milestone": 5
           }
         },
         "required": [],
@@ -918,6 +983,34 @@
                 },
                 "updatedAt": {
                   "type": "string"
+                },
+                "cycle": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false,
+                  "x-milestone": 5
+                },
+                "initiative": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "title"],
+                  "additionalProperties": false,
+                  "x-milestone": 5
                 }
               },
               "required": [
@@ -1378,6 +1471,34 @@
           },
           "activityNextBefore": {
             "type": "string"
+          },
+          "cycle": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false,
+            "x-milestone": 5
+          },
+          "initiative": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title"],
+            "additionalProperties": false,
+            "x-milestone": 5
           }
         },
         "required": [
@@ -1542,6 +1663,30 @@
           },
           "publish": {
             "type": "boolean"
+          },
+          "cycle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cycle id or name in the ticket's project.",
+            "x-milestone": 5
+          },
+          "initiative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Initiative id.",
+            "x-milestone": 5
           }
         },
         "required": ["title"],
@@ -1775,6 +1920,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -2007,6 +2180,30 @@
               "type": "string"
             },
             "maxItems": 100
+          },
+          "cycle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cycle id or name in the ticket's project; null clears it.",
+            "x-milestone": 5
+          },
+          "initiative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Initiative id; null clears it.",
+            "x-milestone": 5
           }
         },
         "required": ["ticket"],
@@ -2240,6 +2437,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -2568,6 +2793,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -2977,6 +3230,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -3298,6 +3579,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -3630,6 +3939,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -3952,6 +4289,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -4278,6 +4643,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [
@@ -4601,6 +4994,34 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "cycle": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "x-milestone": 5
+              },
+              "initiative": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "x-milestone": 5
               }
             },
             "required": [

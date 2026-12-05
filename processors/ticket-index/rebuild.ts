@@ -2,12 +2,13 @@
  * 02 "Recovery" for the index: the processor's cursor lives in the reactor
  * store, so a read-model store restored or emptied on its own leaves the
  * tables empty and nothing replays. When the index holds no workspace while
- * the reactor holds workspace documents, every workspace, project and ticket
- * is fed to the projection once, as a delivery of its last global operation
- * with its current state. The rows that follow from state come back:
- * tickets, keys, assignees, labels, relations, links, watchers, search text
- * and the quarantine. Activity and status history need every operation's
- * own state, which a document doesn't keep; they restart from the rebuild.
+ * the reactor holds workspace documents, every workspace, project, ticket and
+ * initiative is fed to the projection once, as a delivery of its last global
+ * operation with its current state. The rows that follow from state come
+ * back: tickets, keys, assignees, labels, relations, links, watchers, search
+ * text, cycles, initiatives and the quarantine. Activity, status history and
+ * cycle stretches need every operation's own state, which a document doesn't
+ * keep; they restart from the rebuild.
  */
 import type { OperationWithContext } from "document-model";
 import {
@@ -36,7 +37,7 @@ export async function indexLost(
   return (await documentsOfType(source, DOCUMENT_TYPES.workspace)).length > 0;
 }
 
-/** Feeds every workspace, project and ticket to the index; returns how many. */
+/** Feeds every workspace, project, ticket and initiative to the index; returns how many. */
 export async function rebuildFromDocuments(
   source: DocumentSource,
   index: RebuildTarget,
@@ -46,6 +47,7 @@ export async function rebuildFromDocuments(
     DOCUMENT_TYPES.workspace,
     DOCUMENT_TYPES.project,
     DOCUMENT_TYPES.ticket,
+    DOCUMENT_TYPES.initiative,
   ]) {
     for (const document of await documentsOfType(source, type)) {
       const operations = await globalOperations(source, document.header.id);

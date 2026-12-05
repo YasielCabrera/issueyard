@@ -31,11 +31,3 @@ export function limit(argument: string, value: number, max: number): void {
 
 export const invalid = (argument: string, message: string): never =>
   fail("INVALID_INPUT", message, { argument });
-
-/**
- * M3 fields are in the schema so lanes can build against them. The GitHub
- * sync lane replaces the resolver; until then a call fails closed.
- */
-export function unimplemented(field: string): never {
-  fail("INVALID_INPUT", `${field} has no resolver yet.`, { argument: field });
-}

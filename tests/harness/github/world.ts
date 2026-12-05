@@ -241,6 +241,8 @@ export class World {
             )
             .map((t) => ({ id: t.id, project_id: t.projectId })),
         archiveCandidates: async () => [],
+        ticketsInCycle: async () => [],
+        ticketsInInitiative: async () => [],
       },
       {
         project: async () => undefined,

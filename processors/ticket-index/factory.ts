@@ -78,6 +78,7 @@ export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
         "ticket-landia/project",
         "ticket-landia/ticket",
         "ticket-landia/plan",
+        "ticket-landia/initiative",
       ],
       scope: ["global", "document"],
     };
@@ -152,6 +153,25 @@ export const indexLookups = {
       .selectFrom("tickets")
       .select(["id", "project_id"])
       .where("parent_id", "=", ticketId)
+      .execute();
+  },
+  /** The tickets in a project's cycle, for the cleanup after `DELETE_CYCLE` (09). */
+  async ticketsInCycle(projectId: string, cycleId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("tickets")
+      .select(["id", "project_id"])
+      .where("project_id", "=", projectId)
+      .where("cycle_id", "=", cycleId)
+      .execute();
+  },
+  /** The tickets of an initiative across projects, for the cleanup after its deletion (09). */
+  async ticketsInInitiative(initiativeId: string) {
+    if (!opened) return [];
+    return (await opened)
+      .selectFrom("tickets")
+      .select(["id", "project_id"])
+      .where("initiative_id", "=", initiativeId)
       .execute();
   },
   async archiveCandidates() {

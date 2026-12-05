@@ -28,6 +28,8 @@ import { isGitHubLinked } from "./actions/move-plan.js";
 import { useView } from "./view-context.js";
 import { resolveDay } from "./model/filters.js";
 import { viewerClock } from "./model/query.js";
+import { offeredCycles, utcDay } from "../cycles/model.js";
+import { InitiativePicker } from "../initiatives/initiative-picker.js";
 
 type Parts = {
   Item: ComponentType<{
@@ -95,6 +97,7 @@ export function TicketMenuItems(props: {
       }))
     : (project?.labels ?? []).map((l) => ({ value: l.id, label: l }));
   const today = viewerClock().today;
+  const sameProject = rows.every((r) => r.projectId === props.row.projectId);
 
   return (
     <>
@@ -210,6 +213,38 @@ export function TicketMenuItems(props: {
                 })}
               </SubContent>
             </Sub>
+          )}
+          {project?.features.cycles && sameProject && (
+            <Sub>
+              <SubTrigger>{t("views.menu.cycle")}</SubTrigger>
+              <SubContent>
+                <Item onSelect={() => change({ kind: "cycle", value: null })}>
+                  {t("views.value.noCycle")}
+                </Item>
+                {offeredCycles(project.cycles, utcDay(new Date())).map(
+                  (cycle) => (
+                    <Item
+                      key={cycle.id}
+                      onSelect={() =>
+                        change({ kind: "cycle", value: cycle.id })
+                      }
+                    >
+                      {cycle.name}
+                    </Item>
+                  ),
+                )}
+              </SubContent>
+            </Sub>
+          )}
+          {project?.features.initiatives && (
+            <InitiativePicker
+              workspaceId={data.workspaceId}
+              projectId={props.row.projectId}
+              value={single ? (props.row.initiativeId ?? null) : null}
+              onChange={(initiativeId) =>
+                change({ kind: "initiative", value: initiativeId })
+              }
+            />
           )}
           <Sub>
             <SubTrigger>{t("views.menu.dueDate")}</SubTrigger>

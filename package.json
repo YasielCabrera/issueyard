@@ -117,7 +117,8 @@
     "spike:q34": "node --import ./tests/harness/register-native-ts.mjs spikes/q34/run.ts",
     "spike:q19": "node --import ./tests/harness/register-native-ts.mjs spikes/q19/run.ts",
     "spike:q19-image": "node --import ./tests/harness/register-native-ts.mjs spikes/q19/image.ts",
-    "spike:q05": "node --import ./tests/harness/register-native-ts.mjs spikes/q05/run.ts"
+    "spike:q05": "node --import ./tests/harness/register-native-ts.mjs spikes/q05/run.ts",
+    "spike:q13": "node --import ./tests/harness/register-native-ts.mjs spikes/q13/run.ts"
   },
   "devDependencies": {
     "@dnd-kit/core": "6.3.1",
@@ -140,6 +141,7 @@
     "@powerhousedao/shared": "6.3.0-dev.17",
     "@powerhousedao/switchboard": "6.3.0-dev.17",
     "@powerhousedao/vetra-studio": "6.3.0-dev.17",
+    "@radix-ui/react-avatar": "1.3.1",
     "@radix-ui/react-checkbox": "1.4.1",
     "@radix-ui/react-context-menu": "2.4.1",
     "@radix-ui/react-dialog": "1.3.1",
@@ -186,6 +188,7 @@
     "oxlint-tsgolint": "7.0.2001",
     "playwright-core": "1.64.1",
     "react": "19.2.6",
+    "react-day-picker": "10.0.2",
     "react-dom": "19.2.6",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",

@@ -7,7 +7,13 @@ import {
 /** The project operations by who may run them (04 "Roles as rosters"). */
 export const projectOperations = {
   guest: [],
-  member: [],
+  member: [
+    "ADD_CYCLE",
+    "UPDATE_CYCLE",
+    "FINISH_CYCLE",
+    "START_NEXT_CYCLE",
+    "DELETE_CYCLE",
+  ],
   admin: [
     "SET_PROJECT_DETAILS",
     "SET_FEATURES",

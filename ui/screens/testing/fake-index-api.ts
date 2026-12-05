@@ -16,6 +16,7 @@ import {
   type TicketQuery,
   type TicketRow,
 } from "../../lib/index-api.js";
+import { inDateWindow } from "../views/model/dated.js";
 import { ALICE } from "./documents.js";
 
 type Method = Exclude<keyof IndexApi, "watchChanges">;
@@ -79,13 +80,33 @@ export class FakeIndexApi implements IndexApi {
 
   private keyOf(row: TicketRow, field: TicketQuery["group"]) {
     if (field === "PRIORITY") return `priority:${row.priority}`;
+    if (field === "CYCLE") return `cycle:${row.cycleId ?? "none"}`;
+    if (field === "INITIATIVE")
+      return `initiative:${row.initiativeId ?? "none"}`;
     if (field === "NONE") return "all";
     return `status:${row.statusId}`;
+  }
+
+  /** The date rules of 06 "Index queries": `dateWindow`, and `startDate`/`dueDate is_not_set` conditions. */
+  private datesMatch(row: TicketRow, query: TicketQuery) {
+    if (query.dateWindow && !inDateWindow(row, query.dateWindow)) return false;
+    for (const set of query.filters as {
+      conditions?: { field: string; op: string }[];
+    }[])
+      for (const c of set.conditions ?? [])
+        if (
+          c.op === "is_not_set" &&
+          (c.field === "startDate" || c.field === "dueDate") &&
+          row[c.field]
+        )
+          return false;
+    return true;
   }
 
   private sorted(query?: TicketQuery) {
     return [...this.rows]
       .filter((r) => !query || !this.unmatched.has(r.id))
+      .filter((r) => !query || this.datesMatch(r, query))
       .filter((r) => query?.subTickets !== "TOP_LEVEL" || !r.parentId)
       .sort((a, b) =>
         a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0,

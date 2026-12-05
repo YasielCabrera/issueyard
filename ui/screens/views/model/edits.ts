@@ -19,12 +19,17 @@ export type Skipped = { row: TicketRow; reason: Refusal };
 export type Refusal =
   | { kind: "missingStatus"; project: string; status: string }
   | { kind: "missingLabel"; project: string; label: string }
+  | { kind: "otherProjectCycle" }
   | { kind: "notDroppable" };
 export type EditPlan = { edits: TicketEdit[]; skipped: Skipped[] };
 
 const actions = TicketV1.actions;
 const now = () => new Date().toISOString();
 const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
+
+/** A cycle belongs to one project: a ticket can only join its own project's (09). */
+const inProject = (row: TicketRow, cycleId: string, data: ViewsWorkspace) =>
+  !!projectById(data, row.projectId)?.cycles.some((c) => c.id === cycleId);
 
 function edit(
   row: TicketRow,
@@ -157,6 +162,10 @@ export function planGroupMove(options: {
       }
       case "cycle": {
         const cycleId = valueOf(to) === "none" ? null : valueOf(to);
+        if (cycleId && !inProject(row, cycleId, data)) {
+          plan.skipped.push({ row, reason: { kind: "otherProjectCycle" } });
+          return;
+        }
         plan.edits.push(
           edit(
             row,
@@ -227,6 +236,9 @@ export type BulkChange =
   | { kind: "removeLabel"; value: string }
   | { kind: "dueDate"; value: string | null }
   | { kind: "estimate"; value: number | null }
+  | { kind: "dates"; startDate: string | null; dueDate: string | null }
+  | { kind: "cycle"; value: string | null }
+  | { kind: "initiative"; value: string | null }
   | { kind: "archive" }
   | { kind: "restore" }
   | { kind: "watch"; address: string }
@@ -393,6 +405,59 @@ export function planBulk(
             [actions.setEstimate({ estimate: change.value, at })],
             [actions.setEstimate({ estimate: row.estimate ?? null, at })],
             { estimate: change.value },
+          ),
+        );
+        break;
+      case "dates":
+        plan.edits.push(
+          edit(
+            row,
+            [
+              actions.setDates({
+                startDate: change.startDate,
+                dueDate: change.dueDate,
+                at,
+              }),
+            ],
+            [
+              actions.setDates({
+                startDate: row.startDate ?? null,
+                dueDate: row.dueDate ?? null,
+                at,
+              }),
+            ],
+            { startDate: change.startDate, dueDate: change.dueDate },
+          ),
+        );
+        break;
+      case "cycle":
+        if ((row.cycleId ?? null) === change.value) break;
+        if (change.value && !inProject(row, change.value, data)) {
+          plan.skipped.push({ row, reason: { kind: "otherProjectCycle" } });
+          break;
+        }
+        plan.edits.push(
+          edit(
+            row,
+            [actions.setCycle({ cycleId: change.value, at })],
+            [actions.setCycle({ cycleId: row.cycleId ?? null, at })],
+            { cycleId: change.value },
+          ),
+        );
+        break;
+      case "initiative":
+        if ((row.initiativeId ?? null) === change.value) break;
+        plan.edits.push(
+          edit(
+            row,
+            [actions.setInitiative({ initiativeId: change.value, at })],
+            [
+              actions.setInitiative({
+                initiativeId: row.initiativeId ?? null,
+                at,
+              }),
+            ],
+            { initiativeId: change.value },
           ),
         );
         break;

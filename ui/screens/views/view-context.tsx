@@ -11,8 +11,8 @@ import {
 } from "react";
 import type { TicketRow } from "../../lib/index-api.js";
 import type { TicketList } from "./data/use-ticket-list.js";
-import type { Display, ListLayout } from "./model/display.js";
-import type { FilterSet } from "./model/filters.js";
+import type { Display, Layout, ListLayout } from "./model/display.js";
+import type { FilterSet, MatchContext } from "./model/filters.js";
 import type { BulkChange, EditPlan } from "./model/edits.js";
 import type { Scope } from "./model/groups.js";
 import type { LoadedGroup } from "./model/compose.js";
@@ -22,7 +22,12 @@ import type { Tree } from "./tree/use-tree.js";
 export type ViewApi = {
   data: ViewsWorkspace;
   scope: Scope;
+  /** The board or table machinery's layout; a dated layout runs the board's. */
   layout: ListLayout;
+  /** The layout on screen, which the Display panel edits. */
+  activeLayout: Layout;
+  /** What the client matcher reads besides a row, for overlay rows. */
+  match: MatchContext;
   display: Display;
   setDisplay(display: Display): void;
   list: TicketList;
@@ -48,7 +53,10 @@ export type ViewApi = {
   tree: Tree;
   /** Opens the Move to project or Delete dialog for `rows`. */
   ticketDialog(kind: "move" | "delete", rows: TicketRow[]): void;
+  /** `groupKey` is a group's key, or `<dateField>:<day>` from a calendar day. */
   newTicketIn(groupKey: string): void;
+  /** The project a new ticket goes to when neither the scope nor a group names one. */
+  newTicketProject?: string;
 };
 
 const Context = createContext<ViewApi | null>(null);

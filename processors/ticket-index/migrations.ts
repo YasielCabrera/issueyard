@@ -3,10 +3,10 @@ import { sql } from "kysely";
 import { probeFullText } from "./full-text.js";
 
 /**
- * The `ticket-index` tables of 03 "Index tables" that M1, M2 and M4 use (02
- * "Read path"). The cycle and initiative tables arrive with M5, and
- * `notifications` with M6. Every table carries `drive_id`,
- * the drive that holds the row's document. Dates of the `CalendarDate` scalar
+ * The `ticket-index` tables of 03 "Index tables" that M1, M2, M4 and M5 use
+ * (02 "Read path"). `notifications` belongs to the notifier's namespace
+ * (03 "Index tables"). Every table carries `drive_id`, the drive that holds
+ * the row's document. Dates of the `CalendarDate` scalar
  * are `YYYY-MM-DD` text, so they compare as strings and never shift by zone.
  */
 export const TABLES = [
@@ -32,6 +32,10 @@ export const TABLES = [
   "plan_attachments",
   "plan_revisions",
   "agents",
+  "cycles",
+  "ticket_cycles",
+  "initiatives",
+  "initiative_projects",
 ] as const;
 
 const ID = "varchar(255)";
@@ -398,6 +402,69 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("access", "text", (col) => col.notNull())
     .addColumn("revoked_at", "timestamptz")
     .addPrimaryKeyConstraint("agents_pk", ["workspace_id", "agent_id"])
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("cycles")
+    .addColumn("id", ID, (col) => col.notNull())
+    .addColumn("project_id", ID, (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("name", "text", (col) => col.notNull())
+    .addColumn("start_date", DAY, (col) => col.notNull())
+    .addColumn("end_date", DAY, (col) => col.notNull())
+    .addColumn("completed_at", "timestamptz")
+    .addPrimaryKeyConstraint("cycles_pk", ["project_id", "id"])
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("ticket_cycles")
+    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("cycle_id", ID, (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("entered_at", "timestamptz", (col) => col.notNull())
+    .addColumn("left_at", "timestamptz")
+    .ifNotExists()
+    .execute();
+  await db.schema
+    .createIndex("ticket_cycles_cycle_idx")
+    .on("ticket_cycles")
+    .column("cycle_id")
+    .ifNotExists()
+    .execute();
+  await db.schema
+    .createIndex("ticket_cycles_ticket_idx")
+    .on("ticket_cycles")
+    .column("ticket_id")
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("initiatives")
+    .addColumn("id", ID, (col) => col.primaryKey())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("workspace_id", ID, (col) => col.notNull())
+    .addColumn("title", "text", (col) => col.notNull())
+    .addColumn("status", "text", (col) => col.notNull())
+    .addColumn("owner", "text")
+    .addColumn("priority", "text", (col) => col.notNull())
+    .addColumn("start_date", DAY)
+    .addColumn("target_date", DAY)
+    .addColumn("created_at", "timestamptz", (col) => col.notNull())
+    .addColumn("head_operation_index", "integer", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("initiative_projects")
+    .addColumn("initiative_id", ID, (col) => col.notNull())
+    .addColumn("project_id", ID, (col) => col.notNull())
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addPrimaryKeyConstraint("initiative_projects_pk", [
+      "initiative_id",
+      "project_id",
+    ])
     .ifNotExists()
     .execute();
 }

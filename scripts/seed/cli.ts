@@ -1,4 +1,4 @@
-// pnpm seed --tickets 200 --projects 2 --seed 7 [--members 1] [--desktop [--keep]]
+// pnpm seed --tickets 200 --projects 2 --seed 7 [--members 1] [--cycles] [--initiatives] [--burnup] [--desktop [--keep]]
 // pnpm seed --dataset documents --count 10000 --seed 7 [--data-dir <dir>]
 // pnpm seed --dataset registry --count 10000 --seed 7 [--data-dir <dir>]
 import { join, resolve } from "node:path";
@@ -26,6 +26,9 @@ const { values } = parseArgs({
     members: { type: "string", default: "1" },
     desktop: { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
+    cycles: { type: "boolean", default: false },
+    initiatives: { type: "boolean", default: false },
+    burnup: { type: "boolean", default: false },
   },
 });
 
@@ -36,6 +39,9 @@ if (values.tickets !== undefined) {
     tickets: Number(values.tickets),
     projects: Number(values.projects),
     members: Number(values.members),
+    cycles: values.cycles,
+    initiatives: values.initiatives,
+    burnup: values.burnup,
     desktop: values.desktop,
     keep: values.keep,
   });

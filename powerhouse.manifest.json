@@ -30,6 +30,14 @@
     {
       "id": "ticket-landia/view",
       "name": "View"
+    },
+    {
+      "id": "ticket-landia/initiative",
+      "name": "Initiative"
+    },
+    {
+      "id": "ticket-landia/dashboard",
+      "name": "Dashboard"
     }
   ],
   "apps": [],
@@ -54,6 +62,10 @@
     {
       "name": "GitHub Sync",
       "id": "github-sync"
+    },
+    {
+      "name": "Notifier",
+      "id": "notifier"
     }
   ],
   "subgraphs": [

@@ -11,6 +11,7 @@ import type { Kysely } from "kysely";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { indexLag } from "./lag.js";
 import { planTool, planResult } from "./plan-tools.js";
+import { planningOf } from "./planning.js";
 import type { DB } from "./schema.js";
 import {
   connectBase,
@@ -320,6 +321,12 @@ export async function summarize(
     updatedAt,
     parentRef,
     plans: await planLines(ctx, ticket, ref),
+    ...(await planningOf(
+      ctx.deps.index,
+      ctx.session.workspace.id,
+      project,
+      ticket.state,
+    )),
   });
 }
 

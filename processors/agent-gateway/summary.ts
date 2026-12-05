@@ -97,6 +97,8 @@ export function ticketSummary(input: {
   updatedAt: string;
   parentRef?: string;
   plans: PlanLine[];
+  cycle?: { id: string; name: string };
+  initiative?: { id: string; title: string };
 }) {
   const { ticket, project, workspace } = input;
   const state = ticket.state;
@@ -142,6 +144,8 @@ export function ticketSummary(input: {
     estimate: state.estimate ?? null,
     startDate: state.startDate ?? null,
     dueDate: state.dueDate ?? null,
+    ...(input.cycle ? { cycle: input.cycle } : {}),
+    ...(input.initiative ? { initiative: input.initiative } : {}),
     parent: state.parentId
       ? {
           id: state.parentId,

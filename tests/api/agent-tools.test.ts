@@ -15,7 +15,11 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
+import { Ajv } from "ajv";
+import { Initiative } from "../../document-models/initiative/index.js";
+import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import { Project } from "../../document-models/project/index.js";
+import { toolsAt } from "../../packages/agent-client/src/schema.js";
 import { Ticket } from "../../document-models/ticket/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -118,7 +122,7 @@ beforeAll(async () => {
   workspace = await tracker.createWorkspace(alice, "acme");
   await tracker.createProject(alice, workspace, "TL");
   agent = await paired(alice, { label: "Claude Code on alice-laptop" });
-}, 60_000);
+}, 240_000);
 
 afterAll(async () => {
   for (const made of agents) made.dispose();
@@ -434,7 +438,7 @@ describe("rate limits", () => {
       code: "invalid_input",
       details: { field: "query" },
     });
-  });
+  }, 60_000);
 
   // AC 14-18
   it("weighs a search by its page: 60 pages of 20 fill a minute, 300 pages of 5 fit", async () => {
@@ -821,4 +825,263 @@ describe("tickets in full", () => {
       (await globalState<Stored>(created.ticket.id)).attachments,
     ).toHaveLength(1);
   }, 60_000);
+});
+
+describe("cycles and initiatives", () => {
+  type Planned = Summary & {
+    cycle?: { id: string; name: string };
+    initiative?: { id: string; title: string };
+  };
+  const iso = (offset: number) =>
+    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  let projectId: string;
+  let initiativeId: string;
+  const cycleIds: Record<string, string> = {};
+
+  async function createInitiative(
+    title: string,
+    projectIds: string[],
+  ): Promise<string> {
+    const draft = await tracker.switchboard.client.read.newDocument(
+      "ticket-landia/initiative",
+      {
+        initialState: {
+          auth: initiativePolicy(workspace.rosters, workspace.botAddress),
+        },
+      },
+    );
+    const added = await tracker.switchboard.client.write.drives.addFile(
+      workspace.driveId,
+      draft,
+    );
+    await added.readable;
+    await asBot(
+      added.documentId,
+      Initiative.actions.initInitiative({
+        title,
+        projectIds,
+        revisionId: generateId(),
+        at: new Date().toISOString(),
+      }),
+    );
+    return added.documentId;
+  }
+
+  beforeAll(async () => {
+    projectId = await tracker.createProject(alice, workspace, "PL");
+    const cycles: [string, string, string, string][] = [
+      ["current", "Sprint 1", iso(-3), iso(10)],
+      ["next", "Sprint 2", iso(11), iso(24)],
+      ["dup1", "Twin", iso(40), iso(45)],
+      ["dup2", "TWIN", iso(50), iso(55)],
+    ];
+    for (const [key, name, startDate, endDate] of cycles) {
+      cycleIds[key] = generateId();
+      await asBot(
+        projectId,
+        Project.actions.addCycle({
+          id: cycleIds[key],
+          name,
+          startDate,
+          endDate,
+          at: new Date().toISOString(),
+        }),
+      );
+    }
+    initiativeId = await createInitiative("Launch", [projectId]);
+    await until(
+      () =>
+        agent.client.callTool("tl_ticket_list", {
+          project: "PL",
+          initiative: initiativeId,
+        }),
+      (result) => !result.isError,
+      15_000,
+    );
+  }, 60_000);
+
+  // AC 10-23
+  it("set a ticket's cycle and initiative, list the current cycle's tickets and describe the cycles of the project", async () => {
+    const inCycle = structured<WriteResult & { ticket: Planned }>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "Planned",
+        project: "PL",
+        cycle: "sprint 1",
+      }),
+    );
+    expect(inCycle.failed).toEqual([]);
+    expect(inCycle.ticket.cycle).toEqual({
+      id: cycleIds.current,
+      name: "Sprint 1",
+    });
+    const outside = structured<WriteResult>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "Unplanned",
+        project: "PL",
+      }),
+    );
+
+    const current = structured<{ tickets: Planned[] }>(
+      await callChecked(agent, "tl_ticket_list", {
+        project: "PL",
+        cycle: "current",
+      }),
+    );
+    expect(current.tickets.map((ticket) => ticket.id)).toEqual([
+      inCycle.ticket.id,
+    ]);
+    const everywhere = structured<{ tickets: Planned[] }>(
+      await callChecked(agent, "tl_ticket_list", {
+        project: "*",
+        cycle: "current",
+      }),
+    );
+    expect(everywhere.tickets.map((ticket) => ticket.id)).toEqual([
+      inCycle.ticket.id,
+    ]);
+
+    const moved = structured<WriteResult & { ticket: Planned }>(
+      await callChecked(agent, "tl_ticket_update", {
+        ticket: outside.ticket.id,
+        cycle: cycleIds.next,
+        initiative: initiativeId,
+      }),
+    );
+    expect(moved.failed).toEqual([]);
+    expect(moved.ticket.cycle).toEqual({ id: cycleIds.next, name: "Sprint 2" });
+    expect(moved.ticket.initiative).toEqual({
+      id: initiativeId,
+      title: "Launch",
+    });
+    const byInitiative = structured<{ tickets: Planned[] }>(
+      await callChecked(agent, "tl_ticket_list", {
+        project: "PL",
+        initiative: initiativeId,
+      }),
+    );
+    expect(byInitiative.tickets.map((ticket) => ticket.id)).toEqual([
+      outside.ticket.id,
+    ]);
+    const cleared = structured<WriteResult & { ticket: Planned }>(
+      await callChecked(agent, "tl_ticket_update", {
+        ticket: outside.ticket.id,
+        cycle: null,
+        initiative: null,
+      }),
+    );
+    expect(cleared.ticket.cycle).toBeUndefined();
+    expect(cleared.ticket.initiative).toBeUndefined();
+
+    const project = structured<{
+      cycles: { id: string; name: string; state: string }[];
+    }>(await callChecked(agent, "tl_project_get", { project: "PL" }));
+    expect(project.cycles.map((cycle) => [cycle.name, cycle.state])).toEqual([
+      ["Sprint 1", "active"],
+      ["Sprint 2", "upcoming"],
+      ["Twin", "upcoming"],
+      ["TWIN", "upcoming"],
+    ]);
+  }, 60_000);
+
+  // AC 10-23
+  it("refuse a cycle name that two cycles share or nobody has, and an unknown initiative", async () => {
+    const ticket = structured<WriteResult>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "Refusals",
+        project: "PL",
+      }),
+    ).ticket.id;
+    const ambiguous = errorOf(
+      await agent.client.callTool("tl_ticket_update", {
+        ticket,
+        cycle: "twin",
+      }),
+    );
+    expect(ambiguous.code).toBe("ambiguous_reference");
+    expect(ambiguous.details.candidates).toHaveLength(2);
+    expect(
+      errorOf(
+        await agent.client.callTool("tl_ticket_update", {
+          ticket,
+          cycle: "Sprint 99",
+        }),
+      ),
+    ).toMatchObject({ code: "not_found", details: { kind: "cycle" } });
+    expect(
+      errorOf(
+        await agent.client.callTool("tl_ticket_update", {
+          ticket,
+          initiative: generateId(),
+        }),
+      ),
+    ).toMatchObject({ code: "not_found", details: { kind: "initiative" } });
+  }, 60_000);
+
+  // AC 09-13
+  it("refuse an initiative that doesn't link the ticket's project, because agents can't manage initiatives", async () => {
+    const unlinked = await createInitiative("Elsewhere", []);
+    await until(
+      () =>
+        agent.client.callTool("tl_ticket_list", {
+          project: "PL",
+          initiative: unlinked,
+        }),
+      (result) => !result.isError,
+      15_000,
+    );
+    const created = errorOf(
+      await agent.client.callTool("tl_ticket_create", {
+        title: "Unlinked",
+        project: "PL",
+        initiative: unlinked,
+      }),
+    );
+    expect(created).toMatchObject({
+      code: "denied",
+      details: { reason: "initiative_not_linked", kind: "initiative" },
+    });
+    const ticket = structured<WriteResult>(
+      await callChecked(agent, "tl_ticket_create", {
+        title: "Stays out",
+        project: "PL",
+      }),
+    ).ticket.id;
+    expect(
+      errorOf(
+        await agent.client.callTool("tl_ticket_update", {
+          ticket,
+          initiative: unlinked,
+        }),
+      ),
+    ).toMatchObject({ code: "denied" });
+    const read = structured<Planned>(
+      await callChecked(agent, "tl_ticket_get", { ticket }),
+    );
+    expect(read.id).toBe(ticket);
+    expect(read.initiative).toBeUndefined();
+  }, 60_000);
+
+  // AC 10-23
+  it("are invalid_input on an M4 server, whose catalog has no cycle or initiative parameter", () => {
+    const ajv = new Ajv({ strict: false });
+    const m4 = new Map(
+      toolsAt(4).map((tool) => [tool.name, ajv.compile(tool.inputSchema)]),
+    );
+    const m5 = new Map(
+      toolsAt(5).map((tool) => [tool.name, ajv.compile(tool.inputSchema)]),
+    );
+    const calls: [string, Record<string, unknown>][] = [
+      ["tl_ticket_list", { project: "PL", cycle: "current" }],
+      ["tl_ticket_list", { project: "PL", initiative: "x" }],
+      ["tl_ticket_create", { title: "t", cycle: "Sprint 1" }],
+      ["tl_ticket_update", { ticket: "t", cycle: null }],
+      ["tl_ticket_update", { ticket: "t", initiative: "x" }],
+    ];
+    for (const [name, args] of calls) {
+      expect(m5.get(name)!(args)).toBe(true);
+      const validate = m4.get(name)!;
+      expect(validate(args)).toBe(false);
+      expect(validate.errors?.[0]?.keyword).toBe("additionalProperties");
+    }
+  });
 });

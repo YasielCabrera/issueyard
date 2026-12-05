@@ -11,6 +11,7 @@ import {
 import {
   CATEGORIES,
   PRIORITIES,
+  canonicalKey,
   emptyGroupKeys,
   groupKeysOf,
   groupOrder,
@@ -117,11 +118,31 @@ export function composeGroups(options: {
 }): LoadedGroup[] {
   const { overlays, data, scope } = options;
   const byCell = new Map<string, LoadedGroup>();
-  for (const group of options.groups)
-    byCell.set(cellId(group.key, group.subKey), {
-      ...group,
-      rows: [...group.rows],
-    });
+  const compareRows = rowComparator(options.ordering, data);
+  for (const group of options.groups) {
+    const key = canonicalKey(group.key, options.group, data);
+    const subKey =
+      group.subKey === null
+        ? null
+        : canonicalKey(group.subKey, options.subGroup, data);
+    const id = cellId(key, subKey);
+    const merged = byCell.get(id);
+    byCell.set(
+      id,
+      merged
+        ? {
+            ...merged,
+            count: merged.count + group.count,
+            estimateSum:
+              merged.estimateSum === null || group.estimateSum === null
+                ? null
+                : merged.estimateSum + group.estimateSum,
+            rows: [...merged.rows, ...group.rows].sort(compareRows),
+            hasMore: merged.hasMore || group.hasMore,
+          }
+        : { ...group, key, subKey, rows: [...group.rows] },
+    );
+  }
 
   if (overlays.size) {
     for (const cell of byCell.values()) {
@@ -129,7 +150,6 @@ export function composeGroups(options: {
       cell.rows = cell.rows.filter((row) => !overlays.has(row.id));
       cell.count -= before - cell.rows.length;
     }
-    const compare = rowComparator(options.ordering, data);
     for (const { row } of overlays.values()) {
       if (row.archivedAt) continue;
       if (scope.kind === "project" && row.projectId !== scope.projectId)
@@ -156,7 +176,9 @@ export function composeGroups(options: {
             };
             byCell.set(id, cell);
           }
-          const at = cell.rows.findIndex((other) => compare(row, other) < 0);
+          const at = cell.rows.findIndex(
+            (other) => compareRows(row, other) < 0,
+          );
           if (at === -1 && cell.hasMore) {
             cell.count += 1;
             continue;

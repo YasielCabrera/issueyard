@@ -5,6 +5,7 @@ import type {
   StatusCategory,
   TicketRow,
 } from "../../../lib/index-api.js";
+import { cycleState, utcDay } from "../../../../packages/planning/src/index.js";
 import { t } from "../../../strings/index.js";
 import type { GroupBy } from "./display.js";
 import {
@@ -99,8 +100,12 @@ export function groupKeysOf(
       return [row.agentId ? `agent:${row.agentId}` : "agent:none"];
     case "priority":
       return [`priority:${row.priority}`];
-    case "cycle":
-      return [row.cycleId ? `cycle:${row.cycleId}` : "cycle:none"];
+    case "cycle": {
+      const known = data.projects
+        .find((p) => p.id === row.projectId)
+        ?.cycles.some((c) => c.id === row.cycleId);
+      return [row.cycleId && known ? `cycle:${row.cycleId}` : "cycle:none"];
+    }
     case "initiative":
       return [
         row.initiativeId ? `initiative:${row.initiativeId}` : "initiative:none",
@@ -109,6 +114,22 @@ export function groupKeysOf(
 }
 
 const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
+
+/**
+ * The key a group is shown under: the index keys a deleted cycle's tickets by
+ * its id, and the client shows them as "No cycle" (09 "Cycles on tickets").
+ */
+export function canonicalKey(
+  key: string,
+  field: GroupBy,
+  data: ViewsWorkspace,
+): string {
+  if (field !== "cycle" || key === "cycle:none") return key;
+  const id = valueOf(key);
+  return data.projects.some((p) => p.cycles.some((c) => c.id === id))
+    ? key
+    : "cycle:none";
+}
 
 export function describeGroup(
   key: string,
@@ -169,7 +190,7 @@ export function describeGroup(
       const cycle = data.projects
         .flatMap((p) => p.cycles)
         .find((c) => c.id === value);
-      return { ...base, label: cycle?.name ?? t("views.group.deleted") };
+      return { ...base, label: cycle?.name ?? t("views.group.noCycle") };
     }
     case "initiative":
       return {
@@ -227,6 +248,25 @@ export function groupOrder(field: GroupBy, data: ViewsWorkspace, scope: Scope) {
       }
       case "priority":
         return [PRIORITIES.indexOf(value as Priority), ""];
+      case "cycle": {
+        const cycle = data.projects
+          .flatMap((p) => p.cycles)
+          .find((c) => c.id === value);
+        if (!cycle) return [3, value];
+        const state = cycleState(
+          {
+            startDate: cycle.startDate ?? "",
+            endDate: cycle.endDate ?? "",
+            completedAt: cycle.completedAt ?? null,
+          },
+          utcDay(new Date()),
+        );
+        const start = cycle.startDate ?? "";
+        // Completed cycles come newest first: complement the digits of the start.
+        return state === "COMPLETED"
+          ? [2, start.replace(/\d/g, (d) => String(9 - Number(d)))]
+          : [state === "ACTIVE" ? 0 : 1, start];
+      }
       case "assignee":
         return [
           value.startsWith("gh:") ? 1 : 0,

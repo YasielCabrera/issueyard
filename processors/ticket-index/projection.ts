@@ -5,6 +5,15 @@
  */
 import { planOperations } from "../../document-models/plan/policy.js";
 import { fullTextAvailable } from "./full-text.js";
+import {
+  deleteInitiativeRows,
+  deleteProjectCycleRows,
+  indexCycles,
+  indexCycleStretch,
+  indexInitiative,
+  type CycleState,
+  type InitiativeState,
+} from "./planning.js";
 import { deletePlanRows, indexPlan, openPlanComments } from "./plans.js";
 import type { OperationWithContext } from "document-model";
 import { sql, type Kysely } from "kysely";
@@ -81,6 +90,7 @@ type ProjectGlobal = {
   restricted: boolean;
   archivedAt?: string | null;
   features: Record<string, boolean>;
+  cycles?: CycleState[];
   statuses: {
     id: string;
     name: string;
@@ -118,7 +128,12 @@ export type TicketGlobal = {
   parentId?: string | null;
   relations: { id: string; kind: string; targetTicketId: string }[];
   links: { id: string; kind: string; key: string; state?: string | null }[];
-  comments: { id: string; body: string; deletedAt?: string | null }[];
+  comments: {
+    id: string;
+    body: string;
+    deletedAt?: string | null;
+    redactedAt?: string | null;
+  }[];
   attachments: { id: string; name: string }[];
   watchers: { address: string; subscribed: boolean }[];
   plans: { planId: string; deletedAt?: string | null }[];
@@ -173,6 +188,8 @@ export class Projection {
         return this.ticket(entry);
       case DOCUMENT_TYPES.plan:
         return this.plan(entry);
+      case DOCUMENT_TYPES.initiative:
+        return this.initiative(entry);
     }
   }
 
@@ -366,6 +383,9 @@ export class Projection {
     if (!(await this.admit(entry, workspace, driveId))) return;
     if (await this.forged(entry, workspace, driveId)) return;
     await this.upsertProject(id, state, driveId, entry.operation.index);
+    await indexCycles(this.db, id, driveId, state.cycles ?? [], (...change) =>
+      this.change(...change),
+    );
     await this.change(driveId, "project", id, id);
   }
 
@@ -540,6 +560,12 @@ export class Projection {
           after,
         )
       : null;
+    if (activity && typeof activity.summary.excerpt === "string") {
+      const redacted = state.comments.some(
+        (comment) => comment.id === activity.summary.id && comment.redactedAt,
+      );
+      if (redacted) delete activity.summary.excerpt;
+    }
     const creator = creatorOf(state, type, signer, isBot, at);
     if (agentId && type === "INIT_TICKET") creator.created_by_kind = "AGENT";
     const key = state.number !== null ? `${project.key}-${state.number}` : null;
@@ -585,6 +611,7 @@ export class Projection {
     await this.replaceChildren(id, driveId, state);
     await this.indexKeys(id, driveId, state, type, at);
     await this.indexStatusHistory(id, driveId, state.statusId, category, at);
+    await indexCycleStretch(this.db, id, driveId, state.cycleId ?? null, at);
     if (activity) {
       const kind = isBot
         ? (creatorKind(state, type) ?? "BOT")
@@ -616,6 +643,17 @@ export class Projection {
         .onConflict((oc) => oc.column("id").doNothing())
         .execute();
     }
+    if (type === "REDACT_COMMENT" && applied(entry))
+      await this.db
+        .updateTable("activity")
+        .set({ summary: sql`summary - 'excerpt'` })
+        .where("ticket_id", "=", id)
+        .where(
+          sql<string>`summary ->> 'id'`,
+          "=",
+          typeof input.id === "string" ? input.id : "",
+        )
+        .execute();
     await this.change(driveId, "ticket", id, state.projectId);
   }
 
@@ -931,6 +969,44 @@ export class Projection {
     await this.change(driveId, "plan", entry.context.documentId, projectId);
   }
 
+  // ---- Initiatives ----
+
+  private async initiative(entry: OperationWithContext): Promise<void> {
+    const id = entry.context.documentId;
+    const head = await this.db
+      .selectFrom("initiatives")
+      .select("head_operation_index")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (head && entry.operation.index <= head.head_operation_index) return;
+    const state = globalStateOf<InitiativeState>(entry);
+    if (!state?.title) return;
+    const driveId = await this.resolver.driveOf(id);
+    if (!driveId)
+      throw new Error(`The drive of the initiative ${id} isn't known yet.`);
+    const row = await this.db
+      .selectFrom("workspaces")
+      .select("id")
+      .where("drive_id", "=", driveId)
+      .executeTakeFirst();
+    const workspace = row ? await this.workspaceRow(row.id) : undefined;
+    if (!workspace)
+      throw new Error(
+        `The workspace of the drive ${driveId} isn't indexed yet.`,
+      );
+    if (!(await this.admit(entry, workspace, driveId))) return;
+    if (await this.forged(entry, workspace, driveId)) return;
+    await indexInitiative(
+      this.db,
+      id,
+      state,
+      driveId,
+      workspace.id,
+      entry.operation.index,
+    );
+    await this.change(driveId, "initiative", id, null);
+  }
+
   // ---- Deletion ----
 
   /**
@@ -951,8 +1027,15 @@ export class Projection {
       .select(["drive_id"])
       .where("id", "=", documentId)
       .executeTakeFirst();
+    const initiative = await this.db
+      .selectFrom("initiatives")
+      .select(["drive_id"])
+      .where("id", "=", documentId)
+      .executeTakeFirst();
     await this.deleteRows(documentId, documentType);
-    if (ticket)
+    if (initiative)
+      await this.change(initiative.drive_id, "initiative", documentId, null);
+    else if (ticket)
       await this.change(
         ticket.drive_id,
         "ticket",
@@ -975,6 +1058,7 @@ export class Projection {
         "ticket_watchers",
         "ticket_search_text",
         "status_history",
+        "ticket_cycles",
         "activity",
       ] as const)
         await this.db
@@ -999,10 +1083,13 @@ export class Projection {
         .deleteFrom("labels")
         .where("project_id", "=", documentId)
         .execute();
+      await deleteProjectCycleRows(this.db, documentId);
       await this.db
         .deleteFrom("projects")
         .where("id", "=", documentId)
         .execute();
+    } else if (documentType === DOCUMENT_TYPES.initiative) {
+      await deleteInitiativeRows(this.db, documentId);
     } else if (documentType === DOCUMENT_TYPES.plan) {
       await deletePlanRows(this.db, documentId);
     } else if (documentType === DOCUMENT_TYPES.workspace) {

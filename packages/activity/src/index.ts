@@ -84,12 +84,25 @@ const FAMILY: Record<string, ActivityFamily> = {
   ADD_LINK: "LINKS",
   REMOVE_LINK: "LINKS",
   ADD_COMMENT: "COMMENT",
+  IMPORT_REMOTE_COMMENT: "COMMENT",
   ARCHIVE: "ARCHIVE",
   RESTORE: "ARCHIVE",
 };
 
 const snake = (type: string) => type.toLowerCase();
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+const EXCERPT_MAX = 140;
+
+/** The first line of a comment, at most 140 characters (11 "Excerpt"). */
+function excerptOf(body: unknown): string {
+  const line = text(body)
+    .split(/\r?\n/)
+    .find((candidate) => candidate.trim() !== "");
+  const cut = (line ?? "").trim().slice(0, EXCERPT_MAX);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
 
 /**
  * The entry an operation adds to the timeline, or null when the timeline
@@ -231,11 +244,14 @@ export function activityFor(
   const family = FAMILY[type];
   if (!family) return null;
   // A `reason` in the input counts only from the bot (`operation.reason`).
-  const summary = Object.fromEntries(
-    Object.entries(input).filter(
-      ([key]) => key !== "at" && key !== "body" && key !== "reason",
-    ),
+  const omitted =
+    type === "IMPORT_REMOTE_COMMENT"
+      ? ["at", "body", "reason", "github"]
+      : ["at", "body", "reason"];
+  const summary: Record<string, unknown> = Object.fromEntries(
+    Object.entries(input).filter(([key]) => !omitted.includes(key)),
   );
+  if (family === "COMMENT") summary.excerpt = excerptOf(input.body);
   return { type: snake(type), family, summary: withReason(summary, operation) };
 }
 
@@ -340,20 +356,35 @@ export function planActivityFor(
   return entries;
 }
 
-const FAMILY_OF_TYPE: Record<string, ActivityFamily> = {
-  ticket_created: "CREATED",
-  set_status: "STATUS",
-  move_to_project: "MOVE",
-  renumber: "MOVE",
-  watch: "PEOPLE",
-  unwatch: "PEOPLE",
-  add_attachment: "ATTACHMENTS",
-  remove_attachment: "ATTACHMENTS",
-};
+/** The stored `activity.type` values whose family is not `FIELDS`, and prefixes that name one. */
+export const ACTIVITY_TYPE_FAMILIES: Readonly<Record<string, ActivityFamily>> =
+  {
+    ...Object.fromEntries(
+      Object.entries(FAMILY).map(([type, family]) => [snake(type), family]),
+    ),
+    ticket_created: "CREATED",
+    set_status: "STATUS",
+    move_to_project: "MOVE",
+    renumber: "MOVE",
+    watch: "PEOPLE",
+    unwatch: "PEOPLE",
+    add_attachment: "ATTACHMENTS",
+    remove_attachment: "ATTACHMENTS",
+    apply_remote: "GITHUB",
+  };
+
+export const ACTIVITY_TYPE_PREFIXES: readonly (readonly [
+  string,
+  ActivityFamily,
+])[] = [
+  ["plan_", "PLAN"],
+  ["pull_request_", "LINKS"],
+];
 
 /** The family of a stored `activity.type`, for readers of the `activity` rows. */
 export function familyOfType(type: string): ActivityFamily {
-  if (type.startsWith("plan_")) return "PLAN";
-  if (type.startsWith("pull_request_")) return "LINKS";
-  return FAMILY_OF_TYPE[type] ?? FAMILY[type.toUpperCase()] ?? "FIELDS";
+  const prefixed = ACTIVITY_TYPE_PREFIXES.find(([prefix]) =>
+    type.startsWith(prefix),
+  );
+  return prefixed?.[1] ?? ACTIVITY_TYPE_FAMILIES[type] ?? "FIELDS";
 }

@@ -5,6 +5,8 @@
  */
 import {
   compileFilterSet,
+  liveCycleId,
+  liveInitiativeId,
   excerpt,
   parseSearch,
   readFilterSet,
@@ -25,6 +27,7 @@ import {
 } from "kysely";
 import { tsQuery, type DB } from "../../processors/ticket-index/index.js";
 import { consumeSearch } from "../../processors/agent-gateway/index.js";
+import { serverToday } from "../../processors/shared/index.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
 
 export { tsQuery };
@@ -359,7 +362,11 @@ const CATEGORY_RANK = sql<number>`case tickets.status_category when 'BACKLOG' th
 const PRIORITY_RANK = sql<number>`case tickets.priority when 'URGENT' then 0 when 'HIGH' then 1 when 'MEDIUM' then 2 when 'LOW' then 3 else 4 end`;
 
 /** Group key and its order for one ticket (06 "Grouping"). */
-function groupColumns(field: string, scope: "project" | "workspace") {
+function groupColumns(
+  field: string,
+  scope: "project" | "workspace",
+  readableInitiatives?: Expression<SqlBool>,
+) {
   const statusPosition = sql<number>`row_status.position`;
   const statusName = sql<string>`lower(row_status.name)`;
   switch (field) {
@@ -396,13 +403,12 @@ function groupColumns(field: string, scope: "project" | "workspace") {
     case "AGENT":
     case "CYCLE":
     case "INITIATIVE": {
-      const column = sql.ref(
-        field === "AGENT"
-          ? "tickets.agent_id"
-          : field === "CYCLE"
-            ? "tickets.cycle_id"
-            : "tickets.initiative_id",
-      );
+      const column =
+        field === "CYCLE"
+          ? liveCycleId()
+          : field === "INITIATIVE"
+            ? liveInitiativeId(readableInitiatives)
+            : sql.ref("tickets.agent_id");
       const prefix = field.toLowerCase();
       return {
         key: sql<string>`coalesce(${prefix} || ':' || ${column}, ${prefix} || ':none')`,
@@ -471,6 +477,7 @@ export async function prepare(
   db: IndexReader,
   scope: Scope,
   query: TicketQueryInput,
+  cycleToday: string = serverToday(),
 ): Promise<Prepared> {
   const filters = query.filters ?? [];
   limit("filters", filters.length, 3);
@@ -513,6 +520,7 @@ export async function prepare(
     .where("github_login", "is not", null)
     .execute();
   const scopeKind = query.projectId ? "project" : "workspace";
+  const readableInitiatives = readable(scope, "initiatives", "id");
   return {
     query,
     sets,
@@ -522,6 +530,8 @@ export async function prepare(
       viewerGithubLogins: logins.map((row) => row.github_login!),
       today: query.today,
       timeZone: query.timeZone,
+      cycleToday,
+      readableInitiatives,
       features: {
         cycles: on("cycles"),
         initiatives: on("initiatives"),
@@ -529,8 +539,8 @@ export async function prepare(
         subTickets: on("subTickets"),
       },
     },
-    group: groupColumns(group, scopeKind),
-    subGroup: groupColumns(subGroup, scopeKind),
+    group: groupColumns(group, scopeKind, readableInitiatives),
+    subGroup: groupColumns(subGroup, scopeKind, readableInitiatives),
     needsAssigneeJoin: group === "ASSIGNEE" || subGroup === "ASSIGNEE",
   };
 }
@@ -793,6 +803,19 @@ export async function listTicketIds(
     more = next.hasMore;
   }
   return [...new Set(ids)].slice(0, max);
+}
+
+/** Every ticket a query matches, as id, creation instant and estimate, in one statement. */
+export async function matchingTickets(
+  db: IndexReader,
+  scope: Scope,
+  query: TicketQueryInput,
+) {
+  const prepared = await prepare(db, scope, query);
+  return base(db, scope, prepared)
+    .clearSelect()
+    .select(["tickets.id", "tickets.created_at", "tickets.estimate"])
+    .execute();
 }
 
 export async function ticketsByIds(

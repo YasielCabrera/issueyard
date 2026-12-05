@@ -1,6 +1,6 @@
 // The sidebar of an open workspace (12 §4.1): the main items, favorite
-// workspace views, and the projects with their Board, favorite views and
-// Cycles. Projects the account hid are left out and starred ones come first;
+// workspace views, and the projects with their Board, favorite views,
+// Dashboards, Cycles and Initiatives. Projects the account hid are left out and starred ones come first;
 // each row's ⋯ menu stars, hides or opens the project's settings. Which
 // projects are expanded is kept per device.
 import { Link, useLocation } from "@tanstack/react-router";
@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Rows3,
   Settings,
+  Target,
 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -43,11 +44,11 @@ import {
 import { useProjectListEditor } from "../lib/account.js";
 import { paths, useGo } from "../lib/links.js";
 import { atLeast } from "../lib/workspace.js";
+import { InboxCountBadge } from "../screens/inbox/sidebar-badge.js";
 import { useCreateProject } from "../screens/project/create-project-host.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
-import { useFavoriteViews } from "../screens/views/data/saved-views.js";
-import { ViewIconGlyph } from "../screens/views/view-tabs.js";
 import { t } from "../strings/index.js";
+import { SidebarFavorites } from "./sidebar-favorites.js";
 
 const EXPANDED = "ticket-landia:expanded-projects";
 
@@ -76,7 +77,6 @@ function useExpanded() {
 
 export function WorkspaceNav() {
   const data = useViewsWorkspace()!;
-  const favorites = useFavoriteViews();
   const { pathname } = useLocation();
   const { expanded, toggle } = useExpanded();
   const at = (path: string) => pathname.toLowerCase() === path.toLowerCase();
@@ -98,9 +98,7 @@ export function WorkspaceNav() {
       (a, b) =>
         starredAt(a.id) - starredAt(b.id) || a.name.localeCompare(b.name),
     );
-  const workspaceFavorites = favorites.filter(
-    (v) => v.scope.kind === "WORKSPACE",
-  );
+  const initiativesOn = projects.some((p) => p.features.initiatives);
   return (
     <>
       <SidebarGroup>
@@ -110,6 +108,7 @@ export function WorkspaceNav() {
               <Link to="/$workspace/inbox" params={ws}>
                 <Inbox />
                 <span>{t("sidebar.nav.inbox")}</span>
+                <InboxCountBadge workspaceId={data.workspaceId} />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -129,23 +128,7 @@ export function WorkspaceNav() {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          {workspaceFavorites.map((view) => (
-            <SidebarMenuItem key={view.id}>
-              <SidebarMenuButton
-                asChild
-                isActive={at(`/${data.slug}/all/view/${view.id}`)}
-                className="ps-6"
-              >
-                <Link
-                  to="/$workspace/all/view/$viewId"
-                  params={{ ...ws, viewId: view.id }}
-                >
-                  <ViewIconGlyph icon={view.icon} />
-                  <span>{view.name}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          <SidebarFavorites scope={{ kind: "WORKSPACE" }} slug={data.slug} />
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
               <Link to="/$workspace/dashboards" params={ws}>
@@ -154,6 +137,19 @@ export function WorkspaceNav() {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {initiativesOn && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith(`/${data.slug}/initiatives`)}
+              >
+                <Link to="/$workspace/initiatives" params={ws}>
+                  <Target />
+                  <span>{t("sidebar.nav.initiatives")}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarGroup>
       <SidebarGroup>
@@ -189,9 +185,6 @@ export function WorkspaceNav() {
           {projects.map((project) => {
             const open = expanded.includes(project.id);
             const params = { ...ws, projectKey: project.key };
-            const views = favorites.filter(
-              (v) => v.scope.projectId === project.id,
-            );
             return (
               <SidebarMenuItem key={project.id}>
                 <SidebarMenuButton
@@ -268,24 +261,25 @@ export function WorkspaceNav() {
                         </Link>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
-                    {views.map((view) => (
-                      <SidebarMenuSubItem key={view.id}>
-                        <SidebarMenuSubButton
-                          asChild
-                          isActive={at(
-                            `/${data.slug}/${project.key}/view/${view.id}`,
-                          )}
+                    <SidebarFavorites
+                      scope={{
+                        kind: "PROJECT",
+                        projectId: project.id,
+                        projectKey: project.key,
+                      }}
+                      slug={data.slug}
+                    />
+                    <SidebarMenuSubItem>
+                      <SidebarMenuSubButton asChild>
+                        <Link
+                          to="/$workspace/$projectKey/dashboards"
+                          params={params}
                         >
-                          <Link
-                            to="/$workspace/$projectKey/view/$viewId"
-                            params={{ ...params, viewId: view.id }}
-                          >
-                            <ViewIconGlyph icon={view.icon} />
-                            <span>{view.name}</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
+                          <Gauge />
+                          {t("sidebar.dashboards")}
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
                     {project.features.cycles && (
                       <SidebarMenuSubItem>
                         <SidebarMenuSubButton asChild>
@@ -295,6 +289,19 @@ export function WorkspaceNav() {
                           >
                             <RefreshCw />
                             {t("sidebar.cycles")}
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    )}
+                    {project.features.initiatives && (
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild>
+                          <Link
+                            to="/$workspace/$projectKey/initiatives"
+                            params={params}
+                          >
+                            <Target />
+                            {t("sidebar.initiatives")}
                           </Link>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>

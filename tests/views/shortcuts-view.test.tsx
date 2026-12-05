@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The shortcuts of 06 "Keyboard shortcuts" as they act on a rendered view
-// with the shell's command layer. `3`, `4` and `I` arrive in M5. The new-
+// with the shell's command layer. `3` and `4` arrived in M5; `I` is the initiatives lane's. The new-
 // ticket dialog's Enter and the composer's ⌘Enter belong to the ticket
 // screens (tests/e2e/desktop/walkthrough.e2e.ts on that lane).
 import {
@@ -77,6 +77,29 @@ const search = (r: Rendered) =>
   r.router.state.location.search as Record<string, unknown>;
 
 describe("keyboard shortcuts in a view", () => {
+  // AC 06-39
+  it("3 and 4 open the timeline and the calendar, and 1 returns to the board", async () => {
+    await setup();
+    press("3");
+    await screen.findByTestId("timeline");
+    press("4");
+    await screen.findByTestId("calendar");
+    press("1");
+    await screen.findByTestId("board");
+  });
+
+  // AC 06-39
+  it("3 and 4 are typed text in the search field", async () => {
+    await setup();
+    const field = screen.getByRole("searchbox");
+    field.focus();
+    press("3", {}, field);
+    press("4", {}, field);
+    expect(screen.queryByTestId("timeline")).toBeNull();
+    expect(screen.queryByTestId("calendar")).toBeNull();
+    expect(screen.getByTestId("board")).toBeTruthy();
+  });
+
   // AC 06-20
   it("open the palette, new tickets, the filter, search, layouts, settings and the list", async () => {
     const r = await setup();

@@ -2,12 +2,19 @@
 // and toolbar, the filter pills, the edit bar of unsaved changes, the board
 // or table, the bulk bar, and the view's keyboard shortcuts.
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
-import { LayoutGrid, Rows3, Search } from "lucide-react";
+import {
+  CalendarDays,
+  GanttChart,
+  LayoutGrid,
+  Rows3,
+  Search,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
 import type { TicketRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
+import { useInitiativeStatuses } from "./data/use-initiative-statuses.js";
 import { useViewsWorkspace } from "./data/use-workspace.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
@@ -27,6 +34,7 @@ import {
   useScopeViews,
   type TabScope,
 } from "./data/saved-views.js";
+import { CalendarScreen, TimelineScreen } from "./dated-layouts.js";
 import { useTicketList } from "./data/use-ticket-list.js";
 import { useViewState } from "./data/use-view-state.js";
 import { DisplayPanel } from "./display-panel.js";
@@ -36,10 +44,13 @@ import { composeGroups } from "./model/compose.js";
 import {
   AVAILABLE_LAYOUTS,
   defaultDisplay,
+  hideOffFeatures,
+  restoreHidden,
   type Display,
+  type Layout,
   type ListLayout,
 } from "./model/display.js";
-import { matchContext, type FilterSet } from "./model/filters.js";
+import { featuresIn, matchContext, type FilterSet } from "./model/filters.js";
 import { collapsedByDefault, isCollapsed, type Scope } from "./model/groups.js";
 import { buildQuery } from "./model/query.js";
 import type { SavedView, ViewBase } from "./model/view-state.js";
@@ -79,6 +90,8 @@ export type ViewScreenProps = {
   onOpenView: (id: string) => void;
   /** False on My tickets, whose tabs are fixed (06 "Workspace views"). */
   savedTabs?: boolean;
+  /** Where New ticket goes when neither the scope nor a clicked group names a project. */
+  newTicketProjectId?: string;
 };
 
 export function ViewScreen(props: ViewScreenProps) {
@@ -98,9 +111,21 @@ export function ViewScreen(props: ViewScreenProps) {
     : `fixed:${data.workspaceId}:${tabScopeKey(props.tabScope)}:${fixed.id}`;
   const state = useViewState(overlayId, base, saved);
   const { effective } = state;
-  const layout: ListLayout = AVAILABLE_LAYOUTS.includes(effective.layout)
-    ? (effective.layout as ListLayout)
+  const features = useMemo(
+    () => featuresIn(data, props.scope),
+    [data, props.scope],
+  );
+  // The grouping and column of a feature that is off are hidden, not erased (09).
+  const display = useMemo(
+    () => hideOffFeatures(effective.display, features),
+    [effective.display, features],
+  );
+  const layout: Layout = AVAILABLE_LAYOUTS.includes(effective.layout)
+    ? effective.layout
     : "board";
+  const dated = layout === "timeline" || layout === "calendar";
+  // The board and table machinery below runs for their layouts only.
+  const listLayout: ListLayout = layout === "table" ? "table" : "board";
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 150);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -120,33 +145,38 @@ export function ViewScreen(props: ViewScreenProps) {
 
   const query = useMemo(
     () =>
-      state.ready
+      state.ready && !dated
         ? buildQuery({
             workspaceId: data.workspaceId,
             scope: props.scope,
             filterSets,
             search: debouncedSearch,
-            display: effective.display,
-            layout,
+            display,
+            layout: listLayout,
           })
         : null,
     [
       state.ready,
+      dated,
       data.workspaceId,
       props.scope,
       filterSets,
       debouncedSearch,
-      effective.display,
-      layout,
+      display,
+      listLayout,
     ],
   );
   const list = useTicketList(query);
 
-  const match = useMemo(
-    () => matchContext(data, props.scope),
-    [data, props.scope],
+  const initiativeStatuses = useInitiativeStatuses(
+    data.workspaceId,
+    data.projects.some((p) => p.features.initiatives),
   );
-  const listDisplay = effective.display[layout];
+  const match = useMemo(
+    () => matchContext(data, props.scope, new Date(), initiativeStatuses),
+    [data, props.scope, initiativeStatuses],
+  );
+  const listDisplay = display[listLayout];
   const groups = useMemo(
     () =>
       composeGroups({
@@ -176,10 +206,7 @@ export function ViewScreen(props: ViewScreenProps) {
     const rows: TicketRow[] = [];
     const seen = new Set<string>();
     for (const g of groups) {
-      if (
-        layout === "board" &&
-        effective.display.board.hiddenGroups.includes(g.key)
-      )
+      if (listLayout === "board" && display.board.hiddenGroups.includes(g.key))
         continue;
       const collapsed = isCollapsed(
         listDisplay.groupCollapse,
@@ -202,8 +229,8 @@ export function ViewScreen(props: ViewScreenProps) {
     return rows;
   }, [
     groups,
-    layout,
-    effective.display.board.hiddenGroups,
+    listLayout,
+    display.board.hiddenGroups,
     listDisplay,
     data,
     props.scope,
@@ -213,7 +240,7 @@ export function ViewScreen(props: ViewScreenProps) {
   const tree = useTree({
     rows: order,
     display: listDisplay,
-    showArchived: effective.display.showArchived,
+    showArchived: display.showArchived,
     workspaceId: data.workspaceId,
   });
 
@@ -297,17 +324,23 @@ export function ViewScreen(props: ViewScreenProps) {
   );
 
   const setDisplay = useCallback(
-    (display: Display) => state.change({ display }),
-    [state],
+    (edited: Display) =>
+      state.change({
+        display: restoreHidden(edited, effective.display, features),
+      }),
+    [state, effective.display, features],
   );
-  const setLayout = (next: ListLayout) => state.change({ layout: next });
+  const setLayout = (next: Layout) => state.change({ layout: next });
   const setFilters = (filters: FilterSet) => state.change({ filters });
 
   const api: ViewApi = {
     data,
     scope: props.scope,
-    layout,
-    display: effective.display,
+    layout: listLayout,
+    activeLayout: layout,
+    match,
+    newTicketProject: props.newTicketProjectId,
+    display,
     setDisplay,
     list,
     groups,
@@ -342,10 +375,11 @@ export function ViewScreen(props: ViewScreenProps) {
 
   // The dialog opened from this view takes its filters and clicked column (05).
   const prefillView = {
-    display: effective.display,
-    layout,
+    display,
+    layout: listLayout,
     scope: props.scope,
     filterSets,
+    newTicketProject: props.newTicketProjectId,
   };
   const prefillRef = useRef(prefillView);
   prefillRef.current = prefillView;
@@ -407,6 +441,12 @@ export function ViewScreen(props: ViewScreenProps) {
         case "2":
           setLayout("table");
           return true;
+        case "3":
+          setLayout("timeline");
+          return true;
+        case "4":
+          setLayout("calendar");
+          return true;
         case "ArrowDown":
         case "ArrowUp":
           // With a ticket open in the panel, ↑/↓ step it through the view (06).
@@ -444,7 +484,7 @@ export function ViewScreen(props: ViewScreenProps) {
     let next = index;
     if (key === "ArrowDown") next = Math.min(order.length - 1, index + 1);
     else if (key === "ArrowUp") next = Math.max(0, index - 1);
-    else if (layout === "board") {
+    else if (listLayout === "board") {
       // Columns with a shown card, in board order; empty and collapsed ones are skipped.
       const shown = new Set(order.map((r) => r.id));
       const columns = groups.filter((g) => g.rows.some((r) => shown.has(r.id)));
@@ -565,8 +605,13 @@ export function ViewScreen(props: ViewScreenProps) {
               aria-label={t("views.toolbar.layout")}
               className="flex items-center rounded-md bg-muted p-0.5"
             >
-              {(["board", "table"] as const).map((l, i) => {
-                const Icon = l === "board" ? LayoutGrid : Rows3;
+              {AVAILABLE_LAYOUTS.map((l, i) => {
+                const Icon = {
+                  board: LayoutGrid,
+                  table: Rows3,
+                  timeline: GanttChart,
+                  calendar: CalendarDays,
+                }[l];
                 return (
                   <button
                     key={l}
@@ -649,28 +694,36 @@ export function ViewScreen(props: ViewScreenProps) {
             )}
           </div>
         )}
-        <div className="relative min-h-0 flex-1">
-          <ListState
-            status={list.status}
-            empty={groups.every((g) => g.count === 0 && g.rows.length === 0)}
-            filtered={filterSets.some((s) => s.conditions.length > 0)}
-            search={debouncedSearch}
-            myTicketsEmpty={fixed.empty}
-            onClear={() => setFilters({ ...effective.filters, conditions: [] })}
-            onDiscard={effective.dirty ? state.discard : undefined}
-            onRetry={list.retry}
-            onSearchAll={
-              props.scope.kind === "project"
-                ? () =>
-                    void navigate({
-                      to: "/$workspace/all",
-                      params: { workspace: data.slug },
-                    } as never)
-                : undefined
-            }
-          >
-            {layout === "board" ? <Board /> : <Table />}
-          </ListState>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {layout === "timeline" ? (
+            <TimelineScreen filterSets={filterSets} search={debouncedSearch} />
+          ) : layout === "calendar" ? (
+            <CalendarScreen filterSets={filterSets} search={debouncedSearch} />
+          ) : (
+            <ListState
+              status={list.status}
+              empty={groups.every((g) => g.count === 0 && g.rows.length === 0)}
+              filtered={filterSets.some((s) => s.conditions.length > 0)}
+              search={debouncedSearch}
+              myTicketsEmpty={fixed.empty}
+              onClear={() =>
+                setFilters({ ...effective.filters, conditions: [] })
+              }
+              onDiscard={effective.dirty ? state.discard : undefined}
+              onRetry={list.retry}
+              onSearchAll={
+                props.scope.kind === "project"
+                  ? () =>
+                      void navigate({
+                        to: "/$workspace/all",
+                        params: { workspace: data.slug },
+                      } as never)
+                  : undefined
+              }
+            >
+              {layout === "board" ? <Board /> : <Table />}
+            </ListState>
+          )}
           <BulkBar progress={edits.progress} />
         </div>
       </div>

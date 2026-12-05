@@ -26,20 +26,14 @@ export type ModelContract = {
  */
 export const LATER: Record<string, Record<string, number>> = {
   Workspace: {},
-  Project: {
-    ADD_CYCLE: 5,
-    UPDATE_CYCLE: 5,
-    FINISH_CYCLE: 5,
-    START_NEXT_CYCLE: 5,
-    DELETE_CYCLE: 5,
-  },
+  Project: {},
   Ticket: {},
   Account: { REGISTER_DEVICE: 8, TOUCH_DEVICE: 8, REVOKE_DEVICE: 8 },
   View: {},
 };
 
 /** Shared enums of 03 that belong to models of later milestones. */
-const LATER_ENUMS = new Set(["InitiativeStatus"]);
+const LATER_ENUMS = new Set<string>();
 
 const OPERATION = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 const PASCAL = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
@@ -64,6 +58,10 @@ function leadingOperations(text: string): string[] {
     .map((span) => span.trim().split(/[\s{]/)[0])
     .filter((token) => OPERATION.test(token));
 }
+
+/** Dashboard shares the `## View (` section of 03 with the View model. */
+const sectionPrefix = (model: string) =>
+  `## ${model === "Dashboard" ? "View" : model} (`;
 
 /** The raw text of the `## <name> (` section of 03, code blocks included. */
 function rawSection(spec: string, prefix: string): string {
@@ -99,7 +97,7 @@ function namedTypes(
 
 /** The operations 03 lists in a model's section. */
 export function specOperations(spec: string, model: string): string[] {
-  const section = rawSection(spec, `## ${model} (`);
+  const section = rawSection(spec, sectionPrefix(model));
   const lines = proseLines(section);
   const found = new Set<string>();
   for (const table of tables(lines)) {
@@ -111,8 +109,12 @@ export function specOperations(spec: string, model: string): string[] {
   for (const { text } of lines) {
     const match = /^(?:View )?[Oo]perations: (.*)$/.exec(text);
     if (!match) continue;
-    const list = match[1].split("Dashboard operations:")[0];
-    leadingOperations(list).forEach((op) => found.add(op));
+    const [viewPart, dashboardPart = ""] = match[1].split(
+      "Dashboard operations:",
+    );
+    leadingOperations(model === "Dashboard" ? dashboardPart : viewPart).forEach(
+      (op) => found.add(op),
+    );
   }
   // The plan section lists its operations as bullets, not in that sentence.
   if (found.size === 0) {
@@ -227,6 +229,7 @@ export function compareModels(
   models: ModelContract[],
   milestone: number,
   planSpec = "",
+  planningSpec = "",
 ): string[] {
   const failures: string[] = [];
   const shared = graphqlBlocks(rawSection(domainSpec, "## Shared types"));
@@ -234,11 +237,12 @@ export function compareModels(
     ...catalogRows("03-domain-model.md", domainSpec),
     ...catalogRows("05-tickets.md", ticketSpec),
     ...(planSpec === "" ? [] : catalogRows("07-plans.md", planSpec)),
+    ...(planningSpec === "" ? [] : catalogRows("09-planning.md", planningSpec)),
   ];
   const declaredEnums = new Set<string>();
 
   for (const model of models) {
-    const section = rawSection(domainSpec, `## ${model.name} (`);
+    const section = rawSection(domainSpec, sectionPrefix(model.name));
     const specTypes = namedTypes([...shared, ...graphqlBlocks(section)]);
     const codeTypes = namedTypes(parse(model.stateSdl).definitions);
     codeTypes.forEach((node, name) => {
@@ -310,6 +314,7 @@ export function compareModels(
         ...compareSets(`${row.where} ${type} errors`, row.errors, op.errors),
       );
       if (row.fields === null) continue;
+      const specFields = row.fields.filter((name) => name !== "at");
       const input = parse(op.inputSdl).definitions.find(
         (node): node is InputObjectTypeDefinitionNode =>
           node.kind === Kind.INPUT_OBJECT_TYPE_DEFINITION &&
@@ -321,7 +326,7 @@ export function compareModels(
       if (!input?.fields?.some((field) => field.name.value === "at"))
         failures.push(`${model.name}: ${type} has no at input`);
       failures.push(
-        ...compareSets(`${row.where} ${type} input`, row.fields, fields),
+        ...compareSets(`${row.where} ${type} input`, specFields, fields),
       );
     }
   }

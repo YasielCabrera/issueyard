@@ -11,6 +11,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import type { TicketRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
+import { useLinkInitiativeProject } from "../../initiatives/new-ticket-pill.js";
 import { useRunEdits } from "../data/dispatch.js";
 import type { TicketList } from "../data/use-ticket-list.js";
 import {
@@ -22,6 +23,7 @@ import {
 import type { Scope } from "../model/groups.js";
 import {
   memberName,
+  projectById,
   ticketKey,
   type ViewsWorkspace,
 } from "../model/workspace.js";
@@ -93,6 +95,7 @@ export function useViewEdits(options: {
   const runEdits = useRunEdits();
   const { confirm, dialog } = useGitHubStateConfirm();
   const client = useReactorClient() as unknown as OperationReader | undefined;
+  const linkInitiative = useLinkInitiativeProject();
   const [progress, setProgress] = useState<{
     done: number;
     total: number;
@@ -156,7 +159,11 @@ export function useViewEdits(options: {
                   key: ticketKey(skipped.row, data),
                   label: skipped.reason.label,
                 })
-              : t("views.drop.notDroppable"),
+              : skipped.reason.kind === "otherProjectCycle"
+                ? t("views.drop.otherProjectCycle", {
+                    key: ticketKey(skipped.row, data),
+                  })
+                : t("views.drop.notDroppable"),
         );
       if (plan.edits.length === 0) return;
       // One question for the whole gesture when any card would close or
@@ -177,20 +184,46 @@ export function useViewEdits(options: {
       // Without a question the gesture is recorded at once, so ⌘Z right after
       // the change finds it.
       if (changes.length && !(await confirm(changes))) return;
+      // Every initiative write first links the ticket's project (09 "Tickets and projects").
+      const linked = new Map<string, Promise<boolean>>();
+      for (const { patch, row } of plan.edits)
+        if (
+          patch.initiativeId &&
+          patch.initiativeId !== row.initiativeId &&
+          projectById(data, row.projectId)?.features.initiatives
+        ) {
+          const pair = `${patch.initiativeId}/${row.projectId}`;
+          if (!linked.has(pair))
+            linked.set(pair, linkInitiative(patch.initiativeId, row.projectId));
+        }
+      // Awaited only when a link is pending: otherwise the gesture is
+      // recorded in this tick (see above).
+      const linkedPairs = linked.size
+        ? new Map(
+            await Promise.all(
+              [...linked].map(async ([pair, ok]) => [pair, await ok] as const),
+            ),
+          )
+        : new Map<string, boolean>();
+      const edits = plan.edits.filter(
+        ({ patch, row }) =>
+          linkedPairs.get(`${patch.initiativeId}/${row.projectId}`) !== false,
+      );
+      if (edits.length === 0) return;
       list.overlay(
-        plan.edits.map((e) => ({
+        edits.map((e) => ({
           row: { ...e.row, ...e.patch },
           operations: e.actions.length,
         })),
       );
-      setProgress({ done: 0, total: plan.edits.length });
+      setProgress({ done: 0, total: edits.length });
       let settle: (done: TicketEdit[]) => void = () => undefined;
       const gesture = pushGesture(
-        plan.edits,
+        edits,
         new Promise<TicketEdit[]>((resolve) => (settle = resolve)),
       );
-      const result = await runEdits(plan.edits, "actions", (done) =>
-        setProgress({ done, total: plan.edits.length }),
+      const result = await runEdits(edits, "actions", (done) =>
+        setProgress({ done, total: edits.length }),
       );
       if (gesture) settleGesture(gesture, result.done);
       settle(result.done);
@@ -205,11 +238,11 @@ export function useViewEdits(options: {
       }
       if (result.done.length === 0) return;
       const done = result.done;
-      toast(message(done.length, plan.edits.length), {
+      toast(message(done.length, edits.length), {
         action: { label: t("views.undo"), onClick: () => void undo(done) },
       });
     },
-    [data, list, runEdits, undo, confirm],
+    [data, list, runEdits, undo, confirm, linkInitiative],
   );
 
   const apply = useCallback(

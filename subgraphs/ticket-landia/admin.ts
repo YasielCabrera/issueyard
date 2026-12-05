@@ -111,7 +111,12 @@ export const randomIds: IdSource = {
 };
 
 export type Role = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
-const RANK: Record<Role, number> = { GUEST: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
+export const RANK: Record<Role, number> = {
+  GUEST: 0,
+  MEMBER: 1,
+  ADMIN: 2,
+  OWNER: 3,
+};
 
 export type AdminContext = {
   caller: string;
@@ -146,7 +151,7 @@ type Outcome = {
 };
 
 /** Dispatches as the bot and fails with the reducer error's own code (18 "Errors"). */
-async function run(
+export async function run(
   context: AdminContext,
   documentId: string,
   actions: Action[],
@@ -356,7 +361,7 @@ export async function roleOf(
 }
 
 /** A workspace the caller isn't in is NOT_FOUND; one they're in below `role` is FORBIDDEN. */
-async function requireRole(
+export async function requireRole(
   context: AdminContext,
   workspaceId: string,
   role: Role,
@@ -718,7 +723,7 @@ export async function createProject(
   return { projectId, driveId, key: input.key };
 }
 
-async function driveOf(
+export async function driveOf(
   context: AdminContext,
   workspaceId: string,
 ): Promise<string> {

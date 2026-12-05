@@ -75,6 +75,8 @@ function setup(
           relationsTo: () => Promise.resolve([]),
           childrenOf: () => Promise.resolve([]),
           archiveCandidates: () => Promise.resolve([]),
+          ticketsInCycle: () => Promise.resolve([]),
+          ticketsInInitiative: () => Promise.resolve([]),
           ...lookups,
         },
         {

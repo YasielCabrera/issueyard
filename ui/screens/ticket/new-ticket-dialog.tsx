@@ -40,6 +40,11 @@ import type {
   WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { atLeast, ticketKey } from "../../lib/workspace.js";
+import { CyclePill } from "../cycles/new-ticket-pill.js";
+import {
+  InitiativePill,
+  useLinkInitiativeProject,
+} from "../initiatives/new-ticket-pill.js";
 import { useCreateProject } from "../project/create-project-host.js";
 import { t } from "../../strings/index.js";
 import {
@@ -63,6 +68,12 @@ export type NewTicketPrefill = {
   /** Addresses; the view's filters and the clicked group give these. */
   assignees?: string[];
   labelIds?: string[];
+  /** Cycle and initiative the new ticket starts in, from a cycle or an initiative page. */
+  cycleId?: string;
+  initiativeId?: string;
+  /** From a calendar day's `+`. */
+  startDate?: string;
+  dueDate?: string;
   fromLink?: boolean;
 };
 
@@ -77,6 +88,8 @@ type Draft = {
   startDate: string | null;
   dueDate: string | null;
   parentId: string | null;
+  cycleId: string | null;
+  initiativeId: string | null;
   files: string[];
 };
 
@@ -160,9 +173,18 @@ export function NewTicketDialog(props: {
       labelIds:
         props.prefill.labelIds ??
         (saved?.projectId === projectId ? (saved.labelIds ?? []) : []),
-      startDate: saved?.startDate ?? null,
-      dueDate: saved?.dueDate ?? null,
+      startDate:
+        props.prefill.startDate ??
+        (props.prefill.dueDate ? null : saved?.startDate) ??
+        null,
+      dueDate:
+        props.prefill.dueDate ??
+        (props.prefill.startDate ? null : saved?.dueDate) ??
+        null,
       parentId: parent?.header.id ?? null,
+      cycleId: props.prefill.cycleId ?? parent?.state.global.cycleId ?? null,
+      initiativeId:
+        props.prefill.initiativeId ?? parent?.state.global.initiativeId ?? null,
       files: [],
     };
   };
@@ -177,6 +199,7 @@ export function NewTicketDialog(props: {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const createProject = useCreateProject();
+  const linkInitiative = useLinkInitiativeProject();
   const project = props.projects.find((p) => p.header.id === draft.projectId);
   const p = project?.state.global;
   // "Publish to owner/repo" (05, 08 "Publishing native tickets"): on by the
@@ -267,7 +290,6 @@ export function NewTicketDialog(props: {
             .map((x) => x.state.global.sortKey),
         ),
       );
-      const parent = props.tickets.find((x) => x.header.id === draft.parentId);
       const actions: TicketAction[] = [
         Ticket.actions.initTicket({
           projectId: project.header.id,
@@ -283,8 +305,8 @@ export function NewTicketDialog(props: {
           startDate: draft.startDate,
           dueDate: draft.dueDate,
           parentId: draft.parentId,
-          cycleId: parent?.state.global.cycleId ?? null,
-          initiativeId: parent?.state.global.initiativeId ?? null,
+          cycleId: draft.cycleId,
+          initiativeId: draft.initiativeId,
           at: now,
         }),
         ...files.map(({ prepared }) =>
@@ -324,6 +346,9 @@ export function NewTicketDialog(props: {
         workspace: props.workspace.state.global,
         actions,
       });
+      // The final project joins the initiative only now, so a cancelled dialog leaves no link (09).
+      if (draft.initiativeId && p.features.initiatives)
+        await linkInitiative(draft.initiativeId, project.header.id);
       for (const { prepared } of files)
         void prepared.upload(() => undefined).catch(() => undefined);
       props.onCreated({ id, projectId: project.header.id });
@@ -460,6 +485,7 @@ export function NewTicketDialog(props: {
                   : "",
                 labelIds: [],
                 parentId: null,
+                cycleId: null,
               });
             }}
             trigger={
@@ -632,6 +658,20 @@ export function NewTicketDialog(props: {
             min={draft.startDate ?? undefined}
             onChange={(dueDate) => setDraft({ dueDate })}
           />
+          {p?.features.cycles && (
+            <CyclePill
+              projectId={draft.projectId}
+              value={draft.cycleId}
+              onChange={(cycleId) => setDraft({ cycleId })}
+            />
+          )}
+          {p?.features.initiatives && (
+            <InitiativePill
+              projectId={draft.projectId}
+              value={draft.initiativeId}
+              onChange={(initiativeId) => setDraft({ initiativeId })}
+            />
+          )}
           {(p?.features.subTickets ?? true) && (
             <Picker
               label={t("ticket.property.parent")}

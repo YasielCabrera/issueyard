@@ -17,7 +17,9 @@ import { errorCodeOf } from "../../lib/errors.js";
 import type { TicketAction, TicketDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { journal } from "./journal.js";
+import { useTicketFocus } from "./focus.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
+import { MentionTextarea, useMentionCandidates } from "./mention-picker.js";
 
 export const AUTOSAVE_MS = 800;
 export const DESCRIPTION_MAX = 100_000;
@@ -44,6 +46,8 @@ export function DescriptionEditor(props: {
 }) {
   const clock = props.clock ?? systemClock;
   const remote = props.ticket.state.global;
+  const candidates = useMentionCandidates(remote.projectId);
+  const focused = useTicketFocus()?.description === true;
   const [text, setText] = useState(remote.description);
   const [preview, setPreview] = useState(false);
   const [conflict, setConflictState] = useState(false);
@@ -257,12 +261,15 @@ export function DescriptionEditor(props: {
           </Button>
         </div>
       )}
-      <div className="relative">
+      <div
+        className={`relative ${focused ? "rounded-md ring-2 ring-primary/40" : ""}`}
+        data-focused={focused || undefined}
+      >
         <Button
           type="button"
           size="icon"
           variant="ghost"
-          className="absolute end-0 top-0 size-7"
+          className="absolute end-0 top-0 z-10 size-7"
           aria-label={
             preview
               ? t("ticket.description.write")
@@ -280,14 +287,15 @@ export function DescriptionEditor(props: {
             className="min-h-16 pe-8"
           />
         ) : (
-          <textarea
+          <MentionTextarea
             aria-label={t("ticket.description.label")}
             placeholder={t("ticket.description.placeholder")}
             value={text}
             maxLength={DESCRIPTION_MAX}
             spellCheck
             className="field-sizing-content min-h-24 w-full resize-none bg-transparent pe-8 font-mono text-sm leading-relaxed rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
-            onChange={(e) => schedule(e.target.value.slice(0, DESCRIPTION_MAX))}
+            candidates={candidates}
+            onText={(value) => schedule(value.slice(0, DESCRIPTION_MAX))}
             onBlur={() => void save()}
             onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {
               const files = [...e.clipboardData.files];

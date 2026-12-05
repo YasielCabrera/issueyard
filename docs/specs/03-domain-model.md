@@ -378,7 +378,9 @@ type InitiativeState {
 type InitiativeUpdate { id: OID! body: String! author: Actor! createdAt: DateTime! editedAt: DateTime }
 ```
 
-Operations are listed in [09](09-planning.md). `INIT_INITIATIVE` and `SET_INITIATIVE_DESCRIPTION` carry a client-made `revisionId`.
+Operations: `INIT_INITIATIVE`, `SET_INITIATIVE_TITLE`, `SET_INITIATIVE_DESCRIPTION`, `SET_INITIATIVE_STATUS`, `SET_INITIATIVE_OWNER`, `SET_INITIATIVE_PRIORITY`, `SET_INITIATIVE_DATES`, `ADD_INITIATIVE_PROJECT`, `REMOVE_INITIATIVE_PROJECT`, `ADD_INITIATIVE_UPDATE`, `EDIT_INITIATIVE_UPDATE`, `DELETE_INITIATIVE_UPDATE`; inputs and errors in [09](09-planning.md#operations-1).
+
+`INIT_INITIATIVE` and `SET_INITIATIVE_DESCRIPTION` carry a client-made `revisionId`.
 
 ## View (`ticket-landia/view`) and Dashboard (`ticket-landia/dashboard`)
 
@@ -497,7 +499,9 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `SET_VIEW_DISPLAY` | `display` | `DisplayInvalid`, `NotViewOwner` |
 | `SET_VIEW_POSITION` | `position` | `NotViewOwner` |
 | `SHARE_VIEW` | — | `AlreadyShared`, `NotViewOwner` |
-| `INIT_DASHBOARD`, `SET_DASHBOARD_DETAILS`, `SET_DASHBOARD_POSITION` | [11](11-notifications-and-dashboards.md#model) | `AlreadyInitialized` (`INIT_DASHBOARD`), `NameInvalid`, `InvalidWidgetGeometry` |
+| `INIT_DASHBOARD` | `name (1–60), icon?, scope, position, widgets?` ([11](11-notifications-and-dashboards.md#model)) | `AlreadyInitialized`, `NameInvalid`, `IconInvalid`, `InvalidWidgetGeometry`, `TooManyWidgets`, `ConfigTooLarge` |
+| `SET_DASHBOARD_DETAILS` | `name? (1–60), icon?` | `NameInvalid`, `IconInvalid` |
+| `SET_DASHBOARD_POSITION` | `position` | — |
 | `SET_LAYOUT` | `widgets, expectedRevision` | `StaleRevision`, `InvalidWidgetGeometry`, `TooManyWidgets` (50), `ConfigTooLarge` (16 KB) |
 | `INIT_ACCOUNT` (bot) | `address, homeUrl` | `AlreadyInitialized` |
 | `SET_HOME` (bot) | `homeUrl` | — |
@@ -569,10 +573,10 @@ Column rules that more than one spec depends on:
 
 - `tickets.updated_at` is the time of the last operation on the ticket that produces an activity entry ([05](05-tickets.md#activity-timeline)), whoever signed it. Hidden operations (`SET_SORT_KEY`, `ASSIGN_NUMBER`, `MARK_PUSHED`, reactions, watching) don't move it.
 - `head_operation_index` is the index of the last operation applied to the row's document. The processor skips an operation at or below it, which makes a second instance and a redelivery harmless. A merge delivers an operation again with its id at a new index, so an operation above `head_operation_index` is applied even when its id was seen before; claims by id alone lose it ([02](02-architecture.md#processor-instances), Q27).
-- `index_changes.kind` is one of `ticket`, `project`, `plan`, `cycle`, `initiative`, `member`, `notification`. A subscriber whose cursor is older than the 24-hour prune gets a reset and refetches what it shows ([18](18-index-api.md#schema)).
+- `index_changes.kind` is one of `ticket`, `project`, `plan`, `cycle`, `initiative`, `member`. A subscriber whose cursor is older than the 24-hour prune gets a reset and refetches what it shows ([18](18-index-api.md#schema)).
 - `agents` has no `last_used_at`. The `agents` query in 18 reads it from the agent gateway's `agent_calls` table. The subgraph reads a Switchboard-private table only through a function of the module that owns it (Q30), only on the owner, and only for these fields of 18: `agents.lastUsedAt` (`agent_calls`), `myDevices` (`devices`), `invites` and `invite` (`invites`).
 
-`notifications` is written by the notifier and by index subgraph mutations, not derived from documents. It lives only on the owning Switchboard; each row carries the `drive_id` of its source document, so a restricted project's rows are filtered with its drive.
+`notifications` is written by the notifier and by index subgraph mutations, not derived from documents. It lives only on the owning Switchboard; each row carries the `drive_id` of its source document, so a restricted project's rows are filtered with its drive. It lives in the notifier's namespace with the notifier's private tables, so a notification and the snapshot it came from commit together. The subgraph reads it through `subgraph.relationalDb` and writes it only through the notifier module's functions.
 
 ### Account preferences
 
@@ -619,7 +623,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 | allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`, `allocator_claims`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
 | every processor factory that starts a timer | `processor_locks` (processor name, holder, heartbeat), the timer lock of [02](02-architecture.md#processor-instances). It never gates `onOperations` (Q31) |
 | github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), repository runs (last run, error and backoff, import progress, the error `SET_SYNC_STATUS` last wrote), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
-| notifier | `notifier_ticket`, `notifier_plan`, `notifier_mentions`, `notifier_access`: snapshots for diffing and the mentions already notified; columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
+| notifier | In its own `Notifier` namespace beside `notifications`: `notifier_ticket` and `notifier_plan` (snapshots for diffing, each with the `head_index` of the last operation applied; an older redelivery is skipped), `notifier_mentions` (the mentions already notified), `notifier_access` (a cache of the workspace, project and roster documents, keyed by `(kind, id)`), `notifier_errors` (each failed operation with its workspace, error and time, for Retry; deleted after 30 days), `notifier_repository` (`repository_id`, `last_error`, `notified_at`, for the `sync_error` transition and its 24-hour rule) and `notifier_sync_errors` (`document_id`, `first_seen_at`, for the sync watch); columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
 | automation | fired PR events (once per ticket, PR and event, with a state of `fired`, `waiting` or `suppressed`; github-sync records a skip word through the module's `suppressPr(ticketId, key)`), fired agent-started moves (once per ticket and `SET_AGENT`), auto-archive and cleanup progress |
 | MCP server | `agent_pairings`, `agent_calls`, `prepared_writes` |
 | invitations | `invites` (token hash, role, projects, expiry, maximum uses, uses, created by, revoked at) |
@@ -638,7 +642,7 @@ Recovery, which a restore and a workspace move both use:
 | Issue link table | `Ticket.github` (`githubRepoId`, `number`) |
 | Comment map | `Comment.github` |
 
-Repository bindings are rebuilt from `Project.repositories`. Cursors, ETags, repository runs and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
+Repository bindings are rebuilt from `Project.repositories`. Cursors, ETags, repository runs and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `notifier_access` and `notifier_errors` are too: the cache reloads from the documents, and a lost error row costs only its Retry. The other notifier tables start empty after a restore, so the first operation on a ticket or plan afterwards may notify once more; the unique `(address, source_operation_id)` key stops a repeat of a row that already exists. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.
 
 ## Acceptance criteria
 

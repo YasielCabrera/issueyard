@@ -23,6 +23,12 @@ It prints the drive id, the first document ids, `idsDigest` (sha256 over every i
 
 `--tickets` switches to the tracker dataset of 16 "Seed datasets": one workspace `seed-<seed>`, `--projects` projects (keys `SA`, `SB`, …) and `--tickets` tickets spread over them, plus `--members` (default 1) extra members. Everything goes through the product: `createAccount`, `createWorkspace` and `createProject` on the index subgraph; each ticket born with the ticket template and given `INIT_TICKET` through the reactor subgraph by the owner, who is in `ADMINS`, so the Switchboard signs it; the allocator numbers it. Extra members are written into the members roster as the bot with `addSecondMember` (`tests/harness/second-member/`), which UI tests use for a second browser context. Titles and priorities come from the seed. The command waits until `listTickets` lists every ticket with a number and prints the ids, the listed and numbered counts and the time.
 
+| Flag            | Default | Meaning                                                                                       |
+| --------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `--cycles`      | off     | After the tickets are numbered, add two cycles per project with cycles on and spread tickets. |
+| `--initiatives` | off     | Add two initiatives over the projects with target dates and linked tickets.                   |
+| `--burnup`      | off     | Materialize a burn-up fixture series as tickets with pinned action timestamps.                |
+
 Without `--desktop` the run is seeded as "How ids stay the same" says. `--desktop` starts the Renown double and a desktop stack on random ports, claims the install as `owner`, approves the host key on the double's console page, then seeds it. `--keep` keeps the stack's data dir.
 
 ## Use it from code

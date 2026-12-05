@@ -70,6 +70,8 @@ export function renderView(options: {
   views?: PHDocument[];
   savedViewId?: string | null;
   path?: string;
+  /** Another view screen in place of the plain one, such as a page's locked tab. */
+  screen?: ReactNode;
   /** Extra UI beside the view, such as the shell's command layer. */
   around?: (view: ReactNode) => ReactNode;
 }): Rendered {
@@ -82,7 +84,7 @@ export function renderView(options: {
     scope.kind === "project"
       ? { kind: "project" as const, projectId: scope.projectId }
       : { kind: "workspace" as const };
-  const view = (
+  const view = options.screen ?? (
     <ViewScreen
       scope={scope}
       tabScope={tabScope}

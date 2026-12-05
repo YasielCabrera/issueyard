@@ -20,6 +20,7 @@ import {
   resolveDay,
   type FilterContext,
 } from "../../../../packages/filters/src/sql.js";
+import { cycleState } from "../../../../packages/planning/src/index.js";
 import type { TicketRow } from "../../../lib/index-api.js";
 import type { Scope } from "./groups.js";
 import { viewerClock } from "./query.js";
@@ -155,20 +156,41 @@ export function sameFilters(a: FilterSet, b: FilterSet): boolean {
 export type MatchContext = FilterContext & {
   statusName(projectId: string, statusId: string): string | undefined;
   labelName(projectId: string, labelId: string): string | undefined;
+  /** The cycle's state on Connect's UTC date; null when it is completed or unknown. */
+  cycleState(projectId: string, cycleId: string): string | null;
+  /** Whether the project lists the cycle; a deleted cycle's id counts as "No cycle" (09). */
+  cycleKnown(projectId: string, cycleId: string): boolean;
+  /** Whether the viewer reads the initiative; true until the list of them has loaded. An unknown id counts as "No initiative" (09). */
+  initiativeKnown(initiativeId: string): boolean;
+  /** An initiative's status, when its document is loaded; the overlay can't match `status:` values without it. */
+  initiativeStatus(initiativeId: string): string | undefined;
 };
+
+/** Whether any project in `scope` has each feature on. */
+export function featuresIn(data: ViewsWorkspace, scope: Scope) {
+  const projects = data.projects.filter(
+    (p) => scope.kind === "workspace" || p.id === scope.projectId,
+  );
+  const on = (feature: keyof ProjectInfo["features"]) =>
+    projects.some((p) => p.features[feature]);
+  return {
+    cycles: on("cycles"),
+    initiatives: on("initiatives"),
+    estimates: on("estimates"),
+    subTickets: on("subTickets"),
+  };
+}
 
 /** The match context of a view of `scope` in `data`, on the viewer's clock. */
 export function matchContext(
   data: ViewsWorkspace,
   scope: Scope,
   now = new Date(),
+  initiativeStatuses?: ReadonlyMap<string, string>,
 ): MatchContext {
-  const projects = data.projects.filter(
-    (p) => scope.kind === "workspace" || p.id === scope.projectId,
-  );
-  const on = (feature: keyof ProjectInfo["features"]) =>
-    projects.some((p) => p.features[feature]);
+  const features = featuresIn(data, scope);
   const project = (id: string) => data.projects.find((p) => p.id === id);
+  const cycleToday = now.toISOString().slice(0, 10);
   return {
     scope: scope.kind,
     viewer: data.viewer ?? "",
@@ -180,16 +202,29 @@ export function matchContext(
         : [],
     ),
     ...viewerClock(now),
-    features: {
-      cycles: on("cycles"),
-      initiatives: on("initiatives"),
-      estimates: on("estimates"),
-      subTickets: on("subTickets"),
-    },
+    cycleToday,
+    features,
     statusName: (projectId, statusId) =>
       project(projectId)?.statuses.find((s) => s.id === statusId)?.name,
     labelName: (projectId, labelId) =>
       project(projectId)?.labels.find((l) => l.id === labelId)?.name,
+    cycleKnown: (projectId, cycleId) =>
+      !!project(projectId)?.cycles.some((c) => c.id === cycleId),
+    cycleState: (projectId, cycleId) => {
+      const cycle = project(projectId)?.cycles.find((c) => c.id === cycleId);
+      if (!cycle) return null;
+      const state = cycleState(
+        {
+          startDate: cycle.startDate ?? "",
+          endDate: cycle.endDate ?? "",
+          completedAt: cycle.completedAt ?? null,
+        },
+        cycleToday,
+      );
+      return state === "COMPLETED" ? null : state;
+    },
+    initiativeKnown: (id) => !initiativeStatuses || initiativeStatuses.has(id),
+    initiativeStatus: (id) => initiativeStatuses?.get(id),
   };
 }
 
@@ -208,8 +243,20 @@ function matchRow(row: TicketRow, context: MatchContext): MatchRow {
       id,
       name: context.labelName(row.projectId, id) ?? "",
     })),
-    cycleId: row.cycleId ?? null,
+    cycleId:
+      row.cycleId && context.cycleKnown(row.projectId, row.cycleId)
+        ? row.cycleId
+        : null,
+    cycleState: row.cycleId
+      ? context.cycleState(row.projectId, row.cycleId)
+      : null,
     initiativeId: row.initiativeId ?? null,
+    initiativeKnown: row.initiativeId
+      ? context.initiativeKnown(row.initiativeId)
+      : true,
+    initiativeStatus: row.initiativeId
+      ? (context.initiativeStatus(row.initiativeId) ?? null)
+      : null,
     parentId: row.parentId ?? null,
     githubRepo: row.githubRepo ?? null,
     githubState: row.githubState ?? null,

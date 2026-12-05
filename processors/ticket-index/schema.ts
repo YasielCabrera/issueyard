@@ -41,6 +41,16 @@ export interface ActivityTable {
   type: string;
 }
 
+export interface CyclesTable {
+  completed_at: Timestamp | null;
+  drive_id: string;
+  end_date: string;
+  id: string;
+  name: string;
+  project_id: string;
+  start_date: string;
+}
+
 export interface DocumentFlagsTable {
   at: Timestamp;
   document_id: string;
@@ -67,6 +77,26 @@ export interface IndexErrorsTable {
   drive_id: string;
   error: string;
   operation_id: string;
+}
+
+export interface InitiativeProjectsTable {
+  drive_id: string;
+  initiative_id: string;
+  project_id: string;
+}
+
+export interface InitiativesTable {
+  created_at: Timestamp;
+  drive_id: string;
+  head_operation_index: number;
+  id: string;
+  owner: string | null;
+  priority: string;
+  start_date: string | null;
+  status: string;
+  target_date: string | null;
+  title: string;
+  workspace_id: string;
 }
 
 export interface LabelsTable {
@@ -117,6 +147,14 @@ export interface StatusHistoryTable {
   entered_at: Timestamp;
   left_at: Timestamp | null;
   status_id: string;
+  ticket_id: string;
+}
+
+export interface TicketCyclesTable {
+  cycle_id: string;
+  drive_id: string;
+  entered_at: Timestamp;
+  left_at: Timestamp | null;
   ticket_id: string;
 }
 
@@ -271,9 +309,12 @@ export interface WorkspacesTable {
 export interface DB {
   activity: ActivityTable;
   agents: AgentsTable;
+  cycles: CyclesTable;
   document_flags: DocumentFlagsTable;
   index_changes: IndexChangesTable;
   index_errors: IndexErrorsTable;
+  initiative_projects: InitiativeProjectsTable;
+  initiatives: InitiativesTable;
   labels: LabelsTable;
   members: MembersTable;
   plan_attachments: PlanAttachmentsTable;
@@ -283,6 +324,7 @@ export interface DB {
   status_history: StatusHistoryTable;
   statuses: StatusesTable;
   ticket_assignees: TicketAssigneesTable;
+  ticket_cycles: TicketCyclesTable;
   ticket_keys: TicketKeysTable;
   ticket_labels: TicketLabelsTable;
   ticket_links: TicketLinksTable;

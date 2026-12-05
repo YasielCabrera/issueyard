@@ -88,6 +88,10 @@ export function PlanScreen(props: {
   operations: Operation[];
   /** New plans open in edit mode (07 "Lifecycle"). */
   initialEditing?: boolean;
+  /** A comment (or reply) the inbox opened the plan for: its thread is highlighted. */
+  focusCommentId?: string;
+  /** Shown inside another page (the inbox): the URL stays the page's own. */
+  embedded?: boolean;
   now?: Date;
   clock?: Clock;
 }) {
@@ -114,7 +118,17 @@ export function PlanScreen(props: {
     top: number;
     left: number;
   } | null>(null);
-  const [focused, setFocused] = useState<string | null>(null);
+  const [named] = useState<string | null>(() => {
+    const target = state.comments.find((c) => c.id === props.focusCommentId);
+    return target ? (target.parentId ?? target.id) : null;
+  });
+  const [focused, setFocused] = useState<string | null>(named);
+  useEffect(() => {
+    if (named)
+      document
+        .querySelector(`[data-comment-id="${CSS.escape(named)}"]`)
+        ?.scrollIntoView?.({ block: "center" });
+  }, [named]);
   const [deleting, setDeleting] = useState(false);
   const editor = useRef<PlanEditorHandle>(null);
   const documentRef = useRef<HTMLDivElement>(null);
@@ -123,11 +137,11 @@ export function PlanScreen(props: {
   // The provisional route segment becomes the number once it arrives.
   const segment = planPathSegment(state.number, planId);
   useEffect(() => {
-    if (state.number == null) return;
+    if (state.number == null || props.embedded) return;
     const here = paths.plan(scope.slug, ticketKey, segment);
     if (decodeURIComponent(window.location.pathname) !== here)
       go(here, { replace: true });
-  }, [go, scope.slug, segment, state.number, ticketKey]);
+  }, [go, props.embedded, scope.slug, segment, state.number, ticketKey]);
 
   const context: MarkdownContext = {
     slug: scope.slug,
@@ -136,6 +150,7 @@ export function PlanScreen(props: {
     tickets: scope.tickets,
     attachments: scope.ticket.state.global.attachments,
     keyOf: (x) => keyOf(scope, x),
+    members: scope.workspace.state.global.members,
   };
 
   const threads = useMemo(

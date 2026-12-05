@@ -66,6 +66,7 @@ import {
   attachRemoteDrive,
   CreateWorkspaceForm,
 } from "../screens/onboarding/account-step.js";
+import { UnreadMark } from "../screens/inbox/unread-mark.js";
 import { useCreateProject } from "../screens/project/create-project-host.js";
 import { t, type MessageKey } from "../strings/index.js";
 
@@ -222,6 +223,7 @@ function SwitcherBody(props: {
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {membership.name}
                 </span>
+                <UnreadMark workspaceId={membership.workspaceId} />
                 {membership.driveId === current?.driveId ? (
                   <RoleLabel role={current.role} />
                 ) : attached.has(membership.driveId) ? (

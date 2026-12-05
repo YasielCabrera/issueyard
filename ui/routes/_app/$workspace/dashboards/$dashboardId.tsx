@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../shell/screen-placeholder.js";
+import { DashboardsPage } from "../../../../screens/dashboards/page.js";
 
 export const Route = createFileRoute(
   "/_app/$workspace/dashboards/$dashboardId",
 )({
-  component: () => <ScreenPlaceholder screen="screen.dashboard" />,
+  component: DashboardRoute,
 });
+
+function DashboardRoute() {
+  const { dashboardId } = Route.useParams();
+  return <DashboardsPage dashboardId={dashboardId} />;
+}

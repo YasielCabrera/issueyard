@@ -289,7 +289,7 @@ Every route and every mutation that writes checks the caller's role before it wr
 | ticket-index | beginning | `exact` | Upserts every row; drops every row of a document on `DELETE_DOCUMENT` and on `PURGE_DOCUMENT` ([03](03-domain-model.md#index-tables)) |
 | allocator | beginning | `latest` | Each trigger finds its row. It dispatches again only for a ticket or plan whose state still has no number ([Allocator protocol](#allocator-protocol)) |
 | github-sync | current | `latest` | Watermarks and the push queue live in its own tables, so a replay enqueues nothing |
-| notifier | current | `exact` | Snapshot tables make redelivery a no-op; operations older than 7 days don't notify ([11](11-notifications-and-dashboards.md#how-the-notifier-works)) |
+| notifier | current | `exact` | Namespace `Notifier`. It acts only for workspaces whose bot key is this Switchboard's, so it runs on the workspace's owner only. Each snapshot row keeps the `head_index` of the last operation applied, so an older redelivery is a no-op, and its rows are keyed by operation id; operations older than 7 days don't notify ([11](11-notifications-and-dashboards.md#how-the-notifier-works)) |
 | automation | current | `latest` | Fired-event tables make redelivery a no-op |
 | agent-gateway | current | `latest` | Mounts the MCP server and the pairing routes; records `agent_calls` |
 

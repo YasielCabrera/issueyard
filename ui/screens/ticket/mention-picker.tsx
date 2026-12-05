@@ -1,0 +1,158 @@
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type TextareaHTMLAttributes,
+} from "react";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
+import { t } from "../../strings/index.js";
+
+export type MentionCandidate = {
+  /** The link written into the text. */
+  link: string;
+  name: string;
+  handle: string;
+  /** Set when the person can't read the project (11 "Mentions": the editor warns). */
+  unreadable?: boolean;
+};
+
+/** Members and agents of the current workspace, for the `@` picker (11 "Mentions"). */
+export function useMentionCandidates(projectId?: string): MentionCandidate[] {
+  const data = useOptionalWorkspace();
+  if (!data) return [];
+  const ws = data.workspace.state.global;
+  const project = data.projects.find((p) => p.header.id === projectId);
+  const restricted = project?.state.global.restricted ?? false;
+  const members = ws.members.map((m) => {
+    const name = m.displayName || m.handle;
+    const role = data.roleFor(m.address);
+    return {
+      link: `[@${name}](mention:${m.address.toLowerCase()})`,
+      name,
+      handle: m.handle,
+      unreadable: role === null || (restricted && role === "guest"),
+    };
+  });
+  const agents = ws.agents
+    .filter((a) => !a.revokedAt)
+    .map((a) => ({
+      link: `[@${a.label}](mention:agent:${a.id})`,
+      name: a.label,
+      handle: a.label.toLowerCase().replace(/\s+/g, "-"),
+    }));
+  return [...members, ...agents];
+}
+
+const TRIGGER = /(^|[\s(])@([\w-]*)$/;
+
+type Props = Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "onChange" | "value"
+> & {
+  value: string;
+  onText: (value: string) => void;
+  candidates?: MentionCandidate[];
+};
+
+/** A textarea whose `@` opens a picker that inserts `[@Name](mention:0x…)`. */
+export function MentionTextarea(props: Props) {
+  const { value, onText, candidates = [], onKeyDown, ...rest } = props;
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const found =
+    query === null
+      ? []
+      : candidates
+          .filter((c) =>
+            `${c.name} ${c.handle}`.toLowerCase().includes(query.toLowerCase()),
+          )
+          .slice(0, 6);
+  const update = (text: string, caret: number) => {
+    const match = TRIGGER.exec(text.slice(0, caret));
+    setQuery(match ? match[2] : null);
+    setActive(0);
+  };
+  const pick = (candidate: MentionCandidate) => {
+    const el = ref.current;
+    const caret = el?.selectionStart ?? value.length;
+    const before = value
+      .slice(0, caret)
+      .replace(TRIGGER, (_, lead: string) => lead);
+    const next = `${before}${candidate.link} ${value.slice(caret)}`;
+    onText(next);
+    setQuery(null);
+    const at = before.length + candidate.link.length + 1;
+    requestAnimationFrame(() => el?.setSelectionRange(at, at));
+  };
+  const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (found.length > 0) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setActive(
+          (i) =>
+            (i + (event.key === "ArrowDown" ? 1 : found.length - 1)) %
+            found.length,
+        );
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        pick(found[active]);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setQuery(null);
+        return;
+      }
+    }
+    onKeyDown?.(event);
+  };
+  return (
+    <div className="relative">
+      <textarea
+        {...rest}
+        ref={ref}
+        value={value}
+        onChange={(e) => {
+          onText(e.target.value);
+          update(e.target.value, e.target.selectionStart);
+        }}
+        onKeyDown={keys}
+        onBlur={(e) => {
+          rest.onBlur?.(e);
+          setTimeout(() => setQuery(null), 150);
+        }}
+      />
+      {found.length > 0 && (
+        <ul
+          role="listbox"
+          aria-label={t("mention.picker")}
+          className="absolute z-20 mt-1 w-64 rounded-md border bg-popover p-1 text-sm shadow-md"
+        >
+          {found.map((c, i) => (
+            <li
+              key={c.link}
+              role="option"
+              aria-selected={i === active}
+              className={`cursor-pointer rounded px-2 py-1 ${i === active ? "bg-accent" : ""}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                pick(c);
+              }}
+            >
+              <span>{c.name}</span>{" "}
+              <span className="text-muted-foreground">@{c.handle}</span>
+              {c.unreadable && (
+                <span role="note" className="block text-xs text-warning">
+                  {t("mention.unreadable", { name: c.name })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

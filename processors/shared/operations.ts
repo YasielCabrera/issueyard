@@ -13,6 +13,8 @@ export const DOCUMENT_TYPES = {
   account: "ticket-landia/account",
   view: "ticket-landia/view",
   plan: "ticket-landia/plan",
+  initiative: "ticket-landia/initiative",
+  dashboard: "ticket-landia/dashboard",
 } as const;
 
 export type Signer = { address: string | null; appKey: string | null };

@@ -325,8 +325,7 @@ export function readDisplay(
   };
 }
 
-/** The layouts that ship with M2; timeline and calendar arrive in M5. */
-export const AVAILABLE_LAYOUTS: readonly Layout[] = ["board", "table"];
+export const AVAILABLE_LAYOUTS: readonly Layout[] = LAYOUTS;
 
 export type ListLayout = "board" | "table";
 export const listDisplay = (
@@ -350,4 +349,79 @@ export function displayPatch(base: Display, next: Display): Raw {
 /** The saved display with an overlay's keys laid over it, key by key. */
 export function applyDisplayPatch(base: Display, patch: Raw): Display {
   return readDisplay({ ...base, ...patch }, base);
+}
+
+/** The features whose fields a view hides while no project in its scope has them on (09 "Features"). */
+export type FeatureFlags = { cycles: boolean; initiatives: boolean };
+
+const LIST_LAYOUTS = ["board", "table", "timeline"] as const;
+const FALLBACK_GROUP = { board: "status", table: "status", timeline: "none" };
+
+const hiddenFields = (on: FeatureFlags) =>
+  (
+    [
+      ["cycle", on.cycles],
+      ["initiative", on.initiatives],
+    ] as const
+  )
+    .filter(([, shown]) => !shown)
+    .map(([field]) => field);
+
+/**
+ * `display` without the grouping and property of a feature that is off: its
+ * cycles and values stay in the documents and in the stored display, and
+ * come back with the feature (09 "Features").
+ */
+export function hideOffFeatures(display: Display, on: FeatureFlags): Display {
+  const hidden = hiddenFields(on);
+  if (hidden.length === 0) return display;
+  const next = { ...display };
+  for (const layout of LIST_LAYOUTS) {
+    const list = display[layout];
+    next[layout] = {
+      ...list,
+      group: hidden.includes(list.group as never)
+        ? FALLBACK_GROUP[layout]
+        : list.group,
+      subGroup: hidden.includes(list.subGroup as never)
+        ? "none"
+        : list.subGroup,
+      properties: list.properties.filter((p) => !hidden.includes(p as never)),
+    } as never;
+  }
+  return next;
+}
+
+/** An edit of the shown display, written over the stored one without losing what `hideOffFeatures` hid. */
+export function restoreHidden(
+  edited: Display,
+  stored: Display,
+  on: FeatureFlags,
+): Display {
+  const hidden = hiddenFields(on);
+  if (hidden.length === 0) return edited;
+  const next = { ...edited };
+  for (const layout of LIST_LAYOUTS) {
+    const was = stored[layout];
+    const list = edited[layout];
+    next[layout] = {
+      ...list,
+      group:
+        hidden.includes(was.group as never) &&
+        list.group === FALLBACK_GROUP[layout]
+          ? was.group
+          : list.group,
+      subGroup:
+        hidden.includes(was.subGroup as never) && list.subGroup === "none"
+          ? was.subGroup
+          : list.subGroup,
+      properties: [
+        ...list.properties,
+        ...was.properties.filter(
+          (p) => hidden.includes(p as never) && !list.properties.includes(p),
+        ),
+      ],
+    } as never;
+  }
+  return next;
 }

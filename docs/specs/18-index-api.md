@@ -221,6 +221,8 @@ type InboxItem {
 }
 type InboxPage { rows: [InboxItem!]! endCursor: String hasMore: Boolean! }
 type InboxCount { unread: Int! newestCreatedAt: DateTime }
+# count: failed jobs; error and at: the newest of them
+type NotifierStatus { paused: Boolean! count: Int! error: String at: DateTime }
 
 input WidgetQuery {
   workspaceId: PHID!
@@ -301,8 +303,10 @@ type Query {
   initiative(workspaceId: PHID!, id: PHID!): InitiativeDetail
 
   # Inbox and dashboards
-  inbox(workspaceId: PHID!, filter: InboxFilter, first: Int! = 50, after: String): InboxPage!   # first ≤ 100
+  inbox(workspaceId: PHID!, filter: InboxFilter, first: Int! = 50, after: String): InboxPage!   # first 1–100
+  inboxItem(workspaceId: PHID!, id: ID!): InboxItem                  # one of the caller's own items, wherever it sits in the list; null when it isn't theirs or is deleted
   inboxCount(workspaceId: PHID!): InboxCount!
+  notifierStatus(workspaceId: PHID!): NotifierStatus                 # null unless the caller is an owner or admin
   ticketCount(query: WidgetQuery!, measure: Measure! = COUNT): MeasuredValue!
   ticketBreakdown(query: WidgetQuery!, by: BreakdownBy!, measure: Measure! = COUNT): [BreakdownBar!]!   # at most 100 bars, largest first, the rest summed under key "other"
   throughput(query: WidgetQuery!, weeks: Int! = 12): [ThroughputWeek!]!                       # weeks 4–52
@@ -364,6 +368,8 @@ Every other field reads only the tables of [03](03-domain-model.md#index-tables)
 | `myMemberships`, `membershipStatus` | Workspace documents and rosters; for `DELETED`, the slug reservation | `request.clients.read`; the allocator module |
 | `myDevices` | The owner's `devices` table | The devices module |
 | `invites`, `invite` | The owner's invites table, and the workspace document for the preview | The invitations module |
+| `inbox`, `inboxItem`, `inboxCount`, `inboxChanged` | The notifier's `notifications` rows, which the notifier's processor module owns ([03](03-domain-model.md#index-tables)) | The module's query builder over `subgraph.relationalDb`. `excerpt` joins `activity.summary`. |
+| `notifierStatus` | The notifier's `notifier_errors` rows, for the failed-job count, error and time | A function of the notifier module. Null for anyone but an owner or admin. |
 | `serverInfo` | The build's version and configuration | — |
 
 A module's read function runs in the same process as the subgraph, like the write functions mutations call. Whether the subgraph can call it is part of [Q30](13-open-questions.md#powerhouse-behavior-to-verify).
@@ -377,7 +383,7 @@ A module's read function runs in the same process as the subgraph, like the writ
 | M3 | `githubConflictCounts` |
 | M4 | `ticketPlans`, `planRevisions`, `planActivity`, `agents` |
 | M5 | `cycles`, `cycle`, `unfinishedTicketIds`, `cycleAssignees`, `ticketCycles`, `burnup`, `initiatives`, `initiative`, `activityFeed` (the initiative Progress tab reads it, [09](09-planning.md)) |
-| M6 | `inbox`, `inboxCount`, `inboxChanged`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`, `statusHistory` |
+| M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`, `statusHistory` |
 | M8 | `myMemberships`, `membershipStatus`, `myDevices`, `invites`, `invite` |
 
 Until M2 builds `ticket_links`, `status_history` and `index_changes`, the M1 fields that read them answer with fixed values: `TicketRow.prStates` is `[]`, `statusEnteredAt` is null, and `indexStatus.cursor` is the sum of every `head_operation_index` as a string (`"0"` for an empty index), which changes whenever the index applies an operation. The M1 list refetches when the reactor subscription reports a change to a document it shows and when that cursor changes.
@@ -450,6 +456,7 @@ type Mutation {
   snoozeNotifications(workspaceId: PHID!, ids: [ID!]!, until: DateTime): Int!    # null unsnoozes
   deleteNotifications(workspaceId: PHID!, ids: [ID!]!): Int!
   deleteNotificationsWhere(workspaceId: PHID!, kind: NotificationBulkKind!): Int!
+  retryNotifier(workspaceId: PHID!): Int!                            # owners and admins; the number of failed jobs that went through
 
   # Only if Q18 fails (05, 07)
   editComment(workspaceId: PHID!, ticketId: PHID!, id: OID!, body: String!): Boolean!
@@ -492,6 +499,7 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `removeGitHubConnection` | Connection id | The connection's owner, or an admin | `REMOVE_GITHUB_CONNECTION`; drops the token when no other connection uses it. Repositories bound through it pause ([08](08-github-sync.md#authentication)). | `CONNECTION_NOT_FOUND` | M3 |
 | `clearDeadLetter` | Remote name, dead letter id | An address in `ADMINS` | `this.syncManager.clearDeadLetter` ([14 §10](14-security.md#10-sync-safety)). | `DEAD_LETTER_NOT_FOUND` | M1: Q17 found the dead-letter model, which [05](05-tickets.md#changes-that-didnt-apply) needs |
 | `setNotificationsRead`, `markAllNotificationsRead`, `snoozeNotifications`, `deleteNotifications`, `deleteNotificationsWhere` | See the SDL | Any member; they touch only the caller's rows, and ids of other people's rows are skipped | [11](11-notifications-and-dashboards.md#inbox). Delete is soft. Return the number of rows changed. | `LIMIT_EXCEEDED`, `INVALID_INPUT` (`until` in the past) | M6 |
+| `retryNotifier` | — | An owner or an admin | Reprocesses the failed operations of the notifier for the workspace ([11](11-notifications-and-dashboards.md#how-the-notifier-works)) and returns how many went through. It never rewinds a snapshot. | `FORBIDDEN` (`requiredRole: ADMIN`) | M6 |
 | `editComment`, `deleteComment` | Ticket, comment id, body | The comment's author. Only if [Q18](13-open-questions.md#powerhouse-behavior-to-verify) fails. | Bot-signed `EDIT_COMMENT` or `DELETE_COMMENT` after the author check ([05](05-tickets.md#comments)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR`, `COMMENT_EMPTY`, `COMMENT_TOO_LONG` | Not built: Q18's failing part doesn't touch them ([13](13-open-questions.md#spike-outcomes-and-what-ships)) |
 | `deletePlanComment` | Plan, comment id | The comment's author. Only if Q18 fails. | Bot-signed `DELETE_PLAN_COMMENT` ([07](07-plans.md)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR` | Not built, as `editComment` |
 
@@ -536,7 +544,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 | Lists, counts and search: `ticketGroups`, `listTickets`, `listTicketIds`, `ticketsByIds`, `searchTickets`, `resolveRef`, `firstSortKey`, `ticketCounts`, `indexStatus`, `indexChanges` | Local Switchboard (the owned or replicated index). Browser-only: the owner. | Desktop: never offline. Browser-only: unavailable; open tickets still work. | "Lists need a connection to *host*. Open tickets still work offline." |
 | Ticket side data: `ticketChildren`, `ticketRelations`, `ticketCycles`, `statusHistory`, `ticketPlans`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-tickets need a connection" and the same form per section |
 | Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedTicketIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
-| Inbox: `inbox`, `inboxCount`, `inboxChanged`, the notification mutations | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
+| Inbox: `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, the notification mutations and `retryNotifier` | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |
 | Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
 | `myMemberships`, `membershipStatus`, `myDevices`, `invite`, `acceptInvite` | Each owner in the registry (for an invite, the owner in the link) | Skipped; retried at the next start | — |

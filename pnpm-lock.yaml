@@ -191,19 +191,19 @@ importers:
         version: 1.65.1
       '@powerhousedao/clint':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(91f18a1a127549ce1f19d3a252e2f35e)
+        version: 6.3.0-dev.17(dae66692dc7174b1d8411d40e7721b1b)
       '@powerhousedao/connect':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(4948451f07a63d42630c2566fb425af9)
+        version: 6.3.0-dev.17(d39831026c19d0559ab17248723ac342)
       '@powerhousedao/connect-core':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(f2b67d72f5455d831fc962f8df31a14a)
+        version: 6.3.0-dev.17(504d381fd0dd6d6ebbf1529666bc89cd)
       '@powerhousedao/design-system':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5)
+        version: 6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f)
       '@powerhousedao/desktop':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(b4df36dd1f19505675273e3301c616e7)
+        version: 6.3.0-dev.17(b321c23fcb0609336fac87b7bdcbc3c7)
       '@powerhousedao/document-engineering':
         specifier: 1.40.5
         version: 1.40.5(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(graphql@16.12.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(zod@4.6.5)
@@ -212,28 +212,31 @@ importers:
         version: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/ph-cli':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(c98ae7c25c83c222327dbd82841e85b2)
+        version: 6.3.0-dev.17(20e01eba17a824a512fe96566b4b6090)
       '@powerhousedao/reactor':
         specifier: 6.3.0-dev.17
         version: 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-api':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)
+        version: 6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)
       '@powerhousedao/reactor-browser':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+        version: 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/reactor-group':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
+        version: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared':
         specifier: 6.3.0-dev.17
         version: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/switchboard':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(563a7862915d29caae746e9f9bd1cdb2)
+        version: 6.3.0-dev.17(57449cb834bc69f4088238933df3e992)
       '@powerhousedao/vetra-studio':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(aacef62a6444dbfbd7c820fe2f08fe8a)
+        version: 6.3.0-dev.17(4b7476c8eab838999f4108a9fdeb959b)
+      '@radix-ui/react-avatar':
+        specifier: 1.3.1
+        version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@radix-ui/react-checkbox':
         specifier: 1.4.1
         version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -278,7 +281,7 @@ importers:
         version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@renown/sdk':
         specifier: 6.3.0-dev.17
-        version: 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+        version: 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       '@tailwindcss/cli':
         specifier: ^4.1.18
         version: 4.3.5
@@ -372,6 +375,9 @@ importers:
       react:
         specifier: 19.2.6
         version: 19.2.6
+      react-day-picker:
+        specifier: 10.0.2
+        version: 10.0.2(@types/react@19.3.3)(react@19.2.6)
       react-dom:
         specifier: 19.2.6
         version: 19.2.6(react@19.2.6)
@@ -420,7 +426,11 @@ importers:
 
   packages/mcp-bridge: {}
 
+  packages/notify: {}
+
   packages/plan-anchors: {}
+
+  packages/planning: {}
 
 packages:
 
@@ -3496,6 +3506,19 @@ packages:
 
   '@radix-ui/react-arrow@1.1.17':
     resolution: {integrity: sha512-67jjcVvxjXCCStnTW3Z+M7jmaFMuMR7M2JgpDzH4w7JSRrikmzhjfYgP/09ECb8n7whnsgh1ifJ+Ie96qEj+pQ==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
+  '@radix-ui/react-avatar@1.3.1':
+    resolution: {integrity: sha512-ssZOkfQNkFpYVmCPQlr978xSaU7moSrGXdwg4j2Xs2WlGl/1KsSZtfpK+WnLnx0Rwll1BAh6oUrAy/uR31SBvQ==}
     peerDependencies:
       '@types/react': '*'
       '@types/react-dom': '*'
@@ -7841,6 +7864,9 @@ packages:
     resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
     engines: {node: '>= 4'}
 
+  immer@11.2.14:
+    resolution: {integrity: sha512-Xujh/D+NWN1mM/eJb30ASOOTrI74DA6BV+SdkvfeIvHt8Pk70h0lP5l4LRIvBcEujxbw7LbVTFvcxgGg6pgvKA==}
+
   immutable@5.2.1:
     resolution: {integrity: sha512-CgXNM1BhKqpMjFHTyqQSk09OWqzHNJ/U4BdeBgXoBdR2DdgBdOSv131cO1/YMgzopqnka3B/i949UaMLEKUxOA==}
 
@@ -9778,6 +9804,16 @@ packages:
     engines: {node: '>=10'}
     peerDependencies:
       react: ^16.0.0 || 17.x || 18.x || 19.x
+
+  react-day-picker@10.0.2:
+    resolution: {integrity: sha512-QetiKtZWE9Uaw/pM/SYNv6WPYOTRnSJ2puL0GgwkmUFMIwiY0dtjH1W4B7DOVXVNQM0ZOClGpH/heOfBSzWeiA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/react': '>=16.8.0'
+      react: '>=16.8.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   react-day-picker@9.4.3:
     resolution: {integrity: sha512-kQmn7lBR6fHCjaDhW6ByzTMeZUgsBSvIKJLaUKq5xTuJcg2UqHiFAjrPLk/owQS/NzsnSgyGL/bhoi0Z7g+r3w==}
@@ -12879,7 +12915,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@base-org/account@1.1.1(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
+  '@base-org/account@1.1.1(@types/react@19.3.3)(bufferutil@4.2.0)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
     dependencies:
       '@noble/hashes': 1.4.0
       clsx: 1.2.1
@@ -12888,7 +12924,7 @@ snapshots:
       ox: 0.6.9(typescript@7.0.2)(zod@4.6.5)
       preact: 10.24.2
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      zustand: 5.0.3(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.3(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     transitivePeerDependencies:
       - '@types/react'
       - bufferutil
@@ -12899,7 +12935,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@base-org/account@2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)':
+  '@base-org/account@2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)':
     dependencies:
       '@coinbase/cdp-sdk': 1.62.0(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)
       '@noble/hashes': 1.4.0
@@ -12909,7 +12945,7 @@ snapshots:
       ox: 0.6.9(typescript@7.0.2)(zod@3.25.76)
       preact: 10.24.2
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
-      zustand: 5.0.3(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.3(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     transitivePeerDependencies:
       - '@types/react'
       - '@x402/core'
@@ -12927,7 +12963,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@base-org/account@2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
+  '@base-org/account@2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
     dependencies:
       '@coinbase/cdp-sdk': 1.62.0(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)
       '@noble/hashes': 1.4.0
@@ -12937,7 +12973,7 @@ snapshots:
       ox: 0.6.9(typescript@7.0.2)(zod@4.6.5)
       preact: 10.24.2
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      zustand: 5.0.3(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.3(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     transitivePeerDependencies:
       - '@types/react'
       - '@x402/core'
@@ -13078,7 +13114,7 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@coinbase/wallet-sdk@4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)':
+  '@coinbase/wallet-sdk@4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)':
     dependencies:
       '@noble/hashes': 1.4.0
       clsx: 1.2.1
@@ -13087,7 +13123,7 @@ snapshots:
       ox: 0.6.9(typescript@7.0.2)(zod@3.25.76)
       preact: 10.24.2
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
-      zustand: 5.0.3(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.3(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     transitivePeerDependencies:
       - '@types/react'
       - bufferutil
@@ -13098,7 +13134,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@coinbase/wallet-sdk@4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
+  '@coinbase/wallet-sdk@4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
     dependencies:
       '@noble/hashes': 1.4.0
       clsx: 1.2.1
@@ -13107,7 +13143,7 @@ snapshots:
       ox: 0.6.9(typescript@7.0.2)(zod@4.6.5)
       preact: 10.24.2
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      zustand: 5.0.3(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.3(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     transitivePeerDependencies:
       - '@types/react'
       - bufferutil
@@ -15259,14 +15295,14 @@ snapshots:
       - workbox-window
       - yaml
 
-  '@powerhousedao/clint@6.3.0-dev.17(91f18a1a127549ce1f19d3a252e2f35e)':
+  '@powerhousedao/clint@6.3.0-dev.17(dae66692dc7174b1d8411d40e7721b1b)':
     dependencies:
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-api': 6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/reactor-api': 6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/switchboard': 6.3.0-dev.17(563a7862915d29caae746e9f9bd1cdb2)
+      '@powerhousedao/switchboard': 6.3.0-dev.17(57449cb834bc69f4088238933df3e992)
       cli-highlight: 2.1.11
       commander: 12.1.0
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
@@ -15378,10 +15414,10 @@ snapshots:
       - utf-8-validate
       - vite-plus
 
-  '@powerhousedao/common@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)':
+  '@powerhousedao/common@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)':
     dependencies:
       '@powerhousedao/analytics-engine-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       graphql-request: 7.4.0(graphql@16.12.0)
       luxon: 3.7.2
@@ -15415,11 +15451,11 @@ snapshots:
       - rolldown
       - supports-color
 
-  '@powerhousedao/connect-core@6.3.0-dev.17(f2b67d72f5455d831fc962f8df31a14a)':
+  '@powerhousedao/connect-core@6.3.0-dev.17(504d381fd0dd6d6ebbf1529666bc89cd)':
     dependencies:
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/reactor-router': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@tanstack/react-router': 1.170.41(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -15445,7 +15481,7 @@ snapshots:
       - wagmi
       - ws
 
-  '@powerhousedao/connect@6.3.0-dev.17(4948451f07a63d42630c2566fb425af9)':
+  '@powerhousedao/connect@6.3.0-dev.17(d39831026c19d0559ab17248723ac342)':
     dependencies:
       '@electric-sql/pglite': 0.3.15
       '@electric-sql/pglite-tools': 0.2.20(@electric-sql/pglite@0.3.15)
@@ -15454,22 +15490,22 @@ snapshots:
       '@openfeature/web-sdk': 1.6.2(@openfeature/core@1.9.1)
       '@openpanel/web': 1.4.4
       '@powerhousedao/config': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/connect-core': 6.3.0-dev.17(f2b67d72f5455d831fc962f8df31a14a)
-      '@powerhousedao/design-system': 6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5)
+      '@powerhousedao/connect-core': 6.3.0-dev.17(504d381fd0dd6d6ebbf1529666bc89cd)
+      '@powerhousedao/design-system': 6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f)
       '@powerhousedao/document-engineering': 1.40.5(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(graphql@16.12.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(zod@4.6.5)
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/powerhouse-vetra-packages': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@lezer/highlight@1.2.5)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@sinclair/typebox@0.27.12)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(graphql@16.12.0)(i18next@25.10.10(typescript@7.0.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.2)(superstruct@1.0.4)(supports-color@8.1.1)(typescript@7.0.2)(zod@4.6.5)
+      '@powerhousedao/powerhouse-vetra-packages': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@lezer/highlight@1.2.5)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@sinclair/typebox@0.27.12)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(graphql@16.12.0)(i18next@25.10.10(typescript@7.0.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.2)(superstruct@1.0.4)(supports-color@8.1.1)(typescript@7.0.2)(zod@4.6.5)
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-attachments': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
-      '@powerhousedao/reactor-mcp': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
+      '@powerhousedao/reactor-mcp': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@powerhousedao/reactor-router': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/vetra': 6.3.0-dev.17(20b5aaf1de48bd604636d98034fd130e)
-      '@powerhousedao/workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5))(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(rolldown@1.0.2)(supports-color@8.1.1)
-      '@privy-io/react-auth': 3.35.0(@date-fns/tz@1.5.0)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(date-fns@4.3.0)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
-      '@rainbow-me/rainbowkit': 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(babel-plugin-macros@3.1.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@powerhousedao/vetra': 6.3.0-dev.17(fa127e75a2b2df06803c3f9c9d90744c)
+      '@powerhousedao/workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f))(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@privy-io/react-auth': 3.35.0(@date-fns/tz@1.5.0)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(date-fns@4.3.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
+      '@rainbow-me/rainbowkit': 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(babel-plugin-macros@3.1.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       '@sentry/react': 10.78.0(react@19.2.6)
       '@tailwindcss/node': 4.2.2
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
@@ -15488,7 +15524,7 @@ snapshots:
       react-i18next: 16.6.6(i18next@25.10.10(typescript@7.0.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)
       tailwind-merge: 3.4.0
       usehooks-ts: 3.1.1(react@19.2.6)
-      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
+      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
       zod: 4.6.5
     transitivePeerDependencies:
       - '@abstract-foundation/agw-client'
@@ -15605,9 +15641,9 @@ snapshots:
       - ws
       - yup
 
-  '@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5)':
+  '@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f)':
     dependencies:
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@radix-ui/react-checkbox': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -15661,11 +15697,11 @@ snapshots:
       - wagmi
       - ws
 
-  '@powerhousedao/desktop@6.3.0-dev.17(b4df36dd1f19505675273e3301c616e7)':
+  '@powerhousedao/desktop@6.3.0-dev.17(b321c23fcb0609336fac87b7bdcbc3c7)':
     dependencies:
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       rolldown: 1.0.2
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
       zod: 4.6.5
@@ -15781,23 +15817,23 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
 
-  '@powerhousedao/ph-cli@6.3.0-dev.17(c98ae7c25c83c222327dbd82841e85b2)':
+  '@powerhousedao/ph-cli@6.3.0-dev.17(20e01eba17a824a512fe96566b4b6090)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.29.0(supports-color@8.1.1)(zod@4.6.5)
       '@originjs/vite-plugin-commonjs': 1.0.3
       '@powerhousedao/builder-tools': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@tanstack/react-router@1.170.41(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@types/node@24.19.4)(graphql@16.12.0)(jiti@2.7.0)(rolldown@1.0.2)(rollup@4.69.1)(supports-color@8.1.1)(terser@5.51.4)(workbox-build@7.4.1(supports-color@8.1.1))(workbox-window@7.4.1)(yaml@2.9.1)
       '@powerhousedao/codegen': 6.3.0-dev.17(@parcel/watcher@2.6.0)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(bufferutil@4.2.0)(crossws@0.3.5)(graphql@16.12.0)(pg@8.18.0)(rolldown@1.0.2)(supports-color@8.1.1)(tarn@3.1.2)(typescript@7.0.2)(utf-8-validate@5.0.10)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      '@powerhousedao/common': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/common': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/config': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/devtools': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@parcel/watcher@2.6.0)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(bufferutil@4.2.0)(crossws@0.3.5)(pg@8.18.0)(rolldown@1.0.2)(supports-color@8.1.1)(tarn@3.1.2)(typescript@7.0.2)(utf-8-validate@5.0.10)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      '@powerhousedao/ph-run': 6.3.0-dev.17(54f1c2a24b3280908eff5097805e9ace)
+      '@powerhousedao/ph-run': 6.3.0-dev.17(45c6a0c384175b00230b556b73f07705)
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-api': 6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)
-      '@powerhousedao/reactor-mcp': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@powerhousedao/reactor-api': 6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)
+      '@powerhousedao/reactor-mcp': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/switchboard': 6.3.0-dev.17(563a7862915d29caae746e9f9bd1cdb2)
-      '@powerhousedao/vetra': 6.3.0-dev.17(20b5aaf1de48bd604636d98034fd130e)
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@powerhousedao/switchboard': 6.3.0-dev.17(57449cb834bc69f4088238933df3e992)
+      '@powerhousedao/vetra': 6.3.0-dev.17(fa127e75a2b2df06803c3f9c9d90744c)
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       '@sentry/node-core': 10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0))
       '@tsdown/css': 0.23.0(jiti@2.7.0)(postcss@8.5.34)(tsdown@0.23.0)(yaml@2.9.1)
       '@vercel/nft': 1.11.18(rollup@4.69.1)(supports-color@8.1.1)
@@ -15916,13 +15952,13 @@ snapshots:
       - yaml
       - zod
 
-  '@powerhousedao/ph-run@6.3.0-dev.17(54f1c2a24b3280908eff5097805e9ace)':
+  '@powerhousedao/ph-run@6.3.0-dev.17(45c6a0c384175b00230b556b73f07705)':
     dependencies:
       '@powerhousedao/config': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/switchboard': 6.3.0-dev.17(563a7862915d29caae746e9f9bd1cdb2)
+      '@powerhousedao/switchboard': 6.3.0-dev.17(57449cb834bc69f4088238933df3e992)
       cmd-ts: 0.15.0(supports-color@8.1.1)
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       dotenv: 16.4.7
@@ -15981,7 +16017,7 @@ snapshots:
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
 
-  '@powerhousedao/powerhouse-vetra-packages@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@lezer/highlight@1.2.5)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@sinclair/typebox@0.27.12)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(graphql@16.12.0)(i18next@25.10.10(typescript@7.0.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.2)(superstruct@1.0.4)(supports-color@8.1.1)(typescript@7.0.2)(zod@4.6.5)':
+  '@powerhousedao/powerhouse-vetra-packages@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@lezer/highlight@1.2.5)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@sinclair/typebox@0.27.12)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(graphql@16.12.0)(i18next@25.10.10(typescript@7.0.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.2)(superstruct@1.0.4)(supports-color@8.1.1)(typescript@7.0.2)(zod@4.6.5)':
     dependencies:
       '@codemirror/autocomplete': 6.18.6
       '@codemirror/commands': 6.8.1
@@ -15994,7 +16030,7 @@ snapshots:
       '@graphql-tools/utils': 11.0.0(graphql@16.12.0)
       '@hookform/resolvers': 5.9.2(@sinclair/typebox@0.27.12)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.2.6))(superstruct@1.0.4)(zod@4.6.5)
       '@powerhousedao/reactor-drive': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@radix-ui/react-label': 2.1.17(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@radix-ui/react-slot': 1.5.0(@types/react@19.3.3)(react@19.2.6)
       '@radix-ui/react-tabs': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -16047,7 +16083,7 @@ snapshots:
       - yup
       - zod
 
-  '@powerhousedao/reactor-api@6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)':
+  '@powerhousedao/reactor-api@6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)':
     dependencies:
       '@apollo/gateway': 2.14.4(graphql@16.12.0)(supports-color@8.1.1)
       '@apollo/server': 5.5.1(graphql@16.12.0)(supports-color@8.1.1)
@@ -16064,10 +16100,10 @@ snapshots:
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-attachments': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-drive': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-mcp': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/reactor-mcp': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       body-parser: 1.20.9(supports-color@8.1.1)
       change-case: 5.4.4
       cors: 2.8.6
@@ -16138,7 +16174,7 @@ snapshots:
       - rolldown
       - supports-color
 
-  '@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)':
+  '@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)':
     dependencies:
       '@ai-sdk/openai-compatible': 3.0.65(zod@4.6.5)
       '@powerhousedao/analytics-engine-browser': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
@@ -16148,7 +16184,7 @@ snapshots:
       '@powerhousedao/reactor-drive': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-router': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
       ai: 7.0.130(zod@4.6.5)
       change-case: 5.4.4
@@ -16204,13 +16240,13 @@ snapshots:
       - rolldown
       - supports-color
 
-  '@powerhousedao/reactor-group@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)':
+  '@powerhousedao/reactor-group@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)':
     dependencies:
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       zod: 4.6.5
     optionalDependencies:
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
     transitivePeerDependencies:
       - '@electric-sql/pglite'
       - '@sentry/node-core'
@@ -16218,14 +16254,14 @@ snapshots:
       - rolldown
       - supports-color
 
-  '@powerhousedao/reactor-mcp@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@powerhousedao/reactor-mcp@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@openfeature/core@1.9.1)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@modelcontextprotocol/sdk': 1.29.0(supports-color@8.1.1)(zod@4.6.5)
       '@openfeature/env-var-provider': 0.3.1(@openfeature/server-sdk@1.19.0(@openfeature/core@1.9.1))
       '@openfeature/server-sdk': 1.19.0(@openfeature/core@1.9.1)
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-drive': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       change-case: 5.4.4
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
@@ -16270,13 +16306,13 @@ snapshots:
       - rolldown
       - supports-color
 
-  '@powerhousedao/reactor-workflow@6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5))(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(rolldown@1.0.2)(supports-color@8.1.1)':
+  '@powerhousedao/reactor-workflow@6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f))(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(rolldown@1.0.2)(supports-color@8.1.1)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@powerhousedao/pieces-framework': 6.3.0-dev.17(@powerhousedao/reactor@6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1))(@powerhousedao/shared@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1))
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5))(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f))(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(rolldown@1.0.2)(supports-color@8.1.1)
       croner: 10.0.1
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       graphql: 16.12.0
@@ -16342,7 +16378,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@powerhousedao/switchboard@6.3.0-dev.17(563a7862915d29caae746e9f9bd1cdb2)':
+  '@powerhousedao/switchboard@6.3.0-dev.17(57449cb834bc69f4088238933df3e992)':
     dependencies:
       '@electric-sql/pglite': 0.3.15
       '@electric-sql/pglite-tools': 0.2.20(@electric-sql/pglite@0.3.15)
@@ -16363,16 +16399,16 @@ snapshots:
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/opentelemetry-instrumentation-reactor': 6.3.0-dev.17(@powerhousedao/reactor@6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1))
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-api': 6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)
+      '@powerhousedao/reactor-api': 6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)
       '@powerhousedao/reactor-attachments': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-drive': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/reactor-group': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/reactor-privacy': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5))(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/reactor-workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f))(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5))(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(rolldown@1.0.2)(supports-color@8.1.1)
+      '@powerhousedao/workflow': 6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f))(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(rolldown@1.0.2)(supports-color@8.1.1)
       '@pyroscope/nodejs': 0.4.13(express@4.22.3(supports-color@8.1.1))(supports-color@8.1.1)
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       '@sentry/node': 10.78.0(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(supports-color@8.1.1)
       '@sentry/opentelemetry': 10.78.0(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0))
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
@@ -16388,7 +16424,7 @@ snapshots:
       react: 19.2.6
       zod: 4.6.5
     optionalDependencies:
-      '@powerhousedao/vetra': 6.3.0-dev.17(20b5aaf1de48bd604636d98034fd130e)
+      '@powerhousedao/vetra': 6.3.0-dev.17(fa127e75a2b2df06803c3f9c9d90744c)
       vite: 8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@babel/runtime'
@@ -16427,11 +16463,11 @@ snapshots:
       - utf-8-validate
       - wagmi
 
-  '@powerhousedao/vetra-studio@6.3.0-dev.17(aacef62a6444dbfbd7c820fe2f08fe8a)':
+  '@powerhousedao/vetra-studio@6.3.0-dev.17(4b7476c8eab838999f4108a9fdeb959b)':
     dependencies:
       '@powerhousedao/host-core': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/reactor-api': 6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)
-      '@renown/sdk': 6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)
+      '@powerhousedao/reactor-api': 6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)
+      '@renown/sdk': 6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)
       graphql: 16.12.0
     transitivePeerDependencies:
       - '@electric-sql/pglite'
@@ -16448,13 +16484,13 @@ snapshots:
       - wagmi
       - zod
 
-  '@powerhousedao/vetra@6.3.0-dev.17(20b5aaf1de48bd604636d98034fd130e)':
+  '@powerhousedao/vetra@6.3.0-dev.17(fa127e75a2b2df06803c3f9c9d90744c)':
     dependencies:
       '@powerhousedao/codegen': 6.3.0-dev.17(@parcel/watcher@2.6.0)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(bufferutil@4.2.0)(crossws@0.3.5)(graphql@16.12.0)(pg@8.18.0)(rolldown@1.0.2)(supports-color@8.1.1)(tarn@3.1.2)(typescript@7.0.2)(utf-8-validate@5.0.10)(vite@8.0.14(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@powerhousedao/config': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
-      '@powerhousedao/design-system': 6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5)
-      '@powerhousedao/reactor-api': 6.3.0-dev.17(61a86b93196f28ae6a793a8d07d94093)
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/design-system': 6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f)
+      '@powerhousedao/reactor-api': 6.3.0-dev.17(ec8ce1645c2f1081e1e85f13f92e7a7a)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       change-case: 5.4.4
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
@@ -16511,14 +16547,14 @@ snapshots:
       - wagmi
       - ws
 
-  '@powerhousedao/workflow@6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5))(@powerhousedao/reactor-browser@6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(rolldown@1.0.2)(supports-color@8.1.1)':
+  '@powerhousedao/workflow@6.3.0-dev.17(@babel/runtime@8.1.4)(@electric-sql/pglite@0.3.15)(@powerhousedao/design-system@6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f))(@powerhousedao/reactor-browser@6.3.0-dev.17(7f47c94907f85613784a69d4077479e1))(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(rolldown@1.0.2)(supports-color@8.1.1)':
     dependencies:
       '@powerhousedao/pieces-framework': 6.3.0-dev.17(@powerhousedao/reactor@6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1))(@powerhousedao/shared@6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1))
       '@powerhousedao/reactor': 6.3.0-dev.17(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
       '@uiw/react-json-view': 2.0.0-alpha.42(@babel/runtime@8.1.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@xyflow/react': 12.11.6(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@xyflow/react': 12.11.6(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       document-model: 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(graphql@16.12.0)(rolldown@1.0.2)(supports-color@8.1.1)
       graphql: 16.12.0
       react: 19.2.6
@@ -16527,8 +16563,8 @@ snapshots:
       remark-gfm: 4.0.1(supports-color@8.1.1)
       zod: 4.6.5
     optionalDependencies:
-      '@powerhousedao/design-system': 6.3.0-dev.17(3467d7bae1104f2dd8c30bb9d58ac7a5)
-      '@powerhousedao/reactor-browser': 6.3.0-dev.17(f62fa885e5b65b8aa570fbb943b90cc2)
+      '@powerhousedao/design-system': 6.3.0-dev.17(6daaf9f00d4d2101dc8ade615fd48b4f)
+      '@powerhousedao/reactor-browser': 6.3.0-dev.17(7f47c94907f85613784a69d4077479e1)
     transitivePeerDependencies:
       - '@babel/runtime'
       - '@electric-sql/pglite'
@@ -16585,9 +16621,9 @@ snapshots:
 
   '@privy-io/popup@0.0.4': {}
 
-  '@privy-io/react-auth@3.35.0(@date-fns/tz@1.5.0)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(date-fns@4.3.0)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
+  '@privy-io/react-auth@3.35.0(@date-fns/tz@1.5.0)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(date-fns@4.3.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)':
     dependencies:
-      '@base-org/account': 1.1.1(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
+      '@base-org/account': 1.1.1(@types/react@19.3.3)(bufferutil@4.2.0)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.3.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@coinbase/wallet-sdk': 4.3.2
       '@floating-ui/react': 0.26.28(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -16628,8 +16664,8 @@ snapshots:
       stylis: 4.4.0
       tinycolor2: 1.6.0
       viem: 2.52.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      x402: 0.7.3(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)
-      zustand: 5.1.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      x402: 0.7.3(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)
+      zustand: 5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     optionalDependencies:
       '@solana-program/system': 0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))
       '@solana-program/token': 0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))
@@ -16744,6 +16780,20 @@ snapshots:
   '@radix-ui/react-arrow@1.1.17(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
     dependencies:
       '@radix-ui/react-primitive': 2.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      react: 19.2.6
+      react-dom: 19.2.6(react@19.2.6)
+    optionalDependencies:
+      '@types/react': 19.3.3
+      '@types/react-dom': 19.3.0(@types/react@19.3.3)
+
+  '@radix-ui/react-avatar@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+    dependencies:
+      '@radix-ui/primitive': 1.2.0
+      '@radix-ui/react-context': 1.3.0(@types/react@19.3.3)(react@19.2.6)
+      '@radix-ui/react-primitive': 2.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@radix-ui/react-use-callback-ref': 1.1.5(@types/react@19.3.3)(react@19.2.6)
+      '@radix-ui/react-use-is-hydrated': 0.1.3(@types/react@19.3.3)(react@19.2.6)
+      '@radix-ui/react-use-layout-effect': 1.1.4(@types/react@19.3.3)(react@19.2.6)
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
     optionalDependencies:
@@ -17192,7 +17242,7 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
-  '@rainbow-me/rainbowkit@2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(babel-plugin-macros@3.1.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))':
+  '@rainbow-me/rainbowkit@2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(babel-plugin-macros@3.1.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))':
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
       '@vanilla-extract/css': 1.20.1(babel-plugin-macros@3.1.0)
@@ -17205,7 +17255,7 @@ snapshots:
       react-remove-scroll: 2.7.2(@types/react@19.3.3)(react@19.2.6)
       ua-parser-js: 2.0.10
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
+      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
     transitivePeerDependencies:
       - '@types/react'
       - babel-plugin-macros
@@ -17230,7 +17280,7 @@ snapshots:
     dependencies:
       react: 19.2.6
 
-  '@renown/sdk@6.3.0-dev.17(dcf55b2bf3bb67a8aff07a674f07574e)':
+  '@renown/sdk@6.3.0-dev.17(7cc09ab73a220297c8c405330326709e)':
     dependencies:
       '@didtools/key-webcrypto': 0.2.0
       '@powerhousedao/shared': 6.3.0-dev.17(@electric-sql/pglite@0.3.15)(@sentry/node-core@10.75.2(@opentelemetry/api@1.10.0)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0)))(rolldown@1.0.2)(supports-color@8.1.1)
@@ -17240,11 +17290,11 @@ snapshots:
       uint8arrays: 5.1.1
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
     optionalDependencies:
-      '@privy-io/react-auth': 3.35.0(@date-fns/tz@1.5.0)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(date-fns@4.3.0)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
-      '@rainbow-me/rainbowkit': 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(babel-plugin-macros@3.1.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
+      '@privy-io/react-auth': 3.35.0(@date-fns/tz@1.5.0)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(date-fns@4.3.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
+      '@rainbow-me/rainbowkit': 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(babel-plugin-macros@3.1.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.0.2)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
       react: 19.2.6
-      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
+      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
     transitivePeerDependencies:
       - '@electric-sql/pglite'
       - '@sentry/node-core'
@@ -19493,18 +19543,18 @@ snapshots:
 
   '@vitest/spy@5.0.3': {}
 
-  '@wagmi/connectors@6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@3.25.76)':
+  '@wagmi/connectors@6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@3.25.76)':
     dependencies:
-      '@base-org/account': 2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)
-      '@coinbase/wallet-sdk': 4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)
+      '@base-org/account': 2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)
+      '@coinbase/wallet-sdk': 4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@3.25.76)
       '@gemini-wallet/core': 0.3.2(supports-color@8.1.1)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))
       '@metamask/sdk': 0.33.1(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@5.0.10)
       '@safe-global/safe-apps-provider': 0.18.6(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
       '@safe-global/safe-apps-sdk': 9.1.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
-      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
+      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
       '@walletconnect/ethereum-provider': 2.21.1(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
       cbw-sdk: '@coinbase/wallet-sdk@3.9.3(supports-color@8.1.1)'
-      porto: 0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
+      porto: 0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
     optionalDependencies:
       typescript: 7.0.2
@@ -19551,18 +19601,18 @@ snapshots:
       - wagmi
       - zod
 
-  '@wagmi/connectors@6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@4.6.5)':
+  '@wagmi/connectors@6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@4.6.5)':
     dependencies:
-      '@base-org/account': 2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
-      '@coinbase/wallet-sdk': 4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
+      '@base-org/account': 2.4.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
+      '@coinbase/wallet-sdk': 4.3.6(@types/react@19.3.3)(bufferutil@4.2.0)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(zod@4.6.5)
       '@gemini-wallet/core': 0.3.2(supports-color@8.1.1)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
       '@metamask/sdk': 0.33.1(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@5.0.10)
       '@safe-global/safe-apps-provider': 0.18.6(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
       '@safe-global/safe-apps-sdk': 9.1.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
+      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
       '@walletconnect/ethereum-provider': 2.21.1(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.2.6)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
       cbw-sdk: '@coinbase/wallet-sdk@3.9.3(supports-color@8.1.1)'
-      porto: 0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
+      porto: 0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
     optionalDependencies:
       typescript: 7.0.2
@@ -19609,12 +19659,12 @@ snapshots:
       - wagmi
       - zod
 
-  '@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))':
+  '@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))':
     dependencies:
       eventemitter3: 5.0.1
       mipd: 0.0.7(typescript@7.0.2)
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
-      zustand: 5.0.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     optionalDependencies:
       '@tanstack/query-core': 5.108.4
       typescript: 7.0.2
@@ -19624,12 +19674,12 @@ snapshots:
       - react
       - use-sync-external-store
 
-  '@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))':
+  '@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))':
     dependencies:
       eventemitter3: 5.0.1
       mipd: 0.0.7(typescript@7.0.2)
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
-      zustand: 5.0.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.0.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     optionalDependencies:
       '@tanstack/query-core': 5.108.4
       typescript: 7.0.2
@@ -21041,13 +21091,13 @@ snapshots:
 
   '@xstate/fsm@1.6.5': {}
 
-  '@xyflow/react@12.11.6(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+  '@xyflow/react@12.11.6(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
     dependencies:
       '@xyflow/system': 0.0.82
       classcat: 5.0.5
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
-      zustand: 4.5.7(@types/react@19.3.3)(react@19.2.6)
+      zustand: 4.5.7(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
@@ -23179,6 +23229,9 @@ snapshots:
 
   ignore@7.0.17: {}
 
+  immer@11.2.14:
+    optional: true
+
   immutable@5.2.1: {}
 
   import-fresh@3.3.1:
@@ -25084,41 +25137,41 @@ snapshots:
 
   pony-cause@2.1.11: {}
 
-  porto@0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)):
+  porto@0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)):
     dependencies:
-      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
+      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
       hono: 4.13.23
       idb-keyval: 6.3.0
       mipd: 0.0.7(typescript@7.0.2)
       ox: 0.9.17(typescript@7.0.2)(zod@4.6.5)
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
       zod: 4.6.5
-      zustand: 5.1.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     optionalDependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
       react: 19.2.6
       typescript: 7.0.2
-      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
+      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
     transitivePeerDependencies:
       - '@types/react'
       - immer
       - use-sync-external-store
 
-  porto@0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)):
+  porto@0.2.35(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)):
     dependencies:
-      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
+      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
       hono: 4.13.23
       idb-keyval: 6.3.0
       mipd: 0.0.7(typescript@7.0.2)
       ox: 0.9.17(typescript@7.0.2)(zod@4.6.5)
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
       zod: 4.6.5
-      zustand: 5.1.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
+      zustand: 5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6))
     optionalDependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
       react: 19.2.6
       typescript: 7.0.2
-      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
+      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
     transitivePeerDependencies:
       - '@types/react'
       - immer
@@ -25316,6 +25369,14 @@ snapshots:
   react-circle-flags@0.0.22(react@19.2.6):
     dependencies:
       react: 19.2.6
+
+  react-day-picker@10.0.2(@types/react@19.3.3)(react@19.2.6):
+    dependencies:
+      '@date-fns/tz': 1.5.0
+      date-fns: 4.3.0
+      react: 19.2.6
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   react-day-picker@9.4.3(react@19.2.6):
     dependencies:
@@ -26966,11 +27027,11 @@ snapshots:
 
   w3c-keyname@2.2.8: {}
 
-  wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76):
+  wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76):
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
-      '@wagmi/connectors': 6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@3.25.76)
-      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))
+      '@wagmi/connectors': 6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@3.25.76)
+      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))
       react: 19.2.6
       use-sync-external-store: 1.4.0(react@19.2.6)
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
@@ -27016,11 +27077,11 @@ snapshots:
       - utf-8-validate
       - zod
 
-  wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5):
+  wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5):
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.2.6)
-      '@wagmi/connectors': 6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@4.6.5)
-      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
+      '@wagmi/connectors': 6.2.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(@wagmi/core@2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5))(zod@4.6.5)
+      '@wagmi/core': 2.22.1(@tanstack/query-core@5.108.4)(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(typescript@7.0.2)(use-sync-external-store@1.4.0(react@19.2.6))(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5))
       react: 19.2.6
       use-sync-external-store: 1.4.0(react@19.2.6)
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.5)
@@ -27344,7 +27405,7 @@ snapshots:
       is-wsl: 3.1.1
       powershell-utils: 0.1.0
 
-  x402@0.7.3(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10):
+  x402@0.7.3(@solana/sysvars@5.5.1(typescript@7.0.2))(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10):
     dependencies:
       '@scure/base': 1.2.6
       '@solana-program/compute-budget': 0.11.0(@solana/kit@5.5.1(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))
@@ -27357,7 +27418,7 @@ snapshots:
       '@wallet-standard/base': 1.1.1
       '@wallet-standard/features': 1.1.1
       viem: 2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76)
-      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76)
+      wagmi: 2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.2.6))(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@8.1.1))(immer@11.2.14)(react@19.2.6)(supports-color@8.1.1)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.50.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76)
       zod: 3.25.76
     transitivePeerDependencies:
       - '@azure/app-configuration'
@@ -27517,28 +27578,32 @@ snapshots:
 
   zod@4.6.5: {}
 
-  zustand@4.5.7(@types/react@19.3.3)(react@19.2.6):
+  zustand@4.5.7(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6):
     dependencies:
       use-sync-external-store: 1.7.0(react@19.2.6)
     optionalDependencies:
       '@types/react': 19.3.3
+      immer: 11.2.14
       react: 19.2.6
 
-  zustand@5.0.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6)):
+  zustand@5.0.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6)):
     optionalDependencies:
       '@types/react': 19.3.3
-      react: 19.2.6
-      use-sync-external-store: 1.4.0(react@19.2.6)
-
-  zustand@5.0.3(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6)):
-    optionalDependencies:
-      '@types/react': 19.3.3
+      immer: 11.2.14
       react: 19.2.6
       use-sync-external-store: 1.4.0(react@19.2.6)
 
-  zustand@5.1.0(@types/react@19.3.3)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6)):
+  zustand@5.0.3(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6)):
     optionalDependencies:
       '@types/react': 19.3.3
+      immer: 11.2.14
+      react: 19.2.6
+      use-sync-external-store: 1.4.0(react@19.2.6)
+
+  zustand@5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.2.6)(use-sync-external-store@1.4.0(react@19.2.6)):
+    optionalDependencies:
+      '@types/react': 19.3.3
+      immer: 11.2.14
       react: 19.2.6
       use-sync-external-store: 1.4.0(react@19.2.6)
 

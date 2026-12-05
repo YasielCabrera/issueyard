@@ -1,0 +1,94 @@
+// A bare transport for the index subgraph (18), for screens whose operations
+// live with the screen: a lane writes its documents in its own
+// `operations.ts` (validated by tests/ui/index-api.test.ts) and a typed
+// client over `useIndexGraphql()`. Errors map as in `graphqlIndexApi`.
+import {
+  ambientRenownTokenProvider,
+  useDefaultDrivesUrl,
+} from "@powerhousedao/reactor-browser";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { IndexApiError } from "./index-api.js";
+import { switchboardOrigin } from "./use-index-api.js";
+
+/** Sends one operation and returns its `data` object. */
+export type IndexGraphql = <T>(
+  query: string,
+  variables?: Record<string, unknown>,
+) => Promise<T>;
+
+type GraphQLResponse = {
+  data?: Record<string, unknown> | null;
+  errors?: { message: string; extensions?: Record<string, unknown> }[];
+};
+
+export function indexGraphql(options: {
+  origin: string;
+  token: () => Promise<string | undefined>;
+  fetch?: typeof fetch;
+}): IndexGraphql {
+  const fetchFn = options.fetch ?? ((...args) => fetch(...args));
+  return async <T,>(
+    query: string,
+    variables: Record<string, unknown> = {},
+  ): Promise<T> => {
+    const token = await options.token();
+    let response: Response;
+    try {
+      response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ query, variables }),
+      });
+    } catch (error) {
+      throw new IndexApiError("NETWORK", String(error));
+    }
+    const body = (await response.json().catch(() => ({}))) as GraphQLResponse;
+    const first = body.errors?.[0];
+    if (first) {
+      const code = first.extensions?.code;
+      throw new IndexApiError(
+        typeof code === "string" ? code : "UNKNOWN",
+        first.message,
+        first.extensions,
+      );
+    }
+    if (!response.ok || !body.data) {
+      throw new IndexApiError(
+        response.status === 401 ? "UNAUTHENTICATED" : "UNKNOWN",
+        `HTTP ${response.status}`,
+      );
+    }
+    return body.data as T;
+  };
+}
+
+const IndexGraphqlContext = createContext<IndexGraphql | null>(null);
+
+/** Puts `send` in place of the Switchboard's index subgraph, for tests. */
+export function IndexGraphqlProvider(props: {
+  send: IndexGraphql;
+  children: ReactNode;
+}) {
+  return (
+    <IndexGraphqlContext.Provider value={props.send}>
+      {props.children}
+    </IndexGraphqlContext.Provider>
+  );
+}
+
+/** The transport for the Switchboard Connect talks to, or undefined while it has none. */
+export function useIndexGraphql(): IndexGraphql | undefined {
+  const provided = useContext(IndexGraphqlContext);
+  const origin = switchboardOrigin(useDefaultDrivesUrl());
+  return useMemo(
+    () =>
+      provided ??
+      (origin
+        ? indexGraphql({ origin, token: ambientRenownTokenProvider })
+        : undefined),
+    [provided, origin],
+  );
+}

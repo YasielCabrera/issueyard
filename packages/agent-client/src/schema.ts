@@ -28,6 +28,37 @@ export function toolNamed(name: string): ToolSpec | undefined {
   return byName.get(name);
 }
 
+/**
+ * `tools.json` as a server at `milestone` lists it: a deep copy without the
+ * properties marked `"x-milestone"` above it (10 "Tools", Milestones).
+ */
+export function toolsAt(milestone: number): ToolSpec[] {
+  const strip = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(strip);
+    if (node === null || typeof node !== "object") return node;
+    const copy: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "properties" && value !== null && typeof value === "object") {
+        copy[key] = Object.fromEntries(
+          Object.entries(value as Record<string, unknown>)
+            .filter(([, schema]) => !isLater(schema, milestone))
+            .map(([name, schema]) => [name, strip(schema)]),
+        );
+      } else {
+        copy[key] = strip(value);
+      }
+    }
+    return copy;
+  };
+  return tools.map((tool) => strip(tool) as ToolSpec);
+}
+
+function isLater(schema: unknown, milestone: number): boolean {
+  if (schema === null || typeof schema !== "object") return false;
+  const marker = (schema as Record<string, unknown>)["x-milestone"];
+  return typeof marker === "number" && marker > milestone;
+}
+
 /** The protocol tools a bridge keeps from a model (10 criterion 4). */
 export const BRIDGE_ONLY = new Set(["tl_commit", "tl_attachment_upload"]);
 

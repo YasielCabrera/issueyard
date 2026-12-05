@@ -81,7 +81,6 @@ import {
   ParentControl,
   PriorityControl,
   StatusControl,
-  WatchControl,
   ancestorKeys,
 } from "./properties.js";
 import {
@@ -102,6 +101,15 @@ import {
 } from "./sections.js";
 import { DeleteDialog, MoveDialog } from "./ticket-dialogs.js";
 import { useGitHubApi } from "../../lib/github-api.js";
+import { CycleProperty, TicketCycleHistory } from "../cycles/ticket-cycle.js";
+import { StatusHistorySection } from "../dashboards/status-history.js";
+import { WatchingControl } from "../inbox/watching.js";
+import { InitiativeProperty } from "../initiatives/ticket-initiative.js";
+import {
+  TicketFocusContext,
+  useTicketFocus,
+  type TicketFocus,
+} from "./focus.js";
 import {
   GitHubNotices,
   PushStateContext,
@@ -132,6 +140,8 @@ export type DetailProps = {
   /** Properties as a sidebar (the full page from 1280 px) or a pill row. */
   wide?: boolean;
   now?: Date;
+  /** What to highlight on opening, from an inbox item (11 "What each type stores and opens"). */
+  focus?: TicketFocus | null;
 };
 
 /** Whether the keyboard event comes from a field where ⌘Z is the field's own undo. */
@@ -145,6 +155,14 @@ const typing = (target: EventTarget | null) =>
  * render this, in the body order and property groups 05 gives.
  */
 export function TicketDetail(props: DetailProps) {
+  return (
+    <TicketFocusContext.Provider value={props.focus ?? null}>
+      <TicketDetailBody {...props} />
+    </TicketFocusContext.Provider>
+  );
+}
+
+function TicketDetailBody(props: DetailProps) {
   const { scope } = props;
   const edit = useTicketEdit(scope);
   useFailureMatching(props.operations);
@@ -199,6 +217,7 @@ export function TicketDetail(props: DetailProps) {
     tickets: scope.tickets,
     attachments: state.attachments,
     keyOf: (x) => keyOf(scope, x),
+    members: scope.workspace.state.global.members,
   };
   const attach = (files: File[]) =>
     attachFiles(files, {
@@ -651,6 +670,15 @@ export function TicketDetail(props: DetailProps) {
                 )
               }
             />
+            <StatusHistorySection
+              ticketId={scope.ticket.header.id}
+              workspaceId={scope.workspace.header.id}
+            />
+            <TicketCycleHistory
+              ticketId={scope.ticket.header.id}
+              workspaceId={scope.workspace.header.id}
+              projectId={state.projectId}
+            />
             <ActivityView
               scope={scope}
               edit={edit}
@@ -875,6 +903,7 @@ const describe = (entry: JournalEntry) => {
 /** "2 changes didn't apply" (05): each change, when and why, with Apply again, Copy text, Dismiss. */
 function UnappliedPill(props: { scope: TicketScope; edit: Edit }) {
   const id = props.scope.ticket.header.id;
+  const focus = useTicketFocus();
   useSyncExternalStore(
     (listener) => journal.subscribe(listener),
     () => journal.unapplied(id).length,
@@ -902,7 +931,7 @@ function UnappliedPill(props: { scope: TicketScope; edit: Edit }) {
         .catch(() => undefined);
   };
   return (
-    <Popover>
+    <Popover defaultOpen={focus?.unapplied}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -1011,7 +1040,7 @@ function Properties(props: {
       <PriorityControl {...common} />
       <AssigneesControl {...common} />
       <AgentControl {...common} />
-      <WatchControl {...common} />
+      <WatchingControl {...common} />
       {props.estimates && shows("estimate", state.estimate != null) && (
         <EstimateControl {...common} />
       )}
@@ -1025,6 +1054,8 @@ function Properties(props: {
         <ParentControl {...common} />
       )}
       <LabelsControl {...common} />
+      <CycleProperty {...common} />
+      <InitiativeProperty {...common} />
       {permissions(scope).edit && addable.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -18,6 +18,10 @@ import {
   IndexApiError,
   type ChangeBatch,
 } from "../../ui/lib/index-api.js";
+import { CYCLES_OPERATIONS } from "../../ui/screens/cycles/operations.js";
+import { DASHBOARD_OPERATIONS } from "../../ui/screens/dashboards/operations.js";
+import { INBOX_OPERATIONS } from "../../ui/screens/inbox/operations.js";
+import { INITIATIVES_OPERATIONS } from "../../ui/screens/initiatives/operations.js";
 
 function contractSchema() {
   const read = readSubgraphProtocol(TicketLandiaSubgraph);
@@ -54,6 +58,25 @@ describe("the index API client", () => {
       expect(validate(schema, document).map((e) => e.message)).toEqual([]);
     },
   );
+
+  it("accepts every operation of the cycles, initiatives, inbox and dashboards screens", () => {
+    const screens = {
+      ...CYCLES_OPERATIONS,
+      ...INITIATIVES_OPERATIONS,
+      ...INBOX_OPERATIONS,
+      ...DASHBOARD_OPERATIONS,
+    } as Record<string, string>;
+    for (const [name, operation] of Object.entries(screens)) {
+      const document = parse(operation);
+      expect(document.definitions[0]?.kind, name).toBe(
+        Kind.OPERATION_DEFINITION,
+      );
+      expect(
+        validate(schema, document).map((e) => e.message),
+        name,
+      ).toEqual([]);
+    }
+  });
 
   it("posts to the subgraph's path with the bearer token and returns the field", async () => {
     const fetch = vi.fn(() =>

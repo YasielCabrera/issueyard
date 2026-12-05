@@ -87,3 +87,43 @@ describe("the activity of a ticket the bot archived", () => {
     ).toBeNull();
   });
 });
+
+describe("the excerpt of a comment", () => {
+  const comment = (type: string, input: Record<string, unknown>) =>
+    activityFor(
+      { type, input, signerAddress: "0xalice", reason: null },
+      ticket(null),
+      ticket(null),
+    )!;
+
+  it("keeps the first line of an added comment, cut at 140 characters", () => {
+    const entry = comment("ADD_COMMENT", {
+      id: "c1",
+      body: `\nfirst ${"x".repeat(200)}\nsecond`,
+      internal: false,
+      at: "2026-01-01T00:00:00Z",
+    });
+    expect(entry.family).toBe("COMMENT");
+    expect(entry.summary).toEqual({
+      id: "c1",
+      internal: false,
+      excerpt: `first ${"x".repeat(134)}`,
+    });
+  });
+
+  it("gives an imported comment an entry with its excerpt and no GitHub user", () => {
+    const entry = comment("IMPORT_REMOTE_COMMENT", {
+      id: "g1",
+      body: "thanks @bob\nmore",
+      internal: false,
+      github: { commentId: 7, authorLogin: "octo" },
+      at: "2026-01-01T00:00:00Z",
+    });
+    expect(entry.family).toBe("COMMENT");
+    expect(entry.summary).toEqual({
+      id: "g1",
+      internal: false,
+      excerpt: "thanks @bob",
+    });
+  });
+});

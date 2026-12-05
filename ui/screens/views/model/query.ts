@@ -40,7 +40,7 @@ export function buildQuery(options: {
   filterSets: readonly FilterSet[];
   search: string;
   display: Display;
-  layout: ListLayout;
+  layout: ListLayout | "timeline";
   now?: Date;
 }): TicketQuery {
   const list = options.display[options.layout];

@@ -52,7 +52,7 @@ Rules:
 
 ### 2.2 Components and icons
 
-- shadcn components to add: `button`, `input`, `textarea`, `label`, `select`, `checkbox`, `switch`, `radio-group`, `toggle-group`, `tabs`, `dropdown-menu`, `context-menu`, `popover`, `tooltip`, `dialog`, `sheet`, `command`, `sidebar`, `avatar`, `badge`, `separator`, `skeleton`, `breadcrumb`, `kbd`, `progress`, `calendar`, `alert`, `sonner`, `chart`.
+- shadcn components to add: `button`, `input`, `textarea`, `label`, `select`, `checkbox`, `switch`, `radio-group`, `toggle-group`, `tabs`, `dropdown-menu`, `context-menu`, `popover`, `tooltip`, `dialog`, `sheet`, `command`, `sidebar`, `avatar`, `badge`, `separator`, `skeleton`, `breadcrumb`, `kbd`, `progress`, `calendar`, `alert`, `sonner`. There is no charting library: the burn-up is hand-drawn inline SVG (§3.8).
 - After `shadcn add`, review the diff to `style.css`: the CLI may append token blocks. Tokens belong in the host file; delete what it adds.
 - Use the same Radix, `cmdk`, `class-variance-authority`, `tailwind-merge` and `lucide-react` versions as `@powerhousedao/design-system` where they overlap, so the page loads one copy.
 - Icons are `lucide-react`, 16 px in chrome (`size-4`), 14 px in rows and pills (`size-3.5`), 10 px inside meta pills (`size-2.5`), stroke width default. Status and priority icons are our own small SVG components (below), not lucide. The GitHub mark is our own SVG, since lucide's brand icons are deprecated.
@@ -66,7 +66,7 @@ Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". 
 
 - The `.dark` class on `<html>` switches themes. Connect's root calls `initTheme()`; we only read and write it.
 - `useTheme()` returns `{ theme, isSystem, setTheme }`; `setTheme("light" | "dark" | "system")` changes Connect's theme. The header's theme menu uses it. Persistence and cross-tab sync are checked in M0 (acceptance 5). The `?theme=` global query parameter still works.
-- Pass the resolved theme to `sonner`'s `Toaster` and to chart components.
+- Pass the resolved theme to `sonner`'s `Toaster`. The charts read theme tokens, so they follow it without a prop.
 - The theme is per device, through `useTheme()`; nothing about it is stored on the Switchboard.
 
 ## 3. Tokens
@@ -243,7 +243,7 @@ Variants: `default` (primary), `destructive`, `outline`, `secondary`, `ghost`, `
 
 ### 3.8 Chart series
 
-Charts are monochrome: series differ by line weight, dash and fill strength, and each is named in the legend, so no series is told apart by hue. Only series that stand for an entity take its color (bars of a `breakdown` by status or priority).
+Charts are monochrome: series differ by line weight, dash and fill strength, and each is named in the legend, so no series is told apart by hue. Each chart is one inline SVG, drawn from the `--chart-*` and theme tokens. Only series that stand for an entity take its color (bars of a `breakdown` by status or priority).
 
 | Chart | Series | Mark | Color |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Charts are monochrome: series differ by line weight, dash and fill strength, and
 | Pulse heatmap | Empty cell | 12 px square, `rounded-sm`, 2 px gap | `muted` |
 | | Levels 1 to 4 | The same square. A cell's level is its quartile among the non-empty cells shown. | `foreground` at 15%, 35%, 60% and 90% |
 
-The burn-up caption ("Projected Dec 18, 5 days after the cycle ends") is `text-xs muted-foreground` with a 6 px dot: `health-on-track` when the projection is on or before the end date, `health-off-track` when it is after. Axis labels are `text-xs muted-foreground tabular-nums`; grid lines are `border` at 50%.
+The burn-up caption ("Projected Dec 18, 5 days after the cycle ends") is `text-xs muted-foreground` with a 6 px dot: `health-on-track` when the projection is on or before the end date, `health-off-track` when it is after. Axis labels are `text-xs muted-foreground tabular-nums`; grid lines are `border` at 50%. The burn-up's time axis runs from the first day to the later of the end date and the projected date, never the pessimistic one; the future part of a source other than a cycle is capped at twice the history after today, and the projection and the range are cut at the axis end ([11](11-notifications-and-dashboards.md#widget-catalog)).
 
 ## 4. App shell
 

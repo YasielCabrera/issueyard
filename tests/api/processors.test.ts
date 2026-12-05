@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
@@ -11,6 +11,7 @@ import type { AllocatorDB } from "../../processors/allocator/schema.js";
 import { AllocatorService } from "../../processors/allocator/service.js";
 import { automationFactoryBuilder } from "../../processors/automation/index.js";
 import { githubSyncFactoryBuilder } from "../../processors/github-sync/index.js";
+import { notifierFactoryBuilder } from "../../processors/notifier/index.js";
 import { processorFactoryBuilders } from "../../processors/switchboard.js";
 import {
   TicketIndex,
@@ -54,6 +55,7 @@ describe("processors", () => {
       automationFactoryBuilder,
       agentGatewayFactoryBuilder,
       githubSyncFactoryBuilder,
+      notifierFactoryBuilder,
     ]);
     const records = [];
     for (const builder of processorFactoryBuilders) {
@@ -74,6 +76,7 @@ describe("processors", () => {
       { id: "automation", startFrom: "current", replayState: "latest" },
       { id: "agent-gateway", startFrom: "current", replayState: "latest" },
       { id: "github-sync", startFrom: "current", replayState: "latest" },
+      { id: "notifier", startFrom: "current", replayState: "exact" },
     ]);
     const manifest = JSON.parse(
       readFileSync(join(REPO, "powerhouse.manifest.json"), "utf8"),
@@ -85,6 +88,7 @@ describe("processors", () => {
       "allocator",
       "automation",
       "github-sync",
+      "notifier",
       "ticket-index",
     ]);
 
@@ -204,7 +208,13 @@ describe("processors", () => {
       [...spec.matchAll(/^\| `([a-z_]+)` \| /gm)].map((match) => match[1]),
     );
     const read = new Set<string>();
-    for (const file of ["reads.ts", "admin.ts", "index.ts"]) {
+    const resolverFiles = readdirSync(join(REPO, "subgraphs/ticket-landia"))
+      .filter((file) => file.endsWith(".ts") && !/\.test\.ts$/.test(file))
+      .sort();
+    expect(resolverFiles).toEqual(
+      expect.arrayContaining(["reads.ts", "index.ts"]),
+    );
+    for (const file of resolverFiles) {
       const source = readFileSync(
         join(REPO, "subgraphs/ticket-landia", file),
         "utf8",
@@ -217,12 +227,12 @@ describe("processors", () => {
     expect(read.size).toBeGreaterThan(5);
     expect([...read].filter((table) => !listed.has(table))).toEqual([]);
     // No resolver writes a table: only processors and their modules do.
-    for (const file of ["reads.ts", "admin.ts", "index.ts"]) {
+    for (const file of resolverFiles) {
       const source = readFileSync(
         join(REPO, "subgraphs/ticket-landia", file),
         "utf8",
       );
-      expect(source).not.toMatch(/insertInto|updateTable|deleteFrom/);
+      expect(source, file).not.toMatch(/insertInto|updateTable|deleteFrom/);
     }
   });
 });

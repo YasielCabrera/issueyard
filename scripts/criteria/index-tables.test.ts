@@ -38,7 +38,7 @@ function specColumns(): Map<string, string[]> {
 }
 
 describe("TicketIndex tables", () => {
-  it("creates the M1, M2 and M4 tables of 03 with their columns and drive_id", async () => {
+  it("creates the M1, M2, M4 and M5 tables of 03 with their columns and drive_id", async () => {
     db = createTestRelationalDb();
     const namespace = TicketIndex.getNamespace("any-drive");
     const store = await db.createNamespace<DB>(namespace);

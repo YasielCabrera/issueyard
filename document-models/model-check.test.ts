@@ -14,6 +14,8 @@ const run = promisify(execFile);
 /** The models ph model check loads, by document type. */
 const MODELS = [
   "ticket-landia/account",
+  "ticket-landia/dashboard",
+  "ticket-landia/initiative",
   "ticket-landia/plan",
   "ticket-landia/project",
   "ticket-landia/ticket",
@@ -23,11 +25,10 @@ const MODELS = [
 
 /**
  * Shared enums whose models arrive later. Each leaves this list when its
- * model is declared. PlanStatus and ReviewStatus left with the plan model.
+ * model is declared. PlanStatus and ReviewStatus left with the plan model,
+ * InitiativeStatus with the initiative model.
  */
-const LATER_ENUMS: Record<string, string> = {
-  InitiativeStatus: "initiative, M5",
-};
+const LATER_ENUMS: Record<string, string> = {};
 
 type Diagnostic = { code: string; message: string };
 type Specification = {

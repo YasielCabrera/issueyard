@@ -54,13 +54,13 @@ All four layouts are v1 and work in both scopes; board and table ship in M2, tim
 - A ticket with both dates draws a bar from start to due in its status color. A ticket with one date draws a diamond on that date.
 - Drag a bar to move both dates by the same number of days; drag an edge to change one date; drag a diamond to move its date. Each drag dispatches one `SET_DATES`. An edge can't cross the other edge.
 - Tickets with neither date sit at the end of each group in a folded "N without dates" row. Expanded, each row has an empty track; dragging across it sets both dates.
-- `group` and `subGroup` give two grouping levels. Dragging a row into another group changes the group field, as on the board.
+- `group` and `subGroup` give two grouping levels. Dragging a row into another group changes the group field, as on the board. Not built in M5: the timeline lists the view's tickets in one flat list, with no group or sub-group headers and no drag between groups.
 
 ### Calendar
 
 - Modes: `month` (month grid), `byDay` (1–7 day columns) and `byWeek` (1–4 week columns, each split into day sections when `splitByDay` is on). `weekStart` sets the first day of the week.
 - Tickets are placed on `dateField` (`dueDate` or `startDate`). A month cell shows up to 3 tickets, then "+N more", which opens a popover with the rest. Within a day, tickets are ordered by priority, then key.
-- Hovering a day shows `+`: the new-ticket dialog opens with that date in `dateField`.
+- Hovering a day shows `+`: the new-ticket dialog opens with that date in `dateField`. The `+` passes `<dateField>:<day>` (`dueDate:2026-12-24`) in the `group` search parameter, the one the board's column `+` uses, so the new ticket gets that date.
 - The **Unscheduled** panel at the start edge lists tickets with no value in `dateField`. It collapses (`showUnscheduled`).
 - Dragging a ticket to another day sets `dateField`; if the ticket has the other date too, both shift by the same number of days, keeping its duration. Dragging from Unscheduled to a day sets the date. Dragging onto Unscheduled clears `dateField` only. Each drop is one `SET_DATES`.
 
@@ -279,7 +279,7 @@ What the queries give a view:
 | Board | `ticketGroups(query, firstPerGroup: 50)` returns every column with its count and first page in one round trip. Scrolling a column near its end calls `listTickets(groupKey, after)`. |
 | Board with swimlanes | `ticketGroups(query, firstPerGroup: 20)` returns one entry per lane-column cell. First pages fill lane by lane until the response holds 2,000 rows; later lanes arrive with counts only and load their cells with `listTickets(groupKey, subGroupKey, first: 20)` when they scroll into view. A grouping with more than 500 cells is refused with `LIMIT_EXCEEDED`, and the board says "Too many groups to show. Add a filter or remove the sub-grouping." A workspace board with one lane per assignee is the case that can reach the cap. |
 | Table | `ticketGroups(query)` for section headers and counts, then `listTickets(first: 200)` across groups; the next page loads when the scroll passes 75%. Collapsed sections are skipped. |
-| Timeline | `ticketGroups` for headers and undated counts, and `listTickets` with `dateWindow: SPAN` covering the visible range plus one screen on each side. Expanding "N without dates" pages those rows. |
+| Timeline | `ticketGroups` for the count of tickets without dates, and `listTickets` with `dateWindow: SPAN` covering the visible range plus one screen on each side. Expanding "N without dates" pages those rows. |
 | Calendar | `listTickets` with `dateWindow` on `dateField` for the visible days (pages of 500), and a separate paged `listTickets` (50) for the Unscheduled panel with `dateField is_not_set`. |
 | Search field | Adds `search` to the same query; grouping and ordering stay. |
 
@@ -300,9 +300,9 @@ What the client matcher reads for an overlay row:
 | Filter field | Read from |
 |---|---|
 | `project`, `priority`, `assignee`, `parent`, `source`, `githubRepo`, `githubState`, `syncConflict`, `link`, `prState`, `estimate`, `startDate`, `dueDate`, `created`, `title`; `status`, `labels` and `cycle` by id | The local ticket document |
-| `statusCategory`; `status` by merge key; `labels` by name; `cycle` `status:ACTIVE` and `status:UPCOMING` | The local ticket and its local project document. Cycle state uses the client's UTC date. |
+| `statusCategory`; `status` by merge key; `labels` by name; `cycle` `status:ACTIVE` and `status:UPCOMING` | The local ticket and its local project document. Cycle state, for `status:` values, uses Connect's UTC date. |
 | `assignee` `me` (for the mapped GitHub login), `agent`, `creator` | The local ticket and the local workspace document (members and agents) |
-| `initiative` by status | The local initiative document |
+| `initiative` by status | The workspace's `initiatives` index list, loaded in pages of 100 and reloaded when it changes |
 | `updated` | The time of the user's newest pending operation |
 | `plan`, `blocked` | The last index row. A ticket created in this session has no plan and isn't blocked. |
 | `completed`, and the `search` text | Not matched locally. The overlay row keeps the result of its last index row: it stays in a search or a `completed` filter it was in, and doesn't enter one. |

@@ -100,7 +100,7 @@ The flags are set once, in `powerhouse.config.json`, which both hosts read as `p
 }
 ```
 
-Each flag needs the one before it. `authConditions` is on from M0 although v1 uses conditions in one place only (`WATCH` and `UNWATCH` for another address, [§4](#4-authorization-invariants)), because a flag can't be turned on later over existing data. `undoV3` stays unset, which is on.
+Each flag needs the one before it. `authConditions` is on from M0 although the one place v1 could use a condition (`WATCH` and `UNWATCH` for another address, [§4](#4-authorization-invariants)) isn't expressed in the ticket policy, because a flag can't be turned on later over existing data. `undoV3` stays unset, which is on.
 
 ### What trusted-team mode sets
 
@@ -126,7 +126,7 @@ The grants in [04](04-identity-and-access.md#roles-as-rosters) are the first lin
 - **The bot's signature means the bot acted** only while the reactor subgraph's write mutations are refused to non-admins ([§3](#3-settings-per-shape)). Through them any caller with table WRITE gets an unsigned operation signed by the bot's key, so every check above that trusts the bot's app key would accept it (Q38).
 - **Deletes** go only through the `deleteWorkspaceDocument` mutation (P18).
 - **The bot is not an admin.** Its writes pass because the workspace's policies grant the bots roster, which holds its address ([04](04-identity-and-access.md#roles-as-rosters)). If Q20 fails, the bot writes with a dedicated signer, a keypair and address of its own that the owner grants per drive. `ADMINS` is never the fallback, for the bot or for a member, in any mode ([13](13-open-questions.md#powerhouse-behavior-to-verify)). On a desktop the bot's key is delegated to the user's own address, and that address is the install's one admin: nothing is added to `ADMINS` for the bot, but its writes there pass as the user's would, so Q20 is measured on a hosted Switchboard.
-- **Watchers.** `WATCH` and `UNWATCH` for another address are admin-only; members and guests change only themselves. The UI and the MCP route enforce it, a grant condition does where Q2 shows `authConditions` works, and a watcher change made for someone else always appears in the activity ([05](05-tickets.md#activity-timeline)).
+- **Watchers.** `WATCH` and `UNWATCH` for another address are admin-only; members and guests change only themselves. The UI enforces it (the Watching toggle and the `watchAction` helper refuse another address), and the agent API has no watch tool. The ticket policy can't compare an operation's input with its signer, so a raw client can still write `WATCH` or `UNWATCH` for another address. A watcher change made for someone else always appears in the activity ([05](05-tickets.md#activity-timeline)).
 
 **In trusted-team mode** the grants don't exist, so the admin-only and author-only rules hold only in the UI, the mutations and the MCP routes: a member with a raw client can dispatch any operation that isn't bot-only. What still holds is the drive gate (the owner's permission tables admit only roster addresses and their device keys), the forged-operation check on the bot's app key, role changes and deletes through mutations, and the bot outside `ADMINS`. There are no guests and no restricted projects, because both would be promises nothing enforces. With `authEnforcement` off, the docs don't say that a signer's address is verified, so whether an address in the activity is more than a claim by an admitted member is part of Q18 ([04](04-identity-and-access.md#trusted-team-mode)).
 

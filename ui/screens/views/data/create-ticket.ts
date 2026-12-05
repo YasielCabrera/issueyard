@@ -9,6 +9,7 @@ import { at, newId } from "../../../lib/dispatch.js";
 import { type Priority, type TicketRow } from "../../../lib/index-api.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
 import { useOptionalWorkspace } from "../../../lib/workspace-context.js";
+import { useLinkInitiativeProject } from "../../initiatives/new-ticket-pill.js";
 import type { NewTicketPrefill } from "../../ticket/new-ticket-dialog.js";
 import { useTicketWriter } from "../../ticket/writer.js";
 import { useViewsWorkspace } from "./use-workspace.js";
@@ -29,6 +30,8 @@ export type Prefill = {
   priority?: Priority;
   assignees: string[];
   labelIds: string[];
+  cycleId?: string;
+  initiativeId?: string;
 };
 
 const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
@@ -73,6 +76,14 @@ export function prefillFor(options: {
         if (status) prefill.statusId = status.id;
       } else if (c.field === "priority" && values.length === 1) {
         prefill.priority = values[0] as Priority;
+      } else if (
+        (c.field === "cycle" || c.field === "initiative") &&
+        values.length === 1 &&
+        typeof values[0] === "string" &&
+        !values[0].startsWith("status:")
+      ) {
+        if (c.field === "cycle") prefill.cycleId = values[0];
+        else prefill.initiativeId = values[0];
       } else if (c.field === "assignee") {
         for (const v of values)
           if (typeof v === "string")
@@ -99,9 +110,16 @@ export function prefillFor(options: {
       const status = statusBy(value);
       if (status) prefill.statusId = status.id;
     } else if (group.field === "priority") prefill.priority = value as Priority;
+    else if (group.field === "cycle" && value !== "none")
+      prefill.cycleId = value;
+    else if (group.field === "initiative" && value !== "none")
+      prefill.initiativeId = value;
     else if (group.field === "assignee" && value !== "none")
       prefill.assignees = [value];
   }
+  // A cycle belongs to one project, so another project's is no default (09).
+  if (prefill.cycleId && !project.cycles.some((c) => c.id === prefill.cycleId))
+    prefill.cycleId = undefined;
   prefill.assignees = [
     ...new Set(prefill.assignees.filter((a) => a !== "none" && a !== "null")),
   ];
@@ -114,9 +132,13 @@ export function targetProject(
   data: ViewsWorkspace,
   scopeProjectId: string | null,
   groups: { field: GroupBy; key: string }[],
+  defaultProjectId?: string,
 ): ProjectInfo | undefined {
   const byGroup = groups.find((g) => g.field === "project");
-  const id = scopeProjectId ?? (byGroup ? valueOf(byGroup.key) : undefined);
+  const id =
+    scopeProjectId ??
+    (byGroup ? valueOf(byGroup.key) : undefined) ??
+    defaultProjectId;
   return (
     data.projects.find((p) => p.id === id) ??
     data.projects.find((p) => !p.archived)
@@ -141,15 +163,21 @@ function clickedGroups(
  * the target project, then its filters and the clicked group.
  */
 export function dialogPrefill(
-  view: Pick<ViewApi, "display" | "layout" | "scope" | "filterSets">,
+  view: Pick<
+    ViewApi,
+    "display" | "layout" | "scope" | "filterSets" | "newTicketProject"
+  >,
   data: ViewsWorkspace,
   groupKey: string | null,
 ): NewTicketPrefill {
-  const groups = clickedGroups(view, groupKey, null);
+  // A calendar day's `+` names the day instead of a group: `dueDate:2026-12-24`.
+  const day = /^(startDate|dueDate):(\d{4}-\d{2}-\d{2})$/.exec(groupKey ?? "");
+  const groups = clickedGroups(view, day ? null : groupKey, null);
   const project = targetProject(
     data,
     view.scope.kind === "project" ? view.scope.projectId : null,
     groups,
+    view.newTicketProject,
   );
   if (!project) return {};
   const prefill = prefillFor({
@@ -167,6 +195,9 @@ export function dialogPrefill(
     // The dialog's assignee picker holds members' addresses.
     assignees: prefill.assignees.filter((a) => !a.startsWith("gh:")),
     labelIds: prefill.labelIds,
+    cycleId: prefill.cycleId,
+    initiativeId: prefill.initiativeId,
+    ...(day && { [day[1]]: day[2] }),
   };
 }
 
@@ -182,6 +213,7 @@ export function useCreateTicket() {
   const workspace = useOptionalWorkspace();
   const writer = useTicketWriter();
   const index = useIndexApi();
+  const linkInitiative = useLinkInitiativeProject();
   return useCallback(
     async (input: {
       title: string;
@@ -194,6 +226,7 @@ export function useCreateTicket() {
         data,
         view.scope.kind === "project" ? view.scope.projectId : null,
         groups,
+        view.newTicketProject,
       );
       if (!project) return;
       const prefill = prefillFor({
@@ -238,10 +271,14 @@ export function useCreateTicket() {
             source: "NATIVE",
             assignees,
             labelIds: prefill.labelIds,
+            cycleId: prefill.cycleId ?? null,
+            initiativeId: prefill.initiativeId ?? null,
             at: now,
           }),
         ],
       });
+      if (prefill.initiativeId && project.features.initiatives)
+        void linkInitiative(prefill.initiativeId, project.id);
       const status = project.statuses.find((s) => s.id === statusId)!;
       const row: TicketRow = {
         id,
@@ -277,6 +314,6 @@ export function useCreateTicket() {
       view.list.overlay([{ row, operations: 1 }]);
       return id;
     },
-    [view, data, workspace, writer, index],
+    [view, data, workspace, writer, index, linkInitiative],
   );
 }

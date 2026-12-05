@@ -19,6 +19,10 @@ import type {
 } from "../../tests/harness/renown/index.js";
 import type { SeedTimeline } from "../../tests/harness/seed/index.js";
 import { addSecondMember } from "../../tests/harness/second-member/index.js";
+import { seedBurnupFixtures } from "./burnup.js";
+import type { Call, SeedContext } from "./context.js";
+import { seedCycles } from "./cycles.js";
+import { seedInitiatives } from "./initiatives.js";
 import { createRng } from "./rng.js";
 
 export type TrackerSeed = {
@@ -27,6 +31,10 @@ export type TrackerSeed = {
   projects: number;
   /** Extra members written into the members roster. */
   members: number;
+  /** Dataset steps that run after the tickets are numbered; each is off by default. */
+  cycles?: boolean;
+  initiatives?: boolean;
+  burnup?: boolean;
 };
 
 const WORDS = [
@@ -55,11 +63,6 @@ const LIST = `query ($w: PHID!, $p: PHID, $after: String) {
     rows { id key } hasMore endCursor
   }
 }`;
-
-type Call = <T>(
-  query: string,
-  variables: Record<string, unknown>,
-) => Promise<{ data: T | null; errors: { message: string }[] }>;
 
 function caller(url: string, owner: TestIdentity): Call {
   return async (query, variables) => {
@@ -251,6 +254,7 @@ export async function seedTracker(
     );
   }
   const policy = ticketPolicy(workspace.rosters, workspace.switchboard.address);
+  const ticketIds: { id: string; projectId: string }[] = [];
   for (let n = 0; n < options.tickets; n += 1) {
     const projectId = projectIds[n % projectIds.length];
     const title = `${rng.pick(VERBS)} ${rng.pick(WORDS)} ${rng.pick(WORDS)}`;
@@ -268,12 +272,15 @@ export async function seedTracker(
         at,
       } as never);
     if (target.inProcess) {
-      await createStampedTicket(
-        target.inProcess,
-        createWorkspace.driveId,
-        policy,
-        init,
-      );
+      ticketIds.push({
+        id: await createStampedTicket(
+          target.inProcess,
+          createWorkspace.driveId,
+          policy,
+          init,
+        ),
+        projectId,
+      });
     } else {
       // Born with the ticket template, as every client creates a ticket (04).
       const draft = Ticket.utils.createDocument();
@@ -284,6 +291,7 @@ export async function seedTracker(
         `mutation ($document: JSONObject!, $parent: String) { createDocument(document: $document, parentIdOrSlug: $parent) { id } }`,
         { document: draft, parent: createWorkspace.driveId },
       );
+      ticketIds.push({ id: createDocument.id, projectId });
       const action = init(new Date().toISOString(), generateId());
       await reactor(
         `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
@@ -333,6 +341,21 @@ export async function seedTracker(
     if (numbered === options.tickets || Date.now() > deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
+  const context: SeedContext = {
+    call,
+    client: target.inProcess?.client,
+    workspaceId: createWorkspace.workspaceId,
+    driveId: createWorkspace.driveId,
+    projects: projectIds,
+    ticketIds,
+    rng,
+    timeline: target.inProcess?.timeline,
+    reactor,
+    read,
+  };
+  if (options.cycles) await seedCycles(context);
+  if (options.initiatives) await seedInitiatives(context);
+  if (options.burnup) await seedBurnupFixtures(context);
   return {
     workspaceId: createWorkspace.workspaceId,
     driveId: createWorkspace.driveId,

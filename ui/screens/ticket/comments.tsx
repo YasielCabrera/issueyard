@@ -1,7 +1,7 @@
 import { useUnposted } from "./github-line.js";
 import { Ticket } from "document-models/ticket";
 import { Bot, Lock, MoreHorizontal, SmilePlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -28,6 +28,8 @@ import { cn } from "../../lib/utils.js";
 import type { TicketState } from "../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
+import { useTicketFocus } from "./focus.js";
+import { MentionTextarea, useMentionCandidates } from "./mention-picker.js";
 import { personName } from "./properties.js";
 import type { useTicketEdit } from "./scope.js";
 import { permissions, type TicketScope } from "./scope.js";
@@ -125,11 +127,19 @@ function CommentView(props: {
   const gone = comment.deletedAt != null;
   const name = authorName(scope, comment);
   const unposted = useUnposted(comment.id) && !comment.internal && !gone;
+  const focused = useTicketFocus()?.commentId === comment.id;
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView?.({ block: "center" });
+  }, [focused]);
   return (
     <div
+      ref={row}
       data-comment={comment.id}
+      data-focused={focused || undefined}
       className={cn(
         "flex gap-2",
+        focused && "rounded-md ring-2 ring-primary/40",
         comment.internal && "-mx-2 rounded-md bg-muted px-2 py-1.5",
       )}
     >
@@ -412,20 +422,22 @@ function Composer(props: {
   onCancel?: () => void;
 }) {
   const [body, setBody] = useState(props.initial ?? "");
+  const candidates = useMentionCandidates();
   const send = () => {
     if (!body.trim()) return;
     void props.onSubmit(body).then(() => setBody(""));
   };
   return (
     <div className="flex flex-col gap-2">
-      <textarea
+      <MentionTextarea
         autoFocus={props.autoFocus}
         aria-label={t("ticket.comment.label")}
         placeholder={t("ticket.comment.placeholder")}
         value={body}
         maxLength={20_000}
+        candidates={candidates}
         className="field-sizing-content min-h-16 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onChange={(e) => setBody(e.target.value)}
+        onText={setBody}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
@@ -461,6 +473,7 @@ export function CommentComposer(props: { scope: TicketScope; edit: Edit }) {
   const { scope, edit } = props;
   const ticketId = scope.ticket.header.id;
   const [internal, setInternal] = useState(false);
+  const candidates = useMentionCandidates(scope.ticket.state.global.projectId);
   const [body, setBody] = useState(() => {
     try {
       return localStorage.getItem(draftKey(ticketId)) ?? "";
@@ -489,13 +502,14 @@ export function CommentComposer(props: { scope: TicketScope; edit: Edit }) {
   };
   return (
     <div className="flex flex-col gap-2">
-      <textarea
+      <MentionTextarea
         aria-label={t("ticket.comment.label")}
         placeholder={t("ticket.comment.placeholder")}
         value={body}
         maxLength={20_000}
+        candidates={candidates}
         className="field-sizing-content min-h-20 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onChange={(e) => keep(e.target.value)}
+        onText={keep}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();

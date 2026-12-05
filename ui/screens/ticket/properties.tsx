@@ -6,8 +6,6 @@ import {
   Bot,
   CalendarDays,
   CircleDashed,
-  Eye,
-  EyeOff,
   GitFork,
   Hash,
   Tag,
@@ -61,8 +59,15 @@ export const PRIORITY_LABEL: Record<Priority, MessageKey> = {
 export const ESTIMATES = [0, 0.5, 1, 2, 3, 5, 8, 13, 21];
 export const ASSIGNEE_LIMIT = 10;
 
-type Layout = "pills" | "rows";
-type Edit = ReturnType<typeof useTicketEdit>;
+export type Layout = "pills" | "rows";
+export type Edit = ReturnType<typeof useTicketEdit>;
+
+/** The props every ticket property control takes. */
+export type PropertyProps = {
+  scope: TicketScope;
+  edit: Edit;
+  layout: Layout;
+};
 
 /** The key of the top of a status column, among the tickets this device holds (05 "Sort keys"). */
 export function topKey(
@@ -112,7 +117,7 @@ export function personName(
 }
 
 /** A property's trigger: a pill in the panel, a value in a sidebar row. */
-const Trigger = ({
+export const Trigger = ({
   layout,
   label,
   muted,
@@ -144,7 +149,11 @@ const Trigger = ({
   </button>
 );
 
-function Row(props: { layout: Layout; label: string; children: ReactNode }) {
+export function Row(props: {
+  layout: Layout;
+  label: string;
+  children: ReactNode;
+}) {
   if (props.layout === "pills") return <>{props.children}</>;
   return (
     <div className="flex min-h-8 items-center gap-2">
@@ -688,50 +697,6 @@ export function ParentControl(props: {
           </Trigger>
         }
       />
-    </Row>
-  );
-}
-
-/** Watching (05 "Editing"): WATCH and UNWATCH for the signer's own address. */
-export function WatchControl(props: {
-  scope: TicketScope;
-  edit: Edit;
-  layout: Layout;
-}) {
-  const { scope, edit, layout } = props;
-  const me = scope.me;
-  const watching = scope.ticket.state.global.watchers.some(
-    (w) => w.address.toLowerCase() === me && w.subscribed,
-  );
-  const label = watching ? t("ticket.watch.stop") : t("ticket.watch.start");
-  return (
-    <Row layout={layout} label={t("ticket.property.watching")}>
-      <Trigger
-        layout={layout}
-        label={label}
-        readOnly={!me || !permissions(scope).comment}
-        aria-pressed={watching}
-        onClick={() =>
-          me &&
-          void edit.edit(
-            watching
-              ? Ticket.actions.unwatch({ address: me, at: at() })
-              : Ticket.actions.watch({ address: me, at: at() }),
-            { undoable: false },
-          )
-        }
-      >
-        {watching ? (
-          <Eye aria-hidden className="size-3.5" />
-        ) : (
-          <EyeOff aria-hidden className="size-3.5" />
-        )}
-        <span>
-          {watching
-            ? t("ticket.watch.watching")
-            : t("ticket.watch.notWatching")}
-        </span>
-      </Trigger>
     </Row>
   );
 }

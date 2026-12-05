@@ -509,6 +509,12 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
         );
       case "project":
         return <Pill>{project?.key}</Pill>;
+      case "cycle": {
+        const cycle = project?.cycles.find((c) => c.id === row.cycleId);
+        return cycle ? (
+          <span className="truncate text-xs">{cycle.name}</span>
+        ) : null;
+      }
       case "estimate":
         return row.estimate != null ? (
           <span className="text-xs tabular-nums">{row.estimate}</span>

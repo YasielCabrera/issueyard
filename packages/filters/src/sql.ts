@@ -5,6 +5,7 @@
  * expression builder, so the processor namespace applies to every table.
  */
 import {
+  expressionBuilder,
   sql,
   type Expression,
   type ExpressionBuilder,
@@ -39,6 +40,14 @@ export interface FilterDB {
     plan_count: number;
     title: string;
   };
+  cycles: {
+    project_id: string;
+    id: string;
+    start_date: string;
+    end_date: string;
+    completed_at: Date | null;
+  };
+  initiatives: { id: string; status: string };
   statuses: { project_id: string; id: string; name: string; category: string };
   labels: { project_id: string; id: string; name: string };
   ticket_assignees: {
@@ -65,6 +74,18 @@ export type FilterContext = {
   /** The viewer's local date, `YYYY-MM-DD`. */
   today: string;
   timeZone: string;
+  /**
+   * The UTC date that decides a cycle's state: the server's in SQL and
+   * Connect's in the matcher (09 "Which clock gives today"). It never comes
+   * from the query's `today`.
+   */
+  cycleToday: string;
+  /**
+   * Which initiatives the viewer reads, a condition on the `initiatives` row.
+   * A ticket's initiative outside it counts as "No initiative" (09); without
+   * it every indexed initiative counts as readable.
+   */
+  readableInitiatives?: Expression<SqlBool>;
   /** Features on in at least one project in scope; a condition on a disabled feature is ignored. */
   features: {
     cycles: boolean;
@@ -134,6 +155,54 @@ function setOp(eb: EB, op: string, match: Bool): Bool {
   return op === "is_not" ? not(eb, match) : match;
 }
 
+/** The ticket's cycle id; a cycle its project no longer lists counts as "No cycle" (09). */
+export const liveCycleId = () =>
+  sql<string | null>`${expressionBuilder<FilterDB, "tickets">()
+    .selectFrom("cycles")
+    .select("cycles.id")
+    .whereRef("cycles.project_id", "=", "tickets.project_id")
+    .whereRef("cycles.id", "=", "tickets.cycle_id")}`;
+
+/** The ticket's initiative id; one the viewer can't read, or that no longer exists, counts as "No initiative" (09). */
+export const liveInitiativeId = (readable?: Expression<SqlBool>) => {
+  const initiative = expressionBuilder<FilterDB, "tickets">()
+    .selectFrom("initiatives")
+    .select("initiatives.id")
+    .whereRef("initiatives.id", "=", "tickets.initiative_id");
+  return sql<
+    string | null
+  >`${readable ? initiative.where(readable) : initiative}`;
+};
+
+/** The ticket's cycle, in its own project, is `ACTIVE` or `UPCOMING` on `today` (09 "Derived state"). */
+function cycleInState(eb: EB, state: string, today: string): Bool {
+  const cycle = eb
+    .selectFrom("cycles")
+    .select(eb.lit(1).as("one"))
+    .whereRef("cycles.project_id", "=", "tickets.project_id")
+    .whereRef("cycles.id", "=", "tickets.cycle_id")
+    .where("cycles.completed_at", "is", null);
+  if (state === "ACTIVE")
+    return eb.exists(
+      cycle
+        .where("cycles.start_date", "<=", today)
+        .where("cycles.end_date", ">=", today),
+    );
+  if (state === "UPCOMING")
+    return eb.exists(cycle.where("cycles.start_date", ">", today));
+  return eb.lit(false);
+}
+
+function initiativeInState(eb: EB, state: string): Bool {
+  return eb.exists(
+    eb
+      .selectFrom("initiatives")
+      .select(eb.lit(1).as("one"))
+      .whereRef("initiatives.id", "=", "tickets.initiative_id")
+      .where("initiatives.status", "=", state),
+  );
+}
+
 function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
   const t = (column: keyof FilterDB["tickets"]) => eb.ref(`tickets.${column}`);
   const values = c.values as (string | number | boolean | null)[];
@@ -160,20 +229,26 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
       );
     case "initiative":
     case "cycle": {
-      // `status:` values need the cycle and initiative tables of M5; until then
-      // they match no ticket.
+      const states = values.filter(
+        (v): v is string => typeof v === "string" && v.startsWith("status:"),
+      );
       const ids = values.filter(
         (v) => typeof v !== "string" || !v.startsWith("status:"),
       );
-      return setOp(
-        eb,
-        c.op,
-        scalarIs(
-          eb,
-          t(c.field === "cycle" ? "cycle_id" : "initiative_id"),
-          ids,
-        ),
-      );
+      const column =
+        c.field === "cycle"
+          ? liveCycleId()
+          : liveInitiativeId(context.readableInitiatives);
+      const parts: Bool[] = [];
+      if (ids.length > 0) parts.push(scalarIs(eb, column, ids));
+      for (const state of states.map((v) => v.slice("status:".length))) {
+        parts.push(
+          c.field === "cycle"
+            ? cycleInState(eb, state, context.cycleToday)
+            : initiativeInState(eb, state),
+        );
+      }
+      return setOp(eb, c.op, parts.length === 0 ? eb.lit(false) : eb.or(parts));
     }
     case "parent":
       return setOp(eb, c.op, scalarIs(eb, t("parent_id"), values));

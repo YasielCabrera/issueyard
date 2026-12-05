@@ -3,6 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Account } from "../../document-models/account/index.ts";
 import { accountOperations } from "../../document-models/account/policy.ts";
+import { Dashboard } from "../../document-models/dashboard/index.ts";
+import { dashboardOperations } from "../../document-models/dashboard/policy.ts";
+import { Initiative } from "../../document-models/initiative/index.ts";
+import { initiativeOperations } from "../../document-models/initiative/policy.ts";
 import { Plan } from "../../document-models/plan/index.ts";
 import { planOperations } from "../../document-models/plan/policy.ts";
 import { Project } from "../../document-models/project/index.ts";
@@ -67,6 +71,8 @@ const models = [
   contract("Plan", Plan),
   contract("Account", Account),
   contract("View", View),
+  contract("Initiative", Initiative),
+  contract("Dashboard", Dashboard),
 ];
 
 describe("the models match 03", () => {
@@ -78,6 +84,7 @@ describe("the models match 03", () => {
         models,
         readMilestone(root, process.env.MILESTONE),
         spec("07-plans.md"),
+        spec("09-planning.md"),
       ),
     ).toEqual([]);
   });
@@ -139,6 +146,8 @@ describe("the policy templates of 04 name every operation once", () => {
     ["Ticket", ticketOperations],
     ["View", viewOperations],
     ["Plan", planOperations],
+    ["Initiative", initiativeOperations],
+    ["Dashboard", dashboardOperations],
   ];
   it.each(cases)("%s", (name, classes) => {
     const listed = Object.values(classes).flat();

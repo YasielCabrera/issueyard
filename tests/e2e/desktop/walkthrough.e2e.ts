@@ -111,7 +111,16 @@ test(
     await page
       .getByRole("button", { name: t("ticket.date.inTwoWeeks") })
       .click();
-    await detail.getByRole("button", { name: t("ticket.watch.start") }).click();
+    // The creator is an effective watcher (11 "Watchers and auto-watch").
+    await detail
+      .getByRole("button", { name: t("ticket.watch.stop"), exact: true })
+      .click();
+    await expect(
+      detail.getByRole("button", {
+        name: t("ticket.watch.start"),
+        exact: true,
+      }),
+    ).toBeVisible();
     const activity = detail.getByRole("region", {
       name: t("ticket.activity.title"),
     });

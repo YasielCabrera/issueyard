@@ -218,7 +218,7 @@ One row per action. "Own" means the caller's own profile, agent, connection, com
 | Edit or delete a comment (`EDIT_COMMENT`, `DELETE_COMMENT`, `DELETE_PLAN_COMMENT`) | own | own | own | own | no | edit own, never delete | no | no | Reducer (signer against `author.address`); the Q18 fallback moves it to mutations. MCP route for the agent rule ([10](10-agent-api.md#limits-on-agents)). |
 | Redact a comment (`REDACT_COMMENT`) | yes | yes | no | no | no | no | no | no | Grant (admins roster) |
 | `WATCH` or `UNWATCH` themselves | yes | yes | yes | yes | no | for its human | yes (auto-watch) | no | Grant |
-| `WATCH` or `UNWATCH` another address | yes | yes | no | no | no | no | yes | no | UI and MCP route. A grant can't compare the input with the signer; a condition on the input is checked with Q2 (`authConditions`). The change always shows in the activity ([14 §4](14-security.md#4-authorization-invariants)). |
+| `WATCH` or `UNWATCH` another address | yes | yes | no | no | no | no | yes | no | The UI (the `watchAction` helper). A grant can't compare the input with the signer, so a raw client can still write it; a condition on the input is checked with Q2 (`authConditions`). The change always shows in the activity ([14 §4](14-security.md#4-authorization-invariants)). |
 | Project configuration (details, features, statuses, labels, repositories, automation, archive) | yes | yes | no | no | no | no | status and sync fields only | no | Grant (admins roster) |
 | `createProject`, `setProjectKey` | yes | yes | no | no | no | no | dispatches | no | Mutation (role check), then bot operations |
 | Workspace name, appearance, settings | yes | yes | no | no | no | no | no | no | Grant (admins roster) |
@@ -352,7 +352,7 @@ Criteria about guests, restricted projects and denied operations don't apply to 
 5. [M8] Changing a member's role is one `setRole` call and one roster operation signed by the bot. Within one roster sync the permission tables and every restricted roster reflect it, and an admin demoted to member loses access to restricted drives they weren't invited to.
 6. [M8] `setRole` and `removeMember` refuse a change that leaves no owner, and refuse an admin who changes or removes an owner.
 7. [M4] A revoked agent key's next MCP call, GraphQL query and sync push are refused; its past operations keep their attribution.
-8. [M8] A guest can `ADD_COMMENT`, `ADD_REACTION` and `WATCH` themselves and is denied `SET_TITLE`, `INIT_TICKET` and `ADD_ATTACHMENT`. The UI and the MCP route refuse `UNWATCH` of another address to anyone below admin.
+8. [M8] A guest can `ADD_COMMENT`, `ADD_REACTION` and `WATCH` themselves and is denied `SET_TITLE`, `INIT_TICKET` and `ADD_ATTACHMENT`. The UI refuses `UNWATCH` of another address to anyone below admin.
 9. [M8] A member outside a restricted project cannot read its drive, sees its tickets nowhere, and `resolveRef` of its keys returns `NOT_FOUND`.
 10. [M8] An invite link admits exactly one acceptance by default, expires after 7 days, and a revoked link is refused; only the token's hash is stored. A second `acceptInvite` by the same address counts no use.
 11. [M8] When `acceptInvite` succeeds and `addMembership` fails, the next start of that Connect adds the membership from `myMemberships`, and the workspace appears once.

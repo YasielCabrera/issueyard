@@ -86,7 +86,12 @@ export type TicketDraft = {
     targetTicketId: string;
     createdAt: string;
   }[];
-  comments: { id: string; body: string; deletedAt: string | null }[];
+  comments: {
+    id: string;
+    body: string;
+    deletedAt: string | null;
+    redactedAt?: string | null;
+  }[];
   archivedAt: string | null;
   [field: string]: unknown;
 };

@@ -19,6 +19,8 @@ import type { BulkChange } from "./model/edits.js";
 import { resolveDay } from "./model/filters.js";
 import { PRIORITIES, statusesInScope } from "./model/groups.js";
 import { viewerClock } from "./model/query.js";
+import { offeredCycles, utcDay } from "../cycles/model.js";
+import { InitiativePicker } from "../initiatives/initiative-picker.js";
 import {
   canWrite,
   memberName,
@@ -89,6 +91,11 @@ export function BulkBar(props: {
     return on === rows.length ? "all" : on === 0 ? "none" : "some";
   };
   const { today } = viewerClock();
+  const sameProject = rows.every((r) => r.projectId === rows[0].projectId);
+  const scopeProject =
+    view.scope.kind === "project"
+      ? projectById(data, view.scope.projectId)
+      : undefined;
   return (
     <div
       role="toolbar"
@@ -192,6 +199,35 @@ export function BulkBar(props: {
                 );
               })}
             </Menu>
+          )}
+          {scopeProject?.features.cycles && sameProject && (
+            <Menu label={t("views.menu.cycle")}>
+              <DropdownMenuItem
+                onSelect={() => change({ kind: "cycle", value: null })}
+              >
+                {t("views.value.noCycle")}
+              </DropdownMenuItem>
+              {offeredCycles(scopeProject.cycles, utcDay(new Date())).map(
+                (cycle) => (
+                  <DropdownMenuItem
+                    key={cycle.id}
+                    onSelect={() => change({ kind: "cycle", value: cycle.id })}
+                  >
+                    {cycle.name}
+                  </DropdownMenuItem>
+                ),
+              )}
+            </Menu>
+          )}
+          {scopeProject?.features.initiatives && (
+            <InitiativePicker
+              workspaceId={data.workspaceId}
+              projectId={scopeProject.id}
+              value={null}
+              onChange={(initiativeId) =>
+                change({ kind: "initiative", value: initiativeId })
+              }
+            />
           )}
           <Menu label={t("views.menu.dueDate")}>
             <DropdownMenuItem

@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../shell/screen-placeholder.js";
+import {
+  InboxRoute,
+  validateInboxSearch,
+} from "../../../screens/inbox/route.js";
 
 export const Route = createFileRoute("/_app/$workspace/inbox")({
-  component: () => <ScreenPlaceholder screen="screen.inbox" />,
+  validateSearch: validateInboxSearch,
+  component: InboxRoute,
 });

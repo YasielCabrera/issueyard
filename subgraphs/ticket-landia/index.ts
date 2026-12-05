@@ -26,6 +26,10 @@ import {
 } from "./roster-sync.js";
 import { fail, unauthenticated } from "./errors.js";
 import * as github from "./github.js";
+import { cycleEntries } from "./cycles.js";
+import { inboxEntries, watchSync } from "./inbox.js";
+import { initiativeEntries } from "./initiatives.js";
+import { widgetEntries } from "./widgets.js";
 import { noteGitHubActivity } from "../../processors/github-sync/index.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
@@ -123,8 +127,8 @@ let rosterSync:
 /**
  * The index subgraph of spec 18: the desktop's first-run routes, the install
  * claim and the host key's delegation, and the GraphQL fields that 18 tags
- * M1, M2 and M3. The Index and API lane writes the M1 and M2 resolvers. The
- * M3 resolvers throw until the GitHub sync lane replaces them.
+ * M1 to M6. The M5 and M6 entries come from cycles.ts, initiatives.ts,
+ * inbox.ts and widgets.ts.
  */
 export class TicketLandiaSubgraph extends Subgraph {
   static override readonly subgraphName = "ticket-landia";
@@ -518,6 +522,10 @@ export class TicketLandiaSubgraph extends Subgraph {
           return true;
         },
       }),
+      ...cycleEntries(schema),
+      ...initiativeEntries(schema),
+      ...inboxEntries(schema),
+      ...widgetEntries(schema),
     ];
   }
 
@@ -781,6 +789,7 @@ export class TicketLandiaSubgraph extends Subgraph {
 
   override onSetup(): Promise<void> {
     this.startRosterSync();
+    watchSync(this);
     if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
     const allowedOrigin = `http://127.0.0.1:${process.env.TICKET_LANDIA_CONNECT_PORT}`;
     this.routes.push(

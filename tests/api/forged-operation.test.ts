@@ -1,7 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action } from "document-model";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { up as allocatorUp } from "../../processors/allocator/migrations.js";
 import type { AllocatorDB } from "../../processors/allocator/schema.js";
 import { AllocatorService } from "../../processors/allocator/service.js";
@@ -12,6 +12,7 @@ import {
 } from "../../processors/automation/service.js";
 import { TicketIndex } from "../../processors/ticket-index/processor.js";
 import type { DB as IndexDB } from "../../processors/ticket-index/schema.js";
+import { inboxWorld } from "../harness/inbox/index.js";
 import { ROSTERS, documents } from "../harness/operations/documents.js";
 import {
   ALICE,
@@ -19,6 +20,9 @@ import {
   BOT_ADDRESS,
   BOT_KEY,
 } from "../harness/operations/fixtures.js";
+
+// Each test builds several processors over a fresh database.
+vi.setConfig({ testTimeout: 60_000 });
 
 let db: IRelationalDb | undefined;
 
@@ -88,6 +92,8 @@ describe("forged operations", () => {
         relationsTo: none,
         childrenOf: none,
         archiveCandidates: none,
+        ticketsInCycle: none,
+        ticketsInInitiative: none,
       },
       {
         project: () => Promise.resolve(undefined),
@@ -132,48 +138,79 @@ describe("forged operations", () => {
   });
 
   // AC 14-7
-  it("changes no index row for a member's RAISE_NUMBER_FLOOR and marks the project", async () => {
-    db = createTestRelationalDb();
+  it("changes no index row for a member's RAISE_NUMBER_FLOOR, marks the project and tells admins only", async () => {
     const docs = documents();
-    const store = await db.createNamespace<IndexDB>("TicketIndex");
-    const index = new TicketIndex("TicketIndex", {}, store, "d", docs.resolver);
-    await index.initAndUpgrade();
-    await index.onOperations([
-      docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
-    ]);
-    const before = await store.selectFrom("projects").selectAll().execute();
-    const raise = (appKey: string) =>
-      docs.projectOp("p1", "RAISE_NUMBER_FLOOR", (s) => (s.numberFloor = 50), {
-        number: 50,
-      });
-    const member = raise(ALICE_KEY);
-    (
-      member.operation.action as {
-        context: {
-          signer: { app: { key: string }; user: { address: string } };
-        };
-      }
-    ).context.signer = {
-      user: { address: ALICE },
-      app: { key: ALICE_KEY },
-    };
-    const otherKey = raise("did:key:other");
-    (
-      otherKey.operation.action as { context: { signer: unknown } }
-    ).context.signer = {
-      user: { address: BOT_ADDRESS, chainId: 1, networkId: "eip155" },
-      app: { name: "x", key: "did:key:other" },
-    };
-    await index.onOperations([member, otherKey]);
-    expect(await store.selectFrom("projects").selectAll().execute()).toEqual(
-      before,
-    );
-    expect(
-      await store
-        .selectFrom("document_flags")
-        .select(["document_id", "reason"])
-        .execute(),
-    ).toEqual([{ document_id: "p1", reason: "FORGED_OPERATION" }]);
+    const world = await inboxWorld({ docs });
+    try {
+      const { indexStore: store } = world;
+      await world.deliver(
+        docs.initWorkspace(),
+        docs.initProject("p1", "TL"),
+        docs.initTicket("t1", "p1"),
+        docs.assignNumber("t1", 1),
+      );
+      const before = await store.selectFrom("projects").selectAll().execute();
+      const raise = () =>
+        docs.projectOp(
+          "p1",
+          "RAISE_NUMBER_FLOOR",
+          (s) => (s.numberFloor = 50),
+          {
+            number: 50,
+          },
+        );
+      const member = raise();
+      (
+        member.operation.action as {
+          context: {
+            signer: { app: { key: string }; user: { address: string } };
+          };
+        }
+      ).context.signer = {
+        user: { address: ALICE },
+        app: { key: ALICE_KEY },
+      };
+      const otherKey = raise();
+      (
+        otherKey.operation.action as { context: { signer: unknown } }
+      ).context.signer = {
+        user: { address: BOT_ADDRESS, chainId: 1, networkId: "eip155" },
+        app: { name: "x", key: "did:key:other" },
+      };
+      const importedComment = docs.ticketOp(
+        "t1",
+        "IMPORT_REMOTE_COMMENT",
+        (s) =>
+          (s.comments as unknown[]).push({
+            id: "g1",
+            body: "hello @bob",
+            deletedAt: null,
+            internal: false,
+            author: { address: ALICE, appKey: ALICE_KEY, githubLogin: "x" },
+          }),
+        { input: { id: "g1" }, signer: { address: ALICE, appKey: ALICE_KEY } },
+      );
+      await world.deliver(member, otherKey, importedComment);
+      const projects = await store.selectFrom("projects").selectAll().execute();
+      expect(projects).toEqual(before);
+      expect(
+        await store
+          .selectFrom("document_flags")
+          .select(["document_id", "reason"])
+          .orderBy("document_id")
+          .execute(),
+      ).toEqual([
+        { document_id: "p1", reason: "FORGED_OPERATION" },
+        { document_id: "t1", reason: "FORGED_OPERATION" },
+      ]);
+      const notified = await world.rows();
+      expect(notified.map((row) => [row.address, row.type])).toEqual([
+        [ALICE, "forged_operation"],
+        [ALICE, "forged_operation"],
+        [ALICE, "forged_operation"],
+      ]);
+    } finally {
+      await world.close();
+    }
   });
 });

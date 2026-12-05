@@ -85,6 +85,8 @@ export type MarkdownContext = {
   /** The refs this ticket carries; others render "Removed attachment". */
   attachments: { ref: string; name: string; mimeType: string }[];
   keyOf: (ticket: TicketDocument) => string;
+  /** Members, for mention chips: the chip shows the current name and falls back to the link text. */
+  members?: { address: string; handle: string; displayName?: string | null }[];
 };
 
 /** Rendered Markdown (`.tl-md`) of descriptions and comments, read-only. */
@@ -110,6 +112,12 @@ export function Markdown(props: {
     a: ({ href, children }) => {
       if (href?.startsWith("ticket:"))
         return <TicketChip refText={href.slice(7)} context={context} />;
+      if (href?.startsWith("mention:"))
+        return (
+          <MentionChip target={href.slice(8)} context={context}>
+            {children}
+          </MentionChip>
+        );
       if (href?.startsWith("attachment:"))
         return (
           <AttachmentLink href={href} context={context}>
@@ -272,6 +280,26 @@ function Missing(props: { text: string }) {
     <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
       <ImageOff aria-hidden className="size-3" />
       {props.text}
+    </span>
+  );
+}
+
+/** A mention (11 "Mentions"): `@` and the member's current name, else the text the link carries. */
+function MentionChip(props: {
+  target: string;
+  context: MarkdownContext;
+  children: ReactNode;
+}) {
+  const member = props.context.members?.find(
+    (m) => m.address.toLowerCase() === props.target.toLowerCase(),
+  );
+  const name = member ? member.displayName || member.handle : undefined;
+  return (
+    <span
+      data-slot="mention"
+      className="rounded bg-primary/10 px-1 font-medium text-primary"
+    >
+      {name ? `@${name}` : props.children}
     </span>
   );
 }

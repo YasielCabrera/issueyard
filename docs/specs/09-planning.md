@@ -127,7 +127,7 @@ Limits: the selection comes from the index. A device with a local replica transf
 |---|---|
 | `ticket_id`, `cycle_id` | The stretch's ticket and cycle |
 | `entered_at` | `at` of the operation that put the ticket in the cycle (`INIT_TICKET` or `SET_CYCLE`) |
-| `left_at` | `at` of the operation that took it out (`SET_CYCLE`, `MOVE_TO_PROJECT`, document deletion). Null while it is in. |
+| `left_at` | `at` of the operation that took it out (`SET_CYCLE`, `MOVE_TO_PROJECT`). Null while it is in. A deleted ticket's stretches are deleted with its other rows ([03 Index tables](03-domain-model.md#index-tables)). |
 
 Every stretch is kept, including a ticket planned in and taken out again. Uses:
 
@@ -150,7 +150,7 @@ A project page with two layouts, **Table** and **Timeline**, as tabs. The last o
 
 Table:
 
-- Groups in order: Active, Upcoming, Completed. Active and Upcoming list every cycle, oldest first. Completed is an archive, newest first, paged 20 at a time, with its total count in the group header.
+- Groups in order: Active, Upcoming, Completed. Active and Upcoming list every cycle, oldest first. Completed is an archive, newest first by start date, paged 20 at a time, with its total count in the group header.
 - Columns: Name (goal on hover), Dates ("Nov 30 – Dec 13"), Length, Tickets, Progress (bar and %).
 - A row opens the cycle detail. The row menu has Edit, Transfer N tickets, Finish, Start next, Delete, each shown only when allowed.
 - The header has **New cycle**.
@@ -177,9 +177,16 @@ Tabs. The open tab is in the URL as `?tab=tickets` or `?tab=progress`, so a link
   - The projection uses trailing 7-day windows that end today, clipped at the cycle's start date, so a cycle in its first week forecasts from the days it has had. The formula is in [dashboards](11-notifications-and-dashboards.md#widget-catalog). A completed cycle draws no projection.
   - Measure toggle Count / Points. Points is offered only with estimates on. Unestimated tickets count 0 and the chart says how many there are.
   - Scope numbers: Scope, Started, Completed, Canceled, Added after start, Removed, Carried over in, and for completed cycles Left unfinished ([Carry-over history](#carry-over-history) defines the last four).
-  - By assignee: one row per assignee and one for Unassigned, with total, completed and points. A ticket with two assignees counts in both rows.
+  - By assignee: one row per assignee and one for Unassigned, with total, completed and points. A ticket with two assignees counts in both rows. Points are the sum of the estimates of the assignee's tickets that count toward progress.
 
 Burn-up values for day D, taken at the end of D in UTC: **scope** is the tickets in the cycle (`ticket_cycles`) whose status category at that moment (`status_history`) isn't `CANCELED`; **started** is those in `STARTED` or `COMPLETED`; **completed** is those in `COMPLETED`. An archived unfinished ticket leaves the scope from the day it was archived. Points use each ticket's current estimate, because estimate history isn't tracked.
+
+The scope numbers of the detail count the tickets that count toward progress, or their points when the measure is Points:
+
+- **Scope** is total − canceled. **Started** is the tickets in `STARTED` or `COMPLETED`, so it includes the completed ones.
+- Points use `estimate`, and an unestimated ticket adds 0.
+- A ticket is in **Removed** or **Left unfinished**, never both. A ticket moved to another project during the cycle was taken out of it then, so it counts as Removed if it was unfinished. Left unfinished leaves out a ticket that was archived by the cycle's end.
+- Cycle and initiative Progress come from one computation (`packages/planning/src/progress.ts`), so the two never count differently.
 
 ### Cycles on tickets and in views
 
@@ -258,6 +265,7 @@ Deleting an initiative goes through the `deleteWorkspaceDocument` mutation (memb
 - Progress counts every ticket whose `initiativeId` is the initiative, whatever its project.
 - Removing a project from an initiative doesn't unlink its tickets. The confirm dialog says how many tickets stay linked and offers "Also unlink N tickets", a client bulk `SET_INITIATIVE {initiativeId: null}`.
 - Completed and canceled initiatives aren't offered in pickers; they stay as the current value.
+- An agent sets a ticket's initiative only when the initiative already lists the ticket's project. Otherwise the call returns `denied` with `reason: "initiative_not_linked"`, because agents don't link projects to initiatives ([10](10-agent-api.md#limits-on-agents)).
 - Filters: Initiative `is` / `is not` with values: an initiative, No initiative, and by status Active, Planned, Proposed ([views](06-views-and-navigation.md)). Group by Initiative exists in board and table.
 
 ### Progress and health
@@ -295,7 +303,7 @@ A workspace-level page with status tabs **All, Proposed, Planned, Active, Comple
 | Progress | Bar and % |
 | Health | On track, At risk, Off track, or No health |
 
-Clicking the Name, Priority, Owner, Target, Progress or Health header sorts by it. The default order is priority, then target date. The list pages 50 at a time from the index. **New initiative** opens a dialog with title, description, status, priority, owner, dates and projects; projects default to the current project when the list is filtered to one.
+Clicking the Name, Priority, Owner, Target, Progress or Health header sorts by it. The default order is priority, then target date. The list pages 50 at a time from the index, by a keyset cursor over the sort values and the row id that belongs to the arguments it was made for ([18](18-index-api.md#schema)); a cursor from other arguments returns `INVALID_INPUT`. **New initiative** opens a dialog with title, description, status, priority, owner, dates and projects; projects default to the current project when the list is filtered to one.
 
 ### Initiative detail
 
@@ -311,7 +319,7 @@ Starring an initiative adds `{kind: "initiative", id}` to the viewer's `favorite
 
 ## Project feature toggles
 
-Admins change these with `SET_FEATURES` in project settings. Turning a feature off hides it and keeps the data; turning it back on restores everything.
+Admins change these with `SET_FEATURES` in project settings. Turning a feature off hides it and keeps the data; turning it back on restores everything. The toggles act in the app only: the MCP server and the reducers don't check them, so an agent can still set a cycle or an initiative on a ticket of a project where the feature is off.
 
 | Toggle | Default | When off |
 |---|---|---|

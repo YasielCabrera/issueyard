@@ -1,8 +1,12 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { agentStrings } from "./agents.js";
 import { breadcrumbStrings } from "./breadcrumb.js";
+import { cyclesStrings } from "./cycles.js";
+import { dashboardStrings } from "./dashboards.js";
 import { en } from "./en.js";
 import { githubStrings } from "./github.js";
+import { initiativeStrings } from "./initiatives.js";
+import { notificationStrings } from "./notifications.js";
 import { onboardingStrings } from "./onboarding.js";
 import { palette } from "./palette.js";
 import { planStrings } from "./plan.js";
@@ -32,6 +36,10 @@ export const messages = {
   ...breadcrumbStrings,
   ...githubStrings,
   ...agentStrings,
+  ...cyclesStrings,
+  ...initiativeStrings,
+  ...notificationStrings,
+  ...dashboardStrings,
 } as const;
 
 export const AREAS = {
@@ -47,6 +55,10 @@ export const AREAS = {
   breadcrumb: breadcrumbStrings,
   github: githubStrings,
   agents: agentStrings,
+  cycles: cyclesStrings,
+  initiatives: initiativeStrings,
+  notifications: notificationStrings,
+  dashboards: dashboardStrings,
 };
 
 export type MessageKey = keyof typeof messages;

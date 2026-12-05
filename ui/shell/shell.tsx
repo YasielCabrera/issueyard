@@ -1,5 +1,8 @@
 import { useTheme } from "@powerhousedao/reactor-browser";
 import { Toaster } from "../components/ui/sonner.js";
+import { ClientOnly } from "../lib/client-only.js";
+import { InboxSignals } from "../screens/inbox/signals.js";
+import { NewInitiativeHost } from "../screens/initiatives/new-initiative-host.js";
 import { CreateProjectHost } from "../screens/project/create-project-host.js";
 import { ShellWorkspace } from "../lib/workspace-shell.js";
 import { CommandLayer } from "./command-palette.js";
@@ -50,6 +53,10 @@ export function Shell(props: { children: ReactNode }) {
             {/* The app's only Toaster: sonner renders every toast in each one
               mounted, and a toast's content can hold a tooltip. */}
             <Toaster position="bottom-right" visibleToasts={3} />
+            <ClientOnly>
+              <InboxSignals />
+              <NewInitiativeHost />
+            </ClientOnly>
           </TooltipProvider>
         </CreateProjectHost>
       </GitHubStatePreference>

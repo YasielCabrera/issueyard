@@ -10,6 +10,13 @@ import { ticketPolicy } from "../../document-models/ticket/policy.js";
 import { fullTextAvailable, tsQuery } from "../ticket-index/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { linkTarget } from "./links.js";
+import {
+  activeCycles,
+  cycleLines,
+  resolveCycle,
+  resolveInitiative,
+  resolveLinkedInitiative,
+} from "./planning.js";
 import { planSearch } from "./plan-tools.js";
 import { postingDenial, publishDecision } from "./posting.js";
 import { actorText } from "./summary.js";
@@ -213,6 +220,7 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
       name: repository.name,
       syncMode: repository.syncMode.toLowerCase(),
     })),
+    cycles: cycleLines(project),
     automation: {
       ...(automation.agentStartedStatusId
         ? { agentStartedStatusId: automation.agentStartedStatusId }
@@ -476,6 +484,39 @@ async function ticketList(ctx: Ctx, args: Args): Promise<Perform> {
     if (isToolError(parent)) return fail(parent);
     q = q.where("tickets.parent_id", "=", parent.ticket.id);
   }
+  if (str(args.initiative)) {
+    const initiative = await resolveInitiative(
+      ctx.deps.index,
+      ctx.session.workspace.id,
+      str(args.initiative)!,
+    );
+    if (isToolError(initiative)) return fail(initiative);
+    q = q.where("tickets.initiative_id", "=", initiative.id);
+  }
+  if (str(args.cycle)) {
+    const ref = str(args.cycle)!;
+    if (ref === "current") {
+      const active = await activeCycles(ctx.deps.index, projectIds);
+      if (active.length === 0)
+        return fail(toolError("NOT_FOUND", { kind: "cycle", ref }));
+      q = q.where((eb) =>
+        eb.or(
+          active.map((cycle) =>
+            eb.and([
+              eb("tickets.project_id", "=", cycle.project_id),
+              eb("tickets.cycle_id", "=", cycle.id),
+            ]),
+          ),
+        ),
+      );
+    } else {
+      if (!project)
+        return fail(invalid("cycle", "Name a project to filter by cycle."));
+      const cycle = resolveCycle(project, ref);
+      if (isToolError(cycle)) return fail(cycle);
+      q = q.where("tickets.cycle_id", "=", cycle.id);
+    }
+  }
   if (args.source === "native" || args.source === "github")
     q = q.where("tickets.source", "=", args.source.toUpperCase());
   const query = str(args.query)?.trim();
@@ -738,6 +779,23 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
     if (isToolError(parent)) return fail(parent);
     parentId = parent.ticket.id;
   }
+  let cycleId: string | null = null;
+  if (str(args.cycle)) {
+    const cycle = resolveCycle(project, str(args.cycle)!);
+    if (isToolError(cycle)) return fail(cycle);
+    cycleId = cycle.id;
+  }
+  let initiativeId: string | null = null;
+  if (str(args.initiative)) {
+    const initiative = await resolveLinkedInitiative(
+      ctx.deps.index,
+      ctx.session.workspace.id,
+      str(args.initiative)!,
+      project.id,
+    );
+    if (isToolError(initiative)) return fail(initiative);
+    initiativeId = initiative.id;
+  }
   const links = [];
   for (const [index, target] of (Array.isArray(args.links)
     ? args.links
@@ -780,6 +838,8 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
       estimate: typeof args.estimate === "number" ? args.estimate : null,
       startDate,
       dueDate,
+      cycleId,
+      initiativeId,
       parentId,
       actorLabel: ctx.session.label ?? null,
       at,
@@ -957,6 +1017,35 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     ) {
       fields.push("dates");
       actions.push(Ticket.actions.setDates({ startDate, dueDate, at }));
+    }
+  }
+  if (args.cycle !== undefined) {
+    let cycleId: string | null = null;
+    if (args.cycle !== null) {
+      const cycle = resolveCycle(project, str(args.cycle)!);
+      if (isToolError(cycle)) return fail(cycle);
+      cycleId = cycle.id;
+    }
+    if (cycleId !== (state.cycleId ?? null)) {
+      fields.push("cycle");
+      actions.push(Ticket.actions.setCycle({ cycleId, at }));
+    }
+  }
+  if (args.initiative !== undefined) {
+    let initiativeId: string | null = null;
+    if (args.initiative !== null) {
+      const initiative = await resolveLinkedInitiative(
+        ctx.deps.index,
+        ctx.session.workspace.id,
+        str(args.initiative)!,
+        project.id,
+      );
+      if (isToolError(initiative)) return fail(initiative);
+      initiativeId = initiative.id;
+    }
+    if (initiativeId !== (state.initiativeId ?? null)) {
+      fields.push("initiative");
+      actions.push(Ticket.actions.setInitiative({ initiativeId, at }));
     }
   }
   if (args.parent !== undefined) {

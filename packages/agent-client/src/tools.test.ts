@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { toolsAt } from "./schema.js";
 import catalog from "./tools.json" with { type: "json" };
 
 type Tool = {
@@ -72,10 +73,40 @@ describe("tools.json", () => {
       }
       for (const schema of [tool.inputSchema, tool.outputSchema]) {
         expect(ajv.validateSchema(schema), tool.name).toBe(true);
-        const text = JSON.stringify(schema);
-        expect(text, tool.name).not.toContain('"cycle"');
-        expect(text, tool.name).not.toContain('"initiative"');
       }
     }
+  });
+  it("marks the M5 properties and drops them for an M4 server", () => {
+    const marked: string[] = [];
+    const collect = (node: unknown, path: string) => {
+      if (Array.isArray(node)) {
+        node.forEach((item, index) => collect(item, `${path}[${index}]`));
+      } else if (node !== null && typeof node === "object") {
+        for (const [key, value] of Object.entries(node)) {
+          if (
+            key === "properties" &&
+            value !== null &&
+            typeof value === "object"
+          ) {
+            for (const [name, schema] of Object.entries(
+              value as Record<string, unknown>,
+            )) {
+              if ((schema as Record<string, unknown>)["x-milestone"] === 5)
+                marked.push(name);
+            }
+          }
+          collect(value, `${path}.${key}`);
+        }
+      }
+    };
+    collect(tools, "tools");
+    expect(marked.length).toBeGreaterThan(0);
+    expect(new Set(marked)).toEqual(new Set(["cycle", "initiative", "cycles"]));
+
+    const m4 = JSON.stringify(toolsAt(4));
+    expect(m4).not.toContain('"cycle"');
+    expect(m4).not.toContain('"initiative"');
+    expect(m4).not.toContain('"cycles"');
+    expect(JSON.stringify(toolsAt(5))).toBe(JSON.stringify(tools));
   });
 });

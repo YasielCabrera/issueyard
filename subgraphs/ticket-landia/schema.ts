@@ -1,9 +1,8 @@
 /**
  * The types of the index subgraph, transcribed from the SDL of 18 "Schema"
- * and "Administrative mutations". M1, M2 and M3 fields are registered in
- * `getSchema`. The M4 types below stay unregistered until the Plans and
- * Agents lanes add their resolvers: AC 18-1 compares `getSchema` with the
- * fields at or below the milestone the schema test names.
+ * and "Administrative mutations". `getSchema` registers the fields at or
+ * below the milestone the schema test names (AC 18-1); the M5 and M6 entries
+ * live in cycles.ts, initiatives.ts, inbox.ts and widgets.ts.
  * The enums shared with the document models are the models' own descriptors,
  * so both declare the same members (18 "How the subgraph is built").
  */
@@ -12,6 +11,7 @@ import {
   ActorKind,
   AgentAccess,
   GitHubAuthKind,
+  InitiativeStatus,
   IssueState,
   PlanStatus,
   Priority,
@@ -25,6 +25,7 @@ import {
 export {
   ActorKind,
   AgentAccess,
+  InitiativeStatus,
   IssueState,
   PlanStatus,
   Priority,
@@ -479,4 +480,331 @@ export const GitHubConnectionInfo = ph.object("GitHubConnectionInfo", {
     ownerAddress: ph.EthereumAddress(required),
     createdAt: ph.DateTime(required),
   },
+});
+
+// ---- Cycles and tickets (09, M5) ----
+
+export const CycleGroup = ph.enum("CycleGroup", {
+  description:
+    "PLANNED: active and upcoming, oldest first. COMPLETED: newest first.",
+  values: ["PLANNED", "COMPLETED"],
+});
+export const CycleState = ph.enum("CycleState", {
+  values: ["UPCOMING", "ACTIVE", "COMPLETED"],
+});
+
+export const Progress = ph.object("Progress", {
+  fields: {
+    total: ph.Int(required),
+    completed: ph.Int(required),
+    canceled: ph.Int(required),
+    started: ph.Int(required),
+    totalPoints: ph.Float(required),
+    completedPoints: ph.Float(required),
+    canceledPoints: ph.Float(required),
+    startedPoints: ph.Float(required),
+    unestimated: ph.Int(required),
+  },
+});
+
+export const CycleRow = ph.object("CycleRow", {
+  fields: {
+    id: ph.OID(required),
+    projectId: ph.PHID(required),
+    name: ph.String(required),
+    startDate: calendarDate(required),
+    endDate: calendarDate(required),
+    completedAt: ph.DateTime(),
+    state: ph.ref(CycleState, required),
+    progress: ph.ref(Progress, required),
+    unfinished: ph.Int(required),
+  },
+});
+export const CyclePage = ph.object("CyclePage", {
+  fields: {
+    rows: list(ph.ref(CycleRow, required)),
+    endCursor: ph.String(),
+    hasMore: ph.Boolean(required),
+    totalCount: ph.Int(required),
+  },
+});
+
+export const ScopeNumbers = ph.object("ScopeNumbers", {
+  fields: {
+    scope: ph.Float(required),
+    started: ph.Float(required),
+    completed: ph.Float(required),
+    canceled: ph.Float(required),
+    addedAfterStart: ph.Float(required),
+    removed: ph.Float(required),
+    carriedOverIn: ph.Float(required),
+    leftUnfinished: ph.Float({
+      description: "Completed cycles only.",
+    }),
+  },
+});
+export const CycleDetail = ph.object("CycleDetail", {
+  fields: {
+    cycle: ph.ref(CycleRow, required),
+    count: ph.ref(ScopeNumbers, required),
+    points: ph.ref(ScopeNumbers, required),
+  },
+});
+export const AssigneeProgress = ph.object("AssigneeProgress", {
+  description: "assignee null = Unassigned.",
+  fields: {
+    assignee: ph.ref(RowAssignee),
+    total: ph.Int(required),
+    completed: ph.Int(required),
+    points: ph.Float(required),
+    completedPoints: ph.Float(required),
+  },
+});
+
+export const CycleStretch = ph.object("CycleStretch", {
+  fields: {
+    cycleId: ph.OID(required),
+    enteredAt: ph.DateTime(required),
+    leftAt: ph.DateTime(),
+  },
+});
+export const TicketCycles = ph.object("TicketCycles", {
+  description: "cycleIds and carriedOver follow 09 Carry-over history.",
+  fields: {
+    stretches: list(ph.ref(CycleStretch, required)),
+    cycleIds: list(ph.OID(required)),
+    carriedOver: ph.Int(required),
+  },
+});
+export const StatusStretch = ph.object("StatusStretch", {
+  fields: {
+    statusId: ph.OID(required),
+    category: ph.ref(StatusCategory, required),
+    enteredAt: ph.DateTime(required),
+    leftAt: ph.DateTime(),
+  },
+});
+
+// ---- Burn-up and widgets (09, 11) ----
+
+export const Measure = ph.enum("Measure", { values: ["COUNT", "POINTS"] });
+export const BurnupSourceKind = ph.enum("BurnupSourceKind", {
+  values: ["CYCLE", "ACTIVE_CYCLE", "INITIATIVE", "ALL"],
+});
+export const BurnupSource = ph.input("BurnupSource", {
+  description: "The id that kind names is required.",
+  fields: {
+    kind: ph.ref(BurnupSourceKind, required),
+    cycleId: ph.OID(),
+    initiativeId: ph.PHID(),
+  },
+});
+export const NoForecastReason = ph.enum("NoForecastReason", {
+  values: ["NO_COMPLETIONS", "NOTHING_LEFT"],
+});
+export const BurnupDay = ph.object("BurnupDay", {
+  fields: {
+    date: calendarDate(required),
+    scope: ph.Float(required),
+    started: ph.Float(required),
+    completed: ph.Float(required),
+  },
+});
+export const BurnupForecast = ph.object("BurnupForecast", {
+  fields: {
+    velocity: ph.Float(required),
+    growth: ph.Float(required),
+    projected: calendarDate(required),
+    optimistic: calendarDate(required),
+    pessimistic: calendarDate(required),
+  },
+});
+export const Burnup = ph.object("Burnup", {
+  fields: {
+    measure: ph.ref(Measure, {
+      required: true,
+      description: "COUNT when POINTS was asked and estimates are off.",
+    }),
+    days: list(ph.ref(BurnupDay, required)),
+    unestimated: ph.Int(required),
+    endDate: calendarDate(),
+    forecast: ph.ref(BurnupForecast),
+    noForecast: ph.ref(NoForecastReason),
+  },
+});
+
+export const WidgetQuery = ph.input("WidgetQuery", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    projectId: ph.PHID({ description: "null = workspace dashboard." }),
+    filters: hostScalars.JSONObject(),
+    today: calendarDate(required),
+    timeZone: ph.String(required),
+  },
+});
+export const MeasuredValue = ph.object("MeasuredValue", {
+  fields: { value: ph.Float(required), measure: ph.ref(Measure, required) },
+});
+export const BreakdownBy = ph.enum("BreakdownBy", {
+  values: ["STATUS", "PRIORITY", "ASSIGNEE", "LABEL", "PROJECT"],
+});
+export const BreakdownBar = ph.object("BreakdownBar", {
+  fields: {
+    key: ph.String(required),
+    label: ph.String(required),
+    color: ph.String(),
+    value: ph.Float(required),
+  },
+});
+export const ThroughputWeek = ph.object("ThroughputWeek", {
+  fields: {
+    weekStart: calendarDate(required),
+    created: ph.Int(required),
+    completed: ph.Int(required),
+  },
+});
+export const PulseUnit = ph.enum("PulseUnit", {
+  values: ["HOUR", "DAY", "WEEK"],
+});
+export const PulseWho = ph.enum("PulseWho", {
+  values: ["EVERYONE", "ME"],
+});
+export const PulseColumn = ph.object("PulseColumn", {
+  fields: { start: ph.DateTime(required), cells: list(ph.Int(required)) },
+});
+
+// ---- Initiatives (09, M5) ----
+
+export const Health = ph.enum("Health", {
+  values: ["ON_TRACK", "AT_RISK", "OFF_TRACK"],
+});
+export const NoHealthReason = ph.enum("NoHealthReason", {
+  description: "STATUS: completed or canceled initiatives show none.",
+  values: ["NO_TARGET_DATE", "NO_OPEN_WORK", "STATUS"],
+});
+export const InitiativeSort = ph.enum("InitiativeSort", {
+  values: ["PRIORITY", "TARGET", "PROGRESS", "HEALTH", "TITLE", "OWNER"],
+});
+export const InitiativeRow = ph.object("InitiativeRow", {
+  fields: {
+    id: ph.PHID(required),
+    title: ph.String(required),
+    status: ph.ref(InitiativeStatus, required),
+    ownerAddress: ph.EthereumAddress(),
+    priority: ph.ref(Priority, required),
+    startDate: calendarDate(),
+    targetDate: calendarDate(),
+    createdAt: ph.DateTime(required),
+    projectIds: ph.list(ph.PHID(required), {
+      required: true,
+      description: "Readable projects only.",
+    }),
+    progress: ph.ref(Progress, required),
+    health: ph.ref(Health),
+    noHealth: ph.ref(NoHealthReason),
+    elapsed: ph.Float({
+      description: "Share of the time frame that has passed, 0..1.",
+    }),
+  },
+});
+export const InitiativeStatusCount = ph.object("InitiativeStatusCount", {
+  fields: {
+    status: ph.ref(InitiativeStatus, required),
+    count: ph.Int(required),
+  },
+});
+export const InitiativePage = ph.object("InitiativePage", {
+  fields: {
+    rows: list(ph.ref(InitiativeRow, required)),
+    endCursor: ph.String(),
+    hasMore: ph.Boolean(required),
+    statusCounts: list(ph.ref(InitiativeStatusCount, required)),
+  },
+});
+export const ProjectProgress = ph.object("ProjectProgress", {
+  fields: {
+    projectId: ph.PHID(required),
+    progress: ph.ref(Progress, required),
+  },
+});
+export const InitiativeDetail = ph.object("InitiativeDetail", {
+  fields: {
+    initiative: ph.ref(InitiativeRow, required),
+    byProject: list(ph.ref(ProjectProgress, required)),
+  },
+});
+
+// ---- Inbox (11, M6) ----
+
+export const NotificationType = ph.enum("NotificationType", {
+  description: "The type names of 11, in upper case.",
+  values: [
+    "ASSIGNED",
+    "MENTIONED",
+    "COMMENTED",
+    "STATUS_CHANGED",
+    "REACTED",
+    "PLAN_READY",
+    "PLAN_COMMENTED",
+    "AGENT_STARTED",
+    "GITHUB_CONFLICT",
+    "SYNC_ERROR",
+    "EDIT_NOT_APPLIED",
+    "FORGED_OPERATION",
+    "SYNC_STUCK",
+  ],
+});
+export const InboxFilter = ph.input("InboxFilter", {
+  fields: {
+    types: ph.list(ph.ref(NotificationType, required)),
+    projectIds: ph.list(ph.PHID(required)),
+    includeRead: ph.Boolean({ required: true, defaultValue: true }),
+    includeSnoozed: ph.Boolean({ required: true, defaultValue: false }),
+  },
+});
+export const InboxItem = ph.object("InboxItem", {
+  fields: {
+    id: ph.ID(required),
+    type: ph.ref(NotificationType, required),
+    createdAt: ph.DateTime(required),
+    readAt: ph.DateTime(),
+    snoozedUntil: ph.DateTime(),
+    projectId: ph.PHID(),
+    projectKey: ph.String(),
+    ticketId: ph.PHID(),
+    ticketKey: ph.String(),
+    ticketTitle: ph.String(),
+    ticketStatusId: ph.OID(),
+    ticketArchived: ph.Boolean(required),
+    planId: ph.PHID(),
+    planNumber: ph.Int(),
+    commentId: ph.OID(),
+    actor: ph.ref(ActorRef, required),
+    payload: hostScalars.JSONObject(required),
+    excerpt: ph.String({
+      description: "From activity.summary, joined on the operation id.",
+    }),
+  },
+});
+export const InboxPage = ph.object("InboxPage", {
+  fields: {
+    rows: list(ph.ref(InboxItem, required)),
+    endCursor: ph.String(),
+    hasMore: ph.Boolean(required),
+  },
+});
+export const InboxCount = ph.object("InboxCount", {
+  fields: { unread: ph.Int(required), newestCreatedAt: ph.DateTime() },
+});
+/** "Notifications are paused" for admins (11 "How the notifier works"). */
+export const NotifierStatus = ph.object("NotifierStatus", {
+  fields: {
+    paused: ph.Boolean(required),
+    count: ph.Int(required),
+    error: ph.String(),
+    at: ph.DateTime(),
+  },
+});
+export const NotificationBulkKind = ph.enum("NotificationBulkKind", {
+  values: ["READ", "COMPLETED_TICKETS"],
 });

@@ -18,6 +18,8 @@ import {
 } from "document-model";
 import type { Kysely } from "kysely";
 import { Ticket } from "../../document-models/ticket/index.js";
+import { purgeNotifications } from "../notifier/index.js";
+import { planningCleanup, type PlanningHost } from "./planning.js";
 import {
   PrAutomation,
   type PrDB,
@@ -82,6 +84,13 @@ export type IndexLookups = {
    * Unarchived tickets in a COMPLETED or CANCELED status, with the later of
    * entering that status and their last RESTORE.
    */
+  ticketsInCycle(
+    projectId: string,
+    cycleId: string,
+  ): Promise<{ id: string; project_id: string }[]>;
+  ticketsInInitiative(
+    initiativeId: string,
+  ): Promise<{ id: string; project_id: string }[]>;
   archiveCandidates(): Promise<
     { id: string; project_id: string; status_category: string; since: Date }[]
   >;
@@ -138,6 +147,8 @@ const ADOPTED = new Set<string>([
   DOCUMENT_TYPES.ticket,
   DOCUMENT_TYPES.plan,
   DOCUMENT_TYPES.project,
+  DOCUMENT_TYPES.initiative,
+  DOCUMENT_TYPES.dashboard,
 ]);
 
 /** The operations that can leave a ticket in a status its project deleted. */
@@ -185,6 +196,7 @@ export class AutomationService {
   private readonly templates: TemplateVersions;
   private readonly currentVersion: number;
   private readonly pulls: PrAutomation;
+  private readonly planning: PlanningHost;
   /** github-sync's push queue; unset where github-sync doesn't run. */
   pushQueue: PushQueueHook | undefined;
 
@@ -221,6 +233,15 @@ export class AutomationService {
       noteHeldMove: (ticketId, statusId) =>
         this.noteHeldMove(ticketId, statusId),
     });
+    this.planning = {
+      dispatcher,
+      index,
+      workspaces,
+      clock,
+      owned: (projectId) => this.owned(projectId),
+      claim: (key) => this.claim(key),
+      send: (documentId, actions) => this.send(documentId, actions),
+    };
   }
 
   /** Whether a registered agent's key signed `entry`, revoked or not (D29). */
@@ -311,6 +332,7 @@ export class AutomationService {
 
   private async handle(entry: OperationWithContext): Promise<void> {
     const { documentType, documentId } = entry.context;
+    await planningCleanup(this.planning, entry);
     const deleted = deletedDocumentId(entry);
     if (deleted !== undefined) {
       if (documentType === DOCUMENT_TYPES.ticket)
@@ -701,6 +723,9 @@ export class AutomationService {
       cancel = this.clock.after(DAY_MS, run);
       this.autoArchive().catch((error: unknown) =>
         this.fail("auto-archive", error),
+      );
+      purgeNotifications(this.clock.now()).catch((error: unknown) =>
+        this.fail("notifier-purge", error),
       );
     };
     cancel = this.clock.after(FIRST_ARCHIVE_DELAY_MS, run);

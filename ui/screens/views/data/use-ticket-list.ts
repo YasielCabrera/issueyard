@@ -30,6 +30,27 @@ const PAGE = 50;
 const NO_GROUPS: LoadedGroup[] = [];
 const COALESCE_MS = 250;
 
+/** Calls `refresh` 250 ms after the last `indexChanges` batch that changed something (06 "Live refresh"). */
+export function useChangeFeed(
+  workspaceId: string | undefined,
+  refresh: () => void,
+) {
+  const client = useIndexApi();
+  useEffect(() => {
+    if (!client || !workspaceId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = client.watchChanges({ workspaceId }, (batch) => {
+      if (!batch.reset && batch.changes.length === 0) return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, COALESCE_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [client, workspaceId, refresh]);
+}
+
 export function useTicketList(query: TicketQuery | null) {
   const client = useIndexApi();
   const [groups, setGroups] = useState<LoadedGroup[]>([]);
@@ -119,20 +140,7 @@ export function useTicketList(query: TicketQuery | null) {
     void load(true);
   }, [load]);
 
-  const workspaceId = query?.workspaceId;
-  useEffect(() => {
-    if (!client || !workspaceId) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = client.watchChanges({ workspaceId }, (batch) => {
-      if (!batch.reset && batch.changes.length === 0) return;
-      clearTimeout(timer);
-      timer = setTimeout(refresh, COALESCE_MS);
-    });
-    return () => {
-      clearTimeout(timer);
-      stop();
-    };
-  }, [client, workspaceId, refresh]);
+  useChangeFeed(query?.workspaceId, refresh);
 
   const loadMore = useCallback(
     async (key: string, subKey: string | null) => {
@@ -184,6 +192,11 @@ export function useTicketList(query: TicketQuery | null) {
     [],
   );
 
+  /** Drops the overlays the index has caught up with, for lists that load their own rows. */
+  const settle = useCallback((fresh: readonly TicketRow[]) => {
+    setOverlays((current) => settleOverlays(current, fresh));
+  }, []);
+
   const dropOverlay = useCallback((ids: readonly string[]) => {
     setOverlays((current) => {
       const next = new Map(current);
@@ -220,6 +233,7 @@ export function useTicketList(query: TicketQuery | null) {
     loadMore,
     refresh,
     overlay,
+    settle,
     dropOverlay,
     pause,
     retry: () => void load(false),

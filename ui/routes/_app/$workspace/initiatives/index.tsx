@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScreenPlaceholder } from "../../../../shell/screen-placeholder.js";
+import { InitiativesRoute } from "../../../../screens/initiatives/route.js";
 
 export const Route = createFileRoute("/_app/$workspace/initiatives/")({
-  component: () => <ScreenPlaceholder screen="screen.initiatives" />,
+  validateSearch: (search: Record<string, unknown>): { status?: string } =>
+    typeof search.status === "string" ? { status: search.status } : {},
+  component: InitiativesRoute,
 });
