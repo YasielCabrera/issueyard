@@ -18,6 +18,11 @@ import {
 } from "../../lib/index-api.js";
 import { inDateWindow } from "../views/model/dated.js";
 import { ALICE } from "./documents.js";
+import { FakeDevices } from "./fake-devices.js";
+import { FakeHome } from "./fake-home.js";
+import { FakeInvites } from "./fake-invites.js";
+import { FakeMembers } from "./fake-members.js";
+import { FakeMove } from "./fake-move.js";
 
 type Method = Exclude<keyof IndexApi, "watchChanges">;
 type Input<M extends Method> = Parameters<IndexApi[M]>[0];
@@ -44,7 +49,13 @@ export class FakeIndexApi implements IndexApi {
   groupLimit = 500;
   private failures = new Map<string, string>();
   private feeds: ((batch: ChangeBatch) => void)[] = [];
-  private readonly address: string;
+  readonly address: string;
+  /** The rules of each M8 feature, in its own file; this class records the calls. */
+  readonly membersFake = new FakeMembers(this);
+  readonly invitesFake = new FakeInvites(this);
+  readonly homeFake = new FakeHome(this);
+  readonly devicesFake = new FakeDevices(this);
+  readonly moveFake = new FakeMove(this);
 
   constructor(options: { address?: string } = {}) {
     this.address = options.address ?? ALICE;
@@ -118,8 +129,9 @@ export class FakeIndexApi implements IndexApi {
   account() {
     return this.record("account", undefined, () => this.account_);
   }
-  createAccount() {
-    return this.record("createAccount", undefined, () => {
+  createAccount(input?: Input<"createAccount">) {
+    return this.record("createAccount", input, () => {
+      if (input?.import) return this.homeFake.importAccount(input.import);
       this.account_ ??= {
         address: this.address,
         homeUrl: "http://127.0.0.1:7879",
@@ -130,6 +142,105 @@ export class FakeIndexApi implements IndexApi {
       };
       return this.account_;
     });
+  }
+  changeHome(input: Input<"changeHome">) {
+    return this.record("changeHome", input, () =>
+      this.homeFake.changeHome(input),
+    );
+  }
+  addMembership(input: Input<"addMembership">) {
+    return this.record("addMembership", input, () =>
+      this.homeFake.addMembership(input),
+    );
+  }
+  removeMembership(input: Input<"removeMembership">) {
+    return this.record("removeMembership", input, () =>
+      this.homeFake.removeMembership(input),
+    );
+  }
+  registerDevice(input: Input<"registerDevice">) {
+    return this.record("registerDevice", input, () =>
+      this.devicesFake.registerDevice(input),
+    );
+  }
+  revokeDevice(input: Input<"revokeDevice">) {
+    return this.record("revokeDevice", input, () =>
+      this.devicesFake.revokeDevice(input),
+    );
+  }
+  attachReplica(input: Input<"attachReplica">) {
+    return this.record("attachReplica", input, () =>
+      this.moveFake.attachReplica(input),
+    );
+  }
+  detachReplica(input: Input<"detachReplica">) {
+    return this.record("detachReplica", input, () =>
+      this.moveFake.detachReplica(input),
+    );
+  }
+  moveWorkspace(input: Input<"moveWorkspace">) {
+    return this.record("moveWorkspace", input, () =>
+      this.moveFake.moveWorkspace(input),
+    );
+  }
+  membershipStatus(input: Input<"membershipStatus">) {
+    return this.record("membershipStatus", input, () =>
+      this.membersFake.membershipStatus(input),
+    );
+  }
+  setRole(input: Input<"setRole">) {
+    return this.record("setRole", input, () => this.membersFake.setRole(input));
+  }
+  removeMember(input: Input<"removeMember">) {
+    return this.record("removeMember", input, () =>
+      this.membersFake.removeMember(input),
+    );
+  }
+  leaveWorkspace(input: Input<"leaveWorkspace">) {
+    return this.record("leaveWorkspace", input, () =>
+      this.membersFake.leaveWorkspace(input),
+    );
+  }
+  setWorkspaceSlug(input: Input<"setWorkspaceSlug">) {
+    return this.record("setWorkspaceSlug", input, () =>
+      this.membersFake.setWorkspaceSlug(input),
+    );
+  }
+  deleteWorkspace(input: Input<"deleteWorkspace">) {
+    return this.record("deleteWorkspace", input, () =>
+      this.membersFake.deleteWorkspace(input),
+    );
+  }
+  createInvite(input: Input<"createInvite">) {
+    return this.record("createInvite", input, () =>
+      this.invitesFake.createInvite(input),
+    );
+  }
+  revokeInvite(input: Input<"revokeInvite">) {
+    return this.record("revokeInvite", input, () =>
+      this.invitesFake.revokeInvite(input),
+    );
+  }
+  acceptInvite(input: Input<"acceptInvite">) {
+    return this.record("acceptInvite", input, () =>
+      this.invitesFake.acceptInvite(input),
+    );
+  }
+  invites(input: Input<"invites">) {
+    return this.record("invites", input, () => this.invitesFake.invites(input));
+  }
+  invite(input: Input<"invite">) {
+    return this.record("invite", input, () => this.invitesFake.invite(input));
+  }
+  myMemberships() {
+    return this.record("myMemberships", undefined, () =>
+      this.membersFake.myMemberships(undefined),
+    );
+  }
+  myDevices() {
+    return this.record("myDevices", undefined, () =>
+      this.devicesFake.myDevices(undefined),
+    );
   }
   serverInfo() {
     return this.record("serverInfo", undefined, () => ({

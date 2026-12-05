@@ -12,7 +12,11 @@ import {
   listedTools,
   outputErrors,
 } from "../../packages/agent-client/src/schema.js";
-import { CLIENT_TOO_OLD_MESSAGE, clientTooOld } from "../shared/index.js";
+import {
+  CLIENT_TOO_OLD_MESSAGE,
+  clientTooOld,
+  workspaceMoving,
+} from "../shared/index.js";
 import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
 import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
@@ -178,7 +182,7 @@ async function resolveSession(
         403,
       ),
     };
-  if (workspace.switchboard.appKey !== hostKey)
+  if (workspace.switchboard.appKey !== hostKey || workspaceMoving(workspace.id))
     return {
       error: {
         code: "unavailable",

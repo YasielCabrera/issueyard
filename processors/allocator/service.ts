@@ -60,6 +60,8 @@ export type Ownership = {
   hostKey: string | undefined;
   /** The bot keys of the project's workspace; undefined while it can't be read. */
   botKeysOfProject(projectId: string): Promise<BotKeys | undefined>;
+  /** True while the project's workspace is frozen for a move (`workspaceMoving`). */
+  moving?(projectId: string): Promise<boolean>;
   /** The document, for plan numbering. Absent in tests that never create a plan. */
   read?: DocumentReader;
 };
@@ -89,6 +91,7 @@ export class AllocatorService {
   }
 
   private async owns(projectId: string): Promise<boolean> {
+    if (await this.ownership.moving?.(projectId)) return false;
     const keys = await this.ownership.botKeysOfProject(projectId);
     return (
       keys !== undefined &&

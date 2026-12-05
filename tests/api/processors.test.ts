@@ -12,6 +12,7 @@ import { AllocatorService } from "../../processors/allocator/service.js";
 import { automationFactoryBuilder } from "../../processors/automation/index.js";
 import { githubSyncFactoryBuilder } from "../../processors/github-sync/index.js";
 import { notifierFactoryBuilder } from "../../processors/notifier/index.js";
+import { sharingFactoryBuilder } from "../../processors/sharing/index.js";
 import { processorFactoryBuilders } from "../../processors/switchboard.js";
 import {
   TicketIndex,
@@ -56,6 +57,7 @@ describe("processors", () => {
       agentGatewayFactoryBuilder,
       githubSyncFactoryBuilder,
       notifierFactoryBuilder,
+      sharingFactoryBuilder,
     ]);
     const records = [];
     for (const builder of processorFactoryBuilders) {
@@ -77,6 +79,7 @@ describe("processors", () => {
       { id: "agent-gateway", startFrom: "current", replayState: "latest" },
       { id: "github-sync", startFrom: "current", replayState: "latest" },
       { id: "notifier", startFrom: "current", replayState: "exact" },
+      { id: "sharing", startFrom: "current", replayState: "latest" },
     ]);
     const manifest = JSON.parse(
       readFileSync(join(REPO, "powerhouse.manifest.json"), "utf8"),
@@ -89,6 +92,7 @@ describe("processors", () => {
       "automation",
       "github-sync",
       "notifier",
+      "sharing",
       "ticket-index",
     ]);
 

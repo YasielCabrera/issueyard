@@ -5,12 +5,13 @@ import {
 } from "@powerhousedao/reactor-api";
 import { ph } from "document-model";
 import { serverInfo } from "./index.js";
-import { ServerInfo } from "./schema.js";
+import * as invites from "./invites.js";
+import { publicContext } from "./public-context.js";
+import { InvitePreview, ServerInfo } from "./schema.js";
 
 /**
  * 18 "Caller": the fields that need no sign-in, on a path of their own so
- * only this path is exempt from `REQUIRE_AUTHENTICATED_CALLER`. `invite`
- * joins it with invitations in M8.
+ * only this path is exempt from `REQUIRE_AUTHENTICATED_CALLER`.
  *
  * The root field is `publicServerInfo`, not `serverInfo`: Switchboard merges
  * every subgraph into `/graphql`, and a root field two subgraphs both serve
@@ -27,6 +28,12 @@ export class TicketLandiaPublicSubgraph extends Subgraph {
       schema.query("publicServerInfo", {
         type: ph.ref(ServerInfo, { required: true }),
         resolve: () => serverInfo(),
+      }),
+      schema.query("publicInvite", {
+        args: { token: ph.String({ required: true }) },
+        type: ph.ref(InvitePreview, { required: true }),
+        resolve: ({ args, subgraph }) =>
+          invites.invitePreview(publicContext(subgraph), args) as never,
       }),
     ];
   }
