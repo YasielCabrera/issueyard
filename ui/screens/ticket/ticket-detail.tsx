@@ -525,7 +525,9 @@ function TicketDetailBody(props: DetailProps) {
               title={state.title}
               editable={can.editText}
               onCommit={(title) =>
-                void edit.edit(Ticket.actions.setTitle({ title, at: at() }))
+                void edit
+                  .edit(Ticket.actions.setTitle({ title, at: at() }))
+                  .catch(() => undefined)
               }
             />
             <DescriptionEditor

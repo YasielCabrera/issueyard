@@ -1,7 +1,7 @@
 // The Move to project and Delete dialogs a view opens for a selection or one
 // ticket (05 "Move to another project", "Delete"; 06 "Selection and bulk
 // edit", "Context menu").
-import { useReactorClient } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "../../../lib/reactor.js";
 import { generateId } from "document-model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../../../../../lib/reactor.js";
 import { createFileRoute } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
 import { useOptionalWorkspace } from "../../../../../../lib/workspace-context.js";

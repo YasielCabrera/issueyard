@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { Switch } from "../../components/ui/switch.js";
 import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";

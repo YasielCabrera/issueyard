@@ -1,4 +1,4 @@
-import { useReactorClient } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";

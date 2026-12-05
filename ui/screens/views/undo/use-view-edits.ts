@@ -6,7 +6,7 @@ import {
   useGitHubStateConfirm,
   type StateChange,
 } from "../../ticket/github-state.js";
-import { useReactorClient } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "../../../lib/reactor.js";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import type { TicketRow } from "../../../lib/index-api.js";

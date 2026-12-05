@@ -1,4 +1,4 @@
-import { useReactorClient } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "../../lib/reactor.js";
 import { Ticket } from "document-models/ticket";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

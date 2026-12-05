@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { CommitInput } from "../../components/commit-input.js";
 import { StatusIcon } from "../../components/status-icon.js";

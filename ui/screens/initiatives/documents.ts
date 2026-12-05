@@ -2,10 +2,8 @@
 // stores a new one. One `ticket-landia/initiative` document per initiative in
 // the workspace drive, born with its policy (04 "Building and adopting a
 // policy").
-import {
-  getFullReactorClient,
-  markLocalDriveWrite,
-} from "@powerhousedao/reactor-browser";
+import { markLocalDriveWrite } from "@powerhousedao/reactor-browser";
+import { getFullReactorClient } from "../../lib/reactor.js";
 import type { DocumentOf } from "document-model";
 import { InitiativeV1 } from "../../../document-models/index.js";
 import { initiativePolicy } from "../../../document-models/initiative/policy.js";

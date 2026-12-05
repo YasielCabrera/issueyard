@@ -2,11 +2,8 @@
 // ticket, the relation stored on the other ticket, a move's subtree. Through
 // Connect's reactor client, so they are signed and work offline (02 "Write
 // path"). Tests put a fake in its place.
-import {
-  getFullReactorClient,
-  markLocalDriveWrite,
-  useReactorClient,
-} from "@powerhousedao/reactor-browser";
+import { markLocalDriveWrite } from "@powerhousedao/reactor-browser";
+import { getFullReactorClient, useReactorClient } from "../../lib/reactor.js";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { ticketPolicy } from "../../../document-models/ticket/policy.js";
 import type { Action } from "document-model";

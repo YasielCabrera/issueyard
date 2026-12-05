@@ -1,6 +1,6 @@
 // A view's effective state: the saved (or fixed) base with the browser's
 // overlay, kept in IndexedDB by view id (06 "Saved views").
-import { useReactorClient } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "../../../lib/reactor.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ViewV1 } from "../../../../document-models/index.js";
 import { readLocal, writeLocal } from "../../../lib/local-store.js";

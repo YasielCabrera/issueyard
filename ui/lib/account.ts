@@ -6,7 +6,8 @@
 // onboarding attaches the home drive), by type and the signed-in address, so
 // reading it needs no request to the Switchboard. Every screen shares one
 // lookup and one subscription.
-import { useReactorClient, useUser } from "@powerhousedao/reactor-browser";
+import { useUser } from "@powerhousedao/reactor-browser";
+import { useReactorClient } from "./reactor.js";
 import { Account } from "document-models/account";
 import { useCallback, useSyncExternalStore } from "react";
 import { at } from "./dispatch.js";

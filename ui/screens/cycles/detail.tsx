@@ -1,4 +1,4 @@
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarRange } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";

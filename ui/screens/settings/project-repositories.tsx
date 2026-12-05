@@ -2,7 +2,7 @@
 // their mode, intake status, default, publish switch, connection, last sync
 // and error, and Add repository with the binding preview. Changes are the
 // admin's own repository operations; the routes only read GitHub.
-import { useDispatch } from "@powerhousedao/reactor-browser";
+import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
