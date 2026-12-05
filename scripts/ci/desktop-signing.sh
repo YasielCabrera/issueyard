@@ -21,7 +21,11 @@ mkdir -p "$shell_dir"
 
 case "$os" in
   macos)
-    if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+    # Tauri skips notarization with only a warning when its credentials are
+    # missing, so "signed" needs all of them: a signed but unnotarized dmg
+    # is blocked by Gatekeeper on the user's Mac.
+    if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${APPLE_SIGNING_IDENTITY:-}" ] \
+      && [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
       # The Node sidecar needs JIT and executable memory, and loads its own
       # unsigned addons, under the hardened runtime that notarization requires.
       cat > "$shell_dir/entitlements.plist" <<'PLIST'
