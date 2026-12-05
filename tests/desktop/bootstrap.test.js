@@ -5,13 +5,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   bootstrap,
   keychainSecretStore,
   readInstallRecord,
+  readReleaseRecord,
+  recordReady,
   SECRETS,
 } from "../../hosts/desktop/plugins/bootstrap.js";
 import { claimInstall } from "../../subgraphs/ticket-landia/bootstrap-claim.ts";
@@ -51,6 +53,7 @@ function start(options = {}) {
     keychain: options.keychain ?? null,
     config,
     options: serverOptions,
+    version: options.version === undefined ? "1.0.0" : options.version,
     logger: {
       info: (line) => lines.push(line),
       warn: (line) => lines.push(line),
@@ -189,6 +192,147 @@ describe("desktop bootstrap plugin", () => {
     expect(() =>
       start({ env: { TICKET_LANDIA_SWITCHBOARD_PORT: "seventy" } }),
     ).toThrow(/TICKET_LANDIA_SWITCHBOARD_PORT/);
+  });
+
+  describe("the stores across releases", () => {
+    const phDir = () => path.dirname(dir);
+    const previous = (/** @type {string} */ from) =>
+      path.join(dir, "previous", from);
+
+    /** A start that reaches ready, as `onDrivesReady` records it. */
+    function startToReady(/** @type {string} */ version) {
+      const started = start({ version });
+      /** @type {string[]} */
+      const lines = [];
+      recordReady({
+        dir,
+        running: version,
+        logger: {
+          info: (line) => lines.push(line),
+          warn: (line) => lines.push(line),
+        },
+      });
+      return { ...started, lines: [...started.lines, ...lines] };
+    }
+
+    function seedStores() {
+      for (const name of ["reactor-storage", "read-storage"]) {
+        mkdirSync(path.join(phDir(), name, "base"), { recursive: true });
+        writeFileSync(path.join(phDir(), name, "base", "page"), name);
+      }
+    }
+
+    // AC 15-14
+    it("copies nothing on a fresh install and records the release at ready", () => {
+      const { lines } = startToReady("1.0.0");
+      expect(lines.join("\n")).not.toContain("stores_copied");
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+      expect(readReleaseRecord(dir)).toEqual({
+        version: "1.0.0",
+        lastGoodVersion: "1.0.0",
+      });
+    });
+
+    // AC 15-14
+    it("copies both stores before a newer release opens them, and keeps the copy through its first start", () => {
+      startToReady("1.0.0");
+      seedStores();
+      const upgrade = start({ version: "1.1.0" });
+      expect(upgrade.lines.join("\n")).toContain('"event":"stores_copied"');
+      for (const name of ["reactor-storage", "read-storage"]) {
+        expect(
+          readFileSync(
+            path.join(previous("1.0.0"), name, "base", "page"),
+            "utf8",
+          ),
+        ).toBe(name);
+      }
+      expect(readReleaseRecord(dir)?.pendingUpgrade).toEqual({
+        from: "1.0.0",
+        to: "1.1.0",
+      });
+      const ready = startToReady("1.1.0");
+      expect(ready.lines.join("\n")).toContain('"event":"upgrade_succeeded"');
+      expect(existsSync(previous("1.0.0"))).toBe(true);
+      expect(readReleaseRecord(dir)).toEqual({
+        version: "1.1.0",
+        lastGoodVersion: "1.1.0",
+      });
+    });
+
+    // AC 15-14
+    it("removes the copy at the start after the new release reached ready", () => {
+      startToReady("1.0.0");
+      seedStores();
+      startToReady("1.1.0");
+      const next = start({ version: "1.1.0" });
+      expect(next.lines.join("\n")).toContain(
+        '"event":"previous_stores_removed"',
+      );
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+      expect(existsSync(path.join(phDir(), "reactor-storage"))).toBe(true);
+    });
+
+    // AC 15-14
+    it("keeps the first copy when the upgrade start crashed and starts again", () => {
+      startToReady("1.0.0");
+      seedStores();
+      start({ version: "1.1.0" });
+      writeFileSync(
+        path.join(phDir(), "reactor-storage", "base", "page"),
+        "half-migrated",
+      );
+      const again = start({ version: "1.1.0" });
+      expect(again.lines.join("\n")).not.toContain("stores_copied");
+      expect(
+        readFileSync(
+          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
+          "utf8",
+        ),
+      ).toBe("reactor-storage");
+    });
+
+    // AC 15-14
+    it("discards a copy a crash left half made and makes it again", () => {
+      startToReady("1.0.0");
+      seedStores();
+      mkdirSync(path.join(`${previous("1.0.0")}.partial`, "reactor-storage"), {
+        recursive: true,
+      });
+      const { lines } = start({ version: "1.1.0" });
+      expect(lines.join("\n")).toContain('"event":"stores_copied"');
+      expect(existsSync(`${previous("1.0.0")}.partial`)).toBe(false);
+      expect(
+        existsSync(
+          path.join(previous("1.0.0"), "read-storage", "base", "page"),
+        ),
+      ).toBe(true);
+    });
+
+    // AC 15-14
+    it("copies the stores of an install that left no release record, as unknown", () => {
+      seedStores();
+      start({ version: "1.0.0" });
+      expect(
+        existsSync(path.join(previous("unknown"), "reactor-storage")),
+      ).toBe(true);
+    });
+
+    it("copies nothing from store folders that hold no data yet", () => {
+      for (const name of ["reactor-storage", "read-storage"]) {
+        mkdirSync(path.join(phDir(), name), { recursive: true });
+      }
+      const { lines } = start({ version: "1.0.0" });
+      expect(lines.join("\n")).not.toContain("stores_copied");
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+    });
+
+    it("warns and copies nothing when the running version can't be read", () => {
+      seedStores();
+      const { lines } = start({ version: null });
+      expect(lines.join("\n")).toContain('"event":"version_unknown"');
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+    });
   });
 
   it.runIf(process.platform === "linux")(
