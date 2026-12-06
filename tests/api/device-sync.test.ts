@@ -107,6 +107,9 @@ describe("workspace mutations on a replica", () => {
   const CREATE_PROJECT = `mutation ($id: PHID!) { createProject(input: { workspaceId: $id, key: "ZZ", name: "ZZ" }) { projectId } }`;
   const SET_SLUG = `mutation ($id: PHID!) { setWorkspaceSlug(workspaceId: $id, slug: "elsewhere") }`;
   const DELETE = `mutation ($id: PHID!) { deleteWorkspace(workspaceId: $id, confirmSlug: "team-a") }`;
+  const MARK_READ = `mutation ($id: PHID!) { markAllNotificationsRead(workspaceId: $id) }`;
+  const CREATE_INVITE = `mutation ($id: PHID!) { createInvite(input: { workspaceId: $id, role: MEMBER, expiresInDays: 7, maxUses: 1 }) { id } }`;
+  const LIST_INVITES = `query ($id: PHID!) { invites(workspaceId: $id) { id } }`;
   const onDevice = (query: string) =>
     post(`${device.url}/graphql/ticket-landia`, device.owner, query, {
       id: first.workspace.workspaceId,
@@ -117,6 +120,9 @@ describe("workspace mutations on a replica", () => {
     ["createProject", CREATE_PROJECT],
     ["setWorkspaceSlug", SET_SLUG],
     ["deleteWorkspace", DELETE],
+    ["markAllNotificationsRead", MARK_READ],
+    ["createInvite", CREATE_INVITE],
+    ["invites", LIST_INVITES],
   ])("answers %s with NOT_OWNER and the owner's URL", async (_, query) => {
     const result = await onDevice(query);
     const error = result.body.errors?.[0];
