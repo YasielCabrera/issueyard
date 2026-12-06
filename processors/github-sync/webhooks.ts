@@ -161,16 +161,25 @@ async function act(
     event === "repository" &&
     (payload.action === "renamed" || payload.action === "transferred")
   ) {
-    const { name, owner } = payload.repository ?? {};
-    if (name && owner?.login)
-      await service.ports.execute(binding.projectId, [
-        Project.actions.updateRepository({
-          id: binding.repositoryId,
-          owner: owner.login,
-          name,
-          at: service.clock.now().toISOString(),
-        }),
-      ]);
+    const context = await service.engine.context(binding);
+    if (context && typeof context !== "string") {
+      const answer = await context.client.get<{
+        name?: string;
+        owner?: { login?: string };
+      }>(`/repositories/${binding.githubRepoId}`, undefined, {
+        budget: "interactive",
+      });
+      const { name, owner } = answer.status === 200 ? answer.body : {};
+      if (name && owner?.login)
+        await service.ports.execute(binding.projectId, [
+          Project.actions.updateRepository({
+            id: binding.repositoryId,
+            owner: owner.login,
+            name,
+            at: service.clock.now().toISOString(),
+          }),
+        ]);
+    }
   }
   service.scheduler.syncSoon(binding.repositoryId);
 }
