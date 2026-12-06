@@ -23,6 +23,7 @@ export type TransferTable = (typeof TRANSFER_TABLES)[number];
 export const CHUNK_BYTES = 1024 * 1024;
 
 type Row = Record<string, unknown>;
+type Loose = Kysely<Record<string, Row>>;
 
 const JSON_COLUMNS: Record<TransferTable, readonly string[]> = {
   agent_calls: ["operation_ids"],
@@ -31,19 +32,19 @@ const JSON_COLUMNS: Record<TransferTable, readonly string[]> = {
   attachment_links: [],
 };
 
-async function dbOf(table: TransferTable): Promise<Kysely<any>> {
+async function dbOf(table: TransferTable): Promise<Loose> {
   switch (table) {
     case "agent_calls":
-      return (await gateway()).db as Kysely<any>;
+      return (await gateway()).db as unknown as Loose;
     case "invites":
-      return (await sharing()) as Kysely<any>;
+      return (await sharing()) as unknown as Loose;
     case "notifications": {
       const db = notifierDb();
       if (!db) return fail("MOVE_NOT_READY", "The notifier hasn't started.");
-      return db as unknown as Kysely<any>;
+      return db as unknown as Loose;
     }
     case "attachment_links":
-      return (await githubSync()).tables.db as Kysely<any>;
+      return (await githubSync()).tables.db as unknown as Loose;
   }
 }
 
@@ -116,7 +117,7 @@ export async function importChunk(
     const result = await db
       .insertInto(table)
       .values(values)
-      .onConflict((conflict: any) => conflict.doNothing())
+      .onConflict((conflict) => conflict.doNothing())
       .executeTakeFirst();
     added += Number(result.numInsertedOrUpdatedRows ?? 0);
   }

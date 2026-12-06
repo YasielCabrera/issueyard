@@ -1,8 +1,12 @@
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
+import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { up as upGateway } from "../../processors/agent-gateway/migrations.js";
 import { up as upNotifier } from "../../processors/notifier/migrations.js";
 import { up as upSharing } from "../../processors/sharing/migrations.js";
+
+type Row = Record<string, unknown>;
+const loose = (handle: unknown) => handle as Kysely<Record<string, Row>>;
 
 const state = vi.hoisted(() => ({
   gateway: undefined as unknown,
@@ -53,7 +57,7 @@ beforeAll(async () => {
   await upSharing(sharing as never);
   Object.assign(state, { gateway, notifier, sharing });
   for (const workspace_id of ["w1", "w2"]) {
-    await (gateway as any)
+    await loose(gateway)
       .insertInto("agent_calls")
       .values({
         id: `c-${workspace_id}`,
@@ -64,7 +68,7 @@ beforeAll(async () => {
         at: AT,
       })
       .execute();
-    await (notifier as any)
+    await loose(notifier)
       .insertInto("notifications")
       .values({
         id: `n-${workspace_id}`,
@@ -78,7 +82,7 @@ beforeAll(async () => {
         created_at: AT,
       })
       .execute();
-    await (sharing as any)
+    await loose(sharing)
       .insertInto("invites")
       .values({
         id: `i-${workspace_id}`,
@@ -113,11 +117,8 @@ describe("what the desktop forgets after a move", () => {
       [state.notifier, "notifications", "n-w2"],
       [state.sharing, "invites", "i-w2"],
     ] as const) {
-      const rows = await (handle as any)
-        .selectFrom(table)
-        .select("id")
-        .execute();
-      expect(rows.map((row: { id: string }) => row.id)).toEqual([kept]);
+      const rows = await loose(handle).selectFrom(table).select("id").execute();
+      expect(rows.map((row) => row.id)).toEqual([kept]);
     }
   });
 });

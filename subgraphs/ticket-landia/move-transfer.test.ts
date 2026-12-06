@@ -1,14 +1,18 @@
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
+import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { up as upGateway } from "../../processors/agent-gateway/migrations.js";
 import { up as upGithub } from "../../processors/github-sync/migrations.js";
 import { up as upNotifier } from "../../processors/notifier/migrations.js";
 import { up as upSharing } from "../../processors/sharing/migrations.js";
 
+type Row = Record<string, unknown>;
+const loose = (handle: unknown) => handle as Kysely<Record<string, Row>>;
+
 type Handle = Awaited<
   ReturnType<ReturnType<typeof createTestRelationalDb>["createNamespace"]>
 >;
-const dbs = vi.hoisted(() => ({}) as Record<string, unknown>);
+const dbs = vi.hoisted((): Record<string, unknown> => ({}));
 
 vi.mock("../../processors/agent-gateway/index.js", () => ({
   gateway: async () => ({ db: dbs.gateway }),
@@ -46,7 +50,7 @@ async function open(db: ReturnType<typeof createTestRelationalDb>) {
 }
 
 async function seed(handles: Record<string, Handle>) {
-  const db = (name: string) => handles[name] as any;
+  const db = (name: string) => loose(handles[name]);
   for (let n = 0; n < 40; n += 1) {
     const workspace_id = n < 30 ? WORKSPACE : "ws-other";
     const id = `row-${String(n).padStart(3, "0")}`;
@@ -164,20 +168,20 @@ describe("the tables the move copies", () => {
       ["notifier", "notifications"],
       ["github", "attachment_links"],
     ] as const) {
-      const rows = await (to[name] as any)
+      const rows = await loose(to[name])
         .selectFrom(table)
         .select(["id", "workspace_id"])
         .execute();
       expect(rows).toHaveLength(30);
-      expect(rows.every((r: any) => r.workspace_id === WORKSPACE)).toBe(true);
+      expect(rows.every((r) => r.workspace_id === WORKSPACE)).toBe(true);
     }
-    const note = await (to.notifier as any)
+    const note = await loose(to.notifier)
       .selectFrom("notifications")
       .select("payload")
       .where("id", "=", "row-000")
       .executeTakeFirstOrThrow();
-    expect(note.payload.text).toHaveLength(2_000);
-    const invite = await (to.sharing as any)
+    expect((note.payload as { text: string }).text).toHaveLength(2_000);
+    const invite = await loose(to.sharing)
       .selectFrom("invites")
       .select("project_ids")
       .where("id", "=", "row-000")
