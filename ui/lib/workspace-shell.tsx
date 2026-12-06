@@ -17,6 +17,7 @@ import {
 } from "react";
 import { ContentSkeleton } from "../shell/content-skeleton.js";
 import { rememberWorkspace } from "./links.js";
+import { useRecordRecentTicket } from "./recent-tickets.js";
 import {
   filesOfType,
   useDocuments,
@@ -131,6 +132,7 @@ export function ShellWorkspace(props: { children: ReactNode }) {
     <StatusContext.Provider value={status}>
       {loader}
       <WorkspaceProvider data={data as WorkspaceData}>
+        <RecentTicketRecorder />
         <ViewsContext.Provider value={current?.views ?? NO_VIEWS}>
           <FilesContext.Provider value={current?.files}>
             {props.children}
@@ -142,6 +144,12 @@ export function ShellWorkspace(props: { children: ReactNode }) {
 }
 
 const NO_VIEWS: PHDocument[] = [];
+
+/** Records the ticket the URL opens, panel or page, for the offline list (06 "Empty and loading states"). */
+function RecentTicketRecorder() {
+  useRecordRecentTicket();
+  return null;
+}
 
 /** Saved view documents for tests, which render screens without the shell. */
 export function WorkspaceViewsProvider(props: {
