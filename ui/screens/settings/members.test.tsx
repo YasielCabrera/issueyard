@@ -19,7 +19,14 @@ import type {
 } from "../../lib/workspace.js";
 import { errorSentence } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
-import { ALICE, BOB, documentStore, workspace } from "../testing/documents.js";
+import { WorkspaceProvider } from "../../lib/workspace-context.js";
+import {
+  ALICE,
+  BOB,
+  documentStore,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { CreateProjectDialog } from "../project/create-project-dialog.js";
 import { WorkspaceGeneral } from "./workspace-general.js";
@@ -290,14 +297,16 @@ describe("Workspace → General: leaving and deleting", () => {
       workspace({ name: "Acme", slug: "acme" }),
     );
     render(
-      <WorkspaceGeneral
-        workspace={store.document}
-        projects={[]}
-        role={role}
-        dispatch={store.dispatch}
-        api={api}
-        onGone={onGone}
-      />,
+      <WorkspaceProvider data={workspaceData(store.document, role)}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role={role}
+          dispatch={store.dispatch}
+          api={api}
+          onGone={onGone}
+        />
+      </WorkspaceProvider>,
     );
     return store.document.header.id;
   };

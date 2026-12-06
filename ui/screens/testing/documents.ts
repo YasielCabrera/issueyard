@@ -10,6 +10,7 @@ import type {
   TicketAction,
   TicketDocument,
   TicketState,
+  WorkspaceData,
   WorkspaceDocument,
 } from "../../lib/workspace.js";
 
@@ -212,5 +213,24 @@ export function documentStore<D, A>(
     },
     dispatched,
     dispatch,
+  };
+}
+
+/** What a workspace route gives its screens, for a screen rendered on its own. */
+export function workspaceData(
+  doc: WorkspaceDocument,
+  role: WorkspaceData["role"] = "owner",
+): WorkspaceData {
+  return {
+    driveId: "drive-1",
+    slug: doc.state.global.slug ?? "acme",
+    workspace: doc,
+    projects: [],
+    tickets: [],
+    plans: [],
+    me: ALICE,
+    role,
+    roleFor: () => role,
+    folders: new Map(),
   };
 }

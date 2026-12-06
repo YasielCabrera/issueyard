@@ -10,6 +10,7 @@ import { userEvent } from "@testing-library/user-event";
 import { Workspace } from "document-models/workspace";
 import { afterEach, describe, expect, it } from "vitest";
 import { IndexApiProvider } from "../../lib/use-index-api.js";
+import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type {
   WorkspaceAction,
   WorkspaceDocument,
@@ -21,6 +22,7 @@ import {
   documentStore,
   project,
   workspace,
+  workspaceData,
 } from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
@@ -37,12 +39,14 @@ describe("Workspace → General", () => {
       workspace(),
     );
     render(
-      <WorkspaceGeneral
-        workspace={store.document}
-        projects={[]}
-        role="owner"
-        dispatch={store.dispatch}
-      />,
+      <WorkspaceProvider data={workspaceData(store.document, "owner")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role="owner"
+          dispatch={store.dispatch}
+        />
+      </WorkspaceProvider>,
     );
     const name = screen.getByLabelText(t("settings.workspace.name"));
     await userEvent.clear(name);
@@ -58,12 +62,14 @@ describe("Workspace → General", () => {
       workspace(),
     );
     render(
-      <WorkspaceGeneral
-        workspace={store.document}
-        projects={[]}
-        role="admin"
-        dispatch={store.dispatch}
-      />,
+      <WorkspaceProvider data={workspaceData(store.document, "admin")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role="admin"
+          dispatch={store.dispatch}
+        />
+      </WorkspaceProvider>,
     );
     const name = screen.getByLabelText(t("settings.workspace.name"));
     fireEvent.change(name, { target: { value: "x".repeat(81) } });
@@ -79,12 +85,14 @@ describe("Workspace → General", () => {
       workspace(),
     );
     render(
-      <WorkspaceGeneral
-        workspace={store.document}
-        projects={[]}
-        role="member"
-        dispatch={store.dispatch}
-      />,
+      <WorkspaceProvider data={workspaceData(store.document, "member")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role="member"
+          dispatch={store.dispatch}
+        />
+      </WorkspaceProvider>,
     );
     expect(
       screen
