@@ -1,5 +1,4 @@
 /** Owner: lane L7a. Replicas on the local Switchboard (02 "Replicas"; 18 `attachReplica`, `detachReplica`). */
-import { DriveCollectionId } from "@powerhousedao/reactor";
 import {
   deleteReplica,
   listReplicas,
@@ -9,6 +8,23 @@ import { sharing } from "../../processors/sharing/factory.js";
 import type { AdminContext } from "./admin.js";
 import { forbidden, invalid } from "./errors.js";
 import type { SubgraphHost } from "./sharing-types.js";
+
+/**
+ * `DriveCollectionId.forDrive(driveId)`, built here: the class lives in
+ * `@powerhousedao/reactor`, a package with a native addon that `ph build`
+ * refuses to bundle from a project that lists it only in devDependencies.
+ * The key is the wire form, `drive.<branch>.<driveId>`.
+ */
+function collectionOf(driveId: string, branch = "main") {
+  const key = `drive.${branch}.${driveId}`;
+  return {
+    driveId,
+    branch,
+    key,
+    toString: () => key,
+    equals: (other: { key: string }) => other.key === key,
+  } as never;
+}
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -65,7 +81,7 @@ export async function attachReplica(
     await host.syncManager.remove(name);
   }
   if (!known || urlOfRemote(known) !== owner.graphql) {
-    await host.syncManager.add(name, DriveCollectionId.forDrive(args.driveId), {
+    await host.syncManager.add(name, collectionOf(args.driveId), {
       type: "gql",
       parameters: { url: owner.graphql },
     });
