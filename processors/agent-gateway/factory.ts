@@ -207,6 +207,14 @@ function register(
     handler: async (req, res, ctx) => {
       const { deps } = await ready;
       if (!(await ownsAWorkspace(deps.index, hostKey()))) {
+        // The version gate holds on every Switchboard, owner or replica (15-9).
+        if (clientTooOld(req.headers, false)) {
+          json(res, 426, {
+            error: CLIENT_TOO_OLD_MESSAGE,
+            ...tooOldDetails(),
+          });
+          return;
+        }
         json(res, 404, { error: "This Switchboard serves no MCP route." });
         return;
       }
