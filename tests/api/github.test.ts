@@ -258,7 +258,7 @@ describe("routes", () => {
       .replace(":statusId", "status-1")
       .replace(":ticketId", ticketId);
     const query =
-      spec.target === "workspace"
+      spec.target === "workspace" || spec.target === "issue"
         ? `?workspaceId=${workspace.workspaceId}`
         : spec.target === "projectQuery"
           ? `?projectId=${projectId}`
