@@ -229,8 +229,11 @@ describe("processors", () => {
     }
     expect(read.size).toBeGreaterThan(5);
     expect([...read].filter((table) => !listed.has(table))).toEqual([]);
-    // No resolver writes a table: only processors and their modules do.
-    for (const file of resolverFiles) {
+    // No resolver writes a table: only processors and their modules do. The
+    // move's step 5 import and step 8 cleanup (02 "Moving a workspace to a
+    // cloud home") are modules that write other processors' tables, not resolvers.
+    const moveModules = ["move-forget.ts", "move-transfer.ts"];
+    for (const file of resolverFiles.filter((f) => !moveModules.includes(f))) {
       const source = readFileSync(
         join(REPO, "subgraphs/ticket-landia", file),
         "utf8",
