@@ -1,9 +1,7 @@
 import type {
   IProcessorHostModule,
   ProcessorFactoryBuilder,
-  ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
-import type { PHDocumentHeader } from "document-model";
 import type { Kysely } from "kysely";
 import { Sharing } from "./processor.js";
 import type { DB } from "./schema.js";
@@ -43,29 +41,12 @@ export const sharingFactoryBuilder: ProcessorFactoryBuilder = (
     return db;
   })();
   opened.catch(() => undefined);
-  return async (driveHeader: PHDocumentHeader) => {
-    const db = await opened!;
-    const filter: ProcessorFilter = {
-      branch: ["main"],
-      documentId: ["*"],
-      documentType: ["ticket-landia/workspace"],
-      scope: ["global"],
-    };
-    const processor = new Sharing(
-      NAMESPACE,
-      filter,
-      db as never,
-      driveHeader.id,
-    );
-    await processor.initAndUpgrade();
-    return [
-      {
-        processor,
-        filter,
-        startFrom: "current",
-        replayState: "latest",
-        id: "sharing",
-      },
-    ];
+  // No processor is registered: nothing here reacts to an operation, and a
+  // registered one stalls `ticket-index` on a replica's reactor (S1 re-run on
+  // cf47908: the replica's index stops following the owner). The factory
+  // only opens the tables.
+  return async () => {
+    await opened;
+    return [];
   };
 };

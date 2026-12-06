@@ -1,4 +1,4 @@
-// Owner: lane L7a. The `replicas` table: remotes added again at start (Q26).
+// Owner: lane L7a. The `replicas` table: the drives this Switchboard replicates, so a detach knows which drive is a copy and never deletes one it owns (Q26).
 import type { Kysely } from "kysely";
 import type { DB } from "./schema.js";
 
@@ -11,23 +11,44 @@ export type ReplicaRecord = {
   createdAt: Date;
 };
 
-/** Records a replica; a known drive is left as it is, so a retry is harmless. */
-export function saveReplica(
-  _db: ReplicasDb,
-  _replica: ReplicaRecord,
+/** Records a replica; a known drive keeps its row except for the owner URL, which a move changes. */
+export async function saveReplica(
+  db: ReplicasDb,
+  replica: ReplicaRecord,
 ): Promise<void> {
-  throw new Error("not built: saveReplica");
+  await db
+    .insertInto("replicas")
+    .values({
+      drive_id: replica.driveId,
+      owner_url: replica.ownerUrl,
+      membership_id: replica.membershipId,
+      created_at: replica.createdAt,
+    })
+    .onConflict((conflict) =>
+      conflict.column("drive_id").doUpdateSet({ owner_url: replica.ownerUrl }),
+    )
+    .execute();
 }
 
-/** Every replica to add again at start. */
-export function listReplicas(_db: ReplicasDb): Promise<ReplicaRecord[]> {
-  throw new Error("not built: listReplicas");
+/** Every recorded replica. */
+export async function listReplicas(db: ReplicasDb): Promise<ReplicaRecord[]> {
+  const rows = await db.selectFrom("replicas").selectAll().execute();
+  return rows.map((row) => ({
+    driveId: row.drive_id,
+    ownerUrl: row.owner_url,
+    membershipId: row.membership_id,
+    createdAt: new Date(row.created_at),
+  }));
 }
 
 /** Deletes the record of a drive; false when it held none. */
-export function deleteReplica(
-  _db: ReplicasDb,
-  _driveId: string,
+export async function deleteReplica(
+  db: ReplicasDb,
+  driveId: string,
 ): Promise<boolean> {
-  throw new Error("not built: deleteReplica");
+  const result = await db
+    .deleteFrom("replicas")
+    .where("drive_id", "=", driveId)
+    .executeTakeFirst();
+  return Number(result.numDeletedRows) > 0;
 }

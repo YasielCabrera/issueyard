@@ -2,14 +2,11 @@
 // hosted Switchboard and two desktop hosts from one compose file, and a
 // ticket made on one desktop reaches the other.
 //
-// Until L7a's replicas exist, a desktop's Switchboard can't hold a hosted
-// workspace (13 Q26), so each desktop's Connect is the client peer of
-// tests/harness/two-reactors: a reactor built as Connect builds its own,
-// signed as the account that claimed that desktop, attached to the hosted
-// drive with `addRemoteDrive`. The ticket goes from desktop A's Connect
-// to the hosted Switchboard, which indexes it, and reaches desktop B's
-// Connect and the index it reads. When replicas land, the `reachesDesktopB`
-// step reads desktop B's own Switchboard instead.
+// Both desktops replicate the hosted workspace through `attachReplica`
+// (L7a's replica reactor, spike S1). A ticket goes from desktop A's Connect to
+// A's own Switchboard, on to the hosted Switchboard, which numbers and
+// indexes it, and reaches desktop B's Switchboard and the index B's Connect
+// reads.
 import { describe, it } from "vitest";
 import { topologyEnabled } from "./enabled.ts";
 

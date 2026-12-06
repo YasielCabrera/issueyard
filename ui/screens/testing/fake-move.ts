@@ -7,12 +7,15 @@ import type { FakeMethod } from "./fake-types.js";
 export class FakeMove {
   constructor(readonly api: FakeIndexApi) {}
 
-  attachReplica: FakeMethod<"attachReplica"> = () => {
-    throw new Error("not built: attachReplica");
+  /** The drives this device replicates, by drive id: the owner URL each came from. */
+  readonly replicas = new Map<string, string>();
+
+  attachReplica: FakeMethod<"attachReplica"> = ({ driveId, ownerUrl }) => {
+    this.replicas.set(driveId, ownerUrl);
+    return true;
   };
-  detachReplica: FakeMethod<"detachReplica"> = () => {
-    throw new Error("not built: detachReplica");
-  };
+  detachReplica: FakeMethod<"detachReplica"> = ({ driveId }) =>
+    this.replicas.delete(driveId);
   moveWorkspace: FakeMethod<"moveWorkspace"> = () => {
     throw new Error("not built: moveWorkspace");
   };

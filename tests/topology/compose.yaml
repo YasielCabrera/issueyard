@@ -131,6 +131,8 @@ services:
       RENOWN_URL: http://renown:3100
       TICKET_LANDIA_CONNECT_PORT: "6879"
       DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent
+      # A replica reaches the hosted Switchboard over https (attachReplica).
+      NODE_EXTRA_CA_CERTS: /ca/caddy/pki/authorities/local/root.crt
     volumes:
       - ${TOPOLOGY_ROOT}:/work
       - ${TOPOLOGY_NM:-nm}:/work/node_modules
@@ -138,15 +140,18 @@ services:
       - ${TOPOLOGY_PH:-ph}:/work/.ph
       - home:/home/dev
       - desktop-a:/data
+      - caddy:/ca:ro
     command:
       - bash
       - -ec
       - |
+        until [ -f "$$NODE_EXTRA_CA_CERTS" ]; do sleep 1; done
         until curl -s -o /dev/null http://renown:3100/api/switchboard; do sleep 1; done
         node tests/topology/forward.mjs 8879 7879 &
         exec node_modules/.bin/ph-cli run desktop --switchboard-port 7879 --connect-port 6879
     depends_on:
       prepare: { condition: service_completed_successfully }
+      caddy: { condition: service_started }
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://127.0.0.1:7879/ready"]
       interval: 3s
@@ -163,6 +168,7 @@ services:
       - ${TOPOLOGY_PH:-ph}:/work/.ph
       - home:/home/dev
       - desktop-b:/data
+      - caddy:/ca:ro
 
   runner:
     <<: *node
