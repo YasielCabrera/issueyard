@@ -8,10 +8,10 @@ import {
   invitesOf,
   refundInviteUse,
   revokeInviteRow,
+  sharing,
   spendInviteUse,
   type InviteRecord,
-} from "../../processors/sharing/invites.js";
-import { sharing } from "../../processors/sharing/index.js";
+} from "../../processors/sharing/index.js";
 import {
   driveOf,
   RANK,
