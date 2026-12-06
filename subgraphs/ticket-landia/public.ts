@@ -4,6 +4,8 @@ import {
   type SubgraphSchemaEntry,
 } from "@powerhousedao/reactor-api";
 import { ph } from "document-model";
+import { hostIdentity } from "../../processors/allocator/index.js";
+import { probeTrustedTeam } from "./admin.js";
 import { serverInfo } from "./index.js";
 import * as invites from "./invites.js";
 import { publicContext } from "./public-context.js";
@@ -27,7 +29,13 @@ export class TicketLandiaPublicSubgraph extends Subgraph {
     return [
       schema.query("publicServerInfo", {
         type: ph.ref(ServerInfo, { required: true }),
-        resolve: ({ subgraph }) => serverInfo(subgraph.syncServingGate === undefined),
+        resolve: async ({ subgraph }) =>
+          serverInfo(
+            await probeTrustedTeam(
+              subgraph.reactorClient,
+              hostIdentity()?.key ?? "",
+            ),
+          ),
       }),
       schema.query("publicInvite", {
         args: { token: ph.String({ required: true }) },

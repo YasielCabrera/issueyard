@@ -300,7 +300,13 @@ export class TicketLandiaSubgraph extends Subgraph {
       }),
       schema.query("serverInfo", {
         type: ph.ref(ServerInfo, required),
-        resolve: ({ subgraph }) => serverInfo(subgraph.trustedTeam()),
+        resolve: async ({ subgraph }) =>
+          serverInfo(
+            await admin.probeTrustedTeam(
+              subgraph.reactorClient,
+              hostIdentity()?.key ?? "",
+            ),
+          ),
       }),
       schema.query("githubConflictCounts", {
         args: {
@@ -619,13 +625,7 @@ export class TicketLandiaSubgraph extends Subgraph {
         .filter(Boolean),
       now: () => new Date(),
       ids: admin.randomIds,
-      trustedTeam: this.trustedTeam(),
     };
-  }
-
-  /** The reactor serves no sync gate below `authEnforcement`: roles are advisory (04 "Trusted-team mode"). */
-  trustedTeam(): boolean {
-    return this.syncServingGate === undefined;
   }
 
   /**
