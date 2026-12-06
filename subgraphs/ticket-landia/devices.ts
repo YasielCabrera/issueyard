@@ -122,6 +122,12 @@ export async function registerDevice(
   if (atHome) {
     const documentId = account.documentId;
     if (!listed) {
+      if (
+        account.devices.some(
+          (entry) => (entry as { id: string }).id === device.id,
+        )
+      )
+        fail("DUPLICATE_DEVICE", "This device is already registered.");
       await ensureAccountV2(context, documentId);
       await run(context, documentId, [
         Account.actions.registerDevice({

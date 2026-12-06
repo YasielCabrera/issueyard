@@ -34,12 +34,25 @@ export type AccountMembership = {
   leftAt?: string | null;
 };
 
+/** A device in the account registry (03 "Account"), revoked ones included. */
+export type AccountDevice = {
+  id: string;
+  label: string;
+  switchboardKey: string;
+  registeredAt: string;
+  lastSeenAt?: string | null;
+  revokedAt?: string | null;
+};
+
 export type AccountState =
   | { status: "loading" }
   | { status: "missing" }
   | {
       status: "ready";
       id: string;
+      /** The home the registry names; null before `INIT_ACCOUNT`. */
+      homeUrl: string | null;
+      devices: AccountDevice[];
       preferences: Preferences;
       /** The workspaces the account belongs to, left ones excluded. */
       memberships: AccountMembership[];
@@ -96,6 +109,15 @@ function storeFor(client: Client, address: string): Store {
           ? {
               status: "ready",
               id: document.header.id,
+              homeUrl:
+                (document.state as { global?: { homeUrl?: string | null } })
+                  .global?.homeUrl ?? null,
+              devices:
+                (
+                  document.state as {
+                    global?: { devices?: AccountDevice[] };
+                  }
+                ).global?.devices ?? [],
               preferences: parsePreferences(
                 (document.state as { global?: { preferences?: string } }).global
                   ?.preferences,

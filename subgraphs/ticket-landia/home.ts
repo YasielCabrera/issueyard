@@ -219,6 +219,12 @@ export async function removeMembership(
   args: { workspaceId: string },
 ): Promise<AccountInfoRow> {
   const account = await requireHome(context);
+  const held = account.memberships.some(
+    (m) =>
+      (m as { workspaceId: string; leftAt?: string | null }).workspaceId ===
+        args.workspaceId && (m as { leftAt?: string | null }).leftAt == null,
+  );
+  if (!held) fail("MEMBERSHIP_NOT_FOUND", "This workspace isn't in your list.");
   await run(context, account.documentId, [
     Account.actions.removeMembership({
       workspaceId: args.workspaceId,

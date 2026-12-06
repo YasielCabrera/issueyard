@@ -97,8 +97,16 @@ export function AccountStep(props: {
     return (
       <EmptyState
         icon={ShieldAlert}
-        title={t("onboarding.account.failed.title")}
-        description={errorSentence(state.code)}
+        title={
+          state.code === "ACCOUNT_NOT_ALLOWED"
+            ? t("onboarding.home.notAllowed.title")
+            : t("onboarding.account.failed.title")
+        }
+        description={
+          state.code === "ACCOUNT_NOT_ALLOWED"
+            ? t("onboarding.home.notAllowed.body")
+            : errorSentence(state.code)
+        }
         action={
           <Button
             onClick={() => {
