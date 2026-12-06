@@ -1,0 +1,341 @@
+{
+  "spike": "S1",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-06T00:28:49.584Z",
+  "checks": {
+    "owner numbered its tickets": {
+      "ok": true,
+      "detail": [
+        "SO-1",
+        "SO-2",
+        "SO-3"
+      ]
+    },
+    "1a the replica holds every document with the owner's counts": {
+      "ok": true,
+      "detail": {
+        "owner": {
+          "drive": {
+            "global": 0,
+            "auth": 12,
+            "document": 12
+          },
+          "workspace": {
+            "global": 3,
+            "auth": 8,
+            "document": 2
+          },
+          "project": {
+            "global": 2,
+            "auth": 9,
+            "document": 2
+          },
+          "roster-bots": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-admins": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-guests": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-owners": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-members": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "ticket-1": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-2": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-3": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          }
+        },
+        "replica": {
+          "drive": {
+            "global": 0,
+            "auth": 12,
+            "document": 12
+          },
+          "workspace": {
+            "global": 3,
+            "auth": 8,
+            "document": 2
+          },
+          "project": {
+            "global": 2,
+            "auth": 9,
+            "document": 2
+          },
+          "roster-bots": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-admins": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-guests": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-owners": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-members": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "ticket-1": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-2": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-3": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          }
+        }
+      }
+    },
+    "1b the remote runs on an active gql channel, which a stock Switchboard's polling channel is not": {
+      "ok": true,
+      "detail": [
+        {
+          "name": "owner-G5FzKCGrecmFeEV4TW6rPX_Z9n2A07wdkJMuTQzuJMM",
+          "collection": "drive.main.G5FzKCGrecmFeEV4TW6rPX_Z9n2A07wdkJMuTQzuJMM",
+          "channelType": "gql",
+          "channelClass": "GqlRequestChannel",
+          "url": "http://127.0.0.1:10967/graphql"
+        }
+      ]
+    },
+    "1c the key is the same after the restart": {
+      "ok": true
+    },
+    "1d the remote is listed after the restart without adding it again": {
+      "ok": true,
+      "detail": [
+        {
+          "name": "owner-G5FzKCGrecmFeEV4TW6rPX_Z9n2A07wdkJMuTQzuJMM",
+          "collection": "drive.main.G5FzKCGrecmFeEV4TW6rPX_Z9n2A07wdkJMuTQzuJMM",
+          "channelType": "gql",
+          "channelClass": "GqlRequestChannel",
+          "url": "http://127.0.0.1:10967/graphql"
+        }
+      ]
+    },
+    "1e the ticket the owner made while the replica was down arrives after the restart": {
+      "ok": true,
+      "detail": {
+        "owner": {
+          "drive": {
+            "global": 0,
+            "auth": 12,
+            "document": 13
+          },
+          "workspace": {
+            "global": 3,
+            "auth": 8,
+            "document": 2
+          },
+          "project": {
+            "global": 2,
+            "auth": 9,
+            "document": 2
+          },
+          "roster-bots": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-admins": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-guests": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-owners": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-members": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "ticket-1": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-2": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-3": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-4": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          }
+        },
+        "replica": {
+          "drive": {
+            "global": 0,
+            "auth": 12,
+            "document": 13
+          },
+          "workspace": {
+            "global": 3,
+            "auth": 8,
+            "document": 2
+          },
+          "project": {
+            "global": 2,
+            "auth": 9,
+            "document": 2
+          },
+          "roster-bots": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-admins": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-guests": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-owners": {
+            "global": 1,
+            "auth": 0,
+            "document": 2
+          },
+          "roster-members": {
+            "global": 0,
+            "auth": 0,
+            "document": 2
+          },
+          "ticket-1": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-2": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-3": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          },
+          "ticket-4": {
+            "global": 2,
+            "auth": 10,
+            "document": 2
+          }
+        }
+      }
+    },
+    "2a ticket-index fills on the replica: its list shows the owner's keys": {
+      "ok": true,
+      "detail": {
+        "owner": [
+          "SO-1",
+          "SO-2",
+          "SO-3",
+          "SO-4"
+        ],
+        "replica": [
+          "SO-1",
+          "SO-2",
+          "SO-3",
+          "SO-4"
+        ]
+      }
+    },
+    "2b the replica's index follows the owner's later work": {
+      "ok": true,
+      "detail": [
+        "SO-1:renamed on the owner",
+        "SO-2:ticket 2",
+        "SO-3:ticket 3",
+        "SO-4:ticket 4",
+        "SO-5:ticket 5",
+        "SO-6:ticket 6",
+        "SO-7:ticket 7"
+      ]
+    },
+    "2c authoritative jobs dispatch 0 operations on the replica": {
+      "ok": true,
+      "detail": {
+        "operationsSignedByReplicaKey": 0,
+        "operationsSignedByOwnerBotOnOwner": 165
+      }
+    }
+  },
+  "replicaStartSeconds": 66.5,
+  "replicationSeconds": 58.6,
+  "replicaRestartSeconds": 53.5,
+  "catchUpSeconds": 73.8,
+  "skippedBuiltInWiring": [
+    "worker pool and projection worker (server-B4yaG3ob.mjs:1911, :1928): ignored for a caller reactor, as for the stock path with them off",
+    "createSignaturePolicy (stock: createSignaturePolicyFor(config.protocol.createSignaturePolicy)): not passed",
+    "reactor-drive node view, drive write strategy and ReactorDriveClient (:2092-2113): not built, so no `driveNodes` reach the API",
+    "NodeProcessor read model factory (:2065): not registered",
+    "keyframes, catch-up priority, processor timing, memory telemetry, event bus options (:2010-2020): defaults",
+    "permissions backfill and store locks (:2120+, resolvePgliteStorageDirs: reactorPgliteDir is null for a caller reactor): not run",
+    "privacy signer fallback (:2410): options.privacy.signer only"
+  ],
+  "failures": [],
+  "passed": true
+}

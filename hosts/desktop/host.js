@@ -66,6 +66,8 @@ export default {
             module: "./hosts/desktop/plugins/bootstrap.js",
             config: { connectPort: config.studio?.port ?? 3000 },
           },
+          // Builds the reactor with the channel a replica needs (spike S1).
+          "./hosts/desktop/plugins/replica-reactor.js",
         ],
       },
       // An installed app has no environment, so the desktop settings of spec
