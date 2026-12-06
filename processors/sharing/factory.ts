@@ -39,6 +39,7 @@ export const sharingFactoryBuilder: ProcessorFactoryBuilder = (
     )) as unknown as Kysely<DB>;
     await (await import("./migrations.js")).up(db as never);
     await (await import("./devices.js")).loadRefusedDeviceKeys(db);
+    await (await import("./moves.js")).loadMoves(db);
     return db;
   })();
   opened.catch(() => undefined);

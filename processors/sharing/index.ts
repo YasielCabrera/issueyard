@@ -22,6 +22,14 @@ export {
   spendInviteUse,
   type InviteRecord,
 } from "./invites.js";
+export {
+  clearMove,
+  loadMoves,
+  moveOf,
+  saveMove,
+  type MoveRecord,
+  type MoveState,
+} from "./moves.js";
 export { deleteReplica, listReplicas, saveReplica } from "./replicas.js";
 export type { ReplicaRecord } from "./replicas.js";
 export type { DB } from "./schema.js";

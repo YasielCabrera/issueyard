@@ -434,6 +434,28 @@ export class AllocatorService {
     return { numbers, floors };
   }
 
+  /**
+   * Gives the tickets that waited through a move their numbers: nothing took
+   * one while the previous owner was frozen (02 "Moving a workspace to a
+   * cloud home", step 7).
+   */
+  async numberWaiting(
+    tickets: readonly { id: string; projectId: string }[],
+  ): Promise<void> {
+    for (const ticket of tickets) {
+      if (!(await this.owns(ticket.projectId))) continue;
+      const taken = await takeNumber(
+        this.db,
+        ticket.id,
+        ticket.projectId,
+        this.clock(),
+      );
+      if (!taken?.fresh) continue;
+      await this.dispatchNumber(taken);
+      if (taken.firstFloor) await this.dispatchFloor(taken.firstFloor);
+    }
+  }
+
   /** Dispatches the `RENUMBER`s a rebuild found. */
   async dispatchRepairs(repairs: readonly NumberDispatch[]): Promise<void> {
     for (const repair of repairs)
