@@ -84,11 +84,86 @@ services:
     environment:
       MINIO_ROOT_USER: ${PH_ATTACHMENT_S3_ACCESS_KEY_ID:-minio}
       MINIO_ROOT_PASSWORD: ${PH_ATTACHMENT_S3_SECRET_ACCESS_KEY:-change-me-minio}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${TICKET_LANDIA_CONNECT_URL:-*}
     volumes:
       - minio-data:/data
+
+  # Makes the bucket the local MinIO serves (a cloud bucket is made by hand).
+  minio-bucket:
+    profiles: [minio]
+    image: minio/mc
+    restart: "no"
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        until mc alias set local http://minio:9000 "$$USER" "$$SECRET"; do sleep 2; done;
+        mc mb --ignore-existing "local/$$BUCKET"
+    environment:
+      USER: ${PH_ATTACHMENT_S3_ACCESS_KEY_ID:-minio}
+      SECRET: ${PH_ATTACHMENT_S3_SECRET_ACCESS_KEY:-change-me-minio}
+      BUCKET: ${PH_ATTACHMENT_S3_BUCKET:-ticket-landia}
+    depends_on: [minio]
+
+  # Hourly backups of both databases and the bot identity (deploy/backup).
+  backup: &backup
+    profiles: [backup]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ticket-landia
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-3600}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    entrypoint: ["sh", "/backup/backup.sh"]
+    volumes:
+      - ./backup:/backup:ro
+      - switchboard-data:/data:ro
+      - backup-data:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # `docker compose run --rm restore latest` (deploy/backup/README.md): stop
+  # the switchboard first.
+  restore:
+    <<: *backup
+    profiles: [restore]
+    restart: "no"
+    user: root
+    entrypoint: ["sh", "/backup/restore.sh"]
+    volumes:
+      - ./backup:/backup:ro
+      - switchboard-data:/data
+      - backup-data:/backups
+
+  # Evaluates the alert rules of 15 "Monitoring" (deploy/monitoring).
+  monitor:
+    profiles: [monitoring]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ticket-landia
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      SWITCHBOARD_URL: http://switchboard:7879
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_INTERVAL_SECONDS: ${ALERT_INTERVAL_SECONDS:-30}
+      MIN_CLIENT_VERSION: ${TICKET_LANDIA_MIN_CLIENT_VERSION:-}
+      ALERT_REPEAT_SECONDS: ${ALERT_REPEAT_SECONDS:-1800}
+      DATABASE_BYTES_LIMIT: ${DATABASE_BYTES_LIMIT:-}
+    entrypoint: ["sh", "/monitoring/check.sh"]
+    volumes:
+      - ./monitoring:/monitoring:ro
+      - switchboard-data:/data:ro
+      - alerts-data:/alerts
+    depends_on:
+      postgres: { condition: service_healthy }
 
 volumes:
   postgres-data:
   switchboard-data:
   caddy-data:
   minio-data:
+  backup-data:
+  alerts-data:
