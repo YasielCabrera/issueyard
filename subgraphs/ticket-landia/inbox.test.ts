@@ -621,6 +621,30 @@ describe("setAutoWatch", () => {
     return doc;
   }
 
+  /** The members roster as the bot's `ADD_MEMBER` operations leave it: the only ones roles read (14 §4). */
+  const botRosters = (addresses: string[]) => ({
+    getOperations: (rosterId: string) =>
+      Promise.resolve({
+        results:
+          rosterId === ROSTERS.members
+            ? addresses.map((address) => ({
+                timestampUtcMs: AT,
+                action: {
+                  type: "ADD_MEMBER",
+                  input: { address },
+                  context: {
+                    signer: {
+                      user: { address: bot.address },
+                      app: { key: bot.appKey },
+                    },
+                  },
+                },
+              }))
+            : [],
+        nextCursor: null,
+      }),
+  });
+
   /** A write client that runs the real workspace reducer on the document it names and tells the notifier. */
   function writes(
     world: InboxWorld,
@@ -689,6 +713,7 @@ describe("setAutoWatch", () => {
       adminContext: (request: { user: { address: string } }) => ({
         caller: request.user.address,
         clients: writes(world, held, written),
+        botRead: botRosters([ALICE, BOB]),
         now: () => new Date(world.clock.nowMs()),
         ids: { action: <A>(a: A) => a },
       }),
