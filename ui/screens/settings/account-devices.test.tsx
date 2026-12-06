@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AccountDevice, AccountMembership } from "../../lib/account.js";
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
+import { loadInbox, saveInbox } from "../inbox/offline-cache.js";
 import { AccountDevices } from "./account-devices.js";
 
 afterEach(cleanup);
@@ -132,5 +133,37 @@ describe("Settings → Devices", () => {
     );
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
     expect(fakes.get(OWNER)!.calls).toEqual([]);
+  });
+
+  // AC 11-17
+  it("deletes the cached inbox of the signed-in address when it signs this device out, and keeps it for another device", async () => {
+    const { apiFor } = world();
+    const page = { rows: [], hasMore: false };
+    await saveInbox("0xme", "ws-1", page, new Date());
+    for (const [thisKey, kept] of [
+      ["did:key:b", true],
+      ["did:key:a", false],
+    ] as const) {
+      render(
+        <AccountDevices
+          devices={[device("a")]}
+          homeUrl={HOME}
+          memberships={[membership(1, HOME)]}
+          thisKey={thisKey}
+          address="0xme"
+          apiFor={apiFor}
+        />,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: t("devices.signOut") }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: t("devices.signOut") }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(Boolean(await loadInbox("0xme", "ws-1"))).toBe(kept);
+      cleanup();
+    }
   });
 });
