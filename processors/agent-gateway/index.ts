@@ -1,6 +1,5 @@
 export {
   agentGatewayFactoryBuilder,
-  forgetGatewayWorkspace,
   gateway,
   gatewayStarted,
   resetPairingLimits,
