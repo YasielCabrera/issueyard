@@ -50,6 +50,8 @@ function certificate() {
     `${CA}/intermediate.crt`,
     "-CAkey",
     `${CA}/intermediate.key`,
+    "-CAserial",
+    file("ca.srl"),
     "-CAcreateserial",
     "-out",
     file("leaf.pem"),

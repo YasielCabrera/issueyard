@@ -3,8 +3,8 @@ import {
   deleteReplica,
   listReplicas,
   saveReplica,
-} from "../../processors/sharing/replicas.js";
-import { sharing } from "../../processors/sharing/factory.js";
+  sharing,
+} from "../../processors/sharing/index.js";
 import type { AdminContext } from "./admin.js";
 import { forbidden, invalid } from "./errors.js";
 import type { SubgraphHost } from "./sharing-types.js";

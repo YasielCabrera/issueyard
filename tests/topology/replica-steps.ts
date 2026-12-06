@@ -28,6 +28,9 @@ import {
 } from "../harness/two-reactors/index.ts";
 import { eventually, type Desktop, type World } from "./world.ts";
 
+/** A first sync of a workspace takes about a minute on a loaded machine (spike S1). */
+export const REPLICATION_MS = 240_000;
+
 const MODELS = [
   reactorDriveDocumentModelModule,
   ReactorGroupV1,

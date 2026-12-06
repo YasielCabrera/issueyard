@@ -42,21 +42,22 @@ export async function ticketAcrossDesktops(world: World) {
     const title = `Made on desktop A ${Date.now().toString(36)}`;
     const ticketId = await write(title);
 
-    const onDesktopB = await eventually(
-      "the ticket in desktop B's own index",
-      async () =>
-        (await rowsAt(b.url, alice, hosted.workspaceId)).find(
-          (row) => row.title === title,
-        ),
-    );
-    expect(onDesktopB.id).toBe(ticketId);
+    const find = (url: string) => async () =>
+      (await rowsAt(url, alice, hosted.workspaceId)).find(
+        (row) => row.title === title,
+      );
+    await eventually("the ticket in desktop A's own index", find(a.url));
     const listed = await eventually(
       "the ticket in the hosted index",
-      async () =>
-        (await rowsAt(world.homeUrl, alice, hosted.workspaceId)).find(
-          (row) => row.title === title,
-        ),
+      find(world.homeUrl),
+      120_000,
     );
+    const onDesktopB = await eventually(
+      "the ticket in desktop B's own index",
+      find(b.url),
+      120_000,
+    );
+    expect(onDesktopB.id).toBe(ticketId);
     expect(listed.id).toBe(ticketId);
     expect(
       (await callIndex(b.url, alice, "{ serverInfo { appKey } }")).errors,

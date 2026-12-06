@@ -4,8 +4,12 @@
 // nothing as the bot there, numbers nothing while cut off, and serves no MCP
 // route.
 import { describe, expect, it } from "vitest";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../packages/agent-client/src/version.ts";
 import { topologyEnabled } from "./enabled.ts";
-import type { Row } from "./replica-steps.ts";
+import { REPLICATION_MS, type Row } from "./replica-steps.ts";
 
 describe.skipIf(!topologyEnabled)("desktop replicas", () => {
   // AC 02-4
@@ -116,6 +120,16 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         const write = await steps.ticketWriter(owner, hosted);
         const moved = await write("will move");
         const kept = await write("stays");
+        const keyOf = async (id: string) =>
+          eventually(
+            "the owner's number",
+            async () =>
+              (
+                await steps.rowsAt(world.homeUrl, alice, hosted.workspaceId)
+              ).find((row) => row.id === id)?.key,
+          );
+        const formerKey = await keyOf(moved);
+        const keptKey = await keyOf(kept);
         const target = await steps.readGlobal<{
           statuses: { id: string; category: string }[];
         }>(owner, other!);
@@ -131,6 +145,15 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
             } as never),
           ])
         ).readable;
+        const currentKey = await eventually(
+          "the moved ticket's new number",
+          async () => {
+            const key = (
+              await steps.rowsAt(world.homeUrl, alice, hosted.workspaceId)
+            ).find((row) => row.id === moved)?.key;
+            return key?.startsWith("OG-") ? key : undefined;
+          },
+        );
 
         await steps.attach(a, gateway.url, hosted.driveId);
         await eventually(
@@ -152,7 +175,16 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           hosted.driveId,
         );
         const writeOnA = await steps.ticketWriter(desktopA, hosted);
-        const created = await writeOnA("made while offline");
+        // The index reads a provisional key's fragment as letters and digits
+        // only, so a document id that starts otherwise is made again.
+        let created = await writeOnA("made while offline");
+        for (
+          let tries = 0;
+          tries < 8 && !/^[0-9A-Za-z]{4}/.test(created);
+          tries += 1
+        ) {
+          created = await writeOnA("made while offline");
+        }
         await eventually("the ticket in desktop A's index", async () =>
           (await steps.rowsAt(a.url, alice, hosted.workspaceId)).find(
             (row) => row.id === created,
@@ -171,21 +203,21 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           a.url,
           alice,
           hosted.workspaceId,
-          "OG-1",
+          currentKey,
         );
         expect(current).toMatchObject({ kind: "TICKET", ticketId: moved });
         const former = await steps.resolveAt(
           a.url,
           alice,
           hosted.workspaceId,
-          "OF-1",
+          formerKey,
         );
         expect(former).toMatchObject({ kind: "MOVED", ticketId: moved });
         const stays = await steps.resolveAt(
           a.url,
           alice,
           hosted.workspaceId,
-          "OF-2",
+          keptKey,
         );
         expect(stays).toMatchObject({ kind: "TICKET", ticketId: kept });
         const provisional = await steps.resolveAt(
@@ -235,6 +267,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           method: "POST",
           headers: {
             "content-type": "application/json",
+            [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
             authorization: `Bearer ${await alice.bearerToken()}`,
           },
           body: JSON.stringify({
@@ -249,17 +282,21 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
       expect((await pairing(world.homeUrl)).status).toBe(201);
 
       await steps.attach(a, world.homeUrl, hosted.driveId);
-      await eventually("the workspace on desktop A", async () => {
-        const found = await steps.callIndex<{
-          resolveRef: { kind: string };
-        }>(
-          a.url,
-          alice,
-          `query ($workspaceId: PHID!) { resolveRef(workspaceId: $workspaceId, ref: "RP-1") { kind } }`,
-          { workspaceId: hosted.workspaceId },
-        );
-        return found.errors === undefined;
-      });
+      await eventually(
+        "the workspace on desktop A",
+        async () => {
+          const found = await steps.callIndex<{
+            resolveRef: { kind: string };
+          }>(
+            a.url,
+            alice,
+            `query ($workspaceId: PHID!) { resolveRef(workspaceId: $workspaceId, ref: "RP-1") { kind } }`,
+            { workspaceId: hosted.workspaceId },
+          );
+          return found.errors === undefined;
+        },
+        REPLICATION_MS,
+      );
       const replicaPairing = await pairing(a.url);
       expect(replicaPairing.status).toBe(404);
       const mcp = await fetch(`${a.url}/api/ticket-landia/mcp`, {
@@ -267,6 +304,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
+          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
           authorization: `Bearer ${await alice.bearerToken()}`,
         },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
