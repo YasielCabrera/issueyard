@@ -9,7 +9,14 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
-const tag = (target: string) => `ticket-landia-${target}:test-${process.pid}`;
+// TICKET_LANDIA_IMAGES_PREBUILT=<prefix> reuses images tagged <prefix>-build,
+// <prefix>-switchboard and <prefix>-connect instead of building, for rerunning
+// the checks on images a person just built; the default always builds.
+const prebuilt = process.env.TICKET_LANDIA_IMAGES_PREBUILT;
+const tag = (target: string) =>
+  prebuilt
+    ? `${prebuilt}-${target}`
+    : `ticket-landia-${target}:test-${process.pid}`;
 const containers: string[] = [];
 const networks: string[] = [];
 const images = ["build", "switchboard", "connect"] as const;
@@ -62,6 +69,7 @@ function started(name: string, args: string[]): string {
 
 describe.skipIf(!dockerAvailable)("the hosted images", () => {
   beforeAll(() => {
+    if (prebuilt) return;
     for (const target of images) {
       docker(
         [
@@ -86,6 +94,7 @@ describe.skipIf(!dockerAvailable)("the hosted images", () => {
     for (const network of networks) {
       spawnSync("docker", ["network", "rm", network], { stdio: "ignore" });
     }
+    if (prebuilt) return;
     for (const target of images) {
       spawnSync("docker", ["rmi", "-f", tag(target)], { stdio: "ignore" });
     }
@@ -196,8 +205,15 @@ describe.skipIf(!dockerAvailable)("the hosted images", () => {
     expect(
       await waitFor(
         () =>
-          spawnSync("docker", ["exec", database, "pg_isready", "-U", "images"])
-            .status === 0,
+          spawnSync("docker", [
+            "exec",
+            database,
+            "pg_isready",
+            "-h",
+            "127.0.0.1",
+            "-U",
+            "images",
+          ]).status === 0,
         60_000,
       ),
     ).toBe(true);
