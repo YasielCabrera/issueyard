@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Account } from "../../document-models/account/index.js";
 import {
   AccountV1,
+  AccountV2,
   ProjectV1,
   TicketV1,
   ViewV1,
@@ -46,6 +47,7 @@ async function device(name: string) {
       group,
       drive,
       AccountV1,
+      AccountV2,
       ProjectV1,
       TicketV1,
       ViewV1,
