@@ -154,9 +154,9 @@ export async function membershipStatus(
   context: AdminContext,
   args: { workspaceId: string },
 ): Promise<MembershipStatusRow> {
-  const document = await context.botRead.get(args.workspaceId).catch(
-    () => undefined,
-  );
+  const document = await context.botRead
+    .get(args.workspaceId)
+    .catch(() => undefined);
   if (
     document?.header.documentType === "ticket-landia/workspace" &&
     (await indexed(context, args.workspaceId))
@@ -188,7 +188,7 @@ export async function setRole(
     "ADMIN",
   );
   requireBot(context);
-  requireAssignableRole(context, input.role);
+  await requireAssignableRole(context, input.role);
   const address = input.address.toLowerCase();
   const roles = await rolesOf(context, state.rosters);
   const current = roles.of(address);
@@ -203,9 +203,13 @@ export async function setRole(
   const restricted = restrictedProjects(state);
   for (const projectId of input.projectIds ?? [])
     if (!restricted.some((entry) => entry.projectId === projectId))
-      fail("PROJECT_NOT_FOUND", "This workspace has no such restricted project.", {
-        projectId,
-      });
+      fail(
+        "PROJECT_NOT_FOUND",
+        "This workspace has no such restricted project.",
+        {
+          projectId,
+        },
+      );
 
   const roster = await rosterActions(context);
   if (current !== input.role) {
@@ -217,9 +221,7 @@ export async function setRole(
         roster.remove(address),
       ]);
   }
-  if (
-    !state.members.some((member) => member.address.toLowerCase() === address)
-  )
+  if (!state.members.some((member) => member.address.toLowerCase() === address))
     await run(context, input.workspaceId, [
       Workspace.actions.upsertMemberProfile({
         profile: await newMemberProfile(context, state.members, address),
@@ -243,7 +245,11 @@ export async function setRole(
     else if (!wanted && holds)
       await run(context, entry.rosterId!, [roster.remove(address)]);
   }
-  await syncOwnedNow(context, input.workspaceId, await driveOf(context, input.workspaceId));
+  await syncOwnedNow(
+    context,
+    input.workspaceId,
+    await driveOf(context, input.workspaceId),
+  );
   return input.role;
 }
 
@@ -462,10 +468,7 @@ export async function deleteWorkspace(
   const { state } = await requireLive(context, args.workspaceId, "OWNER");
   requireBot(context);
   if (args.confirmSlug !== state.slug)
-    fail(
-      "CONFIRMATION_MISMATCH",
-      "Type the workspace's slug to delete it.",
-    );
+    fail("CONFIRMATION_MISMATCH", "Type the workspace's slug to delete it.");
   const drive = await driveOf(context, args.workspaceId);
   await revokeAgents(context, args.workspaceId, state.agents);
   for (const connection of state.githubConnections)

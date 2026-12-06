@@ -15,7 +15,7 @@ import type {
 } from "@powerhousedao/reactor-api";
 import type { RosterIds } from "../../document-models/shared/policy.js";
 import { signedByBot, type BotKeys } from "../../processors/shared/index.js";
-import { deviceKeysOf } from "../../processors/sharing/devices.js";
+import { deviceKeysOf } from "../../processors/sharing/index.js";
 import type { AdminContext, WorkspaceState } from "./admin.js";
 
 export type RosterOperation = {

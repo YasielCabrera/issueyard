@@ -113,11 +113,7 @@ beforeAll(async () => {
   const created = expectOk(
     await tracker.call<{
       createProject: { projectId: string; driveId: string };
-    }>(
-      CREATE_RESTRICTED,
-      { workspaceId: team.workspaceId, key: "SEC" },
-      alice,
-    ),
+    }>(CREATE_RESTRICTED, { workspaceId: team.workspaceId, key: "SEC" }, alice),
   ).createProject;
   const entry = (await workspaceState(team.workspaceId)).projects.find(
     (project) => project.projectId === created.projectId,
@@ -151,7 +147,9 @@ describe("roles", () => {
     expect(await permission(team.driveId, bob)).toBe("WRITE");
     expect(await permission(restricted.driveId, bob)).toBe("WRITE");
 
-    expectOk(await setRole(alice, team, carol, "MEMBER", [restricted.projectId]));
+    expectOk(
+      await setRole(alice, team, carol, "MEMBER", [restricted.projectId]),
+    );
     expectOk(await setRole(alice, team, dave, "MEMBER"));
     expect(await rosterOf(restricted.rosterId)).toContain(lower(carol));
     expect(await rosterOf(restricted.rosterId)).not.toContain(lower(dave));
@@ -251,7 +249,9 @@ describe("roles", () => {
       code(await setRole(alice, team, dave, "MEMBER", [generateId()])),
     ).toBe("PROJECT_NOT_FOUND");
     const guest = await tracker.identity("gina");
-    expectOk(await setRole(alice, team, guest, "GUEST", [restricted.projectId]));
+    expectOk(
+      await setRole(alice, team, guest, "GUEST", [restricted.projectId]),
+    );
     expect(await rosterOf(team.rosters.guests)).toContain(lower(guest));
     expect(await permission(restricted.driveId, guest)).toBe("WRITE");
   }, 30_000);
@@ -496,10 +496,14 @@ describe("membership lifecycle", () => {
   it("sets leftAt in the account of a member who leaves, and keeps the last owner", async () => {
     const shared = await tracker.createWorkspace(bob, "shared");
     expectOk(await setRole(bob, shared, alice, "OWNER"));
-    expectOk(await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, bob));
+    expectOk(
+      await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, bob),
+    );
     const account = expectOk(
       await tracker.call<{
-        account: { memberships: { workspaceId: string; leftAt: string | null }[] };
+        account: {
+          memberships: { workspaceId: string; leftAt: string | null }[];
+        };
       }>(ACCOUNT, {}, bob),
     ).account;
     expect(
@@ -508,7 +512,9 @@ describe("membership lifecycle", () => {
     ).toEqual(expect.any(String));
     expect(await rosterOf(shared.rosters.owners)).toEqual([lower(alice)]);
     expect(
-      code(await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, alice)),
+      code(
+        await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, alice),
+      ),
     ).toBe("LAST_OWNER");
     expect(
       code(await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, bob)),

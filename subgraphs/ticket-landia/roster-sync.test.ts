@@ -206,4 +206,3 @@ describe("roster sync", () => {
     expect(admitted()).toEqual([]);
   });
 });
-

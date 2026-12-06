@@ -8,6 +8,7 @@ import type {
   DocumentPermissionService,
   RequestClients,
 } from "@powerhousedao/reactor-api";
+import type { IReactorClient } from "@powerhousedao/reactor";
 import {
   creationActions,
   generateId,
@@ -137,8 +138,6 @@ export type AdminContext = {
   allowedAccounts: readonly string[];
   now: () => Date;
   ids: IdSource;
-  /** True when the reactor's enforcement flags are off (04 "Trusted-team mode"). */
-  trustedTeam?: boolean;
 };
 
 const at = (context: AdminContext) => context.now().toISOString();
@@ -184,13 +183,16 @@ async function draft(
   name: string,
   policy?: Policy,
 ) {
+  // In trusted-team mode no document carries a policy: with the flags off a
+  // reactor checks the policy but not the roster grants in it (04, Q38).
+  const born = (await trustedTeam(context)) ? undefined : policy;
   const document = await context.clients.read.newDocument(type, {
     name,
-    ...(policy ? { initialState: { auth: policy } } : {}),
+    ...(born ? { initialState: { auth: born } } : {}),
   });
   // A drive's model keeps only `global` and `local` of the initial state, so
   // a policy goes on the drafted state, which the creating operation carries.
-  if (policy) (document.state as { auth?: unknown }).auth = policy;
+  if (born) (document.state as { auth?: unknown }).auth = born;
   return context.ids.header(document);
 }
 
@@ -277,7 +279,7 @@ async function adopt(
   documentId: string,
   policy: Policy,
 ) {
-  const grants = adoptionGrants(policy);
+  const grants = (await trustedTeam(context)) ? [] : adoptionGrants(policy);
   if (grants.length)
     await run(
       context,
@@ -390,9 +392,37 @@ export async function requireRole(
   return { ...workspace, role: held };
 }
 
+const probes = new Map<string, boolean>();
+
+/**
+ * Whether the reactor's enforcement flags are off (D6, 04 "Trusted-team
+ * mode"). A reactor holds no decision model without `authEnforcement`, and
+ * `evaluateActions` says so before it looks at anything else. The flags are
+ * fixed for the life of the process, so each Switchboard is asked once.
+ */
+export async function probeTrustedTeam(
+  client: Pick<IReactorClient, "evaluateActions">,
+  hostKey: string,
+): Promise<boolean> {
+  const known = hostKey ? probes.get(hostKey) : undefined;
+  if (known !== undefined) return known;
+  let trusted = false;
+  try {
+    await client.evaluateActions("trusted-team-probe", "main", []);
+  } catch (error) {
+    trusted =
+      error instanceof Error && error.name === "AuthEnforcementDisabledError";
+  }
+  if (hostKey) probes.set(hostKey, trusted);
+  return trusted;
+}
+
+export const trustedTeam = (context: AdminContext) =>
+  probeTrustedTeam(context.clients.write, context.host.key);
+
 /** `ROLE_UNAVAILABLE`: trusted-team mode offers no guest role (04 "Trusted-team mode"). */
-export function requireAssignableRole(context: AdminContext, role: Role) {
-  if (role === "GUEST" && context.trustedTeam)
+export async function requireAssignableRole(context: AdminContext, role: Role) {
+  if (role === "GUEST" && (await trustedTeam(context)))
     fail("ROLE_UNAVAILABLE", "Guests aren't available in trusted-team mode.");
 }
 
@@ -790,7 +820,7 @@ export async function createProject(
   // the reservation, which ignores case, comes before the case check.
   validKey(input.key.toUpperCase());
   const restricted = input.restricted === true;
-  if (restricted && context.trustedTeam)
+  if (restricted && (await trustedTeam(context)))
     fail(
       "RESTRICTED_UNAVAILABLE",
       "Restricted projects aren't available in trusted-team mode.",
@@ -868,7 +898,8 @@ export async function createProject(
         at: at(context),
       }),
     ]);
-    if (restricted) await syncOwnedNow(context, input.workspaceId, workspaceDrive);
+    if (restricted)
+      await syncOwnedNow(context, input.workspaceId, workspaceDrive);
   } catch (error) {
     if (ownDrive)
       await context.clients.write
