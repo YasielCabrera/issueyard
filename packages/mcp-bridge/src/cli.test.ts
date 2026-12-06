@@ -17,6 +17,7 @@ describe("ticket-landia-mcp", () => {
     expect(run.stderr).toContain("ticket-landia-mcp serve");
   });
 
+  // AC 10-24
   it("refuses to pair with a URL that is neither https nor 127.0.0.1", () => {
     const run = spawnSync(
       process.execPath,

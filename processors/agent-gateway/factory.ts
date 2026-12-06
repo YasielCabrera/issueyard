@@ -18,6 +18,7 @@ import {
 } from "../shared/index.js";
 import { documentViewReader, globalOperations } from "../shared/index.js";
 import { TicketIndex } from "../ticket-index/index.js";
+import { sentence } from "./errors.js";
 import { handleMcp } from "./mcp.js";
 import {
   bridgeView,
@@ -163,6 +164,24 @@ function current<Args extends [Request, { user?: unknown }]>(
     (await handler(...args));
 }
 
+/**
+ * Whether this Switchboard owns a workspace it holds. A device that only
+ * replicates serves no MCP route and pairs no agent: the owner's key signs
+ * every agent write, and the owner holds the tokens (02 "Replicas").
+ */
+async function ownsAWorkspace(
+  index: Opened["deps"]["index"],
+  hostKey: string | undefined,
+): Promise<boolean> {
+  if (!hostKey) return false;
+  const row = await index
+    .selectFrom("workspaces")
+    .select("id")
+    .where("bot_app_key", "=", hostKey)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 function register(
   http: IHttpScope,
   ready: Promise<Opened>,
@@ -174,6 +193,10 @@ function register(
     auth: "renown",
     handler: async (req, res, ctx) => {
       const { deps } = await ready;
+      if (!(await ownsAWorkspace(deps.index, hostKey()))) {
+        json(res, 404, { error: "This Switchboard serves no MCP route." });
+        return;
+      }
       await handleMcp(req, res, {
         deps: { ...deps, origin: ctx.transport.baseUrl },
         user: ctx.user,
@@ -198,6 +221,11 @@ function register(
       if (!workspace || !(await deps.isMember(workspace, member)))
         return Response.json(
           { error: "This workspace doesn't exist or you can't see it." },
+          { status: 404 },
+        );
+      if (workspace.switchboard.appKey !== hostKey())
+        return Response.json(
+          { error: sentence("NOT_OWNER"), code: "NOT_OWNER" },
           { status: 404 },
         );
       let renew: NewPairing["renew"];
