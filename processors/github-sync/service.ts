@@ -818,10 +818,14 @@ export class GithubSyncService {
   }
 
   /** The live status of every repository of a workspace (the `status` route). */
-  async status(workspaceId: string) {
+  async status(
+    workspaceId: string,
+    readable: (projectId: string) => Promise<boolean> = async () => true,
+  ) {
     const out = [];
     for (const binding of await this.tables.bindings()) {
       if (binding.workspaceId !== workspaceId) continue;
+      if (!(await readable(binding.projectId))) continue;
       const run = await this.tables.run(binding.repositoryId);
       const cursor = await this.tables.cursor(binding.repositoryId);
       const project = projectOf(await this.ports.read(binding.projectId));
