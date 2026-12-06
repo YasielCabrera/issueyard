@@ -1,0 +1,208 @@
+# The topology layer (docs/specs/16-testing-and-verification.md, "Layers"):
+# Postgres, a hosted Switchboard behind Caddy's internal CA, two desktop hosts
+# in CI mode, the Renown double, and the Vitest runner, on one network. No
+# service publishes a port, and the project name is the caller's, so lanes
+# and CI jobs don't collide. Start it with tests/topology/run.sh.
+#
+# The services run this checkout from a bind mount (`ph-cli run switchboard`,
+# the code the hosted image runs), with node_modules, dist and .ph in named
+# volumes. The runner hosts the Renown double (alias `renown`) and signs the
+# hosted bot in; the hosted and desktop services wait for what it writes.
+name: ${COMPOSE_PROJECT_NAME:-tl-topology}
+
+x-env: &env
+  HOME: /home/dev
+  npm_config_cache: /home/dev/npm
+
+x-node: &node
+  image: ${TOPOLOGY_IMAGE}
+  working_dir: /work
+  init: true
+  volumes:
+    - ${TOPOLOGY_ROOT}:/work
+    - ${TOPOLOGY_NM:-nm}:/work/node_modules
+    - ${TOPOLOGY_DIST:-dist}:/work/dist
+    - ${TOPOLOGY_PH:-ph}:/work/.ph
+    - home:/home/dev
+
+x-hosted-env: &hosted-env
+  <<: *env
+  PH_USER_DATA_DIR: /data
+  PUBLIC_URL: https://home.test
+  PH_SWITCHBOARD_PUBLIC_URL: https://home.test
+  LOG_LEVEL: info
+  PH_REACTOR_DATABASE_URL: postgres://topology:topology@postgres:5432/reactor
+  DATABASE_URL: postgres://topology:topology@postgres:5432/readmodel
+  AUTH_ENABLED: "true"
+  RESOLVE_CALLER_IDENTITY: "true"
+  DOCUMENT_PERMISSIONS_ENABLED: "true"
+  DEFAULT_PROTECTION: "false"
+  REQUIRE_AUTHENTICATED_CALLER: "true"
+  REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS: /health,/ready,/graphql/ticket-landia-public
+  ATTACHMENT_READS_FOLLOW_DOCUMENT_POLICY: "true"
+  DOCUMENT_MODEL_SUBGRAPHS_ENABLED: "false"
+  INSPECTION_ENABLED: "false"
+  INSPECTION_ADMIN_ENABLED: "true"
+  PH_PRIVACY_ENABLED: "true"
+  TICKET_LANDIA_ALLOWED_ORIGINS: https://app.test
+  RENOWN_URL: http://renown:3100
+
+services:
+  prepare:
+    <<: *node
+    environment:
+      <<: *env
+      PNPM_VERSION: ${PNPM_VERSION}
+    command:
+      - bash
+      - -ec
+      - |
+        npm install --global --silent pnpm@$$PNPM_VERSION
+        pnpm install --frozen-lockfile
+        node tests/desktop/stack.ts --build-only
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: topology
+      POSTGRES_PASSWORD: topology
+      POSTGRES_DB: postgres
+    volumes:
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U topology -d reactor"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  caddy:
+    image: caddy:2-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks:
+      default:
+        aliases: [home.test]
+    depends_on: [hosted]
+
+  hosted:
+    <<: *node
+    restart: on-failure:5
+    environment:
+      <<: *hosted-env
+    volumes:
+      - ${TOPOLOGY_ROOT}:/work
+      - ${TOPOLOGY_NM:-nm}:/work/node_modules
+      - ${TOPOLOGY_DIST:-dist}:/work/dist
+      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - home:/home/dev
+      - hosted:/data
+    command:
+      - bash
+      - -ec
+      - |
+        until [ -f /data/provision.env ]; do sleep 1; done
+        set -a; . /data/provision.env; set +a
+        exec node_modules/.bin/ph-cli run switchboard
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:7879/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 100
+      start_period: 5s
+
+  # A desktop's Switchboard binds 127.0.0.1 (14 §2); forward.mjs, started in
+  # the same container, makes it reachable as desktop-x:8879. (A sidecar that
+  # shares the namespace, as socat would, loses it when the desktop restarts.)
+  #
+  # PGlite opens its stores slowly on a loaded machine, and the Switchboard
+  # exits when a query waits too long for them (a KnexTimeoutError). A restart
+  # finds the stores warm.
+  desktop-a: &desktop
+    <<: *node
+    restart: on-failure:5
+    environment:
+      <<: *env
+      PH_USER_DATA_DIR: /data
+      RENOWN_URL: http://renown:3100
+      TICKET_LANDIA_CONNECT_PORT: "6879"
+      DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent
+    volumes:
+      - ${TOPOLOGY_ROOT}:/work
+      - ${TOPOLOGY_NM:-nm}:/work/node_modules
+      - ${TOPOLOGY_DIST:-dist}:/work/dist
+      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - home:/home/dev
+      - desktop-a:/data
+    command:
+      - bash
+      - -ec
+      - |
+        until curl -s -o /dev/null http://renown:3100/api/switchboard; do sleep 1; done
+        node tests/topology/forward.mjs 8879 7879 &
+        exec node_modules/.bin/ph-cli run desktop --switchboard-port 7879 --connect-port 6879
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:7879/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 100
+      start_period: 5s
+
+  desktop-b:
+    <<: *desktop
+    volumes:
+      - ${TOPOLOGY_ROOT}:/work
+      - ${TOPOLOGY_NM:-nm}:/work/node_modules
+      - ${TOPOLOGY_DIST:-dist}:/work/dist
+      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - home:/home/dev
+      - desktop-b:/data
+
+  runner:
+    <<: *node
+    environment:
+      <<: *env
+      TICKET_LANDIA_TOPOLOGY: "1"
+      NODE_EXTRA_CA_CERTS: /ca/caddy/pki/authorities/local/root.crt
+      TOPOLOGY_VITEST_ARGS: ${TOPOLOGY_VITEST_ARGS:-}
+      TOPOLOGY_HOME_URL: https://home.test
+      TOPOLOGY_DESKTOP_A_URL: http://desktop-a:8879
+      TOPOLOGY_DESKTOP_B_URL: http://desktop-b:8879
+    volumes:
+      - ${TOPOLOGY_ROOT}:/work
+      - ${TOPOLOGY_NM:-nm}:/work/node_modules
+      - ${TOPOLOGY_DIST:-dist}:/work/dist
+      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - home:/home/dev
+      - hosted:/hosted
+      - caddy:/ca:ro
+    networks:
+      default:
+        aliases: [renown]
+    command:
+      - bash
+      - -ec
+      - |
+        until [ -f "$$NODE_EXTRA_CA_CERTS" ]; do sleep 1; done
+        exec node_modules/.bin/vitest run -c tests/topology/vitest.config.ts $$TOPOLOGY_VITEST_ARGS
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      caddy: { condition: service_started }
+
+volumes:
+  nm:
+  dist:
+  ph:
+  home:
+  pg:
+  caddy:
+  hosted:
+  desktop-a:
+  desktop-b:

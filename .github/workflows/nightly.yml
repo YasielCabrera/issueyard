@@ -51,3 +51,28 @@ jobs:
         with:
           name: github-recordings
           path: tests/fixtures/github
+
+  # The [staging] criteria that need a hosted deployment (15, 14): they run
+  # against TICKET_LANDIA_STAGING_URL, the home the operator set up
+  # (15 "Run your own home"). Without that secret there is nothing to test, so
+  # the job says so and passes.
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TICKET_LANDIA_STAGING_URL: ${{ secrets.TICKET_LANDIA_STAGING_URL }}
+    steps:
+      - id: gate
+        run: |
+          if [ -z "$TICKET_LANDIA_STAGING_URL" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The TICKET_LANDIA_STAGING_URL secret isn't set, so there is no staging deployment to test."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm test:staging
