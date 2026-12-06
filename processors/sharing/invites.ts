@@ -1,5 +1,5 @@
 // Owner: lane L2. The `invites` table (03 "Switchboard-private tables").
-import type { Kysely } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 import type { DB, InvitesTable } from "./schema.js";
 
 export type InviteRecord = {
@@ -17,43 +17,140 @@ export type InviteRecord = {
 };
 
 export type InvitesDb = Kysely<DB>;
-export type InviteRow = InvitesTable;
+export type InviteRow = Selectable<InvitesTable>;
+
+const COLUMNS = [
+  "id",
+  "workspace_id",
+  "token_hash",
+  "role",
+  "project_ids",
+  "expires_at",
+  "max_uses",
+  "uses",
+  "created_by",
+  "created_at",
+  "revoked_at",
+] as const;
+
+function record(row: InviteRow): InviteRecord {
+  const projectIds =
+    typeof row.project_ids === "string"
+      ? (JSON.parse(row.project_ids) as string[])
+      : (row.project_ids as string[]);
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    tokenHash: row.token_hash,
+    role: row.role as InviteRecord["role"],
+    projectIds,
+    expiresAt: new Date(row.expires_at),
+    maxUses: row.max_uses,
+    uses: row.uses,
+    createdBy: row.created_by,
+    createdAt: new Date(row.created_at),
+    revokedAt: row.revoked_at ? new Date(row.revoked_at) : null,
+  };
+}
 
 /** Stores a new invite; only the token's hash is kept. */
-export function insertInvite(
-  _db: InvitesDb,
-  _invite: InviteRecord,
+export async function insertInvite(
+  db: InvitesDb,
+  invite: InviteRecord,
 ): Promise<void> {
-  throw new Error("not built: insertInvite");
+  await db
+    .insertInto("invites")
+    .values({
+      id: invite.id,
+      workspace_id: invite.workspaceId,
+      token_hash: invite.tokenHash,
+      role: invite.role,
+      project_ids: JSON.stringify(invite.projectIds),
+      expires_at: invite.expiresAt,
+      max_uses: invite.maxUses,
+      uses: invite.uses,
+      created_by: invite.createdBy,
+      created_at: invite.createdAt,
+      revoked_at: invite.revokedAt,
+    })
+    .execute();
 }
 
 /** The invite whose token hashes to `tokenHash`, whatever its state. */
-export function inviteByHash(
-  _db: InvitesDb,
-  _tokenHash: string,
+export async function inviteByHash(
+  db: InvitesDb,
+  tokenHash: string,
 ): Promise<InviteRecord | undefined> {
-  throw new Error("not built: inviteByHash");
+  const row = await db
+    .selectFrom("invites")
+    .select(COLUMNS)
+    .where("token_hash", "=", tokenHash)
+    .executeTakeFirst();
+  return row ? record(row) : undefined;
 }
 
 /** Every invite of a workspace, newest first. */
-export function invitesOf(
-  _db: InvitesDb,
-  _workspaceId: string,
+export async function invitesOf(
+  db: InvitesDb,
+  workspaceId: string,
 ): Promise<InviteRecord[]> {
-  throw new Error("not built: invitesOf");
+  const rows = await db
+    .selectFrom("invites")
+    .select(COLUMNS)
+    .where("workspace_id", "=", workspaceId)
+    .orderBy("created_at", "desc")
+    .orderBy("id", "desc")
+    .execute();
+  return rows.map((row) => record(row));
 }
 
-/** Marks an invite revoked; false when the workspace has no such invite. */
-export function revokeInviteRow(
-  _db: InvitesDb,
-  _workspaceId: string,
-  _id: string,
-  _at: Date,
+/**
+ * Marks an invite revoked and keeps the first revocation time; false when
+ * the workspace has no such invite.
+ */
+export async function revokeInviteRow(
+  db: InvitesDb,
+  workspaceId: string,
+  id: string,
+  at: Date,
 ): Promise<boolean> {
-  throw new Error("not built: revokeInviteRow");
+  const result = await db
+    .updateTable("invites")
+    .set({ revoked_at: sql`coalesce(revoked_at, ${at})` })
+    .where("workspace_id", "=", workspaceId)
+    .where("id", "=", id)
+    .returning("id")
+    .executeTakeFirst();
+  return result !== undefined;
 }
 
-/** Counts one use against the invite's maximum; false when none is left. */
-export function spendInviteUse(_db: InvitesDb, _id: string): Promise<boolean> {
-  throw new Error("not built: spendInviteUse");
+/**
+ * Counts one use against the invite's maximum; false when none is left or
+ * the invite was revoked in the meantime.
+ */
+export async function spendInviteUse(
+  db: InvitesDb,
+  id: string,
+): Promise<boolean> {
+  const result = await db
+    .updateTable("invites")
+    .set({ uses: sql`uses + 1` })
+    .where("id", "=", id)
+    .where("revoked_at", "is", null)
+    .where(sql<boolean>`uses < max_uses`)
+    .returning("id")
+    .executeTakeFirst();
+  return result !== undefined;
+}
+
+/** Gives back a use that `spendInviteUse` counted for an accept that then failed. */
+export async function refundInviteUse(
+  db: InvitesDb,
+  id: string,
+): Promise<void> {
+  await db
+    .updateTable("invites")
+    .set({ uses: sql`greatest(uses - 1, 0)` })
+    .where("id", "=", id)
+    .execute();
 }
