@@ -432,7 +432,7 @@ describe("trusted-team build", () => {
     const asAlice = {
       ...asBob,
       caller: alice.address.toLowerCase(),
-    } as AdminContext;
+    };
     expect(await roleOf(asAlice, state.global)).toBe("OWNER");
   }, 30_000);
 

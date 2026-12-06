@@ -645,9 +645,9 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
         tracker.call(LEAVE, { workspaceId: duo.workspaceId }, owner),
       ),
     );
-    expect(results.map((result) => result.errors.length).sort()).toEqual([
-      0, 1,
-    ]);
+    expect(
+      results.map((result) => result.errors.length).sort((a, b) => a - b),
+    ).toEqual([0, 1]);
     expect(results.map(code).filter(Boolean)).toEqual(["LAST_OWNER"]);
     expect(await rosterOf(duo.rosters.owners)).toHaveLength(1);
 
