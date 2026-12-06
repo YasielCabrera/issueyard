@@ -13,8 +13,13 @@ ready_url=${SWITCHBOARD_URL:-http://switchboard:7879}/ready
 state=/alerts/state
 mkdir -p "$state"
 
-# One value from one query; empty when the query fails (a failing probe never alerts).
-sql() { psql -d "$1" -X -A -t -q -c "$2" 2>/dev/null || true; }
+# One value from one query; empty when the query fails (a failing probe never
+# alerts). The processors keep their tables in schemas named by a hash, so the
+# search path holds every schema of the database.
+sql() {
+  path=$(psql -d "$1" -X -A -t -q -c "select string_agg(quote_ident(nspname), ',') from pg_namespace where nspname not like 'pg\_%' and nspname <> 'information_schema'" 2>/dev/null || true)
+  psql -d "$1" -X -A -t -q -c "set search_path to $path; $2" 2>/dev/null || true
+}
 
 fire() {
   rule=$1
@@ -55,8 +60,8 @@ yes_if() { if [ "${1:-0}" -gt 0 ] 2>/dev/null; then echo yes; else echo no; fi; 
 credential_days() {
   file=/data/.ph/.renown.json
   [ -f "$file" ] || return 0
-  expires=$(psql -d postgres -X -A -t -q -v content="$(cat "$file")" -c \
-    "select coalesce(extract(epoch from ((:'content'::jsonb #>> '{credential,expirationDate}')::timestamptz)), 0)::bigint" 2>/dev/null || true)
+  expires=$(printf '%s' "select coalesce(extract(epoch from ((:'content'::jsonb #>> '{user,credential,expirationDate}')::timestamptz)), 0)::bigint" |
+    psql -d postgres -X -A -t -q -v content="$(cat "$file")" 2>/dev/null || true)
   [ -n "$expires" ] && [ "$expires" -gt 0 ] || return 0
   echo $(((expires - $(date +%s)) / 86400))
 }
@@ -69,8 +74,8 @@ evaluate() {
   # Processor state
   errored=$(sql reactor "select count(*) from \"ProcessorCursor\" where status = 'errored'")
   [ "$(yes_if "$errored")" = yes ] && fire processor-errored "$errored processors errored"
-  behind=$(sql reactor "select count(*) from \"ProcessorCursor\" c where c.\"processorId\" like '%ticket-index%' and exists (select 1 from operation_index_operations o where o.ordinal > c.\"lastOrdinal\" and o.\"writeTimestampUtcMs\" < now() - interval '60 seconds')")
-  [ "$(yes_if "$behind")" = yes ] && fire ticket-index-behind "ticket-index is more than 60 s behind the newest operation"
+  behind=$(sql reactor "select count(*) from \"ProcessorCursor\" c where exists (select 1 from operation_index_operations o where o.ordinal > c.\"lastOrdinal\" and o.\"writeTimestampUtcMs\" < now() - interval '60 seconds')")
+  [ "$(yes_if "$behind")" = yes ] && fire processor-behind "$behind processors are more than 60 s behind the newest operation"
 
   # Sync
   letters=$(sql reactor "select count(*) from sync_dead_letters where created_at < now() - interval '1 hour'")
@@ -94,7 +99,7 @@ evaluate() {
   fi
 
   # Bot key
-  key=$(sed -n 's/.*"did"[[:space:]]*:[[:space:]]*"\(did:key:[^"]*\)".*/\1/p' /data/.ph/.keypair.json 2>/dev/null | head -n 1)
+  key=$(sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\(did:key:[^"]*\)".*/\1/p' /data/.ph/.renown.json 2>/dev/null | head -n 1)
   if [ -n "$key" ]; then
     foreign=$(sql readmodel "select count(*) from workspaces w where w.bot_app_key <> '$key' and not exists (select 1 from workspace_moves m where m.workspace_id = w.id)")
     [ "$(yes_if "$foreign")" = yes ] && fire bot-key-mismatch "$foreign workspaces name another bot key"

@@ -1,16 +1,19 @@
 // The rehearsal: the reference deployment of deploy/compose.yaml on this
-// machine, with Caddy's own CA, MinIO for the bucket and the Renown double
+// machine, with Caddy's own CA, a local S3 API for the bucket and the Renown double
 // (run in this process, reached by the containers as host.docker.internal).
 // It is what stands in for B2-B5 until a real deployment exists, so the world
 // it builds is a rehearsal and a pass on it is never recorded as staging.
 import { randomBytes } from "node:crypto";
 import dns from "node:dns";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createServer } from "node:http";
 import tls from "node:tls";
-import { RenownDouble, type TestIdentity } from "../../harness/renown/index.ts";
+import {
+  RenownDouble,
+  testWallet,
+  type TestIdentity,
+} from "../../harness/renown/index.ts";
 import { run, type Run } from "../env.ts";
 import { composeArgs } from "./compose-line.ts";
 
@@ -20,7 +23,7 @@ const RENOWN_PORT = 3100;
 const ALERT_PORT = 3101;
 const RENOWN_URL = `http://host.docker.internal:${RENOWN_PORT}`;
 
-export const compose = (args: string[], timeoutMs = 600_000): Run =>
+export const compose = (args: string[], timeoutMs = 600_000): Promise<Run> =>
   run("docker", [...composeArgs, ...args], {
     timeoutMs,
     env: { COMPOSE_ANSI: "never" },
@@ -46,7 +49,7 @@ function resolveRehearsalNames() {
       family?: number,
     ) => void;
     const all =
-      typeof options === "object" && (options as { all?: boolean })?.all;
+      typeof options === "object" && (options as { all?: boolean }).all;
     if (!local.has(host)) {
       return (original as (...args: unknown[]) => unknown)(
         host,
@@ -74,8 +77,8 @@ function writeEnv(
     const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
     if (!match) return line;
     const [, key, current] = match;
-    used.add(key!);
-    if (key! in values) return `${key}=${values[key!]}`;
+    used.add(key);
+    if (key in values) return `${key}=${values[key]}`;
     if (current === "")
       throw new Error(
         `deploy/.env.example leaves ${key} blank and the rehearsal doesn't set it`,
@@ -103,7 +106,10 @@ fetch(u.origin + "/console", { method: "POST", body: new URLSearchParams({
  * browser is a stub that approves the CLI's key for `account` on the double.
  * With `fresh`, the volume's keypair is deleted first, so the bot is new.
  */
-export function signInBot(account: string, fresh: boolean): string {
+export async function signInBot(
+  account: string,
+  fresh: boolean,
+): Promise<string> {
   const script = `
 set -e
 export HOME=/tmp PH_USER_DATA_DIR=/data
@@ -112,8 +118,8 @@ mkdir -p /data/.stub /data/.ph
 printf '%s' "$STUB" > /data/.stub/xdg-open
 chmod +x /data/.stub/xdg-open
 cd /data
-export PATH=/data/.stub:$PATH
-/app/node_modules/.bin/ph-cli login --renown-url "$RENOWN" --timeout 90
+export PATH=/data/.stub:$PATH BROWSER=/data/.stub/xdg-open
+grep -q credential /data/.ph/.renown.json 2>/dev/null || /app/node_modules/.bin/ph-cli login --renown-url "$RENOWN" --timeout 90
 /app/node_modules/.bin/ph-cli login --show-did --renown-url "$RENOWN"
 rm -rf /data/.stub
 chown -R 1000:1000 /data/.ph
@@ -121,7 +127,7 @@ chmod 600 /data/.ph/.keypair.json /data/.ph/.renown.json
 `;
   const output = mustSucceed(
     `ph login as ${account}`,
-    compose([
+    await compose([
       "run",
       "--rm",
       "--no-deps",
@@ -183,7 +189,7 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
     port: RENOWN_PORT,
     publicUrl: RENOWN_URL,
   });
-  for (const name of ["staging-bot", "staging-bot-2"]) renown.account(name);
+  renown.account("staging-bot");
   const identities = {
     operator: await renown.identity("staging-operator", "user"),
     allowed: await renown.identity("staging-allowed", "user"),
@@ -195,7 +201,7 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
     request.on("data", (chunk: Buffer) => (body += chunk.toString()));
     request.on("end", () => {
       try {
-        delivered.push(JSON.parse(body));
+        delivered.push(JSON.parse(body) as RehearsalWorld["delivered"][number]);
       } catch {
         // not an alert
       }
@@ -206,9 +212,9 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
   const secret = (bytes: number) => randomBytes(bytes).toString("base64");
   writeEnv(
     {
-      POSTGRES_PASSWORD: randomBytes(12).toString("hex"),
-      HOME_DOMAIN: DOMAINS[0]!,
-      APP_DOMAIN: DOMAINS[1]!,
+      POSTGRES_PASSWORD: "rehearsal",
+      HOME_DOMAIN: DOMAINS[0],
+      APP_DOMAIN: DOMAINS[1],
       PUBLIC_URL: homeUrl,
       PH_SWITCHBOARD_PUBLIC_URL: homeUrl,
       ADMINS: identities.operator.address,
@@ -223,9 +229,10 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
       TICKET_LANDIA_CONNECT_URL: `https://${DOMAINS[1]}`,
     },
     {
-      S3_DOMAIN: DOMAINS[2]!,
+      S3_DOMAIN: DOMAINS[2],
       CADDY_GLOBAL_OPTION: "local_certs",
-      NODE_EXTRA_CA_CERTS: "/caddy/caddy/pki/authorities/local/root.crt",
+      NODE_EXTRA_CA_CERTS: "/ca/root.crt",
+      CADDY_ROOT_CERT: "./rehearsal/caddy-root.crt",
       PH_ATTACHMENT_S3_FORCE_PATH_STYLE: "true",
       RENOWN_URL,
       ALERT_WEBHOOK_URL: `http://host.docker.internal:${ALERT_PORT}/alerts`,
@@ -234,25 +241,25 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
 
   mustSucceed(
     "compose up (services without the Switchboard)",
-    compose([
+    await compose([
       "up",
       "-d",
       "--no-build",
       "--no-deps",
       "postgres",
       "caddy",
-      "minio",
-      "minio-bucket",
+      "s3",
     ]),
   );
-  const folder = mkdtempSync(path.join(tmpdir(), "rehearsal-ca-"));
-  const rootCrt = path.join(folder, "root.crt");
+  const rootCrt = path.join(root, "deploy/rehearsal/caddy-root.crt");
   await eventually(
     "Caddy's root certificate",
     async () =>
-      compose(
-        ["cp", "caddy:/data/caddy/pki/authorities/local/root.crt", rootCrt],
-        30_000,
+      (
+        await compose(
+          ["cp", "caddy:/data/caddy/pki/authorities/local/root.crt", rootCrt],
+          30_000,
+        )
       ).code === 0,
     60_000,
   );
@@ -261,18 +268,19 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
     readFileSync(rootCrt, "utf8"),
   ]);
 
-  const botKey = signInBot("staging-bot", false);
+  const botKey = await signInBot("staging-bot", false);
+  // A double that started after the login has no credential for the key the volume holds.
+  await renown.issue(testWallet("staging-bot"), botKey, "ticket-landia-bot");
   mustSucceed(
     "compose up",
-    compose([
+    await compose([
       "up",
       "-d",
       "--no-build",
       "switchboard",
       "connect",
       "caddy",
-      "minio",
-      "minio-bucket",
+      "s3",
       "backup",
       "monitor",
     ]),

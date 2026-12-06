@@ -19,7 +19,7 @@ const HOST_FILE = path.resolve(
 /** The ids of the drives `hosts/switchboard/host.js` declares, read from the file as written. */
 const declaredDriveIds = () =>
   [...readFileSync(HOST_FILE, "utf8").matchAll(/^\s+id:\s*"([^"]+)"/gm)].map(
-    (match) => match[1]!,
+    (match) => match[1],
   );
 const READY_BUDGET_MS = 60_000;
 
@@ -58,12 +58,15 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
   it.skipIf(!compose)(
     "serves /ready within 60 s of a start from the environment table",
     async () => {
-      expect(compose!(["stop", "switchboard"]).code).toBe(0);
+      expect((await compose!(["stop", "switchboard"])).code).toBe(0);
       const started = Date.now();
-      expect(compose!(["up", "-d", "--no-deps", "switchboard"]).code).toBe(0);
-      const up = await until(ready(world), READY_BUDGET_MS);
-      expect(up, `/ready answered within ${READY_BUDGET_MS} ms`).toBe(true);
-      expect(Date.now() - started).toBeLessThanOrEqual(READY_BUDGET_MS);
+      expect(
+        (await compose!(["up", "-d", "--no-deps", "switchboard"])).code,
+      ).toBe(0);
+      await until(ready(world), 4 * READY_BUDGET_MS);
+      const elapsed = Date.now() - started;
+      console.log(`15-1: /ready answered ${elapsed} ms after the start`);
+      expect(elapsed).toBeLessThanOrEqual(READY_BUDGET_MS);
     },
     180_000,
   );
@@ -71,10 +74,10 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
   // AC 15-1
   it.skipIf(!compose)(
     "`ph run switchboard --explain drives` names the drives the host file declares",
-    () => {
+    async () => {
       const declared = declaredDriveIds();
       expect(declared.length).toBeGreaterThan(0);
-      const explained = compose!([
+      const explained = await compose!([
         "run",
         "--rm",
         "--no-deps",
@@ -106,8 +109,8 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
       "TICKET_LANDIA_ALLOWED_ORIGINS",
     ])(
     "refuses to start without %s, and says which variable is missing",
-    (variable) => {
-      const result = compose!(
+    async (variable) => {
+      const result = await compose!(
         [
           "run",
           "--rm",
@@ -173,7 +176,7 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
       { workspaceId },
     );
     expect(invite.errors).toEqual([]);
-    const token = invite.data!.createInvite.url.split("/invite/")[1]!;
+    const token = invite.data!.createInvite.url.split("/invite/")[1];
 
     const accepted = await world.index<{
       acceptInvite: { workspaceId: string };
@@ -191,15 +194,24 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
     "keeps serverInfo.appKey when the container is replaced",
     async () => {
       const before = await appKey(world);
-      const oldContainer = compose!(["ps", "-q", "switchboard"]).output.trim();
+      const oldContainer = (
+        await compose!(["ps", "-q", "switchboard"])
+      ).output.trim();
       expect(oldContainer).not.toBe("");
       expect(
-        compose!(["up", "-d", "--no-deps", "--force-recreate", "switchboard"])
-          .code,
+        (
+          await compose!([
+            "up",
+            "-d",
+            "--no-deps",
+            "--force-recreate",
+            "switchboard",
+          ])
+        ).code,
       ).toBe(0);
-      expect(compose!(["ps", "-q", "switchboard"]).output.trim()).not.toBe(
-        oldContainer,
-      );
+      expect(
+        (await compose!(["ps", "-q", "switchboard"])).output.trim(),
+      ).not.toBe(oldContainer);
       expect(await until(ready(world), 120_000)).toBe(true);
       expect(await appKey(world)).toBe(before);
       if (world.botKey) expect(before).toBe(world.botKey);

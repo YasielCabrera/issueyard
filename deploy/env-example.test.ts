@@ -27,6 +27,7 @@ const DEPLOYMENT_ONLY = new Set([
   "S3_DOMAIN",
   "CADDY_GLOBAL_OPTION",
   "NODE_EXTRA_CA_CERTS",
+  "CADDY_ROOT_CERT",
   "TICKET_LANDIA_CSP_CONNECT_SRC",
   "BACKUP_INTERVAL_SECONDS",
   "BACKUP_KEEP_DAYS",
@@ -48,8 +49,8 @@ function hostedColumn(): Map<string, Kind> {
   const kinds = new Map<string, Kind>();
   for (const line of section.split("\n")) {
     const cells = line.split("|").map((cell) => cell.trim());
-    if (cells.length < 5 || !cells[1]!.startsWith("`")) continue;
-    const hosted = cells[3]!;
+    if (cells.length < 5 || !cells[1].startsWith("`")) continue;
+    const hosted = cells[3];
     const lead = hosted.replace(
       /^(Never set|Unset|None)(.*)$/s,
       (_all, word: string, rest: string) =>
@@ -60,18 +61,18 @@ function hostedColumn(): Map<string, Kind> {
       : /^(Never set|Unset|None)-$/.test(lead)
         ? "unset"
         : "set";
-    for (const match of cells[1]!.matchAll(/`([A-Z][A-Z0-9_]*)`/g)) {
-      if (!DERIVED.has(match[1]!)) kinds.set(match[1]!, kind);
+    for (const match of cells[1].matchAll(/`([A-Z][A-Z0-9_]*)`/g)) {
+      if (!DERIVED.has(match[1])) kinds.set(match[1], kind);
     }
   }
   return kinds;
 }
 
 const declared = new Set(
-  [...example.matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]!),
+  [...example.matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]),
 );
 const active = new Set(
-  [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]!),
+  [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]),
 );
 
 describe("deploy/.env.example", () => {

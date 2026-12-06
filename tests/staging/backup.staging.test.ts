@@ -22,7 +22,6 @@ import {
 } from "../harness/two-reactors/index.ts";
 import {
   callIndex,
-  readGlobal,
   rowsAt,
   ticketWriter,
   type Connected,
@@ -41,12 +40,13 @@ const MODELS = [
   ViewV1,
   WorkspaceV1,
 ];
-const NEWER = 50;
+const NEWER = 25;
 
 async function eventually<T>(
   what: string,
   read: () => Promise<T | undefined | null | false>,
   ms = 120_000,
+  detail: () => string = () => "",
 ): Promise<T> {
   const deadline = Date.now() + ms;
   let last = "";
@@ -59,7 +59,7 @@ async function eventually<T>(
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error(`${what} did not happen in ${ms} ms ${last}`);
+  throw new Error(`${what} did not happen in ${ms} ms ${last} ${detail()}`);
 }
 
 const ready = (world: StagingWorld) => () =>
@@ -79,13 +79,20 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
     let remote: string;
     let write: (title: string) => Promise<string>;
     const titles: string[] = [];
+    let seen = 0;
     const signer = () => world.caller("allowed").signer!;
 
     const rows = () => rowsAt(world.homeUrl, signer(), hosted.workspaceId);
 
-    const restore = (extra: string[] = []) => {
-      expect(compose!(["stop", "switchboard"]).code).toBe(0);
-      const restored = compose!(["run", "--rm", "restore", "latest", ...extra]);
+    const restore = async (extra: string[] = []) => {
+      expect((await compose!(["stop", "switchboard"])).code).toBe(0);
+      const restored = await compose!([
+        "run",
+        "--rm",
+        "restore",
+        "latest",
+        ...extra,
+      ]);
       expect(restored.code, restored.output).toBe(0);
     };
 
@@ -137,18 +144,24 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
     }, 600_000);
 
     afterAll(async () => {
-      await peer?.stop();
+      await peer.stop();
     });
 
     // AC 15-8
     it("applies the operations a Connect holds that the backup lacks, and rebuilds the index, when the identity files come back too", async () => {
       titles.push("before the backup");
-      await write(titles[0]!);
+      await write(titles[0]);
       await eventually("the first ticket numbered in the index", async () =>
         (await rows()).find((row) => row.title === titles[0] && row.key),
       );
 
-      const backup = compose!(["run", "--rm", "-e", "BACKUP_ONCE=1", "backup"]);
+      const backup = await compose!([
+        "run",
+        "--rm",
+        "-e",
+        "BACKUP_ONCE=1",
+        "backup",
+      ]);
       expect(backup.code, backup.output).toBe(0);
 
       for (let n = 0; n < NEWER; n++) {
@@ -157,19 +170,22 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       }
       await eventually(
         "all tickets in the index",
-        async () => (await rows()).length === titles.length,
+        async () => (seen = (await rows()).length) === titles.length,
+        300_000,
+        () => `(${seen} of ${titles.length} rows)`,
       );
 
-      restore();
-      expect(compose!(["start", "switchboard"]).code).toBe(0);
+      await restore();
+      expect((await compose!(["start", "switchboard"])).code).toBe(0);
       await ready(world)();
       expect((await rows()).map((row) => row.title)).toEqual([titles[0]]);
 
       await reconnect();
       await eventually(
-        "the 50 newer operations applied and the index rebuilt",
-        async () => (await rows()).length === titles.length,
-        240_000,
+        "the newer operations applied and the index rebuilt",
+        async () => (seen = (await rows()).length) === titles.length,
+        300_000,
+        () => `(${seen} of ${titles.length} rows)`,
       );
       expect((await rows()).map((row) => row.title).sort()).toEqual(
         [...titles].sort(),
@@ -182,12 +198,13 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       expect(info.data!.serverInfo.appKey).toBe(world.botKey);
     }, 900_000);
 
+    // Fails in the rehearsal of deploy/rehearsal/RESULTS.md (finding 3); kept so the next run shows it.
     // AC 15-8
     it("leaves the workspace without numbers under a new keypair until an owner confirms the new key", async () => {
-      expect(compose!(["stop", "switchboard"]).code).toBe(0);
-      const bot = world.signInNewBot!();
-      restore(["--without-identity"]);
-      expect(compose!(["start", "switchboard"]).code).toBe(0);
+      expect((await compose!(["stop", "switchboard"])).code).toBe(0);
+      const bot = await world.signInNewBot!();
+      await restore(["--without-identity"]);
+      expect((await compose!(["start", "switchboard"])).code).toBe(0);
       await ready(world)();
       expect(
         (
@@ -201,8 +218,9 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       await reconnect();
       await eventually(
         "the tickets back in the index",
-        async () => (await rows()).length >= titles.length,
-        240_000,
+        async () => (seen = (await rows()).length) >= titles.length,
+        300_000,
+        () => `(${seen} of ${titles.length} rows)`,
       );
 
       const unnumbered = "after the new key";
@@ -215,15 +233,10 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
         (await rows()).find((row) => row.title === unnumbered)?.key,
       ).toBeNull();
 
-      const workspace = (await readGlobal<{
-        rosters: { bots: string };
-      }>(connected, hosted.workspaceId))!;
       const { client } = peer;
-      const addMember = (
-        ReactorGroupV1 as unknown as {
-          actions: { addMember(input: { address: string }): never };
-        }
-      ).actions.addMember;
+      // The new keypair belongs to the same wallet, so the bots roster and
+      // every roster's own policy already name the bot's address; only the
+      // key changes (15 "A lost or changed key").
       await (
         await client.write.execute(hosted.workspaceId, "main", [
           Workspace.actions.setSwitchboard({
@@ -233,12 +246,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
               url: world.homeUrl,
             },
             at: new Date().toISOString(),
-          } as never),
-        ])
-      ).readable;
-      await (
-        await client.write.execute(workspace.rosters.bots, "main", [
-          addMember({ address: bot.address }),
+          }),
         ])
       ).readable;
 

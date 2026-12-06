@@ -6,8 +6,8 @@
 #
 #   cp deploy/.env.example deploy/.env      # then fill it in
 #   docker compose --env-file deploy/.env -f deploy/compose.yaml up -d
-#   # with a local MinIO bucket behind Caddy TLS (no cloud S3):
-#   docker compose --env-file deploy/.env -f deploy/compose.yaml --profile minio up -d
+#   # with a local S3 API behind Caddy TLS (no cloud bucket):
+#   docker compose --env-file deploy/.env -f deploy/compose.yaml --profile s3 up -d
 #
 # Before the first start, sign the bot in and put its two files in the
 # `switchboard-data` volume (15 "Signing in a hosted bot").
@@ -45,7 +45,10 @@ services:
       NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
     volumes:
       - switchboard-data:/data
-      - caddy-data:/caddy:ro
+      # Caddy's own root certificate, when it signs with its own CA
+      # (CADDY_GLOBAL_OPTION=local_certs): the volume's copy isn't readable by
+      # the image's user, so copy it out first (deploy/.env.example).
+      - ${CADDY_ROOT_CERT:-/dev/null}:/ca/root.crt:ro
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -76,34 +79,15 @@ services:
       - caddy-data:/data
     depends_on: [switchboard, connect]
 
-  minio:
-    profiles: [minio]
-    image: minio/minio
+  # A local S3 API for the rehearsal and for a host with no cloud bucket: it
+  # makes the bucket at start and accepts any key, so it is for tests, never
+  # for data you keep. MinIO's images left Docker Hub, hence S3Mock.
+  s3:
+    profiles: [s3]
+    image: adobe/s3mock:${S3MOCK_VERSION:-latest}
     restart: unless-stopped
-    command: server /data
     environment:
-      MINIO_ROOT_USER: ${PH_ATTACHMENT_S3_ACCESS_KEY_ID:-minio}
-      MINIO_ROOT_PASSWORD: ${PH_ATTACHMENT_S3_SECRET_ACCESS_KEY:-change-me-minio}
-      MINIO_API_CORS_ALLOW_ORIGIN: ${TICKET_LANDIA_CONNECT_URL:-*}
-    volumes:
-      - minio-data:/data
-
-  # Makes the bucket the local MinIO serves (a cloud bucket is made by hand).
-  minio-bucket:
-    profiles: [minio]
-    image: minio/mc
-    restart: "no"
-    entrypoint:
-      - sh
-      - -c
-      - >-
-        until mc alias set local http://minio:9000 "$$USER" "$$SECRET"; do sleep 2; done;
-        mc mb --ignore-existing "local/$$BUCKET"
-    environment:
-      USER: ${PH_ATTACHMENT_S3_ACCESS_KEY_ID:-minio}
-      SECRET: ${PH_ATTACHMENT_S3_SECRET_ACCESS_KEY:-change-me-minio}
-      BUCKET: ${PH_ATTACHMENT_S3_BUCKET:-ticket-landia}
-    depends_on: [minio]
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ${PH_ATTACHMENT_S3_BUCKET:-ticket-landia}
 
   # Hourly backups of both databases and the bot identity (deploy/backup).
   backup: &backup
@@ -164,6 +148,5 @@ volumes:
   postgres-data:
   switchboard-data:
   caddy-data:
-  minio-data:
   backup-data:
   alerts-data:

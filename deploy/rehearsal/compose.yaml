@@ -1,6 +1,6 @@
 # Layered over deploy/compose.yaml to rehearse the reference deployment on one
 # machine, with no domain and no cloud services: Caddy signs with its own CA,
-# the names below resolve to it inside the compose network, MinIO stands in
+# the names below resolve to it inside the compose network, S3Mock stands in
 # for the S3 bucket, and the stack's Renown is the test double that
 # tests/staging/rehearsal runs on the host. A pass here is a rehearsal, never
 # a staging pass (deploy/rehearsal/README.md).

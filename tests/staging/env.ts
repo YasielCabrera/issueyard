@@ -1,7 +1,7 @@
 // What a staging run reads from the environment (deploy/rehearsal/README.md
 // lists them with an example). The suite is for a deployment someone set up
 // by "Run your own home" (15), so nothing here has a default.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { composeArgs } from "./rehearsal/compose-line.ts";
 
 export const stagingUrl = (process.env.TICKET_LANDIA_STAGING_URL ?? "").replace(
@@ -21,19 +21,26 @@ export type Run = { code: number; output: string };
 export function run(
   command: string,
   args: string[],
-  options: { timeoutMs?: number; input?: string; env?: NodeJS.ProcessEnv } = {},
-): Run {
-  const result = spawnSync(command, args, {
-    encoding: "utf8",
-    timeout: options.timeoutMs ?? 180_000,
-    maxBuffer: 64 * 1024 * 1024,
-    input: options.input,
-    env: { ...process.env, ...options.env, MSYS_NO_PATHCONV: "1" },
+  options: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
+): Promise<Run> {
+  // Asynchronous: in a rehearsal this process also hosts the Renown double,
+  // which the containers call while a command runs.
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      env: { ...process.env, ...options.env, MSYS_NO_PATHCONV: "1" },
+    });
+    let output = "";
+    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    const timer = setTimeout(
+      () => child.kill("SIGKILL"),
+      options.timeoutMs ?? 180_000,
+    );
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code: code ?? -1, output });
+    });
   });
-  return {
-    code: result.status ?? -1,
-    output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
-  };
 }
 
 /**
@@ -44,7 +51,7 @@ export function run(
  * run without it skips them, which a report shows as skipped, never passed.
  */
 export function operatorCompose():
-  | ((args: string[], timeoutMs?: number) => Run)
+  | ((args: string[], timeoutMs?: number) => Promise<Run>)
   | undefined {
   const line = (
     process.env.TICKET_LANDIA_STAGING_COMPOSE ??
@@ -52,5 +59,5 @@ export function operatorCompose():
   ).trim();
   if (!line) return undefined;
   const [command, ...base] = line.split(/\s+/);
-  return (args, timeoutMs) => run(command!, [...base, ...args], { timeoutMs });
+  return (args, timeoutMs) => run(command, [...base, ...args], { timeoutMs });
 }

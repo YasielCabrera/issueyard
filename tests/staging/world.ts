@@ -30,10 +30,10 @@ export type StagingWorld = {
   botKey?: string;
   caller(role: Role): Caller;
   /**
-   * Replaces the hosted bot's keypair with a new one signed in as `bot-2`
+   * Replaces the hosted bot's keypair with a new one of the same wallet
    * (15 "A lost or changed key"), with the Switchboard stopped; rehearsal only.
    */
-  signInNewBot?(): { appKey: string; address: string };
+  signInNewBot?(): Promise<{ appKey: string; address: string }>;
   /** What the alert destination received, when this run hosts it (a rehearsal). */
   delivered?: { rule: string; at: string; detail: string }[];
   index<T = Record<string, unknown>>(
@@ -75,13 +75,15 @@ function tokenCaller(role: Role): Caller {
   const name = `TICKET_LANDIA_STAGING_TOKEN_${role.toUpperCase()}`;
   return {
     role,
-    async token() {
+    token() {
       const token = process.env[name];
-      if (!token)
-        throw new Error(
-          `${name} is not set: a bearer token of the ${role} address`,
-        );
-      return token;
+      return token
+        ? Promise.resolve(token)
+        : Promise.reject(
+            new Error(
+              `${name} is not set: a bearer token of the ${role} address`,
+            ),
+          );
     },
   };
 }
@@ -120,13 +122,10 @@ export function stagingWorld(): Promise<StagingWorld> {
         renown: started.renown,
         botKey: started.botKey,
         delivered: started.delivered,
-        signInNewBot: () => {
-          const { signInBot } = stack;
-          return {
-            appKey: signInBot("staging-bot-2", true),
-            address: started.renown.account("staging-bot-2"),
-          };
-        },
+        signInNewBot: async () => ({
+          appKey: await stack.signInBot("staging-bot", true),
+          address: started.renown.account("staging-bot"),
+        }),
       },
     );
   })();
