@@ -134,12 +134,23 @@ export async function cancelMove(deps: MoveDeps): Promise<void> {
   await call(deps.local, deps, "CANCEL", deps.cloudUrl);
 }
 
+type Remote = {
+  meta: {
+    name: string;
+    collectionId: { equals(other: unknown): boolean };
+    peer?: { manifest?: unknown };
+  };
+};
 type SyncManager = {
-  list(): { meta: { name: string } }[];
+  list(): Remote[];
   add(
     name: string,
     collection: unknown,
     channel: { type: "gql"; parameters: { url: string } },
+    filter?: unknown,
+    options?: unknown,
+    id?: string,
+    peer?: unknown,
   ): Promise<unknown>;
   remove(name: string): Promise<unknown>;
 };
@@ -163,7 +174,11 @@ function syncManager(): SyncManager {
 /**
  * The real carrier: a second remote of each drive on the cloud, beside the
  * desktop's. `addRemoteDrive` would add none, because it skips a drive that
- * already has a remote.
+ * already has a remote. The cloud holds none of the drive yet, so no exchange
+ * has told the new remote what the cloud supports, and a remote with an
+ * unknown peer holds every document back. The desktop's manifest is passed
+ * instead: the move needs both Switchboards on the same release (15 "Move a
+ * workspace to a cloud home", step 1).
  */
 export const carryDrives: MoveDeps["carry"] = async (cloudUrl, driveIds) => {
   const sync = syncManager();
@@ -171,10 +186,20 @@ export const carryDrives: MoveDeps["carry"] = async (cloudUrl, driveIds) => {
   for (const driveId of driveIds) {
     const name = carrierName(driveId);
     if (sync.list().some((remote) => remote.meta.name === name)) continue;
-    await sync.add(name, DriveCollectionId.forDrive(driveId), {
-      type: "gql",
-      parameters: { url },
-    });
+    const collection = DriveCollectionId.forDrive(driveId);
+    const manifest = sync
+      .list()
+      .find((remote) => remote.meta.collectionId.equals(collection))?.meta
+      .peer?.manifest;
+    await sync.add(
+      name,
+      collection,
+      { type: "gql", parameters: { url } },
+      undefined,
+      undefined,
+      undefined,
+      manifest,
+    );
   }
 };
 

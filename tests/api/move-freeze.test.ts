@@ -137,7 +137,7 @@ describe("the freeze", () => {
     expect((await phase(alice, "CANCEL")).errors).toEqual([]);
   }, 180_000);
 
-  // AC 02-11, 04-16
+  // AC 02-11, AC 04-16
   it("refuses CANCEL once SET_SWITCHBOARD has named another Switchboard", async () => {
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
     const write = await tracker.switchboard.client.write.execute(

@@ -22,7 +22,7 @@ const facts = {
 };
 
 describe("who is offered the move", () => {
-  // AC 04-16, 12-19
+  // AC 04-16, AC 12-19
   it("offers it to an owner, on the desktop that owns the workspace, when the home is hosted", () => {
     expect(moveOffered(facts)).toBe(true);
     for (const role of ["admin", "member", "guest", null] as const)
@@ -72,7 +72,7 @@ function entry(
 }
 
 describe("Settings → Workspace → Move workspace", () => {
-  // AC 04-16, 12-19
+  // AC 04-16, AC 12-19
   it("shows the entry only where the move is offered", () => {
     entry();
     expect(screen.getByRole("button", { name: t("move.open") })).toBeTruthy();
@@ -90,7 +90,7 @@ describe("Settings → Workspace → Move workspace", () => {
     }
   });
 
-  // AC 04-16, 12-19
+  // AC 04-16, AC 12-19
   it("names the cloud home and what must be connected again, then runs the phases in order and asks once more before the handover", async () => {
     const user = userEvent.setup();
     const { local, cloud, carried, signed } = entry();

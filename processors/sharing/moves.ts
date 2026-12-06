@@ -1,6 +1,6 @@
 // Owner: lane L7b. The `workspace_moves` table (02 "Moving a workspace to a cloud home"): a row in state `moving` is the flag that freezes a workspace's authoritative jobs.
 import type { Kysely } from "kysely";
-import { resetWorkspaceMoving } from "../shared/moving.js";
+import { resetWorkspaceMoving } from "../shared/index.js";
 import type { DB } from "./schema.js";
 
 export type MovesDb = Kysely<DB>;

@@ -15,15 +15,22 @@
  */
 import { setGrant, type Action } from "document-model";
 import { Account } from "../../document-models/account/index.js";
-import { numberWaitingTickets } from "../../processors/allocator/index.js";
-import { dropSlug, reserveSlug } from "../../processors/allocator/index.js";
+import {
+  dropSlug,
+  numberWaitingTickets,
+  reserveSlug,
+} from "../../processors/allocator/index.js";
 import {
   rosterPolicy,
   setWorkspaceMoving,
   type Policy,
 } from "../../processors/shared/index.js";
-import { clearMove, moveOf, saveMove } from "../../processors/sharing/moves.js";
-import { sharing } from "../../processors/sharing/index.js";
+import {
+  clearMove,
+  moveOf,
+  saveMove,
+  sharing,
+} from "../../processors/sharing/index.js";
 import {
   accountInfo,
   requireBot,
@@ -48,7 +55,16 @@ type Args = { workspaceId: string; phase: MovePhase; peerUrl: string };
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-function peerOrigin(context: AdminContext, peerUrl: string): string {
+/**
+ * The origin of the other Switchboard. The desktop's own calls need `https` or
+ * loopback; the cloud only records where the desktop is, and a desktop that is
+ * reachable by name (the topology's) is no reason to refuse the move.
+ */
+function peerOrigin(
+  context: AdminContext,
+  peerUrl: string,
+  strict: boolean,
+): string {
   let url: URL;
   try {
     url = new URL(peerUrl);
@@ -56,7 +72,10 @@ function peerOrigin(context: AdminContext, peerUrl: string): string {
     return invalid("peerUrl", "The other Switchboard's URL isn't a URL.");
   }
   const local = url.protocol === "http:" && LOOPBACK.has(url.hostname);
-  if (url.protocol !== "https:" && !local)
+  if (
+    url.protocol !== "https:" &&
+    !(local || (!strict && url.protocol === "http:"))
+  )
     invalid(
       "peerUrl",
       "A move runs over https, or between this computer's own Switchboards.",
@@ -198,7 +217,7 @@ async function prepare(
   requireBot(context);
   if (!(await accountInfo(context)))
     fail("NOT_HOME", "This Switchboard isn't this account's home.");
-  const origin = peerOrigin(context, args.peerUrl);
+  const origin = peerOrigin(context, args.peerUrl, false);
   const state = await heldWorkspace(context, args.workspaceId);
   if (state) {
     await requireOwner(context, state);
@@ -227,7 +246,7 @@ async function freeze(
   await requireOwnedWorkspace(context, args.workspaceId);
   const { state } = await workspaceOf(context, args.workspaceId);
   await requireOwner(context, state);
-  const origin = peerOrigin(context, args.peerUrl);
+  const origin = peerOrigin(context, args.peerUrl, true);
   const db = await sharing();
   const known = await moveOf(db, args.workspaceId);
   await saveMove(db, {
