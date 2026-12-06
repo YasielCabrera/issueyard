@@ -1,0 +1,94 @@
+# The reference deployment of docs/specs/15-deployment-and-operations.md,
+# "Run your own home": Postgres, the hosted Switchboard, the hosted Connect and
+# Caddy, which terminates TLS for both origins. With a real domain pointing at
+# this host, Caddy gets Let's Encrypt certificates by itself. Without one,
+# CADDY_GLOBAL_OPTION=local_certs makes it sign with its own CA.
+#
+#   cp deploy/.env.example deploy/.env      # then fill it in
+#   docker compose --env-file deploy/.env -f deploy/compose.yaml up -d
+#   # with a local MinIO bucket behind Caddy TLS (no cloud S3):
+#   docker compose --env-file deploy/.env -f deploy/compose.yaml --profile minio up -d
+#
+# Before the first start, sign the bot in and put its two files in the
+# `switchboard-data` volume (15 "Signing in a hosted bot").
+name: ticket-landia
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ticket-landia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticket-landia -d reactor"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  switchboard:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: switchboard
+    image: ticket-landia-switchboard:${TICKET_LANDIA_IMAGE_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    env_file: .env
+    environment:
+      PH_REACTOR_DATABASE_URL: postgres://ticket-landia:${POSTGRES_PASSWORD}@postgres:5432/reactor
+      DATABASE_URL: postgres://ticket-landia:${POSTGRES_PASSWORD}@postgres:5432/readmodel
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
+    volumes:
+      - switchboard-data:/data
+      - caddy-data:/caddy:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  connect:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: connect
+    image: ticket-landia-connect:${TICKET_LANDIA_IMAGE_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    environment:
+      TICKET_LANDIA_HOME_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+      PH_CONNECT_CONFIG_JSON: ${PH_CONNECT_CONFIG_JSON:-}
+      TICKET_LANDIA_CSP_CONNECT_SRC: ${TICKET_LANDIA_CSP_CONNECT_SRC:-}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      HOME_DOMAIN: ${HOME_DOMAIN:?set HOME_DOMAIN}
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      S3_DOMAIN: ${S3_DOMAIN:-s3.invalid}
+      CADDY_GLOBAL_OPTION: ${CADDY_GLOBAL_OPTION:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [switchboard, connect]
+
+  minio:
+    profiles: [minio]
+    image: minio/minio
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${PH_ATTACHMENT_S3_ACCESS_KEY_ID:-minio}
+      MINIO_ROOT_PASSWORD: ${PH_ATTACHMENT_S3_SECRET_ACCESS_KEY:-change-me-minio}
+    volumes:
+      - minio-data:/data
+
+volumes:
+  postgres-data:
+  switchboard-data:
+  caddy-data:
+  minio-data:
