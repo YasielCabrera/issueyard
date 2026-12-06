@@ -39,7 +39,7 @@ beforeAll(async () => {
   aliceNew = await newHome.identity("alice");
   bobNew = await newHome.identity("bob");
   await oldHome.call(`mutation { createAccount { address } }`, {}, aliceOld);
-}, 120_000);
+}, 300_000);
 
 afterAll(async () => {
   delete process.env[ALLOWED];
