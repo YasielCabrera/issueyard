@@ -5,6 +5,7 @@
 // reactor). Developers use it to inspect drives, documents and operation
 // history; it is never installed or deployed.
 import connect from "../connect/host.js";
+import switchboard, { withoutHostedGuard } from "../switchboard/host.js";
 
 /** @satisfies {PHHost} */
 export default {
@@ -22,6 +23,8 @@ export default {
     // The switchboard host, bound to loopback.
     "dev-switchboard": {
       host: "switchboard",
+      // Development has no hosted environment: the start guard is out.
+      runner: { plugins: withoutHostedGuard(switchboard.runner.plugins) },
       config: { switchboard: { server: { host: "127.0.0.1" } } },
     },
 

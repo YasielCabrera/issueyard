@@ -9,6 +9,20 @@ const SYSTEM_DRIVE = {
   name: "ticket-landia system",
 };
 
+const HOSTED_GUARD = "./hosts/switchboard/plugins/hosted-guard.js";
+
+/**
+ * The composition for a host that is not hosted (desktop, dev, vetra): the
+ * hosted start guard is taken out.
+ * @param {readonly (string | { module: string })[]} plugins
+ */
+export function withoutHostedGuard(plugins) {
+  return plugins.filter(
+    (plugin) =>
+      (typeof plugin === "string" ? plugin : plugin.module) !== HOSTED_GUARD,
+  );
+}
+
 /** @satisfies {PHHost} */
 export default {
   name: "ticket-landia-switchboard",
@@ -28,6 +42,8 @@ export default {
     // `protect-drives` protects the declared drives, because the Switchboard
     // runs DEFAULT_PROTECTION off.
     plugins: [
+      // Fails the start without the variables a hosted start needs (15).
+      HOSTED_GUARD,
       // Before `attachments`: it wraps the routes that plugin mounts (14 §8).
       "./hosts/switchboard/plugins/attachment-guard.js",
       "@powerhousedao/switchboard/plugins/attachments",

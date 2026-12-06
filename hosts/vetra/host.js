@@ -8,7 +8,7 @@
 // Requires @powerhousedao/vetra-studio in devDependencies (a versioned
 // scaffold dev dependency, same as host-core/clint).
 import config from "../../powerhouse.config.json" with { type: "json" };
-import switchboard from "../switchboard/host.js";
+import switchboard, { withoutHostedGuard } from "../switchboard/host.js";
 import connect from "../connect/host.js";
 
 /** @satisfies {PHHost} */
@@ -25,7 +25,7 @@ export default {
       host: "switchboard",
       runner: {
         plugins: [
-          ...switchboard.runner.plugins,
+          ...withoutHostedGuard(switchboard.runner.plugins),
           // reactor-mcp for development only; the product hosts leave it out.
           "@powerhousedao/switchboard/plugins/mcp",
           { module: "@powerhousedao/vetra-studio/switchboard", verbs: ["dev"] },

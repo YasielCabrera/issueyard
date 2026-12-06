@@ -609,10 +609,11 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             "--strictPort",
           ],
           readyUrls: [`${url}/ready`],
+          env: { TICKET_LANDIA_DEV: "1" },
         });
         try {
           expect(host.log()).toMatch(
-            /composition: 7 plugin\(s\) in order — ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives\n/,
+            /composition: 8 plugin\(s\) in order — ticket-landia-hosted-guard, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives\n/,
           );
           const claim = await fetch(
             `${url}/api/ticket-landia/bootstrap/claim`,
@@ -623,6 +624,39 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           await host.stop();
         }
       },
+    );
+
+    // AC 15-1
+    it(
+      "fails the hosted switchboard start without the variables a hosted start needs, naming each",
+      { tags: ["slow"], timeout: START },
+      async () => {
+        const error = await expectStartFailure(
+          startPhRun({
+            args: [
+              "switchboard",
+              "--port",
+              String(switchboardPort),
+              "--strictPort",
+            ],
+            readyUrls: [`http://127.0.0.1:${switchboardPort}/ready`],
+            env: {
+              TICKET_LANDIA_DEV: undefined,
+              PH_REACTOR_DATABASE_URL: undefined,
+              DATABASE_URL: undefined,
+              TICKET_LANDIA_ALLOWED_ORIGINS: undefined,
+            },
+          }),
+        );
+        for (const name of [
+          "PH_REACTOR_DATABASE_URL",
+          "DATABASE_URL",
+          "TICKET_LANDIA_ALLOWED_ORIGINS",
+        ]) {
+          expect(error.output).toContain(name);
+        }
+      },
+      START,
     );
 
     // AC 02-1
