@@ -28,8 +28,14 @@ import {
   createReactorKysely,
 } from "@powerhousedao/switchboard/server";
 import { createRenownTrustPolicy } from "@renown/sdk/node";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const POSTGRES = /^postgres(ql)?:\/\//;
 
@@ -39,7 +45,67 @@ const POSTGRES = /^postgres(ql)?:\/\//;
  * @property {any} config The parsed Switchboard config.
  * @property {import("document-model").ILogger} logger
  * @property {any} [renown] The Switchboard's Renown instance, null when its identity failed to load.
+ * @property {{ dispose: () => Promise<void> | void }} [api] The running API, set once the HTTP stack is mounted.
  */
+
+/** Store dirs this process holds, so a second plugin instance on one dir fails here. */
+const held = new Set();
+
+/**
+ * The exclusive lock the Switchboard takes on each PGlite store it opens
+ * itself (`<dir>.lock`, the owner's pid), taken here because this plugin
+ * opens the reactor store before the Switchboard would. Throws when another
+ * live process, or another instance in this one, holds the store.
+ * @param {string} dir
+ * @returns {() => void} Releases the lock.
+ */
+function lockStore(dir) {
+  const store = resolve(dir);
+  const file = `${store}.lock`;
+  if (held.has(store)) throw new Error(inUse(store, process.pid));
+  mkdirSync(dirname(file), { recursive: true });
+  try {
+    const owner = JSON.parse(readFileSync(file, "utf8")).pid;
+    if (owner !== process.pid && isAlive(owner))
+      throw new Error(inUse(store, owner));
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("The PGlite store"))
+      throw error;
+  }
+  writeFileSync(
+    file,
+    `${JSON.stringify({
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      command: process.argv.slice(1).join(" ").slice(0, 200),
+    })}
+`,
+  );
+  held.add(store);
+  const release = () => {
+    if (!held.delete(store)) return;
+    try {
+      if (JSON.parse(readFileSync(file, "utf8")).pid === process.pid)
+        rmSync(file);
+    } catch {}
+  };
+  process.once("exit", release);
+  return release;
+}
+
+/** @param {string} store @param {number} pid */
+const inUse = (store, pid) =>
+  `The PGlite store ${store} is in use by another process (pid ${pid}). Two processes on one PGlite store corrupt it. Stop that process first, or point this one at a different store.`;
+
+/** @param {number} pid */
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return /** @type {NodeJS.ErrnoException} */ (error).code === "EPERM";
+  }
+}
 
 /**
  * The PGlite major an existing data dir holds, 17 for a new one.
@@ -96,6 +162,15 @@ function trustPolicyOf(ctx) {
 export default () => {
   /** @type {(() => Promise<void>) | undefined} */
   let close;
+  /** @type {ReplicaContext | undefined} */
+  let host;
+  /** @type {Promise<void> | undefined} */
+  let apiDrained;
+  /** Drains the HTTP stack, GraphQL, processors and read-model DB: always before the reactor's. */
+  const drainApi = async () => {
+    const api = host?.api;
+    if (api) await (apiDrained ??= Promise.resolve(api.dispose()));
+  };
   return {
     name: "ticket-landia-replica-reactor",
     appliesTo: "switchboard",
@@ -104,74 +179,93 @@ export default () => {
         const { config, renown, logger } = ctx;
         if (options.reactor) return options;
         if (config.storage.inMemory) return options;
+        host = ctx;
         const dirs = defaultStoreDirs(
           { PH_USER_DATA_DIR: config.storage.userDataDir },
           undefined,
         );
         const reactorPath = config.storage.reactor.url || dirs.reactor;
         const postgres = POSTGRES.test(reactorPath);
-        const { documentModels, upgradeManifests } = await loadProject(config);
+        const unlock = postgres ? () => {} : lockStore(reactorPath);
+        /** @type {Awaited<ReturnType<typeof createReactorKysely>> | undefined} */
+        let storage;
+        try {
+          const { documentModels, upgradeManifests } =
+            await loadProject(config);
 
-        const storage = await createReactorKysely({
-          reactorDbUrl: postgres ? reactorPath : undefined,
-          reactorPgliteDir: postgres ? undefined : reactorPath,
-          reactorPgliteMajor: postgres ? 17 : pgliteMajor(reactorPath),
-          inMemory: false,
-          hostPoolSize: () => config.workers.hostPoolSize,
-          pgliteWorkers: config.storage.pglite.workers,
-          pgliteSettings: {
-            fsync: config.storage.pglite.fsync,
-            ...(config.storage.pglite.workerMemoryMb
-              ? { workerMemoryMb: config.storage.pglite.workerMemoryMb }
-              : {}),
-          },
-          logger,
-        });
-        const reactorBuilder = new ReactorBuilder()
-          .withKysely(storage.kysely)
-          .withStorageFacts(storage.storageFacts)
-          .withFeatures({
-            legacyProcessorIds: config.protocol.legacyProcessorIds,
-          })
-          .withUnsupportedStoredDocuments(
-            config.protocol.unsupportedStoredDocuments,
-          )
-          .withJwtHandler(async () =>
-            renown?.user ? renown.getBearerToken({}) : undefined,
-          )
-          .withAdditionalChannelFactory(
-            POLLING_CHANNEL_TYPE,
-            new GqlResponseChannelFactory(logger),
+          storage = await createReactorKysely({
+            reactorDbUrl: postgres ? reactorPath : undefined,
+            reactorPgliteDir: postgres ? undefined : reactorPath,
+            reactorPgliteMajor: postgres ? 17 : pgliteMajor(reactorPath),
+            inMemory: false,
+            hostPoolSize: () => config.workers.hostPoolSize,
+            pgliteWorkers: config.storage.pglite.workers,
+            pgliteSettings: {
+              fsync: config.storage.pglite.fsync,
+              ...(config.storage.pglite.workerMemoryMb
+                ? { workerMemoryMb: config.storage.pglite.workerMemoryMb }
+                : {}),
+            },
+            logger,
+          });
+          const opened = storage;
+          const reactorBuilder = new ReactorBuilder()
+            .withKysely(opened.kysely)
+            .withStorageFacts(opened.storageFacts)
+            .withFeatures({
+              legacyProcessorIds: config.protocol.legacyProcessorIds,
+            })
+            .withUnsupportedStoredDocuments(
+              config.protocol.unsupportedStoredDocuments,
+            )
+            .withJwtHandler(async () =>
+              renown?.user ? renown.getBearerToken({}) : undefined,
+            )
+            .withAdditionalChannelFactory(
+              POLLING_CHANNEL_TYPE,
+              new GqlResponseChannelFactory(logger),
+            )
+            .withShutdownHook(drainApi)
+            .withShutdownHook(async () => {
+              await opened.kysely.destroy().catch(() => undefined);
+              unlock();
+            });
+          if (opened.storeMaintenance) {
+            reactorBuilder.withStoreMaintenance(opened.storeMaintenance);
+          }
+          if (opened.poolInstrumentation) {
+            reactorBuilder.withInstrumentedPool(opened.poolInstrumentation);
+          }
+          const clientBuilder = new ReactorClientBuilder().withReactorBuilder(
+            reactorBuilder,
           );
-        if (storage.storeMaintenance) {
-          reactorBuilder.withStoreMaintenance(storage.storeMaintenance);
+          applySwitchboardReactorDefaults(reactorBuilder, clientBuilder, {
+            documentModels,
+            upgradeManifests,
+            channelScheme: ChannelScheme.CONNECT,
+            signalHandlers: options.signalHandlers,
+            executorConfig: { featureFlags: config.protocol.featureFlags },
+            logger,
+            ...(renown ? { signer: { signer: renown.signer } } : {}),
+            trustPolicy: { trustPolicy: trustPolicyOf(ctx) },
+          });
+          const module = await clientBuilder.buildModule();
+          close = async () => {
+            await drainApi();
+            const reactorModule = /** @type {any} */ (module).reactorModule;
+            await reactorModule?.shutdown?.().catch(() => undefined);
+            await opened.kysely.destroy().catch(() => undefined);
+            unlock();
+          };
+          logger.info(
+            `Replica reactor built over ${reactorPath} (${documentModels.length} document models)`,
+          );
+          return { ...options, reactor: module };
+        } catch (error) {
+          await storage?.kysely.destroy().catch(() => undefined);
+          unlock();
+          throw error;
         }
-        if (storage.poolInstrumentation) {
-          reactorBuilder.withInstrumentedPool(storage.poolInstrumentation);
-        }
-        const clientBuilder = new ReactorClientBuilder().withReactorBuilder(
-          reactorBuilder,
-        );
-        applySwitchboardReactorDefaults(reactorBuilder, clientBuilder, {
-          documentModels,
-          upgradeManifests,
-          channelScheme: ChannelScheme.CONNECT,
-          signalHandlers: options.signalHandlers,
-          executorConfig: { featureFlags: config.protocol.featureFlags },
-          logger,
-          ...(renown ? { signer: { signer: renown.signer } } : {}),
-          trustPolicy: { trustPolicy: trustPolicyOf(ctx) },
-        });
-        const module = await clientBuilder.buildModule();
-        close = async () => {
-          const reactorModule = /** @type {any} */ (module).reactorModule;
-          await reactorModule?.shutdown?.().catch(() => undefined);
-          await storage.kysely.destroy().catch(() => undefined);
-        };
-        logger.info(
-          `Replica reactor built over ${reactorPath} (${documentModels.length} document models)`,
-        );
-        return { ...options, reactor: module };
       },
       onShutdown: async () => {
         await close?.();
