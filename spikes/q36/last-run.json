@@ -1,0 +1,44 @@
+{
+  "spike": "Q36",
+  "powerhouse": "6.3.0-dev.17",
+  "ranAt": "2026-12-06T00:24:00.305Z",
+  "checks": {
+    "the device replicates before the revocation": {
+      "ok": true
+    },
+    "control: the device's push and pull work": {
+      "ok": true,
+      "detail": {
+        "pushSeconds": 4.1,
+        "pullSeconds": 2.6,
+        "ownerAnswersTheDevicesToken": 200
+      }
+    },
+    "after the key joins the set: the owner refuses the token at once, the push and the pull stop": {
+      "ok": true,
+      "detail": {
+        "statusRightAfter": 401,
+        "msFromAddingToRefusal": 20,
+        "ownerTitleOfPushedTicket": "pushed before",
+        "deviceTitleOfPulledTicket": "pulled before",
+        "waitedSeconds": 15
+      }
+    }
+  },
+  "recorded": {
+    "syncAfterTheKeyLeavesTheSet": {
+      "resumedWithin45Seconds": false,
+      "seconds": null
+    },
+    "invalidateCredential": {
+      "aloneWhileRenownHoldsTheDelegation": {
+        "answer": "{\"data\":{\"q36Invalidate\":true}}",
+        "statusAfter": 200
+      },
+      "afterRenownForgetsTheDelegation_beforeInvalidate": 200,
+      "afterRenownForgetsTheDelegation_afterInvalidate": 401
+    }
+  },
+  "failures": [],
+  "passed": true
+}
