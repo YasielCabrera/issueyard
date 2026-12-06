@@ -5,10 +5,7 @@
  * tables stay: the desktop is a replica and reads from them.
  */
 import { forgetAllocations } from "../../processors/allocator/index.js";
-import {
-  gateway,
-  gatewayStarted,
-} from "../../processors/agent-gateway/index.js";
+import { forgetGatewayWorkspace } from "../../processors/agent-gateway/index.js";
 import { githubSync } from "../../processors/github-sync/index.js";
 
 export type Forgotten = {
@@ -27,14 +24,7 @@ async function forgetBindings(workspaceId: string) {
 
 export async function forgetWorkspace(entry: Forgotten): Promise<void> {
   await forgetAllocations(entry.workspaceId, entry.projectIds, entry.slug);
-  if (gatewayStarted()) {
-    const { db } = await gateway();
-    for (const table of ["agent_pairings", "prepared_writes"] as const)
-      await db
-        .deleteFrom(table)
-        .where("workspace_id", "=", entry.workspaceId)
-        .execute();
-  }
+  await forgetGatewayWorkspace(entry.workspaceId);
   // `agent_calls`, `notifications` and `invites` stay until step 5 copies
   // them to the cloud (`move-transfer.ts` isn't wired into the move yet):
   // deleting them now would lose the only copy.

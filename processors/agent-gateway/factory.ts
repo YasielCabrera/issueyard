@@ -61,6 +61,19 @@ export function gatewayStarted(): boolean {
   return opened !== undefined;
 }
 
+/** Step 8 of the move: the desktop's pairings and prepared writes of a workspace the cloud owns now. */
+export async function forgetGatewayWorkspace(
+  workspaceId: string,
+): Promise<void> {
+  if (!gatewayStarted()) return;
+  const { db } = await gateway();
+  for (const table of ["agent_pairings", "prepared_writes"] as const)
+    await db
+      .deleteFrom(table)
+      .where("workspace_id", "=", workspaceId)
+      .execute();
+}
+
 /** For tests: forget the wrong codes counted so far. */
 export function resetPairingLimits(): void {
   wrongCodes.clear();
