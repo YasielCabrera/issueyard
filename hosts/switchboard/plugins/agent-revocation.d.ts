@@ -7,6 +7,9 @@ export function bearerKey(
 export function revokedCaller(
   req: Pick<IncomingMessage, "url" | "headers">,
 ): boolean;
+export function refusedDeviceCaller(
+  req: Pick<IncomingMessage, "headers">,
+): boolean;
 export function refuseRevokedAgents(server: Server): void;
 declare const plugin: HostPlugin;
 export default plugin;

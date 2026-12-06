@@ -1,5 +1,6 @@
-// Owner: lane L4. The `devices` table (04 "Devices", 15 "Upgrades and version skew").
-import type { Kysely } from "kysely";
+// The `devices` table (04 "Devices", 15 "Upgrades and version skew").
+import type { Kysely, Selectable } from "kysely";
+import { sharing, sharingStarted } from "./factory.js";
 import type { DB } from "./schema.js";
 
 export type DevicesDb = Kysely<DB>;
@@ -14,42 +15,140 @@ export type DeviceRecord = {
   clientVersion: string | null;
 };
 
+const KEY = Symbol.for("ticket-landia.refused-device-keys");
+
+/**
+ * The device keys this process refuses on every path, sync included. The
+ * `agent-revocation` host plugin reads it; the set lives on `globalThis`
+ * because the plugin and the package load separate module instances (10
+ * "Expiry and revocation", Q36).
+ */
+export function refusedDeviceKeys(): Set<string> {
+  const holder = globalThis as { [KEY]?: Set<string> };
+  holder[KEY] ??= new Set<string>();
+  return holder[KEY];
+}
+
+const toRecord = (row: Selectable<DB["devices"]>): DeviceRecord => ({
+  accountAddress: row.account_address,
+  deviceKey: row.device_key,
+  deviceId: row.device_id,
+  label: row.label,
+  registeredAt: row.registered_at,
+  revokedAt: row.revoked_at,
+  clientVersion: row.client_version,
+});
+
 /**
  * The keys of an account's devices that aren't revoked. Roster sync admits
- * each one wherever it grants the address (04 "Devices"). Empty until L4
- * builds the table, and on a Switchboard without sharing.
+ * each one wherever it grants the address (04 "Devices"). Empty on a
+ * Switchboard without sharing.
  */
-export function deviceKeysOf(_address: string): Promise<string[]> {
-  return Promise.resolve([]);
+export async function deviceKeysOf(address: string): Promise<string[]> {
+  if (!sharingStarted()) return [];
+  const rows = await (
+    await sharing()
+  )
+    .selectFrom("devices")
+    .select("device_key")
+    .where("account_address", "=", address.toLowerCase())
+    .where("revoked_at", "is", null)
+    .execute();
+  return rows.map((row) => row.device_key);
 }
 
 /** Writes the row of a new device, or refreshes the version of a known key. */
-export function upsertDevice(
-  _db: DevicesDb,
-  _device: DeviceRecord,
+export async function upsertDevice(
+  db: DevicesDb,
+  device: DeviceRecord,
 ): Promise<void> {
-  throw new Error("not built: upsertDevice");
+  await db
+    .insertInto("devices")
+    .values({
+      account_address: device.accountAddress.toLowerCase(),
+      device_key: device.deviceKey,
+      device_id: device.deviceId,
+      label: device.label,
+      registered_at: device.registeredAt,
+      revoked_at: device.revokedAt,
+      client_version: device.clientVersion,
+    })
+    .onConflict((conflict) =>
+      conflict
+        .columns(["account_address", "device_key"])
+        .doUpdateSet({ client_version: device.clientVersion }),
+    )
+    .execute();
 }
 
 /** Marks the device revoked; false when the account has no such key. */
-export function revokeDeviceRow(
-  _db: DevicesDb,
-  _accountAddress: string,
-  _deviceKey: string,
-  _at: Date,
+export async function revokeDeviceRow(
+  db: DevicesDb,
+  accountAddress: string,
+  deviceKey: string,
+  at: Date,
 ): Promise<boolean> {
-  throw new Error("not built: revokeDeviceRow");
+  const row = await db
+    .selectFrom("devices")
+    .select("revoked_at")
+    .where("account_address", "=", accountAddress.toLowerCase())
+    .where("device_key", "=", deviceKey)
+    .executeTakeFirst();
+  if (!row) return false;
+  if (!row.revoked_at)
+    await db
+      .updateTable("devices")
+      .set({ revoked_at: at })
+      .where("account_address", "=", accountAddress.toLowerCase())
+      .where("device_key", "=", deviceKey)
+      .execute();
+  return true;
 }
 
 /** The account's rows, revoked ones included. */
-export function devicesOf(
-  _db: DevicesDb,
-  _accountAddress: string,
+export async function devicesOf(
+  db: DevicesDb,
+  accountAddress: string,
 ): Promise<DeviceRecord[]> {
-  throw new Error("not built: devicesOf");
+  const rows = await db
+    .selectFrom("devices")
+    .selectAll()
+    .where("account_address", "=", accountAddress.toLowerCase())
+    .orderBy("registered_at")
+    .execute();
+  return rows.map(toRecord);
 }
 
-/** Every revoked device key, for the refused set at start (D7). */
-export function revokedDeviceKeys(_db: DevicesDb): Promise<string[]> {
-  throw new Error("not built: revokedDeviceKeys");
+/** Every revoked device key. */
+export async function revokedDeviceKeys(db: DevicesDb): Promise<string[]> {
+  const rows = await db
+    .selectFrom("devices")
+    .select("device_key")
+    .where("revoked_at", "is not", null)
+    .execute();
+  return rows.map((row) => row.device_key);
+}
+
+/** Puts every key revoked before this start in the refused set (D7). */
+export async function loadRefusedDeviceKeys(db: DevicesDb): Promise<void> {
+  for (const key of await revokedDeviceKeys(db)) refusedDeviceKeys().add(key);
+}
+
+/** Every non-revoked device, for the upgrade gate (15-10). */
+export async function activeDevices(
+  db: DevicesDb,
+  addresses: readonly string[],
+): Promise<DeviceRecord[]> {
+  if (addresses.length === 0) return [];
+  const rows = await db
+    .selectFrom("devices")
+    .selectAll()
+    .where(
+      "account_address",
+      "in",
+      addresses.map((address) => address.toLowerCase()),
+    )
+    .where("revoked_at", "is", null)
+    .execute();
+  return rows.map(toRecord);
 }
