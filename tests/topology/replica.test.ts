@@ -132,17 +132,17 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         const keptKey = await keyOf(kept);
         const target = await steps.readGlobal<{
           statuses: { id: string; category: string }[];
-        }>(owner, other!);
+        }>(owner, other);
         await (
           await owner.peer.client.write.execute(moved, "main", [
             Ticket.actions.moveToProject({
-              projectId: other!,
+              projectId: other,
               statusId: target!.statuses.find(
                 (status) => status.category === "UNSTARTED",
               )!.id,
               labelIds: [],
               at: new Date().toISOString(),
-            } as never),
+            }),
           ])
         ).readable;
         const currentKey = await eventually(

@@ -93,7 +93,7 @@ describe.skipIf(!topologyEnabled || !asked)(
                   "content-type": "application/octet-stream",
                   ...(await headers()),
                 },
-                body: bytes as Uint8Array<ArrayBuffer>,
+                body: bytes,
               },
             );
             result.uploadToReplica = uploaded.status;

@@ -373,6 +373,10 @@ describe("start-up membership check", () => {
   const context = (api: FakeIndexApi): StartContext => ({
     api,
     apiFor: () => api,
+    devices: [],
+    homeUrl: null,
+    local: undefined,
+    localOrigin: undefined,
     memberships: [
       {
         id: "m1",

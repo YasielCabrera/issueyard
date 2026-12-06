@@ -139,7 +139,7 @@ export async function hostedWorkspace(
     expect(project.errors).toEqual([]);
     projectIds.push(project.data!.createProject.projectId);
   }
-  return { workspaceId, driveId, projectId: projectIds[0]!, projectIds };
+  return { workspaceId, driveId, projectId: projectIds[0], projectIds };
 }
 
 const ATTACH = `mutation ($ownerUrl: URL!, $driveId: PHID!) {

@@ -63,6 +63,10 @@ function world(
   const context = (): StartContext => ({
     api: home,
     memberships: [...registry],
+    devices: [],
+    homeUrl: null,
+    local: undefined,
+    localOrigin: undefined,
     apiFor: (url): IndexApi => {
       const owner = new FakeIndexApi();
       owner.membersFake.myMemberships = () => {
