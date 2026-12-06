@@ -115,6 +115,12 @@ type EditOptions = {
   toast?: string;
 };
 
+/** What a refused edit says: a guest's policy refusal names what guests can do (05 "Guests"). */
+const refusal = (code: string, role: Role | null) =>
+  role === "guest" && code === "DENIED"
+    ? t("ticket.guestDenied")
+    : errorSentence(code);
+
 /**
  * Dispatches a gesture to the ticket: records it in the journal of changes
  * that didn't apply, records its inverses for Undo, and shows a refusal as a
@@ -237,7 +243,7 @@ export function useTicketEdit(scope: TicketScope) {
       } catch (error) {
         if (recorded) undoStack.remove(gesture);
         settle(false);
-        toast.error(errorSentence(errorCodeOf(error as Error)));
+        toast.error(refusal(errorCodeOf(error as Error), scope.role));
         throw error;
       }
       if (recorded) undoStack.landed(gesture, revisionAfter);

@@ -488,6 +488,7 @@ describe("Widget config on the page", () => {
     expect(await screen.findByText(t("dashboards.unsupported"))).toBeTruthy();
   });
 
+  // AC 11-20
   it("shows no-access instead of numbers when the widget names something the viewer can't read", async () => {
     renderDashboards({
       documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
