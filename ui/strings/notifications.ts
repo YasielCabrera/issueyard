@@ -24,6 +24,8 @@ export const notificationStrings = {
   "inbox.loading": "Loading…",
   "inbox.error": "The inbox could not load ({code}).",
   "inbox.retry": "Retry",
+  "inbox.offline": "Offline. The inbox shows what was loaded last.",
+  "inbox.offline.none": "Nothing was loaded on this device yet.",
   "inbox.paused.title": "Notifications are paused",
   "inbox.paused.retry": "Retry",
   "inbox.back": "Back",

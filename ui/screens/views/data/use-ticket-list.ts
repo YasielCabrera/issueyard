@@ -7,6 +7,8 @@ import {
   type TicketQuery,
   type TicketRow,
 } from "../../../lib/index-api.js";
+import { useReconnect } from "../../../lib/reconnect.js";
+import { useRecordRecentTicket } from "../../../lib/recent-tickets.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
 import {
   cellId,
@@ -109,10 +111,10 @@ export function useTicketList(query: TicketQuery | null) {
         setStatus({ kind: "ready" });
       } catch (error) {
         if (latest.current.queryKey !== key) return;
-        setStatus({
-          kind: "error",
-          code: error instanceof IndexApiError ? error.code : "UNKNOWN",
-        });
+        const code = error instanceof IndexApiError ? error.code : "UNKNOWN";
+        setStatus(
+          code === "NETWORK" ? { kind: "offline" } : { kind: "error", code },
+        );
       }
     },
     // queryKey stands for query.
@@ -131,6 +133,10 @@ export function useTicketList(query: TicketQuery | null) {
     // queryKey stands for query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, queryKey, load]);
+
+  const reload = useCallback(() => void load(false), [load]);
+  useReconnect(status.kind === "offline" && !!client && !!query, reload);
+  useRecordRecentTicket();
 
   const refresh = useCallback(() => {
     if (paused.current) {

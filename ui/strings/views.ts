@@ -360,7 +360,7 @@ export const views = {
   "views.state.my.assigned": "Nothing assigned to you",
   "views.state.my.created": "You haven't created tickets",
   "views.state.my.agent": "No agent is working for you right now",
-  "views.state.offline": "Lists need a connection to the workspace server.",
+  "views.state.offline": "Lists need a connection to {host}.",
   "views.state.offlineBody": "Open tickets still work offline.",
   "views.state.error": "The list couldn't load.",
   "views.state.retry": "Retry",
