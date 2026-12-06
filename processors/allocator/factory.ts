@@ -15,7 +15,7 @@ import { TicketIndex } from "../ticket-index/index.js";
 import type { DB as IndexDB } from "../ticket-index/index.js";
 import { up } from "./migrations.js";
 import { Allocator } from "./processor.js";
-import { recoverIfLost, type DeletedKey } from "./recovery.js";
+import { readSnapshot, recoverIfLost, type DeletedKey } from "./recovery.js";
 import type { AllocatorDB } from "./schema.js";
 import { AllocatorService, REDISPATCH_AFTER_MS } from "./service.js";
 import * as store from "./store.js";
@@ -160,6 +160,32 @@ async function deletedKeys(
   } catch {
     return [];
   }
+}
+
+/**
+ * Gives the tickets of this Switchboard's workspaces that waited through a
+ * move their numbers: nothing took one while the workspace was frozen. With
+ * `rebuild`, the tables are rebuilt from the documents first, as the new
+ * owner does at step 7 of the move (02).
+ */
+export async function numberWaitingTickets(
+  options: { rebuild?: boolean } = {},
+): Promise<void> {
+  const { db, service } = await allocator();
+  const hostKey = hostModule?.host?.key;
+  if (!hostModule || !hostKey)
+    throw new Error("This Switchboard isn't signed in, so it can't number.");
+  const module = hostModule;
+  const snapshot = await runRecovery(() =>
+    readSnapshot(module.read, hostKey, () => deletedKeys(module)),
+  );
+  if (options.rebuild)
+    await service.dispatchRepairs(
+      await store.rebuild(db, snapshot, new Date()),
+    );
+  await service.numberWaiting(
+    snapshot.tickets.filter((ticket) => ticket.number === null),
+  );
 }
 
 export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
