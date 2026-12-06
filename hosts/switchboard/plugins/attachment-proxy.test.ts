@@ -12,6 +12,7 @@ import { guardAttachmentRoutes } from "./attachment-guard.js";
 
 type Req = IncomingMessage & { params?: Record<string, string> };
 type Handler = (req: Req, res: ServerResponse, body?: unknown) => unknown;
+type Mount = (method: string, path: string, handler: Handler) => void;
 
 const servers: Server[] = [];
 afterEach(async () => {
@@ -35,14 +36,14 @@ const text = (res: ServerResponse, status: number, body: string) => {
 /** A Switchboard whose own routes answer "local", with the guard and its owners in front. */
 async function replica(owners: string[]) {
   const routes: { method: string; match: RegExp; handler: Handler }[] = [];
-  const adapter = {
-    mountNodeRoute: ((method: string, path: string, handler: Handler) => {
+  const adapter: { mountNodeRoute: Mount } = {
+    mountNodeRoute: (method, path, handler) => {
       routes.push({
         method,
         match: new RegExp(`^${path.replace(/:\w+/g, "([^/?]+)")}(?:[?].*)?$`),
         handler,
       });
-    }) as never,
+    },
   };
   guardAttachmentRoutes(adapter, { owners: () => owners });
   const local: Handler = (_req, res) => text(res, 404, "local");
@@ -51,27 +52,36 @@ async function replica(owners: string[]) {
     ["PUT", "/attachments/reservations/:reservationId"],
     ["GET", "/attachments/:hash"],
   ] as const)
-    (adapter.mountNodeRoute as Function)(method, path, local);
-  return listen(async (req: Req, res) => {
-    const route = routes.find(
-      (candidate) =>
-        candidate.method === req.method && candidate.match.test(req.url ?? ""),
-    );
-    if (!route) return text(res, 404, "no route");
-    const id = route.match.exec(req.url ?? "")?.[1];
-    if (req.method === "PUT") req.params = { reservationId: id ?? "" };
-    let body: unknown;
-    if (req.method === "POST") {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(chunk as Buffer);
-      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    }
-    await route.handler(req, res, body);
+    adapter.mountNodeRoute(method, path, local);
+  return listen((req: Req, res) => {
+    void (async () => {
+      const route = routes.find(
+        (candidate) =>
+          candidate.method === req.method &&
+          candidate.match.test(req.url ?? ""),
+      );
+      if (!route) return text(res, 404, "no route");
+      const id = route.match.exec(req.url ?? "")?.[1];
+      if (req.method === "PUT") req.params = { reservationId: id ?? "" };
+      let body: unknown;
+      if (req.method === "POST") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      }
+      await route.handler(req, res, body);
+    })();
   });
 }
 
 const HASH = "a".repeat(64);
-const ask = (base: string, path: string, init: RequestInit = {}) =>
+const ask = (
+  base: string,
+  path: string,
+  init: Omit<RequestInit, "headers"> & {
+    headers?: Record<string, string>;
+  } = {},
+) =>
   fetch(`${base}${path}`, {
     ...init,
     headers: { authorization: "Bearer alice", ...init.headers },

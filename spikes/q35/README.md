@@ -12,7 +12,7 @@
 COMPOSE_PROJECT_NAME=tl-topology tests/topology/run.sh tests/topology/replica-attachments.test.ts
 ```
 
-The test asserts nothing: it prints one `Q35 RESULT` line and only runs when asked for by its file name.
+The run on the date above printed one `Q35 RESULT` line and asserted nothing. The test now asserts the fallback below.
 
 ## Observed
 
@@ -28,4 +28,4 @@ Reserve and upload on the replica answered 201 and 200.
 
 ## Consequence
 
-The fallback of [02](../../docs/specs/02-architecture.md) applies and isn't built: the replica's attachment routes proxy to the owner (upload and download), and attaching is disabled while the owner is unreachable. Until then, a file attached on a replica opens only on that desktop.
+The fallback of [02](../../docs/specs/02-architecture.md) is built. The replica's attachment routes forward to the owner (`hosts/switchboard/plugins/attachment-proxy.js`, inside the guard): reservation, upload and download, with the caller's credentials. Connect disables attaching while the owner is unreachable. `tests/topology/replica-attachments.test.ts` now asserts that a file attached on desktop A reads back on the owner and on desktop B.

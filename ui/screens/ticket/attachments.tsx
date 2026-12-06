@@ -2,6 +2,7 @@ import {
   getAttachmentClient,
   useAttachmentPreview,
   useAttachments,
+  useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { Ticket } from "document-models/ticket";
 import {
@@ -29,8 +30,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.js";
+import { useAccount } from "../../lib/account.js";
 import { at, newId } from "../../lib/dispatch.js";
+import { localSwitchboardOrigin } from "../../lib/first-run.js";
+import {
+  replicaOwnerUrl,
+  useOwnerReachable,
+} from "../../lib/owner-reachable.js";
 import { assertWritable } from "../../lib/reactor.js";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import type { TicketAction, TicketState } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 
@@ -98,9 +106,21 @@ export function AttachmentServiceProvider(props: {
     </ServiceContext.Provider>
   );
 }
+/**
+ * Attaching needs the attachment client, and on a replicated workspace the
+ * owner, which stores the bytes.
+ */
 export function useAttachmentService(): AttachmentService {
   const provided = useContext(ServiceContext);
-  const available = useAttachments() !== undefined;
+  const account = useAccount();
+  const driveId = useOptionalWorkspace()?.driveId;
+  const local = localSwitchboardOrigin(useDefaultDrivesUrl());
+  const owner =
+    account.status === "ready" && driveId
+      ? replicaOwnerUrl(account.memberships, driveId, local)
+      : undefined;
+  const ownerReachable = useOwnerReachable(owner);
+  const available = useAttachments() !== undefined && ownerReachable;
   return provided ?? reactorService(available);
 }
 
