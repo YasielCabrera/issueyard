@@ -115,11 +115,11 @@ async function requireOwner(
   context: AdminContext,
   state: WorkspaceState,
 ): Promise<void> {
-  const owners = await rosterAddresses(context, state.rosters.owners);
+  const owners = await rosterAddresses(context, state.rosters.owners, state);
   if (owners.includes(context.caller)) return;
   for (const roster of ["admins", "members", "guests"] as const)
     if (
-      (await rosterAddresses(context, state.rosters[roster])).includes(
+      (await rosterAddresses(context, state.rosters[roster], state)).includes(
         context.caller,
       )
     )

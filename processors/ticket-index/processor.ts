@@ -36,7 +36,7 @@ const chains = new Map<string, Promise<void>>();
  * One document's operations run one at a time across the instances.
  */
 async function serially(documentId: string, run: () => Promise<void>) {
-  const turn = (chains.get(documentId) ?? Promise.resolve()).then(run);
+  const turn = (chains.get(documentId) ?? Promise.resolve()).then(run, run);
   chains.set(documentId, turn);
   try {
     await turn;
