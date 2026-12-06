@@ -138,7 +138,7 @@ describe("Settings → Devices", () => {
   // AC 11-17
   it("deletes the cached inbox of the signed-in address when it signs this device out, and keeps it for another device", async () => {
     const { apiFor } = world();
-    const page = { rows: [], hasMore: false };
+    const page = { rows: [], hasMore: false, endCursor: null };
     await saveInbox("0xme", "ws-1", page, new Date());
     for (const [thisKey, kept] of [
       ["did:key:b", true],

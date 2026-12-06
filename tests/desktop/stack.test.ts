@@ -656,7 +656,6 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           expect(error.output).toContain(name);
         }
       },
-      START,
     );
 
     // AC 02-1
