@@ -4,6 +4,7 @@ export {
   activeDevices,
   deviceKeysOf,
   devicesOf,
+  keyHeldByOthers,
   loadRefusedDeviceKeys,
   refusalKey,
   refusedDeviceKeys,
