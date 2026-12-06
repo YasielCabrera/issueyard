@@ -8,17 +8,29 @@ import { describe, expect, it } from "vitest";
 import { topologyEnabled } from "./enabled.ts";
 import { REPLICATION_MS } from "./replica-steps.ts";
 
-// Both tests are `it.fails`: on the platform of 2026-12-06 (6.3.0-dev.17) the
-// carried push of a desktop's drive fails on the cloud's Postgres store. The
-// cloud's read-model coordinator logs "Pre-ready read model indexing failed ...
-// duplicate key value violates unique constraint unique_doc_scope_branch"
-// (and `statuses_pk`) while the drive's documents arrive, and the tickets
-// never reach the cloud's index. A second remote on a drive the cloud doesn't
-// hold also holds every document until the remote knows the peer's manifest,
-// which `carry` passes in. When the push works, these tests fail as
-// `it.fails` and the marker comes off; they then prove 02-11 and 04-16 across
-// processes. The desktop's half of the move runs in tests/api/move-freeze.test.ts
-// and the screens in ui/screens/settings/move-workspace-section.test.tsx.
+// Both tests are `it.fails`. On the platform of 2026-12-06 (6.3.0-dev.17) the
+// carried push of a desktop's drive reaches the cloud's Postgres store, but
+// the cloud applies the creation of the workspace document and of each project
+// document twice: the document stream holds CREATE_DOCUMENT and UPGRADE_DOCUMENT
+// at indexes 0 and 1 and again at 2 and 3 (skip 2), with the same action ids,
+// written 57 ms apart by one push, and a third delivery is refused with
+// DocumentAlreadyExistsError ("create requested revision 0 but the document
+// stream is at revision 3"). The second creation resets the global scope, so
+// the snapshot of both documents is the empty initial state (name "", key "",
+// workspaceId ""), the ticket index skips them, and every ticket then fails
+// with "The project ... isn't indexed yet". At the same instant the
+// read-model coordinator logs "Pre-ready read model indexing failed ...
+// duplicate key value violates unique constraint unique_doc_scope_branch" (two
+// jobs insert the document's first header snapshot). Only documents with
+// auth-scope operations (workspace, project) double; tickets arrive once. Ours
+// and fixed: the ticket index's concurrent instances inserted a project's
+// statuses twice (statuses_pk), see processors/ticket-index/processor.ts. A
+// second remote on a drive the cloud doesn't hold also holds every document
+// until the remote knows the peer's manifest, which `carry` passes in. When
+// the push is applied once, these tests fail as `it.fails` and the marker
+// comes off; they then prove 02-11 and 04-16 across processes. The desktop's
+// half of the move runs in tests/api/move-freeze.test.ts and the screens in
+// ui/screens/settings/move-workspace-section.test.tsx.
 describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
   it.fails(
     "hands a seeded workspace to the cloud: equal counts, the cloud as bot, the desktop as a replica, and the next number from the cloud",

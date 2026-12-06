@@ -628,6 +628,52 @@ export async function pendingFloors(
   return rows.map((row) => ({ projectId: row.project_id, floor: row.floor }));
 }
 
+/** How many numbers and floors of `projectIds` the allocator took and the documents don't show yet. */
+export async function undispatchedCount(
+  db: AllocatorDb,
+  projectIds: string[],
+): Promise<number> {
+  if (projectIds.length === 0) return 0;
+  const numbers = await db
+    .selectFrom("ticket_numbers")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where("project_id", "in", projectIds)
+    .where("dispatched_at", "is", null)
+    .where("state", "=", "ACTIVE")
+    .executeTakeFirstOrThrow();
+  const floors = await db
+    .selectFrom("project_counters")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where("project_id", "in", projectIds)
+    .whereRef("floor", ">", "shown_floor")
+    .executeTakeFirstOrThrow();
+  return Number(numbers.n) + Number(floors.n);
+}
+
+/** Deletes what a Switchboard keeps for a workspace it no longer owns: counters, numbers, reserved keys and the slug. */
+export async function forgetWorkspace(
+  db: AllocatorDb,
+  workspaceId: string,
+  projectIds: string[],
+  slug: string,
+): Promise<void> {
+  if (projectIds.length > 0) {
+    await db
+      .deleteFrom("ticket_numbers")
+      .where("project_id", "in", projectIds)
+      .execute();
+    await db
+      .deleteFrom("project_counters")
+      .where("project_id", "in", projectIds)
+      .execute();
+  }
+  await db
+    .deleteFrom("key_reservations")
+    .where("workspace_id", "=", workspaceId)
+    .execute();
+  await dropSlug(db, slug, workspaceId);
+}
+
 export async function recordError(
   db: AllocatorDb,
   documentId: string,

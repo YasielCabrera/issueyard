@@ -384,6 +384,11 @@ export async function inboxRow(
   return visible(db, scope).selectAll().where("id", "=", id).executeTakeFirst();
 }
 
+/** The notifier's write handle, for the move's export and import; undefined when the notifier isn't started. */
+export function notifierDb(): IRelationalDb<DB> | undefined {
+  return started?.db;
+}
+
 /** Deleted rows after 30 days, all rows after 180, failed-job rows after 30 (11 "How the notifier works"). */
 export async function purgeNotifications(now: Date): Promise<void> {
   if (!started) return;

@@ -27,6 +27,24 @@ export function onIndexChanged(listener: () => void): () => void {
 /** `index_changes` keeps a day of changes (03 "Index tables"). */
 export const CHANGE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
+const chains = new Map<string, Promise<void>>();
+
+/**
+ * Every drive's instance receives the same operations at once, and the
+ * projection reads a row's head before it rewrites the row's children, so two
+ * instances on one document would both pass the head check and both insert.
+ * One document's operations run one at a time across the instances.
+ */
+async function serially(documentId: string, run: () => Promise<void>) {
+  const turn = (chains.get(documentId) ?? Promise.resolve()).then(run);
+  chains.set(documentId, turn);
+  try {
+    await turn;
+  } finally {
+    if (chains.get(documentId) === turn) chains.delete(documentId);
+  }
+}
+
 /**
  * The `ticket-index` processor of 02 "Read path". Every drive's instance
  * writes the one namespace; `head_operation_index` makes the second write
@@ -53,17 +71,19 @@ export class TicketIndex extends RelationalDbProcessor<DB> {
     operations: OperationWithContext[],
   ): Promise<void> {
     for (const entry of operations) {
-      try {
-        const deleted = deletedDocumentId(entry);
-        if (deleted !== undefined)
-          await this.projection.deleteDocument(
-            deleted,
-            entry.context.documentType,
-          );
-        else await this.projection.apply(entry);
-      } catch (error) {
-        await this.recordError(entry, error);
-      }
+      await serially(entry.context.documentId, async () => {
+        try {
+          const deleted = deletedDocumentId(entry);
+          if (deleted !== undefined)
+            await this.projection.deleteDocument(
+              deleted,
+              entry.context.documentType,
+            );
+          else await this.projection.apply(entry);
+        } catch (error) {
+          await this.recordError(entry, error);
+        }
+      });
     }
     for (const listener of listeners) listener();
     try {

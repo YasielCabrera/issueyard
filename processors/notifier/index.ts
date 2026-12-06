@@ -8,6 +8,7 @@ export {
   inboxPage,
   inboxRow,
   markAllRead,
+  notifierDb,
   notifierNow,
   notifierStatus,
   onInboxChanged,
