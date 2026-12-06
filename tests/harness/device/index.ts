@@ -56,12 +56,17 @@ export type Device = TestSwitchboard & { owner: TestIdentity };
 export async function startDevice(
   renown: Tracker["renown"],
   signInAs = "alice",
+  options: {
+    dataDir?: string;
+    /** Wraps the replica plugin, for a test that watches its hooks. */
+    wrap?: (plugin: HostPlugin) => HostPlugin;
+  } = {},
 ): Promise<Device> {
   const owner = await renown.identity(signInAs, "user");
   const switchboard = await startTestSwitchboard({
     renown,
     signInAs,
-    dataDir: freshDataDir("device"),
+    dataDir: options.dataDir ?? freshDataDir("device"),
     package: PACKAGE,
     auth: {
       enabled: true,
@@ -77,7 +82,9 @@ export async function startDevice(
       admins: [owner.address],
     },
     plugins: {
-      [REPLICA_PLUGIN]: (await plugin<() => HostPlugin>(REPLICA_PLUGIN))(),
+      [REPLICA_PLUGIN]: (options.wrap ?? ((plugin) => plugin))(
+        (await plugin<() => HostPlugin>(REPLICA_PLUGIN))(),
+      ),
     },
   });
   return Object.assign(switchboard, { owner });

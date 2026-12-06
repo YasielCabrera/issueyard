@@ -51,7 +51,8 @@ type Target =
   | "repository"
   | "ticket"
   | "projectQuery"
-  | "file";
+  | "file"
+  | "issue";
 
 type RouteSpec = {
   method: "GET" | "POST";
@@ -262,7 +263,10 @@ export const ROUTES: RouteSpec[] = [
     path: "github/status",
     role: "MEMBER",
     target: "workspace",
-    handle: (service, call) => service.status(call.workspaceId),
+    handle: (service, call) =>
+      service.status(call.workspaceId, (projectId) =>
+        service.canReadProject(projectId, call.caller, call.role),
+      ),
   },
   {
     method: "GET",
@@ -319,7 +323,7 @@ export const ROUTES: RouteSpec[] = [
     method: "GET",
     path: "github/issue",
     role: "MEMBER",
-    target: "workspace",
+    target: "issue",
     handle: async (service, call) => {
       const { issue } = await readIssue(service, call);
       return {
@@ -338,7 +342,7 @@ export const ROUTES: RouteSpec[] = [
     method: "POST",
     path: "github/issue/prepare",
     role: "MEMBER",
-    target: "workspace",
+    target: "issue",
     handle: prepareIssue,
   },
 ];
@@ -399,6 +403,7 @@ export async function serve(
       spec.target,
       ctx.params,
       url.searchParams,
+      body,
     );
     if (projectId && !(await sync.canReadProject(projectId, caller, role)))
       return json({ code: "NOT_FOUND", message: "Not found." }, 404);
@@ -434,8 +439,15 @@ async function projectOfTarget(
   target: Target,
   params: Record<string, string>,
   query: URLSearchParams,
+  body: Body,
 ): Promise<string | undefined> {
   if (target === "project") return params.projectId;
+  if (target === "issue")
+    return (
+      await service.tables.binding(
+        text(body.repositoryId) || query.get("repositoryId") || "",
+      )
+    )?.projectId;
   if (target === "projectQuery") return query.get("projectId") ?? undefined;
   if (target === "repository")
     return (await service.tables.binding(params.repositoryId))?.projectId;

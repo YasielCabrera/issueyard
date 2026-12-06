@@ -262,6 +262,22 @@ describe("deletions polling can't see", () => {
       "UPDATE_REPOSITORY",
     );
   });
+
+  // AC 08-45
+  it("takes the repository's name from GitHub's answer when the delivery's payload says otherwise", async () => {
+    const { api, installationId, apiId } = await hosted();
+    api.name = "api2";
+    await send("repository-renamed", {
+      repoId: api.id,
+      installationId,
+      owner: "mallory",
+      name: "elsewhere",
+    });
+    const repository = world
+      .projectView()
+      .repositories.find((item) => item.id === apiId)!;
+    expect(repository).toMatchObject({ owner: "acme", name: "api2" });
+  });
 });
 
 describe("the team's app", () => {
@@ -300,6 +316,19 @@ describe("the team's app", () => {
 });
 
 describe("routes", () => {
+  it("mints one installation token for repeated Settings loads of the installation list", async () => {
+    await hosted();
+    const list = () =>
+      world.route("GET", "github/app/installations", ALICE, {
+        query: { workspaceId: WORKSPACE_ID },
+      });
+    await list();
+    const afterFirst = mintedTokens(world.github);
+    await list();
+    await list();
+    expect(mintedTokens(world.github)).toBe(afterFirst);
+  });
+
   // The installation list and the grant: a hosted Switchboard, an admin.
   it("lists the app's installations for an admin, and grants one", async () => {
     const { installationId } = await hosted();

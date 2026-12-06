@@ -70,6 +70,10 @@ export type SourceOptions = {
  */
 export class TokenSources {
   private readonly sources = new Map<string, TokenSource>();
+  private readonly installationSources = new Map<
+    string,
+    AppInstallationSource
+  >();
   private readonly clock: Clock;
   private readonly exec: ExecFile;
   private readonly clientId: () => string;
@@ -124,18 +128,21 @@ export class TokenSources {
     return appClient(host, this.app, this.clock, this.http);
   }
 
-  /** A client for an installation's token before any secret names it, for the installation list. */
+  /** A client for an installation's token before any secret names it, for the installation list. Its token is cached across calls. */
   installationClient(installationId: number, host: string): GitHubClient {
-    return new GitHubClient(
-      new AppInstallationSource(
+    const key = `${host}#${installationId}`;
+    let source = this.installationSources.get(key);
+    if (!source) {
+      source = new AppInstallationSource(
         installationRef(installationId),
         host,
         () => this.appClient(host),
         this.clock,
         () => Promise.resolve(),
-      ),
-      this.http,
-    );
+      );
+      this.installationSources.set(key, source);
+    }
+    return new GitHubClient(source, this.http);
   }
 
   /** A client that only posts to the site host (device flow); it holds no token. */
