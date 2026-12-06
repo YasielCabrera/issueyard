@@ -18,16 +18,21 @@ export type DeviceRecord = {
 const KEY = Symbol.for("ticket-landia.refused-device-keys");
 
 /**
- * The device keys this process refuses on every path, sync included. The
- * `agent-revocation` host plugin reads it; the set lives on `globalThis`
- * because the plugin and the package load separate module instances (10
- * "Expiry and revocation", Q36).
+ * The signed-out devices this process refuses on every path, sync included,
+ * as `refusalKey(address, deviceKey)`. The `agent-revocation` host plugin
+ * reads it; the set lives on `globalThis` because the plugin and the package
+ * load separate module instances (10 "Expiry and revocation", Q36). An entry
+ * names the address too: an app key is public, so a member who signed out a
+ * key they registered for themselves must not cut off another account's.
  */
 export function refusedDeviceKeys(): Set<string> {
   const holder = globalThis as { [KEY]?: Set<string> };
   holder[KEY] ??= new Set<string>();
   return holder[KEY];
 }
+
+export const refusalKey = (address: string, deviceKey: string) =>
+  `${address.toLowerCase()}|${deviceKey}`;
 
 const toRecord = (row: Selectable<DB["devices"]>): DeviceRecord => ({
   accountAddress: row.account_address,
@@ -119,19 +124,15 @@ export async function devicesOf(
   return rows.map(toRecord);
 }
 
-/** Every revoked device key. */
-export async function revokedDeviceKeys(db: DevicesDb): Promise<string[]> {
+/** Puts every device revoked before this start in the refused set (D7). */
+export async function loadRefusedDeviceKeys(db: DevicesDb): Promise<void> {
   const rows = await db
     .selectFrom("devices")
-    .select("device_key")
+    .select(["account_address", "device_key"])
     .where("revoked_at", "is not", null)
     .execute();
-  return rows.map((row) => row.device_key);
-}
-
-/** Puts every key revoked before this start in the refused set (D7). */
-export async function loadRefusedDeviceKeys(db: DevicesDb): Promise<void> {
-  for (const key of await revokedDeviceKeys(db)) refusedDeviceKeys().add(key);
+  for (const row of rows)
+    refusedDeviceKeys().add(refusalKey(row.account_address, row.device_key));
 }
 
 /** Every non-revoked device, for the upgrade gate (15-10). */

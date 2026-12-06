@@ -1,8 +1,8 @@
 // @ts-check
 // Refuses the bearer token of a revoked agent key on every path but the MCP
 // route (spec 10 "Expiry and revocation", 04 criterion 7), and the bearer
-// token of a signed-out device key on every path, sync included (04
-// "Devices", Q36). REVOKE_AGENT and REVOKE_DEVICE don't touch Renown, which
+// token of a signed-out device (an address and its key) on every path, sync
+// included (04 "Devices", Q36). REVOKE_AGENT and REVOKE_DEVICE don't touch Renown, which
 // keeps answering for the delegation, so the Switchboard would admit the key
 // again once `invalidateCredential` dropped its cache. The agent gateway
 // fills the agent set this reads and `revokeDevice` the device set; the MCP
@@ -62,10 +62,36 @@ export function revokedCaller(req) {
   return key !== undefined && revokedKeys().has(key);
 }
 
+/**
+ * The address a Renown bearer token claims (`vc.credentialSubject.address`).
+ * Like the key, it isn't verified here: a token that names another address
+ * fails the Switchboard's own credential check.
+ * @param {string | undefined} authorization
+ */
+export function bearerAddress(authorization) {
+  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
+  const payload = token?.split(".")[1];
+  if (!payload) return undefined;
+  try {
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    );
+    const address = claims.vc?.credentialSubject?.address;
+    return typeof address === "string" ? address.toLowerCase() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** @param {Pick<import("node:http").IncomingMessage, "headers">} req */
 export function refusedDeviceCaller(req) {
   const key = bearerKey(req.headers.authorization);
-  return key !== undefined && refusedDevices().has(key);
+  const address = bearerAddress(req.headers.authorization);
+  return (
+    key !== undefined &&
+    address !== undefined &&
+    refusedDevices().has(`${address}|${key}`)
+  );
 }
 
 /** @param {string} message */

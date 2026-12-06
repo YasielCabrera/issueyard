@@ -9,9 +9,17 @@ import { compareVersions } from "../../packages/agent-client/src/version.js";
 import {
   activeDevices,
   type DeviceRecord,
+  type DevicesDb,
 } from "../../processors/sharing/devices.js";
-import { sharing } from "../../processors/sharing/index.js";
 import type { AdminContext } from "./admin.js";
+
+/** What the gate reads and writes: the owner's documents, index and `devices` table. */
+export type UpgradeDeps = {
+  botRead: AdminContext["botRead"];
+  write: AdminContext["clients"]["write"];
+  index: AdminContext["index"];
+  db: DevicesDb;
+};
 
 /**
  * The first client release that reads each model version. A version with no
@@ -46,8 +54,8 @@ export class UpgradeBlockedError extends Error {
 const ROLE_ROSTERS = ["owners", "admins", "members", "guests"] as const;
 
 /** The members' addresses and the drives of a workspace this Switchboard holds. */
-async function workspaceRosters(context: AdminContext, workspaceId: string) {
-  const workspace = await context.botRead.get(workspaceId);
+async function workspaceRosters(deps: UpgradeDeps, workspaceId: string) {
+  const workspace = await deps.botRead.get(workspaceId);
   const { rosters } = (
     workspace.state as unknown as {
       global: { rosters: Record<(typeof ROLE_ROSTERS)[number], string> };
@@ -55,20 +63,18 @@ async function workspaceRosters(context: AdminContext, workspaceId: string) {
   ).global;
   const addresses = new Set<string>();
   for (const role of ROLE_ROSTERS) {
-    const roster = await context.botRead
-      .get(rosters[role])
-      .catch(() => undefined);
+    const roster = await deps.botRead.get(rosters[role]).catch(() => undefined);
     for (const address of (
       roster?.state as { global?: { members?: string[] } } | undefined
     )?.global?.members ?? [])
       addresses.add(address.toLowerCase());
   }
-  const drive = await context.index
+  const drive = await deps.index
     .selectFrom("workspaces")
     .select("drive_id")
     .where("id", "=", workspaceId)
     .executeTakeFirst();
-  const projects = await context.index
+  const projects = await deps.index
     .selectFrom("projects")
     .select("drive_id")
     .where("workspace_id", "=", workspaceId)
@@ -86,12 +92,12 @@ async function workspaceRosters(context: AdminContext, workspaceId: string) {
 
 /** The non-revoked devices of the workspace's members below `release`. */
 export async function lagging(
-  context: AdminContext,
+  deps: UpgradeDeps,
   workspaceId: string,
   release: string,
 ): Promise<DeviceRecord[]> {
-  const { addresses } = await workspaceRosters(context, workspaceId);
-  const devices = await activeDevices(await sharing(), addresses);
+  const { addresses } = await workspaceRosters(deps, workspaceId);
+  const devices = await activeDevices(deps.db, addresses);
   return devices.filter(
     (device) =>
       !device.clientVersion ||
@@ -105,7 +111,7 @@ export async function lagging(
  * an older version. Returns the ids it upgraded.
  */
 export async function upgradeWorkspaceDocuments(
-  context: AdminContext,
+  deps: UpgradeDeps,
   workspaceId: string,
   documentType: string,
   toVersion: number,
@@ -115,15 +121,15 @@ export async function upgradeWorkspaceDocuments(
     throw new Error(
       `No release is recorded as reading ${documentType} v${toVersion}.`,
     );
-  const behind = await lagging(context, workspaceId, release);
+  const behind = await lagging(deps, workspaceId, release);
   if (behind.length > 0) throw new UpgradeBlockedError(behind, release);
 
-  const { driveIds } = await workspaceRosters(context, workspaceId);
+  const { driveIds } = await workspaceRosters(deps, workspaceId);
   const upgraded: string[] = [];
   for (const driveId of driveIds) {
     let cursor = "";
     for (;;) {
-      const page = await context.botRead.drives.listNodes(driveId, undefined, {
+      const page = await deps.botRead.drives.listNodes(driveId, undefined, {
         cursor,
         limit: 1000,
       });
@@ -134,10 +140,7 @@ export async function upgradeWorkspaceDocuments(
         )
           continue;
         const id = (node as { id: string }).id;
-        const upgrade = await context.clients.write.upgradeDocument(
-          id,
-          toVersion,
-        );
+        const upgrade = await deps.write.upgradeDocument(id, toVersion);
         await upgrade.readable;
         upgraded.push(id);
       }

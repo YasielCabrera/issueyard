@@ -7,6 +7,9 @@ export function bearerKey(
 export function revokedCaller(
   req: Pick<IncomingMessage, "url" | "headers">,
 ): boolean;
+export function bearerAddress(
+  authorization: string | undefined,
+): string | undefined;
 export function refusedDeviceCaller(
   req: Pick<IncomingMessage, "headers">,
 ): boolean;

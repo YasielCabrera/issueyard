@@ -3,6 +3,7 @@ import { Account } from "../../document-models/account/index.js";
 import { compareVersions } from "../../packages/agent-client/src/version.js";
 import {
   devicesOf,
+  refusalKey,
   refusedDeviceKeys,
   revokeDeviceRow,
   upsertDevice,
@@ -155,7 +156,11 @@ export async function registerDevice(
   return true;
 }
 
-/** Marks the key revoked, drops its grants, `invalidateCredential`, and refuses its token at once. */
+/**
+ * Marks the key revoked, drops its grants, `invalidateCredential`, and refuses
+ * its token at once. An owner that never saw the device records the sign-out
+ * too, so a replay after an unreachable start still cuts the key off.
+ */
 export async function revokeDevice(
   context: AdminContext,
   host: SubgraphHost,
@@ -165,6 +170,7 @@ export async function revokeDevice(
   const db = await sharing();
   const account = await accountInfo(context);
   const atHome = account !== null && isHomeOf(context, account);
+  const owned = await memberWorkspaces(context);
   const row = (await devicesOf(db, context.caller)).find(
     (entry) => entry.deviceKey === key,
   );
@@ -173,13 +179,15 @@ export async function revokeDevice(
         (entry) => (entry as { switchboardKey: string }).switchboardKey === key,
       ) as { id: string; label: string; revokedAt?: string | null } | undefined)
     : undefined;
-  if (!row && !listed) {
-    if (account && !atHome)
+  if (!atHome && owned.length === 0) {
+    if (account)
       fail("NOT_HOME", "Only your home server can do this.", {
         homeUrl: account.homeUrl,
       });
     fail("DEVICE_NOT_FOUND", "This device isn't registered.");
   }
+  if (!row && !listed && owned.length === 0)
+    fail("DEVICE_NOT_FOUND", "This device isn't registered.");
 
   const now = context.now();
   if (listed && !listed.revokedAt) {
@@ -192,20 +200,17 @@ export async function revokeDevice(
     await upsertDevice(db, {
       accountAddress: context.caller,
       deviceKey: key,
-      deviceId: listed!.id,
-      label: listed!.label,
+      deviceId: listed?.id ?? context.ids.id(),
+      label: listed?.label ?? "Signed-out device",
       registeredAt: now,
       revokedAt: null,
       clientVersion: null,
     });
   await revokeDeviceRow(db, context.caller, key, now);
-  refusedDeviceKeys().add(key);
+  refusedDeviceKeys().add(refusalKey(context.caller, key));
 
   if (context.permissions)
-    for (const driveId of await drivesOf(
-      context,
-      await memberWorkspaces(context),
-    ))
+    for (const driveId of await drivesOf(context, owned))
       await context.permissions.revokePermission(driveId, key).catch(() => {});
   host.credentials.invalidateCredential(context.caller, 1, key);
   return true;
