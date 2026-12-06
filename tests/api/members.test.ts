@@ -4,7 +4,7 @@
 // permission tables follow before each mutation returns.
 import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { generateId } from "document-model";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   readRosterOperations,
   rosterMembers,
@@ -560,5 +560,145 @@ describe("membership lifecycle", () => {
     expect(
       code(await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, bob)),
     ).toBe("NOT_FOUND");
+  }, 90_000);
+});
+
+describe("membership changes that overlap, repeat or leave invitations behind", () => {
+  const invite = async (
+    workspace: TrackerWorkspace,
+    caller: TestIdentity,
+    role: string,
+  ) =>
+    expectOk(
+      await tracker.call<{ createInvite: { url: string } }>(
+        CREATE_INVITE,
+        {
+          input: {
+            workspaceId: workspace.workspaceId,
+            role,
+            expiresInDays: 7,
+            maxUses: 5,
+          },
+        },
+        caller,
+      ),
+    ).createInvite.url.split("/invite/")[1];
+
+  // AC 04-10
+  it("revokes the invitations of a member who is removed or leaves, so nobody joins through them", async () => {
+    const shop = await tracker.createWorkspace(alice, "shop");
+    expectOk(await setRole(alice, shop, bob, "ADMIN"));
+    expectOk(await setRole(alice, shop, carol, "ADMIN"));
+    const fromBob = await invite(shop, bob, "MEMBER");
+    const fromCarol = await invite(shop, carol, "MEMBER");
+
+    expectOk(
+      await tracker.call(
+        REMOVE,
+        { workspaceId: shop.workspaceId, address: bob.address },
+        alice,
+      ),
+    );
+    expect(code(await tracker.call(ACCEPT, { token: fromBob }, dave))).toBe(
+      "INVITE_INVALID",
+    );
+    expect(await rosterOf(shop.rosters.members)).not.toContain(lower(dave));
+
+    expectOk(
+      await tracker.call(LEAVE, { workspaceId: shop.workspaceId }, carol),
+    );
+    expect(code(await tracker.call(ACCEPT, { token: fromCarol }, dave))).toBe(
+      "INVITE_INVALID",
+    );
+    expect(await rosterOf(shop.rosters.members)).not.toContain(lower(dave));
+  }, 90_000);
+
+  // AC 04-10
+  it("revokes the invitations a demoted member can no longer make, and keeps the ones their new role allows", async () => {
+    const lab = await tracker.createWorkspace(alice, "lab");
+    expectOk(await setRole(alice, lab, bob, "OWNER"));
+    expectOk(await setRole(alice, lab, carol, "ADMIN"));
+    const ownerInvite = await invite(lab, bob, "OWNER");
+    const adminInvite = await invite(lab, bob, "ADMIN");
+    const carolInvite = await invite(lab, carol, "MEMBER");
+
+    expectOk(await setRole(alice, lab, bob, "ADMIN"));
+    expect(code(await tracker.call(ACCEPT, { token: ownerInvite }, dave))).toBe(
+      "INVITE_INVALID",
+    );
+    expect(await rosterOf(lab.rosters.owners)).not.toContain(lower(dave));
+    expectOk(await tracker.call(ACCEPT, { token: adminInvite }, erin));
+    expect(await rosterOf(lab.rosters.admins)).toContain(lower(erin));
+
+    expectOk(await setRole(alice, lab, carol, "MEMBER"));
+    expect(
+      code(await tracker.call(ACCEPT, { token: carolInvite }, frank)),
+    ).toBe("INVITE_INVALID");
+  }, 90_000);
+
+  // AC 04-6
+  it("lets only one of two owners leave when they leave at the same time", async () => {
+    const duo = await tracker.createWorkspace(alice, "duo");
+    expectOk(await setRole(alice, duo, bob, "OWNER"));
+    const results = await Promise.all(
+      [alice, bob].map((owner) =>
+        tracker.call(LEAVE, { workspaceId: duo.workspaceId }, owner),
+      ),
+    );
+    expect(results.map((result) => result.errors.length).sort()).toEqual([
+      0, 1,
+    ]);
+    expect(results.map(code).filter(Boolean)).toEqual(["LAST_OWNER"]);
+    expect(await rosterOf(duo.rosters.owners)).toHaveLength(1);
+
+    const demote = await tracker.createWorkspace(alice, "demote");
+    expectOk(await setRole(alice, demote, bob, "OWNER"));
+    const raced = await Promise.all([
+      setRole(alice, demote, alice, "ADMIN"),
+      setRole(bob, demote, bob, "ADMIN"),
+    ]);
+    expect(raced.map(code).filter(Boolean)).toEqual(["LAST_OWNER"]);
+    expect(await rosterOf(demote.rosters.owners)).toHaveLength(1);
+  }, 90_000);
+
+  // AC 04-13
+  it("finishes a removal that failed part-way when the admin repeats it, and refuses an address that is fully gone", async () => {
+    const mill = await tracker.createWorkspace(alice, "mill");
+    expectOk(await setRole(alice, mill, bob, "MEMBER"));
+    const read = tracker.switchboard.client.read;
+    const failing = vi
+      .spyOn(read, "getOutgoingRelationshipEdges")
+      .mockRejectedValueOnce(new Error("injected failure"));
+    const first = await tracker.call(
+      REMOVE,
+      { workspaceId: mill.workspaceId, address: bob.address },
+      alice,
+    );
+    failing.mockRestore();
+    expect(first.errors).not.toEqual([]);
+    expect(await rosterOf(mill.rosters.members)).not.toContain(lower(bob));
+    expect(
+      (await workspaceState(mill.workspaceId)).members.map((m) => m.address),
+    ).toContain(lower(bob));
+
+    expectOk(
+      await tracker.call(
+        REMOVE,
+        { workspaceId: mill.workspaceId, address: bob.address },
+        alice,
+      ),
+    );
+    expect(
+      (await workspaceState(mill.workspaceId)).members.map((m) => m.address),
+    ).not.toContain(lower(bob));
+    expect(
+      code(
+        await tracker.call(
+          REMOVE,
+          { workspaceId: mill.workspaceId, address: bob.address },
+          alice,
+        ),
+      ),
+    ).toBe("MEMBER_NOT_FOUND");
   }, 90_000);
 });

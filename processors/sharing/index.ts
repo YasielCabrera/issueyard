@@ -19,6 +19,7 @@ export {
   invitesOf,
   refundInviteUse,
   revokeInviteRow,
+  revokeInvitesBy,
   revokeInvitesOf,
   spendInviteUse,
   type InviteRecord,

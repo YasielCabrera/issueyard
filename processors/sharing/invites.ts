@@ -139,6 +139,28 @@ export async function revokeInvitesOf(
 }
 
 /**
+ * Revokes the live invites `createdBy` made, except those of a role in
+ * `keepRoles`: what a creator who left, was removed or was demoted can no
+ * longer vouch for.
+ */
+export async function revokeInvitesBy(
+  db: InvitesDb,
+  workspaceId: string,
+  createdBy: string,
+  at: Date,
+  keepRoles: readonly InviteRecord["role"][] = [],
+): Promise<void> {
+  let update = db
+    .updateTable("invites")
+    .set({ revoked_at: at })
+    .where("workspace_id", "=", workspaceId)
+    .where("created_by", "=", createdBy.toLowerCase())
+    .where("revoked_at", "is", null);
+  if (keepRoles.length) update = update.where("role", "not in", [...keepRoles]);
+  await update.execute();
+}
+
+/**
  * Counts one use against the invite's maximum; false when none is left or
  * the invite was revoked in the meantime.
  */

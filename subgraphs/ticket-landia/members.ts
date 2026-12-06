@@ -22,8 +22,13 @@ import {
   reserveSlug,
   slugHeld,
 } from "../../processors/allocator/index.js";
+import { deleteNotificationsOf } from "../../processors/notifier/index.js";
 import { removeGitHubConnection } from "../../processors/github-sync/index.js";
-import { revokeInvitesOf, sharing } from "../../processors/sharing/index.js";
+import {
+  revokeInvitesBy,
+  revokeInvitesOf,
+  sharing,
+} from "../../processors/sharing/index.js";
 import {
   accountInfo,
   driveOf,
@@ -34,6 +39,7 @@ import {
   removeDocument,
   requireAssignableRole,
   requireBot,
+  RANK,
   requireRole,
   run,
   type AdminContext,
@@ -42,6 +48,7 @@ import {
 } from "./admin.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { syncOwnedNow } from "./roster-sync.js";
+import { serialized } from "./serialized.js";
 import type {
   MembershipStatusRow,
   OwnerMembershipRow,
@@ -202,7 +209,14 @@ export async function membershipStatus(
  * rosters. Only an owner makes or unmakes an owner, and the last owner stays.
  * An address in no roster joins with a profile and a unique handle.
  */
-export async function setRole(
+export function setRole(
+  context: AdminContext,
+  input: SetRoleArgs,
+): Promise<Role> {
+  return serialized(input.workspaceId, () => changeRole(context, input));
+}
+
+async function changeRole(
   context: AdminContext,
   input: SetRoleArgs,
 ): Promise<Role> {
@@ -269,6 +283,14 @@ export async function setRole(
     else if (!wanted && holds)
       await run(context, entry.rosterId!, [roster.remove(address)]);
   }
+  if (current && RANK[input.role] < RANK[current])
+    await revokeInvitesBy(
+      await sharing(),
+      input.workspaceId,
+      address,
+      context.now(),
+      invitableRoles(input.role),
+    );
   await syncOwnedNow(
     context,
     input.workspaceId,
@@ -277,10 +299,16 @@ export async function setRole(
   return input.role;
 }
 
+/** The roles an address holding `role` may still invite: none below ADMIN. */
+const invitableRoles = (role: Role) =>
+  RANK[role] < RANK.ADMIN ? [] : ROLES.filter((r) => RANK[r] <= RANK[role]);
+
 /**
- * What leaving and removal share: the address leaves every roster, its
- * profile, agents, GitHub connections and private views go, and roster sync
- * drops its table rows and its devices' keys.
+ * What leaving and removal share: the invitations the address made go, it
+ * leaves every roster, its agents, GitHub connections, private views and
+ * notifications go, then its profile, and roster sync drops its table rows
+ * and its devices' keys. The profile goes last: it marks removal unfinished,
+ * so a repeated `removeMember` finishes what a failure left.
  */
 async function removeAccess(
   context: AdminContext,
@@ -288,6 +316,7 @@ async function removeAccess(
   state: WorkspaceState,
   address: string,
 ) {
+  await revokeInvitesBy(await sharing(), workspaceId, address, context.now());
   const roster = await rosterActions(context);
   const rosters = [
     ...ROLES.map((role) => state.rosters[ROLE_ROSTER[role]]),
@@ -298,10 +327,6 @@ async function removeAccess(
       await run(context, rosterId, [roster.remove(address)]);
 
   const drive = await driveOf(context, workspaceId);
-  if (state.members.some((member) => member.address.toLowerCase() === address))
-    await run(context, workspaceId, [
-      Workspace.actions.removeMemberProfile({ address, at: at(context) }),
-    ]);
   await revokeAgents(
     context,
     workspaceId,
@@ -319,6 +344,11 @@ async function removeAccess(
         },
       );
   await removePrivateViews(context, drive, address);
+  await deleteNotificationsOf(workspaceId, address);
+  if (state.members.some((member) => member.address.toLowerCase() === address))
+    await run(context, workspaceId, [
+      Workspace.actions.removeMemberProfile({ address, at: at(context) }),
+    ]);
   await syncOwnedNow(context, workspaceId, drive);
 }
 
@@ -418,7 +448,14 @@ function requireAnotherOwner(
 }
 
 /** An admin removes a member; only an owner removes an owner (04 "Removing a member"). */
-export async function removeMember(
+export function removeMember(
+  context: AdminContext,
+  args: { workspaceId: string; address: string },
+): Promise<boolean> {
+  return serialized(args.workspaceId, () => removeOne(context, args));
+}
+
+async function removeOne(
   context: AdminContext,
   args: { workspaceId: string; address: string },
 ): Promise<boolean> {
@@ -431,7 +468,10 @@ export async function removeMember(
   const address = args.address.toLowerCase();
   const roles = await rolesOf(context, state);
   const target = roles.of(address);
-  if (!target)
+  const unfinished = state.members.some(
+    (member) => member.address.toLowerCase() === address,
+  );
+  if (!target && !unfinished)
     fail("MEMBER_NOT_FOUND", "This address isn't a member of the workspace.");
   if (target === "OWNER" && caller !== "OWNER") forbidden("OWNER");
   requireAnotherOwner(
@@ -448,7 +488,14 @@ export async function removeMember(
  * `REMOVE_MEMBERSHIP` itself; otherwise Connect calls `removeMembership` on
  * the home.
  */
-export async function leaveWorkspace(
+export function leaveWorkspace(
+  context: AdminContext,
+  args: { workspaceId: string },
+): Promise<boolean> {
+  return serialized(args.workspaceId, () => leave(context, args));
+}
+
+async function leave(
   context: AdminContext,
   args: { workspaceId: string },
 ): Promise<boolean> {

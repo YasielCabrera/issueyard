@@ -28,6 +28,7 @@ import {
 } from "./admin.js";
 import { fail, forbidden, invalid, limit } from "./errors.js";
 import { membershipRow } from "./members.js";
+import { serialized } from "./serialized.js";
 import type {
   CreateInviteArgs,
   InvitePreviewRow,
@@ -215,19 +216,6 @@ export async function invitePreview(
   };
 }
 
-const accepting = new Map<string, Promise<unknown>>();
-
-/** One accept of a token at a time, so a repeated call finds the first one's roster entry. */
-function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
-  const result = (accepting.get(key) ?? Promise.resolve()).then(task, task);
-  const tail = result.catch(() => undefined);
-  accepting.set(key, tail);
-  void tail.then(() => {
-    if (accepting.get(key) === tail) accepting.delete(key);
-  });
-  return result;
-}
-
 async function membership(
   ctx: AdminContext,
   workspace: { workspaceId: string; state: WorkspaceView },
@@ -249,12 +237,15 @@ async function membership(
  * caller who already holds a role gets that membership and spends nothing.
  * No allowlist applies: an invite admits an account the home refused.
  */
-export function acceptInvite(
+export async function acceptInvite(
   ctx: AdminContext,
   args: { token: string },
 ): Promise<OwnerMembershipRow> {
   const tokenHash = hashOf(args.token);
-  return serialized(tokenHash, async () => {
+  const first = await inviteByHash(await sharing(), tokenHash);
+  if (!first || first.revokedAt)
+    fail("INVITE_INVALID", "This invitation link isn't valid.");
+  return serialized(first.workspaceId, async () => {
     const db = await sharing();
     const invite = await inviteByHash(db, tokenHash);
     if (!invite || invite.revokedAt)
