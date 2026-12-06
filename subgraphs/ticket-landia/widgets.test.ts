@@ -973,3 +973,60 @@ describe("completionMoment", () => {
     ).toBe(Date.parse(at(2)));
   });
 });
+
+describe("a viewer outside a restricted project", () => {
+  async function withRestricted() {
+    const w = await world();
+    w.docs.drives.set("pr", "drive-restricted");
+    w.docs.drives.set("tr", "drive-restricted");
+    await w.deliver(
+      w.docs.initProject("pr", "RS"),
+      w.docs.projectOp("pr", "SET_RESTRICTED", (s) => (s.restricted = true)),
+      w.ticket("t1"),
+      w.docs.initTicket("tr", "pr", { at: at(1, 9) }),
+    );
+    const full = await reads.scopeOf(w.store, "w1", ALICE, ALL);
+    const limited = await reads.scopeOf(w.store, "w1", ALICE, (driveId) =>
+      Promise.resolve(
+        driveId === "drive-restricted"
+          ? { kind: "none" as const }
+          : { kind: "all" as const },
+      ),
+    );
+    return { w, full, limited };
+  }
+
+  // AC 11-20
+  it("sees workspace numbers without the project, and no-access for a widget on it", async () => {
+    const { w, full, limited } = await withRestricted();
+    const count = (scope: reads.Scope, projectId: string | null) =>
+      widgets.ticketCount(w.store, scope, {
+        query: query({ projectId }),
+        measure: "COUNT",
+      });
+    expect(await count(full, null)).toEqual({ value: 2, measure: "COUNT" });
+    expect(await count(limited, null)).toEqual({ value: 1, measure: "COUNT" });
+    expect(await count(full, "pr")).toEqual({ value: 1, measure: "COUNT" });
+    await expect(count(limited, "pr")).rejects.toMatchObject({
+      extensions: { code: "NOT_FOUND" },
+    });
+
+    const projects = async (scope: reads.Scope) =>
+      (
+        await widgets.ticketBreakdown(w.store, scope, {
+          query: query({ projectId: null }),
+          by: "PROJECT",
+          measure: "COUNT",
+        })
+      ).map((bar) => [bar.label, bar.value]);
+    expect(
+      (await projects(full)).sort((a, b) =>
+        String(a[0]).localeCompare(String(b[0])),
+      ),
+    ).toEqual([
+      ["Project RS", 1],
+      ["Project TL", 1],
+    ]);
+    expect(await projects(limited)).toEqual([["Project TL", 1]]);
+  });
+});

@@ -19,9 +19,15 @@ import {
   profile,
   type InboxWorld,
 } from "../../tests/harness/inbox/index.js";
+import { fail } from "./errors.js";
 import * as inbox from "./inbox.js";
+import { requireOwnedWorkspace } from "./owner-guard.js";
 import * as reads from "./reads.js";
 import type { TicketLandiaSubgraph } from "./index.js";
+
+vi.mock("./owner-guard.js", () => ({
+  requireOwnedWorkspace: vi.fn(() => Promise.resolve()),
+}));
 
 vi.setConfig({ testTimeout: 60_000 });
 const T0 = "2026-01-01T00:00:00.000Z";
@@ -165,6 +171,59 @@ describe("the inbox queries", () => {
     expect(page.rows).toEqual([]);
   });
 
+  // AC 11-10
+  it("shows a member nothing of the earlier items of a project they no longer read", async () => {
+    const world = await seeded();
+    world.docs.drives.set("pr", "drive-restricted");
+    world.docs.drives.set("t9", "drive-restricted");
+    world.rosterMembers["r-pr"] = [ALICE, BOB];
+    await world.deliver(
+      world.docs.initProject("pr", "RS"),
+      world.docs.projectOp("pr", "SET_RESTRICTED", (s) => {
+        s.restricted = true;
+        s.rosterId = "r-pr";
+      }),
+      world.docs.initTicket("t9", "pr"),
+      world.docs.assignNumber("t9", 1),
+    );
+    await world.deliver(assign(world, "t1", ALICE), assign(world, "t9", ALICE));
+    const reading = (restricted: boolean) =>
+      subgraphOf(world, {
+        scope: (request: { user: { address: string } }, workspaceId: string) =>
+          reads.scopeOf(
+            world.indexStore,
+            workspaceId,
+            request.user.address,
+            (driveId) =>
+              Promise.resolve(
+                driveId === "drive-restricted" && !restricted
+                  ? { kind: "none" as const }
+                  : { kind: "all" as const },
+              ),
+          ),
+      });
+    const keys = async (sub: TicketLandiaSubgraph) =>
+      (await inbox.inbox(sub, as(ALICE), { workspaceId: "w1", first: 10 })).rows
+        .map((row) => String(row.ticketKey))
+        .sort((a, b) => a.localeCompare(b));
+    expect(await keys(reading(true))).toEqual(["RS-1", "TL-1"]);
+    expect(await inbox.count(reading(true), as(ALICE), "w1")).toMatchObject({
+      unread: 2,
+    });
+
+    expect(await keys(reading(false))).toEqual(["TL-1"]);
+    expect(await inbox.count(reading(false), as(ALICE), "w1")).toMatchObject({
+      unread: 1,
+    });
+    const hidden = (await world.rows()).find((row) => row.ticket_id === "t9")!;
+    expect(
+      await inbox.inboxItem(reading(false), as(ALICE), {
+        workspaceId: "w1",
+        id: hidden.id,
+      }),
+    ).toBeNull();
+  });
+
   // AC 11-27
   it("reads the first line of a comment from activity under the read filter", async () => {
     const world = await seeded();
@@ -255,6 +314,68 @@ describe("the inbox queries", () => {
 });
 
 describe("the inbox mutations", () => {
+  it("each check that this Switchboard owns the workspace before changing a row", async () => {
+    const world = await seeded();
+    await world.deliver(assign(world, "t1", ALICE));
+    const entries = new Map<
+      string,
+      { resolve: (call: object) => Promise<unknown> }
+    >();
+    const record =
+      (kind: string) =>
+      (name: string, definition: { resolve?: never; subscribe?: never }) => {
+        if (kind === "mutation") entries.set(name, definition as never);
+        return definition;
+      };
+    inbox.inboxEntries({
+      query: record("query"),
+      subscription: record("subscription"),
+      mutation: record("mutation"),
+    } as never);
+    const args = {
+      workspaceId: "w1",
+      ids: [(await world.rows())[0].id],
+      read: true,
+      kind: "READ",
+      autoWatch: true,
+    };
+    const owned = vi.mocked(requireOwnedWorkspace);
+    owned.mockImplementation(() =>
+      fail("NOT_OWNER", "Another Switchboard owns this workspace."),
+    );
+    try {
+      expect([...entries.keys()].sort()).toEqual([
+        "deleteNotifications",
+        "deleteNotificationsWhere",
+        "markAllNotificationsRead",
+        "retryNotifier",
+        "setAutoWatch",
+        "setNotificationsRead",
+        "snoozeNotifications",
+      ]);
+      for (const [name, entry] of entries) {
+        owned.mockClear();
+        await expect(
+          entry.resolve({
+            args,
+            request: as(ALICE),
+            subgraph: Object.assign(subgraphOf(world), {
+              adminContext: () => ({}),
+            }),
+          }),
+          name,
+        ).rejects.toMatchObject({ extensions: { code: "NOT_OWNER" } });
+        expect(owned, name).toHaveBeenCalledWith({}, "w1");
+      }
+    } finally {
+      owned.mockImplementation(() => Promise.resolve());
+    }
+    expect(await inbox.count(subgraphOf(world), as(ALICE), "w1")).toMatchObject(
+      { unread: 1 },
+    );
+    expect(await world.rows()).toHaveLength(1);
+  });
+
   // AC 18-11
   it("skips the ids of another member's notifications and counts only the caller's", async () => {
     const world = await seeded();

@@ -90,6 +90,14 @@ beforeAll(async () => {
     world.init("n-open", { title: "B", at: T0 }),
     world.init("n-none", { title: "C", at: T0, targetDate: "2026-12-31" }),
     world.init("v1", { title: "Launch", at: T0, projectIds: ["p1", "pr"] }),
+    world.init("r1", {
+      title: "Rollout",
+      at: T0,
+      status: "ACTIVE",
+      startDate: "2026-01-01",
+      targetDate: "2026-03-01",
+      projectIds: ["p1", "pr"],
+    }),
     world.init("f-a", {
       title: "A",
       at: T0,
@@ -145,6 +153,9 @@ beforeAll(async () => {
     ...ticket("t8", "p1", "v1", "done"),
     ...ticket("t9", "pr", "v1", "todo"),
     ...ticket("t10", "p1", "s-late", "done"),
+    ...ticket("r-a", "p1", "r1", "done"),
+    ...ticket("r-b", "pr", "r1", "todo"),
+    ...ticket("r-c", "pr", "r1", "progress"),
   ]);
 }, 60_000);
 
@@ -249,6 +260,51 @@ describe("initiatives", () => {
     expect(limited.initiative.progress.total).toBe(1);
     expect(limited.initiative.projectIds).toEqual(["p1"]);
     expect(limited.byProject.map((row) => row.projectId)).toEqual(["p1"]);
+  });
+
+  // AC 09-12
+  it("computes progress and health without a restricted project's tickets and names no trace of the project", async () => {
+    const { store, scope } = w;
+    const full = await initiative(
+      store,
+      await scope(true),
+      { id: "r1" },
+      TODAY,
+    );
+    expect(full.initiative.progress).toMatchObject({ total: 3, completed: 1 });
+    expect(full.initiative.health).toBe("OFF_TRACK");
+    expect(full.initiative.projectIds.sort()).toEqual(["p1", "pr"]);
+
+    const limited = await initiative(
+      store,
+      await scope(false),
+      { id: "r1" },
+      TODAY,
+    );
+    expect(limited.initiative.progress).toMatchObject({
+      total: 1,
+      completed: 1,
+    });
+    expect(limited.initiative).toMatchObject({
+      health: "ON_TRACK",
+      noHealth: null,
+      projectIds: ["p1"],
+    });
+    expect(limited.byProject.map((row) => row.projectId)).toEqual(["p1"]);
+
+    const page = await initiatives(
+      store,
+      await scope(false),
+      list(["r1"]),
+      TODAY,
+    );
+    expect(page.rows[0]).toMatchObject({
+      health: "ON_TRACK",
+      noHealth: null,
+      projectIds: ["p1"],
+      progress: { total: 1, completed: 1 },
+    });
+    expect(JSON.stringify(page)).not.toContain('"pr"');
   });
 
   it("answers NOT_FOUND for an unknown initiative", async () => {
