@@ -54,7 +54,7 @@ export type MoveDeps = {
   uncarry(driveIds: readonly string[]): Promise<void>;
   /** The owner's own `SET_SWITCHBOARD` on the workspace document. */
   sign(identity: MoveIdentity): Promise<void>;
-  pause?(ms: number): Promise<void>;
+  pause?: (ms: number) => Promise<void>;
 };
 
 export type MoveStep = "prepare" | "freeze" | "copy" | "handover" | "finalize";

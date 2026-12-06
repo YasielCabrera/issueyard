@@ -1,3 +1,4 @@
+/** @module-tag slow */
 // The desktop's side of a workspace move (02 "Moving a workspace to a cloud
 // home", steps 2 and the cancel): `FREEZE` stops the numbering of the
 // workspace and survives a restart, `CANCEL` resumes it and numbers what

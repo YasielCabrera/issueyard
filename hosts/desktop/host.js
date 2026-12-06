@@ -11,7 +11,7 @@
 // drives, and the connect member attaches every drive the server reports
 // (declared and plugin-created) as REMOTES, by `$map` over its outputs.
 import config from "../../powerhouse.config.json" with { type: "json" };
-import switchboard from "../switchboard/host.js";
+import switchboard, { withoutHostedGuard } from "../switchboard/host.js";
 import connect from "../connect/host.js";
 
 /** @satisfies {PHHost} */
@@ -61,7 +61,7 @@ export default {
         // The desktop bootstrap (spec 15): secrets, the admin from the
         // install record, and the claim route's switch. Desktop only.
         plugins: [
-          ...switchboard.runner.plugins,
+          ...withoutHostedGuard(switchboard.runner.plugins),
           {
             module: "./hosts/desktop/plugins/bootstrap.js",
             config: { connectPort: config.studio?.port ?? 3000 },

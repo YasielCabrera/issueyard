@@ -1,4 +1,7 @@
-import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
+import {
+  ambientRenownTokenProvider,
+  useUser,
+} from "@powerhousedao/reactor-browser";
 import { LoaderCircle, Laptop } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
@@ -25,6 +28,7 @@ import { SettingsGroup, SettingsPage } from "./layout.js";
 export function AccountDevicesRoute() {
   const account = useAccount();
   const api = useIndexApi();
+  const address = useUser()?.address?.toLowerCase();
   const [thisKey, setThisKey] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -53,6 +57,7 @@ export function AccountDevicesRoute() {
       homeUrl={account.homeUrl}
       memberships={account.memberships}
       thisKey={thisKey}
+      address={address}
       apiFor={apiFor}
     />
   );
@@ -70,6 +75,8 @@ export function AccountDevices(props: {
   memberships?: readonly AccountMembership[];
   /** This desktop's own Switchboard key, to label its row. */
   thisKey?: string;
+  /** The signed-in address, whose cached inbox a sign-out of this device deletes. */
+  address?: string;
   /** Reaches the Switchboard of a URL. */
   apiFor?: (url: string) => IndexApi;
 }) {
@@ -146,6 +153,9 @@ export function AccountDevices(props: {
           homeUrl={props.homeUrl}
           memberships={props.memberships ?? []}
           apiFor={props.apiFor}
+          forgetAddress={
+            target.switchboardKey === props.thisKey ? props.address : undefined
+          }
           onClose={() => setTarget(undefined)}
           onDone={setNotice}
         />
@@ -159,6 +169,7 @@ function SignOutDialog(props: {
   homeUrl: string;
   memberships: readonly AccountMembership[];
   apiFor: ((url: string) => IndexApi) | undefined;
+  forgetAddress: string | undefined;
   onClose: () => void;
   onDone: (notice: string) => void;
 }) {
@@ -176,6 +187,7 @@ function SignOutDialog(props: {
         homeUrl: props.homeUrl,
         memberships: props.memberships,
         apiFor: props.apiFor,
+        forgetAddress: props.forgetAddress,
       });
       props.onDone(
         unreached.length > 0

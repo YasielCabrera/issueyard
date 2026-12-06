@@ -17,7 +17,17 @@ import {
 import { useOptionalWorkspace } from "../../ui/lib/workspace-context.js";
 import { WORKSPACE_TYPE } from "../../ui/lib/workspace.js";
 
-const calls = { listings: 0, subscriptions: 0 };
+const calls = { listings: 0, subscriptions: 0, recorders: 0 };
+
+vi.mock("../../ui/lib/recent-tickets.js", async (orig) => {
+  const original = await orig<Record<string, unknown>>();
+  return {
+    ...original,
+    useRecordRecentTicket: () => {
+      calls.recorders += 1;
+    },
+  };
+});
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   const original = await orig<Record<string, unknown>>();
@@ -117,5 +127,23 @@ describe("the shell's workspace", () => {
     expect(await screen.findByText("Acme: 1")).toBeTruthy();
     await waitFor(() => expect(calls.listings).toBe(1));
     expect(calls.subscriptions).toBe(1);
+  });
+
+  // AC 06-25
+  it("records the tickets the URL opens, from one place in the shell", async () => {
+    const root = createRootRoute({
+      component: () => (
+        <ShellWorkspace>
+          <Outlet />
+        </ShellWorkspace>
+      ),
+    });
+    const router = createRouter({
+      routeTree: root,
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    calls.recorders = 0;
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(calls.recorders).toBeGreaterThan(0));
   });
 });

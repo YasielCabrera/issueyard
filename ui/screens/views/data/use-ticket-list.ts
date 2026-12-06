@@ -8,7 +8,6 @@ import {
   type TicketRow,
 } from "../../../lib/index-api.js";
 import { useReconnect } from "../../../lib/reconnect.js";
-import { useRecordRecentTicket } from "../../../lib/recent-tickets.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
 import {
   cellId,
@@ -136,7 +135,6 @@ export function useTicketList(query: TicketQuery | null) {
 
   const reload = useCallback(() => void load(false), [load]);
   useReconnect(status.kind === "offline" && !!client && !!query, reload);
-  useRecordRecentTicket();
 
   const refresh = useCallback(() => {
     if (paused.current) {
