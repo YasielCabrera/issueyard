@@ -468,7 +468,7 @@ Full pages without the shell, centered at most 28rem: the product name, then the
 
 Core's root gate doesn't show on a signed-out desktop (§2, Q33), so the Sign in step is ours. A Connect whose backend is a Switchboard, such as the hosted one, can still show core's gate; it takes our tokens.
 
-The invite page (`/invite/$token`) shows the workspace tile, role, inviter, and Accept (`primary`) after sign-in. In a browser it also offers **Open in the desktop app**, which opens the deep link `ticket-landia://invite/<token>?owner=<owner URL>`. The desktop app shows the same page for that link, names the owner URL and asks before it contacts it ([04](04-identity-and-access.md#invitations)). An expired, spent or revoked link shows its state and no Accept.
+The invite page (`/invite/$token`) shows the workspace tile, role, inviter, and Accept (`primary`) after sign-in. In a browser it also offers **Open in the desktop app**, which opens the deep link `ticket-landia://invite/<token>?owner=<owner URL>`. The desktop app shows the same page for that link, names the owner URL and asks before it contacts it ([04](04-identity-and-access.md#invitations)). An expired, spent or revoked link shows its state and no Accept. As built (2026-12-06), the desktop shell registers no `ticket-landia://` scheme (B10, [13](13-open-questions.md#platform-defects-found-on-630-dev17)), so the link does nothing at the OS level. The in-app route `/invite/$token`, with `?owner=<url>` for the desktop form, is built and tested; it accepts only an `https` or `127.0.0.1` owner URL.
 
 ### 5.11 Member profile card
 

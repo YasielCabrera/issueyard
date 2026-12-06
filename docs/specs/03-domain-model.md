@@ -431,7 +431,7 @@ type Device { id: OID! label: String! switchboardKey: String! registeredAt: Date
 
 Operations: `SET_PREFERENCE {key, scope?, itemId?, value}` is dispatched by the account's own Connect, because the home drive grants the address `execute`. Keys, shapes and limits are under [Account preferences](#account-preferences); anything else fails with `PreferenceInvalid`. The rest are bot-only and reached through the home's mutations (`createAccount`, `changeHome`, `addMembership`, `removeMembership`, `registerDevice`, `revokeDevice`): `INIT_ACCOUNT`, `SET_HOME {homeUrl}` (through `changeHome`), `ADD_MEMBERSHIP`, `UPDATE_MEMBERSHIP` (refreshes `slug` and `name` when a workspace is renamed, and `ownerUrl` when it moves; on a home that owns the workspace the automation job dispatches it after `SET_WORKSPACE_NAME` or `SET_WORKSPACE_SLUG`, and for a workspace another Switchboard owns, Connect calls `addMembership` again when it sees the registry entry differ from the workspace document), `REMOVE_MEMBERSHIP` (sets `leftAt`), `REGISTER_DEVICE`, `TOUCH_DEVICE` (`lastSeenAt`, at most daily), `REVOKE_DEVICE`. The registry feeds the workspace switcher ([12](12-design-system.md)), the device list the user sees ([04](04-identity-and-access.md#devices)) and the owner URL that Connect puts in the pairing dialog ([10](10-agent-api.md#pairing)).
 
-Owners can't read this document, so the account's `devices` are for display. Each owner keeps its own `devices` table, written by the same `registerDevice` and `revokeDevice` calls that Connect fans out to every owner in the registry ([Switchboard-private tables](#switchboard-private-tables)).
+The account model is at version 2 (shipped in M8): version 2 added the three device operations, with an `upgrades/` transition from version 1, which stays frozen in `released-versions.json`. Owners can't read this document, so the account's `devices` are for display. Each owner keeps its own `devices` table, written by the same `registerDevice` and `revokeDevice` calls that Connect fans out to every owner in the registry ([Switchboard-private tables](#switchboard-private-tables)).
 
 ## Operation catalog
 
@@ -508,7 +508,9 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `ADD_MEMBERSHIP` (bot) | `id, workspaceId, driveId, ownerUrl, slug, name` (`joinedAt` is `at`) | `DuplicateMembership` |
 | `UPDATE_MEMBERSHIP` (bot) | `workspaceId, slug?, name?, ownerUrl?` | `MembershipNotFound` |
 | `REMOVE_MEMBERSHIP` (bot) | `workspaceId` (`leftAt` is `at`) | `MembershipNotFound` |
-| `REGISTER_DEVICE`, `TOUCH_DEVICE`, `REVOKE_DEVICE` (bot, M8) | `REGISTER_DEVICE {id, label, switchboardKey}`; `TOUCH_DEVICE {id}`; `REVOKE_DEVICE {id}` | `DuplicateDevice`, `DeviceNotFound` |
+| `REGISTER_DEVICE` (bot, M8) | `id, label, switchboardKey` | `DuplicateDevice` |
+| `TOUCH_DEVICE` (bot, M8) | `id` | `DeviceNotFound` |
+| `REVOKE_DEVICE` (bot, M8) | `id` | `DeviceNotFound` |
 | `SET_PREFERENCE` (the account's own Connect) | `key, scope?, itemId?, value` (`JSONText`, ≤ 16 KB; [Account preferences](#account-preferences)) | `PreferenceInvalid` |
 
 `errors.json` is the authored source of error codes and their sentences ([17](17-engineering-conventions.md#error-catalog)). This table and the tables in [05](05-tickets.md#operation-inputs-and-errors), [07](07-plans.md) and [09](09-planning.md) are checked against it by the `criteria` job ([16](16-testing-and-verification.md#ci-jobs)): an error in a table and not in the file, or the reverse, fails the job.

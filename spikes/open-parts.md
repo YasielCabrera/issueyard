@@ -11,3 +11,12 @@ The rows that name the wallet checklist don't gate a milestone. The product owne
 | Q26   | The desktop Switchboard's key delegated through the real Renown                          | step 4b of the [wallet checklist] | Step 4b of the wallet checklist is recorded                                  |
 | Q33   | Redirect sign-in and claim on the real Renown                                            | step 1 of the [wallet checklist]  | Step 1 of the wallet checklist is recorded                                   |
 | Q37   | What the real Renown answers for an expired credential                                   | step 1d of the [wallet checklist] | Step 1d of the wallet checklist is recorded, a week after step 1             |
+
+## Spikes of chunk 6 that have no result
+
+The table above holds only spikes that AC 16-6 requires. Two spikes of M8 never ran, so they have no result to hold a row for. Each README says why and how to run it.
+
+- [Q22](q22/README.md): several owners in one browser Connect. Not run on 2026-12-06. Needs a second hosted Switchboard in the topology compose and a Connect build behind Caddy.
+- [Q25](q25/README.md): the 10,000-ticket first sync into a fresh browser. Not run on 2026-12-06. Needs the topology layer on a quiet machine.
+
+Recorded results of chunk 6: [S1](s1-replica-plugin/README.md) passed, [Q36](q36/README.md) passed and [Q35](q35/README.md) failed, with its fallback built.

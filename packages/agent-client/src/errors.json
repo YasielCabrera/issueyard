@@ -601,7 +601,7 @@
     },
     {
       "code": "DUPLICATE_DEVICE",
-      "raisedBy": ["REGISTER_DEVICE"],
+      "raisedBy": ["REGISTER_DEVICE", "registerDevice"],
       "sentence": {
         "en": "This device is already registered."
       }

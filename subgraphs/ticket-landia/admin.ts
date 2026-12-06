@@ -450,7 +450,8 @@ export function requireBot(context: AdminContext) {
  * The addresses a roster holds, lowercase. With the workspace `state` they
  * come from the operations its bot signed, as roster sync folds them (14 4),
  * so another signer's `ADD_MEMBER` admits nobody. Without it the roster
- * document's own member list is read, as the workspace move does.
+ * document's own member list is read, as the workspace move does for the
+ * bots roster, whose new entry the replaced key signs after `replacedAt`.
  */
 export async function rosterAddresses(
   context: AdminContext,

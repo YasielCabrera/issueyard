@@ -112,6 +112,15 @@ export async function createInvite(
   ctx: AdminContext,
   input: CreateInviteArgs,
 ): Promise<InviteRow> {
+  // Under the workspace's queue, so a removal that revokes this admin's
+  // invites can't interleave with one being made.
+  return serialized(input.workspaceId, () => issueInvite(ctx, input));
+}
+
+async function issueInvite(
+  ctx: AdminContext,
+  input: CreateInviteArgs,
+): Promise<InviteRow> {
   const { state, role: held } = await requireRole(
     ctx,
     input.workspaceId,

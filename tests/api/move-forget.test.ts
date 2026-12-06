@@ -105,7 +105,7 @@ afterAll(() => db.destroy());
 
 describe("what the desktop forgets after a move", () => {
   // AC 02-11
-  it("deletes the moved workspace's private rows and bindings and leaves another workspace's", async () => {
+  it("deletes the moved workspace's allocations and bindings, and keeps the rows step 5 has yet to copy", async () => {
     await forgetWorkspace({
       workspaceId: "w1",
       slug: "one",
@@ -114,12 +114,15 @@ describe("what the desktop forgets after a move", () => {
     expect(state.allocations).toHaveBeenCalledWith("w1", ["p1"], "one");
     expect(state.unbound).toEqual(["r1"]);
     for (const [handle, table, kept] of [
-      [state.gateway, "agent_calls", "c-w2"],
-      [state.notifier, "notifications", "n-w2"],
-      [state.sharing, "invites", "i-w2"],
+      [state.gateway, "agent_calls", ["c-w1", "c-w2"]],
+      [state.notifier, "notifications", ["n-w1", "n-w2"]],
+      [state.sharing, "invites", ["i-w1", "i-w2"]],
     ] as const) {
       const rows = await loose(handle).selectFrom(table).select("id").execute();
-      expect(rows.map((row) => row.id)).toEqual([kept]);
+      expect(rows.map((row) => row.id)).toEqual(
+        expect.arrayContaining([...kept]),
+      );
+      expect(rows).toHaveLength(kept.length);
     }
   });
 });

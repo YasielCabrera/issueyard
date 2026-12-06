@@ -22,7 +22,7 @@ export default {
   },
 
   // A reactor host — hosting "remote": the runner attaches a reactor CLIENT
-  // to a RUNNING switchboard (start it first: `ph run switchboard`, vetra,
+  // to a RUNNING switchboard (start it first: `TICKET_LANDIA_DEV=1 ph run switchboard`, vetra,
   // or a compound that members it; an unreachable remote fails the attach
   // loudly, never auto-starts).
   reactor: {
