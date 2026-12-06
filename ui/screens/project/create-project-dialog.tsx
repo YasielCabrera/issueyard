@@ -10,14 +10,16 @@ import {
 } from "../../components/ui/dialog.js";
 import { Input } from "../../components/ui/input.js";
 import { Label } from "../../components/ui/label.js";
+import { Switch } from "../../components/ui/switch.js";
+import { useTrustedTeam } from "../settings/use-trusted-team.js";
 import { errorSentence } from "../../lib/errors.js";
 import { errorCode, type IndexApi } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
 import { keyFromName, keyProblem } from "./project-key.js";
 
 /**
- * Create project (12 §5.9): name and key. The Restricted switch arrives with
- * restricted projects in M8, so the dialog has none yet.
+ * Create project (12 §5.9): name, key and the Restricted switch, which
+ * trusted-team mode doesn't offer (04 "Project restriction").
  */
 export function CreateProjectDialog(props: {
   open: boolean;
@@ -29,6 +31,8 @@ export function CreateProjectDialog(props: {
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);
+  const [restricted, setRestricted] = useState(false);
+  const trustedTeam = useTrustedTeam(props.api);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{
     field: "name" | "key" | "form";
@@ -53,8 +57,10 @@ export function CreateProjectDialog(props: {
         workspaceId: props.workspaceId,
         key: shownKey,
         name: name.trim(),
+        ...(restricted && !trustedTeam ? { restricted: true } : {}),
       });
       setName("");
+      setRestricted(false);
       setKey("");
       setKeyEdited(false);
       props.onCreated(created);
@@ -130,6 +136,23 @@ export function CreateProjectDialog(props: {
               </p>
             )}
           </div>
+          {!trustedTeam && (
+            <div className="flex items-start gap-3">
+              <Switch
+                id="project-restricted"
+                checked={restricted}
+                onCheckedChange={setRestricted}
+              />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="project-restricted">
+                  {t("project.create.restricted")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("project.create.restricted.description")}
+                </p>
+              </div>
+            </div>
+          )}
           {error?.field === "form" && (
             <Problem text={errorSentence(error.code)} />
           )}

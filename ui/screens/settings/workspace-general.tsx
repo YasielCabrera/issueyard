@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useDispatch } from "../../lib/reactor.js";
 import { Workspace } from "document-models/workspace";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
@@ -9,6 +10,8 @@ import {
   SelectValue,
 } from "../../components/ui/select.js";
 import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
+import type { IndexApi } from "../../lib/index-api.js";
+import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   atLeast,
   type ProjectDocument,
@@ -18,6 +21,7 @@ import {
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { MoveWorkspaceSection } from "./move-workspace-section.js";
+import { WorkspaceExit } from "./workspace-exit.js";
 import { t } from "../../strings/index.js";
 import {
   SettingsGroup,
@@ -31,22 +35,27 @@ const NONE = "none";
 export function WorkspaceGeneralRoute() {
   const { workspace, projects, role } = useWorkspace();
   const [, dispatch] = useDispatch(workspace);
+  const navigate = useNavigate();
   return (
     <WorkspaceGeneral
       workspace={workspace}
       projects={projects}
       role={role}
       dispatch={dispatch}
+      api={useIndexApi()}
+      onGone={() => void navigate({ to: "/" })}
     />
   );
 }
 
-/** Workspace → General (12 §5.9): name, slug, icon and color, default project. */
+/** Workspace → General (12 §5.9): name, slug, icon and color, default project, and leaving or deleting. */
 export function WorkspaceGeneral(props: {
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
   role: Role | null;
   dispatch: Dispatch<WorkspaceAction>;
+  api?: IndexApi;
+  onGone?: () => void;
 }) {
   const { save, state } = useSaveState();
   const ws = props.workspace.state.global;
@@ -160,6 +169,14 @@ export function WorkspaceGeneral(props: {
         </SettingsRow>
       </SettingsGroup>
       <MoveWorkspaceSection workspace={props.workspace} role={props.role} />
+      <WorkspaceExit
+        api={props.api}
+        workspaceId={props.workspace.header.id}
+        name={ws.name}
+        slug={ws.slug}
+        role={props.role}
+        onGone={props.onGone}
+      />
     </SettingsPage>
   );
 }
