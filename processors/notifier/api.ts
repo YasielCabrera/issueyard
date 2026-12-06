@@ -302,6 +302,16 @@ export function deleteWhere(
   });
 }
 
+/** Deletes every notification a removed member holds in a workspace (04 "Removing a member"). */
+export async function deleteNotificationsOf(
+  workspaceId: string,
+  address: string,
+): Promise<void> {
+  if (!started) return;
+  await own(address, workspaceId).set({ deleted_at: clockNow() }).execute();
+  emit(workspaceId, [address.toLowerCase()]);
+}
+
 /** Calls `listener` after a commit that changes `addresses`' rows in a workspace. */
 export function onInboxChanged(
   listener: (workspaceId: string, addresses: readonly string[]) => void,

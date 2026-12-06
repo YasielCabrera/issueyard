@@ -1,5 +1,6 @@
 // Devices (04 "Devices", 18 `registerDevice`, `revokeDevice`, `myDevices`)
 // on a hosted Switchboard that runs the revocation plugin.
+import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addV1Home, versionOf } from "../harness/device/accounts.js";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -17,6 +18,7 @@ let carol: TestIdentity;
 let laptop: TestIdentity;
 let phone: TestIdentity;
 let workspace: TrackerWorkspace;
+let tables: DocumentPermissionService;
 
 const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
 const REVOKE = `mutation ($key: String!) { revokeDevice(switchboardKey: $key) }`;
@@ -52,6 +54,11 @@ beforeAll(async () => {
   laptop = await owner.renown.identity("alice", "device");
   phone = await owner.renown.identity("alice", "device");
   workspace = await owner.createWorkspace(alice, "team");
+  tables = (
+    owner.switchboard.handle as unknown as {
+      api: { documentPermissionService: DocumentPermissionService };
+    }
+  ).api.documentPermissionService;
   await owner.addMember(workspace, bob);
 }, 120_000);
 
@@ -245,5 +252,29 @@ describe("signing out a device", () => {
     const result = await owner.call(REVOKE, { key: phone.appKey }, bob);
     expect(result.errors).toEqual([]);
     expect(await ownerStatusForToken(owner, phone.bearerToken())).toBe(200);
+  });
+
+  // AC 04-12
+  it("leaves another account's permission rows alone, whether the caller registered the key or passes it bare", async () => {
+    const tablet = await owner.renown.identity("alice", "device");
+    await owner.call(REGISTER, input("d-tablet", tablet), alice);
+    await owner.addMember(workspace, await owner.identity("dave"));
+    const row = () =>
+      tables.getUserPermission(workspace.driveId, tablet.appKey.toLowerCase());
+    expect(await row()).not.toBeNull();
+
+    expect(
+      (await owner.call(REVOKE, { key: tablet.appKey }, bob)).errors,
+    ).toEqual([]);
+    expect(await row()).not.toBeNull();
+
+    await owner.call(REGISTER, input("d-bob-tablet", tablet), bob);
+    expect(
+      (await owner.call(REVOKE, { key: tablet.appKey }, bob)).errors,
+    ).toEqual([]);
+    expect(await row()).not.toBeNull();
+
+    await owner.call(REVOKE, { key: tablet.appKey }, alice);
+    expect(await row()).toBeNull();
   });
 });

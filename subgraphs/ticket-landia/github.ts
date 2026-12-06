@@ -36,7 +36,7 @@ async function member(
   workspaceId: string,
 ): Promise<Role> {
   const workspace = await workspaceOf(context, workspaceId);
-  const role = await roleOf(context, workspace.state.rosters);
+  const role = await roleOf(context, workspace.state);
   if (role === null) return notFound("workspace");
   if (role === "GUEST") return forbidden("MEMBER");
   return role;

@@ -3,6 +3,7 @@ import { Account } from "../../document-models/account/index.js";
 import { compareVersions } from "../../packages/agent-client/src/version.js";
 import {
   devicesOf,
+  keyHeldByOthers,
   refusalKey,
   refusedDeviceKeys,
   revokeDeviceRow,
@@ -210,7 +211,11 @@ export async function revokeDevice(
   await revokeDeviceRow(db, context.caller, key, now);
   refusedDeviceKeys().add(refusalKey(context.caller, key));
 
-  if (context.permissions)
+  if (
+    context.permissions &&
+    (row || listed) &&
+    !(await keyHeldByOthers(db, context.caller, key))
+  )
     for (const driveId of await drivesOf(context, owned))
       await context.permissions.revokePermission(driveId, key).catch(() => {});
   host.credentials.invalidateCredential(context.caller, 1, key);

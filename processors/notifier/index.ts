@@ -2,6 +2,7 @@ export { notifierFactoryBuilder, setNotifierClock } from "./factory.js";
 export { Notifier } from "./processor.js";
 export {
   deleteByIds,
+  deleteNotificationsOf,
   deleteWhere,
   inboxCount,
   inboxPage,

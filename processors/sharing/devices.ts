@@ -68,6 +68,22 @@ export async function activeKeysOf(
   return rows.map((row) => row.device_key);
 }
 
+/** Whether an account other than `address` holds the key on a device that isn't signed out. */
+export async function keyHeldByOthers(
+  db: DevicesDb,
+  address: string,
+  deviceKey: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom("devices")
+    .select("account_address")
+    .where("device_key", "=", deviceKey)
+    .where("account_address", "!=", address.toLowerCase())
+    .where("revoked_at", "is", null)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 /** Writes the row of a new device, or refreshes the version of a known key. */
 export async function upsertDevice(
   db: DevicesDb,

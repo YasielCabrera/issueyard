@@ -22,7 +22,10 @@ import {
 import { trustedTeam } from "../../scripts/trusted-team.ts";
 import {
   requireAssignableRole,
+  roleOf,
+  rosterAddresses,
   type AdminContext,
+  type WorkspaceState,
 } from "../../subgraphs/ticket-landia/admin.js";
 import {
   RenownDouble,
@@ -373,6 +376,65 @@ describe("trusted-team build", () => {
       await stranger.stop();
     }
   }, 180_000);
+
+  // AC 14-6
+  it("ignores a roster entry any signer but the bot made, so a member who adds themselves to the owners roster stays a member", async () => {
+    const state = (await switchboard.client.read.get(workspaceId))
+      .state as unknown as {
+      global: WorkspaceState;
+    };
+    const { owners } = state.global.rosters;
+    const read = switchboard.client.read;
+    const forged = {
+      action: {
+        type: "ADD_MEMBER",
+        input: { address: bob.address },
+        context: {
+          signer: { user: { address: bob.address }, app: { key: bob.appKey } },
+        },
+      },
+      timestampUtcMs: String(Date.now()),
+    };
+    const asBob = {
+      caller: bob.address.toLowerCase(),
+      botRead: {
+        get: async (id: string) => {
+          const document = await read.get(id);
+          if (id !== owners) return document;
+          const global = (
+            document.state as unknown as { global: { members: string[] } }
+          ).global;
+          return {
+            ...document,
+            state: {
+              ...document.state,
+              global: { ...global, members: [...global.members, bob.address] },
+            },
+          };
+        },
+        getOperations: async (id: string, ...rest: unknown[]) => {
+          const page = await (
+            read.getOperations as (
+              ...args: unknown[]
+            ) => Promise<{ results: unknown[] }>
+          )(id, ...rest);
+          return id === owners
+            ? { ...page, results: [...page.results, forged] }
+            : page;
+        },
+      },
+    } as unknown as AdminContext;
+
+    expect(await roleOf(asBob, state.global)).toBe("MEMBER");
+    expect(await rosterAddresses(asBob, owners, state.global)).not.toContain(
+      bob.address.toLowerCase(),
+    );
+    const asAlice = {
+      ...asBob,
+      caller: alice.address.toLowerCase(),
+    };
+    expect(await roleOf(asAlice, state.global)).toBe("OWNER");
+  }, 30_000);
 
   // Known gap, so no AC tag: the host resolves a document's parents through
   // incoming `child` relationships, and a reactor drive links its documents as

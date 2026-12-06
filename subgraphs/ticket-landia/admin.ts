@@ -43,13 +43,18 @@ import {
   adoptionGrants,
   drivePolicy,
   rosterPolicy,
+  type BotKeys,
   type Policy,
   type RosterIds,
 } from "../../processors/shared/index.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import type { IndexReader } from "./reads.js";
 import { lookupRenownProfile } from "./renown-read-model.js";
-import { syncOwnedNow } from "./roster-sync.js";
+import {
+  readRosterOperations,
+  rosterMembers,
+  syncOwnedNow,
+} from "./roster-sync.js";
 
 export const REACTOR_DRIVE = "powerhouse/reactor-drive";
 export const GROUP = "powerhouse/reactor-group";
@@ -358,24 +363,30 @@ export async function workspaceOf(context: AdminContext, workspaceId: string) {
   };
 }
 
+type BotState = Pick<WorkspaceState, "switchboard" | "formerSwitchboards">;
+
+/** The keys whose roster operations count: the bot's and, before `replacedAt`, its predecessors' (14 4). */
+export const botOf = (state: BotState): BotKeys => ({
+  current: state.switchboard.appKey,
+  former: state.formerSwitchboards ?? [],
+});
+
 /** The caller's role from the rosters, or null when no roster holds them. */
 export async function roleOf(
   context: AdminContext,
-  rosters: RosterIds,
+  state: BotState & { rosters: RosterIds },
 ): Promise<Role | null> {
-  const holds = async (rosterId: string) => {
-    const roster = await context.clients.read
-      .get(rosterId)
-      .catch(() => undefined);
-    const members =
-      (roster?.state as { global?: { members?: string[] } } | undefined)?.global
-        ?.members ?? [];
-    return members.some((address) => address.toLowerCase() === context.caller);
-  };
-  if (await holds(rosters.owners)) return "OWNER";
-  if (await holds(rosters.admins)) return "ADMIN";
-  if (await holds(rosters.members)) return "MEMBER";
-  if (await holds(rosters.guests)) return "GUEST";
+  const { rosters } = state;
+  for (const [roster, role] of [
+    [rosters.owners, "OWNER"],
+    [rosters.admins, "ADMIN"],
+    [rosters.members, "MEMBER"],
+    [rosters.guests, "GUEST"],
+  ] as const)
+    if (
+      (await rosterAddresses(context, roster, state)).includes(context.caller)
+    )
+      return role;
   return null;
 }
 
@@ -386,7 +397,7 @@ export async function requireRole(
   role: Role,
 ) {
   const workspace = await workspaceOf(context, workspaceId);
-  const held = await roleOf(context, workspace.state.rosters);
+  const held = await roleOf(context, workspace.state);
   if (held === null) return notFound("workspace");
   if (RANK[held] < RANK[role]) forbidden(role);
   return { ...workspace, role: held };
@@ -435,11 +446,24 @@ export function requireBot(context: AdminContext) {
   return context.host.address;
 }
 
-/** The addresses a roster holds, lowercase. */
+/**
+ * The addresses a roster holds, lowercase. With the workspace `state` they
+ * come from the operations its bot signed, as roster sync folds them (14 4),
+ * so another signer's `ADD_MEMBER` admits nobody. Without it the roster
+ * document's own member list is read, as the workspace move does.
+ */
 export async function rosterAddresses(
   context: AdminContext,
   rosterId: string,
+  state?: BotState,
 ): Promise<string[]> {
+  if (state)
+    return [
+      ...rosterMembers(
+        await readRosterOperations(context.botRead, rosterId).catch(() => []),
+        botOf(state),
+      ),
+    ];
   const roster = await context.botRead.get(rosterId).catch(() => undefined);
   const members =
     (roster?.state as { global?: { members?: string[] } } | undefined)?.global
@@ -731,34 +755,26 @@ async function reserve(workspaceId: string, key: string, projectId: string) {
 }
 
 /**
- * The policy of a restricted project's drive: its roster reads it and adds
- * files, the bots do everything (Q38). Roles inside it come from the
- * documents' own policies, which are the workspace's template.
+ * The policy of a restricted project's drive: its roster reads it, members
+ * and above add files, the bots do everything (Q38). The roster also holds
+ * the project's guests, who have no editor grant, so a guest's Connect can't
+ * add a document (04 "Guests"). Roles inside it come from the documents' own
+ * policies, which are the workspace's template.
  */
 function restrictedDrivePolicy(
   rosterId: string,
   rosters: RosterIds,
   bot: string,
 ): Policy {
-  const policy = drivePolicy(
-    {
-      owners: rosterId,
-      admins: rosterId,
-      members: rosterId,
-      guests: rosterId,
-      bots: rosters.bots,
-    },
-    bot,
-  );
-  const seen = new Set<string>();
+  const policy = drivePolicy({ ...rosters, guests: rosterId }, bot);
+  const readers = new Set([rosterId, rosters.bots]);
   return {
     ...policy,
-    grants: policy.grants.filter((grant) => {
-      const key = JSON.stringify([grant.principal, grant.capability]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }),
+    grants: policy.grants.filter(
+      (grant) =>
+        !grant.description?.startsWith("drive-reader-") ||
+        ("group" in grant.principal && readers.has(grant.principal.group)),
+    ),
   };
 }
 
@@ -785,8 +801,8 @@ async function createProjectDrive(
   await addTo(context, driveId, rosterDraft);
   const staff = new Set([
     context.caller,
-    ...(await rosterAddresses(context, workspace.rosters.owners)),
-    ...(await rosterAddresses(context, workspace.rosters.admins)),
+    ...(await rosterAddresses(context, workspace.rosters.owners, workspace)),
+    ...(await rosterAddresses(context, workspace.rosters.admins, workspace)),
   ]);
   const roster = await rosterActions(context);
   await run(
