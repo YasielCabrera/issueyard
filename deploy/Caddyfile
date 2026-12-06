@@ -10,8 +10,8 @@
 	reverse_proxy connect:8080
 }
 
-# Only reached with the `minio` profile: a bucket behind TLS, because the
+# Only reached with the `s3` profile: a bucket behind TLS, because the
 # platform refuses an http:// S3 endpoint except on localhost (09-attachments).
 {$S3_DOMAIN} {
-	reverse_proxy minio:9000
+	reverse_proxy s3:9090
 }
