@@ -124,4 +124,91 @@ describe("roster sync", () => {
     });
     expect(admitted()).toEqual([OWNER, BOT, OPERATOR].sort());
   });
+
+  // AC 04-5
+  it("admits a restricted drive's roster, the owners, the admins and the bot, and drops an address that left the roster", async () => {
+    const operations: Record<string, RosterOperation[]> = {
+      owners: [op("ADD_MEMBER", OWNER)],
+      admins: [op("ADD_MEMBER", MEMBER)],
+      bots: [op("ADD_MEMBER", BOT)],
+      members: [op("ADD_MEMBER", STRANGER)],
+      project: [op("ADD_MEMBER", OWNER), op("ADD_MEMBER", MEMBER)],
+    };
+    const scoped = {
+      ...workspace,
+      restricted: [{ driveId: "drive-sec", rosterId: "project" }],
+    };
+    const rows = new Map<string, Map<string, string>>();
+    const fake: PermissionTables = {
+      getDocumentPermissions: (drive) =>
+        Promise.resolve(
+          [...(rows.get(drive) ?? [])].map(([userAddress, grantedBy]) => ({
+            documentId: drive,
+            userAddress,
+            permission: "WRITE" as const,
+            grantedBy,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })),
+        ),
+      grantPermission: (drive, address, _permission, grantedBy) => {
+        rows.set(
+          drive,
+          (rows.get(drive) ?? new Map<string, string>()).set(
+            address,
+            grantedBy,
+          ),
+        );
+        return Promise.resolve({} as never);
+      },
+      revokePermission: (drive, address) => {
+        rows.get(drive)?.delete(address);
+        return Promise.resolve();
+      },
+    };
+    const deps = {
+      tables: fake,
+      operations: (id: string) => Promise.resolve(operations[id] ?? []),
+    };
+    // The workspace roster ids are the keys above, so the project's is `project`.
+    await syncWorkspace(deps, scoped);
+    expect([...rows.get("drive-sec")!.keys()].sort()).toEqual(
+      [OWNER, MEMBER, BOT].sort(),
+    );
+    expect([...rows.get("drive-1")!.keys()].sort()).toEqual(
+      [OWNER, MEMBER, BOT, STRANGER].sort(),
+    );
+
+    // An admin demoted to member: out of `admins`, never in the project roster.
+    operations.admins.push(op("REMOVE_MEMBER", MEMBER));
+    operations.members.push(op("ADD_MEMBER", MEMBER));
+    operations.project.push(op("REMOVE_MEMBER", MEMBER));
+    const result = await syncWorkspace(deps, scoped);
+    expect(result.revoked).toEqual([MEMBER]);
+    expect([...rows.get("drive-sec")!.keys()].sort()).toEqual(
+      [OWNER, BOT].sort(),
+    );
+    expect(rows.get("drive-1")!.has(MEMBER)).toBe(true);
+  });
+
+  // AC 04-5
+  it("admits the keys of each admitted address's devices on every drive, and drops them with it", async () => {
+    const operations: Record<string, RosterOperation[]> = {
+      members: [op("ADD_MEMBER", MEMBER)],
+    };
+    const devices = new Map([[MEMBER, ["0xDEVICE1", "0xdevice2"]]]);
+    const { fake, admitted } = tables();
+    const deps = {
+      tables: fake,
+      operations: (id: string) => Promise.resolve(operations[id] ?? []),
+      deviceKeys: (address: string) =>
+        Promise.resolve(devices.get(address) ?? []),
+    };
+    await syncWorkspace(deps, workspace);
+    expect(admitted()).toEqual([MEMBER, "0xdevice1", "0xdevice2"].sort());
+
+    operations.members.push(op("REMOVE_MEMBER", MEMBER));
+    await syncWorkspace(deps, workspace);
+    expect(admitted()).toEqual([]);
+  });
 });

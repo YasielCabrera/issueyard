@@ -75,6 +75,25 @@ export async function dropSlug(
   await store.dropSlug(db, slug, workspaceId);
 }
 
+/** Starts the 30-day hold of a deleted workspace's slug, or of one it gave up. */
+export async function releaseSlug(
+  slug: string,
+  workspaceId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const { db } = await allocator();
+  await store.releaseSlug(db, slug, workspaceId, now);
+}
+
+/** Whether a deleted workspace's slug is still held (18 `membershipStatus`). */
+export async function slugHeld(
+  workspaceId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const { db } = await allocator();
+  return store.slugHeld(db, workspaceId, now);
+}
+
 export async function reserveNumbers(
   projectId: string,
   ticketIds: readonly string[],
