@@ -57,7 +57,7 @@ export class DeviceHarnessSubgraph extends Subgraph {
             return await upgradeWorkspaceDocuments(
               {
                 botRead: subgraph.readClient,
-                write: subgraph.clientsOf(request as never).write,
+                write: subgraph.clientsOf(request).write,
                 index: TicketIndex.query("index", subgraph.relationalDb),
                 db: await sharing(),
               },

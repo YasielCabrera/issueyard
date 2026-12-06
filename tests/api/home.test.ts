@@ -2,6 +2,7 @@
 // (home)"): `createAccount` with `import`, `changeHome`, `addMembership`,
 // `removeMembership`, and the NOT_HOME answers of a home the account left.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { post } from "../harness/device/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import { startTracker, type Tracker } from "../harness/tracker/index.js";
 
@@ -106,6 +107,23 @@ describe("the account registry on its home", () => {
   });
 });
 
+describe("the account registry without a token", () => {
+  it.each([
+    ["createAccount", IMPORT, { import: null }],
+    ["changeHome", CHANGE, { url: "https://home.example.com" }],
+    ["addMembership", ADD, { input: membership(1) }],
+    ["removeMembership", REMOVE, { id: "ws-1" }],
+  ])("answers %s with 401", async (_, query, variables) => {
+    const result = await post(
+      `${oldHome.switchboard.url}/graphql/ticket-landia`,
+      null,
+      query,
+      variables,
+    );
+    expect(result.status).toBe(401);
+  });
+});
+
 describe("changing home", () => {
   // AC 04-15
   it("refuses an address the new home's allowlist doesn't list, and changes nothing", async () => {
@@ -176,7 +194,7 @@ describe("changing home", () => {
     const document = await newHome.switchboard.client.read.get(
       account.documentId,
     );
-    const stored = JSON.parse(
+    const stored: unknown = JSON.parse(
       (document.state as unknown as { global: { preferences: string } }).global
         .preferences,
     );

@@ -24,7 +24,7 @@ function Page(props: { hasLocal: boolean; seen?: HomeSelection[] }) {
 }
 
 const urlField = () =>
-  screen.getByLabelText(t("onboarding.home.url")) as HTMLInputElement;
+  screen.getByLabelText<HTMLInputElement>(t("onboarding.home.url"));
 
 describe("where the account lives", () => {
   // AC 12-12

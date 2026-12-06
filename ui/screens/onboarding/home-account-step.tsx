@@ -23,6 +23,7 @@ export function HomeAccountStep(props: {
   apiFor?: (origin: string) => IndexApi;
   attach?: AttachDrive;
 }) {
+  const { apiFor } = props;
   const [chosen] = useState(chosenHome);
   const [state, setState] = useState<
     | { kind: "checking" }
@@ -36,7 +37,7 @@ export function HomeAccountStep(props: {
     if (!chosen) return;
     let current = true;
     const api = (
-      props.apiFor ??
+      apiFor ??
       ((origin) =>
         graphqlIndexApi({ origin, token: ambientRenownTokenProvider }))
     )(new URL(chosen).origin);
@@ -54,7 +55,7 @@ export function HomeAccountStep(props: {
     return () => {
       current = false;
     };
-  }, [chosen, attempt, props.apiFor]);
+  }, [chosen, attempt, apiFor]);
 
   if (!chosen)
     return <AccountStep origin={props.fallback} attach={props.attach} />;

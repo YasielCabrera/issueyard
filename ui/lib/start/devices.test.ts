@@ -81,7 +81,7 @@ describe("registering this device at start", () => {
       .get(HOME)!
       .calls.filter((c) => c.method === "registerDevice");
     expect(calls).toHaveLength(2);
-    expect(calls[0]!.input).toEqual({
+    expect(calls[0].input).toEqual({
       id: "known-id",
       label: "Alice's laptop",
       switchboardKey: KEY,
