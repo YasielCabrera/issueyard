@@ -9,8 +9,9 @@
 # tl-topology). The data volumes are removed at the end; node_modules, dist,
 # .ph and the home volume stay, so the next run skips the install and build.
 # `docker compose -p <name> down -v` removes those too.
-# TOPOLOGY_NM names a host directory to mount as node_modules instead of the
-# named volume (CI, whose setup action already installed the dependencies).
+# TOPOLOGY_NM, TOPOLOGY_DIST and TOPOLOGY_PH name host directories to mount
+# as node_modules, dist and .ph instead of the named volumes (CI, whose setup
+# action already installed the dependencies and whose job built the stack).
 # TOPOLOGY_KEEP=1 leaves the stack running after the run.
 set -euo pipefail
 
@@ -33,6 +34,15 @@ export PNPM_VERSION
 export TOPOLOGY_VITEST_ARGS="$*"
 
 compose=(docker compose -f "$root/tests/topology/compose.yaml")
+
+# The topology run takes minutes, past the pull-request budget, so its tests
+# are tagged slow. With TICKET_LANDIA_SKIP_SLOW set, as in CI's pull-request
+# jobs, only the compose file is checked; the nightly `slow` job runs it all.
+if [[ -n "${TICKET_LANDIA_SKIP_SLOW:-}" ]]; then
+  "${compose[@]}" config --quiet
+  echo "The topology tests are tagged slow: checked the compose file and skipped the run."
+  exit 0
+fi
 data_volumes=(pg caddy hosted desktop-a desktop-b)
 
 cleanup() {
@@ -55,5 +65,5 @@ for volume in "${data_volumes[@]}"; do
   docker volume rm "${COMPOSE_PROJECT_NAME}_${volume}" >/dev/null 2>&1 || true
 done
 
-"${compose[@]}" up -d caddy desktop-a desktop-b forward-a forward-b
+"${compose[@]}" up -d caddy desktop-a desktop-b
 "${compose[@]}" run --rm --use-aliases runner

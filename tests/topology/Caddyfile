@@ -1,0 +1,9 @@
+{
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+home.test {
+	tls internal
+	reverse_proxy hosted:7879
+}
