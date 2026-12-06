@@ -19,6 +19,7 @@ import {
 } from "./planning.js";
 import { planSearch } from "./plan-tools.js";
 import { postingDenial, publishDecision } from "./posting.js";
+import { memberToolDenial, roleOf } from "./roles.js";
 import { actorText } from "./summary.js";
 import {
   archivedDenial,
@@ -126,24 +127,6 @@ function dateOf(value: unknown, field: string): string | null | ToolError {
 }
 
 // ---- Discovery ----
-
-async function roleOf(ctx: Ctx): Promise<string> {
-  const { rosters } = ctx.session.workspace;
-  const address = ctx.session.agent.onBehalfOf;
-  for (const [role, id] of [
-    ["owner", rosters.owners],
-    ["admin", rosters.admins],
-    ["member", rosters.members],
-    ["guest", rosters.guests],
-  ] as const) {
-    const roster = await ctx.deps.read.get(id);
-    const members =
-      (roster?.state.global as { members?: string[] } | undefined)?.members ??
-      [];
-    if (members.some((item) => item.toLowerCase() === address)) return role;
-  }
-  return "member";
-}
 
 async function workspaceGet(ctx: Ctx): Promise<Perform> {
   const { workspace, agent } = ctx.session;
@@ -1541,6 +1524,8 @@ export async function ticketTool(
   name: string,
   args: Args,
 ): Promise<Perform | undefined> {
+  const refused = await memberToolDenial(ctx, name);
+  if (refused) return fail(refused);
   switch (name) {
     case "tl_workspace_get":
       return workspaceGet(ctx);

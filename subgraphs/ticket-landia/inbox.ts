@@ -33,6 +33,7 @@ import {
 import * as admin from "./admin.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
 import type { TicketLandiaSubgraph } from "./index.js";
+import { requireOwnedWorkspace } from "./owner-guard.js";
 import { readable, type Scope } from "./reads.js";
 import {
   InboxCount,
@@ -531,6 +532,15 @@ export const deleteNotificationsWhere: Mutation<{
   );
 };
 
+/** Notifications are rows of the owner's notifier: a mutation on another Switchboard answers `NOT_OWNER`. */
+function owned(
+  subgraph: TicketLandiaSubgraph,
+  request: unknown,
+  workspaceId: string,
+) {
+  return requireOwnedWorkspace(subgraph.adminContext(request), workspaceId);
+}
+
 export function inboxEntries(
   schema: SchemaBuilder<TicketLandiaSubgraph>,
 ): SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
@@ -575,44 +585,58 @@ export function inboxEntries(
     schema.mutation("setNotificationsRead", {
       args: { workspaceId, ids, read: ph.Boolean(required) },
       type: ph.Int(required),
-      resolve: ({ args, request, subgraph }) =>
-        setNotificationsRead(subgraph, request, args as never),
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return setNotificationsRead(subgraph, request, args as never);
+      },
     }),
     schema.mutation("markAllNotificationsRead", {
       args: { workspaceId, filter: ph.ref(InboxFilter) },
       type: ph.Int(required),
-      resolve: ({ args, request, subgraph }) =>
-        markAllNotificationsRead(subgraph, request, args as never),
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return markAllNotificationsRead(subgraph, request, args);
+      },
     }),
     schema.mutation("snoozeNotifications", {
       args: { workspaceId, ids, until: ph.DateTime() },
       type: ph.Int(required),
-      resolve: ({ args, request, subgraph }) =>
-        snoozeNotifications(subgraph, request, args as never),
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return snoozeNotifications(subgraph, request, args as never);
+      },
     }),
     schema.mutation("deleteNotifications", {
       args: { workspaceId, ids },
       type: ph.Int(required),
-      resolve: ({ args, request, subgraph }) =>
-        deleteNotifications(subgraph, request, args as never),
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return deleteNotifications(subgraph, request, args as never);
+      },
     }),
     schema.mutation("deleteNotificationsWhere", {
       args: { workspaceId, kind: ph.ref(NotificationBulkKind, required) },
       type: ph.Int(required),
-      resolve: ({ args, request, subgraph }) =>
-        deleteNotificationsWhere(subgraph, request, args as never),
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return deleteNotificationsWhere(subgraph, request, args);
+      },
     }),
     schema.mutation("retryNotifier", {
       args: { workspaceId },
       type: ph.Int(required),
-      resolve: ({ args, request, subgraph }) =>
-        retry(subgraph, request, args.workspaceId),
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return retry(subgraph, request, args.workspaceId);
+      },
     }),
     schema.mutation("setAutoWatch", {
       args: { workspaceId, autoWatch: ph.Boolean() },
       type: ph.Boolean(),
-      resolve: ({ args, request, subgraph }) =>
-        setAutoWatch(subgraph, request, args as never) as never,
+      resolve: async ({ args, request, subgraph }) => {
+        await owned(subgraph, request, args.workspaceId);
+        return setAutoWatch(subgraph, request, args);
+      },
     }),
   ];
 }

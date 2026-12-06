@@ -448,7 +448,15 @@ function TicketDetailBody(props: DetailProps) {
               </>
             )}
             {can.edit && (
-              <DropdownMenuItem onSelect={() => setDialog("move")}>
+              <DropdownMenuItem
+                disabled={scope.project?.state.global.restricted}
+                title={
+                  scope.project?.state.global.restricted
+                    ? t("ticket.move.restricted")
+                    : undefined
+                }
+                onSelect={() => setDialog("move")}
+              >
                 {t("ticket.move.open")}
               </DropdownMenuItem>
             )}

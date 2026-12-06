@@ -108,6 +108,7 @@ describe("mentions", () => {
     expect(rows[0].actor_kind).toBe("GITHUB");
   });
 
+  // AC 11-10
   it("warns nobody who can't read a restricted project", async () => {
     w = await world();
     w.restrict([ALICE]);

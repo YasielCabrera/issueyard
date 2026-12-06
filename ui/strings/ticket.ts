@@ -21,6 +21,7 @@ export const ticketStrings = {
   "ticket.close": "Close",
   "ticket.unknown": "a ticket you can't see",
   "ticket.key.provisional": "Waiting for a number from the workspace server",
+  "ticket.guestDenied": "Guests can comment and react only.",
   "ticket.notFound": "Ticket not found",
   "ticket.notFound.body": "It doesn't exist, or you can't open it.",
   "ticket.deleted": "{key} was deleted",
@@ -265,6 +266,7 @@ export const ticketStrings = {
   "ticket.unapplied.ADD_ATTACHMENT": "Attach a file",
 
   "ticket.move.open": "Move to project",
+  "ticket.move.restricted": "Tickets of a restricted project can't move.",
   "ticket.move.title": "Move {key}",
   "ticket.move.body":
     "Its statuses and labels map to the target project by name.",

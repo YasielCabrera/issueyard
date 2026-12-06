@@ -40,7 +40,7 @@ const manage = async () => {
 };
 
 describe("Manage watchers", () => {
-  // AC 11-25
+  // AC 04-8, AC 11-25
   it("refuses a member's WATCH for another address and offers no add or remove control", async () => {
     const harness = open("member", BOB);
     await manage();
