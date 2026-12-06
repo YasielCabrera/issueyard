@@ -83,6 +83,31 @@ describe("allocator", () => {
     expect(await store.undispatchedCount(handle, ["p1"])).toBe(0);
   });
 
+  // AC 02-11
+  it("forgets the rows of a workspace that moved away and keeps another's", async () => {
+    const handle = await openDb();
+    await store.takeNumber(handle, "t1", "p1", new Date());
+    await store.takeNumber(handle, "t2", "p2", new Date());
+    await store.reserveKey(handle, "w1", "AB", "p1", new Date());
+    await store.reserveKey(handle, "w2", "CD", "p2", new Date());
+    await store.reserveSlug(handle, "one", "w1", new Date());
+    await store.reserveSlug(handle, "two", "w2", new Date());
+    await store.forgetWorkspace(handle, "w1", ["p1"], "one");
+    expect(await store.undispatchedCount(handle, ["p1"])).toBe(0);
+    expect(await store.undispatchedCount(handle, ["p2"])).toBeGreaterThan(0);
+    const keys = await handle
+      .selectFrom("key_reservations")
+      .selectAll()
+      .execute();
+    expect(keys.map((row) => row.workspace_id)).toEqual(["w2"]);
+    const slugs = await handle
+      .selectFrom("slug_reservations")
+      .selectAll()
+      .execute();
+    expect(slugs.map((row) => row.slug)).toEqual(["two"]);
+    await store.reserveSlug(handle, "one", "w3", new Date());
+  });
+
   // AC 02-8
   it("numbers a ticket whose dispatch was lost between the commit and a restart", async () => {
     const handle = await openDb();

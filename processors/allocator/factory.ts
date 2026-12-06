@@ -188,6 +188,17 @@ export async function numberWaitingTickets(
   );
 }
 
+/** Step 8 of the move: the desktop's allocator rows of a workspace the cloud owns now. */
+export async function forgetAllocations(
+  workspaceId: string,
+  projectIds: string[],
+  slug: string,
+): Promise<void> {
+  if (!allocatorStarted()) return;
+  const { db } = await allocator();
+  await store.forgetWorkspace(db, workspaceId, projectIds, slug);
+}
+
 /** Numbers and floors of these projects that no operation shows yet; the move waits for 0 (02 "Moving a workspace"). */
 export async function undispatchedAllocations(
   projectIds: string[],

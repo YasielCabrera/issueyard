@@ -43,6 +43,7 @@ import {
   type WorkspaceState,
 } from "./admin.js";
 import { fail, forbidden, invalid, notFound } from "./errors.js";
+import { forgetWorkspace } from "./move-forget.js";
 import { attachReplica } from "./replicas.js";
 import { syncOwnedNow } from "./roster-sync.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
@@ -465,6 +466,11 @@ async function demote(
   const drives = await drivesOf(context, args.workspaceId, state);
   for (const driveId of drives.all)
     await attachReplica(context, host, { ownerUrl, driveId });
+  await forgetWorkspace({
+    workspaceId: args.workspaceId,
+    slug: state.slug,
+    projectIds: state.projects.map((project) => project.projectId),
+  });
   const db = await sharing();
   await clearMove(db, args.workspaceId);
   setWorkspaceMoving(args.workspaceId, false);

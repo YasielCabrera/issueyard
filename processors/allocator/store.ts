@@ -650,6 +650,30 @@ export async function undispatchedCount(
   return Number(numbers.n) + Number(floors.n);
 }
 
+/** Deletes what a Switchboard keeps for a workspace it no longer owns: counters, numbers, reserved keys and the slug. */
+export async function forgetWorkspace(
+  db: AllocatorDb,
+  workspaceId: string,
+  projectIds: string[],
+  slug: string,
+): Promise<void> {
+  if (projectIds.length > 0) {
+    await db
+      .deleteFrom("ticket_numbers")
+      .where("project_id", "in", projectIds)
+      .execute();
+    await db
+      .deleteFrom("project_counters")
+      .where("project_id", "in", projectIds)
+      .execute();
+  }
+  await db
+    .deleteFrom("key_reservations")
+    .where("workspace_id", "=", workspaceId)
+    .execute();
+  await dropSlug(db, slug, workspaceId);
+}
+
 export async function recordError(
   db: AllocatorDb,
   documentId: string,
