@@ -233,6 +233,8 @@ Entry: Q22, Q25, Q35 and Q36 have results. A domain, a certificate, Postgres and
 
 Exit: the seven `[manual]` and `[staging]` criteria of M8 and the three of M9 pass, and `MILESTONE` is 9.
 
+Status on 2026-12-06: built against local stand-ins and not closed. `MILESTONE` is 9 in `ci.yml` and `MILESTONE=9 pnpm criteria` reports no missing test, so every automated criterion of M8 and M9 has one. The release shape is the first row of the table above, applied by default: replicas run on a reactor that a desktop plugin builds (S1 passed, [13](specs/13-open-questions.md#already-checked-on-630-dev17)), and the product owner has not yet confirmed it (B1 in the table below). Q36 passed. Q35 failed, and its fallback is built: a replica's attachment routes proxy to the owner. Q22 and Q25 were not run: the image build and the second hosted Switchboard needed a day on a quiet machine that the chunk did not have, and each README says how to run it. The cross-process half of the workspace move does not work on a Postgres-backed cloud, because of a platform defect ([13](specs/13-open-questions.md#platform-defects-found-on-630-dev17)); the in-process and jsdom halves pass, and `tests/topology/move.test.ts` stays `it.fails` until a release fixes it. The chunk closes when the seven `[manual]` and `[staging]` criteria of M8 and the three of M9 pass on a real deployment (the release checklist that the `criteria` job writes, [16](specs/16-testing-and-verification.md#milestone-tags-on-criteria), still lists the manual ones). `deploy/rehearsal/RESULTS.md` holds what the local rehearsal showed. The staging job and its secrets are ready and have not run on GitHub.
+
 ## Tuning pass
 
 Measures and tunes the budgets once every feature of the specification exists (the third decision of 2026-12-02, under chunk 2). It is milestone M10, after M9, so the `criteria` job enforces its criteria only when `MILESTONE` is 10.
@@ -278,7 +280,19 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites), with t
 | Exit of chunk 5 | Authorization to push the branch, so `desktop.yml` runs on GitHub's three runners | Open; the workflow has not run on GitHub |
 | Exit of chunk 5 | Upstream fix: the shell's sign-in gate check, so the installed app starts its stack. Or the product taking `signIn: true` | Open. Blocks 15-15 and 14-23, which both install the app |
 | Exit of chunk 5 | Upstream fix: the runner stages the dependencies that `hosts/` files name, so the installed app uses the OS keychain | Open. Until then the installed app keeps its secrets in `secrets.json` |
-| Start of chunk 6 | A domain, TLS, Postgres and S3 for the reference deployment | Decided when M8 is scheduled |
+| Start of chunk 6 | B1: confirm the release shape, replicas through the desktop plugin's reactor (applied by default) or the minimum topology | Open. Q26 and Q27 passed and S1 proved the plugin path on 2026-12-05, so row 1 is built; the replica and device criteria go if the product owner picks the minimum topology |
+| Exit of chunk 6 | B2: a domain and DNS for the reference deployment, and a host that runs containers with a public IP. Caddy fetches the certificate | Open. Gates 15-1, 15-6, 15-7, 15-12, 14-22, 06-28, 15-13 |
+| Exit of chunk 6 | B3: Postgres for the hosted home, and hourly backups | Open. Gates 15-1, 15-7, 15-8 |
+| Exit of chunk 6 | B4: a private S3 bucket with CORS for the Connect origin, and a key limited to it | Open. The topology uses filesystem attachments |
+| Exit of chunk 6 | B5: the operator addresses for `ADMINS`, the list for `TICKET_LANDIA_ALLOWED_ACCOUNTS`, and a destination for the alerts | Open. Gates 15-1, 15-6, 15-11, 14-22 |
+| Exit of chunk 6 | B6: the production GitHub App with its webhook URL, secret, App ID, client id and private key, plus a sandbox organization with the App installed | Open (carried from chunk 5). The webhook tests use recorded payloads and an HMAC the test computes |
+| Exit of chunk 6 | B7: two people with browser wallets and two devices, for invite and accept on the real Renown, device sign-out, 06-28, 06-29 on a real 50 Mbit link, and the 15-13 walk-through from a clean machine | Open. Gates 06-28, 06-29, 15-13 and the real-Renown rows of [spikes/open-parts.md](../spikes/open-parts.md) |
+| Exit of chunk 6 | B8: a container registry and authorization to push images and branches, so the nightly and staging jobs run on GitHub | Open |
+| Exit of chunk 6 | B9: allow Account v1 to change in place instead of shipping v2 | Not needed: Account v2 shipped with an `upgrades/` transition |
+| Exit of chunk 6 | B10: the OS deep link `ticket-landia://`, a `tauri-plugin-deep-link` in the desktop shell (an upstream request, or a forked shell) | Open. The in-app `/invite/<token>` route works; the OS half of 12-13 doesn't |
+| Exit of chunk 6 | B11: the chunk 5 items that stop the installed app from starting its stack, for the desktop-side manual checks on an installed build | Open, see the chunk 5 rows |
+| Exit of chunk 6 | Upstream fix: a workspace move to a Postgres-backed cloud applies the workspace's `CREATE_DOCUMENT` twice | Open. Blocks the cross-process half of 02-11 and 04-16 and 15-12 |
+| Exit of chunk 6 | Q22 and Q25, which were not run: several owners in one browser Connect, and the 10,000-ticket first sync | Open. A quiet machine and a day each, or the reference deployment |
 
 The two items for chunk 3 are the first ones that can stop work. Create them while chunk 2 is built.
 

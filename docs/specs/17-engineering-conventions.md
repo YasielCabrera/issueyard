@@ -147,6 +147,9 @@ Every key the product reads or relies on is in one of the three tables. A key th
 | `TICKET_LANDIA_TOKEN_KEY` | 32 random bytes, base64 | none. Hosted: required, from the secret store. Desktop: set by the bootstrap from the keychain | [14](14-security.md#6-secrets) |
 | `TICKET_LANDIA_MIN_CLIENT_VERSION` | semver | the build's own version | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
 | `TICKET_LANDIA_HOME_URL` | URL | none. Required on the hosted Connect image; the desktop build has none | [15](15-deployment-and-operations.md#the-hosted-images) |
+| `TICKET_LANDIA_DEV` | `1` | unset. Development opt-out of the hosted start guard: without it a hosted Switchboard refuses to start when `PH_REACTOR_DATABASE_URL`, `DATABASE_URL` or `TICKET_LANDIA_ALLOWED_ORIGINS` is unset (`hosts/switchboard/plugins/hosted-guard.js`) | [15](15-deployment-and-operations.md#environment-per-shape) |
+| `SITE_DIR` | path | `/site`. The folder the hosted Connect image's web server (`deploy/connect/server.ts`) serves | [15](15-deployment-and-operations.md#the-hosted-images) |
+| `PORT` | integer | `8080`. The port of the hosted Connect image's web server | [15](15-deployment-and-operations.md#the-hosted-images) |
 | `MILESTONE` (CI configuration) | integer 0 to 9 | the milestone in progress | [16](16-testing-and-verification.md#milestone-tags-on-criteria) |
 
 Where the keys and secrets that are not variables live:

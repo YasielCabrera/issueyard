@@ -30,9 +30,11 @@ What `deploy/Dockerfile` does:
 2. **`switchboard` target.** Copies the built project and `hosts/`, runs as a non-root user, sets `PH_USER_DATA_DIR=/data` and declares `/data` a volume. Its entrypoint runs `ph run switchboard migrate` and then `ph run switchboard`. The host file gives the port, so `PORT` doesn't apply.
 3. **`connect` target.** Copies the built site into a static web server that sends the CSP and the other headers of [14 §8](14-security.md#8-input-handling). Its entrypoint does the two things the stock files don't:
    - It merges `PH_CONNECT_CONFIG_JSON` into the built copy of `powerhouse.config.json`, the way the Connect image that Powerhouse publishes does. Connect reads no environment variables, so this is the one way to give a deployment its Renown settings without a rebuild.
-   - It writes `TICKET_LANDIA_HOME_URL`, the public URL of the Switchboard the site belongs to, into `home.json` beside the built config. A hosted Connect reads it at boot as its home and as the owner that invite links name. The desktop build has no `home.json`, so it ships no home URL (P34).
+   - It writes `TICKET_LANDIA_HOME_URL`, the public URL of the Switchboard the site belongs to, into `home.json` beside the built config. A hosted Connect reads it at boot as its home and as the owner that invite links name. The desktop build has no `home.json`, so it ships no home URL (P34). The file is `{ "homeUrl": "<origin>" }`. The web server reads `SITE_DIR` (default `/site`) and `PORT` (default `8080`), writes nothing to disk, and takes extra `connect-src` origins from `TICKET_LANDIA_CSP_CONNECT_SRC`.
 
-M8 needs the images to run the topology tests and a first deployment ([16](16-testing-and-verification.md)). M9 hardens them: a pinned base image by digest, a read-only root file system, no shell in the final stage, an image scan in CI and a signed image.
+As built (2026-12-06): the Switchboard and Connect services of `deploy/compose.yaml` run with a read-only root file system (the Switchboard keeps `/tmp` and `/data` writable), and both images run as the non-root `node` user. The Connect image's `script-src` is looser than [14 §8](14-security.md#8-input-handling) says, because the Connect build needs `'unsafe-inline'`, `'unsafe-eval'` and `'wasm-unsafe-eval'` ([13](13-open-questions.md#platform-defects-found-on-630-dev17)). The base image is `node:26-slim` by tag, with no digest.
+
+M8 needs the images to run the topology tests and a first deployment ([16](16-testing-and-verification.md)). M9 hardens them (the digest pin, the shell-free final stage, the image scan and the signed image aren't built yet): a pinned base image by digest, a read-only root file system, no shell in the final stage, an image scan in CI and a signed image.
 
 ## Configuration
 
@@ -145,6 +147,8 @@ A workspace names its bot's key, so a Switchboard that comes back with another k
 3. The owner confirms. Connect dispatches `SET_SWITCHBOARD {switchboard}` on the workspace document, signed by the owner, naming the new app key, address and URL, and in the same step adds the new address to the bots roster and to each roster's own policy ([04](04-identity-and-access.md#roles-as-rosters)). The old key moves to `formerSwitchboards`, so what it signed before still counts as the bot's ([03](03-domain-model.md#shared-types)).
 4. The Switchboard's jobs pick the workspace up at the operation. Tickets created in between get their numbers then.
 
+As built, an owner can't add a new bot address to the bots roster: the roster policies grant only the bot itself that right, so the rotation works only for a new keypair on the same wallet. Connect has no **Confirm new key** banner yet (a finding of the chunk 6 rehearsal).
+
 The banner never appears for members and admins, because only an owner may sign `SET_SWITCHBOARD`. An owner who was not told about a rotation should not confirm one: a new key at a known URL is also what a hijacked domain looks like.
 
 ## Run your own home
@@ -170,12 +174,26 @@ Steps for the operator:
 3. Sign the bot in and place its two files in the volume ([Signing in a hosted bot](#signing-in-a-hosted-bot)).
 4. Set the hosted column of the [environment table](#environment-per-shape). Set `ADMINS` to the operators' addresses. Never put the bot's address or a member's address there ([14 §4](14-security.md#4-authorization-invariants)).
 5. Decide who may create accounts and workspaces: `TICKET_LANDIA_ALLOWED_ACCOUNTS` is a comma-separated list of addresses. Empty means every authenticated account may create an account and workspaces on this Switchboard, which suits only a deployment that nobody else can reach. The allowlist doesn't limit invitations: an invited address joins a workspace without being listed, and can't create one.
-6. Set `TICKET_LANDIA_ALLOWED_ORIGINS` to the origins that may call this Switchboard from a browser: the hosted Connect's origin and the desktop app's origin ([14 §2](14-security.md#origin)). The start fails without it.
+6. Set `TICKET_LANDIA_ALLOWED_ORIGINS` to the origins that may call this Switchboard from a browser: the hosted Connect's origin and the desktop app's origin ([14 §2](14-security.md#origin)). The start fails without it, and also fails without `PH_REACTOR_DATABASE_URL` or `DATABASE_URL` (`hosts/switchboard/plugins/hosted-guard.js`). `TICKET_LANDIA_DEV=1` opts out of that guard in development.
 7. Start the Switchboard and wait for `/ready`. Start Connect with `TICKET_LANDIA_HOME_URL` and `PH_CONNECT_CONFIG_JSON`.
 8. Open the hosted Connect, sign in with an allowlisted address and create a workspace, or connect a desktop with **Connect to a home Switchboard** and that URL ([04](04-identity-and-access.md#first-run)).
 9. Schedule the backups of [Backup and restore](#backup-and-restore) and wire the alerts of [Monitoring](#monitoring).
 
 A person who already has a solo workspace on a desktop keeps it by moving it ([Move a workspace to a cloud home](#move-a-workspace-to-a-cloud-home)).
+
+The commands below ran on 2026-12-06 against the local stand-in of `deploy/rehearsal/README.md`, from the repository root, except the bot sign-in, which ran with a stub browser that approved the CLI's key on the Renown double (a person does the same on the real console page). A real deployment is still unverified (B2 to B5, [roadmap](../roadmap.md#what-the-product-owner-provides)).
+
+```sh
+cp deploy/.env.example deploy/.env           # fill in every blank
+docker compose --env-file deploy/.env -f deploy/compose.yaml build switchboard connect
+docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres caddy
+# bot sign-in on a workstation (`ph login --renown-url <the fleet's Renown>`), then into the volume:
+docker run --rm -v ticket-landia_switchboard-data:/data -v "$PWD/.ph:/src:ro" alpine sh -c   'mkdir -p /data/.ph && cp /src/.keypair.json /src/.renown.json /data/.ph/ && chown -R 1000:1000 /data/.ph && chmod 600 /data/.ph/.keypair.json /data/.ph/.renown.json'
+docker compose --env-file deploy/.env -f deploy/compose.yaml --profile backup --profile monitoring up -d
+curl -sf https://home.<domain>/ready
+```
+
+With no public domain, Caddy signs with its own CA. Its root certificate can't be read by the image's user from the Caddy volume, so copy it out and set `CADDY_ROOT_CERT` in `deploy/.env` to the file, which the Switchboard container mounts; a deployment with a public domain needs none of this. `/ready` took 108 to 131 s after a start on a loaded machine. `deploy/rehearsal/RESULTS.md` has every result and `deploy/rehearsal/README.md` the backup and restore commands.
 
 ### Environment per shape
 
@@ -206,13 +224,14 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | `INSPECTION_ADMIN_ENABLED` | `true` | `true` | Callers in `ADMINS` only |
 | `MCP_ENABLED`, `PH_WORKFLOWS_ENABLED` | Unset | Unset | Their plugins are not listed, so the variables have no effect |
 | `PH_PACKAGES`, `PH_REGISTRY_URL`, `PH_REGISTRY_PACKAGES`, `DYNAMIC_MODEL_LOADING` | Unset | Unset | No package is loaded at runtime |
-| `PH_ATTACHMENT_STORAGE` | Unset (file system) | `s3` | |
+| `PH_ATTACHMENT_STORAGE` | Unset (file system) | `s3` | The topology layer and its replicas use the file system ([16](16-testing-and-verification.md#layers)); the S3 path is the staging run's. MinIO's images are gone from Docker Hub, so the stand-in bucket is `adobe/s3mock`, in tests only |
 | `PH_ATTACHMENT_URL_SIGNING_SECRET` | Unset; the bootstrap plugin sets the secret from the keychain in the Switchboard's config | Unset | S3 presigns with the access keys and needs no signing secret |
 | `PH_ATTACHMENT_S3_ENDPOINT`, `PH_ATTACHMENT_S3_REGION`, `PH_ATTACHMENT_S3_BUCKET`, `PH_ATTACHMENT_S3_ACCESS_KEY_ID`, `PH_ATTACHMENT_S3_SECRET_ACCESS_KEY` | Unset | Required | A missing value stops the start |
 | `S3_ATTACHMENT_PREFIX`, `PH_ATTACHMENT_S3_FORCE_PATH_STYLE`, `PH_ATTACHMENT_S3_UPLOAD_TTL_SECONDS`, `ATTACHMENT_DOWNLOAD_TARGET_MAX_TTL_SECONDS` | Unset | Optional | Defaults `attachments`, `false`, `900`, `300` |
 | `PH_PRIVACY_ENABLED`, `PH_PRIVACY_DEPLOYMENT_SECRET` | Unset; the plugin stays idle | `true`, and a secret | [14 §11](14-security.md#11-privacy-and-retention) |
 | `TICKET_LANDIA_ALLOWED_ACCOUNTS` | Ignored; the install's one account | Comma-separated addresses; empty admits every authenticated account | P34 |
 | `TICKET_LANDIA_ALLOWED_ORIGINS` | Ignored; the desktop Connect origin only | Comma-separated origins, required | [14 §2](14-security.md#origin) |
+| `TICKET_LANDIA_DEV` | Unset | Unset. `1` only in development | Opts out of the hosted start guard, which refuses to start without `PH_REACTOR_DATABASE_URL`, `DATABASE_URL` and `TICKET_LANDIA_ALLOWED_ORIGINS` |
 | `TICKET_LANDIA_TOKEN_KEY` | From the keychain, set by the bootstrap plugin | 32 random bytes, base64, from the secret store | Encrypts the token store |
 | `TICKET_LANDIA_MIN_CLIENT_VERSION` | Unset (the build's own version) | Unset, or an older version during a rollout | [Upgrades and version skew](#upgrades-and-version-skew) |
 | `TICKET_LANDIA_GITHUB_CLIENT_ID`, `TICKET_LANDIA_GITHUB_APP_SLUG` | Unset (the config values) | The team's own app, if it has one | [08](08-github-sync.md) |
@@ -264,6 +283,8 @@ The restore drill runs before each hosted release, from M9, and includes the key
 | Clients | `CLIENT_TOO_OLD` answers; devices below the minimum in `devices` | A device below the minimum for 14 days |
 | Sync volume | Operations each signer syncs, per workspace ([14 §10](14-security.md#10-sync-safety)) | A signer over 600 a minute or 20,000 a day |
 | Resources | Database size, attachment storage, request latency p95 | Index query p95 above the [06](06-views-and-navigation.md#performance-budgets) budget for 10 minutes |
+
+As built, `deploy/monitoring/check.sh` evaluates these rules every 30 s and posts each alert to `ALERT_WEBHOOK_URL` ([`deploy/monitoring/README.md`](../../deploy/monitoring/README.md)). The "processor behind" alert covers every processor, not only `ticket-index`. The device alert approximates a device's age by its registration time. The product keeps no per-signer sync counter, so the script derives the sync volume itself.
 
 Logs are structured JSON with the fields in [17](17-engineering-conventions.md#logging); they never contain tokens, operation inputs or Markdown. The desktop writes logs under `${userData}/.ph/logs/`, 7 days, and Settings → About has "Export diagnostics", which strips identifiers.
 

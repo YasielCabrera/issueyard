@@ -77,7 +77,7 @@ Registering a device:
 
 1. At the first sign-in on a desktop, the user delegates the local Switchboard's `did:key` through Renown from the first-run page: the Switchboard runs the console session `ph login` runs for the CLI's key, and the user approves it ([15](15-deployment-and-operations.md#desktop-bootstrap), step 8; Q26).
 2. Connect calls `registerDevice` on the **home** with the device key, a label ("Alice's laptop") and the client version. The home dispatches `REGISTER_DEVICE` on the account document as its bot.
-3. Connect calls `registerDevice` with the same input on **every owner** in the registry. Each owner checks that the caller is a member of a workspace it owns, writes the device to its `devices` table and admits the device key as the member in its permission tables, because the key's credential names the member's address.
+3. Connect calls `registerDevice` with the same input on **every owner** in the registry. Each owner checks that the caller is a member of a workspace it owns and writes the device to its `devices` table. It admits the device key only through roster sync (`deviceKeysOf(address)`, [Roles as rosters](#roles-as-rosters)), as the member in its permission tables, because the key's credential names the member's address.
 4. When the account gains a membership on an owner it didn't know (an accepted invite, a workspace created elsewhere), Connect calls `registerDevice` on that owner for every device in the account document that isn't revoked.
 5. At every start, Connect calls `registerDevice` on each owner for its own device with the current client version. The call is idempotent. It keeps the version that the upgrade gate reads ([15](15-deployment-and-operations.md#upgrades-and-version-skew)) current, and it repairs an owner that was unreachable in step 3. Once a day the home also records `TOUCH_DEVICE`.
 
@@ -89,7 +89,7 @@ Signing out a device (a lost laptop, for example):
 2. Connect calls `revokeDevice` on the **home**, which dispatches `REVOKE_DEVICE`.
 3. Connect calls `revokeDevice` on **every owner** in the registry. Each owner marks the device revoked in its `devices` table, removes the key from its permission tables and calls `invalidateCredential(address, chainId, deviceKey)`.
 4. An owner that was unreachable gets the same call from the next Connect of the account that starts: every start replays `revokeDevice` on each owner for each revoked device in the account document. The call is idempotent.
-5. The owner refuses the revoked key on its sync path at once, by reading its `devices` table. Whether an owner can hook the sync path is Q36. If it can't, **Sign out device** also revokes the Renown delegation, owners drop the key at their next credential check, and the dialog says that sign-out can take up to that interval.
+5. The owner refuses the revoked key on its sync path at once: the key joins the refused set of `agent-revocation.js`, and the owner answers its bearer token with 401 on the next request (Q36 passed, 20 ms in the spike). `invalidateCredential` alone doesn't refuse it while Renown still holds the delegation, so the refused set is the mechanism. The dialog needs no interval text. A device whose key was refused doesn't resume by itself when the key leaves the set; revocation is final.
 
 Whether Renown can delegate a Switchboard's key from Connect, and whether owners admit it as the member, is Q26. If either fails there is no device list ([13](13-open-questions.md#spike-outcomes-and-what-ships)).
 
@@ -127,7 +127,7 @@ A project can be restricted to a subset of members. Restricted projects live in 
 - don't see the project, its tickets or its plans anywhere, including search, views, dashboards and the inbox;
 - can't reference its tickets except by key, which resolves to "Not found".
 
-Restricted projects arrive in M8 and don't exist in trusted-team mode. Making an existing project restricted, or lifting a restriction, would copy every document to another drive with new ids and lose their operation history. That is a backlog item.
+Restricted projects arrive in M8 and don't exist in trusted-team mode. A restricted document is born with the workspace-roster policy template, and its project drive, its roster and its table rows restrict it, which differs from the Q38 recipe in [02](02-architecture.md) and [14](14-security.md) that put the restriction on the drive alone. Making an existing project restricted, or lifting a restriction, would copy every document to another drive with new ids and lose their operation history. That is a backlog item.
 
 ## Enforcement
 
@@ -299,6 +299,8 @@ An admin can also add a member directly by address or ENS name. An ENS name is r
 
 ### Removing a member
 
+Removing a member, a member leaving and an admin demoted below the invite right all revoke the invites that the address created. Membership changes are serialized per workspace. Roles are read only from roster operations that the bot signed. Removal also deletes the member's notifications.
+
 An admin removes a member from Settings → Members (P23). Only an owner removes an owner, and the last owner can't be removed.
 
 1. Connect calls `removeMember` on the **owner**. The owner takes the address out of every roster, including restricted project rosters, dispatches `REMOVE_MEMBER_PROFILE`, revokes their agents (`REVOKE_AGENT`), drops their rows and their device keys from the permission tables, and removes their GitHub connections from this workspace. Repositories bound through one of those connections pause with "Needs a connection" until an admin picks one ([08](08-github-sync.md#authentication)). Their tickets, comments, plans and shared views stay and show "Former member" where their name was. Their private views and their notifications are deleted.
@@ -335,6 +337,8 @@ Agents need keys of their own, whatever MCP client they run in, so their changes
 3. ticket-landia registers the key in `workspace.agents` with a label ("Claude Code on alice-laptop"), an access level and the GitHub switch (`approveAgent` on the owner).
 4. The agent calls the MCP server with a bearer token minted for that key and pre-signs its operations, so the Switchboard stores them as the agent's, not its own. The full pairing flow, access levels and renewal are in [10](10-agent-api.md).
 
+A guest can't pair an agent, because `approveAgent` needs the member role. A "guest's agent" is therefore a member's agent after the member was demoted to guest.
+
 Agents with their own Ethereum address (their own role, not a human's) are a backlog item: no documented headless sign-in flow exists yet.
 
 ## GitHub identity
@@ -356,7 +360,7 @@ Criteria about guests, restricted projects and denied operations don't apply to 
 9. [M8] A member outside a restricted project cannot read its drive, sees its tickets nowhere, and `resolveRef` of its keys returns `NOT_FOUND`.
 10. [M8] An invite link admits exactly one acceptance by default, expires after 7 days, and a revoked link is refused; only the token's hash is stored. A second `acceptInvite` by the same address counts no use.
 11. [M8] When `acceptInvite` succeeds and `addMembership` fails, the next start of that Connect adds the membership from `myMemberships`, and the workspace appears once.
-12. [M8] Sign out device makes that device's Switchboard fail to sync with every reachable owner at once, or within the interval the dialog states if Q36 fails, and an owner that was offline refuses it after the next start of any of the account's Connects.
+12. [M8] Sign out device makes that device's Switchboard fail to sync with every reachable owner at once, and an owner that was offline refuses it after the next start of any of the account's Connects.
 13. [M8] After `removeMember`, the removed member's Connect shows "You no longer have access to Acme" and its device deletes the replica. After `deleteWorkspace`, a member's Connect shows "Acme was deleted". After `leaveWorkspace`, the account document has `leftAt` set and the last owner was refused.
 14. [M8] In trusted-team mode, the mutations and the UI refuse admin-only actions to members, invites offer no guest role, `createProject` refuses `restricted: true`, Settings → Members shows the advisory banner, and no address other than the local user or an operator is in `ADMINS`.
 15. [M8] Changing home to a hosted Switchboard whose `TICKET_LANDIA_ALLOWED_ACCOUNTS` doesn't list the address is refused by its `createAccount` and changes nothing. After a successful change, the old home answers `addMembership` with `NOT_HOME`, and a second device that still points at the old home follows `homeUrl` at its next start.

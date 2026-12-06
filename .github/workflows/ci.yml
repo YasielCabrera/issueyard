@@ -21,8 +21,10 @@ concurrency:
 
 env:
   # The current milestone (16 "Milestone tags on criteria"). The pull request
-  # that closes a milestone raises it.
-  MILESTONE: 7
+  # that closes a milestone raises it. 9 since chunk 6: every automated
+  # criterion of M8 and M9 has a test; the manual and staging ones still wait
+  # for a real deployment (roadmap, chunk 6).
+  MILESTONE: 9
   # Every job below but `slow` and `nightly` skips the tests tagged slow.
   TICKET_LANDIA_SKIP_SLOW: "1"
   BUDGET_SECONDS: 120

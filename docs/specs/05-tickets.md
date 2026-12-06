@@ -503,7 +503,7 @@ Guests exist from M8, and not in trusted-team mode (D21, [04](04-identity-and-ac
 
 A guest's Connect refuses a new ticket at dispatch, because the drive's policy lets only members, admins and owners add a file to it ([04](04-identity-and-access.md#roles-as-rosters)).
 
-For guests the UI shows properties as plain values without pickers or hover states, hides New ticket buttons and shortcuts, renders the description read-only with disabled checkboxes, and limits the context menu to Open, Copy and Watch. A denied operation shows "Guests can comment and react only."
+For guests the UI shows properties as plain values without pickers or hover states, hides New ticket buttons and shortcuts, renders the description read-only with disabled checkboxes, and limits the context menu to Open, Copy and Watch. A denied operation shows "Guests can comment and react only." A guest's client with `authEnforcement` on is refused at dispatch with a policy denial, and the UI shows that sentence.
 
 ## Project archive
 
