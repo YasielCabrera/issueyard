@@ -172,19 +172,26 @@ jobs:
           if-no-files-found: ignore
       - run: scripts/ci/budget.sh
 
+  # The compose topology of 16 "Layers": Postgres, the hosted Switchboard
+  # behind Caddy's internal CA, two desktop hosts and the Vitest runner. Its
+  # run takes minutes, so its tests are tagged slow and the `slow` job below
+  # runs them; here tests/topology/run.sh only checks the compose file.
   topology:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - if: env.MILESTONE < 8
         run: echo "The topology layer starts in M8; MILESTONE is $MILESTONE."
       - if: env.MILESTONE >= 8
         uses: actions/checkout@v4
       - if: env.MILESTONE >= 8
-        uses: ./.github/actions/setup
+        run: bash tests/topology/run.sh
+        env:
+          COMPOSE_PROJECT_NAME: ci-topology
       - if: env.MILESTONE >= 8
-        run: pnpm test:topology
+        run: scripts/ci/budget.sh
 
   # The tests tagged slow, which every job above skips. With the jobs above,
   # a manual run is the whole suite.
@@ -201,6 +208,7 @@ jobs:
       - run: pnpm test --tags-filter=slow
       - run: pnpm e2e --grep @slow
       - run: pnpm test:desktop --tags-filter=slow
+      - run: pnpm test:topology
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
