@@ -175,16 +175,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           hosted.driveId,
         );
         const writeOnA = await steps.ticketWriter(desktopA, hosted);
-        // The index reads a provisional key's fragment as letters and digits
-        // only, so a document id that starts otherwise is made again.
-        let created = await writeOnA("made while offline");
-        for (
-          let tries = 0;
-          tries < 8 && !/^[0-9A-Za-z]{4}/.test(created);
-          tries += 1
-        ) {
-          created = await writeOnA("made while offline");
-        }
+        const created = await writeOnA("made while offline");
         await eventually("the ticket in desktop A's index", async () =>
           (await steps.rowsAt(a.url, alice, hosted.workspaceId)).find(
             (row) => row.id === created,

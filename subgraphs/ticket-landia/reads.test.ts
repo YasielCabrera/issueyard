@@ -260,6 +260,19 @@ describe("index reads", () => {
     });
   });
 
+  it("resolves a provisional key whose document id holds - and _, as base64url ids do", async () => {
+    const { store, docs, index, scope } = await seeded(1);
+    await index.onOperations([
+      docs.initTicket("a_b-cdef", "p1"),
+      docs.initTicket("axb-cdef", "p1"),
+    ]);
+    for (const ref of ["TL-·a_b-", "tl-·A_B-C"])
+      expect(await reads.resolveRef(store, scope, ref)).toMatchObject({
+        kind: "TICKET",
+        ticketId: "a_b-cdef",
+      });
+  });
+
   it("searches by prefix with marked titles, and serves children, relations, counts and the first sort key", async () => {
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
