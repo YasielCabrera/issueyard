@@ -407,9 +407,7 @@ async function demote(
       roster.state as unknown as { auth?: { grants?: { id: string }[] } }
     ).auth?.grants;
     if (held?.some((entry) => entry.id === botGrant.id)) continue;
-    await run(context, rosterId, [
-      setGrant({ grant: botGrant } as never) as Action,
-    ]);
+    await run(context, rosterId, [setGrant({ grant: botGrant })]);
   }
   const drives = await drivesOf(context, args.workspaceId, state);
   for (const driveId of drives.all)
