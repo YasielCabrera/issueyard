@@ -12,7 +12,7 @@ export function servingHeaders(
 ): Record<"Content-Type" | "Content-Disposition", string>;
 export function guardAttachmentRoutes(
   adapter: { mountNodeRoute: (...args: never[]) => unknown },
-  options?: { cap?: number },
+  options?: { cap?: number; owners?: () => string[] },
 ): void;
 declare const plugin: HostPlugin;
 export default plugin;

@@ -12,6 +12,10 @@
 //   `application/octet-stream` with `Content-Disposition: attachment`. Every
 //   answer carries `X-Content-Type-Options: nosniff` and a sandbox CSP, so no
 //   served file runs as script.
+// - Replica: a Switchboard that replicates a workspace forwards the routes to
+//   its owner (attachment-proxy.js), inside these checks.
+
+import { proxied, replicaOwners } from "./attachment-proxy.js";
 
 const MiB = 1024 * 1024;
 
@@ -217,33 +221,36 @@ function toBytes(chunk) {
 /**
  * Wraps the handlers the attachments plugin mounts after this plugin ran.
  * @param {{ mountNodeRoute: (method: string, path: string, handler: NodeHandler, options?: object) => unknown }} adapter
- * @param {{ cap?: number }} [options]
+ * @param {{ cap?: number, owners?: import("./attachment-proxy.js").Owners }} [options] `owners` lists the Switchboards this one replicates from; their routes take over (Q35).
  */
 export function guardAttachmentRoutes(adapter, options = {}) {
   const cap = options.cap ?? BODY_CAP;
+  const owners = options.owners ?? (() => []);
+  /** @type {Map<string, string>} */
+  const reservations = new Map();
   const mount = adapter.mountNodeRoute.bind(adapter);
   adapter.mountNodeRoute = (method, path, handler, routeOptions) => {
     const verb = method.toUpperCase();
-    let guarded = handler;
+    let guarded = proxied(method, path, handler, owners, reservations);
     if (verb === "POST" && path === "/attachments/reservations")
-      guarded = guardReservation(handler);
+      guarded = guardReservation(guarded);
     else if (
       verb === "PUT" &&
       path === "/attachments/reservations/:reservationId"
     )
-      guarded = guardUpload(handler, cap);
+      guarded = guardUpload(guarded, cap);
     else if (
       path === "/attachments/:hash" &&
       (verb === "GET" || verb === "HEAD")
     )
-      guarded = guardDownload(handler, verb === "HEAD");
+      guarded = guardDownload(guarded, verb === "HEAD");
     return mount(method, path, guarded, routeOptions);
   };
 }
 
 /**
  * @typedef {object} AttachmentGuardContext
- * @property {{ httpAdapter: Parameters<typeof guardAttachmentRoutes>[0] }} api
+ * @property {{ httpAdapter: Parameters<typeof guardAttachmentRoutes>[0], syncManager?: Parameters<typeof replicaOwners>[0] }} api
  * @property {{ info: (message: string) => void }} logger
  */
 
@@ -253,7 +260,10 @@ export default {
   appliesTo: "switchboard",
   hooks: {
     onHttpMounting: (ctx) => {
-      guardAttachmentRoutes(ctx.api.httpAdapter);
+      const { syncManager } = ctx.api;
+      guardAttachmentRoutes(ctx.api.httpAdapter, {
+        ...(syncManager ? { owners: () => replicaOwners(syncManager) } : {}),
+      });
       ctx.logger.info(
         `Attachment uploads are capped at ${BODY_CAP} bytes and downloads are served under spec 14 §8`,
       );
