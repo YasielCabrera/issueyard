@@ -28,7 +28,7 @@ export const LATER: Record<string, Record<string, number>> = {
   Workspace: {},
   Project: {},
   Ticket: {},
-  Account: { REGISTER_DEVICE: 8, TOUCH_DEVICE: 8, REVOKE_DEVICE: 8 },
+  Account: {},
   View: {},
 };
 

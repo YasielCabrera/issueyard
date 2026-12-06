@@ -13,7 +13,8 @@ import * as codeFirstSource7 from "./workspace/index.js";
 
 export { upgradeManifests } from "./upgrade-manifests.js";
 
-export const AccountV1 = codeFirstSource0.Account;
+export const AccountV1 = codeFirstSource0.AccountV1;
+export const AccountV2 = codeFirstSource0.AccountV2;
 export const DashboardV1 = codeFirstSource1.Dashboard;
 export const InitiativeV1 = codeFirstSource2.Initiative;
 export const PlanV1 = codeFirstSource3.Plan;

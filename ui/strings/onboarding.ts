@@ -15,6 +15,18 @@ export const onboardingStrings = {
   "onboarding.workspace.create": "Create workspace",
   "onboarding.workspace.creating": "Creating your workspace…",
   "onboarding.workspace.opening": "Opening your workspace…",
+  "onboarding.home.title": "Connect to a home Switchboard",
+  "onboarding.home.body": "A home Switchboard is one you or your team run.",
+  "onboarding.home.url": "Home Switchboard URL",
+  "onboarding.home.invalid": "Use an https address, or one on this computer.",
+  "onboarding.home.checking": "Checking the Switchboard…",
+  "onboarding.home.tooOld.title": "Update required",
+  "onboarding.home.tooOld.body":
+    "This Switchboard needs ticket-landia {minimum} or later. You have {current}.",
+  "onboarding.home.notAllowed.title": "This Switchboard doesn't accept you",
+  "onboarding.home.notAllowed.body":
+    "This Switchboard doesn't accept new accounts. Ask its operator to add your address.",
+  "onboarding.home.change": "Choose another home",
   "error.denied": "This change was refused because your role doesn't allow it.",
   "error.unknown": "Something went wrong. Try again.",
   "error.network":

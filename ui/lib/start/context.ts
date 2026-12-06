@@ -1,4 +1,4 @@
-import type { AccountMembership } from "../account.js";
+import type { AccountDevice, AccountMembership } from "../account.js";
 import type { IndexApi } from "../index-api.js";
 
 /**
@@ -12,6 +12,14 @@ export type StartContext = {
   api: IndexApi;
   /** The workspaces of the account registry, left ones excluded. */
   memberships: readonly AccountMembership[];
+  /** The devices of the account registry, signed-out ones included. */
+  devices: readonly AccountDevice[];
+  /** The home the account document names. */
+  homeUrl: string | null;
+  /** The Switchboard of this desktop; undefined on a browser-only Connect, which is no device. */
+  local: IndexApi | undefined;
+  /** The origin of `local`. */
+  localOrigin: string | undefined;
   /** The index client of the Switchboard at `url`, signed in as the account. */
   apiFor(url: string): IndexApi;
 };

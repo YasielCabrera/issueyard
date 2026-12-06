@@ -5,13 +5,14 @@
  * the transition here as `vN`.
  */
 import { latestVersionOf, type UpgradeManifest } from "document-model";
+import { v2 } from "./v2.js";
 
-const supportedVersions = [1] as const;
+const supportedVersions = [1, 2] as const;
 
 export const accountUpgradeManifest: UpgradeManifest<typeof supportedVersions> =
   {
     documentType: "ticket-landia/account",
     latestVersion: latestVersionOf(supportedVersions),
     supportedVersions,
-    upgrades: {},
+    upgrades: { v2 },
   };

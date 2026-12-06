@@ -18,6 +18,9 @@ export const accountOperations = {
     "ADD_MEMBERSHIP",
     "UPDATE_MEMBERSHIP",
     "REMOVE_MEMBERSHIP",
+    "REGISTER_DEVICE",
+    "TOUCH_DEVICE",
+    "REVOKE_DEVICE",
   ],
 } as const;
 
