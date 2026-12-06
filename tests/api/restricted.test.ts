@@ -97,7 +97,7 @@ afterAll(async () => {
 });
 
 describe("a member outside a restricted project", () => {
-  // AC 04-9, AC 06-22
+  // AC 06-22
   it("gets none of its tickets from the lists, the search and the id and key lookups", async () => {
     const own = await list(bob);
     expect(own.data?.listTickets.rows.map((row) => row.id)).toEqual([openId]);
@@ -146,7 +146,6 @@ describe("a member outside a restricted project", () => {
       expect((await resolve(bob, ref)).data?.resolveRef.kind).toBe("NOT_FOUND");
   }, 60_000);
 
-  // AC 04-9
   it("is refused the drive's sync until a permission row exists", async () => {
     const tables = permissionTables(tracker);
     expect(
