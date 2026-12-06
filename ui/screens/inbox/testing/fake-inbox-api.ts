@@ -1,3 +1,4 @@
+import { IndexApiError } from "../../../lib/index-api.js";
 import type {
   InboxApi,
   InboxFilter,
@@ -5,6 +6,8 @@ import type {
   InboxTotals,
   NotifierStatus,
 } from "../api.js";
+
+const down = () => Promise.reject(new IndexApiError("NETWORK", "unreachable"));
 
 export const NOW = "2026-12-01T10:00:00.000Z";
 
@@ -40,6 +43,8 @@ export class FakeInboxApi implements InboxApi {
   /** The rows a page returns, as the server's page size would cut them. */
   pageSize = 50;
   paused: NotifierStatus | null = null;
+  /** Every call fails as a request to an unreachable owner does. */
+  unreachable = false;
   private watchers = new Map<string, (totals: InboxTotals) => void>();
 
   constructor(rows: InboxItem[] = []) {
@@ -59,6 +64,7 @@ export class FakeInboxApi implements InboxApi {
   }
 
   inbox(input: { filter?: InboxFilter }) {
+    if (this.unreachable) return down();
     this.calls.push("inbox");
     const rows = this.rows.filter(
       (r) => input.filter?.includeRead !== false || !r.readAt,
@@ -70,19 +76,23 @@ export class FakeInboxApi implements InboxApi {
     });
   }
   item(_ws: string, id: string) {
+    if (this.unreachable) return down();
     this.calls.push(`item:${id}`);
     return Promise.resolve(this.rows.find((r) => r.id === id) ?? null);
   }
   status() {
+    if (this.unreachable) return down();
     this.calls.push("status");
     return Promise.resolve(this.paused);
   }
   retry() {
+    if (this.unreachable) return down();
     this.calls.push("retry");
     this.paused = null;
     return Promise.resolve(1);
   }
   count(workspaceId: string) {
+    if (this.unreachable) return down();
     this.calls.push(`count:${workspaceId}`);
     return Promise.resolve(
       this.totals[workspaceId] ?? {
@@ -92,26 +102,31 @@ export class FakeInboxApi implements InboxApi {
     );
   }
   setRead(_ws: string, ids: string[], read: boolean) {
+    if (this.unreachable) return down();
     this.calls.push(`setRead:${ids.join(",")}:${read}`);
     for (const row of this.rows)
       if (ids.includes(row.id)) row.readAt = read ? NOW : null;
     return Promise.resolve(ids.length);
   }
   markAllRead() {
+    if (this.unreachable) return down();
     this.calls.push("markAllRead");
     for (const row of this.rows) row.readAt ??= NOW;
     return Promise.resolve(0);
   }
   snooze(_ws: string, ids: string[], until: string | null) {
+    if (this.unreachable) return down();
     this.calls.push(`snooze:${ids.join(",")}:${until}`);
     return Promise.resolve(ids.length);
   }
   remove(_ws: string, ids: string[]) {
+    if (this.unreachable) return down();
     this.calls.push(`remove:${ids.join(",")}`);
     this.rows = this.rows.filter((r) => !ids.includes(r.id));
     return Promise.resolve(ids.length);
   }
   removeWhere(_ws: string, kind: string) {
+    if (this.unreachable) return down();
     this.calls.push(`removeWhere:${kind}`);
     return Promise.resolve(0);
   }

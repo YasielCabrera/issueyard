@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
 import { paths, useGo } from "../../lib/links.js";
+import { useReconnect } from "../../lib/reconnect.js";
 import { cn } from "../../lib/utils.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
@@ -27,6 +28,7 @@ import {
 import { recordCount, useKnownCounts } from "./counts.js";
 import { InboxDetail } from "./detail.js";
 import { actorName, field, lineOf } from "./format.js";
+import { isDefaultFilter, loadInbox, saveInbox } from "./offline-cache.js";
 import { NOTIFICATION_TYPE_KEYS } from "./types.js";
 import { PromptBanner } from "./prompt-banner.js";
 import { SnoozeMenu } from "./snooze-menu.js";
@@ -78,6 +80,7 @@ export function InboxPage(props: {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [fetched, setFetched] = useState<InboxItem | null>(null);
   const [paused, setPaused] = useState<NotifierStatus | null>(null);
+  const [offline, setOffline] = useState(false);
   const [snoozing, setSnoozing] = useState(false);
   const anchor = useRef<string | null>(null);
   const now = props.now ?? (() => new Date());
@@ -89,6 +92,7 @@ export function InboxPage(props: {
     [data.workspace, data.projects],
   );
 
+  const me = data.me ?? "";
   const load = useCallback(
     async (after: string | null) => {
       if (!api) return;
@@ -96,18 +100,30 @@ export function InboxPage(props: {
         const page = await api.inbox({ workspaceId, filter, first: 50, after });
         setRows((held) => (after ? [...held, ...page.rows] : page.rows));
         setCursor({ after: page.endCursor, more: page.hasMore });
+        setOffline(false);
         setStatus("ready");
+        if (!after && isDefaultFilter(filter))
+          void saveInbox(me, workspaceId, page, new Date());
       } catch (error) {
-        setStatus({ error: (error as { code?: string }).code ?? "UNKNOWN" });
+        const code = (error as { code?: string }).code ?? "UNKNOWN";
+        if (code !== "NETWORK") return setStatus({ error: code });
+        const cached = await loadInbox(me, workspaceId);
+        setRows(cached?.rows ?? []);
+        setCursor({ after: null, more: false });
+        setOffline(true);
+        setStatus("ready");
       }
     },
-    [api, workspaceId, filter],
+    [api, workspaceId, filter, me],
   );
   const reloadKey = `${counts?.unread}|${counts?.newestCreatedAt}`;
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     void load(null);
   }, [load, reloadKey]);
+
+  const retryLoad = useCallback(() => void load(null), [load]);
+  useReconnect(offline, retryLoad);
 
   const loadStatus = useCallback(async () => {
     if (!api) return;
@@ -121,6 +137,8 @@ export function InboxPage(props: {
     // oxlint-disable-next-line react/set-state-in-effect
     void loadStatus();
   }, [loadStatus, reloadKey]);
+
+  const writer = offline ? undefined : api;
 
   const refreshCount = useCallback(async () => {
     if (api) recordCount(workspaceId, await api.count(workspaceId));
@@ -156,26 +174,26 @@ export function InboxPage(props: {
   const markedFor = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (
-      !api ||
+      !writer ||
       !selected ||
       selected.readAt ||
       markedFor.current === selected.id
     )
       return;
     markedFor.current = selected.id;
-    void act(() => api.setRead(workspaceId, [selected.id], true));
-  }, [api, selected, workspaceId, act]);
+    void act(() => writer.setRead(workspaceId, [selected.id], true));
+  }, [writer, selected, workspaceId, act]);
 
   const ids = (item?: InboxItem) =>
     item && !picked.has(item.id) ? [item.id] : [...picked];
   const setRead = (list: string[], read: boolean) =>
-    api && act(() => api.setRead(workspaceId, list, read));
+    writer && act(() => writer.setRead(workspaceId, list, read));
   const remove = (list: string[]) =>
-    api && act(() => api.remove(workspaceId, list));
+    writer && act(() => writer.remove(workspaceId, list));
   const snooze = (list: string[], until: Date | null) =>
-    api &&
+    writer &&
     act(() =>
-      api.snooze(workspaceId, list, until ? until.toISOString() : null),
+      writer.snooze(workspaceId, list, until ? until.toISOString() : null),
     );
 
   const click = (item: InboxItem, event: React.MouseEvent) => {
@@ -219,7 +237,7 @@ export function InboxPage(props: {
         void setRead(ids(selected), !selected.readAt);
       else if (selected && event.key === "Backspace")
         void remove(ids(selected));
-      else if (selected && event.key === "h") {
+      else if (selected && !offline && event.key === "h") {
         setSnoozing(true);
         event.preventDefault();
       } else if (
@@ -262,10 +280,11 @@ export function InboxPage(props: {
           <Button
             size="sm"
             variant="outline"
+            disabled={offline}
             onClick={() =>
-              api &&
+              writer &&
               void act(async () => {
-                await api.retry(workspaceId);
+                await writer.retry(workspaceId);
                 await loadStatus();
               })
             }
@@ -273,6 +292,15 @@ export function InboxPage(props: {
             {t("inbox.paused.retry")}
           </Button>
         </div>
+      )}
+      {offline && (
+        <p
+          role="status"
+          data-slot="inbox-offline"
+          className="border-b bg-muted px-3 py-2 text-sm"
+        >
+          {t("inbox.offline")}
+        </p>
       )}
       <PromptBanner />
       <div className="flex min-h-0 flex-1">
@@ -345,24 +373,29 @@ export function InboxPage(props: {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
+                  disabled={offline}
                   onSelect={() =>
-                    api && void act(() => api.markAllRead(workspaceId, filter))
+                    writer &&
+                    void act(() => writer.markAllRead(workspaceId, filter))
                   }
                 >
                   {t("inbox.markAllRead")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  disabled={offline}
                   onSelect={() =>
-                    api && void act(() => api.removeWhere(workspaceId, "READ"))
+                    writer &&
+                    void act(() => writer.removeWhere(workspaceId, "READ"))
                   }
                 >
                   {t("inbox.deleteRead")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  disabled={offline}
                   onSelect={() =>
-                    api &&
+                    writer &&
                     void act(() =>
-                      api.removeWhere(workspaceId, "COMPLETED_TICKETS"),
+                      writer.removeWhere(workspaceId, "COMPLETED_TICKETS"),
                     )
                   }
                 >
@@ -371,7 +404,7 @@ export function InboxPage(props: {
               </DropdownMenuContent>
             </DropdownMenu>
           </header>
-          {picked.size > 0 && (
+          {picked.size > 0 && !offline && (
             <div
               role="toolbar"
               className="flex items-center gap-1 border-b px-3 py-1 text-sm"
@@ -434,8 +467,8 @@ export function InboxPage(props: {
             {status === "ready" && rows.length === 0 && (
               <EmptyState
                 icon={Bell}
-                title={t("inbox.empty")}
-                description={t("inbox.empty.body")}
+                title={offline ? t("inbox.offline.none") : t("inbox.empty")}
+                description={offline ? "" : t("inbox.empty.body")}
               />
             )}
             {rows.map((item) => (
@@ -446,6 +479,7 @@ export function InboxPage(props: {
                 picked={picked.has(item.id)}
                 source={source}
                 project={multi ? item.projectKey : null}
+                readOnly={offline}
                 now={now()}
                 onClick={(e) => click(item, e)}
                 onRead={() => void setRead(ids(item), !item.readAt)}
@@ -489,7 +523,7 @@ export function InboxPage(props: {
                   onOpenChange={setSnoozing}
                   onSnooze={(until) => void snooze(ids(selected), until)}
                 >
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" disabled={offline}>
                     <Clock aria-hidden /> {t("inbox.action.snooze")}
                   </Button>
                 </SnoozeMenu>
@@ -521,6 +555,7 @@ function Row(props: {
   onRead: () => void;
   onSnooze: (until: Date | null) => void;
   onDelete: () => void;
+  readOnly: boolean;
 }) {
   const { item } = props;
   const unread = !item.readAt;
@@ -599,6 +634,7 @@ function Row(props: {
           aria-label={
             unread ? t("inbox.action.markRead") : t("inbox.action.markUnread")
           }
+          disabled={props.readOnly}
           onClick={props.onRead}
         >
           <Check />
@@ -608,6 +644,7 @@ function Row(props: {
             variant="ghost"
             size="icon-sm"
             aria-label={t("inbox.action.snooze")}
+            disabled={props.readOnly}
           >
             <Clock />
           </Button>
@@ -616,6 +653,7 @@ function Row(props: {
           <Button
             variant="ghost"
             size="sm"
+            disabled={props.readOnly}
             onClick={() => props.onSnooze(null)}
           >
             {t("inbox.action.unsnooze")}
@@ -625,6 +663,7 @@ function Row(props: {
           variant="ghost"
           size="icon-sm"
           aria-label={t("inbox.action.delete")}
+          disabled={props.readOnly}
           onClick={props.onDelete}
         >
           <Trash2 />
