@@ -24,9 +24,10 @@ import {
 } from "../../processors/shared/index.js";
 import * as admin from "./admin.js";
 import {
+  ownedWorkspaceOf,
+  readRosterOperations,
   RosterSync,
   type OwnedWorkspace,
-  type RosterOperation,
 } from "./roster-sync.js";
 import { withClientGate } from "./client-version.js";
 import { fail, unauthenticated } from "./errors.js";
@@ -111,12 +112,12 @@ function packageVersion(): string {
 }
 
 /** `serverInfo`, and `publicServerInfo` of the public subgraph. */
-export function serverInfo() {
+export function serverInfo(trustedTeamMode = false) {
   return {
     version: packageVersion(),
     minimumClientVersion: minimumClientVersion(),
     appKey: hostIdentity()?.key ?? "",
-    trustedTeamMode: false,
+    trustedTeamMode,
   };
 }
 
@@ -299,7 +300,7 @@ export class TicketLandiaSubgraph extends Subgraph {
       }),
       schema.query("serverInfo", {
         type: ph.ref(ServerInfo, required),
-        resolve: () => serverInfo(),
+        resolve: ({ subgraph }) => serverInfo(subgraph.trustedTeam()),
       }),
       schema.query("githubConflictCounts", {
         args: {
@@ -618,7 +619,13 @@ export class TicketLandiaSubgraph extends Subgraph {
         .filter(Boolean),
       now: () => new Date(),
       ids: admin.randomIds,
+      trustedTeam: this.trustedTeam(),
     };
+  }
+
+  /** The reactor serves no sync gate below `authEnforcement`: roles are advisory (04 "Trusted-team mode"). */
+  trustedTeam(): boolean {
+    return this.syncServingGate === undefined;
   }
 
   /**
@@ -737,55 +744,18 @@ export class TicketLandiaSubgraph extends Subgraph {
         const owned: OwnedWorkspace[] = [];
         for (const row of rows) {
           const document = await read.get(row.id).catch(() => undefined);
-          const state = (
-            document?.state as
-              | {
-                  global?: {
-                    switchboard?: { appKey?: string; address?: string };
-                    formerSwitchboards?: {
-                      appKey: string;
-                      replacedAt: string;
-                      address?: string | null;
-                    }[];
-                    rosters?: OwnedWorkspace["rosters"];
-                  };
-                }
-              | undefined
-          )?.global;
-          if (state?.switchboard?.appKey !== host.key || !state.rosters)
-            continue;
-          const former = state.formerSwitchboards ?? [];
-          owned.push({
-            workspaceId: row.id,
-            driveId: row.drive_id,
-            rosters: state.rosters,
-            bot: { current: host.key, former },
-            botAddresses: [
-              state.switchboard.address,
-              ...former.map((f) => f.address),
-            ].filter((a): a is string => !!a),
-          });
+          const workspace = ownedWorkspaceOf(
+            (document?.state as { global?: Partial<admin.WorkspaceState> })
+              ?.global,
+            host,
+            row.id,
+            row.drive_id,
+          );
+          if (workspace) owned.push(workspace);
         }
         return owned;
       },
-      async operations(rosterId) {
-        const all: RosterOperation[] = [];
-        let cursor = "";
-        for (;;) {
-          const page = (await read.getOperations(
-            rosterId,
-            { branch: "main", scopes: ["global"] },
-            undefined,
-            { cursor, limit: 500 },
-          )) as unknown as {
-            results: RosterOperation[];
-            nextCursor?: string | null;
-          };
-          all.push(...page.results);
-          if (!page.nextCursor || page.results.length === 0) return all;
-          cursor = page.nextCursor;
-        }
-      },
+      operations: (rosterId) => readRosterOperations(read, rosterId),
     });
     rosterSync = {
       job,

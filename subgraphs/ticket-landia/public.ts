@@ -27,7 +27,7 @@ export class TicketLandiaPublicSubgraph extends Subgraph {
     return [
       schema.query("publicServerInfo", {
         type: ph.ref(ServerInfo, { required: true }),
-        resolve: () => serverInfo(),
+        resolve: ({ subgraph }) => serverInfo(subgraph.syncServingGate === undefined),
       }),
       schema.query("publicInvite", {
         args: { token: ph.String({ required: true }) },
