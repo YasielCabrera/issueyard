@@ -39,6 +39,7 @@ import {
   signerOf,
   systemClock,
   TEMPLATE_VERSIONS,
+  workspaceMoving,
   type Clock,
   type TemplateVersions,
   type WorkspaceInfo,
@@ -313,6 +314,7 @@ export class AutomationService {
   /** The workspace of a project when this Switchboard owns it. */
   private async owned(projectId: string): Promise<WorkspaceInfo | undefined> {
     const workspaceId = await this.workspaces.workspaceOfProject(projectId);
+    if (workspaceId && workspaceMoving(workspaceId)) return undefined;
     const info = workspaceId
       ? await this.workspaces.info(workspaceId)
       : undefined;
@@ -869,6 +871,7 @@ export class AutomationService {
     const workspaceId = globalStateOf<{ workspaceId?: string }>(
       entry,
     )?.workspaceId;
+    if (workspaceId && workspaceMoving(workspaceId)) return undefined;
     const info = workspaceId
       ? await this.workspaces.info(workspaceId)
       : undefined;

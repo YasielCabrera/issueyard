@@ -8,6 +8,7 @@ import { allocatorFactoryBuilder } from "./allocator/index.js";
 import { automationFactoryBuilder } from "./automation/index.js";
 import { githubSyncFactoryBuilder } from "./github-sync/index.js";
 import { notifierFactoryBuilder } from "./notifier/index.js";
+import { sharingFactoryBuilder } from "./sharing/index.js";
 import { ticketIndexFactoryBuilder } from "./ticket-index/index.js";
 
 export const processorFactoryBuilders: ProcessorFactoryBuilder[] = [
@@ -17,4 +18,5 @@ export const processorFactoryBuilders: ProcessorFactoryBuilder[] = [
   agentGatewayFactoryBuilder,
   githubSyncFactoryBuilder,
   notifierFactoryBuilder,
+  sharingFactoryBuilder,
 ];

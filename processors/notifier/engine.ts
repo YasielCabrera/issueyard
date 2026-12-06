@@ -34,6 +34,7 @@ import {
   operationTime,
   signedByBot,
   signerOf,
+  workspaceMoving,
   type Clock,
 } from "../shared/index.js";
 import {
@@ -460,7 +461,7 @@ export class NotifierEngine {
 
   /** The workspace of a document, only when this Switchboard owns it (Q27). */
   private async owned(workspaceId: string | undefined) {
-    if (!workspaceId) return undefined;
+    if (!workspaceId || workspaceMoving(workspaceId)) return undefined;
     const workspace = await this.access.workspace(workspaceId);
     return workspace && workspace.bot.current === this.hostKey()
       ? workspace

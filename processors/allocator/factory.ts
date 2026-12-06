@@ -6,7 +6,11 @@ import type {
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
 import { runRecovery } from "../shared/index.js";
-import { documentViewReader, WorkspaceDirectory } from "../shared/index.js";
+import {
+  documentViewReader,
+  WorkspaceDirectory,
+  workspaceMoving,
+} from "../shared/index.js";
 import { TicketIndex } from "../ticket-index/index.js";
 import type { DB as IndexDB } from "../ticket-index/index.js";
 import { up } from "./migrations.js";
@@ -156,6 +160,10 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     const service = new AllocatorService(db, module.dispatch, {
       hostKey: module.host?.key,
       botKeysOfProject: (projectId) => directory.botKeysOfProject(projectId),
+      moving: async (projectId) => {
+        const workspaceId = await directory.workspaceOfProject(projectId);
+        return !!workspaceId && workspaceMoving(workspaceId);
+      },
       read: documentViewReader(module),
     });
     // Before any operation is handled: a lost table would otherwise give a

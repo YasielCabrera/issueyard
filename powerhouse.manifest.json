@@ -66,6 +66,10 @@
     {
       "name": "Notifier",
       "id": "notifier"
+    },
+    {
+      "name": "Sharing",
+      "id": "sharing"
     }
   ],
   "subgraphs": [

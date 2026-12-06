@@ -3,10 +3,16 @@ import { agentStrings } from "./agents.js";
 import { breadcrumbStrings } from "./breadcrumb.js";
 import { cyclesStrings } from "./cycles.js";
 import { dashboardStrings } from "./dashboards.js";
+import { devicesStrings } from "./devices.js";
 import { en } from "./en.js";
 import { githubStrings } from "./github.js";
+import { homeStrings } from "./home.js";
 import { initiativeStrings } from "./initiatives.js";
+import { invitesStrings } from "./invites.js";
+import { membersStrings } from "./members.js";
+import { moveStrings } from "./move.js";
 import { notificationStrings } from "./notifications.js";
+import { offlineStrings } from "./offline.js";
 import { onboardingStrings } from "./onboarding.js";
 import { palette } from "./palette.js";
 import { planStrings } from "./plan.js";
@@ -42,6 +48,12 @@ export const messages = {
   ...notificationStrings,
   ...dashboardStrings,
   ...updateStrings,
+  ...membersStrings,
+  ...invitesStrings,
+  ...homeStrings,
+  ...devicesStrings,
+  ...moveStrings,
+  ...offlineStrings,
 } as const;
 
 export const AREAS = {
@@ -62,6 +74,12 @@ export const AREAS = {
   notifications: notificationStrings,
   dashboards: dashboardStrings,
   update: updateStrings,
+  members: membersStrings,
+  invites: invitesStrings,
+  home: homeStrings,
+  devices: devicesStrings,
+  move: moveStrings,
+  offline: offlineStrings,
 };
 
 export type MessageKey = keyof typeof messages;

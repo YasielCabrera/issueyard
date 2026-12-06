@@ -36,6 +36,98 @@ export type AccountInfo = {
   createdAt: string;
 };
 
+/** A role as the index subgraph names it (18 `Role`). */
+export type IndexRole = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
+
+export type MembershipInput = {
+  workspaceId: string;
+  driveId: string;
+  ownerUrl: string;
+  slug: string;
+  name: string;
+};
+export type AccountImport = {
+  preferences?: Record<string, unknown> | null;
+  memberships?: MembershipInput[] | null;
+};
+export type DeviceInput = {
+  id: string;
+  label: string;
+  switchboardKey: string;
+  clientVersion: string;
+};
+export type OwnerMembership = {
+  workspaceId: string;
+  driveId: string;
+  slug: string;
+  name: string;
+  role: IndexRole;
+  joinedAt: string;
+  restrictedDriveIds: string[];
+};
+export type MembershipStatus = {
+  state: "MEMBER" | "REMOVED" | "DELETED" | "UNKNOWN";
+  slug?: string | null;
+  name?: string | null;
+};
+export type OwnerDevice = {
+  switchboardKey: string;
+  label: string;
+  clientVersion?: string | null;
+  registeredAt: string;
+  revokedAt?: string | null;
+};
+export type SetRoleInput = {
+  workspaceId: string;
+  address: string;
+  role: IndexRole;
+  /** Restricted projects the member may read; null leaves them as they are. */
+  projectIds?: string[] | null;
+};
+export type CreateInviteInput = {
+  workspaceId: string;
+  role: IndexRole;
+  projectIds?: string[] | null;
+  /** 1-30 days; 7 when left out. */
+  expiresInDays?: number;
+  /** 1-100 uses; 1 when left out. */
+  maxUses?: number;
+};
+export type InviteState = "VALID" | "EXPIRED" | "SPENT" | "REVOKED";
+export type Invite = {
+  id: string;
+  role: IndexRole;
+  projectIds: string[];
+  expiresAt: string;
+  maxUses: number;
+  uses: number;
+  createdBy: string;
+  createdAt: string;
+  revokedAt?: string | null;
+  state: InviteState;
+  /** Only in the result of `createInvite`. */
+  url?: string | null;
+};
+export type InvitePreview = {
+  state: InviteState;
+  workspaceName?: string | null;
+  workspaceIcon?: string | null;
+  workspaceColor?: string | null;
+  role?: IndexRole | null;
+  inviterName?: string | null;
+};
+export type MovePhase = "PREPARE" | "FREEZE" | "FINALIZE" | "CANCEL";
+export type MoveStatus = {
+  phase: MovePhase;
+  switchboard?: {
+    address?: string | null;
+    appKey: string;
+    url?: string | null;
+  } | null;
+  pendingOperations: number;
+  error?: string | null;
+};
+
 export type ServerInfo = {
   version: string;
   minimumClientVersion: string;
@@ -238,7 +330,52 @@ export type Page<T> = { rows: T[]; endCursor: string | null; hasMore: boolean };
 
 export interface IndexApi {
   account(): Promise<AccountInfo | null>;
-  createAccount(): Promise<AccountInfo>;
+  createAccount(input?: {
+    import?: AccountImport | null;
+  }): Promise<AccountInfo>;
+  /** On the old home, after `createAccount` with `import` succeeded on the new one. */
+  changeHome(input: { homeUrl: string }): Promise<AccountInfo>;
+  addMembership(input: MembershipInput): Promise<AccountInfo>;
+  removeMembership(input: { workspaceId: string }): Promise<AccountInfo>;
+  registerDevice(input: DeviceInput): Promise<boolean>;
+  revokeDevice(input: { switchboardKey: string }): Promise<boolean>;
+  /** On the local Switchboard; `membershipId` is null for the account's home drive. */
+  attachReplica(input: {
+    ownerUrl: string;
+    driveId: string;
+    membershipId?: string | null;
+  }): Promise<boolean>;
+  detachReplica(input: { driveId: string }): Promise<boolean>;
+  /** Workspaces this Switchboard owns whose rosters hold the caller. */
+  myMemberships(): Promise<OwnerMembership[]>;
+  /** Answers a non-member too. */
+  membershipStatus(input: { workspaceId: string }): Promise<MembershipStatus>;
+  /** The caller's rows in this owner's devices table. */
+  myDevices(): Promise<OwnerDevice[]>;
+  setRole(input: SetRoleInput): Promise<IndexRole>;
+  removeMember(input: {
+    workspaceId: string;
+    address: string;
+  }): Promise<boolean>;
+  leaveWorkspace(input: { workspaceId: string }): Promise<boolean>;
+  setWorkspaceSlug(input: {
+    workspaceId: string;
+    slug: string;
+  }): Promise<string>;
+  deleteWorkspace(input: {
+    workspaceId: string;
+    confirmSlug: string;
+  }): Promise<boolean>;
+  moveWorkspace(input: {
+    workspaceId: string;
+    phase: MovePhase;
+    peerUrl: string;
+  }): Promise<MoveStatus>;
+  createInvite(input: CreateInviteInput): Promise<Invite>;
+  revokeInvite(input: { workspaceId: string; id: string }): Promise<boolean>;
+  acceptInvite(input: { token: string }): Promise<OwnerMembership>;
+  invites(input: { workspaceId: string }): Promise<Invite[]>;
+  invite(input: { token: string }): Promise<InvitePreview>;
   serverInfo(): Promise<ServerInfo>;
   createWorkspace(input: {
     name: string;
@@ -248,6 +385,7 @@ export interface IndexApi {
     workspaceId: string;
     key: string;
     name: string;
+    restricted?: boolean;
   }): Promise<CreateProjectResult>;
   setProjectKey(input: {
     workspaceId: string;
@@ -350,13 +488,36 @@ const ROW = `id projectId number key title statusId statusCategory priority sort
   updatedAt statusEnteredAt archivedAt headOperationIndex`;
 const PAGE = `rows { ${ROW} } endCursor hasMore`;
 const ACCOUNT = `address homeUrl driveId documentId createdAt memberships { id workspaceId driveId ownerUrl slug name joinedAt leftAt }`;
+const OWNER_MEMBERSHIP = `workspaceId driveId slug name role joinedAt restrictedDriveIds`;
+const INVITE = `id role projectIds expiresAt maxUses uses createdBy createdAt revokedAt state url`;
 const REF = `id key title`;
 const ACTOR = `actor { kind address agentId label }`;
 
 /** Every operation the client sends, by method name. */
 export const INDEX_OPERATIONS = {
   account: `query Account { account { ${ACCOUNT} } }`,
-  createAccount: `mutation CreateAccount { createAccount { ${ACCOUNT} } }`,
+  createAccount: `mutation CreateAccount($import: AccountImport) { createAccount(import: $import) { ${ACCOUNT} } }`,
+  changeHome: `mutation ChangeHome($homeUrl: URL!) { changeHome(homeUrl: $homeUrl) { ${ACCOUNT} } }`,
+  addMembership: `mutation AddMembership($input: MembershipInput!) { addMembership(input: $input) { ${ACCOUNT} } }`,
+  removeMembership: `mutation RemoveMembership($workspaceId: PHID!) { removeMembership(workspaceId: $workspaceId) { ${ACCOUNT} } }`,
+  registerDevice: `mutation RegisterDevice($input: DeviceInput!) { registerDevice(input: $input) }`,
+  revokeDevice: `mutation RevokeDevice($switchboardKey: String!) { revokeDevice(switchboardKey: $switchboardKey) }`,
+  attachReplica: `mutation AttachReplica($ownerUrl: URL!, $driveId: PHID!, $membershipId: OID) { attachReplica(ownerUrl: $ownerUrl, driveId: $driveId, membershipId: $membershipId) }`,
+  detachReplica: `mutation DetachReplica($driveId: PHID!) { detachReplica(driveId: $driveId) }`,
+  myMemberships: `query MyMemberships { myMemberships { ${OWNER_MEMBERSHIP} } }`,
+  membershipStatus: `query MembershipStatus($workspaceId: PHID!) { membershipStatus(workspaceId: $workspaceId) { state slug name } }`,
+  myDevices: `query MyDevices { myDevices { switchboardKey label clientVersion registeredAt revokedAt } }`,
+  setRole: `mutation SetRole($input: SetRoleInput!) { setRole(input: $input) }`,
+  removeMember: `mutation RemoveMember($workspaceId: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $workspaceId, address: $address) }`,
+  leaveWorkspace: `mutation LeaveWorkspace($workspaceId: PHID!) { leaveWorkspace(workspaceId: $workspaceId) }`,
+  setWorkspaceSlug: `mutation SetWorkspaceSlug($workspaceId: PHID!, $slug: String!) { setWorkspaceSlug(workspaceId: $workspaceId, slug: $slug) }`,
+  deleteWorkspace: `mutation DeleteWorkspace($workspaceId: PHID!, $confirmSlug: String!) { deleteWorkspace(workspaceId: $workspaceId, confirmSlug: $confirmSlug) }`,
+  moveWorkspace: `mutation MoveWorkspace($workspaceId: PHID!, $phase: MovePhase!, $peerUrl: URL!) { moveWorkspace(workspaceId: $workspaceId, phase: $phase, peerUrl: $peerUrl) { phase switchboard { address appKey url } pendingOperations error } }`,
+  createInvite: `mutation CreateInvite($input: CreateInviteInput!) { createInvite(input: $input) { ${INVITE} } }`,
+  revokeInvite: `mutation RevokeInvite($workspaceId: PHID!, $id: ID!) { revokeInvite(workspaceId: $workspaceId, id: $id) }`,
+  acceptInvite: `mutation AcceptInvite($token: String!) { acceptInvite(token: $token) { ${OWNER_MEMBERSHIP} } }`,
+  invites: `query Invites($workspaceId: PHID!) { invites(workspaceId: $workspaceId) { ${INVITE} } }`,
+  invite: `query Invite($token: String!) { invite(token: $token) { state workspaceName workspaceIcon workspaceColor role inviterName } }`,
   serverInfo: `query ServerInfo { serverInfo { version minimumClientVersion appKey trustedTeamMode } }`,
   createWorkspace: `mutation CreateWorkspace($input: CreateWorkspaceInput!) { createWorkspace(input: $input) { workspaceId driveId slug } }`,
   createProject: `mutation CreateProject($input: CreateProjectInput!) { createProject(input: $input) { projectId driveId key } }`,
@@ -466,11 +627,51 @@ export function graphqlIndexApi(options: {
   }
   return {
     account: () => call("account"),
-    createAccount: () => call("createAccount"),
+    createAccount: (input) =>
+      call("createAccount", { import: input?.import ?? null }),
+    changeHome: (input) => call("changeHome", input),
+    addMembership: (input) => call("addMembership", { input }),
+    removeMembership: (input) => call("removeMembership", input),
+    registerDevice: (input) => call("registerDevice", { input }),
+    revokeDevice: (input) => call("revokeDevice", input),
+    attachReplica: (input) =>
+      call("attachReplica", {
+        ownerUrl: input.ownerUrl,
+        driveId: input.driveId,
+        membershipId: input.membershipId ?? null,
+      }),
+    detachReplica: (input) => call("detachReplica", input),
+    myMemberships: () => call("myMemberships"),
+    membershipStatus: (input) => call("membershipStatus", input),
+    myDevices: () => call("myDevices"),
+    setRole: (input) =>
+      call("setRole", {
+        input: { ...input, projectIds: input.projectIds ?? null },
+      }),
+    removeMember: (input) => call("removeMember", input),
+    leaveWorkspace: (input) => call("leaveWorkspace", input),
+    setWorkspaceSlug: (input) => call("setWorkspaceSlug", input),
+    deleteWorkspace: (input) => call("deleteWorkspace", input),
+    moveWorkspace: (input) => call("moveWorkspace", input),
+    createInvite: (input) =>
+      call("createInvite", {
+        input: {
+          ...input,
+          projectIds: input.projectIds ?? null,
+          expiresInDays: input.expiresInDays ?? 7,
+          maxUses: input.maxUses ?? 1,
+        },
+      }),
+    revokeInvite: (input) => call("revokeInvite", input),
+    acceptInvite: (input) => call("acceptInvite", input),
+    invites: (input) => call("invites", input),
+    invite: (input) => call("invite", input),
     serverInfo: () => call("serverInfo"),
     createWorkspace: (input) => call("createWorkspace", { input }),
     createProject: (input) =>
-      call("createProject", { input: { ...input, restricted: false } }),
+      call("createProject", {
+        input: { ...input, restricted: input.restricted ?? false },
+      }),
     setProjectKey: (input) => call("setProjectKey", input),
     setHandle: (input) => call("setHandle", input),
     deleteWorkspaceDocument: (input) => call("deleteWorkspaceDocument", input),

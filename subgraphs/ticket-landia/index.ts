@@ -35,6 +35,8 @@ import { cycleEntries } from "./cycles.js";
 import { inboxEntries, watchSync } from "./inbox.js";
 import { initiativeEntries } from "./initiatives.js";
 import { widgetEntries } from "./widgets.js";
+import { createAccountEntry, sharingEntries } from "./sharing-entries.js";
+import { requireOwnedWorkspace } from "./owner-guard.js";
 import { noteGitHubActivity } from "../../processors/github-sync/index.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
@@ -322,11 +324,7 @@ export class TicketLandiaSubgraph extends Subgraph {
             args.cursor ?? null,
           ) as never,
       }),
-      schema.mutation("createAccount", {
-        type: ph.ref(AccountInfo, required),
-        resolve: ({ request, subgraph }) =>
-          admin.createAccount(subgraph.adminContext(request)) as Promise<never>,
-      }),
+      createAccountEntry(schema),
       schema.mutation("createWorkspace", {
         args: { input: ph.ref(CreateWorkspaceInput, required) },
         type: ph.ref(CreateWorkspaceResult, required),
@@ -339,11 +337,11 @@ export class TicketLandiaSubgraph extends Subgraph {
       schema.mutation("createProject", {
         args: { input: ph.ref(CreateProjectInput, required) },
         type: ph.ref(CreateProjectResult, required),
-        resolve: ({ args, request, subgraph }) =>
-          admin.createProject(
-            subgraph.adminContext(request),
-            args.input,
-          ) as Promise<never>,
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.input.workspaceId);
+          return admin.createProject(context, args.input);
+        },
       }),
       schema.mutation("setProjectKey", {
         args: {
@@ -352,29 +350,29 @@ export class TicketLandiaSubgraph extends Subgraph {
           key: ph.String(required),
         },
         type: ph.String(required),
-        resolve: ({ args, request, subgraph }) =>
-          admin.setProjectKey(
-            subgraph.adminContext(request),
-            args,
-          ) as Promise<never>,
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          return admin.setProjectKey(context, args);
+        },
       }),
       schema.mutation("deleteWorkspaceDocument", {
         args: { workspaceId, documentId: ph.PHID(required) },
         type: ph.Boolean(required),
-        resolve: ({ args, request, subgraph }) =>
-          admin.deleteWorkspaceDocument(
-            subgraph.adminContext(request),
-            args,
-          ) as Promise<never>,
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          return admin.deleteWorkspaceDocument(context, args);
+        },
       }),
       schema.mutation("setHandle", {
         args: { workspaceId, handle: ph.String(required) },
         type: ph.String(required),
-        resolve: ({ args, request, subgraph }) =>
-          admin.setHandle(
-            subgraph.adminContext(request),
-            args,
-          ) as Promise<never>,
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          return admin.setHandle(context, args);
+        },
       }),
       schema.mutation("setMemberGitHub", {
         args: {
@@ -383,29 +381,32 @@ export class TicketLandiaSubgraph extends Subgraph {
           connectionId: ph.OID(),
         },
         type: ph.Boolean(required),
-        resolve: ({ args, request, subgraph }) =>
-          github.setMemberGitHub(
-            subgraph.adminContext(request),
-            args,
-          ) as Promise<never>,
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          return github.setMemberGitHub(context, args);
+        },
       }),
       schema.mutation("addGitHubConnection", {
         args: { input: ph.ref(AddGitHubConnectionInput, required) },
         type: ph.ref(GitHubConnectionInfo, required),
-        resolve: ({ args, request, subgraph }) =>
-          github.addGitHubConnection(
-            subgraph.adminContext(request),
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.input.workspaceId);
+          return github.addGitHubConnection(
+            context,
             args.input,
-          ) as Promise<never>,
+          ) as Promise<never>;
+        },
       }),
       schema.mutation("removeGitHubConnection", {
         args: { workspaceId, id: ph.OID(required) },
         type: ph.Boolean(required),
-        resolve: ({ args, request, subgraph }) =>
-          github.removeGitHubConnection(
-            subgraph.adminContext(request),
-            args,
-          ) as Promise<never>,
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          return github.removeGitHubConnection(context, args);
+        },
       }),
       schema.mutation("clearDeadLetter", {
         args: { remoteName: ph.String(required), id: ph.String(required) },
@@ -502,8 +503,10 @@ export class TicketLandiaSubgraph extends Subgraph {
         args: { input: ph.ref(ApproveAgentInput, required) },
         type: ph.ref(AgentInfo, required),
         resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.input.workspaceId);
           const agent = await admin.approveAgent(
-            subgraph.adminContext(request),
+            context,
             args.input,
             (address, appKey) => delegationHeld(address, appKey),
           );
@@ -514,10 +517,9 @@ export class TicketLandiaSubgraph extends Subgraph {
         args: { workspaceId, agentId: ph.OID(required) },
         type: ph.Boolean(required),
         resolve: async ({ args, request, subgraph }) => {
-          const agent = await admin.revokeAgent(
-            subgraph.adminContext(request),
-            args,
-          );
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          const agent = await admin.revokeAgent(context, args);
           // Refuse the key's cached credential at once on this Switchboard (10 "Expiry and revocation").
           subgraph.credentials.invalidateCredential(
             agent.onBehalfOf,
@@ -531,6 +533,7 @@ export class TicketLandiaSubgraph extends Subgraph {
       ...initiativeEntries(schema),
       ...inboxEntries(schema),
       ...widgetEntries(schema),
+      ...sharingEntries(schema),
     ];
   }
 

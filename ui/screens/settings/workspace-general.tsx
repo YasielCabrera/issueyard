@@ -17,6 +17,7 @@ import {
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
+import { MoveWorkspaceSection } from "./move-workspace-section.js";
 import { t } from "../../strings/index.js";
 import {
   SettingsGroup,
@@ -158,6 +159,7 @@ export function WorkspaceGeneral(props: {
           </Select>
         </SettingsRow>
       </SettingsGroup>
+      <MoveWorkspaceSection workspace={props.workspace} role={props.role} />
     </SettingsPage>
   );
 }

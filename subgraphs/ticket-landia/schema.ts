@@ -17,6 +17,7 @@ import {
   Priority,
   RelationKind,
   ReviewStatus,
+  Role,
   StatusCategory,
   TicketSource,
   calendarDate,
@@ -31,6 +32,7 @@ export {
   Priority,
   RelationKind,
   ReviewStatus,
+  Role,
   StatusCategory,
   TicketSource,
 };
@@ -807,4 +809,140 @@ export const NotifierStatus = ph.object("NotifierStatus", {
 });
 export const NotificationBulkKind = ph.enum("NotificationBulkKind", {
   values: ["READ", "COMPLETED_TICKETS"],
+});
+
+// ---- Sharing and the hosted release (02, 04, M8) ----
+
+export const MembershipInput = ph.input("MembershipInput", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    driveId: ph.PHID(required),
+    ownerUrl: ph.URL(required),
+    slug: ph.String(required),
+    name: ph.String(required),
+  },
+});
+export const AccountImport = ph.input("AccountImport", {
+  description: "From the account's previous home.",
+  fields: {
+    preferences: hostScalars.JSONObject(),
+    memberships: ph.list(ph.ref(MembershipInput, required)),
+  },
+});
+export const DeviceInput = ph.input("DeviceInput", {
+  description: "label 1-60 characters.",
+  fields: {
+    id: ph.OID(required),
+    label: ph.String(required),
+    switchboardKey: ph.String(required),
+    clientVersion: ph.String(required),
+  },
+});
+
+export const MovePhase = ph.enum("MovePhase", {
+  values: ["PREPARE", "FREEZE", "FINALIZE", "CANCEL"],
+});
+export const SwitchboardRef = ph.object("SwitchboardRef", {
+  fields: {
+    address: ph.EthereumAddress(),
+    appKey: ph.String(required),
+    url: ph.URL(),
+  },
+});
+export const MoveStatus = ph.object("MoveStatus", {
+  fields: {
+    phase: ph.ref(MovePhase, required),
+    switchboard: ph.ref(SwitchboardRef),
+    pendingOperations: ph.Int(required),
+    error: ph.String(),
+  },
+});
+
+export const SetRoleInput = ph.input("SetRoleInput", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    address: ph.EthereumAddress(required),
+    role: ph.ref(Role, required),
+    projectIds: ph.list(ph.PHID(required), {
+      description:
+        "Restricted projects the member may read; null leaves them as they are.",
+    }),
+  },
+});
+export const CreateInviteInput = ph.input("CreateInviteInput", {
+  description: "1-30 days, 1-100 uses.",
+  fields: {
+    workspaceId: ph.PHID(required),
+    role: ph.ref(Role, required),
+    projectIds: ph.list(ph.PHID(required)),
+    expiresInDays: ph.Int({ required: true, defaultValue: 7 }),
+    maxUses: ph.Int({ required: true, defaultValue: 1 }),
+  },
+});
+
+export const OwnerMembership = ph.object("OwnerMembership", {
+  fields: {
+    workspaceId: ph.PHID(required),
+    driveId: ph.PHID(required),
+    slug: ph.String(required),
+    name: ph.String(required),
+    role: ph.ref(Role, required),
+    joinedAt: ph.DateTime(required),
+    restrictedDriveIds: ph.list(ph.PHID(required), {
+      required: true,
+      description:
+        "Drives of the restricted projects whose roster holds the caller.",
+    }),
+  },
+});
+export const MembershipState = ph.enum("MembershipState", {
+  values: ["MEMBER", "REMOVED", "DELETED", "UNKNOWN"],
+});
+export const MembershipStatus = ph.object("MembershipStatus", {
+  fields: {
+    state: ph.ref(MembershipState, required),
+    slug: ph.String(),
+    name: ph.String(),
+  },
+});
+export const OwnerDevice = ph.object("OwnerDevice", {
+  fields: {
+    switchboardKey: ph.String(required),
+    label: ph.String(required),
+    clientVersion: ph.String(),
+    registeredAt: ph.DateTime(required),
+    revokedAt: ph.DateTime(),
+  },
+});
+
+export const InviteState = ph.enum("InviteState", {
+  values: ["VALID", "EXPIRED", "SPENT", "REVOKED"],
+});
+export const Invite = ph.object("Invite", {
+  fields: {
+    id: ph.ID(required),
+    role: ph.ref(Role, required),
+    projectIds: list(ph.PHID(required)),
+    expiresAt: ph.DateTime(required),
+    maxUses: ph.Int(required),
+    uses: ph.Int(required),
+    createdBy: ph.EthereumAddress(required),
+    createdAt: ph.DateTime(required),
+    revokedAt: ph.DateTime(),
+    state: ph.ref(InviteState, required),
+    url: ph.String({
+      description:
+        "Only in the result of createInvite; the token is not stored.",
+    }),
+  },
+});
+export const InvitePreview = ph.object("InvitePreview", {
+  fields: {
+    state: ph.ref(InviteState, required),
+    workspaceName: ph.String(),
+    workspaceIcon: ph.String(),
+    workspaceColor: ph.String(),
+    role: ph.ref(Role),
+    inviterName: ph.String(),
+  },
 });

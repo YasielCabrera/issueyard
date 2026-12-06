@@ -65,6 +65,73 @@ const graphql = async (query: string, version: string | undefined) =>
 
 const MUTATION = "mutation { createAccount { address } }";
 
+type TypeRef = {
+  kind: string;
+  name: string | null;
+  ofType: TypeRef | null;
+};
+type Introspected = {
+  __schema: {
+    mutationType: {
+      fields: {
+        name: string;
+        type: TypeRef;
+        args: { name: string; type: TypeRef }[];
+      }[];
+    };
+    types: {
+      name: string;
+      kind: string;
+      enumValues: { name: string }[] | null;
+      inputFields: { name: string; type: TypeRef }[] | null;
+    }[];
+  };
+};
+
+const TYPE_REF =
+  "kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name } } } }";
+const INTROSPECTION = `{ __schema { mutationType { fields { name type { ${TYPE_REF} } args { name type { ${TYPE_REF} } } } }
+  types { name kind enumValues { name } inputFields { name type { ${TYPE_REF} } } } } }`;
+
+const SCALARS: Record<string, unknown> = {
+  Int: 1,
+  Float: 1,
+  Boolean: true,
+  EthereumAddress: `0x${"1".repeat(40)}`,
+  URL: "https://example.test",
+  DateTime: "2026-01-01T00:00:00.000Z",
+  JSONObject: {},
+};
+
+const isObject = (type: TypeRef): boolean =>
+  type.kind === "OBJECT" || (!!type.ofType && isObject(type.ofType));
+
+const typeText = (type: TypeRef): string =>
+  type.kind === "NON_NULL"
+    ? `${typeText(type.ofType!)}!`
+    : type.kind === "LIST"
+      ? `[${typeText(type.ofType!)}]`
+      : type.name!;
+
+/** A valid value of `type`, so the document passes validation and reaches the gate. */
+function valueOf(
+  type: TypeRef,
+  types: Introspected["__schema"]["types"],
+): unknown {
+  if (type.kind === "NON_NULL") return valueOf(type.ofType!, types);
+  if (type.kind === "LIST") return [valueOf(type.ofType!, types)];
+  const named = types.find((entry) => entry.name === type.name);
+  if (named?.kind === "ENUM") return named.enumValues![0].name;
+  if (named?.kind === "INPUT_OBJECT")
+    return Object.fromEntries(
+      named.inputFields!.map((field) => [
+        field.name,
+        valueOf(field.type, types),
+      ]),
+    );
+  return type.name! in SCALARS ? SCALARS[type.name!] : "x";
+}
+
 describe("client version gate", () => {
   // AC 15-9
   it("refuses a mutation without the header or below the minimum, and serves one at the minimum", async () => {
@@ -79,6 +146,42 @@ describe("client version gate", () => {
     const current = await graphql(MUTATION, MINIMUM);
     expect(current.errors).toBeUndefined();
     expect(current.data?.createAccount).toBeTruthy();
+  });
+
+  // AC 15-9, AC 18-16
+  it("refuses every mutation of the schema without the header or below the minimum", async () => {
+    const schema = (
+      (await (
+        await send("/graphql/ticket-landia", MINIMUM, {
+          body: { query: INTROSPECTION },
+        })
+      ).json()) as { data: Introspected }
+    ).data.__schema;
+    const fields = schema.mutationType.fields;
+    expect(fields.length).toBeGreaterThan(30);
+    const accepted: string[] = [];
+    for (const field of fields) {
+      const declared = field.args
+        .map((arg) => `$${arg.name}: ${typeText(arg.type)}`)
+        .join(", ");
+      const passed = field.args
+        .map((arg) => `${arg.name}: $${arg.name}`)
+        .join(", ");
+      const query = `mutation ${declared ? `(${declared})` : ""} { ${field.name}${passed ? `(${passed})` : ""}${isObject(field.type) ? " { __typename }" : ""} }`;
+      const variables = Object.fromEntries(
+        field.args.map((arg) => [arg.name, valueOf(arg.type, schema.types)]),
+      );
+      for (const version of [undefined, "1.9.9"]) {
+        const answer = (await (
+          await send("/graphql/ticket-landia", version, {
+            body: { query, variables },
+          })
+        ).json()) as Answer;
+        if (answer.errors?.[0]?.extensions?.code !== "CLIENT_TOO_OLD")
+          accepted.push(`${field.name} (${version ?? "no header"})`);
+      }
+    }
+    expect(accepted).toEqual([]);
   });
 
   // AC 15-9

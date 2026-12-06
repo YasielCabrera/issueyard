@@ -14,6 +14,7 @@ import {
   globalStateOf,
   operationTime,
   signerOf,
+  workspaceMoving,
   type Clock,
 } from "../shared/index.js";
 import { Unauthorized } from "./client.js";
@@ -463,6 +464,7 @@ export class GithubSyncService {
   }
 
   private async owner(workspaceId: string): Promise<WorkspaceView | undefined> {
+    if (workspaceMoving(workspaceId)) return undefined;
     const workspace = workspaceOf(await this.ports.read(workspaceId));
     return workspace?.switchboard?.appKey === this.ports.hostKey()
       ? workspace
