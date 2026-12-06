@@ -42,7 +42,8 @@ vi.mock("../../processors/github-sync/index.js", () => ({
   }),
 }));
 
-const { forgetWorkspace } = await import("./move-forget.js");
+const { forgetWorkspace } =
+  await import("../../subgraphs/ticket-landia/move-forget.js");
 
 const AT = new Date("2026-12-01T10:00:00.000Z");
 let db: ReturnType<typeof createTestRelationalDb>;
