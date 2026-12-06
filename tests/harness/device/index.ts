@@ -7,6 +7,10 @@
 import type { HostPlugin } from "@powerhousedao/host-core";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+} from "../../../packages/agent-client/src/version.js";
 import type { TestIdentity } from "../renown/index.js";
 import {
   freshDataDir,
@@ -96,6 +100,7 @@ export async function post(
 ): Promise<Posted> {
   const headers: Record<string, string> = {
     "content-type": "application/json",
+    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
   };
   if (who) headers.authorization = `Bearer ${await who.bearerToken()}`;
   const response = await fetch(url, {
@@ -166,4 +171,16 @@ export async function ownerStatusFor(
     body: JSON.stringify({ query: "{ __typename }" }),
   });
   return response.status;
+}
+
+/**
+ * Forgets that `address` signed out `deviceKey`, as an owner in a process of
+ * its own that hasn't heard yet would. The refused set is per process, and a
+ * test process holds several Switchboards.
+ */
+export function forgetRefusal(address: string, deviceKey: string): void {
+  const holder = globalThis as Record<symbol, Set<string> | undefined>;
+  holder[Symbol.for("ticket-landia.refused-device-keys")]?.delete(
+    `${address.toLowerCase()}|${deviceKey}`,
+  );
 }

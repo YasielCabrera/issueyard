@@ -6,9 +6,9 @@ import {
   refusalKey,
   refusedDeviceKeys,
   revokeDeviceRow,
+  sharing,
   upsertDevice,
-} from "../../processors/sharing/devices.js";
-import { sharing } from "../../processors/sharing/index.js";
+} from "../../processors/sharing/index.js";
 import { run, type AdminContext } from "./admin.js";
 import { fail, invalid } from "./errors.js";
 import { ensureAccountV2, isHomeOf } from "./home.js";

@@ -1,6 +1,7 @@
 // Devices (04 "Devices", 18 `registerDevice`, `revokeDevice`, `myDevices`)
 // on a hosted Switchboard that runs the revocation plugin.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addV1Home, versionOf } from "../harness/device/accounts.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   ownerStatusForToken,
@@ -127,6 +128,15 @@ describe("registering a device", () => {
     ]);
   });
 
+  it("refuses a device id that another key holds with DUPLICATE_DEVICE", async () => {
+    const result = await owner.call(
+      REGISTER,
+      { input: { ...input("d-laptop", phone).input } },
+      alice,
+    );
+    expect(codeOf(result)).toBe("DUPLICATE_DEVICE");
+  });
+
   it("refuses an account with no standing here with ACCOUNT_NOT_FOUND", async () => {
     const result = await owner.call(REGISTER, input("d-carol", laptop), carol);
     expect(codeOf(result)).toBe("ACCOUNT_NOT_FOUND");
@@ -145,6 +155,26 @@ describe("registering a device", () => {
       variables(),
     );
     expect(result.status).toBe(401);
+  });
+});
+
+describe("an account document born as v1", () => {
+  it("is upgraded to v2 before its first device operation", async () => {
+    const dave = await owner.identity("dave");
+    const { documentId } = await addV1Home(owner, dave.address);
+    expect(await versionOf(owner.switchboard.client, documentId)).toBe(1);
+    const key = await owner.renown.identity("dave", "device");
+    const registered = await owner.call(REGISTER, input("d-dave", key), dave);
+    expect(registered.errors).toEqual([]);
+    expect(await versionOf(owner.switchboard.client, documentId)).toBe(2);
+    const home = (
+      await owner.call<{ account: { devices: { switchboardKey: string }[] } }>(
+        ACCOUNT,
+        {},
+        dave,
+      )
+    ).data!.account;
+    expect(home.devices.map((d) => d.switchboardKey)).toEqual([key.appKey]);
   });
 });
 

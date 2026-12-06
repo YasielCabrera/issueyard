@@ -5,9 +5,13 @@ import {
   type SubgraphSchemaEntry,
 } from "@powerhousedao/reactor-api";
 import { ph } from "document-model";
+import { GraphQLError } from "graphql";
 import { TicketIndex } from "../../../processors/ticket-index/index.ts";
 import { sharing } from "../../../processors/sharing/index.ts";
-import { upgradeWorkspaceDocuments } from "../../../subgraphs/ticket-landia/upgrade-gate.ts";
+import {
+  UpgradeBlockedError,
+  upgradeWorkspaceDocuments,
+} from "../../../subgraphs/ticket-landia/upgrade-gate.ts";
 
 const required = { required: true } as const;
 
@@ -49,17 +53,27 @@ export class DeviceHarnessSubgraph extends Subgraph {
         type: ph.list(ph.String(required), required),
         resolve: async ({ args, request, subgraph }) => {
           subgraph.assertCanCreate(request);
-          return upgradeWorkspaceDocuments(
-            {
-              botRead: subgraph.readClient,
-              write: subgraph.clientsOf(request as never).write,
-              index: TicketIndex.query("index", subgraph.relationalDb),
-              db: await sharing(),
-            },
-            args.workspaceId,
-            args.documentType,
-            args.toVersion,
-          );
+          try {
+            return await upgradeWorkspaceDocuments(
+              {
+                botRead: subgraph.readClient,
+                write: subgraph.clientsOf(request as never).write,
+                index: TicketIndex.query("index", subgraph.relationalDb),
+                db: await sharing(),
+              },
+              args.workspaceId,
+              args.documentType,
+              args.toVersion,
+            );
+          } catch (error) {
+            if (!(error instanceof UpgradeBlockedError)) throw error;
+            throw new GraphQLError(error.message, {
+              extensions: {
+                code: "UPGRADE_BLOCKED",
+                devices: error.devices.map((device) => device.label),
+              },
+            });
+          }
         },
       }),
     ];

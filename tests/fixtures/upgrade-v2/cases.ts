@@ -2,7 +2,6 @@ import { projectDefaults } from "../../../document-models/project/defaults.js";
 
 const AT = "2026-12-01T10:00:00.000Z";
 const LATER = "2026-12-02T10:00:00.000Z";
-const ALICE = "0xa11ce00000000000000000000000000000000001";
 
 export type UpgradeCase = {
   documentType: string;
@@ -16,17 +15,12 @@ export type UpgradeCase = {
   touches: string[];
 };
 
+/**
+ * Every shipped model that has no v2 of its own. Account ships a real v2
+ * (the device operations), tested in `document-models/account` and
+ * `tests/api/upgrade-gate.test.ts`.
+ */
 export const upgradeCases: UpgradeCase[] = [
-  {
-    documentType: "ticket-landia/account",
-    init: [
-      "initAccount",
-      { address: ALICE, homeUrl: "http://127.0.0.1:4001", at: AT },
-    ],
-    next: ["setHome", { homeUrl: "https://tl.example.com", at: LATER }],
-    after: ["setHome", { homeUrl: "https://tl.example.org", at: LATER }],
-    touches: ["homeUrl"],
-  },
   {
     documentType: "ticket-landia/dashboard",
     init: [

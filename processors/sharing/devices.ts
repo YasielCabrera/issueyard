@@ -51,9 +51,15 @@ const toRecord = (row: Selectable<DB["devices"]>): DeviceRecord => ({
  */
 export async function deviceKeysOf(address: string): Promise<string[]> {
   if (!sharingStarted()) return [];
-  const rows = await (
-    await sharing()
-  )
+  return activeKeysOf(await sharing(), address);
+}
+
+/** The keys of the account's devices that aren't signed out. */
+export async function activeKeysOf(
+  db: DevicesDb,
+  address: string,
+): Promise<string[]> {
+  const rows = await db
     .selectFrom("devices")
     .select("device_key")
     .where("account_address", "=", address.toLowerCase())

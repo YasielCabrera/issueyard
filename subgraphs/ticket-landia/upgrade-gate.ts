@@ -10,7 +10,7 @@ import {
   activeDevices,
   type DeviceRecord,
   type DevicesDb,
-} from "../../processors/sharing/devices.js";
+} from "../../processors/sharing/index.js";
 import type { AdminContext } from "./admin.js";
 
 /** What the gate reads and writes: the owner's documents, index and `devices` table. */
