@@ -61,12 +61,14 @@ const ROLES = Object.keys(ROLE_ROSTER) as Role[];
 const at = (context: AdminContext) => context.now().toISOString();
 
 /** Who each role roster holds, lowercase. */
-async function rolesOf(context: AdminContext, rosters: RosterIds) {
+async function rolesOf(context: AdminContext, state: WorkspaceState) {
   const held = new Map<Role, Set<string>>();
   for (const role of ROLES)
     held.set(
       role,
-      new Set(await rosterAddresses(context, rosters[ROLE_ROSTER[role]])),
+      new Set(
+        await rosterAddresses(context, state.rosters[ROLE_ROSTER[role]], state),
+      ),
     );
   return {
     held,
@@ -117,7 +119,9 @@ export async function membershipRow(
   for (const entry of restrictedProjects(state))
     if (
       isStaff(role) ||
-      (await rosterAddresses(context, entry.rosterId!)).includes(context.caller)
+      (await rosterAddresses(context, entry.rosterId!, state)).includes(
+        context.caller,
+      )
     )
       restrictedDriveIds.push(entry.driveId);
   return {
@@ -152,7 +156,7 @@ export async function myMemberships(
     const state = (document.state as unknown as { global: WorkspaceState })
       .global;
     if (state.switchboard.appKey !== context.host.key) continue;
-    const roles = await rolesOf(context, state.rosters);
+    const roles = await rolesOf(context, state);
     const role = roles.of(context.caller);
     if (!role) continue;
     memberships.push(
@@ -183,7 +187,7 @@ export async function membershipStatus(
   ) {
     const state = (document.state as unknown as { global: WorkspaceState })
       .global;
-    const role = (await rolesOf(context, state.rosters)).of(context.caller);
+    const role = (await rolesOf(context, state)).of(context.caller);
     return role
       ? { state: "MEMBER", slug: state.slug, name: state.name }
       : { state: "REMOVED" };
@@ -210,7 +214,7 @@ export async function setRole(
   requireBot(context);
   await requireAssignableRole(context, input.role);
   const address = input.address.toLowerCase();
-  const roles = await rolesOf(context, state.rosters);
+  const roles = await rolesOf(context, state);
   const current = roles.of(address);
   if ((input.role === "OWNER" || current === "OWNER") && caller !== "OWNER")
     forbidden("OWNER");
@@ -250,9 +254,9 @@ export async function setRole(
     ]);
 
   for (const entry of restricted) {
-    const holds = (await rosterAddresses(context, entry.rosterId!)).includes(
-      address,
-    );
+    const holds = (
+      await rosterAddresses(context, entry.rosterId!, state)
+    ).includes(address);
     const wanted = isStaff(input.role)
       ? true
       : input.projectIds
@@ -290,7 +294,7 @@ async function removeAccess(
     ...restrictedProjects(state).map((entry) => entry.rosterId!),
   ];
   for (const rosterId of rosters)
-    if ((await rosterAddresses(context, rosterId)).includes(address))
+    if ((await rosterAddresses(context, rosterId, state)).includes(address))
       await run(context, rosterId, [roster.remove(address)]);
 
   const drive = await driveOf(context, workspaceId);
@@ -425,7 +429,7 @@ export async function removeMember(
   );
   requireBot(context);
   const address = args.address.toLowerCase();
-  const roles = await rolesOf(context, state.rosters);
+  const roles = await rolesOf(context, state);
   const target = roles.of(address);
   if (!target)
     fail("MEMBER_NOT_FOUND", "This address isn't a member of the workspace.");
@@ -450,7 +454,7 @@ export async function leaveWorkspace(
 ): Promise<boolean> {
   const { state } = await requireLive(context, args.workspaceId, "GUEST");
   requireBot(context);
-  const roles = await rolesOf(context, state.rosters);
+  const roles = await rolesOf(context, state);
   requireAnotherOwner(
     roles.held.get("OWNER")!,
     context.caller,

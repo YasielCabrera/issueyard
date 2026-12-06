@@ -43,13 +43,18 @@ import {
   adoptionGrants,
   drivePolicy,
   rosterPolicy,
+  type BotKeys,
   type Policy,
   type RosterIds,
 } from "../../processors/shared/index.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import type { IndexReader } from "./reads.js";
 import { lookupRenownProfile } from "./renown-read-model.js";
-import { syncOwnedNow } from "./roster-sync.js";
+import {
+  readRosterOperations,
+  rosterMembers,
+  syncOwnedNow,
+} from "./roster-sync.js";
 
 export const REACTOR_DRIVE = "powerhouse/reactor-drive";
 export const GROUP = "powerhouse/reactor-group";
@@ -358,24 +363,30 @@ export async function workspaceOf(context: AdminContext, workspaceId: string) {
   };
 }
 
+type BotState = Pick<WorkspaceState, "switchboard" | "formerSwitchboards">;
+
+/** The keys whose roster operations count: the bot's and, before `replacedAt`, its predecessors' (14 4). */
+export const botOf = (state: BotState): BotKeys => ({
+  current: state.switchboard.appKey,
+  former: state.formerSwitchboards ?? [],
+});
+
 /** The caller's role from the rosters, or null when no roster holds them. */
 export async function roleOf(
   context: AdminContext,
-  rosters: RosterIds,
+  state: BotState & { rosters: RosterIds },
 ): Promise<Role | null> {
-  const holds = async (rosterId: string) => {
-    const roster = await context.clients.read
-      .get(rosterId)
-      .catch(() => undefined);
-    const members =
-      (roster?.state as { global?: { members?: string[] } } | undefined)?.global
-        ?.members ?? [];
-    return members.some((address) => address.toLowerCase() === context.caller);
-  };
-  if (await holds(rosters.owners)) return "OWNER";
-  if (await holds(rosters.admins)) return "ADMIN";
-  if (await holds(rosters.members)) return "MEMBER";
-  if (await holds(rosters.guests)) return "GUEST";
+  const { rosters } = state;
+  for (const [roster, role] of [
+    [rosters.owners, "OWNER"],
+    [rosters.admins, "ADMIN"],
+    [rosters.members, "MEMBER"],
+    [rosters.guests, "GUEST"],
+  ] as const)
+    if (
+      (await rosterAddresses(context, roster, state)).includes(context.caller)
+    )
+      return role;
   return null;
 }
 
@@ -386,7 +397,7 @@ export async function requireRole(
   role: Role,
 ) {
   const workspace = await workspaceOf(context, workspaceId);
-  const held = await roleOf(context, workspace.state.rosters);
+  const held = await roleOf(context, workspace.state);
   if (held === null) return notFound("workspace");
   if (RANK[held] < RANK[role]) forbidden(role);
   return { ...workspace, role: held };
@@ -435,11 +446,24 @@ export function requireBot(context: AdminContext) {
   return context.host.address;
 }
 
-/** The addresses a roster holds, lowercase. */
+/**
+ * The addresses a roster holds, lowercase. With the workspace `state` they
+ * come from the operations its bot signed, as roster sync folds them (14 4),
+ * so another signer's `ADD_MEMBER` admits nobody. Without it the roster
+ * document's own member list is read, as the workspace move does.
+ */
 export async function rosterAddresses(
   context: AdminContext,
   rosterId: string,
+  state?: BotState,
 ): Promise<string[]> {
+  if (state)
+    return [
+      ...rosterMembers(
+        await readRosterOperations(context.botRead, rosterId).catch(() => []),
+        botOf(state),
+      ),
+    ];
   const roster = await context.botRead.get(rosterId).catch(() => undefined);
   const members =
     (roster?.state as { global?: { members?: string[] } } | undefined)?.global
@@ -785,8 +809,8 @@ async function createProjectDrive(
   await addTo(context, driveId, rosterDraft);
   const staff = new Set([
     context.caller,
-    ...(await rosterAddresses(context, workspace.rosters.owners)),
-    ...(await rosterAddresses(context, workspace.rosters.admins)),
+    ...(await rosterAddresses(context, workspace.rosters.owners, workspace)),
+    ...(await rosterAddresses(context, workspace.rosters.admins, workspace)),
   ]);
   const roster = await rosterActions(context);
   await run(

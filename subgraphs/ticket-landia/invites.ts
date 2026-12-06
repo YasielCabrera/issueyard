@@ -265,7 +265,7 @@ export function acceptInvite(
     );
     const state = workspace.state as unknown as WorkspaceView;
     const target = { workspaceId: invite.workspaceId, state };
-    const held = await roleOf(bot, state.rosters);
+    const held = await roleOf(bot, state);
     if (held) return membership(ctx, target, held);
 
     const status = inviteState(invite, ctx.now());
