@@ -1,6 +1,6 @@
 /** Owner: lane L2. Invitations (04 "Invitations"; 18 `createInvite` to `acceptInvite`). */
 import { createHash, randomBytes } from "node:crypto";
-import type { Action, PHDocument } from "document-model";
+import type { PHDocument } from "document-model";
 import { Workspace } from "../../document-models/workspace/index.js";
 import {
   inviteByHash,
@@ -14,16 +14,20 @@ import {
 } from "../../processors/sharing/index.js";
 import {
   driveOf,
+  newMemberProfile,
   RANK,
+  requireAssignableRole,
   requireRole,
+  rosterActions,
   roleOf,
   run,
   workspaceOf,
   type AdminContext,
   type Role,
+  type WorkspaceState,
 } from "./admin.js";
 import { fail, forbidden, invalid, limit } from "./errors.js";
-import { lookupRenownProfile } from "./renown-read-model.js";
+import { membershipRow } from "./members.js";
 import type {
   CreateInviteArgs,
   InvitePreviewRow,
@@ -34,7 +38,6 @@ import type {
 } from "./sharing-types.js";
 
 const DAY_MS = 86_400_000;
-const HANDLE = /^[a-z0-9][a-z0-9-]{0,38}$/;
 const ROSTER_OF = {
   OWNER: "owners",
   ADMIN: "admins",
@@ -100,14 +103,6 @@ const asBot = (ctx: AdminContext): AdminContext => ({
   clients: { ...ctx.clients, read: ctx.botRead },
 });
 
-async function rosterMembers(ctx: AdminContext, rosterId: string) {
-  const roster = await ctx.botRead.get(rosterId).catch(() => undefined);
-  return (
-    (roster?.state as { global?: { members?: string[] } } | undefined)?.global
-      ?.members ?? []
-  ).map((address) => address.toLowerCase());
-}
-
 /**
  * Stores the token's hash and returns the invite with its `url`, once.
  * An owner invite needs an owner.
@@ -122,6 +117,7 @@ export async function createInvite(
     "ADMIN",
   );
   if (input.role === "OWNER" && RANK[held] < RANK.OWNER) forbidden("OWNER");
+  await requireAssignableRole(ctx, input.role);
   if (input.expiresInDays < 1)
     invalid("expiresInDays", "An invite lasts at least 1 day.");
   if (input.maxUses < 1)
@@ -232,52 +228,19 @@ function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
   return result;
 }
 
-/** The first free handle: the Renown username, else the address stand-in, then `-2`, `-3`, … */
-function freeHandle(
-  username: string | null,
-  address: string,
-  taken: Set<string>,
-) {
-  const fromName = username?.toLowerCase() ?? "";
-  const base = HANDLE.test(fromName)
-    ? fromName
-    : address.slice(2, 8).toLowerCase();
-  let handle = base;
-  for (let n = 2; taken.has(handle); n += 1) {
-    const suffix = `-${n}`;
-    handle = `${base.slice(0, 39 - suffix.length)}${suffix}`;
-  }
-  return handle;
-}
-
 async function membership(
   ctx: AdminContext,
   workspace: { workspaceId: string; state: WorkspaceView },
   role: Role,
 ): Promise<OwnerMembershipRow> {
-  const { state } = workspace;
-  const restrictedDriveIds: string[] = [];
-  for (const project of state.projects) {
-    if (!project.restricted || !project.rosterId) continue;
-    const everyone = role === "OWNER" || role === "ADMIN";
-    if (
-      everyone ||
-      (await rosterMembers(ctx, project.rosterId)).includes(ctx.caller)
-    )
-      restrictedDriveIds.push(project.driveId);
-  }
-  const profile = state.members.find(
-    (member) => member.address.toLowerCase() === ctx.caller,
-  );
-  return {
-    workspaceId: workspace.workspaceId,
-    driveId: await driveOf(ctx, workspace.workspaceId),
-    slug: state.slug,
-    name: state.name,
+  return membershipRow(
+    ctx,
+    workspace.workspaceId,
+    await driveOf(ctx, workspace.workspaceId),
+    workspace.state as unknown as WorkspaceState,
     role,
-    joinedAt: profile?.joinedAt ?? ctx.now().toISOString(),
-    restrictedDriveIds,
-  };
+    ctx.now().toISOString(),
+  );
 }
 
 /**
@@ -337,11 +300,7 @@ async function admit(
   state: WorkspaceView,
   invite: InviteRecord,
 ): Promise<void> {
-  const group = await ctx.botRead.getDocumentModelModule(
-    "powerhouse/reactor-group",
-  );
-  const addMember = (group.actions as Record<string, (input: object) => Action>)
-    .addMember;
+  const roster = await rosterActions(asBot(ctx));
   const everyProject = invite.role === "OWNER" || invite.role === "ADMIN";
   const rosters = new Set<string>([state.rosters[ROSTER_OF[invite.role]]]);
   for (const project of state.projects)
@@ -352,33 +311,16 @@ async function admit(
     )
       rosters.add(project.rosterId);
   for (const rosterId of rosters)
-    await run(ctx, rosterId, [addMember({ address: ctx.caller })]);
+    await run(ctx, rosterId, [roster.add(ctx.caller)]);
 
   if (
     state.members.some((member) => member.address.toLowerCase() === ctx.caller)
   )
     return;
-  const renown = await lookupRenownProfile(ctx.caller);
-  const handle = freeHandle(
-    renown?.username ?? null,
-    ctx.caller,
-    new Set(state.members.map((member) => member.handle)),
-  );
-  const at = ctx.now().toISOString();
   await run(ctx, workspace.header.id, [
     Workspace.actions.upsertMemberProfile({
-      profile: {
-        id: ctx.ids.id(),
-        address: ctx.caller,
-        handle,
-        displayName: renown?.username ?? null,
-        avatarUrl: renown?.userImage ?? null,
-        githubLogin: null,
-        githubUserId: null,
-        autoWatch: null,
-        joinedAt: at,
-      },
-      at,
+      profile: await newMemberProfile(ctx, state.members, ctx.caller),
+      at: ctx.now().toISOString(),
     }),
   ]);
 }

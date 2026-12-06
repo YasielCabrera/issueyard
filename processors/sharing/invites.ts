@@ -124,6 +124,20 @@ export async function revokeInviteRow(
   return result !== undefined;
 }
 
+/** Revokes every live invite of a workspace, keeping earlier revocation times. */
+export async function revokeInvitesOf(
+  db: InvitesDb,
+  workspaceId: string,
+  at: Date,
+): Promise<void> {
+  await db
+    .updateTable("invites")
+    .set({ revoked_at: at })
+    .where("workspace_id", "=", workspaceId)
+    .where("revoked_at", "is", null)
+    .execute();
+}
+
 /**
  * Counts one use against the invite's maximum; false when none is left or
  * the invite was revoked in the meantime.
