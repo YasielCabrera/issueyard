@@ -79,7 +79,7 @@ describe("upgrading a workspace's documents", () => {
       documentId,
     ]);
     expect(await versionOf(owner.switchboard.client, documentId)).toBe(2);
-  });
+  }, 30_000);
 
   // AC 15-10
   it("doesn't wait for a device that was signed out", async () => {
@@ -98,5 +98,5 @@ describe("upgrading a workspace's documents", () => {
     const applied = await upgrade();
     expect(applied.body.errors).toBeUndefined();
     expect(await versionOf(owner.switchboard.client, other)).toBe(2);
-  });
+  }, 30_000);
 });

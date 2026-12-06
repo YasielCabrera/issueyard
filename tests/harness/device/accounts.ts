@@ -1,4 +1,6 @@
 import type { IReactorClient } from "@powerhousedao/reactor";
+import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
+import { accountPolicy } from "../../../document-models/account/policy.js";
 import { AccountV1 } from "../../../document-models/index.js";
 import type { Tracker } from "../tracker/index.js";
 
@@ -12,9 +14,12 @@ export async function addV1Account(
   address: string,
 ): Promise<string> {
   const client = owner.switchboard.client;
+  const policy = accountPolicy(address, owner.switchboard.identity.address!);
   const document = await client.read.newDocument("ticket-landia/account", {
     documentModelVersion: 1,
+    initialState: { auth: policy },
   });
+  (document.state as { auth?: unknown }).auth = policy;
   const added = await client.write.drives.addFile(driveId, document);
   await added.readable;
   const init = await client.write.execute(added.documentId, "main", [
@@ -47,11 +52,24 @@ export async function addV1Home(
   address: string,
 ): Promise<{ driveId: string; documentId: string }> {
   const client = owner.switchboard.client;
-  const drive = await client.write.drives.create({
-    global: { name: "Account" },
-    slug: `account-${address.slice(2, 10)}`,
+  const bot = owner.switchboard.identity.address!;
+  const permissions = (
+    owner.switchboard.handle as unknown as {
+      api: { documentPermissionService: DocumentPermissionService };
+    }
+  ).api.documentPermissionService;
+  const policy = accountPolicy(address, bot);
+  const drive = await client.read.newDocument("powerhouse/reactor-drive", {
+    name: "Account",
+    initialState: { auth: policy },
   });
-  await drive.readable;
-  const documentId = await addV1Account(owner, drive.documentId, address);
-  return { driveId: drive.documentId, documentId };
+  (drive.state as { auth?: unknown }).auth = policy;
+  drive.header.slug = `account-${address.slice(2, 10)}`;
+  await permissions.setDocumentProtection(drive.header.id, true);
+  await (
+    await client.write.create(drive)
+  ).readable;
+  const documentId = await addV1Account(owner, drive.header.id, address);
+  await permissions.grantPermission(drive.header.id, address, "WRITE", bot);
+  return { driveId: drive.header.id, documentId };
 }

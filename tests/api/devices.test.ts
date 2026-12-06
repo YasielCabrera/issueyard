@@ -175,7 +175,7 @@ describe("an account document born as v1", () => {
       )
     ).data!.account;
     expect(home.devices.map((d) => d.switchboardKey)).toEqual([key.appKey]);
-  });
+  }, 30_000);
 });
 
 describe("signing out a device", () => {

@@ -45,6 +45,15 @@ export const sameOrigin = (a: string, b: string): boolean =>
 export const isHomeOf = (context: AdminContext, account: AccountInfoRow) =>
   sameOrigin(account.homeUrl, context.url);
 
+/** `NOT_HOME` with the URL of the home the account moved to. */
+export const notHome = (account: AccountInfoRow): never =>
+  fail("NOT_HOME", "Only your home server can do this.", {
+    homeUrl: account.homeUrl,
+  });
+
+export const noAccount = (): never =>
+  fail("ACCOUNT_NOT_FOUND", "This server holds no account for you.");
+
 /**
  * The caller's account on this Switchboard, which must be its home:
  * `ACCOUNT_NOT_FOUND` without an account, and `NOT_HOME` with the new home's
@@ -54,12 +63,8 @@ export async function requireHome(
   context: AdminContext,
 ): Promise<AccountInfoRow> {
   const account = await accountInfo(context);
-  if (!account)
-    return fail("ACCOUNT_NOT_FOUND", "This server holds no account for you.");
-  if (!isHomeOf(context, account))
-    fail("NOT_HOME", "Only your home server can do this.", {
-      homeUrl: account.homeUrl,
-    });
+  if (!account) return noAccount();
+  if (!isHomeOf(context, account)) return notHome(account);
   return account;
 }
 
@@ -158,10 +163,9 @@ export async function changeHome(
 ): Promise<AccountInfoRow> {
   requireSecureUrl("homeUrl", args.homeUrl);
   const account = await accountInfo(context);
-  if (!account)
-    return fail("ACCOUNT_NOT_FOUND", "This server holds no account for you.");
+  if (!account) return noAccount();
   if (sameOrigin(account.homeUrl, args.homeUrl)) return account;
-  if (!isHomeOf(context, account)) return (await requireHome(context)) as never;
+  if (!isHomeOf(context, account)) return notHome(account);
   if (sameOrigin(args.homeUrl, context.url))
     invalid("homeUrl", "This server is already your home.");
   await run(context, account.documentId, [

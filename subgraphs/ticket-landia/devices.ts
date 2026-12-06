@@ -11,8 +11,9 @@ import {
 } from "../../processors/sharing/index.js";
 import { run, type AdminContext } from "./admin.js";
 import { fail, invalid } from "./errors.js";
-import { ensureAccountV2, isHomeOf } from "./home.js";
+import { ensureAccountV2, isHomeOf, noAccount, notHome } from "./home.js";
 import type {
+  AccountInfoRow,
   DeviceInputArgs,
   OwnerDeviceRow,
   SubgraphHost,
@@ -24,6 +25,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ROLE_ROSTERS = ["owners", "admins", "members", "guests"] as const;
 
 type OwnedWorkspace = { id: string; driveId: string };
+
+/** A device as the account document lists it. */
+type Listed = {
+  id: string;
+  label: string;
+  switchboardKey: string;
+  lastSeenAt?: string | null;
+  revokedAt?: string | null;
+};
+
+const listedKey = (account: AccountInfoRow | null, key: string) =>
+  (account?.devices as Listed[] | undefined)?.find(
+    (entry) => entry.switchboardKey === key,
+  );
 
 /** The workspaces this Switchboard owns where a role roster holds the caller. */
 async function memberWorkspaces(
@@ -100,21 +115,12 @@ export async function registerDevice(
   const account = await accountInfo(context);
   const atHome = account !== null && isHomeOf(context, account);
   const owned = await memberWorkspaces(context);
-  if (!atHome && owned.length === 0) {
-    if (!account)
-      fail("ACCOUNT_NOT_FOUND", "This server holds no account for you.");
-    fail("NOT_HOME", "Only your home server can do this.", {
-      homeUrl: account.homeUrl,
-    });
-  }
+  if (!atHome && owned.length === 0)
+    return account ? notHome(account) : noAccount();
   const known = (await devicesOf(db, context.caller)).find(
     (row) => row.deviceKey === device.switchboardKey,
   );
-  const listed = account?.devices.find(
-    (entry) =>
-      (entry as { switchboardKey: string }).switchboardKey ===
-      device.switchboardKey,
-  ) as { revokedAt?: string | null; lastSeenAt?: string | null } | undefined;
+  const listed = listedKey(account, device.switchboardKey);
   if (known?.revokedAt || listed?.revokedAt)
     fail("DEVICE_REVOKED", "This device was signed out. Sign in again on it.");
 
@@ -122,11 +128,7 @@ export async function registerDevice(
   if (atHome) {
     const documentId = account.documentId;
     if (!listed) {
-      if (
-        account.devices.some(
-          (entry) => (entry as { id: string }).id === device.id,
-        )
-      )
+      if ((account.devices as Listed[]).some((entry) => entry.id === device.id))
         fail("DUPLICATE_DEVICE", "This device is already registered.");
       await ensureAccountV2(context, documentId);
       await run(context, documentId, [
@@ -144,7 +146,7 @@ export async function registerDevice(
       await ensureAccountV2(context, documentId);
       await run(context, documentId, [
         Account.actions.touchDevice({
-          id: (listed as { id: string }).id,
+          id: listed.id,
           at: now.toISOString(),
         }),
       ]);
@@ -180,16 +182,9 @@ export async function revokeDevice(
   const row = (await devicesOf(db, context.caller)).find(
     (entry) => entry.deviceKey === key,
   );
-  const listed = atHome
-    ? (account.devices.find(
-        (entry) => (entry as { switchboardKey: string }).switchboardKey === key,
-      ) as { id: string; label: string; revokedAt?: string | null } | undefined)
-    : undefined;
+  const listed = atHome ? listedKey(account, key) : undefined;
   if (!atHome && owned.length === 0) {
-    if (account)
-      fail("NOT_HOME", "Only your home server can do this.", {
-        homeUrl: account.homeUrl,
-      });
+    if (account) return notHome(account);
     fail("DEVICE_NOT_FOUND", "This device isn't registered.");
   }
   if (!row && !listed && owned.length === 0)
