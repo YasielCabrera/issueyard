@@ -444,12 +444,14 @@ export async function leaveWorkspace(
 /** Sets `leftAt` on the caller's membership when this Switchboard holds their account. */
 async function leaveHome(context: AdminContext, workspaceId: string) {
   const home = await accountInfo(context);
-  const membership = home?.memberships.find(
-    (entry) =>
-      (entry as { workspaceId: string; leftAt?: string | null }).workspaceId ===
-        workspaceId && !(entry as { leftAt?: string | null }).leftAt,
-  );
-  if (home && membership)
+  const registry = (home?.memberships ?? []) as {
+    workspaceId: string;
+    leftAt?: string | null;
+  }[];
+  if (
+    home &&
+    registry.some((entry) => entry.workspaceId === workspaceId && !entry.leftAt)
+  )
     await run(context, home.documentId, [
       Account.actions.removeMembership({ workspaceId, at: at(context) }),
     ]);

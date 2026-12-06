@@ -152,7 +152,13 @@ describe("roster sync", () => {
           })),
         ),
       grantPermission: (drive, address, _permission, grantedBy) => {
-        rows.set(drive, (rows.get(drive) ?? new Map()).set(address, grantedBy));
+        rows.set(
+          drive,
+          (rows.get(drive) ?? new Map<string, string>()).set(
+            address,
+            grantedBy,
+          ),
+        );
         return Promise.resolve({} as never);
       },
       revokePermission: (drive, address) => {
