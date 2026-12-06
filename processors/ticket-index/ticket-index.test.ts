@@ -120,6 +120,33 @@ describe("ticket-index", () => {
     });
   });
 
+  it("writes one row per index table when three drives' instances receive the same operations at the same time", async () => {
+    const docs = documents();
+    const drives = ["d1", "d2", "d3"];
+    db = createTestRelationalDb();
+    const namespace = TicketIndex.getNamespace("any");
+    const store = await db.createNamespace<DB>(namespace);
+    const instances = drives.map(
+      (drive) => new TicketIndex(namespace, {}, store, drive, docs.resolver),
+    );
+    for (const instance of instances) await instance.initAndUpgrade();
+    const operations = [
+      docs.initWorkspace(),
+      docs.initProject("p1", "TL"),
+      docs.initTicket("t1", "p1"),
+    ];
+    await Promise.all(
+      instances.map((instance) => instance.onOperations(operations)),
+    );
+    const errors = await store
+      .selectFrom("index_errors")
+      .select("error")
+      .execute();
+    expect(errors).toEqual([]);
+    expect((await counts(store)).statuses).toBe(6);
+    expect((await counts(store)).tickets).toBe(1);
+  });
+
   it("shows the signer and the operation time for a member's INIT_TICKET with creator overrides", async () => {
     const docs = documents();
     const { store, deliver } = await openIndex(docs);
