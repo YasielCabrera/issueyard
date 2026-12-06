@@ -19,6 +19,7 @@ import {
   dropSlug,
   numberWaitingTickets,
   reserveSlug,
+  undispatchedAllocations,
 } from "../../processors/allocator/index.js";
 import {
   rosterPolicy,
@@ -239,8 +240,52 @@ async function prepare(
   return status("PREPARE", identityOf(context), state ? 0 : 1);
 }
 
+type Inspector = {
+  inspectRemotes?(): Promise<
+    {
+      remoteName: string;
+      mailboxDepths: { outbox: number; deadLetter: number };
+    }[]
+  >;
+};
+
+/** Operations the remotes of the workspace's drives haven't sent, and the ones they gave up on. */
+export async function unsynced(host: SubgraphHost, driveIds: string[]) {
+  const inspector = host.syncManager as unknown as Inspector | undefined;
+  const remotes = (await inspector?.inspectRemotes?.()) ?? [];
+  return remotes
+    .filter((remote) => driveIds.some((id) => remote.remoteName.includes(id)))
+    .reduce(
+      (sum, { mailboxDepths }) =>
+        sum + mailboxDepths.outbox + mailboxDepths.deadLetter,
+      0,
+    );
+}
+
+/** The move starts from a settled workspace: nothing waits to sync and every number the allocator took is in its document (02 "Moving a workspace", preconditions). */
+async function requireSettled(
+  host: SubgraphHost,
+  state: WorkspaceState,
+  driveIds: string[],
+): Promise<void> {
+  const waiting = await undispatchedAllocations(
+    state.projects.map((project) => project.projectId),
+  );
+  if (waiting > 0)
+    fail(
+      "MOVE_NOT_READY",
+      "Some ticket numbers haven't reached their tickets yet. Try again in a moment.",
+    );
+  if ((await unsynced(host, driveIds)) > 0)
+    fail(
+      "MOVE_NOT_READY",
+      "Some operations haven't finished syncing. Try again in a moment.",
+    );
+}
+
 async function freeze(
   context: AdminContext,
+  host: SubgraphHost,
   args: Args,
 ): Promise<MoveStatusRow> {
   await requireOwnedWorkspace(context, args.workspaceId);
@@ -249,6 +294,12 @@ async function freeze(
   const origin = peerOrigin(context, args.peerUrl, true);
   const db = await sharing();
   const known = await moveOf(db, args.workspaceId);
+  if (known?.state !== "moving")
+    await requireSettled(
+      host,
+      state,
+      (await drivesOf(context, args.workspaceId, state)).all,
+    );
   await saveMove(db, {
     workspaceId: args.workspaceId,
     targetUrl: origin,
@@ -429,7 +480,7 @@ export function moveWorkspace(
     case "PREPARE":
       return prepare(context, args);
     case "FREEZE":
-      return freeze(context, args);
+      return freeze(context, host, args);
     case "FINALIZE":
       return finalize(context, host, args);
     case "CANCEL":

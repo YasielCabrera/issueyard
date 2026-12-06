@@ -188,6 +188,14 @@ export async function numberWaitingTickets(
   );
 }
 
+/** Numbers and floors of these projects that no operation shows yet; the move waits for 0 (02 "Moving a workspace"). */
+export async function undispatchedAllocations(
+  projectIds: string[],
+): Promise<number> {
+  if (!allocatorStarted()) return 0;
+  return store.undispatchedCount((await allocator()).db, projectIds);
+}
+
 export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
   module: IProcessorHostModule,
 ) => {

@@ -628,6 +628,28 @@ export async function pendingFloors(
   return rows.map((row) => ({ projectId: row.project_id, floor: row.floor }));
 }
 
+/** How many numbers and floors of `projectIds` the allocator took and the documents don't show yet. */
+export async function undispatchedCount(
+  db: AllocatorDb,
+  projectIds: string[],
+): Promise<number> {
+  if (projectIds.length === 0) return 0;
+  const numbers = await db
+    .selectFrom("ticket_numbers")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where("project_id", "in", projectIds)
+    .where("dispatched_at", "is", null)
+    .where("state", "=", "ACTIVE")
+    .executeTakeFirstOrThrow();
+  const floors = await db
+    .selectFrom("project_counters")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where("project_id", "in", projectIds)
+    .whereRef("floor", ">", "shown_floor")
+    .executeTakeFirstOrThrow();
+  return Number(numbers.n) + Number(floors.n);
+}
+
 export async function recordError(
   db: AllocatorDb,
   documentId: string,
