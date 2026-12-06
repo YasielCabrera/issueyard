@@ -24,7 +24,7 @@ services:
       - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ticket-landia -d reactor"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ticket-landia -d reactor"]
       interval: 5s
       timeout: 3s
       retries: 20
