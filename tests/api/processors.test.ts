@@ -79,7 +79,6 @@ describe("processors", () => {
       { id: "agent-gateway", startFrom: "current", replayState: "latest" },
       { id: "github-sync", startFrom: "current", replayState: "latest" },
       { id: "notifier", startFrom: "current", replayState: "exact" },
-      { id: "sharing", startFrom: "current", replayState: "latest" },
     ]);
     const manifest = JSON.parse(
       readFileSync(join(REPO, "powerhouse.manifest.json"), "utf8"),
