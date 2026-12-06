@@ -1,0 +1,10 @@
+.git
+.ph
+.claude
+.github
+node_modules
+**/node_modules
+dist
+tests/.data
+hosts/desktop/tauri-shell/target
+**/*.log
