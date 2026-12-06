@@ -70,6 +70,16 @@ export type DoubleOptions = {
   expired?: "hide" | "serve";
   /** Lifetime of a credential the sign-in page issues. The SDK's default is 7 days. */
   lifetimeDays?: number;
+  /**
+   * The address to listen on. The default, `127.0.0.1`, keeps the double to
+   * the test's own machine; the topology layer binds `0.0.0.0` so containers
+   * on its network reach it.
+   */
+  host?: string;
+  /** The port to listen on. The default lets the OS pick one. */
+  port?: number;
+  /** What `url` answers, for a double reached by a name other than loopback. */
+  publicUrl?: string;
 };
 
 function escapeHtml(text: string): string {
@@ -123,13 +133,20 @@ export class RenownDouble {
   #sessions = new Map<string, string>();
   #credentials = new Map<string, PowerhouseVerifiableCredential>();
   #accounts = new Map<string, TestProfile>();
-  #options: Required<DoubleOptions>;
+  #options: Required<Omit<DoubleOptions, "publicUrl">> &
+    Pick<DoubleOptions, "publicUrl">;
   #server: Server;
   #url = "";
   #port = 0;
 
   private constructor(options: DoubleOptions) {
-    this.#options = { expired: "hide", lifetimeDays: 7, ...options };
+    this.#options = {
+      expired: "hide",
+      lifetimeDays: 7,
+      host: "127.0.0.1",
+      port: 0,
+      ...options,
+    };
     this.#server = createServer((request, response) => {
       void this.#handle(request, response).catch((error: unknown) => {
         response.writeHead(500).end(JSON.stringify({ error: String(error) }));
@@ -324,20 +341,22 @@ ${buttons}
 
   static async start(options: DoubleOptions = {}): Promise<RenownDouble> {
     const double = new RenownDouble(options);
-    await double.#listen(0);
+    await double.#listen(double.#options.port);
     return double;
   }
 
   async #listen(port: number): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       this.#server.once("error", reject);
-      this.#server.listen(port, "127.0.0.1", () => {
+      this.#server.listen(port, this.#options.host, () => {
         this.#server.off("error", reject);
         resolve();
       });
     });
     this.#port = (this.#server.address() as AddressInfo).port;
-    this.#url = `http://127.0.0.1:${this.#port}`;
+    this.#url =
+      this.#options.publicUrl ??
+      `http://${this.#options.host === "0.0.0.0" ? "127.0.0.1" : this.#options.host}:${this.#port}`;
   }
 
   /** Whether the double accepts connections. */
