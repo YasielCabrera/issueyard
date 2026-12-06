@@ -8,3 +8,4 @@ dist
 tests/.data
 hosts/desktop/tauri-shell/target
 **/*.log
+deploy/.env
