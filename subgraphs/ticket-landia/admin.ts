@@ -48,6 +48,7 @@ import {
 import { fail, forbidden, notFound } from "./errors.js";
 import type { IndexReader } from "./reads.js";
 import { lookupRenownProfile } from "./renown-read-model.js";
+import { syncOwnedNow } from "./roster-sync.js";
 
 export const REACTOR_DRIVE = "powerhouse/reactor-drive";
 export const GROUP = "powerhouse/reactor-group";
@@ -75,7 +76,7 @@ const HANDLE = /^[a-z0-9][a-z0-9-]{0,38}$/;
  * P21: the Renown username, lowercased, when it is a handle; otherwise the
  * address stand-in (the first six hex characters). Not a display name.
  */
-function handleOf(username: string | null, address: string) {
+export function handleOf(username: string | null, address: string) {
   const fromName = username?.toLowerCase() ?? "";
   if (HANDLE.test(fromName)) return fromName;
   return address.slice(2, 8).toLowerCase();
@@ -136,6 +137,8 @@ export type AdminContext = {
   allowedAccounts: readonly string[];
   now: () => Date;
   ids: IdSource;
+  /** True when the reactor's enforcement flags are off (04 "Trusted-team mode"). */
+  trustedTeam?: boolean;
 };
 
 const at = (context: AdminContext) => context.now().toISOString();
@@ -312,19 +315,33 @@ function requireAllowed(context: AdminContext) {
 
 // ---- Roles ----
 
-type WorkspaceState = {
+export type WorkspaceState = {
   name: string;
   slug: string;
   rosters: RosterIds;
-  switchboard: { address?: string | null; appKey: string };
+  switchboard: { address?: string | null; appKey: string; url?: string | null };
+  formerSwitchboards?: {
+    appKey: string;
+    replacedAt: string;
+    address?: string | null;
+  }[];
   members: {
     id: string;
     address: string;
     handle: string;
+    joinedAt?: string;
     [field: string]: unknown;
   }[];
-  projects: { id: string; projectId: string; key: string | null }[];
+  projects: {
+    id: string;
+    projectId: string;
+    key: string | null;
+    driveId: string;
+    restricted: boolean;
+    rosterId?: string | null;
+  }[];
   agents: GlobalStateOf<typeof Workspace>["agents"];
+  githubConnections: { id: string; ownerAddress: string }[];
 };
 
 export async function workspaceOf(context: AdminContext, workspaceId: string) {
@@ -373,13 +390,72 @@ export async function requireRole(
   return { ...workspace, role: held };
 }
 
-function requireBot(context: AdminContext) {
+/** `ROLE_UNAVAILABLE`: trusted-team mode offers no guest role (04 "Trusted-team mode"). */
+export function requireAssignableRole(context: AdminContext, role: Role) {
+  if (role === "GUEST" && context.trustedTeam)
+    fail("ROLE_UNAVAILABLE", "Guests aren't available in trusted-team mode.");
+}
+
+export function requireBot(context: AdminContext) {
   if (!context.host.address)
     fail(
       "NOT_OWNER",
       "This Switchboard isn't signed in, so it can't act as a workspace's bot.",
     );
   return context.host.address;
+}
+
+/** The addresses a roster holds, lowercase. */
+export async function rosterAddresses(
+  context: AdminContext,
+  rosterId: string,
+): Promise<string[]> {
+  const roster = await context.botRead.get(rosterId).catch(() => undefined);
+  const members =
+    (roster?.state as { global?: { members?: string[] } } | undefined)?.global
+      ?.members ?? [];
+  return members.map((address) => address.toLowerCase());
+}
+
+/** The roster model's `ADD_MEMBER` and `REMOVE_MEMBER`, for the bot to dispatch. */
+export async function rosterActions(context: AdminContext) {
+  const group = await context.clients.read.getDocumentModelModule(GROUP);
+  const actions = group.actions as Record<string, (input: object) => Action>;
+  return {
+    add: (address: string) => actions.addMember({ address }),
+    remove: (address: string) => actions.removeMember({ address }),
+  };
+}
+
+/**
+ * The profile `UPSERT_MEMBER_PROFILE` writes for an address that joins: its
+ * Renown username as the handle, else its short address, suffixed `-2`, `-3`
+ * and so on while another member has it (P21).
+ */
+export async function newMemberProfile(
+  context: AdminContext,
+  taken: readonly { handle: string }[],
+  address: string,
+) {
+  const renown = await lookupRenownProfile(address);
+  const base = handleOf(renown?.username ?? null, address);
+  const used = new Set(taken.map((member) => member.handle));
+  let handle = base;
+  for (let n = 2; used.has(handle); n++) {
+    const suffix = `-${n}`;
+    handle = `${base.slice(0, 39 - suffix.length)}${suffix}`;
+  }
+  return {
+    id: context.ids.id(),
+    address,
+    handle,
+    displayName: renown?.username ?? null,
+    avatarUrl: renown?.userImage ?? null,
+    githubLogin: null,
+    githubUserId: null,
+    autoWatch: null,
+    joinedAt: at(context),
+  };
 }
 
 // ---- Accounts ----
@@ -624,7 +700,75 @@ async function reserve(workspaceId: string, key: string, projectId: string) {
   }
 }
 
-/** `createProject`: an owner or admin adds a project to the workspace drive. */
+/**
+ * The policy of a restricted project's drive: its roster reads it and adds
+ * files, the bots do everything (Q38). Roles inside it come from the
+ * documents' own policies, which are the workspace's template.
+ */
+function restrictedDrivePolicy(
+  rosterId: string,
+  rosters: RosterIds,
+  bot: string,
+): Policy {
+  const policy = drivePolicy(
+    {
+      owners: rosterId,
+      admins: rosterId,
+      members: rosterId,
+      guests: rosterId,
+      bots: rosters.bots,
+    },
+    bot,
+  );
+  const seen = new Set<string>();
+  return {
+    ...policy,
+    grants: policy.grants.filter((grant) => {
+      const key = JSON.stringify([grant.principal, grant.capability]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }),
+  };
+}
+
+/**
+ * A restricted project's own drive and roster, as `createWorkspace` makes the
+ * workspace drive: the drive's id is protected before the drive exists, and
+ * every document is born with its policy and adopted. The caller, the owners
+ * and the admins go in the roster; table rows come from roster sync.
+ */
+async function createProjectDrive(
+  context: AdminContext,
+  workspace: WorkspaceState,
+  name: string,
+  bot: string,
+) {
+  const rosterDraft = await draft(context, GROUP, name, rosterPolicy([bot]));
+  const rosterId = rosterDraft.header.id;
+  const policy = restrictedDrivePolicy(rosterId, workspace.rosters, bot);
+  const drive = await draft(context, REACTOR_DRIVE, name, policy);
+  const driveId = drive.header.id;
+  drive.header.slug = `restricted-${driveId.toLowerCase().slice(0, 12)}`;
+  await context.permissions?.setDocumentProtection(driveId, true);
+  await create(context, drive);
+  await addTo(context, driveId, rosterDraft);
+  const staff = new Set([
+    context.caller,
+    ...(await rosterAddresses(context, workspace.rosters.owners)),
+    ...(await rosterAddresses(context, workspace.rosters.admins)),
+  ]);
+  const roster = await rosterActions(context);
+  await run(
+    context,
+    rosterId,
+    [...staff].map((address) => roster.add(address)),
+  );
+  await adopt(context, driveId, policy);
+  return { driveId, rosterId };
+}
+
+/** `createProject`: an owner or admin adds a project to the workspace drive, or to a drive of its own. */
 export async function createProject(
   context: AdminContext,
   input: {
@@ -645,10 +789,14 @@ export async function createProject(
   // A key that differs from a taken one only in case is DUPLICATE_KEY, so
   // the reservation, which ignores case, comes before the case check.
   validKey(input.key.toUpperCase());
-  if (input.restricted)
-    fail("RESTRICTED_UNAVAILABLE", "Restricted projects arrive with M8.");
+  const restricted = input.restricted === true;
+  if (restricted && context.trustedTeam)
+    fail(
+      "RESTRICTED_UNAVAILABLE",
+      "Restricted projects aren't available in trusted-team mode.",
+    );
   const bot = requireBot(context);
-  const driveId = await driveOf(context, document.header.id);
+  const workspaceDrive = await driveOf(context, document.header.id);
   const policy = projectPolicy(workspace.rosters, bot);
   const project = await draft(context, "ticket-landia/project", name, policy);
   const projectId = project.header.id;
@@ -657,7 +805,15 @@ export async function createProject(
     await releaseKey(input.workspaceId, projectId);
     validKey(input.key);
   }
+  let ownDrive: string | undefined;
   try {
+    let driveId = workspaceDrive;
+    let rosterId: string | null = null;
+    if (restricted) {
+      const created = await createProjectDrive(context, workspace, name, bot);
+      ownDrive = driveId = created.driveId;
+      rosterId = created.rosterId;
+    }
     await addTo(context, driveId, project);
     const statuses = DEFAULT_STATUSES.map(
       ([statusName, category, color, isDefault, closeReason, collapsed]) => ({
@@ -677,8 +833,8 @@ export async function createProject(
         workspaceId: input.workspaceId,
         key: input.key,
         name,
-        restricted: false,
-        rosterId: null,
+        restricted,
+        rosterId,
         statuses,
         features: {
           cycles: false,
@@ -703,24 +859,34 @@ export async function createProject(
         entry: {
           id: context.ids.id(),
           projectId,
-          key: input.key,
+          key: restricted ? null : input.key,
           driveId,
-          restricted: false,
-          rosterId: null,
+          restricted,
+          rosterId,
           archived: false,
         },
         at: at(context),
       }),
     ]);
+    if (restricted) await syncOwnedNow(context, input.workspaceId, workspaceDrive);
   } catch (error) {
-    await context.clients.write
-      .deleteDocument(projectId)
-      .catch(() => undefined);
+    if (ownDrive)
+      await context.clients.write
+        .deleteDocument(ownDrive, "cascade" as never)
+        .catch(() => undefined);
+    else
+      await context.clients.write
+        .deleteDocument(projectId)
+        .catch(() => undefined);
     await releaseKey(input.workspaceId, projectId);
     throw error;
   }
   await indexed(context, "projects", projectId);
-  return { projectId, driveId, key: input.key };
+  return {
+    projectId,
+    driveId: ownDrive ?? workspaceDrive,
+    key: input.key,
+  };
 }
 
 export async function driveOf(
@@ -867,15 +1033,27 @@ export async function deleteWorkspaceDocument(
     if (String(global.ownerAddress ?? "").toLowerCase() !== context.caller)
       forbidden("OWNER");
   } else if (RANK[role] < RANK.MEMBER) forbidden("MEMBER");
-  // A reactor drive links its files by relationship; removing the node first
-  // keeps the drive from pointing at a deleted document.
+  await removeDocument(context, driveId, args.documentId);
+  return true;
+}
+
+/**
+ * Removes a document's file node and deletes it. A reactor drive links its
+ * files by relationship, so the node goes first to keep the drive from
+ * pointing at a deleted document.
+ */
+export async function removeDocument(
+  context: AdminContext,
+  driveId: string,
+  documentId: string,
+) {
   const removed = await context.clients.write.drives
-    .removeNode(driveId, args.documentId)
+    .removeNode(driveId, documentId)
     .catch(() => undefined);
   await removed?.readable.catch(() => undefined);
   // Removing a reactor drive's node can delete the document with it.
   try {
-    const deleted = await context.clients.write.deleteDocument(args.documentId);
+    const deleted = await context.clients.write.deleteDocument(documentId);
     await deleted.readable;
   } catch (error) {
     if (
@@ -885,7 +1063,6 @@ export async function deleteWorkspaceDocument(
     )
       throw error;
   }
-  return true;
 }
 
 /** The operations a member's ticket may run, for tests that check the template. */
