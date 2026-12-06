@@ -755,34 +755,26 @@ async function reserve(workspaceId: string, key: string, projectId: string) {
 }
 
 /**
- * The policy of a restricted project's drive: its roster reads it and adds
- * files, the bots do everything (Q38). Roles inside it come from the
- * documents' own policies, which are the workspace's template.
+ * The policy of a restricted project's drive: its roster reads it, members
+ * and above add files, the bots do everything (Q38). The roster also holds
+ * the project's guests, who have no editor grant, so a guest's Connect can't
+ * add a document (04 "Guests"). Roles inside it come from the documents' own
+ * policies, which are the workspace's template.
  */
 function restrictedDrivePolicy(
   rosterId: string,
   rosters: RosterIds,
   bot: string,
 ): Policy {
-  const policy = drivePolicy(
-    {
-      owners: rosterId,
-      admins: rosterId,
-      members: rosterId,
-      guests: rosterId,
-      bots: rosters.bots,
-    },
-    bot,
-  );
-  const seen = new Set<string>();
+  const policy = drivePolicy({ ...rosters, guests: rosterId }, bot);
+  const readers = new Set([rosterId, rosters.bots]);
   return {
     ...policy,
-    grants: policy.grants.filter((grant) => {
-      const key = JSON.stringify([grant.principal, grant.capability]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }),
+    grants: policy.grants.filter(
+      (grant) =>
+        !grant.description?.startsWith("drive-reader-") ||
+        ("group" in grant.principal && readers.has(grant.principal.group)),
+    ),
   };
 }
 
