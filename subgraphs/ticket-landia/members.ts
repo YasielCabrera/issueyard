@@ -23,6 +23,7 @@ import {
   slugHeld,
 } from "../../processors/allocator/index.js";
 import { removeGitHubConnection } from "../../processors/github-sync/index.js";
+import { revokeInvitesOf, sharing } from "../../processors/sharing/index.js";
 import {
   accountInfo,
   driveOf,
@@ -103,6 +104,36 @@ const restrictedProjects = (state: WorkspaceState) =>
 
 const isStaff = (role: Role | null) => role === "OWNER" || role === "ADMIN";
 
+/** The caller's row for a workspace they hold `role` in, with the restricted drives they read. */
+export async function membershipRow(
+  context: AdminContext,
+  workspaceId: string,
+  driveId: string,
+  state: WorkspaceState,
+  role: Role,
+  fallbackJoinedAt: string,
+): Promise<OwnerMembershipRow> {
+  const restrictedDriveIds: string[] = [];
+  for (const entry of restrictedProjects(state))
+    if (
+      isStaff(role) ||
+      (await rosterAddresses(context, entry.rosterId!)).includes(context.caller)
+    )
+      restrictedDriveIds.push(entry.driveId);
+  return {
+    workspaceId,
+    driveId,
+    slug: state.slug,
+    name: state.name,
+    role,
+    joinedAt:
+      state.members.find(
+        (member) => member.address.toLowerCase() === context.caller,
+      )?.joinedAt ?? fallbackJoinedAt,
+    restrictedDriveIds,
+  };
+}
+
 /** The roles of the caller's own workspaces on this Switchboard, with the restricted drives they read. */
 export async function myMemberships(
   context: AdminContext,
@@ -124,27 +155,16 @@ export async function myMemberships(
     const roles = await rolesOf(context, state.rosters);
     const role = roles.of(context.caller);
     if (!role) continue;
-    const restrictedDriveIds: string[] = [];
-    for (const entry of restrictedProjects(state))
-      if (
-        isStaff(role) ||
-        (await rosterAddresses(context, entry.rosterId!)).includes(
-          context.caller,
-        )
-      )
-        restrictedDriveIds.push(entry.driveId);
-    memberships.push({
-      workspaceId: row.workspace_id,
-      driveId: row.drive_id,
-      slug: state.slug,
-      name: state.name,
-      role,
-      joinedAt:
-        state.members.find(
-          (member) => member.address.toLowerCase() === context.caller,
-        )?.joinedAt ?? document.header.createdAtUtcIso,
-      restrictedDriveIds,
-    });
+    memberships.push(
+      await membershipRow(
+        context,
+        row.workspace_id,
+        row.drive_id,
+        state,
+        role,
+        document.header.createdAtUtcIso,
+      ),
+    );
   }
   return memberships;
 }
@@ -458,7 +478,7 @@ async function leaveHome(context: AdminContext, workspaceId: string) {
 }
 
 /**
- * An owner deletes the workspace after typing its slug: agents and GitHub
+ * An owner deletes the workspace after typing its slug: agents, invitations and GitHub
  * connections go, then every restricted drive and the workspace drive, and
  * the slug stays reserved for 30 days with the workspace id (04 "Deleting a
  * workspace").
@@ -473,6 +493,7 @@ export async function deleteWorkspace(
     fail("CONFIRMATION_MISMATCH", "Type the workspace's slug to delete it.");
   const drive = await driveOf(context, args.workspaceId);
   await revokeAgents(context, args.workspaceId, state.agents);
+  await revokeInvitesOf(await sharing(), args.workspaceId, context.now());
   for (const connection of state.githubConnections)
     await removeGitHubConnection(
       (documentId, actions) => run(context, documentId, actions),

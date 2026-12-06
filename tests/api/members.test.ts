@@ -34,6 +34,9 @@ const SET_ROLE = `mutation ($input: SetRoleInput!) { setRole(input: $input) }`;
 const REMOVE = `mutation ($workspaceId: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $workspaceId, address: $address) }`;
 const LEAVE = `mutation ($workspaceId: PHID!) { leaveWorkspace(workspaceId: $workspaceId) }`;
 const DELETE = `mutation ($workspaceId: PHID!, $confirmSlug: String!) { deleteWorkspace(workspaceId: $workspaceId, confirmSlug: $confirmSlug) }`;
+const CREATE_INVITE = `mutation ($input: CreateInviteInput!) { createInvite(input: $input) { id url } }`;
+const PREVIEW = `query ($token: String!) { invite(token: $token) { state } }`;
+const ACCEPT = `mutation ($token: String!) { acceptInvite(token: $token) { workspaceId } }`;
 const SLUG = `mutation ($workspaceId: PHID!, $slug: String!) { setWorkspaceSlug(workspaceId: $workspaceId, slug: $slug) }`;
 const HANDLE = `mutation ($workspaceId: PHID!, $handle: String!) { setHandle(workspaceId: $workspaceId, handle: $handle) }`;
 const STATUS = `query ($workspaceId: PHID!) { membershipStatus(workspaceId: $workspaceId) { state slug name } }`;
@@ -490,6 +493,44 @@ describe("membership lifecycle", () => {
         ),
       ),
     ).toBe("SLUG_TAKEN");
+  }, 90_000);
+
+  it("revokes the workspace's invitations when it is deleted", async () => {
+    const doomed = await tracker.createWorkspace(alice, "doomed");
+    const invite = expectOk(
+      await tracker.call<{ createInvite: { url: string } }>(
+        CREATE_INVITE,
+        {
+          input: {
+            workspaceId: doomed.workspaceId,
+            role: "MEMBER",
+            expiresInDays: 7,
+            maxUses: 5,
+          },
+        },
+        alice,
+      ),
+    ).createInvite;
+    const token = invite.url.split("/invite/")[1];
+    expectOk(
+      await tracker.call(
+        DELETE,
+        { workspaceId: doomed.workspaceId, confirmSlug: "doomed" },
+        alice,
+      ),
+    );
+    expect(
+      expectOk(
+        await tracker.call<{ invite: { state: string } }>(
+          PREVIEW,
+          { token },
+          mallory,
+        ),
+      ).invite.state,
+    ).toBe("REVOKED");
+    expect(code(await tracker.call(ACCEPT, { token }, mallory))).toBe(
+      "INVITE_INVALID",
+    );
   }, 90_000);
 
   // AC 04-13

@@ -1150,6 +1150,10 @@ export type RefResult = {
 
 const NOT_FOUND: RefResult = { kind: "NOT_FOUND" };
 
+/** A provisional key's fragment is the start of a base64url document id, where `_` is a letter, not a LIKE wildcard. */
+const idStartsWith = (column: string, fragment: string) =>
+  sql<SqlBool>`lower(substr(${sql.ref(column)}, 1, ${fragment.length})) = ${fragment.toLowerCase()}`;
+
 /** The allocator's row for a key the index can't resolve; only the owner has it. */
 export type NumberLookup = (
   projectId: string,
@@ -1216,7 +1220,7 @@ export async function resolveRef(
 
   // 07 "Numbering and references": `<ticket ref>/P1` or `<ticket ref>/P·a1b2`,
   // where the ticket ref is any form below, an old moved key included.
-  const planRef = /^(.+)\/P(?:(\d+)|·([0-9A-Za-z]+))$/i.exec(text);
+  const planRef = /^(.+)\/P(?:(\d+)|·([0-9A-Za-z_-]+))$/i.exec(text);
   if (planRef) {
     const ticket = await resolveRef(db, scope, planRef[1], lookup);
     if (ticket.kind !== "TICKET" && ticket.kind !== "MOVED") return NOT_FOUND;
@@ -1228,7 +1232,7 @@ export async function resolveRef(
           .executeTakeFirst(),
       );
     const matches = await query
-      .where("plans.id", "like", `${planRef[3]}%`)
+      .where(idStartsWith("plans.id", planRef[3]))
       .limit(2)
       .execute();
     return matches.length === 1 ? asPlan(matches[0]) : NOT_FOUND;
@@ -1261,7 +1265,7 @@ export async function resolveRef(
     return asTicket(link);
   }
 
-  const key = /^([A-Za-z][A-Za-z0-9]{0,9})-(?:(\d+)|·([0-9A-Za-z]+))$/i.exec(
+  const key = /^([A-Za-z][A-Za-z0-9]{0,9})-(?:(\d+)|·([0-9A-Za-z_-]+))$/i.exec(
     text,
   );
   if (!key) {
@@ -1285,7 +1289,7 @@ export async function resolveRef(
       .selectFrom("tickets")
       .select(["id", "project_id", "key"])
       .where("project_id", "=", project.id)
-      .where("id", "like", `${key[3].replace(/[\\%_]/g, "")}%`)
+      .where(idStartsWith("id", key[3]))
       .where(readable(scope, "tickets", "id"))
       .limit(2)
       .execute();

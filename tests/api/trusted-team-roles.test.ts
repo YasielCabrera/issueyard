@@ -253,6 +253,18 @@ describe("trusted-team build", () => {
   }, 60_000);
 
   // AC 04-14
+  it("refuses a guest invite from createInvite, and creates a member one", async () => {
+    const create = (role: string) =>
+      call(
+        `mutation ($input: CreateInviteInput!) { createInvite(input: $input) { id } }`,
+        { input: { workspaceId, role, expiresInDays: 7, maxUses: 1 } },
+        alice,
+      );
+    expect(code(await create("GUEST"))).toBe("ROLE_UNAVAILABLE");
+    expectData(await create("MEMBER"));
+  }, 60_000);
+
+  // AC 04-14
   it("gives no guest role to the invite flow either", async () => {
     const context = (disabled: boolean) =>
       ({

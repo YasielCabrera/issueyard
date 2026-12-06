@@ -18,6 +18,7 @@ export {
   invitesOf,
   refundInviteUse,
   revokeInviteRow,
+  revokeInvitesOf,
   spendInviteUse,
   type InviteRecord,
 } from "./invites.js";
