@@ -7,7 +7,7 @@
  * set; every request lands in `log`. It is a `fetch`, so the client under
  * test needs no network, and CI never reaches github.com.
  */
-import { createHash } from "node:crypto";
+import { createHash, createHmac, createVerify } from "node:crypto";
 
 export type Clock = () => number;
 
@@ -170,6 +170,10 @@ export class GitHubDouble {
   /** Seconds between device-flow polls GitHub asks for; tests set 0. */
   deviceInterval = 5;
 
+  /** The team's app, set by `registerApp`: its JWTs are checked against this key. */
+  private app: { id: string; publicKey: string } | undefined;
+  /** Installation tokens the double minted, with their expiry on the double's clock. */
+  private readonly installTokens = new Map<string, number>();
   private readonly refreshTokens = new Map<string, GitHubUser>();
   private readonly devices: DeviceCode[] = [];
   private readonly overrides: {
@@ -390,6 +394,22 @@ export class GitHubDouble {
     this.overrides.unshift({ method, path, handler });
   }
 
+  /** Registers the team's app: `/app/...` accepts only an RS256 JWT it signed. */
+  registerApp(appId: string, publicKey: string): void {
+    this.app = { id: appId, publicKey };
+  }
+
+  /** Adds an installation of the app, with the repositories it can read. */
+  addInstallation(account: string, repos: RepoState[]): number {
+    const id = this.id();
+    this.installations.push({
+      id,
+      account,
+      repoIds: repos.map((repo) => repo.id),
+    });
+    return id;
+  }
+
   // ---- Device flow, as a person on github.com would act ----
 
   /** The person enters the code shown in the dialog and approves as `login`. */
@@ -519,6 +539,8 @@ export class GitHubDouble {
           result.headers,
         );
       }
+    if (url.pathname.startsWith("/app/"))
+      return this.appRoute(method, url.pathname, query, headers);
     if (!login)
       return this.respond(401, { message: "Bad credentials" }, headers);
     const result = this.route(method, url.pathname, query, body, login);
@@ -690,6 +712,18 @@ export class GitHubDouble {
   ): { status: number; body?: unknown; headers?: Record<string, string> } {
     const user = this.userNamed(login);
     if (method === "GET" && path === "/user") return ok(user);
+    const installed = this.installationOf(login);
+    if (method === "GET" && path === "/installation/repositories") {
+      if (!installed) return notFound();
+      const repos = this.repos
+        .filter((repo) => installed.repoIds.includes(repo.id))
+        .map(repoJson);
+      const page = this.page(repos, query, path);
+      return {
+        ...page,
+        body: { total_count: repos.length, repositories: page.body },
+      };
+    }
     if (method === "GET" && path === "/user/repos")
       return this.page(
         this.repos.filter((repo) => this.reads(repo, login)).map(repoJson),
@@ -1045,17 +1079,124 @@ export class GitHubDouble {
   }
 
   private reads(repo: RepoState, login: string): boolean {
+    const installation = this.installationOf(login);
+    if (installation) return installation.repoIds.includes(repo.id);
     return repo.readers.length === 0 || repo.readers.includes(login);
+  }
+
+  private installationOf(login: string) {
+    const id = /^app-(\d+)\[bot\]$/.exec(login)?.[1];
+    return id
+      ? this.installations.find((item) => item.id === Number(id))
+      : undefined;
   }
 
   private loginOf(authorization: string | undefined): string | null {
     const token = authorization?.replace(/^(Bearer|token)\s+/i, "");
-    return token ? (this.tokens.get(token)?.login ?? null) : null;
+    if (!token) return null;
+    const expiresAt = this.installTokens.get(token);
+    if (expiresAt != null && expiresAt <= this.now()) return null;
+    return this.tokens.get(token)?.login ?? null;
+  }
+
+  /** GitHub checks an app JWT: RS256, `iss` the app, `exp` at most ten minutes ahead. */
+  private appJwtValid(authorization: string | undefined): boolean {
+    const jwt = authorization?.replace(/^Bearer\s+/i, "");
+    const parts = jwt?.split(".");
+    if (!this.app || parts?.length !== 3) return false;
+    try {
+      const claims = JSON.parse(
+        Buffer.from(parts[1], "base64url").toString("utf8"),
+      ) as { iss?: string; iat?: number; exp?: number };
+      const header = JSON.parse(
+        Buffer.from(parts[0], "base64url").toString("utf8"),
+      ) as { alg?: string };
+      const now = this.now() / 1000;
+      return (
+        header.alg === "RS256" &&
+        claims.iss === this.app.id &&
+        typeof claims.exp === "number" &&
+        claims.exp > now &&
+        claims.exp - now <= 600 &&
+        (claims.iat ?? now) <= now &&
+        createVerify("RSA-SHA256")
+          .update(`${parts[0]}.${parts[1]}`)
+          .verify(this.app.publicKey, Buffer.from(parts[2], "base64url"))
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private appRoute(
+    method: string,
+    path: string,
+    query: Record<string, string>,
+    headers: Record<string, string>,
+  ): Response {
+    if (!this.appJwtValid(headers.authorization))
+      return this.respond(
+        401,
+        { message: "A JSON web token could not be decoded" },
+        headers,
+      );
+    if (method === "GET" && path === "/app/installations") {
+      const page = this.page(
+        this.installations.map((item) => ({
+          id: item.id,
+          account: { login: item.account },
+        })),
+        query,
+        path,
+      );
+      return this.respond(200, page.body, headers, page.headers);
+    }
+    const mint = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(path);
+    const found =
+      mint && this.installations.find((item) => item.id === Number(mint[1]));
+    if (method !== "POST" || !found)
+      return this.respond(404, { message: "Not Found" }, headers);
+    const token = `ghs_double_${found.id}_${this.id()}`;
+    const expiresAt = this.now() + 3_600_000;
+    this.installTokens.set(token, expiresAt);
+    this.tokens.set(token, { login: `app-${found.id}[bot]`, id: found.id });
+    return this.respond(
+      201,
+      { token, expires_at: githubTime(expiresAt), permissions: {} },
+      headers,
+    );
   }
 
   private id(): number {
     return (this.nextId += 1);
   }
+}
+
+/** How many installation tokens the double minted: `POST /app/installations/:id/access_tokens`. */
+export function mintedTokens(double: GitHubDouble): number {
+  return double.requests({ method: "POST", path: /\/access_tokens$/ }).length;
+}
+
+/**
+ * A webhook delivery as GitHub sends it: the event and delivery headers,
+ * and `x-hub-signature-256` over the exact body bytes (08 "Webhooks").
+ */
+export function signedDelivery(
+  secret: string,
+  event: string,
+  payload: unknown,
+  deliveryId: string,
+): { headers: Record<string, string>; body: string } {
+  const body = JSON.stringify(payload);
+  return {
+    body,
+    headers: {
+      "content-type": "application/json",
+      "x-github-event": event,
+      "x-github-delivery": deliveryId,
+      "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`,
+    },
+  };
 }
 
 /**

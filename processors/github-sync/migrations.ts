@@ -16,6 +16,7 @@ export const GITHUB_SYNC_TABLES = [
   "github_grants",
   "processor_locks",
   "repository_runs",
+  "repository_deliveries",
 ] as const;
 
 const ID = "varchar(255)";
@@ -219,6 +220,13 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("vanished_at", "timestamptz")
     .addColumn("open_issue_count", "integer")
     .addColumn("comments_checked_at", "timestamptz")
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("repository_deliveries")
+    .addColumn("repository_id", ID, (col) => col.primaryKey())
+    .addColumn("last_delivery_at", "timestamptz", (col) => col.notNull())
     .ifNotExists()
     .execute();
 }

@@ -208,6 +208,7 @@ export class SyncTables {
       "repository_cursors",
       "request_etags",
       "repository_runs",
+      "repository_deliveries",
     ] as const)
       await this.db
         .deleteFrom(table)
@@ -394,6 +395,27 @@ export class SyncTables {
       })
       .execute();
     return id;
+  }
+
+  // ---- Webhook deliveries ----
+
+  async lastDelivery(repositoryId: string): Promise<Date | null> {
+    const row = await this.db
+      .selectFrom("repository_deliveries")
+      .select("last_delivery_at")
+      .where("repository_id", "=", repositoryId)
+      .executeTakeFirst();
+    return date(row?.last_delivery_at ?? null);
+  }
+
+  async setDelivery(repositoryId: string, at: Date): Promise<void> {
+    await this.db
+      .insertInto("repository_deliveries")
+      .values({ repository_id: repositoryId, last_delivery_at: at })
+      .onConflict((conflict) =>
+        conflict.column("repository_id").doUpdateSet({ last_delivery_at: at }),
+      )
+      .execute();
   }
 
   // ---- Runs ----

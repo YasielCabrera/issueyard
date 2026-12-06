@@ -3,7 +3,8 @@
  * a lock row, on the clock seam. Each bound repository has its own next
  * run: 60 s while its workspace is in use, 5 min when idle, 1 to 30 min
  * after an error, at once on **Sync now** and when the Switchboard starts.
- * Only one run per repository is in flight.
+ * A repository with a webhook delivery in the last 24 h polls every 10 min
+ * (08 "Webhooks"). Only one run per repository is in flight.
  */
 import { randomUUID } from "node:crypto";
 import type { Clock } from "../shared/index.js";
@@ -13,6 +14,9 @@ import {
   LOCK_TTL_MS,
   POLL_ACTIVE_MS,
   POLL_IDLE_MS,
+  POLL_WEBHOOK_MS,
+  WEBHOOK_DEBOUNCE_MS,
+  WEBHOOK_HEALTHY_MS,
 } from "./config.js";
 import type { Engine, RunOutcome } from "./engine.js";
 import { logGitHub } from "./log.js";
@@ -27,6 +31,7 @@ export class Scheduler {
   private readonly pending = new Set<Promise<unknown>>();
   private readonly again = new Map<string, { deep: boolean }>();
   private readonly active = new Map<string, number>();
+  private readonly soon = new Map<string, () => void>();
   private readonly holder = randomUUID();
   private cancel: (() => void) | undefined;
   private ticking: Promise<void> | undefined;
@@ -83,6 +88,8 @@ export class Scheduler {
     return () => {
       stopped = true;
       this.cancel?.();
+      for (const cancel of this.soon.values()) cancel();
+      this.soon.clear();
     };
   }
 
@@ -111,6 +118,24 @@ export class Scheduler {
     this.pending.add(started);
     void started.finally(() => this.pending.delete(started));
     return started;
+  }
+
+  /**
+   * A webhook delivery: the repository's next run in 2 s. Deliveries that
+   * arrive while it waits share that run, so one code path syncs (08
+   * "Webhooks").
+   */
+  syncSoon(repositoryId: string): void {
+    if (this.soon.has(repositoryId)) return;
+    this.soon.set(
+      repositoryId,
+      this.clock.after(WEBHOOK_DEBOUNCE_MS, () => {
+        this.soon.delete(repositoryId);
+        this.runNow(repositoryId, false).catch((error: unknown) =>
+          logGitHub("run_failed", { error: String(error) }, "warn"),
+        );
+      }),
+    );
   }
 
   private async startNow(repositoryId: string, deep: boolean): Promise<void> {
@@ -171,6 +196,9 @@ export class Scheduler {
     const run = await this.tables.run(binding.repositoryId);
     // An import keeps going at the next tick until its last page.
     if (run?.importState) return new Date(now);
+    const delivery = await this.tables.lastDelivery(binding.repositoryId);
+    if (delivery && now - delivery.getTime() < WEBHOOK_HEALTHY_MS)
+      return new Date(now + POLL_WEBHOOK_MS);
     return new Date(
       now +
         (this.isActive(binding.workspaceId) ? POLL_ACTIVE_MS : POLL_IDLE_MS),

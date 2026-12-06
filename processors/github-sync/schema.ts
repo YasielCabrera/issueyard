@@ -170,6 +170,12 @@ export interface RepositoryRunsTable {
   comments_checked_at: Date | null;
 }
 
+/** The last webhook delivery about a repository (08 "Webhooks"); its health is the last 24 h. */
+export interface RepositoryDeliveriesTable {
+  repository_id: string;
+  last_delivery_at: Date;
+}
+
 export interface GithubSyncDB {
   issue_links: IssueLinksTable;
   repository_bindings: RepositoryBindingsTable;
@@ -186,4 +192,5 @@ export interface GithubSyncDB {
   github_grants: GithubGrantsTable;
   processor_locks: ProcessorLocksTable;
   repository_runs: RepositoryRunsTable;
+  repository_deliveries: RepositoryDeliveriesTable;
 }

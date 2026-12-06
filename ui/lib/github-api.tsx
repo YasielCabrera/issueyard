@@ -58,6 +58,8 @@ export type RepositoryStatus = {
   openIssueCount: number | null;
   /** `PENDING` while the mode-switch question is open (08 "Sync modes"). */
   modeSwitch?: "LOCAL" | "REMOTE" | "PENDING" | null;
+  /** The last webhook delivery about the repository, on a hosted Switchboard. */
+  lastDeliveryAt?: string | null;
 };
 
 export type SyncStatus = {
@@ -189,6 +191,41 @@ export interface GitHubApi {
   ): Promise<Record<string, unknown>>;
 }
 
+/** What `GET files/<opaque id>` answers: where the attachment's ticket is. */
+export type FileTarget = {
+  workspaceSlug: string | null;
+  ticketKey: string | null;
+  ticketId: string;
+  attachmentId: string | null;
+};
+
+export type AppInstallation = {
+  installationId: number;
+  accountLogin: string;
+  repositoryCount: number | null;
+};
+
+export type WebhookEndpoint = {
+  key: string;
+  url: string;
+  lastDeliveryAt: string | null;
+};
+
+/**
+ * The routes of a hosted Switchboard (08 "Hosted Switchboards"): the
+ * team's app, its webhook endpoints and the attachment links GitHub shows.
+ */
+export interface HostedGitHubApi {
+  file(opaqueId: string): Promise<FileTarget>;
+  appInstallations(workspaceId: string): Promise<AppInstallation[]>;
+  grantInstallation(
+    workspaceId: string,
+    installationId: number,
+  ): Promise<Grant>;
+  webhooks(workspaceId: string): Promise<WebhookEndpoint[]>;
+  rotateWebhook(workspaceId: string, key: string): Promise<WebhookEndpoint>;
+}
+
 /** A failed call: `code` is the `{code}` of the answer, or `NETWORK`. */
 export class GitHubApiError extends Error {
   constructor(
@@ -215,11 +252,14 @@ function refuseWhenOutdated(): void {
     );
 }
 
-export function httpGitHubApi(options: {
+type HttpOptions = {
   origin: string;
   token: () => Promise<string | undefined>;
   fetch?: typeof fetch;
-}): GitHubApi {
+};
+
+/** The authenticated `fetch` of the GitHub routes, shared by both clients. */
+function transport(options: HttpOptions) {
   const fetchFn = options.fetch ?? ((...args) => fetch(...args));
   const headers = async () => {
     const token = await options.token();
@@ -264,6 +304,25 @@ export function httpGitHubApi(options: {
       );
     return answer as T;
   }
+  return { call, headers, fetchFn };
+}
+
+export function httpHostedGitHubApi(options: HttpOptions): HostedGitHubApi {
+  const { call } = transport(options);
+  return {
+    file: (opaqueId) => call("GET", `files/${encodeURIComponent(opaqueId)}`),
+    appInstallations: (workspaceId) =>
+      call("GET", "app/installations", { workspaceId }),
+    grantInstallation: (workspaceId, installationId) =>
+      call("POST", "grants", {}, { workspaceId, installationId }),
+    webhooks: (workspaceId) => call("GET", "webhooks", { workspaceId }),
+    rotateWebhook: (workspaceId, key) =>
+      call("POST", "webhooks/rotate", {}, { workspaceId, key }),
+  };
+}
+
+export function httpGitHubApi(options: HttpOptions): GitHubApi {
+  const { call, headers, fetchFn } = transport(options);
   async function mutate<T>(
     name: keyof typeof MUTATIONS,
     field: string,
@@ -405,6 +464,34 @@ export function useGitHubApi(): GitHubApi | undefined {
       provided ??
       (origin
         ? httpGitHubApi({ origin, token: ambientRenownTokenProvider })
+        : undefined),
+    [provided, origin],
+  );
+}
+
+const HostedContext = createContext<HostedGitHubApi | null>(null);
+
+/** Puts `api` in place of the hosted Switchboard's routes, for tests. */
+export function HostedGitHubApiProvider(props: {
+  api: HostedGitHubApi;
+  children: ReactNode;
+}) {
+  return (
+    <HostedContext.Provider value={props.api}>
+      {props.children}
+    </HostedContext.Provider>
+  );
+}
+
+/** The hosted routes' client, or undefined while Connect has no Switchboard. */
+export function useHostedGitHubApi(): HostedGitHubApi | undefined {
+  const provided = useContext(HostedContext);
+  const origin = switchboardOrigin(useDefaultDrivesUrl());
+  return useMemo(
+    () =>
+      provided ??
+      (origin
+        ? httpHostedGitHubApi({ origin, token: ambientRenownTokenProvider })
         : undefined),
     [provided, origin],
   );

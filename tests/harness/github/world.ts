@@ -4,6 +4,7 @@
  * Writes are signed by the bot unless a test signs as a member, and each
  * applied operation is delivered to the service as `onOperations` would.
  */
+import { generateKeyPairSync } from "node:crypto";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action, OperationWithContext, PHDocument } from "document-model";
@@ -35,6 +36,7 @@ import {
   type ServicePorts,
 } from "../../../processors/github-sync/service.js";
 import { TokenSources } from "../../../processors/github-sync/sources.js";
+import { installationRef } from "../../../processors/github-sync/app.js";
 import { TokenStore } from "../../../processors/github-sync/store.js";
 import { clearHostCache } from "../../../processors/github-sync/hosts.js";
 import {
@@ -52,6 +54,16 @@ export const ALICE = "0x00000000000000000000000000000000000000a1";
 export const BOB = "0x00000000000000000000000000000000000000b2";
 export const WORKSPACE_ID = "workspace-1";
 export const DRIVE_ID = "drive-1";
+export const APP_ID = "424242";
+
+/** The team's app key pair: the world signs with the private half, the double checks the public half. */
+const APP_KEYS = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: "spki", format: "pem" },
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+});
+export const APP_PRIVATE_KEY = APP_KEYS.privateKey;
+export const APP_PUBLIC_KEY = APP_KEYS.publicKey;
 
 type Doc = PHDocument & { state: { global: unknown } };
 
@@ -136,6 +148,7 @@ export class World {
       clock: this.clock,
       exec: this.transport.exec,
       clientId: () => this.transport.clientId,
+      app: () => ({ appId: APP_ID, privateKey: APP_PRIVATE_KEY }),
       http: {
         fetch: this.transport.fetch,
         resolveHost: this.transport.resolveHost,
@@ -464,8 +477,22 @@ export class World {
     return this.apply(id, actions, ALICE, appKey);
   }
 
-  async project(key = "WEB"): Promise<string> {
+  /**
+   * A project in the workspace. A restricted one has its own roster, which
+   * holds Alice (an admin) and the `readers` (04 "Restricted projects").
+   */
+  async project(
+    key = "WEB",
+    options: { readers?: string[] } = {},
+  ): Promise<string> {
     const id = `project-${key.toLowerCase()}`;
+    const restricted = options.readers != null;
+    const rosterId = restricted ? `roster-${id}` : null;
+    if (rosterId)
+      this.docs.set(rosterId, {
+        header: { id: rosterId, documentType: "powerhouse/reactor-group" },
+        state: { global: { members: [ALICE, ...options.readers!] } },
+      } as never);
     this.create("ticket-landia/project", id);
     const defaults = projectDefaults(
       (name) => `status-${name.toLowerCase().replace(/ /g, "-")}`,
@@ -477,8 +504,8 @@ export class World {
           workspaceId: WORKSPACE_ID,
           key,
           name: key,
-          restricted: false,
-          rosterId: null,
+          restricted,
+          rosterId,
           ...defaults,
           at: this.clock.iso(),
         }),
@@ -495,8 +522,8 @@ export class World {
             projectId: id,
             key,
             driveId: DRIVE_ID,
-            restricted: false,
-            rosterId: null,
+            restricted,
+            rosterId,
             archived: false,
           },
           at: this.clock.iso(),
@@ -541,6 +568,51 @@ export class World {
       BOT_KEY,
     );
     return id;
+  }
+
+  /**
+   * An `APP_INSTALLATION` connection to a new installation of the team's
+   * app that can read `repos`, added by the bot as an admin's grant would.
+   */
+  async connectInstallation(
+    repos: Pick<RepoState, "id">[],
+    login = "acme",
+    id = "connection-1",
+  ): Promise<{ connectionId: string; installationId: number }> {
+    this.github.registerApp(APP_ID, APP_PUBLIC_KEY);
+    const installationId = this.github.addInstallation(
+      login,
+      repos as RepoState[],
+    );
+    const secretRef = installationRef(installationId);
+    await this.service.sources.store.putSecret({
+      secretRef,
+      ownerAddress: ALICE,
+      host: "github.com",
+      kind: "APP_INSTALLATION",
+      accountLogin: login,
+      githubUserId: null,
+    });
+    await this.apply(
+      WORKSPACE_ID,
+      [
+        Workspace.actions.addGithubConnection({
+          connection: {
+            id,
+            host: "github.com",
+            kind: "APP_INSTALLATION",
+            accountLogin: login,
+            ownerAddress: ALICE,
+            secretRef,
+            createdAt: this.clock.iso(),
+          },
+          at: this.clock.iso(),
+        }),
+      ],
+      BOT,
+      BOT_KEY,
+    );
+    return { connectionId: id, installationId };
   }
 
   /** Binds `repo` to the project as Alice, which starts its import. */

@@ -168,4 +168,32 @@ export const githubStrings = {
   "github.modeSwitch.pending":
     "Two-way sync is waiting for an answer: send local changes or take GitHub's values.",
   "github.modeSwitch.answer": "Answer",
+
+  "github.installations.title": "App installations",
+  "github.installations.description":
+    "Installations of this Switchboard's GitHub App. Adding one syncs through the app, with no personal token.",
+  "github.installations.empty":
+    "The GitHub App has no installations yet. Install it on an organization first.",
+  "github.installations.add": "Add",
+  "github.installations.added": "Added",
+  "github.installations.repositories":
+    "{count, plural, one {# repository} other {# repositories}}",
+  "github.webhook.title": "Webhook",
+  "github.webhook.description":
+    "Paste this payload URL into the GitHub App's settings, with the webhook secret.",
+  "github.webhook.url": "Payload URL",
+  "github.webhook.copy": "Copy",
+  "github.webhook.copied": "Copied",
+  "github.webhook.rotate": "Rotate",
+  "github.webhook.rotated":
+    "The old URL no longer works. Paste the new one into the app.",
+  "github.webhook.lastDelivery": "Last delivery {time}",
+  "github.webhook.noDelivery": "No delivery yet",
+
+  "file.opening": "Opening the ticket",
+  "file.notFound.title": "Attachment not found",
+  "file.notFound.body":
+    "This link is wrong, or you can't read the ticket it belongs to.",
+  "file.unreachable.title": "Can't reach the Switchboard",
+  "file.unreachable.body": "Check your connection and open the link again.",
 } as const;

@@ -5,6 +5,7 @@
  * answers the routes and the three mutations of 08 "Routes and mutations".
  */
 import type { Kysely } from "kysely";
+import type { IWebhookEndpoints } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import { Project } from "../../document-models/project/index.js";
 import { Ticket } from "../../document-models/ticket/index.js";
@@ -100,6 +101,9 @@ export class GithubSyncService {
   readonly clientId: () => string;
 
   readonly ports: ServicePorts;
+
+  /** The `github` webhook endpoints; set by the factory on a hosted Switchboard with a secret. */
+  webhooks: IWebhookEndpoints | undefined;
 
   constructor(
     db: Kysely<GithubSyncDB>,
@@ -710,6 +714,28 @@ export class GithubSyncService {
     return null;
   }
 
+  /**
+   * Whether the caller reads the project's tickets: a restricted project
+   * only through its own roster; owners and admins always (04 "Restricted
+   * projects").
+   */
+  async canReadProject(
+    projectId: string,
+    caller: string,
+    role: Role,
+  ): Promise<boolean> {
+    if (RANK[role] >= RANK.ADMIN) return true;
+    const project = projectOf(await this.ports.read(projectId));
+    if (!project?.restricted) return true;
+    const roster = project.rosterId
+      ? await this.ports.read(project.rosterId)
+      : undefined;
+    const members =
+      (roster?.state.global as { members?: string[] } | undefined)?.members ??
+      [];
+    return members.some((item) => item.toLowerCase() === caller.toLowerCase());
+  }
+
   async workspace(workspaceId: string): Promise<WorkspaceView | undefined> {
     return workspaceOf(await this.ports.read(workspaceId));
   }
@@ -815,6 +841,10 @@ export class GithubSyncService {
         lastRunAt: run?.lastRunAt?.toISOString() ?? null,
         lastSyncedAt: run?.lastSyncedAt?.toISOString() ?? null,
         nextRunAt: cursor.nextRunAt?.toISOString() ?? null,
+        lastDeliveryAt:
+          (
+            await this.tables.lastDelivery(binding.repositoryId)
+          )?.toISOString() ?? null,
         error: !connection ? "Needs a connection" : (run?.lastError ?? null),
         pausedUntil: rate?.pausedUntil ?? null,
         importing: run?.importState

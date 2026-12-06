@@ -3,9 +3,16 @@ import { systemClock, type Clock } from "../shared/index.js";
 import {
   GH_CLI_REREAD_MS,
   REFRESH_LEAD_MS,
+  appCredentials,
   isEnvTokenName,
   readEnvToken,
 } from "./config.js";
+import {
+  AppInstallationSource,
+  appClient,
+  installationRef,
+  type AppCredentials,
+} from "./app.js";
 import {
   GitHubClient,
   Unauthorized,
@@ -50,6 +57,8 @@ export type SourceOptions = {
   exec?: ExecFile;
   /** `github.appClientId`, read when a refresh needs it. */
   clientId?: () => string;
+  /** The team's own app; the environment's by default. */
+  app?: () => AppCredentials | undefined;
   http?: GitHubClientOptions;
 };
 
@@ -64,6 +73,7 @@ export class TokenSources {
   private readonly clock: Clock;
   private readonly exec: ExecFile;
   private readonly clientId: () => string;
+  private readonly app: () => AppCredentials | undefined;
   readonly http: GitHubClientOptions;
 
   readonly store: TokenStore;
@@ -73,6 +83,7 @@ export class TokenSources {
     this.clock = options.clock ?? systemClock;
     this.exec = options.exec ?? execFileText;
     this.clientId = options.clientId ?? (() => "");
+    this.app = options.app ?? appCredentials;
     this.http = { clock: this.clock, ...options.http };
   }
 
@@ -104,6 +115,25 @@ export class TokenSources {
         token: () => Promise.resolve(token),
         unauthorized: () => Promise.resolve(false),
       },
+      this.http,
+    );
+  }
+
+  /** A client that authenticates as the team's app, for `/app/...` paths. */
+  appClient(host: string): GitHubClient {
+    return appClient(host, this.app, this.clock, this.http);
+  }
+
+  /** A client for an installation's token before any secret names it, for the installation list. */
+  installationClient(installationId: number, host: string): GitHubClient {
+    return new GitHubClient(
+      new AppInstallationSource(
+        installationRef(installationId),
+        host,
+        () => this.appClient(host),
+        this.clock,
+        () => Promise.resolve(),
+      ),
       this.http,
     );
   }
@@ -160,6 +190,14 @@ export class TokenSources {
         this.store,
         () => this.siteClient(row.host),
         this.clientId,
+        this.clock,
+        lost,
+      );
+    if (kind === "APP_INSTALLATION")
+      return new AppInstallationSource(
+        row.secret_ref,
+        row.host,
+        () => this.appClient(row.host),
         this.clock,
         lost,
       );
