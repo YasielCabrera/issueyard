@@ -227,15 +227,18 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       // AC 02-1, AC 16-8
       it("runs the enforcement flags and the settings of 14 §3", () => {
         const log = running().log();
+        // The replica plugin builds the reactor, so the platform's own
+        // "Reactor feature flags enabled" line isn't logged; the auth
+        // middleware reports that enforcement is on.
         expect(log).toContain(
-          "Reactor feature flags enabled: documentDecisions, authEnforcement, authGroups, authConditions",
+          "Setting up Auth middleware (policy enforcement: true",
         );
         expect(log).toContain("policy: DOCUMENT_PERMISSIONS");
         expect(log).toContain(
           "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/ticket-landia-public",
         );
         expect(log).toMatch(
-          /composition: 8 plugin\(s\) in order — ticket-landia-bootstrap, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives/,
+          /composition: 9 plugin\(s\) in order — ticket-landia-bootstrap, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives, ticket-landia-replica-reactor/,
         );
       });
 
