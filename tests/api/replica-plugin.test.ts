@@ -1,3 +1,4 @@
+/** @module-tag slow */
 // The replica plugin opens the reactor store itself, so it owns what the
 // Switchboard does for a store it opens: an exclusive lock, and a shutdown that
 // drains the API before the reactor and its database close.
