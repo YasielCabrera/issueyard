@@ -250,8 +250,10 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
       const { topologyWorld, eventually } = await import("./world.ts");
       const steps = await import("./replica-steps.ts");
       const world = await topologyWorld();
-      const { a } = world.desktops;
-      const alice = a.owner;
+      // Desktop B: the move tests leave desktop A the owner of a workspace,
+      // and an owner serves the MCP route.
+      const { b: replica } = world.desktops;
+      const alice = replica.owner;
       const hosted = await steps.hostedWorkspace(world, "agents");
       const pairing = async (url: string) =>
         fetch(`${url}/api/ticket-landia/agents/pairings`, {
@@ -272,14 +274,14 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
       expect(world.homeUrl.startsWith("https://")).toBe(true);
       expect((await pairing(world.homeUrl)).status).toBe(201);
 
-      await steps.attach(a, world.homeUrl, hosted.driveId);
+      await steps.attach(replica, world.homeUrl, hosted.driveId);
       await eventually(
         "the workspace on desktop A",
         async () => {
           const found = await steps.callIndex<{
             resolveRef: { kind: string };
           }>(
-            a.url,
+            replica.url,
             alice,
             `query ($workspaceId: PHID!) { resolveRef(workspaceId: $workspaceId, ref: "RP-1") { kind } }`,
             { workspaceId: hosted.workspaceId },
@@ -288,9 +290,9 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         },
         REPLICATION_MS,
       );
-      const replicaPairing = await pairing(a.url);
+      const replicaPairing = await pairing(replica.url);
       expect(replicaPairing.status).toBe(404);
-      const mcp = await fetch(`${a.url}/api/ticket-landia/mcp`, {
+      const mcp = await fetch(`${replica.url}/api/ticket-landia/mcp`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
