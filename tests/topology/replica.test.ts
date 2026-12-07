@@ -300,7 +300,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
       });
-      expect(mcp.status).toBe(404);
+      expect(mcp.status, await mcp.clone().text()).toBe(404);
     },
   );
 });
