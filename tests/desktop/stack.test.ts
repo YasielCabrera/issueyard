@@ -189,9 +189,9 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       afterAll(async () => {
         if (!stack) return;
         await running().stop();
-        expect(running().log()).toContain(
-          "[switchboard][reactor] Shutdown complete",
-        );
+        // The replica plugin shuts the reactor down inside its onShutdown hook,
+        // before the host logs this line.
+        expect(running().log()).toContain("[switchboard] Shutdown complete");
       }, 60_000);
 
       // AC 02-1, AC 14-1, AC 15-2
