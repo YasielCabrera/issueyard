@@ -257,6 +257,14 @@ export default () => {
             await opened.kysely.destroy().catch(() => undefined);
             unlock();
           };
+          // The platform logs this line when it builds the reactor; it no
+          // longer does, so this plugin states the flags it applied.
+          const enabledFlags = Object.entries(config.protocol.featureFlags)
+            .filter(([, on]) => on)
+            .map(([name]) => name);
+          logger.info(
+            `Reactor feature flags enabled: ${enabledFlags.join(", ")}`,
+          );
           logger.info(
             `Replica reactor built over ${reactorPath} (${documentModels.length} document models)`,
           );
