@@ -201,9 +201,8 @@ export async function ticketWriter(
         connected,
         hosted.workspaceId,
       );
-      return state?.rosters?.guests && state.switchboard?.address
-        ? state
-        : undefined;
+      if (state?.rosters?.guests && state.switchboard?.address) return state;
+      throw new Error(`state: ${JSON.stringify(state)?.slice(0, 600)}`);
     },
   );
   const { statuses } = await eventually(
