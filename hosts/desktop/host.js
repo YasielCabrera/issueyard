@@ -39,8 +39,8 @@ export default {
   },
 
   profile: {
-    appId: "inc.powerhouse.desktop.ticket-landia",
-    name: "ticket-landia Desktop",
+    appId: "com.cabyas.ticketlandia",
+    name: "TicketLandia",
   },
 
   config: {
