@@ -242,6 +242,8 @@ describe.skipIf(!dockerAvailable)("the hosted images", () => {
       `PH_REACTOR_DATABASE_URL=${url("reactor")}`,
       "-e",
       `DATABASE_URL=${url("readmodel")}`,
+      "-e",
+      "TICKET_LANDIA_ALLOWED_ORIGINS=https://app.images.test",
       tag("switchboard"),
     ]);
     const ready = await waitFor(() => {

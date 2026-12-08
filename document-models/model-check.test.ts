@@ -88,7 +88,12 @@ describe("ph model check", () => {
       .filter((definition) => definition.kind === "document-model")
       .map((definition) => `${definition.key}@${definition.version}`)
       .sort();
-    expect(checked).toEqual(MODELS.map((type) => `${type}@1`));
+    expect(checked).toEqual(
+      [
+        ...MODELS.map((type) => `${type}@1`),
+        "ticket-landia/account@2",
+      ].sort(),
+    );
   });
 
   // AC 03-1
