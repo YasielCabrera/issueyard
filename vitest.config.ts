@@ -28,17 +28,18 @@ export default defineConfig({
       },
     ],
     ...(process.env.ISSUEYARD_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
-    // CI runs one worker per vCPU of the runner (4 on a public repository's
-    // ubuntu-latest, 2 cores with SMT), where Vitest's default leaves one
-    // idle; the last two add 0-12%, as the suites are CPU-bound. A test
-    // that does real work there shares its core with the main process, and
-    // `pnpm test` runs its workers next to the stacks the slow tests start,
-    // so both get 15 s instead of the 5 s default.
+    // CI runs two workers, one per core of the runner (4 vCPUs on a public
+    // repository's ubuntu-latest, 2 cores with SMT). The suites are
+    // CPU-bound: four workers ran them 0-12% faster but made the longest
+    // file, tests/api/members.test.ts, take twice as long (48 s to 106 s).
+    // A test that does real work there shares its core, and `pnpm test`
+    // runs two workers next to the stacks the slow tests start, so both get
+    // 15 s instead of the 5 s default.
     testTimeout: 15_000,
     // An afterAll that stops several reactors one by one ran past the 10 s
     // default under a loaded `pnpm test` (tests/sync/numbers.test.ts).
     hookTimeout: 30_000,
-    ...(process.env.CI ? { maxWorkers: "100%" } : {}),
+    ...(process.env.CI ? { maxWorkers: 2 } : {}),
     coverage: {
       provider: "v8",
       include: [

@@ -9,12 +9,14 @@ runs:
   steps:
     # Every tracked file but the tests, docs and spikes, which no build input
     # imports, and the script that runs the build. About 40% of commits leave
-    # all of them alone.
+    # all of them alone. The Node major, not the patch release: runner images
+    # differ in the patch (24.22.3 and 24.23.0 in one run), which doesn't
+    # change the bundle.
     - id: inputs
       shell: bash
       run: |
         hash=$({
-          node --version
+          cat .node-version
           git ls-files -s -- . ':!tests' ':!docs' ':!spikes' ':!.github' ':!*.md'
           git ls-files -s -- tests/desktop/stack.ts
         } | sha256sum | cut -c1-40)

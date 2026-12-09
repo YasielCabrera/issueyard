@@ -70,8 +70,9 @@ jobs:
 
   # The Vitest layers, each in as many shards as keep a shard under budget.
   # These suites are CPU-bound: on a runner's 4 vCPUs (2 cores with SMT) a
-  # third and fourth worker made them 0-12% faster, so a shard's share of
-  # the files sets its time.
+  # third and fourth worker made them 0-12% faster and the longest file
+  # twice as slow, so each shard runs two workers and its share of the files
+  # sets its time.
   vitest:
     name: ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
