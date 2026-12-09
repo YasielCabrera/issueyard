@@ -1,7 +1,8 @@
 // The workspace switcher (12 §4.1, criterion 16) on the desktop host, over a
 // workspace created through the product: a workspace row shows the role
-// its rosters give the user and no last-active time, and a project opened
-// from the switcher is first under Recently opened after a reload.
+// its rosters give the user and no last-active time, and in a workspace with
+// more than three projects, a project opened from the switcher is first under
+// Recently opened after a reload.
 import type { Page } from "@playwright/test";
 import path from "node:path";
 import { t } from "../../../ui/strings/index.js";
@@ -34,6 +35,9 @@ test(
     await onboard(page, "owner", "Acme");
     await firstProject(page, "Tracker", "TL");
     await anotherProject(page, "acme", "Operations", "OPS");
+    // Up to three projects the switcher lists only All (12 §4.1).
+    await anotherProject(page, "acme", "Design", "DES");
+    await anotherProject(page, "acme", "Website", "WEB");
 
     // A fresh load that opens no project, so the next project opened is this
     // session's first write of recentProjects, which the once-a-minute limit

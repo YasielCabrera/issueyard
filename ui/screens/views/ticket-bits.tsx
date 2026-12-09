@@ -7,6 +7,7 @@ import {
   Hourglass,
 } from "lucide-react";
 import { GitHubMark } from "../../components/github-mark.js";
+import { Identicon } from "../../components/identicon.js";
 import type { ReactNode } from "react";
 import { PriorityIcon, StatusIcon } from "./marks.js";
 import type { TicketRow } from "../../lib/index-api.js";
@@ -135,7 +136,7 @@ export function MemberAvatar(props: {
           className="size-full object-cover"
         />
       ) : (
-        name.slice(0, 1).toUpperCase()
+        <Identicon seed={props.address} size={size} />
       )}
     </span>
   );

@@ -345,7 +345,6 @@ function TicketDetailBody(props: DetailProps) {
                   .filter((l) => l.kind === "PULL_REQUEST")
                   .map((l) => l.key),
                 description: state.description,
-                branch,
               }),
             )
           }

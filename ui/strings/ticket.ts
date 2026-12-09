@@ -98,6 +98,8 @@ export const ticketStrings = {
 
   "ticket.description.label": "Description",
   "ticket.description.placeholder": "Add description…",
+  "ticket.description.placeholderAttachments":
+    "Add description… Type @ to show an attachment",
   "ticket.description.empty": "No description.",
   "ticket.description.preview": "Show the rendered description",
   "ticket.description.write": "Edit the Markdown",
@@ -108,6 +110,7 @@ export const ticketStrings = {
   "ticket.description.discarded": "Your text was replaced by theirs.",
   "ticket.description.copyMine": "Copy your text",
   "ticket.description.counter": "{count, number} / {max, number}",
+  "ticket.description.attachments": "Attachments this description shows",
 
   "ticket.add.attach": "Attach file",
   "ticket.add.subTicket": "Sub-ticket",
@@ -176,6 +179,11 @@ export const ticketStrings = {
   "ticket.attachment.removeBody":
     "Remove {name} from this ticket? It disappears from the ticket, but the file isn't deleted: anyone who can read this ticket's history can still download it.",
   "ticket.attachment.removeConfirm": "Remove",
+  "ticket.attachment.view": "View {name}",
+  "ticket.attachment.previous": "Previous image",
+  "ticket.attachment.next": "Next image",
+  "ticket.attachment.position": "{index, number} of {count, number}",
+  "ticket.attachment.kind": "Attachment",
 
   "ticket.comment.label": "Comment",
   "ticket.comment.placeholder": "Leave a comment…",

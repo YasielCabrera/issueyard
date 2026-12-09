@@ -2,6 +2,7 @@ import { useUnposted } from "./github-line.js";
 import { Ticket } from "document-models/ticket";
 import { Bot, Lock, MoreHorizontal, SmilePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -29,7 +30,11 @@ import type { TicketState } from "../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 import { useTicketFocus } from "./focus.js";
-import { MentionTextarea, useMentionCandidates } from "./mention-picker.js";
+import {
+  attachmentCandidates,
+  MentionTextarea,
+  useMentionCandidates,
+} from "./mention-picker.js";
 import { personName } from "./properties.js";
 import type { useTicketEdit } from "./scope.js";
 import { permissions, type TicketScope } from "./scope.js";
@@ -143,19 +148,22 @@ function CommentView(props: {
         comment.internal && "-mx-2 rounded-md bg-muted px-2 py-1.5",
       )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "mt-0.5 flex size-6 shrink-0 items-center justify-center bg-muted text-[11px] font-medium",
-          isAgent ? "rounded-sm" : "rounded-full",
-        )}
-      >
-        {isAgent ? (
+      {isAgent ? (
+        <span
+          aria-hidden
+          className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-sm bg-muted"
+        >
           <Bot className="size-3.5" />
-        ) : (
-          name.slice(0, 1).toUpperCase()
-        )}
-      </span>
+        </span>
+      ) : (
+        <Identicon
+          seed={
+            comment.author.address ?? `gh:${comment.author.githubLogin ?? name}`
+          }
+          size={24}
+          className="mt-0.5"
+        />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2 text-xs">
           <span className="font-medium">
@@ -473,7 +481,10 @@ export function CommentComposer(props: { scope: TicketScope; edit: Edit }) {
   const { scope, edit } = props;
   const ticketId = scope.ticket.header.id;
   const [internal, setInternal] = useState(false);
-  const candidates = useMentionCandidates(scope.ticket.state.global.projectId);
+  const candidates = [
+    ...useMentionCandidates(scope.ticket.state.global.projectId),
+    ...attachmentCandidates(ticketId, scope.ticket.state.global.attachments),
+  ];
   const [body, setBody] = useState(() => {
     try {
       return localStorage.getItem(draftKey(ticketId)) ?? "";

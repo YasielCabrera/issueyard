@@ -394,6 +394,9 @@ export function readableProjects(
 
 type Sort = "key" | "name";
 
+/** Up to this many visible projects, the switcher lists only All and Hidden. */
+export const FEW_PROJECTS = 3;
+
 function ProjectList(props: {
   workspaceId: string;
   slug: string;
@@ -441,9 +444,14 @@ function ProjectList(props: {
   );
   const pick = (ids: readonly string[]) =>
     ids.map((id) => byId.get(id)).filter((p) => p !== undefined);
+  // A short list fits on screen whole, so Starred and Recently opened would
+  // only repeat it.
+  const few =
+    readable.filter((p) => !lists.hidden.has(p.header.id)).length <=
+    FEW_PROJECTS;
   const groups: [MessageKey, ProjectDocument[]][] = [
-    ["switcher.group.starred", pick(lists.starred)],
-    ["switcher.group.recent", pick(lists.recent)],
+    ["switcher.group.starred", few ? [] : pick(lists.starred)],
+    ["switcher.group.recent", few ? [] : pick(lists.recent)],
     [
       "switcher.group.all",
       sorted.filter((p) => !lists.hidden.has(p.header.id)),

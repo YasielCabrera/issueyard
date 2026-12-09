@@ -110,5 +110,5 @@ export const notificationStrings = {
   "watch.remove": "Remove {name}",
   "watch.elsewhereRefused": "Only admins change who else watches a ticket.",
   "mention.unreadable": "{name} can't see this project",
-  "mention.picker": "Mention a member",
+  "mention.picker": "Mention a member or an attachment",
 } as const;
