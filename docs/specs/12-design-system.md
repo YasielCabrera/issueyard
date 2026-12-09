@@ -359,6 +359,8 @@ There are two kinds:
 
 No art on boards, tables, issue cards, the issue panel's content, pickers, the content-area skeleton, the 150 ms list skeleton (art there would flash) and the placeholder of an unfinished screen. A widget too short for its spot drops the spot, never the text.
 
+**App icon:** the courtyard gate, a low-poly stone arch with the sea and a sailboat behind it, on terracotta. It is the desktop app's icon (`hosts/desktop/icon.png`, drawn on the macOS icon grid; the desktop build makes every platform's icons from it), Connect's `branding.icon` with its installed-app sizes, the favicon, and the pulsing loader at first paint (`branding.loader`). At 16 and 32 px the favicon uses a simplified cut with no boat. The macOS menu bar shows a one-colour template of the arch instead (`hosts/desktop/shell/icons/tray-template.png`). The first run and the invite page show it at 48 px over the product name (`ui/shell/brand.tsx`). The files live in `ui/assets/brand/`.
+
 The images live in `ui/assets/art/` as WebP: `spot-<name>-<light|dark>.webp` at 336 px square (2× of `lg`), at most 15 KB each, and `wall-<light|dark>-<1280|2560>.webp`, at most 200 KB each. They are decorative: `alt=""`, `aria-hidden`, not draggable, and the text beside them carries the meaning. Spots load lazily; the first run's wallpaper loads first (`fetchpriority="high"`). A spot's ground is solid white (light) or near-black (dark) and is drawn with `mix-blend-mode: multiply` or `lighten`, so it drops into any surface behind it; nothing between the spot and that surface may start a new stacking context. `ui/shell/art.tsx` holds the image map, `<Spot>`, `<Scenery>` and the wallpaper page.
 
 ## 5. Screens
@@ -485,7 +487,7 @@ Behavior: [04-identity-and-access.md](04-identity-and-access.md), [05-issues.md]
 
 ### 5.10 Onboarding and invite
 
-Full pages without the shell over the courtyard wallpaper (§4.6), in a card at most 28rem wide: the product name, then the step's content. Error and permission states show their spot at `md`. Tiles are `elevation-tile`, `rounded-xl`. The steps follow [04](04-identity-and-access.md#first-run).
+Full pages without the shell over the courtyard wallpaper (§4.6), in a card at most 28rem wide: the app icon at 48 px over the product name (§4.6), then the step's content. Error and permission states show their spot at `md`. Tiles are `elevation-tile`, `rounded-xl`. The steps follow [04](04-identity-and-access.md#first-run).
 
 | Step | Content | From |
 |---|---|---|

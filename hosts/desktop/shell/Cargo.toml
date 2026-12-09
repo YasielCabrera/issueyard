@@ -54,6 +54,7 @@ version = "2"
 features = [
     "tray-icon",
     "devtools",
+    "image-png",
 ]
 
 [dependencies.tauri-plugin-shell]
