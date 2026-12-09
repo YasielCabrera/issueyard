@@ -1,4 +1,7 @@
-<p align="center"><img src="ui/assets/brand/icon_192x192.png" alt="" width="96" height="96"></p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.jpg">
+  <img src="docs/assets/readme-banner-light.jpg" alt="Issueyard: issue tracking for people and coding agents" width="100%">
+</picture>
 
 # Issueyard
 
