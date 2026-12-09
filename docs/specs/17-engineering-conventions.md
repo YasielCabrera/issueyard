@@ -56,9 +56,9 @@ The scaffold's `Dockerfile` and `docker/` folder are removed in M0 ([02](02-arch
 
 | Tool | Version | Where it is pinned |
 |---|---|---|
-| Node | 24 or later | Powerhouse `6.3.0-dev.17` needs Node 24 or later, and so does this repository: `engines.node` and `devEngines.runtime` in `package.json` both say `>=24`. `devEngines.runtime.onFail: "error"` makes `pnpm install` fail on an older Node; pnpm 12 doesn't fail an install on `engines.node`, with or without `engine-strict`. CI and the base image in `deploy/Dockerfile` run the oldest supported major, 24, from `.node-version` |
+| Node | 24 or later | Powerhouse `6.3.0-dev.20` needs Node 24 or later, and so does this repository: `engines.node` and `devEngines.runtime` in `package.json` both say `>=24`. `devEngines.runtime.onFail: "error"` makes `pnpm install` fail on an older Node; pnpm 12 doesn't fail an install on `engines.node`, with or without `engine-strict`. CI and the base image in `deploy/Dockerfile` run the oldest supported major, 24, from `.node-version` |
 | pnpm | One exact version | `packageManager` in `package.json`. Node 25 and later ship no corepack, so a developer installs that pnpm version directly, and CI installs it with `pnpm/action-setup`, which reads `packageManager`. No other package manager writes the lockfile |
-| Powerhouse | `6.3.0-dev.17`, exact | `package.json` ([02](02-architecture.md#versioning)) |
+| Powerhouse | `6.3.0-dev.20`, exact | `package.json` ([02](02-architecture.md#versioning)) |
 | Rust and the Tauri CLI | Stable | Needed only for `ph run desktop dev` and `ph run desktop build`; CI installs them in the desktop job |
 
 A new checkout runs `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `pnpm test:coverage` and `pnpm test:unit`, which is what the `check` and `unit` jobs run.
