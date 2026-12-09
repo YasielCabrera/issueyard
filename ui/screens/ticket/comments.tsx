@@ -30,7 +30,11 @@ import type { TicketState } from "../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 import { useTicketFocus } from "./focus.js";
-import { MentionTextarea, useMentionCandidates } from "./mention-picker.js";
+import {
+  attachmentCandidates,
+  MentionTextarea,
+  useMentionCandidates,
+} from "./mention-picker.js";
 import { personName } from "./properties.js";
 import type { useTicketEdit } from "./scope.js";
 import { permissions, type TicketScope } from "./scope.js";
@@ -477,7 +481,10 @@ export function CommentComposer(props: { scope: TicketScope; edit: Edit }) {
   const { scope, edit } = props;
   const ticketId = scope.ticket.header.id;
   const [internal, setInternal] = useState(false);
-  const candidates = useMentionCandidates(scope.ticket.state.global.projectId);
+  const candidates = [
+    ...useMentionCandidates(scope.ticket.state.global.projectId),
+    ...attachmentCandidates(ticketId, scope.ticket.state.global.attachments),
+  ];
   const [body, setBody] = useState(() => {
     try {
       return localStorage.getItem(draftKey(ticketId)) ?? "";

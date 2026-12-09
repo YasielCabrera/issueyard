@@ -294,6 +294,8 @@ The description is Markdown. The editor is Tiptap with two modes, inside It's a 
 - Markdown that Write mode can't round-trip (raw HTML, footnotes, front matter, reference-style link definitions) opens in Markdown mode with the note "This description uses Markdown the rich editor can't show. Editing as Markdown." Write mode stays disabled for that text.
 - Task-list checkboxes toggle in the rendered view too, dispatching `SET_DESCRIPTION` with that line changed.
 - Pasted Markdown stays Markdown. Pasted or dropped files become [attachments](#attachments).
+- The `@` picker lists the ticket's attachments after members and agents, here and in the comment composer. Picking one inserts its Markdown, so the text can show several attachments where it talks about them.
+- In Markdown mode, a row of previews under the text shows each attachment the text links to, in the order it first does; clicking an image opens the viewer.
 - A character counter appears past 90,000 characters; input past 100,000 is blocked.
 - Placeholder: "Add description…".
 - Rendering goes through the sanitizer schema in [14 §8](14-security.md#8-input-handling): no raw HTML (HTML blocks render as escaped source), an allowlist of URL schemes, validated `mention:` and `attachment:` targets. The same schema applies to comments, plans, initiative text and GitHub-imported bodies.
@@ -387,7 +389,7 @@ Filter tabs: All, Comments, History. Order is oldest first with the composer at 
 - Comment attachments belong to the ticket.
 - Serving rules (type sniffing, inline only for raster images, video and PDF, `nosniff`, sanitized names) are in [14 §8](14-security.md#8-input-handling).
 - **Bytes are online only.** They live on the workspace's owner, and a replica keeps none. In the solo shape the owner is always reachable. Offline from the owner, attach controls are disabled with "Attachments need a connection to *host*", and images show "Available when online". How a replica device's upload reaches the owner is Q35; if the platform doesn't route it, the replica's attachment routes proxy to the owner ([02](02-architecture.md#attachments)).
-- The Attachments section shows thumbnails for images and icon, name and size for other files. Click opens images in a viewer and downloads other files. Each has "Copy Markdown" and Remove.
+- The Attachments section shows thumbnails for images and icon, name and size for other files. Click opens images in a viewer and downloads other files. Each has "Copy Markdown" and Remove. The viewer shows the image at full size with its name and Download, and steps through the ticket's images with arrow buttons and the arrow keys. An attachment image in rendered Markdown opens the same viewer when clicked.
 - **Removing** dispatches `REMOVE_ATTACHMENT` after this confirmation: "Remove design.png from this ticket? It disappears from the ticket, but the file isn't deleted: anyone who can read this ticket's history can still download it." (A privacy-request erasure is the one path that purges bytes, [02](02-architecture.md#attachments).) Markdown that points at a removed attachment renders "Removed attachment".
 - How attachment links appear on GitHub is in [08](08-github-sync.md).
 
