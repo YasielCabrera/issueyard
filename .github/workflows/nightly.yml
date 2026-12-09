@@ -20,6 +20,10 @@ concurrency:
   group: nightly
   cancel-in-progress: false
 
+env:
+  # Powerhouse CLI: send no error reports to Powerhouse's Sentry.
+  PH_NO_TELEMETRY: "1"
+
 jobs:
   nightly:
     runs-on: ubuntu-latest

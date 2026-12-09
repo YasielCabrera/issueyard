@@ -26,6 +26,8 @@ env:
   # Every job below but `slow` and `nightly` skips the tests tagged slow.
   ISSUEYARD_SKIP_SLOW: "1"
   BUDGET_SECONDS: 120
+  # Powerhouse CLI: send no error reports to Powerhouse's Sentry.
+  PH_NO_TELEMETRY: "1"
 
 jobs:
   check:

@@ -48,7 +48,6 @@ pub struct Renown {
 #[serde(rename_all = "camelCase", default)]
 pub struct Telemetry {
     pub diagnostics: Option<bool>,
-    pub error_reports: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -57,7 +56,7 @@ pub struct Window {
     pub close_quits: Option<bool>,
 }
 
-const KNOWN: [&str; 14] = [
+const KNOWN: [&str; 13] = [
     "version",
     "memory.mainMb",
     "memory.workflowWorkerMb",
@@ -70,7 +69,6 @@ const KNOWN: [&str; 14] = [
     "startupTimeoutSeconds",
     "automations",
     "telemetry.diagnostics",
-    "telemetry.errorReports",
     "window.closeQuits",
 ];
 
@@ -202,10 +200,6 @@ impl Settings {
             Some(if diagnostics { "on" } else { "off" }.to_string()),
         );
         set("PH_MEMORY_TELEMETRY", diagnostics.then(|| "on".to_string()));
-        if !self.telemetry.error_reports.unwrap_or(false) {
-            set("PH_NO_TELEMETRY", Some("1".to_string()));
-            set("DO_NOT_TRACK", Some("1".to_string()));
-        }
 
         // NODE_OPTIONS holds other flags too, so this adds to it.
         let options = inherited("NODE_OPTIONS").unwrap_or_default();
@@ -215,6 +209,10 @@ impl Settings {
             let joined = format!("{options} {flag}");
             env.push(("NODE_OPTIONS".to_string(), joined.trim().to_string()));
         }
+        // No crash reports (spec 17, Telemetry): no setting turns them on, and
+        // unlike the settings above the environment can't either.
+        env.push(("PH_NO_TELEMETRY".to_string(), "1".to_string()));
+        env.push(("DO_NOT_TRACK".to_string(), "1".to_string()));
         env
     }
 }
@@ -399,11 +397,18 @@ mod tests {
     }
 
     #[test]
-    fn error_reports_are_a_choice() {
-        let env = env_of(&parsed(r#"{"telemetry":{"errorReports":true}}"#), 16 * GB);
+    fn error_reports_cant_be_turned_on() {
+        let settings = parsed(r#"{"telemetry":{"errorReports":true}}"#);
+        let inherited = |name: &str| match name {
+            "PH_NO_TELEMETRY" | "DO_NOT_TRACK" => Some("0".to_string()),
+            "PH_TELEMETRY" => Some("1".to_string()),
+            _ => None,
+        };
 
-        assert_eq!(value(&env, "PH_NO_TELEMETRY"), None);
-        assert_eq!(value(&env, "DO_NOT_TRACK"), None);
+        let env = settings.stack_env(16 * GB, &inherited);
+
+        assert_eq!(value(&env, "PH_NO_TELEMETRY"), Some("1"));
+        assert_eq!(value(&env, "DO_NOT_TRACK"), Some("1"));
     }
 
     #[test]
