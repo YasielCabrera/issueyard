@@ -361,26 +361,44 @@ export type TicketQueryInput = {
 const CATEGORY_RANK = sql<number>`case tickets.status_category when 'BACKLOG' then 0 when 'UNSTARTED' then 1 when 'STARTED' then 2 when 'COMPLETED' then 3 else 4 end`;
 const PRIORITY_RANK = sql<number>`case tickets.priority when 'URGENT' then 0 when 'HIGH' then 1 when 'MEDIUM' then 2 when 'LOW' then 3 else 4 end`;
 
-/** Group key and its order for one ticket (06 "Grouping"). */
+/**
+ * Group key and its order for one ticket (06 "Grouping"). `last` and `order`
+ * follow from `key`, except where `inCell` is set: it orders the rows of one
+ * key as `last` and `order` do.
+ */
+type GroupColumns = {
+  key: Expression<string>;
+  last: Expression<number>;
+  order: Expression<string>;
+  inCell?: Expression<number | null>;
+};
+
 function groupColumns(
   field: string,
   scope: "project" | "workspace",
   readableInitiatives?: Expression<SqlBool>,
-) {
+): GroupColumns {
   const statusPosition = sql<number>`row_status.position`;
   const statusName = sql<string>`lower(row_status.name)`;
   switch (field) {
     case "STATUS":
+      // A project status key is the status id, and its order also reads the
+      // ticket's category. The workspace key holds the category, so only the
+      // no-status rows differ in order.
       return scope === "project"
         ? {
             key: sql<string>`case when ${statusPosition} is null then 'status:none' else 'status:' || tickets.status_id end`,
             last: sql<number>`case when ${statusPosition} is null then 1 else 0 end`,
             order: sql<string>`lpad(${CATEGORY_RANK}::text, 2, '0') || lpad(coalesce(${statusPosition}, 0)::text, 6, '0')`,
+            inCell: CATEGORY_RANK,
           }
         : {
             key: sql<string>`case when ${statusName} is null then 'status:none' else 'status:' || tickets.status_category || ':' || ${statusName} end`,
             last: sql<number>`case when ${statusName} is null then 1 else 0 end`,
             order: sql<string>`lpad(${CATEGORY_RANK}::text, 2, '0') || coalesce(${statusName}, '')`,
+            inCell: sql<
+              number | null
+            >`case when row_status.name is null then ${CATEGORY_RANK} end`,
           };
     case "PROJECT":
       return {
@@ -467,8 +485,8 @@ type Prepared = {
   query: TicketQueryInput;
   sets: FilterSet[];
   context: FilterContext;
-  group: ReturnType<typeof groupColumns>;
-  subGroup: ReturnType<typeof groupColumns>;
+  group: GroupColumns;
+  subGroup: GroupColumns;
   needsAssigneeJoin: boolean;
 };
 
@@ -623,6 +641,25 @@ function sortTuple(prepared: Prepared) {
   ];
 }
 
+/**
+ * The order of `sortTuple` among the rows of one group cell, with fewer sort
+ * keys: the group parts reduce to `inCell`, and each null flag with its
+ * `coalesce` to one `nulls last` key.
+ */
+function cellOrder(prepared: Prepared) {
+  const { value } = orderingValue(prepared.query.ordering.field);
+  const direction =
+    prepared.query.ordering.direction === "DESC" ? "desc" : "asc";
+  return sql.join([
+    ...[prepared.group.inCell, prepared.subGroup.inCell]
+      .filter((expr) => expr !== undefined)
+      .map((expr) => sql`${expr} asc nulls last`),
+    sql`${value} ${sql.raw(direction)} nulls last`,
+    sql`tickets.number asc nulls last`,
+    sql`tickets.id asc`,
+  ]);
+}
+
 /** `listTickets`: one page of one group, one cell or the whole view, by keyset. */
 export async function listTickets(
   db: IndexReader,
@@ -756,56 +793,76 @@ export async function ticketGroups(
     return groups.map(entry);
   }
 
-  // The groups and every first page in one scan: rank each group's rows in
-  // the order `listTickets` pages them, count the group in the same window,
-  // and keep the first `firstPerGroup + 1` rows (the extra one says
-  // `hasMore`). The group order is the head of the sort tuple, so the
-  // groups come out ordered as the aggregate above orders them. Full rows
-  // are read afterwards, for the kept rows only.
+  // One scan aggregates each group: its count, its estimate sum and the ids
+  // of its first page, in the order `listTickets` pages them; `hasMore` is
+  // the count above the page. Two lookups per group then read its first
+  // row, whose sort tuple head orders the groups as the aggregate above
+  // does, and its page's last row, whose tuple is the cursor. Full rows are
+  // read afterwards, for the paged ids only.
   const tuple = sortTuple(prepared);
-  const order = sql.join(
-    tuple.map(
-      (part) => sql`(${part.expr}) ${sql.raw(part.desc ? "desc" : "asc")}`,
-    ),
-  );
-  const cell = sql`partition by ${prepared.group.key}, ${prepared.subGroup.key}`;
-  const ranked = await db
-    .selectFrom(
-      base(db, scope, prepared)
-        .clearSelect()
-        .select([
-          "tickets.id",
-          sql<string>`${prepared.group.key}`.as("key"),
-          sql<string>`${prepared.subGroup.key}`.as("sub_key"),
-          sql<number>`row_number() over (${cell} order by ${order})`.as("rn"),
-          sql<number>`count(*) over (${cell})`.as("count"),
-          sql<number | null>`sum(tickets.estimate) over (${cell})`.as(
-            "estimate_sum",
-          ),
-          ...tuple.map((part, index) => sql`${part.expr}`.as(`sort_${index}`)),
-        ])
-        .as("ranked"),
+  const cells = base(db, scope, prepared)
+    .clearSelect()
+    .select([
+      sql<string>`${prepared.group.key}`.as("key"),
+      sql<string>`${prepared.subGroup.key}`.as("sub_key"),
+      sql<number>`count(*)`.as("count"),
+      sql<number | null>`sum(tickets.estimate)`.as("estimate_sum"),
+      sql<
+        string[]
+      >`(array_agg(tickets.id order by ${cellOrder(prepared)}))[1:${firstPerGroup}]`.as(
+        "ids",
+      ),
+    ])
+    .groupBy([sql`1`, sql`2`]);
+  const rowOf = (id: Expression<string>, parts: number) =>
+    base(db, scope, prepared)
+      .clearSelect()
+      .select(
+        tuple
+          .slice(0, parts)
+          .map((part, index) => sql`${part.expr}`.as(`sort_${index}`)),
+      )
+      .where(sql<SqlBool>`tickets.id = ${id}`)
+      .where(sql<SqlBool>`${prepared.group.key} = cells.key`)
+      .where(sql<SqlBool>`${prepared.subGroup.key} = cells.sub_key`)
+      // Keeps the lookup a probe per group: once flattened into the join,
+      // the planner reads every ticket for it.
+      .limit(1);
+  const groups = await db
+    .selectFrom(cells.as("cells"))
+    .innerJoinLateral(
+      () => rowOf(sql`cells.ids[1]`, 4).as("head"),
+      (join) => join.onTrue(),
     )
-    .selectAll()
-    .where("rn", "<=", firstPerGroup + 1)
-    .orderBy(sql`sort_0`)
-    .orderBy(sql`sort_1`)
-    .orderBy(sql`sort_2`)
-    .orderBy(sql`sort_3`)
-    .orderBy("key")
-    .orderBy("sub_key")
-    .orderBy("rn")
+    .innerJoinLateral(
+      () =>
+        rowOf(
+          sql`cells.ids[least(cells.count, ${firstPerGroup})::int]`,
+          tuple.length,
+        ).as("tail"),
+      (join) => join.onTrue(),
+    )
+    .select([
+      "cells.key",
+      "cells.sub_key",
+      "cells.count",
+      "cells.estimate_sum",
+      "cells.ids",
+    ])
+    .select(
+      tuple.map((_, index) =>
+        sql.ref(`tail.sort_${index}`).as(`sort_${index}`),
+      ),
+    )
+    .orderBy(sql`head.sort_0`)
+    .orderBy(sql`head.sort_1`)
+    .orderBy(sql`head.sort_2`)
+    .orderBy(sql`head.sort_3`)
+    .orderBy("cells.key")
+    .orderBy("cells.sub_key")
     .execute();
-  const entries: ReturnType<typeof entry>[] = [];
-  const cells: (typeof ranked)[] = [];
-  for (const row of ranked) {
-    if (Number(row.rn) === 1) {
-      entries.push(entry(row));
-      cells.push([]);
-    }
-    cells.at(-1)!.push(row);
-  }
-  limit("groups", entries.length, 500);
+  limit("groups", groups.length, 500);
+  const entries = groups.map(entry);
 
   // First pages fill group by group until the response holds 2,000 rows (06).
   let filled = 0;
@@ -814,34 +871,32 @@ export async function ticketGroups(
     filled += Math.min(entries[paged].count, firstPerGroup);
     paged += 1;
   }
-  const pages = cells
-    .slice(0, paged)
-    .map((rows) => rows.slice(0, firstPerGroup) as Record<string, unknown>[]);
-  const ids = [...new Set(pages.flat().map((row) => row.id as string))];
+  const ids = [
+    ...new Set(groups.slice(0, paged).flatMap((group) => group.ids)),
+  ];
   const full = ids.length
-    ? await rowQuery(db, scope).where("tickets.id", "in", ids).execute()
+    ? await rowQuery(db, scope)
+        .where(sql<SqlBool>`tickets.id = any(${ids})`)
+        .execute()
     : [];
   const byId = new Map(
     (await withParents(db, scope, full.map(toRow))).map((row) => [row.id, row]),
   );
-  pages.forEach((page, index) => {
+  groups.slice(0, paged).forEach((row, index) => {
     const group = entries[index];
-    const last = page.at(-1);
     group.firstPage = {
-      rows: page.map((row) => byId.get(row.id as string)!),
-      endCursor: last
-        ? Buffer.from(
-            JSON.stringify({
-              h: argsHash({
-                query,
-                groupKey: group.key,
-                subGroupKey: group.subKey,
-              }),
-              k: tuple.map((_, position) => last[`sort_${position}`]),
-            }),
-          ).toString("base64url")
-        : null,
-      hasMore: cells[index].length > firstPerGroup,
+      rows: row.ids.map((id) => byId.get(id)!),
+      endCursor: Buffer.from(
+        JSON.stringify({
+          h: argsHash({
+            query,
+            groupKey: group.key,
+            subGroupKey: group.subKey,
+          }),
+          k: tuple.map((_, index) => row[`sort_${index}`]),
+        }),
+      ).toString("base64url"),
+      hasMore: group.count > firstPerGroup,
     };
   });
   return entries;

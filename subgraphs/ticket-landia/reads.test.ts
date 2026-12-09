@@ -185,6 +185,72 @@ describe("index reads", () => {
     }
   });
 
+  it("matches listTickets in workspace scope, in the no-status group and with null sort values", async () => {
+    const { store, docs, index, scope } = await seeded(8);
+    await index.onOperations([
+      docs.initTicket("t9", "p2", { title: "Ops ticket" }),
+      docs.assignNumber("t9", 1),
+      ...Array.from({ length: 8 }, (_, i) =>
+        docs.ticketOp(`t${i + 1}`, "SET_STATUS", (s) => {
+          s.statusId = i % 2 ? "todo" : "done";
+          s.priority = i % 3 ? "HIGH" : "LOW";
+          if (i % 3 === 1) s.dueDate = `2026-07-0${i + 1}`;
+        }),
+      ),
+      // Deleting the statuses leaves p1's tickets in the no-status group
+      // with the categories they had: COMPLETED and UNSTARTED.
+      docs.projectOp("p1", "DELETE_STATUS", (s) => {
+        s.statuses = s.statuses.filter(
+          (status) => status.id !== "done" && status.id !== "todo",
+        );
+      }),
+    ]);
+    for (const extra of [
+      { group: "STATUS" },
+      { projectId: null, group: "STATUS" },
+      { projectId: null, group: "STATUS", subGroup: "PRIORITY" },
+      { projectId: null, group: "PRIORITY", subGroup: "STATUS" },
+      { group: "PRIORITY", ordering: { field: "DUE_DATE", direction: "DESC" } },
+      { group: "PRIORITY", ordering: { field: "DUE_DATE", direction: "ASC" } },
+    ] as const) {
+      const q = query(extra);
+      const groups = await reads.ticketGroups(store, scope, q, 2);
+      const counts = await reads.ticketGroups(store, scope, q, 0);
+      expect(groups.map((g) => [g.key, g.subKey, g.count])).toEqual(
+        counts.map((g) => [g.key, g.subKey, g.count]),
+      );
+      for (const group of groups) {
+        const args = {
+          groupKey: group.key,
+          subGroupKey: group.subKey,
+          first: 2,
+        };
+        const expected = await reads.listTickets(store, scope, q, args);
+        expect(group.firstPage).toEqual(expected);
+        const next = await reads.listTickets(store, scope, q, {
+          ...args,
+          after: group.firstPage!.endCursor,
+        });
+        const all = await reads.listTickets(store, scope, q, {
+          ...args,
+          first: 50,
+        });
+        expect(next.rows).toEqual(all.rows.slice(2, 4));
+      }
+    }
+    const none = await reads.ticketGroups(
+      store,
+      scope,
+      query({ group: "STATUS" }),
+      8,
+    );
+    expect(none.map((g) => [g.key, g.count])).toEqual([["status:none", 8]]);
+    expect(none[0].firstPage!.rows.map((row) => row.statusCategory)).toEqual([
+      ...Array<string>(4).fill("UNSTARTED"),
+      ...Array<string>(4).fill("COMPLETED"),
+    ]);
+  });
+
   it("applies a filter set and refuses arguments over their limits", async () => {
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
