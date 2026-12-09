@@ -28,6 +28,8 @@ export function WorkspaceExit(props: {
   name: string;
   slug: string;
   role: Role | null;
+  /** The caller is the only owner, whom the index won't let go (`LAST_OWNER`). */
+  lastOwner?: boolean;
   onGone?: () => void;
 }) {
   const [open, setOpen] = useState<Exit>();
@@ -36,9 +38,19 @@ export function WorkspaceExit(props: {
     <SettingsGroup title={t("workspace.leave.title")}>
       <SettingsRow
         label={t("workspace.leave.title")}
-        description={t("workspace.leave.description", { name: props.name })}
+        description={t(
+          props.lastOwner
+            ? "workspace.leave.lastOwner"
+            : "workspace.leave.description",
+          { name: props.name },
+        )}
       >
-        <Button variant="outline" size="sm" onClick={() => setOpen("leave")}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={props.lastOwner}
+          onClick={() => setOpen("leave")}
+        >
           {t("workspace.leave.open")}
         </Button>
       </SettingsRow>

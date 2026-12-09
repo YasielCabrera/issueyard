@@ -51,6 +51,19 @@ type Rosters = WorkspaceState["rosters"];
 type RosterMembers = Partial<Record<keyof Rosters, readonly string[]>>;
 
 /** The highest role whose roster holds `address`, or null. */
+/**
+ * Whether `address` is the workspace's only owner. The index refuses to
+ * remove, demote or let go of that owner (`LAST_OWNER`, 04 "Roles").
+ */
+export function isLastOwner(
+  members: readonly { address: string }[],
+  roleFor: (address: string) => Role | null,
+  address: string | undefined,
+): boolean {
+  if (!address || roleFor(address) !== "owner") return false;
+  return members.filter((m) => roleFor(m.address) === "owner").length === 1;
+}
+
 export function roleOf(
   address: string | undefined,
   rosters: RosterMembers,
