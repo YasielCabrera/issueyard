@@ -15,7 +15,7 @@ runs:
           echo "found=true" >> "$GITHUB_OUTPUT"
         fi
     - if: steps.toolcache.outputs.found != 'true'
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version-file: .node-version
     - id: versions
@@ -35,14 +35,14 @@ runs:
         echo "This runner has $(nproc) cores."
     # pnpm itself, as pnpm/action-setup installs it (5 s), from the cache (1 s).
     - id: pnpm
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ~/setup-pnpm
         key: ${{ steps.versions.outputs.pnpm }}-${{ runner.os }}-${{ runner.arch }}
     - if: steps.pnpm.outputs.cache-hit != 'true'
-      uses: pnpm/action-setup@v4
+      uses: pnpm/action-setup@v6
     - if: steps.pnpm.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ~/setup-pnpm
         key: ${{ steps.pnpm.outputs.cache-primary-key }}
@@ -60,7 +60,7 @@ runs:
     # The key holds every input of the install, so a hit is the tree a
     # frozen-lockfile install made from the same inputs.
     - id: modules
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: node_modules
         key: modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.node }}-${{ steps.versions.outputs.manifest }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc') }}
@@ -70,7 +70,7 @@ runs:
         echo "INSTALL_START=$(date +%s)" >> "$GITHUB_ENV"
         pnpm install --frozen-lockfile
     - if: steps.modules.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: node_modules
         key: ${{ steps.modules.outputs.cache-primary-key }}

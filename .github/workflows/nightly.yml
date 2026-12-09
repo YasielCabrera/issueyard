@@ -30,7 +30,7 @@ jobs:
     env:
       ISSUEYARD_SANDBOX_TOKEN: ${{ secrets.ISSUEYARD_SANDBOX_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Check the sandbox token is set
         run: |
@@ -50,7 +50,7 @@ jobs:
         run: pnpm vitest run processors/github-sync/tests/replay.test.ts
       - name: What changed in the recordings
         run: git diff --stat -- tests/fixtures/github
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: github-recordings
           path: tests/fixtures/github
@@ -74,7 +74,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.run == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.gate.outputs.run == 'true'
         uses: ./.github/actions/setup
       - if: steps.gate.outputs.run == 'true'
