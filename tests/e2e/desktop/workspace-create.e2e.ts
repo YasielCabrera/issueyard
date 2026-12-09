@@ -54,7 +54,7 @@ test(
       popover
         .getByRole("region", { name: t("switcher.group.all") })
         .locator("[data-project-row]"),
-    ).toHaveText([/OPS/, /IY/]);
+    ).toHaveText([/IY/, /OPS/]);
     await page.screenshot({
       path: path.join(SCREENS, "switcher-two-workspaces.png"),
     });
