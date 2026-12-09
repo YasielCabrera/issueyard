@@ -1,0 +1,229 @@
+# The `desktop` job of docs/specs/16-testing-and-verification.md, "CI jobs",
+# and the desktop release of docs/operations/release.md. A release build of
+# the Tauri shell takes far longer than the pull-request jobs' five minutes
+# (AGENTS.md, "CI under two minutes"), so this never runs on a pull request.
+#
+# By hand it publishes release v<version>; installed apps find it through the
+# updater feed of hosts/desktop/app.json `updates`. Nightly it runs the same
+# build without publishing, so a red night means a release would fail too.
+name: desktop release
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+
+permissions:
+  contents: read
+
+# Each release claims the next version, so a second run waits for the first
+# to publish instead of resolving the same number.
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  preflight:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Require the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Desktop releases are cut from $DEFAULT_BRANCH; this run selected $GITHUB_REF_NAME."
+            exit 1
+          fi
+
+      # Without the key the build signs no update and writes no feed. This
+      # reads only whether each secret is set, never its value.
+      - name: Require the updater signing key
+        env:
+          HAS_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+        run: |
+          missing=()
+          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            has="HAS_$name"
+            [[ "${!has}" == "true" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing secret: ${missing[*]}. See docs/operations/release.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            .node-version
+            package.json
+          sparse-checkout-cone-mode: false
+      # The version script uses import.meta.main, newer than the runner's Node.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Test release versioning
+        run: node --test .github/scripts/next-release-version.test.mjs
+
+      - id: version
+        name: Resolve next version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,isDraft \
+            | node .github/scripts/next-release-version.mjs "$(node -p 'require("./package.json").version')")"
+          echo "Version v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: preflight
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: macos, os: macos-latest }
+          - { name: linux, os: ubuntu-22.04 }
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      # The desktop runner signs each installer for the updater and writes
+      # bundle/release/ with the feed file when this key is set.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # OS code signing, optional: scripts/ci/desktop-signing.sh turns each
+      # platform's on when its secrets exist (docs/roadmap.md, "What the
+      # product owner provides").
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      TRUSTED_SIGNING_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
+      TRUSTED_SIGNING_ACCOUNT: ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}
+      TRUSTED_SIGNING_PROFILE: ${{ secrets.TRUSTED_SIGNING_PROFILE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Not ./.github/actions/setup: that action mounts a tmpfs, which only
+      # Linux has.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hosts/desktop/tauri-shell
+      - name: Linux packages of the Tauri shell
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install the Windows signing tool
+        if: matrix.name == 'windows' && env.AZURE_CLIENT_SECRET != ''
+        run: cargo install trusted-signing-cli --locked
+      - name: OS signing configuration, when this platform's secrets exist
+        run: scripts/ci/desktop-signing.sh ${{ matrix.name }}
+
+      # The installers, the feed, the Switchboard's serverInfo and the
+      # bootstrap plugin all read the root package.json version, and the
+      # runner's feed points at the GitHub release v<that version>.
+      - name: Stamp the version
+        run: npm pkg set "version=$VERSION"
+      - run: pnpm exec ph-cli run connect build
+      - run: pnpm exec ph-cli build
+      - run: pnpm exec ph-cli run desktop build
+
+      # The runner only warns when it writes no feed; a release without one
+      # never reaches an installed app.
+      - name: Check the update feed
+        working-directory: hosts/desktop/tauri-shell/target/release/bundle/release
+        env:
+          BASE: https://github.com/${{ github.repository }}/releases/download/v${{ needs.preflight.outputs.version }}/
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          feeds=(latest-*.json)
+          if (( ${#feeds[@]} != 1 )); then
+            echo "::error::Expected one latest-<os>-<arch>.json in bundle/release, found ${#feeds[@]}."
+            exit 1
+          fi
+          node -e '
+            const feed = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const { VERSION, BASE } = process.env;
+            if (feed.version !== VERSION) throw new Error(`feed version ${feed.version}, expected ${VERSION}`);
+            const platforms = Object.entries(feed.platforms);
+            if (platforms.length === 0) throw new Error("the feed offers no installer");
+            for (const [target, { url, signature }] of platforms) {
+              if (!url.startsWith(BASE)) throw new Error(`${target}: ${url} is not under ${BASE}`);
+              if (!require("fs").existsSync(url.slice(BASE.length))) throw new Error(`${target}: ${url} names no file in bundle/release`);
+              if (!signature) throw new Error(`${target} has no signature`);
+              console.log(`${target}: ${url}`);
+            }
+          ' "${feeds[0]}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: hosts/desktop/tauri-shell/target/release/bundle/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # The only job with a write token. It never checks out the repository, and
+  # runs only after every build succeeded, so a failed run claims no version.
+  publish:
+    name: Publish release
+    if: github.event_name == 'workflow_dispatch'
+    needs: [preflight, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: artifacts
+
+      # Not a draft: the updater reads releases/latest/download/, which only
+      # a published release answers. The tag targets the commit that was
+      # built, not wherever the branch moved during the build.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find artifacts -type f | sort)
+          duplicates=$(printf '%s\n' "${files[@]##*/}" | sort | uniq -d)
+          if [[ -n "$duplicates" ]]; then
+            echo "::error::Two systems built a file of the same name: $duplicates"
+            exit 1
+          fi
+          gh release create "v$VERSION" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "TicketLandia v$VERSION" \
+            --generate-notes

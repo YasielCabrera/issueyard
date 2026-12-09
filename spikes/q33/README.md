@@ -2,7 +2,7 @@
 
 Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host in CI mode (`tests/desktop/stack.ts`), with headless Chromium from `chrome-headless-shell` 1248 and Playwright's Chromium.
 
-**Browser part: passed with the Renown double.** A signed-out Connect signs in through the redirect under `requireAuthenticatedCaller`, the claim with a real token makes the address the admin without a restart, and `ctx.user` on a route carries the app key. The same sign-in against the real Renown is step 1 of the [wallet checklist](../wallet-checklist.md). **Window part, 2026-12-05: mixed.** Sign-in into the Tauri window passes with the double. The installed app does not start its stack, the staged stack lacks the OS keychain binding, and the shell can't move the Switchboard's port ([Window part](#window-part-results-of-2026-12-05)). The real-Renown run stays open ([Still open](#still-open)), so Q33 stays open in [13](../../docs/specs/13-open-questions.md).
+**Browser part: passed with the Renown double.** A signed-out Connect signs in through the redirect under `requireAuthenticatedCaller`, the claim with a real token makes the address the admin without a restart, and `ctx.user` on a route carries the app key. The same sign-in against the real Renown is step 1 of the [wallet checklist](../wallet-checklist.md). **Window part, 2026-12-05: mixed.** Sign-in into the Tauri window passes with the double. The installed app did not start its stack (fixed in this repository on 2026-12-08 by a vendored shell, [below](#the-installed-app-never-starts-its-stack-fails)), the staged stack lacks the OS keychain binding, and the shell can't move the Switchboard's port ([Window part](#window-part-results-of-2026-12-05)). The real-Renown run stays open ([Still open](#still-open)), so Q33 stays open in [13](../../docs/specs/13-open-questions.md).
 
 ## Scripts
 
@@ -188,13 +188,13 @@ all tabs closed, a new tab: boots; held by a new client; pending: none
 
 This part was planned for chunk 5, once the Tauri window exists. It ran on Windows 11 with Powerhouse `6.3.0-dev.17`, `@tauri-apps/cli` 2.13.0, `tauri` 2.13.0, `ph-desktop-shell` 0.1.2 and WebView2 158, with the scaffold's dev identifier `inc.powerhouse.desktop.ticket-landia`. The probes drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` lets Playwright attach to the window's WebView2, so a script evaluates and clicks inside the Tauri window itself. The probe outputs are in the chunk 5 lane notes, `t1-*.json`.
 
-| Item                                                                            | Result                                                                                                |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1. Sign-in returns into the window, and the page's origin                       | **Passes with the double** in `ph run desktop dev`                                                    |
-| 2. The staged stack carries `bootstrap.js` and the `@napi-rs/keyring` binary    | **Fails**: the plugin is staged, the keychain binding is not                                          |
-| 3. The installed app starts the stack                                           | **Fails**: the installed app never starts it (not in the plan's list; found while running item 2)     |
-| 4. `--switchboard-port` from `TICKET_LANDIA_SWITCHBOARD_PORT` or `install.json` | **Fails**: neither moves the Switchboard                                                              |
-| 5. The OS keychain on Windows                                                   | **Passes in the dev window** (both Credential Manager items); the staged stack falls back to the file |
+| Item                                                                            | Result                                                                                                                                                        |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Sign-in returns into the window, and the page's origin                       | **Passes with the double** in `ph run desktop dev`                                                                                                            |
+| 2. The staged stack carries `bootstrap.js` and the `@napi-rs/keyring` binary    | **Fails**: the plugin is staged, the keychain binding is not                                                                                                  |
+| 3. The installed app starts the stack                                           | **Failed**: the installed app never started it (not in the plan's list; found while running item 2). Passes on macOS since 2026-12-08 with the vendored shell |
+| 4. `--switchboard-port` from `TICKET_LANDIA_SWITCHBOARD_PORT` or `install.json` | **Fails**: neither moves the Switchboard                                                                                                                      |
+| 5. The OS keychain on Windows                                                   | **Passes in the dev window** (both Credential Manager items); the staged stack falls back to the file                                                         |
 
 ### Sign-in into the window: passes with the double, origin `http://127.0.0.1:6879`
 
@@ -234,7 +234,9 @@ The cause is in `ph-desktop-shell` 0.1.2 `lib.rs:490`: with a bundled stack, it 
 - **A runner or `app.json` setting.** `projectShell` (`shell-*.mjs`) writes `build.frontendDist: "./ui"` and `ui/index.html` unconditionally, and deletes a stale `ui/sign-in.html` when `signIn` is off. `app.json` has no field that changes either, and the shell reads no setting for the check. The only other way to skip it is `PH_RUN_PROJECT` and `PH_RUN_CLI` in the environment (`supervised_mode`), which an installed app doesn't have. `runner.shell.project` selects a hand-maintained shell, which is a fork.
 - **A newer shell.** `ph-desktop-shell` 0.1.3-dev.21 (crates.io, 2026-12-05) has the same line at `lib.rs:490`. `@powerhousedao/desktop` 6.3.0-dev.18 carries the same `shell-*.mjs` (same crate floor 0.1.2, same file hash), so moving the Powerhouse line doesn't change it.
 
-The smallest upstream fix: have the shell test for the sign-in page without the fallback, for example by reading the embedded asset list (`asset_resolver().iter()` and a key of `sign-in.html`), or by reading `signIn` from `tauri.conf.json`, which the runner can write. Until then the installed app can't start (the 15-15 install). The way out that needs no upstream change is `signIn: true` in `app.json`, which makes the gate real: the gate decides the folder and the admin before the stack starts. That is a product decision, not taken here.
+The smallest upstream fix: have the shell test for the sign-in page without the fallback, for example by reading the embedded asset list (`asset_resolver().iter()` and a key of `sign-in.html`), or by reading `signIn` from `tauri.conf.json`, which the runner can write. Until then the published crate can't start an installed app (the 15-15 install). Another way out is `signIn: true` in `app.json`, which makes the gate real: the gate decides the folder and the admin before the stack starts. That is a product decision, not taken here.
+
+**Fixed in this repository on 2026-12-08: a vendored shell.** `hosts/desktop/shell/` is the 0.1.2 crate with one change: the gate opens only when `sign-in.html` resolves to an asset other than `index.html` ([PATCHES.md](../../hosts/desktop/shell/PATCHES.md)). `app.json` selects it with `"shell": { "path": "../shell" }`, which the runner writes into the generated `Cargo.toml`. On macOS (Apple silicon), `ph run desktop build` with the unpatched copy gives an app that never answers `/health` in 90 s and serves the loading page at both `/` and `/sign-in.html` of port 6879, as on Windows. With the change, the same build answers `/health` and serves Connect on 6879. Windows wasn't rebuilt. The upstream defect stays open (T-331), and the fork goes when a release fixes the check.
 
 The staged stack alone is fine. Started as the shell does (the installed `node.exe`, `ph-run run desktop`, `PH_USER_DATA_DIR` at the shell's data folder), it answers `/health` 200, `POST /api/ticket-landia/bootstrap/claim` without a token answers 401 (the plugin ran and the route exists), and `${userData}/.ph/ticket-landia/` is created under `%APPDATA%\inc.powerhouse.desktop.ticket-landia`. The secrets are in `secrets.json`, with no Credential Manager item. The probe uninstalls, deletes the data folders and both credentials afterwards, and checks that nothing is left.
 
@@ -248,11 +250,11 @@ In the dev window the bootstrap logs `secrets_ready … "store":"keychain"` and 
 
 ### What follows
 
-- Both defects need an upstream change or a product decision ([the start](#the-installed-app-never-starts-its-stack-fails) and [the keychain](#the-staged-stack-lacks-napi-rskeyring-fails) above): no pin, setting or product file fixes either without forking the shell or leaving the supported runner surface. The lead decides whether the installed app takes `signIn: true` and whether the desktop accepts the file store until the runner stages the keychain binding.
+- [The start](#the-installed-app-never-starts-its-stack-fails) is fixed by forking the shell (2026-12-08, above); the upstream fix stays open as T-331. [The keychain](#the-staged-stack-lacks-napi-rskeyring-fails) still needs an upstream change: no pin, setting or product file fixes it without leaving the supported runner surface. The lead decides whether the desktop accepts the file store until the runner stages the keychain binding.
 - Not run: the real-Renown sign-in in the window (B7, below), and macOS and Linux.
 
 ## Still open
 
 For the real service, in a browser with a wallet: the same redirect sign-in and claim, step 1 of the [wallet checklist](../wallet-checklist.md). The same step in the installed window is part of it.
 
-The window part above ran in chunk 5; what remains of it is the installed app's start, the keychain staging and the port, which the product changes in "What follows" settle.
+The window part above ran in chunk 5; what remains of it is the keychain staging and the port (the installed app's start is fixed by the vendored shell), which the product changes in "What follows" settle.

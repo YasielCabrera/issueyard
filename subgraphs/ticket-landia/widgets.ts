@@ -211,7 +211,7 @@ export async function ticketBreakdown(
     0,
   );
   const value = (group: (typeof groups)[number]) =>
-    amount(group.count as number, group.estimateSum as number | null);
+    amount(group.count, group.estimateSum);
 
   if (by === "STATUS" && query.projectId) {
     const statuses = await db
@@ -221,9 +221,7 @@ export async function ticketBreakdown(
       .where(readable(scope, "statuses", "project_id"))
       .execute();
     const rank = (category: string) => CATEGORIES.indexOf(category);
-    const counted = new Map(
-      groups.map((group) => [group.key as string, value(group)]),
-    );
+    const counted = new Map(groups.map((group) => [group.key, value(group)]));
     return capBars(
       statuses
         .sort(
@@ -242,7 +240,7 @@ export async function ticketBreakdown(
   if (by === "STATUS") {
     const totals = new Map<string, number>();
     for (const group of groups) {
-      const category = (group.key as string).split(":")[1] ?? "none";
+      const category = group.key.split(":")[1] ?? "none";
       totals.set(category, (totals.get(category) ?? 0) + value(group));
     }
     return CATEGORIES.filter((category) => totals.has(category)).map(
@@ -258,7 +256,7 @@ export async function ticketBreakdown(
   if (by === "PRIORITY") {
     const counted = new Map(
       groups.map((group) => [
-        (group.key as string).slice("priority:".length),
+        group.key.slice("priority:".length),
         value(group),
       ]),
     );
@@ -285,7 +283,7 @@ export async function ticketBreakdown(
     return capBars(
       largestFirst(
         groups.map((group) => {
-          const id = (group.key as string).slice("project:".length);
+          const id = group.key.slice("project:".length);
           return {
             key: id,
             label: names.get(id) ?? id,
@@ -311,7 +309,7 @@ export async function ticketBreakdown(
   return capBars(
     largestFirst(
       groups.map((group) => {
-        const key = (group.key as string).slice("assignee:".length);
+        const key = group.key.slice("assignee:".length);
         if (key === "none")
           return { key, label: "Unassigned", color: null, value: value(group) };
         const login = key.startsWith("gh:") ? key.slice(3) : null;

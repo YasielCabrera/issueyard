@@ -719,48 +719,132 @@ export async function ticketGroups(
 ) {
   limit("firstPerGroup", firstPerGroup, 100);
   const prepared = await prepare(db, scope, query);
-  const groups = await base(db, scope, prepared)
-    .clearSelect()
-    .select([
-      sql<string>`${prepared.group.key}`.as("key"),
-      sql<string>`${prepared.subGroup.key}`.as("sub_key"),
-      sql<number>`min(${prepared.group.last})`.as("g_last"),
-      sql<string>`min(${prepared.group.order})`.as("g_order"),
-      sql<number>`min(${prepared.subGroup.last})`.as("s_last"),
-      sql<string>`min(${prepared.subGroup.order})`.as("s_order"),
-      sql<number>`count(distinct tickets.id)`.as("count"),
-      sql<number | null>`sum(tickets.estimate)`.as("estimate_sum"),
-    ])
-    .groupBy([sql`1`, sql`2`])
-    .orderBy(sql`3`)
-    .orderBy(sql`4`)
-    .orderBy(sql`5`)
-    .orderBy(sql`6`)
-    .execute();
-  limit("groups", groups.length, 500);
   const estimates = prepared.context.features.estimates;
-  const result = [];
-  let rows = 0;
-  for (const group of groups) {
-    const entry: Record<string, unknown> = {
-      key: group.key,
-      subKey: (query.subGroup ?? "NONE") === "NONE" ? null : group.sub_key,
-      count: Number(group.count),
-      estimateSum: estimates ? Number(group.estimate_sum ?? 0) : null,
-      firstPage: null,
-    };
-    if (firstPerGroup > 0 && rows < 2000) {
-      const page = await listTickets(db, scope, query, {
-        groupKey: group.key,
-        subGroupKey: entry.subKey as string | null,
-        first: firstPerGroup,
-      });
-      rows += page.rows.length;
-      entry.firstPage = page;
-    }
-    result.push(entry);
+  const subGrouped = (query.subGroup ?? "NONE") !== "NONE";
+  const entry = (row: {
+    key: string;
+    sub_key: string;
+    count: number | string;
+    estimate_sum: number | string | null;
+  }) => ({
+    key: row.key,
+    subKey: subGrouped ? row.sub_key : null,
+    count: Number(row.count),
+    estimateSum: estimates ? Number(row.estimate_sum ?? 0) : null,
+    firstPage: null as Awaited<ReturnType<typeof listTickets>> | null,
+  });
+  if (firstPerGroup === 0) {
+    const groups = await base(db, scope, prepared)
+      .clearSelect()
+      .select([
+        sql<string>`${prepared.group.key}`.as("key"),
+        sql<string>`${prepared.subGroup.key}`.as("sub_key"),
+        sql<number>`min(${prepared.group.last})`.as("g_last"),
+        sql<string>`min(${prepared.group.order})`.as("g_order"),
+        sql<number>`min(${prepared.subGroup.last})`.as("s_last"),
+        sql<string>`min(${prepared.subGroup.order})`.as("s_order"),
+        sql<number>`count(distinct tickets.id)`.as("count"),
+        sql<number | null>`sum(tickets.estimate)`.as("estimate_sum"),
+      ])
+      .groupBy([sql`1`, sql`2`])
+      .orderBy(sql`3`)
+      .orderBy(sql`4`)
+      .orderBy(sql`5`)
+      .orderBy(sql`6`)
+      .execute();
+    limit("groups", groups.length, 500);
+    return groups.map(entry);
   }
-  return result;
+
+  // The groups and every first page in one scan: rank each group's rows in
+  // the order `listTickets` pages them, count the group in the same window,
+  // and keep the first `firstPerGroup + 1` rows (the extra one says
+  // `hasMore`). The group order is the head of the sort tuple, so the
+  // groups come out ordered as the aggregate above orders them. Full rows
+  // are read afterwards, for the kept rows only.
+  const tuple = sortTuple(prepared);
+  const order = sql.join(
+    tuple.map(
+      (part) => sql`(${part.expr}) ${sql.raw(part.desc ? "desc" : "asc")}`,
+    ),
+  );
+  const cell = sql`partition by ${prepared.group.key}, ${prepared.subGroup.key}`;
+  const ranked = await db
+    .selectFrom(
+      base(db, scope, prepared)
+        .clearSelect()
+        .select([
+          "tickets.id",
+          sql<string>`${prepared.group.key}`.as("key"),
+          sql<string>`${prepared.subGroup.key}`.as("sub_key"),
+          sql<number>`row_number() over (${cell} order by ${order})`.as("rn"),
+          sql<number>`count(*) over (${cell})`.as("count"),
+          sql<number | null>`sum(tickets.estimate) over (${cell})`.as(
+            "estimate_sum",
+          ),
+          ...tuple.map((part, index) => sql`${part.expr}`.as(`sort_${index}`)),
+        ])
+        .as("ranked"),
+    )
+    .selectAll()
+    .where("rn", "<=", firstPerGroup + 1)
+    .orderBy(sql`sort_0`)
+    .orderBy(sql`sort_1`)
+    .orderBy(sql`sort_2`)
+    .orderBy(sql`sort_3`)
+    .orderBy("key")
+    .orderBy("sub_key")
+    .orderBy("rn")
+    .execute();
+  const entries: ReturnType<typeof entry>[] = [];
+  const cells: (typeof ranked)[] = [];
+  for (const row of ranked) {
+    if (Number(row.rn) === 1) {
+      entries.push(entry(row));
+      cells.push([]);
+    }
+    cells.at(-1)!.push(row);
+  }
+  limit("groups", entries.length, 500);
+
+  // First pages fill group by group until the response holds 2,000 rows (06).
+  let filled = 0;
+  let paged = 0;
+  while (paged < entries.length && filled < 2000) {
+    filled += Math.min(entries[paged].count, firstPerGroup);
+    paged += 1;
+  }
+  const pages = cells
+    .slice(0, paged)
+    .map((rows) => rows.slice(0, firstPerGroup) as Record<string, unknown>[]);
+  const ids = [...new Set(pages.flat().map((row) => row.id as string))];
+  const full = ids.length
+    ? await rowQuery(db, scope).where("tickets.id", "in", ids).execute()
+    : [];
+  const byId = new Map(
+    (await withParents(db, scope, full.map(toRow))).map((row) => [row.id, row]),
+  );
+  pages.forEach((page, index) => {
+    const group = entries[index];
+    const last = page.at(-1);
+    group.firstPage = {
+      rows: page.map((row) => byId.get(row.id as string)!),
+      endCursor: last
+        ? Buffer.from(
+            JSON.stringify({
+              h: argsHash({
+                query,
+                groupKey: group.key,
+                subGroupKey: group.subKey,
+              }),
+              k: tuple.map((_, position) => last[`sort_${position}`]),
+            }),
+          ).toString("base64url")
+        : null,
+      hasMore: cells[index].length > firstPerGroup,
+    };
+  });
+  return entries;
 }
 
 const calls = new Map<string, number[]>();
@@ -978,17 +1062,41 @@ export async function searchTickets(
   const marks = "StartSel=\uE000, StopSel=\uE001, HighlightAll=true";
   const snippetOptions =
     "StartSel=\uE000, StopSel=\uE001, MaxWords=24, MinWords=8, ShortWord=0";
-  let q = rowQuery(db, scope)
+  // Rank on `tickets` alone, then read rows, marks and snippets for the
+  // hits kept: a common word matches most tickets, and the search text is
+  // needed only for the `first` shown. The scope's drives are the
+  // workspace's own; the row query below still checks the workspace.
+  const rank = sql<number>`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`;
+  let hits = db
+    .selectFrom("tickets")
+    .where(readable(scope, "tickets", "id"))
+    .where(sql<SqlBool>`tickets.search @@ ${query}`)
+    .select(["tickets.id", rank.as("rank")]);
+  if (args.projectId)
+    hits = hits.where("tickets.project_id", "=", args.projectId);
+  if (!args.includeArchived)
+    hits = hits.where("tickets.archived_at", "is", null);
+  const ranked = await hits
+    .orderBy(
+      sql`case when upper(tickets.key) = ${args.text.trim().toUpperCase()} then 0 else 1 end`,
+    )
+    .orderBy("rank", "desc")
+    .orderBy("tickets.updated_at", "desc")
+    .limit(args.first)
+    .execute();
+  if (ranked.length === 0) return [];
+  const marked = await rowQuery(db, scope)
     .innerJoin(
       "ticket_search_text",
       "ticket_search_text.ticket_id",
       "tickets.id",
     )
-    .where(sql<SqlBool>`tickets.search @@ ${query}`)
+    .where(
+      "tickets.id",
+      "in",
+      ranked.map((hit) => hit.id),
+    )
     .select([
-      sql<number>`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`.as(
-        "rank",
-      ),
       sql<string>`ts_headline('simple', tickets.title, ${query}, ${marks})`.as(
         "title_marked",
       ),
@@ -1004,20 +1112,13 @@ export async function searchTickets(
       sql<string>`ts_headline('simple', ticket_search_text.comment_text, ${query}, ${snippetOptions})`.as(
         "comment_snippet",
       ),
-    ]);
-  if (args.projectId) q = q.where("tickets.project_id", "=", args.projectId);
-  if (!args.includeArchived) q = q.where("tickets.archived_at", "is", null);
-  const rows = await q
-    .orderBy(
-      sql`case when upper(tickets.key) = ${args.text.trim().toUpperCase()} then 0 else 1 end`,
-    )
-    .orderBy(
-      sql`ts_rank_cd('{0.1, 0.2, 0.4, 1.0}', tickets.search, ${query})`,
-      "desc",
-    )
-    .orderBy("tickets.updated_at", "desc")
-    .limit(args.first)
+    ])
     .execute();
+  const byId = new Map(marked.map((row) => [row.id, row]));
+  const rows = ranked.flatMap((hit) => {
+    const row = byId.get(hit.id);
+    return row ? [{ ...row, rank: hit.rank }] : [];
+  });
   const ticketRows = await withParents(db, scope, rows.map(toRow));
   return rows.map((row, index) => ({
     row: ticketRows[index],

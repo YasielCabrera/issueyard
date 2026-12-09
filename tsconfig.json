@@ -53,6 +53,8 @@
     "vitest.config.ts",
     "main.tsx",
     "hosts/desktop/tauri-shell",
+    // The vendored ph-desktop-shell crate's webview scripts, kept as upstream ships them.
+    "hosts/desktop/shell",
     // Vetra Code sources kept as reference for packages/plan-anchors; they import Vetra Code packages.
     "tests/fixtures/plan-anchors",
     // Checked on its own by ui/routes/tsconfig.json, against its host's tree.

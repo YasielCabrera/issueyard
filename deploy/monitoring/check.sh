@@ -123,6 +123,13 @@ evaluate() {
     [ "$(yes_if "$over")" = yes ] && fire "$rule" "$over signers over $limit operations in $span"
   done
 
+  # Resources: each index query's p95 per minute (index_query_latency, written by
+  # the index subgraph) against its 06 budget. The rows lag up to a minute, so
+  # the window is the last 11 finished minutes: 10 of them with queries, and
+  # every one over the budget.
+  slow=$(sql readmodel "select string_agg(query, ', ' order by query) from (select query from index_query_latency where minute >= date_trunc('minute', now()) - interval '11 minutes' and minute < date_trunc('minute', now()) group by query having count(*) >= 10 and bool_and(p95_ms > case query when 'searchTickets' then 50 when 'searchTicketsDegraded' then 300 else 100 end)) slow")
+  [ -n "$slow" ] && fire index-query-p95 "index query p95 above the budget for 10 minutes: $slow"
+
   # Resources
   if [ -n "${DATABASE_BYTES_LIMIT:-}" ]; then
     size=$(sql postgres "select pg_database_size('reactor') + pg_database_size('readmodel')")

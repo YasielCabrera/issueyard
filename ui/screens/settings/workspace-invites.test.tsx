@@ -122,9 +122,9 @@ describe("Settings → Invites & roles", () => {
     await userEvent.click(
       screen.getByRole("button", { name: t("invites.dialog.submit") }),
     );
-    const link = (await screen.findByLabelText(
+    const link = await screen.findByLabelText<HTMLInputElement>(
       t("invites.dialog.copy"),
-    )) as HTMLInputElement;
+    );
     expect(link.value).toMatch(/^https:\/\/app\.test\/invite\//);
     expect(api.calls.find((c) => c.method === "createInvite")?.input).toEqual({
       workspaceId: WS,

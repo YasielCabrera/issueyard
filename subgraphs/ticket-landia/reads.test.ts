@@ -140,8 +140,49 @@ describe("index reads", () => {
       ["status:todo", 2],
       ["status:done", 1],
     ]);
-    const todo = groups[1].firstPage as { rows: { key: string }[] };
+    const todo = groups[1].firstPage!;
     expect(todo.rows.map((row) => row.key)).toEqual(["TL-1", "TL-4"]);
+  });
+
+  it("gives each group the first page listTickets gives it, with a cursor that continues it", async () => {
+    const { store, docs, index, scope } = await seeded(9);
+    const statuses = ["backlog", "done", "todo"];
+    const priorities = ["HIGH", "LOW"];
+    await index.onOperations(
+      Array.from({ length: 9 }, (_, i) =>
+        docs.ticketOp(`t${i + 1}`, "SET_STATUS", (s) => {
+          s.statusId = statuses[i % 3];
+          s.priority = priorities[i % 2];
+          if (i % 4 === 0) s.assignees.push({ address: ALICE });
+        }),
+      ),
+    );
+    for (const extra of [
+      { group: "STATUS" },
+      { group: "ASSIGNEE", ordering: { field: "TITLE", direction: "DESC" } },
+      { group: "PRIORITY", subGroup: "STATUS" },
+    ] as const) {
+      const q = query(extra);
+      const groups = await reads.ticketGroups(store, scope, q, 2);
+      for (const group of groups) {
+        const args = {
+          groupKey: group.key,
+          subGroupKey: group.subKey,
+          first: 2,
+        };
+        const expected = await reads.listTickets(store, scope, q, args);
+        expect(group.firstPage).toEqual(expected);
+        const next = await reads.listTickets(store, scope, q, {
+          ...args,
+          after: group.firstPage!.endCursor,
+        });
+        const all = await reads.listTickets(store, scope, q, {
+          ...args,
+          first: 50,
+        });
+        expect(next.rows).toEqual(all.rows.slice(2, 4));
+      }
+    }
   });
 
   it("applies a filter set and refuses arguments over their limits", async () => {
@@ -295,6 +336,12 @@ describe("index reads", () => {
     expect(hits.map((hit) => hit.titleMarked)).toEqual([
       "Fix login redirect",
     ]);
+    const byKey = await reads.searchTickets(store, scope, {
+      text: "tl-1",
+      includeArchived: false,
+      first: 5,
+    });
+    expect(byKey.map((hit) => hit.row.id)).toEqual(["t1"]);
     const [child] = await reads.ticketChildren(store, scope, ["t1"], false);
     expect(child).toMatchObject({
       id: "t2",
