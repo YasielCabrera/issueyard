@@ -1,5 +1,6 @@
 import { Info, TriangleAlert, UserMinus } from "lucide-react";
 import { useState } from "react";
+import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import type { IndexApi, IndexRole } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   atLeast,
+  isLastOwner,
   type MemberProfile,
   type Role,
   type WorkspaceDocument,
@@ -111,7 +113,13 @@ export function WorkspaceMembers(props: {
         <ul className="flex flex-col">
           {members.map((member) => {
             const role = props.roleFor(member.address);
-            const locked = role === "owner" && props.role !== "owner";
+            const lastOwner = isLastOwner(
+              members,
+              props.roleFor,
+              member.address,
+            );
+            const locked =
+              lastOwner || (role === "owner" && props.role !== "owner");
             return (
               <MemberRow
                 key={member.address}
@@ -119,6 +127,9 @@ export function WorkspaceMembers(props: {
                 role={role}
                 roles={canManage && role ? offered : undefined}
                 locked={locked}
+                lockedReason={
+                  lastOwner ? t("members.lastOwner") : t("members.ownerOnly")
+                }
                 onRole={(next) =>
                   void save(() =>
                     props.api!.setRole({
@@ -159,6 +170,8 @@ function MemberRow(props: {
   /** The roles the caller may give; omitted, the role is only shown. */
   roles?: Role[];
   locked: boolean;
+  /** Why the role can't change, shown on the locked control. */
+  lockedReason: string;
   onRole: (role: Role) => void;
   onRemove?: () => void;
 }) {
@@ -166,12 +179,7 @@ function MemberRow(props: {
   const name = displayName(member);
   return (
     <li className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-accent">
-      <span
-        aria-hidden
-        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium"
-      >
-        {name.slice(0, 1).toUpperCase()}
-      </span>
+      <Identicon seed={member.address} size={24} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm">{name}</span>
         <span className="truncate text-xs text-muted-foreground">
@@ -182,7 +190,7 @@ function MemberRow(props: {
       {props.roles && role ? (
         <select
           aria-label={t("members.roleOf", { name })}
-          title={props.locked ? t("members.ownerOnly") : undefined}
+          title={props.locked ? props.lockedReason : undefined}
           disabled={props.locked}
           value={role}
           onChange={(event) => props.onRole(event.target.value as Role)}

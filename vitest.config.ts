@@ -11,7 +11,14 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       "tests/fixtures/plan-anchors/**",
+      // node:test files the release workflow runs with `node --test`.
+      ".github/**",
       ...(process.env.ISSUEYARD_STAGING ? [] : ["**/*.staging.*"]),
+      // The perf suites time queries, so they run alone: `pnpm test:perf`
+      // (the `perf` job) sets ISSUEYARD_PERF. The suite-duration test
+      // runs `pnpm test` itself: `pnpm test:duration` (the `slow` job).
+      ...(process.env.ISSUEYARD_PERF ? [] : ["tests/perf/server/**"]),
+      ...(process.env.ISSUEYARD_SUITE_DURATION ? [] : ["tests/duration/**"]),
     ],
     tags: [
       {
@@ -26,6 +33,9 @@ export default defineConfig({
     // speed there. `pnpm test` also runs two workers next to the stacks the
     // slow tests start, so both get 15 s instead of the 5 s default.
     testTimeout: 15_000,
+    // An afterAll that stops several reactors one by one ran past the 10 s
+    // default under a loaded `pnpm test` (tests/sync/numbers.test.ts).
+    hookTimeout: 30_000,
     ...(process.env.CI ? { maxWorkers: 2 } : {}),
     coverage: {
       provider: "v8",

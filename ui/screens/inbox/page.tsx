@@ -1,5 +1,6 @@
 import { Bell, Check, Clock, Ellipsis, ListFilter, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
 import {
@@ -581,12 +582,16 @@ function Row(props: {
         checked={props.picked}
         tabIndex={-1}
       />
-      <span
-        aria-hidden
-        className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs"
-      >
-        {actor.slice(0, 1).toUpperCase()}
-      </span>
+      {item.actor.kind === "HUMAN" && item.actor.address ? (
+        <Identicon seed={item.actor.address} size={24} className="mt-0.5" />
+      ) : (
+        <span
+          aria-hidden
+          className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs"
+        >
+          {actor.slice(0, 1).toUpperCase()}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
           {item.issueKey

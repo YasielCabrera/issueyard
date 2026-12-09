@@ -5,6 +5,7 @@ import {
 } from "@powerhousedao/reactor-browser";
 import { User } from "lucide-react";
 import type { ReactNode } from "react";
+import { Identicon } from "../components/identicon.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
 import { t } from "../strings/index.js";
+import { ThemeRow } from "./theme-menu.js";
 
 export function shortAddress(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -33,17 +35,15 @@ export function useAccount() {
   return { address, short, name: displayName ?? short };
 }
 
-export function Avatar(props: { label: string | undefined }) {
+/** The account's identicon, or a person icon when signed out. */
+export function Avatar(props: { address: string | undefined }) {
+  if (props.address) return <Identicon seed={props.address} size={24} />;
   return (
     <span
       aria-hidden
-      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium uppercase text-muted-foreground"
+      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
     >
-      {props.label ? (
-        props.label.replace(/^0x/, "").slice(0, 1)
-      ) : (
-        <User className="size-3.5" />
-      )}
+      <User className="size-3.5" />
     </span>
   );
 }
@@ -78,6 +78,7 @@ export function AccountMenu(props: {
             <DropdownMenuItem onSelect={openProfile}>
               {t("account.profile")}
             </DropdownMenuItem>
+            <ThemeRow />
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void logout()}>
               {t("account.signOut")}
@@ -91,6 +92,7 @@ export function AccountMenu(props: {
             <DropdownMenuItem onSelect={() => showPHModal({ type: "login" })}>
               {t("account.signIn")}
             </DropdownMenuItem>
+            <ThemeRow />
           </>
         )}
       </DropdownMenuContent>

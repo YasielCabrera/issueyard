@@ -4,7 +4,6 @@ import {
   Ban,
   Bot,
   Copy,
-  GitBranch,
   Link2,
   Maximize2,
   MoreHorizontal,
@@ -58,7 +57,7 @@ import {
   attachFiles,
   useAttachmentService,
 } from "./attachments.js";
-import { agentPrompt, branchName } from "./copy-text.js";
+import { agentPrompt } from "./copy-text.js";
 import { plansOfIssue } from "../plan/documents.js";
 import { planRef } from "../plan/model.js";
 import {
@@ -220,14 +219,9 @@ function IssueDetailBody(props: DetailProps) {
   const copy = (text: string, message: MessageKey = "issue.copied") =>
     void navigator.clipboard.writeText(text).then(() => toast(t(message)));
   const issueUrl = `${window.location.origin}${paths.issue(slug, key)}`;
-  const handle = scope.workspace.state.global.members.find(
-    (m) => m.address.toLowerCase() === scope.me,
-  );
-  const branch = branchName(
-    handle?.githubLogin ?? handle?.handle,
-    key,
-    state.title,
-  );
+  const canPublish = !!publishTo && !state.publishRequest;
+  const canLinkGitHubIssue =
+    (scope.project?.state.global.repositories.length ?? 0) > 0 && !!githubApi;
   const archive = () =>
     void edit.edit(
       state.archivedAt
@@ -272,8 +266,10 @@ function IssueDetailBody(props: DetailProps) {
   const header = (
     <header
       className={cn(
-        "sticky top-0 z-10 flex h-12 items-center gap-2 bg-card/85 backdrop-blur-md",
-        props.container === "panel" ? "-mx-8 px-8" : "",
+        "sticky top-0 z-10 flex h-12 items-center gap-2 backdrop-blur-md",
+        props.container === "panel"
+          ? "-mx-8 bg-card/85 px-8"
+          : "bg-background/85",
       )}
     >
       {crumbs}
@@ -287,15 +283,6 @@ function IssueDetailBody(props: DetailProps) {
       <div className="ms-auto flex items-center gap-0.5">
         <IconButton label={t("issue.copyLink")} onClick={() => copy(issueUrl)}>
           <Link2 aria-hidden />
-        </IconButton>
-        <IconButton
-          label={
-            provisional ? t("issue.copyBranch.waiting") : t("issue.copyBranch")
-          }
-          disabled={provisional}
-          onClick={() => copy(branch)}
-        >
-          <GitBranch aria-hidden />
         </IconButton>
         <IconButton
           label={t("issue.copyPrompt")}
@@ -331,7 +318,6 @@ function IssueDetailBody(props: DetailProps) {
                   .filter((l) => l.kind === "PULL_REQUEST")
                   .map((l) => l.key),
                 description: state.description,
-                branch,
               }),
             )
           }
@@ -363,9 +349,9 @@ function IssueDetailBody(props: DetailProps) {
             <DropdownMenuItem onSelect={() => copy(state.title)}>
               {t("issue.copyTitle")}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
             {state.github && (
               <>
+                <DropdownMenuSeparator />
                 {state.github.tracking === "TRACKED" && githubApi && (
                   <DropdownMenuItem
                     onSelect={() =>
@@ -404,36 +390,39 @@ function IssueDetailBody(props: DetailProps) {
                     {t("issue.github.resume")}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator />
               </>
             )}
-            {!state.github && can.edit && (
-              <>
-                {publishTo && !state.publishRequest && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void edit.edit(
-                        Issue.actions.requestPublish({
-                          repositoryId: publishTo.id,
-                          at: at(),
-                        }),
-                        { undoable: false },
-                      )
-                    }
-                  >
-                    {t("issue.github.publish")}
-                  </DropdownMenuItem>
-                )}
-                {(scope.project?.state.global.repositories.length ?? 0) > 0 &&
-                  githubApi && (
+            {!state.github &&
+              can.edit &&
+              (canPublish || canLinkGitHubIssue) && (
+                <>
+                  <DropdownMenuSeparator />
+                  {canPublish && (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void edit.edit(
+                          Issue.actions.requestPublish({
+                            repositoryId: publishTo.id,
+                            at: at(),
+                          }),
+                          { undoable: false },
+                        )
+                      }
+                    >
+                      {t("issue.github.publish")}
+                    </DropdownMenuItem>
+                  )}
+                  {canLinkGitHubIssue && (
                     <DropdownMenuItem
                       onSelect={() => setDialog("linkGithubIssue")}
                     >
                       {t("issue.github.link")}
                     </DropdownMenuItem>
                   )}
-                <DropdownMenuSeparator />
-              </>
+                </>
+              )}
+            {(can.edit || can.archive || can.remove) && (
+              <DropdownMenuSeparator />
             )}
             {can.edit && (
               <DropdownMenuItem
@@ -536,7 +525,7 @@ function IssueDetailBody(props: DetailProps) {
             />
             {can.edit && (
               <div
-                className="flex flex-wrap gap-1"
+                className="-ms-2.5 flex flex-wrap gap-1"
                 aria-label={t("issue.addBar")}
               >
                 <input

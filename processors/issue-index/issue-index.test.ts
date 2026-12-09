@@ -1,6 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { OperationWithContext } from "document-model";
+import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 import { issuePolicy } from "../../document-models/issue/policy.js";
 import {
@@ -393,5 +394,33 @@ describe("issue-index", () => {
       .select(["key", "status_category"])
       .executeTakeFirstOrThrow();
     expect(issue).toEqual({ key: "WEB-3", status_category: "STARTED" });
+  });
+});
+
+describe("planner statistics", () => {
+  it("analyzes its tables after 500 operations, as autovacuum would on Postgres", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    // The test database holds this namespace only.
+    const analyzed = async () =>
+      (
+        await sql<{
+          n: number;
+        }>`select count(*)::int as n from pg_stats where tablename = 'issues'`.execute(
+          store,
+        )
+      ).rows[0].n;
+    await deliver(docs.initWorkspace(), docs.initProject("p1", "IY"));
+    const issues = Array.from({ length: 249 }, (_, n) =>
+      docs.initIssue(`t${n}`, "p1", { title: `Issue ${n}` }),
+    );
+    await deliver(...issues);
+    expect(await analyzed()).toBe(0);
+    await deliver(
+      ...Array.from({ length: 249 }, (_, n) =>
+        docs.assignNumber(`t${n}`, n + 1),
+      ),
+    );
+    expect(await analyzed()).toBeGreaterThan(0);
   });
 });

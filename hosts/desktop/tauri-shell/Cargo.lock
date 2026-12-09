@@ -2708,8 +2708,6 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "ph-desktop-shell"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1179e8a7a077a5b5b6a78f906ca532f8ed72cb168d036cdf95a3da31fbbb05a"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -4246,6 +4244,7 @@ name = "issueyard"
 version = "0.1.0"
 dependencies = [
  "ph-desktop-shell",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-shell",

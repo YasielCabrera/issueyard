@@ -170,6 +170,12 @@ export async function startClientPeer(
       return remoteName;
     },
     async stop() {
+      // A channel left behind keeps retrying its push after the shutdown
+      // and logs once the test worker has closed, which Vitest reports as
+      // an unhandled error.
+      for (const remoteName of remotes.values())
+        await syncManager.remove(remoteName).catch(() => undefined);
+      remotes.clear();
       const reactorModule = module.reactorModule as
         | { shutdown?: () => Promise<void> }
         | undefined;

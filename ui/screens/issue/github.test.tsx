@@ -3,7 +3,6 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Project } from "document-models/project";
 import { Issue } from "document-models/issue";
-import { Workspace } from "document-models/workspace";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GitHubApi, IssuePushState } from "../../lib/github-api.js";
 import type { ProjectDocument, IssueDocument } from "../../lib/workspace.js";
@@ -144,37 +143,17 @@ describe("GitHub-linked issues", () => {
   });
 
   // AC 05-26
-  it("refuses a move with the stop-tracking message and copies a branch name with the mapped GitHub login", async () => {
+  it("refuses a move with the stop-tracking message", async () => {
     const iy = bound();
-    const ws = apply(
-      Workspace,
-      workspace({ members }),
-      [
-        Workspace.actions.setMemberGithub({
-          address: ALICE,
-          githubLogin: "alice-gh",
-          githubUserId: 1,
-          at: AT,
-        }),
-      ],
-      BOT,
-    );
     renderIssue({
       issue: linked(iy),
       projects: [iy, project({ key: "OPS" })],
-      workspace: ws,
+      workspace: workspace({ members }),
     });
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole("button", { name: t("issue.copyBranch") }),
+      await screen.findByRole("button", { name: t("issue.menu") }),
     );
-    // user-event stands in for the clipboard.
-    await waitFor(async () =>
-      expect(await navigator.clipboard.readText()).toBe(
-        "alice-gh/iy-42-fix-login-redirect",
-      ),
-    );
-    await user.click(screen.getByRole("button", { name: t("issue.menu") }));
     await user.click(await screen.findByText(t("issue.move.open")));
     expect(await screen.findByText(t("issue.move.linked"))).toBeTruthy();
     expect(

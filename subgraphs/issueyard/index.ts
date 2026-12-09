@@ -15,6 +15,7 @@ import {
   fullTextAvailable,
   indexErrors,
   onIndexChanged,
+  queryLatency,
   IssueIndex,
 } from "../../processors/issue-index/index.js";
 import {
@@ -152,13 +153,17 @@ export class IssueyardSubgraph extends Subgraph {
           firstPerGroup: ph.Int({ required: true, defaultValue: 0 }),
         },
         type: ph.list(ph.ref(IssueGroup, required), required),
-        resolve: async ({ args, request, subgraph }) =>
-          reads.issueGroups(
-            subgraph.index(),
-            await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.IssueQueryInput,
-            args.firstPerGroup,
-          ) as never,
+        resolve: ({ args, request, subgraph }) =>
+          queryLatency.time(
+            "issueGroups",
+            async () =>
+              reads.issueGroups(
+                subgraph.index(),
+                await subgraph.scope(request, args.query.workspaceId),
+                args.query as reads.IssueQueryInput,
+                args.firstPerGroup,
+              ) as never,
+          ),
       }),
       schema.query("listIssues", {
         args: {
@@ -169,13 +174,17 @@ export class IssueyardSubgraph extends Subgraph {
           after: ph.String(),
         },
         type: ph.ref(IssuePage, required),
-        resolve: async ({ args, request, subgraph }) =>
-          reads.listIssues(
-            subgraph.index(),
-            await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.IssueQueryInput,
-            args,
-          ) as never,
+        resolve: ({ args, request, subgraph }) =>
+          queryLatency.time(
+            "listIssues",
+            async () =>
+              reads.listIssues(
+                subgraph.index(),
+                await subgraph.scope(request, args.query.workspaceId),
+                args.query as reads.IssueQueryInput,
+                args,
+              ) as never,
+          ),
       }),
       schema.query("listIssueIds", {
         args: {
@@ -210,13 +219,19 @@ export class IssueyardSubgraph extends Subgraph {
           first: ph.Int({ required: true, defaultValue: 20 }),
         },
         type: ph.list(ph.ref(SearchHit, required), required),
-        resolve: async ({ args, request, subgraph }) =>
-          reads.searchIssues(
-            subgraph.index(),
-            await subgraph.scope(request, args.workspaceId),
-            args,
-            fullTextAvailable() ? "full-text" : "degraded",
-          ) as never,
+        resolve: ({ args, request, subgraph }) => {
+          const mode = fullTextAvailable() ? "full-text" : "degraded";
+          return queryLatency.time(
+            mode === "full-text" ? "searchIssues" : "searchIssuesDegraded",
+            async () =>
+              reads.searchIssues(
+                subgraph.index(),
+                await subgraph.scope(request, args.workspaceId),
+                args,
+                mode,
+              ) as never,
+          );
+        },
       }),
       schema.query("resolveRef", {
         args: { workspaceId, ref: ph.String(required) },

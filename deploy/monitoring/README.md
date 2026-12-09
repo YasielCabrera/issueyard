@@ -34,6 +34,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml --profile monitorin
 | `bot-key-mismatch`                                | Bot key                | `workspaces.bot_app_key` against the credential's key (`credentialSubject.id` in `/data/.ph/.renown.json`), `workspace_moves` | A workspace names another key and isn't being moved                                                                                                                                            |
 | `device-below-minimum`                            | Clients                | `devices.client_version`, `registered_at`; `ISSUEYARD_MIN_CLIENT_VERSION`                                                     | A device registered 14 days ago or more, below the minimum. Needs the variable                                                                                                                 |
 | `sync-volume-minute`, `sync-volume-day`           | Sync volume            | `Operation.writeTimestampUtcMs` per signer address (reactor); bots excluded                                                   | A signer over 600 operations in a minute or 20,000 in a day (`SYNC_PER_MINUTE_LIMIT`, `SYNC_PER_DAY_LIMIT`)                                                                                    |
+| `index-query-p95`                                 | Resources              | `index_query_latency` (read model): each index query's p95 per minute, written by the index subgraph                          | `listIssues` or `issueGroups` over 100 ms, `searchIssues` over 50 ms (300 ms degraded), in every one of at least 10 of the last 11 finished minutes                                            |
 | `database-size`                                   | Resources              | `pg_database_size` of both databases                                                                                          | Over `DATABASE_BYTES_LIMIT`. Unset, no alert                                                                                                                                                   |
 
 ## What no signal covers yet
@@ -42,9 +43,6 @@ These rows of the spec's table can't be alerted on from what a Switchboard
 records today. Each needs a change in the product or a destination's own
 probe, so the criteria 14-22 and 15-11 cover the rules above and not these.
 
-- **Index query p95** above the budget for 10 minutes: no latency is recorded
-  anywhere. A destination that scrapes the request log, or an OTel
-  collector (`OTEL_*`), has to supply it.
 - **Documents in `ERROR`** (Sync row): the reactor has no table of them; only
   dead letters are read.
 - **`agent_calls` rate and error rate**: the table logs only calls that

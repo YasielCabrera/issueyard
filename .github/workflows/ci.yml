@@ -1,7 +1,7 @@
 # The CI jobs of docs/specs/16-testing-and-verification.md, "CI jobs", within
 # the budget of AGENTS.md, "CI under two minutes". The desktop job, which
 # builds installers with Rust and the Tauri CLI, isn't here: it runs in
-# .github/workflows/desktop.yml, nightly, by hand and on version tags.
+# .github/workflows/desktop-release.yml, nightly and by hand.
 name: CI
 
 # Every commit of a pull request is a push, so pushes alone run CI once per
@@ -145,16 +145,50 @@ jobs:
       - run: pnpm test:desktop
       - run: scripts/ci/budget.sh
 
+  # 06 "Performance budgets", the rows marked CI. Each suite runs its files
+  # one at a time, so no two measurements share the runner, and each suite
+  # is its own shard so the Connect build and the seeding fit the job.
   perf:
     if: github.event_name != 'schedule'
+    name: perf ${{ matrix.suite }}
     # 16 "Reference machine": the same runner class every run.
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [server, ui]
     steps:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm test:perf
+      # The PGlite snapshots of the 2,000 and 10,000-issue indexes
+      # (tests/perf/server/dataset.ts). The suite names each by a hash of the
+      # files below and builds a missing one, which takes minutes, so the
+      # cache holds them until one of those files changes.
+      - if: matrix.suite == 'server'
+        uses: actions/cache@v4
+        with:
+          path: tests/.data/perf
+          key: perf-index-${{ hashFiles('processors/issue-index/**', 'processors/shared/**', 'tests/harness/operations/**', 'document-models/shared/**', 'document-models/*/policy.ts', 'scripts/seed/rng.ts', 'tests/perf/server/seed.ts', 'pnpm-lock.yaml') }}
+      - if: matrix.suite == 'server'
+        name: Server budgets (tests/perf/server)
+        run: pnpm test:perf
+      - if: matrix.suite == 'ui'
+        uses: ./.github/actions/chromium
+      - if: matrix.suite == 'ui'
+        name: Browser budgets (tests/perf/ui)
+        run: pnpm test:perf:ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-${{ matrix.suite }}
+          path: |
+            tests/.data/perf-results.jsonl
+            .ph/perf-ui
+            .ph/perf-ui-results
+          include-hidden-files: true
+          if-no-files-found: ignore
       - run: scripts/ci/budget.sh
 
   criteria:
@@ -200,7 +234,7 @@ jobs:
   slow:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       ISSUEYARD_SKIP_SLOW: ""
     steps:
@@ -211,6 +245,8 @@ jobs:
       - run: pnpm e2e --grep @slow
       - run: pnpm test:desktop --tags-filter=slow
       - run: pnpm test:topology
+      # 16-1: a whole `pnpm test`, timed against its 10 minutes.
+      - run: pnpm test:duration
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -1,5 +1,5 @@
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
-import { FileText, Image, ImageOff } from "lucide-react";
+import { FileText, Image, ImageOff, Maximize2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -13,6 +13,7 @@ import {
   type IssueDocument,
 } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
+import { AttachmentViewer, isImage } from "./attachment-viewer.js";
 
 const SCHEMES = /^(https?:|mailto:|attachment:|issue:|mention:)/i;
 const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
@@ -202,24 +203,48 @@ function AttachmentImage(props: {
   context: MarkdownContext;
   compact?: boolean;
 }) {
-  const held = props.context.attachments.some((a) => a.ref === props.src);
+  const held = props.context.attachments.find((a) => a.ref === props.src);
+  const [viewing, setViewing] = useState<number | null>(null);
   const { url, loading } = useAttachmentPreview({
     documentId: props.context.issueId,
     ref: held ? (props.src as `attachment://v${number}:${string}`) : null,
   });
   if (!held) return <Missing text={t("issue.attachment.removed")} />;
-  if (url)
+  if (url) {
+    const images = props.context.attachments.filter(isImage);
+    const view = () => setViewing(images.indexOf(held));
     return (
-      <img
-        src={url}
-        alt={props.alt}
-        className={
-          props.compact
-            ? "max-h-[500px] max-w-[300px]"
-            : "max-h-[500px] max-w-[500px]"
-        }
-      />
+      <>
+        <span className="group/image relative inline-block align-top">
+          <img
+            src={url}
+            alt={props.alt}
+            onClick={view}
+            className={cn(
+              "cursor-zoom-in",
+              props.compact
+                ? "max-h-[500px] max-w-[300px]"
+                : "max-h-[500px] max-w-[500px]",
+            )}
+          />
+          <button
+            type="button"
+            aria-label={t("issue.attachment.view", { name: held.name })}
+            onClick={view}
+            className="absolute end-1 top-1 flex size-6 items-center justify-center rounded-md bg-background/80 text-foreground opacity-0 shadow-sm outline-none group-hover/image:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <Maximize2 aria-hidden className="size-3.5" />
+          </button>
+        </span>
+        <AttachmentViewer
+          documentId={props.context.issueId}
+          images={images}
+          index={viewing}
+          onIndex={setViewing}
+        />
+      </>
     );
+  }
   return (
     <Missing
       text={

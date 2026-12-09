@@ -10,6 +10,12 @@ import { runRecovery } from "../shared/index.js";
 import { documentViewReader } from "../shared/index.js";
 import type { IndexResolver } from "./projection.js";
 import { IssueIndex } from "./processor.js";
+import {
+  LATENCY_NAMESPACE,
+  QueryLatency,
+  upLatency,
+  type LatencyDB,
+} from "./query-latency.js";
 import { indexLost, rebuildFromDocuments } from "./rebuild.js";
 import type { DB } from "./schema.js";
 
@@ -46,6 +52,11 @@ let rebuilt: Promise<void> | undefined;
 /** The store `opened` belongs to: a restart in one process brings a new one. */
 let openedFor: unknown;
 
+/** The index subgraph's query timings, written once a minute (15 "Monitoring"). */
+export const queryLatency = new QueryLatency();
+let latencyStore: Promise<IRelationalDb<LatencyDB>> | undefined;
+let flushing: ReturnType<typeof setInterval> | undefined;
+
 /** The read side's status for `indexStatus`: errors the processor recorded. */
 export async function indexErrors(documentIds?: readonly string[]) {
   if (!opened) return [];
@@ -66,9 +77,24 @@ export const issueIndexFactoryBuilder: ProcessorFactoryBuilder =
       openedFor = module.relationalDb;
       opened = undefined;
       rebuilt = undefined;
+      latencyStore = undefined;
     }
     opened ??= module.relationalDb.createNamespace<DB>(NAMESPACE);
     const store = await opened;
+    latencyStore ??= module.relationalDb
+      .createNamespace<LatencyDB>(LATENCY_NAMESPACE)
+      .then(async (db) => {
+        await upLatency(db);
+        return db;
+      });
+    await latencyStore;
+    flushing ??= setInterval(() => {
+      // A failed write keeps the minutes for the next one.
+      void latencyStore
+        ?.then((db) => queryLatency.flush(db))
+        .catch(() => undefined);
+    }, 60_000);
+    flushing.unref();
     // Scope "document" carries DELETE_DOCUMENT and PURGE_DOCUMENT.
     const filter: ProcessorFilter = {
       branch: ["main"],

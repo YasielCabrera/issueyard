@@ -157,20 +157,26 @@ function MoveDialog(props: { rows: IssueRow[]; onClose: () => void }) {
           </DialogTitle>
           <DialogDescription>{t("views.move.description")}</DialogDescription>
         </DialogHeader>
-        <label className="flex flex-col gap-1.5 text-sm">
-          {t("views.move.target")}
-          <select
-            value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
-            className="h-9 rounded-md border bg-transparent px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            {targets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {targets.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("issue.move.noTargets")}
+          </p>
+        ) : (
+          <label className="flex flex-col gap-1.5 text-sm">
+            {t("views.move.target")}
+            <select
+              value={targetId}
+              onChange={(e) => setTargetId(e.target.value)}
+              className="h-9 rounded-md border bg-transparent px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {targets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {plan && target && (
           <div
             data-testid="move-preview"

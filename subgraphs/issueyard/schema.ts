@@ -331,6 +331,8 @@ export const CreateProjectInput = ph.input("CreateProjectInput", {
     key: ph.String(required),
     name: ph.String(required),
     restricted: ph.Boolean({ required: true, defaultValue: false }),
+    icon: ph.String(),
+    color: ph.String(),
   },
 });
 export const CreateProjectResult = ph.object("CreateProjectResult", {

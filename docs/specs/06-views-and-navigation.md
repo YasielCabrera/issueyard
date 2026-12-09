@@ -287,7 +287,7 @@ What the queries give a view:
 
 - `indexChanges` is a subscription of the index subgraph ([18](18-index-api.md#schema)), served over `graphql-ws` with SSE as the transport fallback. Each event carries a new cursor and the kind, id and project of every index row that changed and that the viewer can read: issues, projects, plans, cycles, initiatives and members. `reset: true` means the client's cursor is older than the feed keeps (24 hours) or the index was rebuilt. View documents aren't in the feed; they update through the reactor (last item of this list).
 - If neither transport connects, the client retries with backoff and meanwhile polls `indexStatus` every 1 s against a local Switchboard and every 3 s against a hosted one, only while the tab is visible. A `cursor` that differs from the last one seen is handled like `reset`.
-- Changes are coalesced for 250 ms. Then the client refetches `issuesByIds` for changed issues it has loaded, refetches group counts, and refetches the first page of any column whose count changed while scrolled to the top. `reset` refetches everything shown.
+- Changes are coalesced for 250 ms: the first change refreshes at once, and the changes that arrive in the next 250 ms refresh once more when that window ends, so a single change waits for nothing and a steady stream still refreshes once per window. A refresh refetches `issuesByIds` for the changed issues the client has loaded, refetches group counts, and refetches the first page of any column whose count changed while scrolled to the top. `reset` refetches everything shown.
 - **Local overlay**: the index updates only after a Switchboard processes an operation, so the user's own change would otherwise lag. For each issue the client keeps the ids of the operations the user dispatched in this session that the index doesn't reflect yet (the pending set). While an issue's pending set isn't empty, the client builds its row from local documents and uses it in place of the index row. The overlay row is re-matched against the filters and regrouped on the client, so a card leaves a column the moment it stops matching.
   - An operation leaves the pending set when a refreshed row's `headOperationIndex` is at or past that operation's current index in the local document, or when the operation is stored with an error. The client looks each pending operation up by id on every check, because a merge can change an operation's index. Comparing the document's newest index with the row's would also fire for other people's operations.
   - An issue created in this session has no index row yet. It is overlaid from its document alone until its row arrives.
@@ -346,7 +346,7 @@ On the board, cards drag with the pointer after 6 px of movement (dnd-kit). Drag
 
 ## Context menu
 
-Right-clicking a card or row, its "…" button, or Shift+F10 on the focused one opens: Open, Open full page, Open in new tab, Status ›, Priority ›, Assignees ›, Assign to me, Labels ›, Cycle ›, Initiative ›, Due date ›, Copy › (ID, link, title, branch name, agent prompt), Watch or Unwatch, Move to project…, Archive or Restore, and Delete… for native issues or Stop tracking… for GitHub-linked ones. With a selection, the menu acts on all selected issues and leaves out the single-issue items (Open, Copy link, Copy branch name, Copy agent prompt). Guests see Open, Copy and Watch.
+Right-clicking a card or row, its "…" button, or Shift+F10 on the focused one opens: Open, Open full page, Open in new tab, Status ›, Priority ›, Assignees ›, Assign to me, Labels ›, Cycle ›, Initiative ›, Due date ›, Copy › (ID, link, title, agent prompt), Watch or Unwatch, Move to project…, Archive or Restore, and Delete… for native issues or Stop tracking… for GitHub-linked ones. With a selection, the menu acts on all selected issues and leaves out the single-issue items (Open, Copy link, Copy branch name, Copy agent prompt). Guests see Open, Copy and Watch.
 
 ## Search
 
@@ -374,7 +374,7 @@ Full-text search needs `tsvector` on the read model: PGlite on a desktop, Postgr
 
 | Section | Contents | When |
 |---|---|---|
-| Issue actions | Change status…, Set priority…, Assign to…, Assign to me, Add label…, Set due date…, Move to project…, Copy ID / link / branch name / agent prompt, Watch, Archive, Delete… | An issue is open or issues are selected |
+| Issue actions | Change status…, Set priority…, Assign to…, Assign to me, Add label…, Set due date…, Move to project…, Copy ID / link / agent prompt, Watch, Archive, Delete… | An issue is open or issues are selected |
 | Issues | Refs resolved by `resolveRef`, then up to 8 `searchIssues` results in the current scope | Input of 2+ characters, or a ref |
 | Issues in other projects | Up to 5 results from the rest of the workspace | Scope is This project |
 | Views and projects | Views, project names and keys that match | Input present |
@@ -469,7 +469,7 @@ What 6.3.0-dev.17 doesn't meet today, measured by Q24 on a laptop ([02 "Drives"]
 - **Building the 10,000-issue dataset.** Bulk creation slows as the drive grows (about 1.1 s per document at 2,000 with 8 creations in flight), and a 10,000-document drive wasn't built within 30 minutes. Building it for every `perf` run doesn't fit a CI job.
 - **Storage** after a 10,000-issue sync hasn't been measured (Q25).
 
-The index-query rows are unmeasured; nothing measured so far says they fail. The product owner kept every budget on 2026-12-02 and accepted the first-sync risk (P19). The budgets stay the target, and the gap goes to Powerhouse.
+Every row marked CI passes on a laptop since 2026-12-08: the server rows in `tests/perf/server` and the browser rows in `tests/perf/ui`, both run by the `perf` job. The product owner kept every budget on 2026-12-02 and accepted the first-sync risk (P19). The budgets stay the target, and the gap goes to Powerhouse.
 
 ## Acceptance criteria
 

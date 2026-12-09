@@ -488,8 +488,35 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
     );
 
     // AC 15-11
-    it.todo(
-      "alerts when the index query p95 stays above the budget for 10 minutes: no signal exists yet",
-    );
+    it("alerts when the index query p95 stays above the budget for 10 minutes", async () => {
+      // The index subgraph writes each index query's p95 per finished minute
+      // into index_query_latency. The test's own minutes replace listIssues'
+      // rows and are swapped back after.
+      const minutes = (count: number, p95: number) =>
+        `insert into index_query_latency select date_trunc('minute', now()) - make_interval(mins => n), 'listIssues', 20, ${p95} from generate_series(1, ${count}) n`;
+      const hold = `create table index_query_latency_held as select * from index_query_latency where query = 'listIssues'; delete from index_query_latency where query = 'listIssues';`;
+      const restore = `delete from index_query_latency where query = 'listIssues'; insert into index_query_latency select * from index_query_latency_held on conflict do nothing; drop table index_query_latency_held;`;
+
+      // At the budget, or over it for only 9 minutes, is no alert.
+      await psql("readmodel", hold);
+      try {
+        await psql("readmodel", minutes(10, 100));
+        expect(await firing()).not.toContain("index-query-p95");
+        await psql(
+          "readmodel",
+          `delete from index_query_latency where query = 'listIssues'; ${minutes(9, 101)}`,
+        );
+        expect(await firing()).not.toContain("index-query-p95");
+      } finally {
+        await psql("readmodel", restore);
+      }
+
+      await provokes(
+        "index-query-p95",
+        "readmodel",
+        `${hold} ${minutes(10, 101)}`,
+        restore,
+      );
+    }, 300_000);
   },
 );

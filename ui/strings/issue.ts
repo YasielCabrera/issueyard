@@ -32,9 +32,6 @@ export const issueStrings = {
   "issue.copyId.provisional":
     "Copied. This ID changes when the issue gets its number.",
   "issue.copyTitle": "Copy title",
-  "issue.copyBranch": "Copy branch name",
-  "issue.copyBranch.waiting":
-    "Copy branch name works once the issue has its number",
   "issue.copyPrompt": "Copy agent prompt",
   "issue.archive": "Archive",
   "issue.restore": "Restore",
@@ -97,6 +94,8 @@ export const issueStrings = {
 
   "issue.description.label": "Description",
   "issue.description.placeholder": "Add description…",
+  "issue.description.placeholderAttachments":
+    "Add description… Type @ to show an attachment",
   "issue.description.empty": "No description.",
   "issue.description.preview": "Show the rendered description",
   "issue.description.write": "Edit the Markdown",
@@ -107,6 +106,7 @@ export const issueStrings = {
   "issue.description.discarded": "Your text was replaced by theirs.",
   "issue.description.copyMine": "Copy your text",
   "issue.description.counter": "{count, number} / {max, number}",
+  "issue.description.attachments": "Attachments this description shows",
 
   "issue.add.attach": "Attach file",
   "issue.add.subIssue": "Sub-issue",
@@ -175,6 +175,11 @@ export const issueStrings = {
   "issue.attachment.removeBody":
     "Remove {name} from this issue? It disappears from the issue, but the file isn't deleted: anyone who can read this issue's history can still download it.",
   "issue.attachment.removeConfirm": "Remove",
+  "issue.attachment.view": "View {name}",
+  "issue.attachment.previous": "Previous image",
+  "issue.attachment.next": "Next image",
+  "issue.attachment.position": "{index, number} of {count, number}",
+  "issue.attachment.kind": "Attachment",
 
   "issue.comment.label": "Comment",
   "issue.comment.placeholder": "Leave a comment…",
@@ -272,6 +277,8 @@ export const issueStrings = {
   "issue.move.subtree":
     "{count, plural, one {Its # sub-issue moves with it.} other {Its # sub-issues move with it.}}",
   "issue.move.target": "Target project",
+  "issue.move.noTargets":
+    "There's no other project to move to. Create one first.",
   "issue.move.byDefault": "{status} (default)",
   "issue.move.dropped": "Labels the target doesn't have are dropped: {labels}",
   "issue.move.createMissing": "Create missing labels in {key}",

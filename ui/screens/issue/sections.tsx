@@ -1,5 +1,6 @@
 import { Issue } from "document-models/issue";
 import {
+  Check,
   Copy,
   ExternalLink,
   GitBranch,
@@ -10,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { cn } from "../../lib/utils.js";
 import { toast } from "sonner";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import { StatusIcon } from "../../components/status-icon.js";
@@ -24,7 +26,6 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog.js";
 import { Input } from "../../components/ui/input.js";
-import { Progress } from "../../components/ui/progress.js";
 import {
   Select,
   SelectContent,
@@ -107,6 +108,38 @@ function IssueRow(props: {
   );
 }
 
+/** "1 / 3 done" in a pill whose background fills as sub-issues complete,
+ * and turns green with a check once they all have. */
+function SubIssueProgress(props: { done: number; total: number }) {
+  const { done, total } = props;
+  const label = t("issue.subIssues.progress", { done, total });
+  const complete = total > 0 && done === total;
+  return (
+    <span
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={done}
+      aria-label={label}
+      data-complete={complete || undefined}
+      className="relative inline-flex h-6 items-center gap-1 overflow-hidden rounded-full bg-muted px-2.5 text-xs text-muted-foreground tabular-nums data-complete:text-foreground"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-0 start-0 transition-[width]",
+          complete ? "bg-health-on-track/25" : "bg-foreground/10",
+        )}
+        style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+      />
+      {complete && (
+        <Check aria-hidden className="relative size-3 text-health-on-track" />
+      )}
+      <span className="relative">{label}</span>
+    </span>
+  );
+}
+
 /**
  * Sub-issues (05 "Sub-issues"): progress (completed over all but
  * canceled), rows by sort key, Hide done. The issues come from this
@@ -136,13 +169,7 @@ export function SubIssuesSection(props: {
     >
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium">{t("issue.section.subIssues")}</h2>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {t("issue.subIssues.progress", { done, total: counted.length })}
-        </span>
-        <Progress
-          value={counted.length ? (100 * done) / counted.length : 0}
-          className="h-1 w-20 bg-muted"
-        />
+        <SubIssueProgress done={done} total={counted.length} />
         <Button
           variant="ghost"
           size="sm"

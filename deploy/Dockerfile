@@ -10,6 +10,11 @@ ARG NODE_IMAGE=node:26-slim
 
 FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION=12.8.1
+# Native modules without a prebuild for the build's platform (utf-8-validate on
+# linux-arm64) compile through node-gyp. Only this stage has the toolchain.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
 # `ph build` runs tsc through pnpm, so pnpm stays on this stage's PATH (Q19).
 RUN npm install --global pnpm@${PNPM_VERSION}
 WORKDIR /app

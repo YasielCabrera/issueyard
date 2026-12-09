@@ -18,6 +18,9 @@
   ],
   "updates": {
     "github": "YasielCabrera/issueyard",
-    "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzMTlBNjU4M0NGMjc3RjcKUldUM2QvSThXS1laVTlMTy9aY3VvOFpheGZrTHVZMmVqbzJnZEZYVHY3VWNmcnpBUkhWUlNPQjgK"
+    "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEwQzUwNzY5MDU1Mzk4RjUKUldUMW1GTUZhUWZGRUZnYUtjME44TUUwMmRtWWVkTDhpMTRtVDBWcW1wWnpTMXNFb3VsRi9WUkoK"
+  },
+  "shell": {
+    "path": "../shell"
   }
 }

@@ -314,6 +314,10 @@ describe("the workspace switcher", () => {
         "WEB",
       ]),
     );
+    // Three visible projects: Starred and Recently opened would repeat All.
+    expect(group(popover, "switcher.group.starred")).toBeNull();
+    expect(group(popover, "switcher.group.recent")).toBeNull();
+    expect(keysIn(group(popover, "switcher.group.hidden"))).toEqual(["OPS"]);
   });
 
   // AC 12-16

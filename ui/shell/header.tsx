@@ -8,7 +8,6 @@ import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { HeaderBreadcrumb } from "./breadcrumb.js";
 import { openPalette } from "./command-palette.js";
-import { ThemeMenu } from "./theme-menu.js";
 import { NewIssueButton } from "../screens/issue/new-issue-button.js";
 
 /** The 48 px header (12 §4.2). Empty until drives arrive, so the prerendered
@@ -56,12 +55,11 @@ function HeaderItems() {
         </kbd>
       </Button>
       <NewIssueButton />
-      <ThemeMenu />
       <AccountMenu
         align="end"
         trigger={
           <Button variant="ghost" size="icon-sm" aria-label={t("account.menu")}>
-            <Avatar label={account?.name} />
+            <Avatar address={account?.address} />
           </Button>
         }
       />

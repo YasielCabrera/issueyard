@@ -386,6 +386,8 @@ export interface IndexApi {
     key: string;
     name: string;
     restricted?: boolean;
+    icon?: string;
+    color?: string;
   }): Promise<CreateProjectResult>;
   setProjectKey(input: {
     workspaceId: string;
@@ -811,7 +813,8 @@ function watchChanges(options: WatchOptions): () => void {
       ws.send(
         JSON.stringify({
           type: "connection_init",
-          payload: token ? { Authorization: `Bearer ${token}` } : {},
+          // reactor-api reads `connectionParams.authorization`, lowercase.
+          payload: token ? { authorization: `Bearer ${token}` } : {},
         }),
       );
     };

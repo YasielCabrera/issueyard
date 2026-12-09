@@ -2,10 +2,13 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
+import { AttachmentThumb, type ShownAttachment } from "./attachment-viewer.js";
+import { attachmentMarkdown } from "./attachments.js";
 
 export type MentionCandidate = {
   /** The link written into the text. */
@@ -14,7 +17,38 @@ export type MentionCandidate = {
   handle: string;
   /** Set when the person can't read the project (11 "Mentions": the editor warns). */
   unreadable?: boolean;
+  /** Drawn before the name, such as an attachment's thumbnail. */
+  icon?: ReactNode;
+  /** Shown after the name in place of `@handle`. */
+  detail?: string;
 };
+
+/**
+ * The issue's attachments, for the `@` picker: picking one writes the
+ * Markdown that shows it, `![name](attachment://…)` for an image.
+ */
+export function attachmentCandidates(
+  documentId: string,
+  attachments: readonly ShownAttachment[],
+): MentionCandidate[] {
+  return attachments.map((attachment) => ({
+    link: attachmentMarkdown(
+      attachment.name,
+      attachment.ref,
+      attachment.mimeType,
+    ),
+    name: attachment.name,
+    handle: "",
+    detail: t("issue.attachment.kind"),
+    icon: (
+      <AttachmentThumb
+        documentId={documentId}
+        attachment={attachment}
+        className="size-5"
+      />
+    ),
+  }));
+}
 
 /** Members and agents of the current workspace, for the `@` picker (11 "Mentions"). */
 export function useMentionCandidates(projectId?: string): MentionCandidate[] {
@@ -43,7 +77,7 @@ export function useMentionCandidates(projectId?: string): MentionCandidate[] {
   return [...members, ...agents];
 }
 
-const TRIGGER = /(^|[\s(])@([\w-]*)$/;
+const TRIGGER = /(^|[\s(])@([\w.-]*)$/;
 
 type Props = Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
@@ -67,7 +101,7 @@ export function MentionTextarea(props: Props) {
           .filter((c) =>
             `${c.name} ${c.handle}`.toLowerCase().includes(query.toLowerCase()),
           )
-          .slice(0, 6);
+          .slice(0, 8);
   const update = (text: string, caret: number) => {
     const match = TRIGGER.exec(text.slice(0, caret));
     setQuery(match ? match[2] : null);
@@ -136,16 +170,19 @@ export function MentionTextarea(props: Props) {
               key={c.link}
               role="option"
               aria-selected={i === active}
-              className={`cursor-pointer rounded px-2 py-1 ${i === active ? "bg-accent" : ""}`}
+              className={`flex cursor-pointer flex-wrap items-center gap-x-1.5 rounded px-2 py-1 ${i === active ? "bg-accent" : ""}`}
               onMouseDown={(e) => {
                 e.preventDefault();
                 pick(c);
               }}
             >
-              <span>{c.name}</span>{" "}
-              <span className="text-muted-foreground">@{c.handle}</span>
+              {c.icon}
+              <span className="min-w-0 truncate">{c.name}</span>
+              <span className="shrink-0 text-muted-foreground">
+                {c.detail ?? `@${c.handle}`}
+              </span>
               {c.unreadable && (
-                <span role="note" className="block text-xs text-warning">
+                <span role="note" className="basis-full text-xs text-warning">
                   {t("mention.unreadable", { name: c.name })}
                 </span>
               )}

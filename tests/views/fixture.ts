@@ -43,6 +43,7 @@ export const IY: ProjectInfo = {
   id: "project-iy",
   key: "IY",
   name: "Issueyard",
+  icon: null,
   color: null,
   archived: false,
   restricted: false,

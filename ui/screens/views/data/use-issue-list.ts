@@ -16,6 +16,7 @@ import {
   type LoadedGroup,
   type OverlayRow,
 } from "../model/compose.js";
+import { coalesce } from "../../../lib/coalesce.js";
 
 export type ListStatus =
   | { kind: "loading" }
@@ -31,7 +32,7 @@ const PAGE = 50;
 const NO_GROUPS: LoadedGroup[] = [];
 const COALESCE_MS = 250;
 
-/** Calls `refresh` 250 ms after the last `indexChanges` batch that changed something (06 "Live refresh"). */
+/** Calls `refresh` for `indexChanges` batches that changed something, coalesced for 250 ms (06 "Live refresh"). */
 export function useChangeFeed(
   workspaceId: string | undefined,
   refresh: () => void,
@@ -39,14 +40,13 @@ export function useChangeFeed(
   const client = useIndexApi();
   useEffect(() => {
     if (!client || !workspaceId) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const feed = coalesce(refresh, COALESCE_MS);
     const stop = client.watchChanges({ workspaceId }, (batch) => {
       if (!batch.reset && batch.changes.length === 0) return;
-      clearTimeout(timer);
-      timer = setTimeout(refresh, COALESCE_MS);
+      feed.change();
     });
     return () => {
-      clearTimeout(timer);
+      feed.stop();
       stop();
     };
   }, [client, workspaceId, refresh]);

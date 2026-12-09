@@ -8,6 +8,8 @@
     "**/.ph/**",
     "**/storybook-static/**",
     "**/.vite/**",
+    // The vendored ph-desktop-shell crate stays as upstream ships it (PATCHES.md).
+    "hosts/desktop/shell/**",
     // Vetra Code sources kept as reference for packages/plan-anchors.
     "tests/fixtures/plan-anchors/**",
     // Codegen writes these over on every run; lint fixes in them are lost or break it.

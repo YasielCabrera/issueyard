@@ -365,9 +365,9 @@ describe("a feature that is off", () => {
       fireEvent.click(
         await screen.findByRole("button", { name: t("views.toolbar.display") }),
       );
-      const group = (await screen.findByLabelText(
+      const group = await screen.findByLabelText<HTMLSelectElement>(
         t("views.display.group"),
-      )) as HTMLSelectElement;
+      );
       expect(
         [...group.options].some(
           (o) => o.textContent === t("views.groupBy.cycle"),

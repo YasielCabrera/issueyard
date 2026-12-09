@@ -140,8 +140,115 @@ describe("index reads", () => {
       ["status:todo", 2],
       ["status:done", 1],
     ]);
-    const todo = groups[1].firstPage as { rows: { key: string }[] };
+    const todo = groups[1].firstPage!;
     expect(todo.rows.map((row) => row.key)).toEqual(["IY-1", "IY-4"]);
+  });
+
+  it("gives each group the first page listIssues gives it, with a cursor that continues it", async () => {
+    const { store, docs, index, scope } = await seeded(9);
+    const statuses = ["backlog", "done", "todo"];
+    const priorities = ["HIGH", "LOW"];
+    await index.onOperations(
+      Array.from({ length: 9 }, (_, i) =>
+        docs.issueOp(`t${i + 1}`, "SET_STATUS", (s) => {
+          s.statusId = statuses[i % 3];
+          s.priority = priorities[i % 2];
+          if (i % 4 === 0) s.assignees.push({ address: ALICE });
+        }),
+      ),
+    );
+    for (const extra of [
+      { group: "STATUS" },
+      { group: "ASSIGNEE", ordering: { field: "TITLE", direction: "DESC" } },
+      { group: "PRIORITY", subGroup: "STATUS" },
+    ] as const) {
+      const q = query(extra);
+      const groups = await reads.issueGroups(store, scope, q, 2);
+      for (const group of groups) {
+        const args = {
+          groupKey: group.key,
+          subGroupKey: group.subKey,
+          first: 2,
+        };
+        const expected = await reads.listIssues(store, scope, q, args);
+        expect(group.firstPage).toEqual(expected);
+        const next = await reads.listIssues(store, scope, q, {
+          ...args,
+          after: group.firstPage!.endCursor,
+        });
+        const all = await reads.listIssues(store, scope, q, {
+          ...args,
+          first: 50,
+        });
+        expect(next.rows).toEqual(all.rows.slice(2, 4));
+      }
+    }
+  });
+
+  it("matches listIssues in workspace scope, in the no-status group and with null sort values", async () => {
+    const { store, docs, index, scope } = await seeded(8);
+    await index.onOperations([
+      docs.initIssue("t9", "p2", { title: "Ops issue" }),
+      docs.assignNumber("t9", 1),
+      ...Array.from({ length: 8 }, (_, i) =>
+        docs.issueOp(`t${i + 1}`, "SET_STATUS", (s) => {
+          s.statusId = i % 2 ? "todo" : "done";
+          s.priority = i % 3 ? "HIGH" : "LOW";
+          if (i % 3 === 1) s.dueDate = `2026-07-0${i + 1}`;
+        }),
+      ),
+      // Deleting the statuses leaves p1's issues in the no-status group
+      // with the categories they had: COMPLETED and UNSTARTED.
+      docs.projectOp("p1", "DELETE_STATUS", (s) => {
+        s.statuses = s.statuses.filter(
+          (status) => status.id !== "done" && status.id !== "todo",
+        );
+      }),
+    ]);
+    for (const extra of [
+      { group: "STATUS" },
+      { projectId: null, group: "STATUS" },
+      { projectId: null, group: "STATUS", subGroup: "PRIORITY" },
+      { projectId: null, group: "PRIORITY", subGroup: "STATUS" },
+      { group: "PRIORITY", ordering: { field: "DUE_DATE", direction: "DESC" } },
+      { group: "PRIORITY", ordering: { field: "DUE_DATE", direction: "ASC" } },
+    ] as const) {
+      const q = query(extra);
+      const groups = await reads.issueGroups(store, scope, q, 2);
+      const counts = await reads.issueGroups(store, scope, q, 0);
+      expect(groups.map((g) => [g.key, g.subKey, g.count])).toEqual(
+        counts.map((g) => [g.key, g.subKey, g.count]),
+      );
+      for (const group of groups) {
+        const args = {
+          groupKey: group.key,
+          subGroupKey: group.subKey,
+          first: 2,
+        };
+        const expected = await reads.listIssues(store, scope, q, args);
+        expect(group.firstPage).toEqual(expected);
+        const next = await reads.listIssues(store, scope, q, {
+          ...args,
+          after: group.firstPage!.endCursor,
+        });
+        const all = await reads.listIssues(store, scope, q, {
+          ...args,
+          first: 50,
+        });
+        expect(next.rows).toEqual(all.rows.slice(2, 4));
+      }
+    }
+    const none = await reads.issueGroups(
+      store,
+      scope,
+      query({ group: "STATUS" }),
+      8,
+    );
+    expect(none.map((g) => [g.key, g.count])).toEqual([["status:none", 8]]);
+    expect(none[0].firstPage!.rows.map((row) => row.statusCategory)).toEqual([
+      ...Array<string>(4).fill("UNSTARTED"),
+      ...Array<string>(4).fill("COMPLETED"),
+    ]);
   });
 
   it("applies a filter set and refuses arguments over their limits", async () => {
@@ -295,6 +402,12 @@ describe("index reads", () => {
     expect(hits.map((hit) => hit.titleMarked)).toEqual([
       "Fix login redirect",
     ]);
+    const byKey = await reads.searchIssues(store, scope, {
+      text: "iy-1",
+      includeArchived: false,
+      first: 5,
+    });
+    expect(byKey.map((hit) => hit.row.id)).toEqual(["t1"]);
     const [child] = await reads.issueChildren(store, scope, ["t1"], false);
     expect(child).toMatchObject({
       id: "t2",

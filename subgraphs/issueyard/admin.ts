@@ -47,6 +47,7 @@ import {
   type Policy,
   type RosterIds,
 } from "../../processors/shared/index.js";
+import { isHexColor } from "../../document-models/shared/rules.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import type { IndexReader } from "./reads.js";
 import { lookupRenownProfile } from "./renown-read-model.js";
@@ -818,6 +819,8 @@ export async function createProject(
     key: string;
     name: string;
     restricted?: boolean;
+    icon?: string | null;
+    color?: string | null;
   },
 ) {
   const { state: workspace, document } = await requireRole(
@@ -831,6 +834,10 @@ export async function createProject(
   // A key that differs from a taken one only in case is DUPLICATE_KEY, so
   // the reservation, which ignores case, comes before the case check.
   validKey(input.key.toUpperCase());
+  const icon = input.icon?.trim() || null;
+  const color = input.color || null;
+  if (color !== null && !isHexColor(color))
+    fail("COLOR_INVALID", "A project color is a hex color like #6b7280.");
   const restricted = input.restricted === true;
   if (restricted && (await trustedTeam(context)))
     fail(
@@ -894,6 +901,9 @@ export async function createProject(
         },
         at: at(context),
       }),
+      ...(icon !== null || color !== null
+        ? [Project.actions.setProjectDetails({ icon, color, at: at(context) })]
+        : []),
     ]);
     await adopt(context, projectId, policy);
     await run(context, input.workspaceId, [

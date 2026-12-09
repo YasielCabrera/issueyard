@@ -15,6 +15,10 @@ export const membersStrings = {
   "workspace.leave.description":
     "You lose access to {name}. An owner can add you again.",
   "workspace.leave.open": "Leave workspace",
+  "workspace.leave.lastOwner":
+    "You're the only owner of {name}. Make someone else an owner before you leave, or delete the workspace.",
+  "members.lastOwner":
+    "A workspace needs at least one owner. Make someone else an owner first.",
   "workspace.leave.confirm": "Leave",
   "workspace.leave.working": "Leaving…",
   "workspace.delete.title": "Delete workspace",

@@ -5,14 +5,7 @@ import type { IssueRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
 import { issueKey, type ViewsWorkspace } from "../model/workspace.js";
 
-export type CopyKind = "id" | "link" | "title" | "branch" | "prompt";
-
-const slug = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 48);
+export type CopyKind = "id" | "link" | "title" | "prompt";
 
 /** The text a Copy action puts on the clipboard; ids for several issues. */
 export function copyText(
@@ -29,8 +22,6 @@ export function copyText(
       return `${window.location.origin}/${data.slug}/issue/${key}`;
     case "title":
       return row.title;
-    case "branch":
-      return `${key.toLowerCase()}-${slug(row.title)}`;
     case "prompt":
       return t("views.menu.agentPrompt", { key, title: row.title });
   }

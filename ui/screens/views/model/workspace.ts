@@ -17,6 +17,7 @@ export type ProjectInfo = {
   id: string;
   key: string;
   name: string;
+  icon: string | null;
   color: string | null;
   archived: boolean;
   restricted: boolean;
@@ -73,6 +74,7 @@ export function projectInfo(id: string, state: ProjectState): ProjectInfo {
     id,
     key: state.key,
     name: state.name,
+    icon: state.icon ?? null,
     color: state.color ?? null,
     archived: state.archivedAt != null,
     restricted: state.restricted,

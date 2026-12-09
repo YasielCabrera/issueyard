@@ -68,6 +68,7 @@ import {
 } from "../screens/onboarding/account-step.js";
 import { UnreadMark } from "../screens/inbox/unread-mark.js";
 import { useCreateProject } from "../screens/project/create-project-host.js";
+import { Tile } from "../components/tile.js";
 import { t, type MessageKey } from "../strings/index.js";
 
 const ROLE_LABEL: Record<Role, MessageKey> = {
@@ -77,18 +78,19 @@ const ROLE_LABEL: Record<Role, MessageKey> = {
   guest: "role.guest",
 };
 
-/** The first letter of a workspace on its tile (12 §4.1). */
-function WorkspaceTile(props: { name: string; className?: string }) {
+/** A workspace's tile (12 §4.1): its icon on its color, else its first letter. */
+function WorkspaceTile(props: {
+  name: string;
+  icon?: string | null;
+  color?: string | null;
+}) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground",
-        props.className,
-      )}
-    >
-      {props.name.slice(0, 1).toUpperCase()}
-    </span>
+    <Tile
+      icon={props.icon}
+      color={props.color}
+      fallback={props.name.slice(0, 1).toUpperCase()}
+      className="size-6 rounded-md bg-primary text-xs font-semibold text-primary-foreground"
+    />
   );
 }
 
@@ -98,7 +100,8 @@ export function WorkspaceSwitcher() {
   const account = useAccount();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const name = workspace?.workspace.state.global.name ?? t("app.name");
+  const state = workspace?.workspace.state.global;
+  const name = state?.name ?? t("app.name");
   const memberships = account.status === "ready" ? account.memberships : [];
   const usable = memberships.length > 0 || workspace !== null;
   return (
@@ -111,7 +114,11 @@ export function WorkspaceSwitcher() {
               aria-label={t("switcher.open")}
               data-testid="workspace-switcher"
             >
-              <WorkspaceTile name={name} />
+              <WorkspaceTile
+                name={name}
+                icon={state?.icon}
+                color={state?.color}
+              />
               <span className="truncate font-medium">{name}</span>
               <ChevronDown className="ms-auto" />
             </SidebarMenuButton>
@@ -394,6 +401,9 @@ export function readableProjects(
 
 type Sort = "key" | "name";
 
+/** Up to this many visible projects, the switcher lists only All and Hidden. */
+export const FEW_PROJECTS = 3;
+
 function ProjectList(props: {
   workspaceId: string;
   slug: string;
@@ -441,9 +451,14 @@ function ProjectList(props: {
   );
   const pick = (ids: readonly string[]) =>
     ids.map((id) => byId.get(id)).filter((p) => p !== undefined);
+  // A short list fits on screen whole, so Starred and Recently opened would
+  // only repeat it.
+  const few =
+    readable.filter((p) => !lists.hidden.has(p.header.id)).length <=
+    FEW_PROJECTS;
   const groups: [MessageKey, ProjectDocument[]][] = [
-    ["switcher.group.starred", pick(lists.starred)],
-    ["switcher.group.recent", pick(lists.recent)],
+    ["switcher.group.starred", few ? [] : pick(lists.starred)],
+    ["switcher.group.recent", few ? [] : pick(lists.recent)],
     [
       "switcher.group.all",
       sorted.filter((p) => !lists.hidden.has(p.header.id)),

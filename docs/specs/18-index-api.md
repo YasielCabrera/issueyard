@@ -396,7 +396,7 @@ input MembershipInput { workspaceId: PHID! driveId: PHID! ownerUrl: URL! slug: S
 input DeviceInput { id: OID! label: String! switchboardKey: String! clientVersion: String! }   # label 1–60 characters
 input CreateWorkspaceInput { name: String! slug: String! }                        # name 1–80; slug per 03 and 12 §6.1
 type CreateWorkspaceResult { workspaceId: PHID! driveId: PHID! slug: String! }
-input CreateProjectInput { workspaceId: PHID! key: String! name: String! restricted: Boolean! = false }
+input CreateProjectInput { workspaceId: PHID! key: String! name: String! restricted: Boolean! = false icon: String color: String }
 type CreateProjectResult { projectId: PHID! driveId: PHID! key: String! }
 enum MovePhase { PREPARE FREEZE FINALIZE CANCEL }
 type SwitchboardRef { address: EthereumAddress appKey: String! url: URL }

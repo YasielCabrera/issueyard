@@ -70,7 +70,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Stop tracking a GitHub-linked issue | VC | v1 | M3 | [08](08-github-sync.md) | Never deletes the GitHub issue. |
 | Move issue to another project | IaP | v1 | M1 | [05](05-issues.md) | New number, alias kept. |
 | Watchers and auto-watch | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
-| Copy ID, link, title, branch name, agent prompt | IaP, VC | v1 | M1 | [05](05-issues.md) | |
+| Copy ID, link, title, agent prompt | IaP, VC | v1 | M1 | [05](05-issues.md) | |
 | Status history and time-in-status stats | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
 | Autosave with conflict banner (Reload / Keep mine) | VC | v1 | M1 | [05](05-issues.md) | |
 | Undo of the user's own last change | New | v1 | M1 | [05](05-issues.md#undo) | One gesture is one undo unit, made of inverse operations; offered while those operations are still the newest on the issue. |
@@ -138,7 +138,6 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Polling with ETags; webhooks on hosted Switchboards | VC, IaP | v1 | M3 | [08](08-github-sync.md) | D2. Polling in M3; app installations and webhooks in M8, on a self-hosted Switchboard with the team's own GitHub App (D19). |
 | Link PRs by branch name and magic words | IaP | v1 | M3 | [08](08-github-sync.md) | |
 | PR opened → review status, PR merged → done | VC, IaP | v1 | M3 | [08](08-github-sync.md) | Replaces VC auto-advance from threads. |
-| Copy branch name | IaP | v1 | M1 | [05](05-issues.md) | |
 | GitHub issue detail and timeline | VC | v1 | M3 | [08](08-github-sync.md) | |
 | CI check status on linked PRs | IaP | Later | — | — | |
 | Create a PR from an issue | IaP | Later | — | — | |

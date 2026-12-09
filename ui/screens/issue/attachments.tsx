@@ -5,14 +5,7 @@ import {
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { Issue } from "document-models/issue";
-import {
-  Copy,
-  Download,
-  FileText,
-  LoaderCircle,
-  RotateCw,
-  Trash2,
-} from "lucide-react";
+import { Copy, FileText, LoaderCircle, RotateCw, Trash2 } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -41,6 +34,11 @@ import { assertWritable } from "../../lib/reactor.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import type { IssueAction, IssueState } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
+import {
+  AttachmentViewer,
+  DownloadButton,
+  isImage,
+} from "./attachment-viewer.js";
 
 export const IMAGE_MAX = 10 * 1024 * 1024;
 export const FILE_MAX = 50 * 1024 * 1024;
@@ -240,7 +238,9 @@ export function AttachmentsSection(props: {
 }) {
   const uploads = usePending();
   const [removing, setRemoving] = useState<Attachment>();
+  const [viewing, setViewing] = useState<number | null>(null);
   if (props.attachments.length === 0) return null;
+  const images = props.attachments.filter(isImage);
   return (
     <section
       className="flex flex-col gap-2"
@@ -262,11 +262,20 @@ export function AttachmentsSection(props: {
               data-attachment={attachment.name}
               className="flex w-48 flex-col gap-1 rounded-md bg-muted p-2"
             >
-              {attachment.mimeType.startsWith("image/") ? (
-                <Thumbnail
-                  documentId={props.documentId}
-                  attachment={attachment}
-                />
+              {isImage(attachment) ? (
+                <button
+                  type="button"
+                  className="cursor-zoom-in rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  aria-label={t("issue.attachment.view", {
+                    name: attachment.name,
+                  })}
+                  onClick={() => setViewing(images.indexOf(attachment))}
+                >
+                  <Thumbnail
+                    documentId={props.documentId}
+                    attachment={attachment}
+                  />
+                </button>
               ) : (
                 <FileText
                   aria-hidden
@@ -360,6 +369,12 @@ export function AttachmentsSection(props: {
           );
         })}
       </ul>
+      <AttachmentViewer
+        documentId={props.documentId}
+        images={images}
+        index={viewing}
+        onIndex={setViewing}
+      />
       <Dialog
         open={!!removing}
         onOpenChange={(open) => !open && setRemoving(undefined)}
@@ -410,31 +425,5 @@ function Thumbnail(props: { documentId: string; attachment: Attachment }) {
       alt={props.attachment.name}
       className="h-20 w-full rounded-sm object-cover"
     />
-  );
-}
-
-function DownloadButton(props: { documentId: string; attachment: Attachment }) {
-  const client = useAttachments();
-  return (
-    <Button
-      size="icon"
-      variant="ghost"
-      className="size-6"
-      disabled={!client}
-      aria-label={t("issue.attachment.download", {
-        name: props.attachment.name,
-      })}
-      onClick={() =>
-        void client?.saveAttachment(
-          { documentId: props.documentId, ref: props.attachment.ref },
-          {
-            fileName: props.attachment.name,
-            mimeType: props.attachment.mimeType,
-          },
-        )
-      }
-    >
-      <Download aria-hidden />
-    </Button>
   );
 }
