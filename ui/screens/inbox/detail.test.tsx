@@ -57,7 +57,7 @@ const HOSTILE =
 
 describe("the detail pane", () => {
   // AC 14-9
-  it("renders an imported issue's hostile body inert", async () => {
+  it("renders an imported GitHub issue's hostile body inert", async () => {
     const alert = vi.fn();
     vi.stubGlobal("alert", alert);
     const tl = project({ key: "TL" });

@@ -772,7 +772,10 @@ export class World {
     });
   }
 
-  ticketOfIssue(number: number, githubRepoId?: number): TicketView | undefined {
+  ticketOfGitHubIssue(
+    number: number,
+    githubRepoId?: number,
+  ): TicketView | undefined {
     return this.tickets().find(
       (t) =>
         t.github?.number === number &&

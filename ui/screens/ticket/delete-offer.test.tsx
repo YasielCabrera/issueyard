@@ -80,10 +80,10 @@ describe("Delete in the ticket menu", () => {
     expect(await menuItems(native)).toContain(t("ticket.delete.open"));
     cleanup();
 
-    const issue = linked(
+    const githubIssue = linked(
       ticket({ projectId: tl.header.id, number: 42, by: ALICE }),
     );
-    const items = await menuItems(issue);
+    const items = await menuItems(githubIssue);
     expect(items).not.toContain(t("ticket.delete.open"));
     // The rest of the menu is still there, so the absence is Delete's alone.
     expect(items).toContain(t("ticket.copyTitle"));

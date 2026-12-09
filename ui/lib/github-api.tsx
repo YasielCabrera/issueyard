@@ -55,7 +55,7 @@ export type RepositoryStatus = {
   error: string | null;
   pausedUntil: string | null;
   importing: { imported: number; total: number | null } | null;
-  openIssueCount: number | null;
+  openGitHubIssueCount: number | null;
   /** `PENDING` while the mode-switch question is open (08 "Sync modes"). */
   modeSwitch?: "LOCAL" | "REMOTE" | "PENDING" | null;
   /** The last webhook delivery about the repository, on a hosted Switchboard. */
@@ -77,7 +77,7 @@ export type PickerRepository = {
   owner: string;
   name: string;
   private: boolean;
-  issuesEnabled: boolean;
+  githubIssuesEnabled: boolean;
   boundToProject: { projectId: string; key: string | null } | null;
 };
 
@@ -88,7 +88,7 @@ export type Preview = {
     /** The labels **Create all now** creates in the project. */
     missing?: { name: string; color: string }[];
   };
-  openIssues: number | null;
+  openGitHubIssues: number | null;
   resumable: number;
 };
 
@@ -106,15 +106,15 @@ export type TicketPushState = {
   publish: { queued: boolean; error: string | null } | null;
 };
 
-/** One untracked issue in the **Link GitHub issue** picker. */
-export type IssueChoice = {
+/** One untracked GitHub issue in the **Link GitHub issue** picker. */
+export type GitHubIssueChoice = {
   repositoryId: string;
   number: number;
   title: string;
   state: "OPEN" | "CLOSED";
 };
 
-export type IssueSnapshot = {
+export type GitHubIssueSnapshot = {
   title: string;
   description: string;
   labels: string[];
@@ -177,14 +177,14 @@ export interface GitHubApi {
   ticketState(ticketId: string): Promise<TicketPushState>;
   retry(ticketId: string, commentId?: string): Promise<{ queued: boolean }>;
   refreshTicket(ticketId: string): Promise<{ queued: boolean }>;
-  issues(projectId: string, query: string): Promise<IssueChoice[]>;
+  issues(projectId: string, query: string): Promise<GitHubIssueChoice[]>;
   issue(
     workspaceId: string,
     repositoryId: string,
     number: number,
-  ): Promise<IssueSnapshot>;
-  /** Every `LINK_ISSUE` field but `keep`, `revisionId` and `at`. */
-  prepareIssue(
+  ): Promise<GitHubIssueSnapshot>;
+  /** Every `LINK_GITHUB_ISSUE` field but `keep`, `revisionId` and `at`. */
+  prepareGitHubIssue(
     workspaceId: string,
     repositoryId: string,
     number: number,
@@ -436,7 +436,7 @@ export function httpGitHubApi(options: HttpOptions): GitHubApi {
         repositoryId,
         number: String(number),
       }),
-    prepareIssue: (workspaceId, repositoryId, number) =>
+    prepareGitHubIssue: (workspaceId, repositoryId, number) =>
       call("POST", "issue/prepare", {}, { workspaceId, repositoryId, number }),
   };
 }

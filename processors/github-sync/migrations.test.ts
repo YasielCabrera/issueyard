@@ -12,7 +12,7 @@ afterEach(async () => {
 });
 
 const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
-  issue_links: [
+  github_issue_links: [
     "workspace_id",
     "github_repo_id",
     "number",
@@ -47,7 +47,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "next_run_at",
   ],
   request_etags: ["repository_id", "url", "etag"],
-  issue_cursors: [
+  github_issue_cursors: [
     "workspace_id",
     "github_repo_id",
     "number",

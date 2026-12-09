@@ -40,16 +40,16 @@ import {
   type CommentJson,
   type Engine,
   type EnginePorts,
-  type IssueJson,
+  type GitHubIssueJson,
   type RepoContext,
 } from "./engine.js";
 import { GitHubError } from "./errors.js";
 import { logGitHub } from "./log.js";
 import {
-  issueStateOf,
+  githubIssueStateOf,
   loginOfAssignee,
   stateOfStatus,
-  type IssueState,
+  type GitHubIssueState,
   type SyncBase,
 } from "./merge.js";
 import type { SyncTables } from "./tables.js";
@@ -458,14 +458,14 @@ export class PushQueue {
     const { repository, client, binding } = context;
     const path = `/repos/${repository.owner}/${repository.name}/issues/${ticket.github.number}`;
     const etagKey = urlKey(path, {});
-    const before = await client.get<IssueJson>(path, undefined, {
+    const before = await client.get<GitHubIssueJson>(path, undefined, {
       etag: await this.tables.etag(binding.repositoryId, etagKey),
       budget: "interactive",
     });
     if (!before.notModified) {
-      const issue = this.expect(before, context).body;
+      const githubIssue = this.expect(before, context).body;
       await this.tables.setEtag(binding.repositoryId, etagKey, before.etag);
-      await this.engine.applyIssue(context, issue);
+      await this.engine.applyGitHubIssue(context, githubIssue);
       ticket = ticketOf(await this.ports.read(row.ticketId));
       if (!ticket?.github || ticket.github.tracking !== "TRACKED")
         return this.remove(row);
@@ -499,7 +499,7 @@ export class PushQueue {
               outgoing.description,
             ),
           );
-    let response = await client.patch<IssueJson>(
+    let response = await client.patch<GitHubIssueJson>(
       path,
       patchBody(outgoing, rendered),
     );
@@ -508,20 +508,26 @@ export class PushQueue {
       error = "GitHub rejected the description: too long";
       delete outgoing.description;
       if (!Object.keys(outgoing).length) return this.park(row, error);
-      response = await client.patch<IssueJson>(path, patchBody(outgoing));
+      response = await client.patch<GitHubIssueJson>(path, patchBody(outgoing));
     }
-    const issue = this.expect(response, context).body;
+    const githubIssue = this.expect(response, context).body;
 
     const sentLabels = outgoing.labels ?? [];
     for (const name of sentLabels)
-      if (!issue.labels.some((label) => lower(label.name) === lower(name)))
+      if (
+        !githubIssue.labels.some((label) => lower(label.name) === lower(name))
+      )
         rejected.push({
           field: "labels",
           value: name,
           message: `GitHub didn't accept: label ${name}`,
         });
     for (const login of outgoing.assignees ?? [])
-      if (!(issue.assignees ?? []).some((a) => lower(a.login) === lower(login)))
+      if (
+        !(githubIssue.assignees ?? []).some(
+          (a) => lower(a.login) === lower(login),
+        )
+      )
         rejected.push({
           field: "assignees",
           value: login,
@@ -530,22 +536,23 @@ export class PushQueue {
 
     const workspace = context.workspace;
     const pushed: Partial<SyncBase> = {};
-    if (outgoing.title !== undefined) pushed.title = issue.title;
+    if (outgoing.title !== undefined) pushed.title = githubIssue.title;
     if (outgoing.description !== undefined)
       pushed.bodyHash = remoteBodyHash(
-        issue.body,
-        await this.engine.bodyContext(workspace, issue.body),
+        githubIssue.body,
+        await this.engine.bodyContext(workspace, githubIssue.body),
       );
     if (outgoing.labels !== undefined)
-      pushed.labels = issue.labels.map((label) => label.name);
+      pushed.labels = githubIssue.labels.map((label) => label.name);
     if (outgoing.assignees !== undefined)
-      pushed.assignees = (issue.assignees ?? []).map((a) => a.login);
-    if (outgoing.state !== undefined) pushed.state = issueStateOf(issue);
+      pushed.assignees = (githubIssue.assignees ?? []).map((a) => a.login);
+    if (outgoing.state !== undefined)
+      pushed.state = githubIssueStateOf(githubIssue);
 
     const clean = await this.engine.mergeResponse(
       context,
       row.ticketId,
-      issue,
+      githubIssue,
       pushed,
     );
     const current = ticketOf(await this.ports.read(row.ticketId));
@@ -553,7 +560,7 @@ export class PushQueue {
     await this.ports.execute(row.ticketId, [
       Ticket.actions.markPushed({
         remoteUpdatedAt: clean
-          ? issue.updated_at
+          ? githubIssue.updated_at
           : current.github.remoteUpdatedAt,
         base: pushed,
         at: this.now().toISOString(),
@@ -656,7 +663,7 @@ export class PushQueue {
         out.assignees = capped;
     }
     if (!skip("state")) {
-      const local: IssueState = stateOfStatus(
+      const local: GitHubIssueState = stateOfStatus(
         ticket.statusId,
         project.statuses,
       );
@@ -973,10 +980,11 @@ export class PushQueue {
     const project = projectOf(await this.ports.read(ticket.projectId))!;
     const path = `/repos/${repository.owner}/${repository.name}/issues`;
 
-    let issue: IssueJson | null = null;
-    if (row.attemptAt) issue = await this.findPublished(context, ticket, row);
+    let githubIssue: GitHubIssueJson | null = null;
+    if (row.attemptAt)
+      githubIssue = await this.findPublished(context, ticket, row);
     let sent: { labels: string[]; assignees: string[] } | null = null;
-    if (!issue) {
+    if (!githubIssue) {
       const labels = ticket.labelIds.flatMap(
         (id) => project.labels.find((l) => l.id === id)?.name ?? [],
       );
@@ -998,46 +1006,48 @@ export class PushQueue {
         await this.renderContext(workspace, ticket.id, ticket.description),
       )}\n\n${publishMarker(workspace.id, ticket.id)}`;
       await this.update(row, { attemptAt: this.now() });
-      const response = await client.post<IssueJson>(path, {
+      const response = await client.post<GitHubIssueJson>(path, {
         title: ticket.title,
         body,
         labels: sent.labels,
         assignees: sent.assignees,
       });
       if (response.status === 410)
-        return this.park(row, "Issues are disabled on this repository.");
-      issue = this.expect(response, context).body;
+        return this.park(row, "GitHub issues are disabled on this repository.");
+      githubIssue = this.expect(response, context).body;
     }
     if (
       stateOfStatus(ticket.statusId, project.statuses) === "CLOSED" &&
-      issue.state !== "closed"
+      githubIssue.state !== "closed"
     ) {
-      const response = await client.patch<IssueJson>(
-        `${path}/${issue.number}`,
+      const response = await client.patch<GitHubIssueJson>(
+        `${path}/${githubIssue.number}`,
         stateRequest(ticket.statusId, project.statuses),
       );
-      issue = this.expect(response, context).body;
+      githubIssue = this.expect(response, context).body;
     }
     const current = ticketOf(await this.ports.read(row.ticketId));
     if (!current || current.github) return this.remove(row);
     await this.tables.putLink({
       workspaceId: binding.workspaceId,
       githubRepoId: binding.githubRepoId,
-      number: issue.number,
+      number: githubIssue.number,
       ticketId: current.id,
       projectId: current.projectId,
       tracking: "TRACKED",
       stoppedReason: null,
     });
     await this.ports.execute(current.id, [
-      await this.engine.linkAction(context, project, issue, current),
+      await this.engine.linkAction(context, project, githubIssue, current),
     ]);
     await this.remove(row);
     if (sent) {
       const rejected: Rejected[] = [];
       for (const login of sent.assignees)
         if (
-          !(issue.assignees ?? []).some((a) => lower(a.login) === lower(login))
+          !(githubIssue.assignees ?? []).some(
+            (a) => lower(a.login) === lower(login),
+          )
         )
           rejected.push({
             field: "assignees",
@@ -1065,12 +1075,12 @@ export class PushQueue {
     context: RepoContext,
     ticket: TicketView,
     row: QueueRow,
-  ): Promise<IssueJson | null> {
+  ): Promise<GitHubIssueJson | null> {
     const { repository, client } = context;
     const since = new Date(row.attemptAt!.getTime() - 60_000);
     const path = `/repos/${repository.owner}/${repository.name}/issues`;
     for (let page = 1; page <= 10; page++) {
-      const response = await client.get<IssueJson[]>(
+      const response = await client.get<GitHubIssueJson[]>(
         path,
         {
           state: "all",
@@ -1082,13 +1092,13 @@ export class PushQueue {
         },
         { budget: "interactive" },
       );
-      for (const issue of this.expect(response, context).body) {
-        const marker = publishMarkerOf(issue.body);
+      for (const githubIssue of this.expect(response, context).body) {
+        const marker = publishMarkerOf(githubIssue.body);
         if (
           marker?.workspaceId === context.workspace.id &&
           marker.ticketId === ticket.id
         )
-          return issue;
+          return githubIssue;
       }
       if (!response.nextPage) break;
     }
@@ -1120,7 +1130,7 @@ export class PushQueue {
   private expect<T>(
     response: GitHubResponse<T>,
     context: RepoContext,
-    what: "issue" | "comment" = "issue",
+    what: "githubIssue" | "comment" = "githubIssue",
   ): GitHubResponse<T> {
     if (response.status >= 200 && response.status < 300) return response;
     const name = `${context.repository.owner}/${context.repository.name}`;
@@ -1131,11 +1141,11 @@ export class PushQueue {
       if (/archived/i.test(message))
         throw new PushRefused(`${name} is archived on GitHub`);
       if (what === "comment" && /lock/i.test(message))
-        throw new PushRefused("The issue is locked on GitHub");
+        throw new PushRefused("The GitHub issue is locked");
       throw new PushRefused("GitHub refused the change.");
     }
     if (response.status === 404)
-      throw new PushRefused(`The issue can't be read on ${name}.`);
+      throw new PushRefused(`The GitHub issue can't be read on ${name}.`);
     if (response.status === 410)
       throw new PushRefused(`Issues are disabled on ${name}.`);
     if (response.status === 422)

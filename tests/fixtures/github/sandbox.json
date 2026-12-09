@@ -625,7 +625,7 @@
     "owner": "YasielCabrera",
     "name": "ticket-landia-sandbox",
     "githubRepoId": 1482898893,
-    "runIssue": 6,
+    "runGitHubIssue": 6,
     "editedTitle": "staging: edit renamed 1796357470313"
   }
 }

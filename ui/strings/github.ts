@@ -52,7 +52,7 @@ export const githubStrings = {
   "github.installations.checkAgain": "Check again",
 
   "github.repositories.description":
-    "GitHub repositories whose issues sync with this project's tickets.",
+    "GitHub repositories whose GitHub issues sync with this project's tickets.",
   "github.repositories.add": "Add repository",
   "github.repositories.bound":
     "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}",
@@ -62,13 +62,13 @@ export const githubStrings = {
   "github.repository.name": "{owner}/{name}",
   "github.repository.synced": "Synced {ago}",
   "github.repository.importing": "Importing {count}",
-  "github.repository.openIssues":
-    "{count, plural, one {# open issue} other {# open issues}}",
+  "github.repository.openGitHubIssues":
+    "{count, plural, one {# open GitHub issue} other {# open GitHub issues}}",
   "github.repository.paused": "Paused until {time} (rate limit)",
   "github.repository.syncNow": "Sync now",
   "github.repository.remove": "Remove",
   "github.repository.mode": "Mode",
-  "github.repository.intake": "New issues land in",
+  "github.repository.intake": "New GitHub issues land in",
   "github.repository.connection": "Connection",
   "github.repository.default": "Default repository",
   "github.repository.publishNew": "Publish new tickets",
@@ -86,14 +86,14 @@ export const githubStrings = {
   "github.remove.body":
     "Its tickets stop syncing and keep their content. Nothing changes on GitHub.",
   "github.add.description":
-    "Pick a repository the connection can read. Its open issues become tickets.",
+    "Pick a repository the connection can read. Its open GitHub issues become tickets.",
   "github.add.search": "Search repositories",
   "github.add.boundElsewhere": "Bound to {key}",
-  "github.add.issuesDisabled": "Issues off",
-  "github.add.closedSince": "Also import issues closed since",
+  "github.add.githubIssuesDisabled": "GitHub issues off",
+  "github.add.closedSince": "Also import GitHub issues closed since",
   "github.add.labels": "{matching} labels match, {toCreate} will be created",
-  "github.add.openIssues":
-    "{count, plural, one {# open issue} other {# open issues}} to import",
+  "github.add.openGitHubIssues":
+    "{count, plural, one {# open GitHub issue} other {# open GitHub issues}} to import",
   "github.add.resume":
     "{count, plural, one {Resume tracking # ticket} other {Resume tracking # tickets}}",
   "github.add.import": "Import",
@@ -123,7 +123,8 @@ export const githubStrings = {
   "ticket.github.stopped.TRANSFERRED": "transferred on GitHub",
   "ticket.github.stopped.MISSING": "can't be found on GitHub",
   "ticket.github.stopped.REPOSITORY_REMOVED": "repository removed",
-  "ticket.github.stopped.DUPLICATE_LINK": "another ticket tracks the issue",
+  "ticket.github.stopped.DUPLICATE_LINK":
+    "another ticket tracks the GitHub issue",
   "ticket.github.resume": "Resume tracking",
   "ticket.github.publishing": "Publishing to {repo}…",
   "ticket.github.publishFailed": "Couldn't publish to {repo}: {message}",
@@ -147,9 +148,9 @@ export const githubStrings = {
   "ticket.github.publish": "Publish to GitHub",
   "ticket.github.link": "Link GitHub issue",
   "ticket.github.linkBody":
-    "Pick an issue of this project's repositories that no ticket tracks.",
-  "ticket.github.linkSearch": "Search issues",
-  "ticket.github.issueNumber": "#{number}",
+    "Pick a GitHub issue of this project's repositories that no ticket tracks.",
+  "ticket.github.linkSearch": "Search GitHub issues",
+  "ticket.github.githubIssueNumber": "#{number}",
   "ticket.github.keepWhich": "Which title and description to keep?",
   "ticket.github.keepGitHub": "GitHub's",
   "ticket.github.keepTicket": "This ticket's",
@@ -163,7 +164,7 @@ export const githubStrings = {
   "github.add.createLabels": "Create all now",
   "github.add.labelsCreated": "Labels created",
   "github.add.large":
-    "{count, plural, other {# open issues}} will become tickets. Import all of them?",
+    "{count, plural, other {# open GitHub issues}} will become tickets. Import all of them?",
   "github.add.importAnyway": "Import all",
   "github.modeSwitch.pending":
     "Two-way sync is waiting for an answer: send local changes or take GitHub's values.",

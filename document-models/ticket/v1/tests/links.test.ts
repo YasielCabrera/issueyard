@@ -49,7 +49,7 @@ describe("ADD_LINK", () => {
   });
 
   it.each([
-    ["ISSUE", "github.com/acme/api#12"],
+    ["GITHUB_ISSUE", "github.com/acme/api#12"],
     ["BRANCH", "github.com/acme/api@feature/Login"],
     ["URL", "https://example.com/docs?page=2"],
     ["URL", "http://localhost:3000"],
@@ -81,7 +81,7 @@ describe("ADD_LINK", () => {
   it.each([
     ["PULL_REQUEST", "github.com/Acme/api#30"],
     ["PULL_REQUEST", "acme/api#30"],
-    ["ISSUE", "github.com/acme/api#0"],
+    ["GITHUB_ISSUE", "github.com/acme/api#0"],
     ["BRANCH", "github.com/acme/api"],
     ["URL", "HTTPS://example.com/a"],
     ["URL", "https://example.com/a#top"],
@@ -168,7 +168,7 @@ describe("UPDATE_LINK_SNAPSHOT", () => {
       created(),
       actions.addLink({
         id: "issue",
-        kind: "ISSUE",
+        kind: "GITHUB_ISSUE",
         key: "github.com/acme/api#12",
         source: "USER",
         at,

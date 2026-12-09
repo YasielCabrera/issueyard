@@ -163,7 +163,7 @@ export function valueOptions(
         label: enumLabel(field, v),
       }));
     case "link":
-      return ["PULL_REQUEST", "BRANCH", "ISSUE", "URL"].map((v) => ({
+      return ["PULL_REQUEST", "BRANCH", "GITHUB_ISSUE", "URL"].map((v) => ({
         value: v,
         label: enumLabel(field, v),
       }));

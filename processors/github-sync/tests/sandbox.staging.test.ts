@@ -42,7 +42,7 @@ let token = "";
 let login = "";
 let world: World;
 let repositoryId = "";
-let runIssue = 0;
+let runGitHubIssue = 0;
 let recording = newRecording();
 let recordingOn = true;
 
@@ -84,7 +84,7 @@ beforeAll(async () => {
     await github<{ title: string }[]>(
       `/repos/${OWNER}/${NAME}/issues?state=open&per_page=100`,
     )
-  ).some((issue) => issue.title === "staging: import fixture");
+  ).some((githubIssue) => githubIssue.title === "staging: import fixture");
   if (!fixture)
     await github(`/repos/${OWNER}/${NAME}/issues`, {
       method: "POST",
@@ -94,7 +94,7 @@ beforeAll(async () => {
         labels: ["staging"],
       }),
     });
-  runIssue = (
+  runGitHubIssue = (
     await github<{ number: number }>(`/repos/${OWNER}/${NAME}/issues`, {
       method: "POST",
       body: JSON.stringify({
@@ -104,14 +104,16 @@ beforeAll(async () => {
     })
   ).number;
 
-  // GitHub's issue list trails a new issue by a few seconds.
+  // GitHub's issue list trails a new GitHub issue by a few seconds.
   for (let wait = 0; wait < 30; wait++) {
     const listed = await github<{ number: number; title: string }[]>(
       `/repos/${OWNER}/${NAME}/issues?state=open&per_page=100`,
     );
     if (
-      listed.some((issue) => issue.number === runIssue) &&
-      listed.some((issue) => issue.title === "staging: import fixture")
+      listed.some((githubIssue) => githubIssue.number === runGitHubIssue) &&
+      listed.some(
+        (githubIssue) => githubIssue.title === "staging: import fixture",
+      )
     )
       break;
     await sleep(1_000);
@@ -141,13 +143,13 @@ beforeAll(async () => {
     owner: OWNER,
     name: NAME,
     githubRepoId: repo.id,
-    runIssue,
+    runGitHubIssue,
   };
 }, 120_000);
 
 afterAll(async () => {
-  if (runIssue)
-    await github(`/repos/${OWNER}/${NAME}/issues/${runIssue}`, {
+  if (runGitHubIssue)
+    await github(`/repos/${OWNER}/${NAME}/issues/${runGitHubIssue}`, {
       method: "PATCH",
       body: JSON.stringify({ state: "closed", state_reason: "completed" }),
     }).catch(() => undefined);
@@ -162,7 +164,7 @@ describe("the sandbox repository", () => {
     async () => {
       const titles = world.tickets().map((ticket) => ticket.title);
       expect(titles).toContain("staging: import fixture");
-      expect(world.ticketOfIssue(runIssue)).toBeDefined();
+      expect(world.ticketOfGitHubIssue(runGitHubIssue)).toBeDefined();
       expect(world.projectView().labels.map((label) => label.name)).toContain(
         "staging",
       );
@@ -179,9 +181,9 @@ describe("the sandbox repository", () => {
     { timeout: 150_000 },
     async () => {
       const title = `staging: edit renamed ${Date.now()}`;
-      const ticketId = world.ticketOfIssue(runIssue)!.id;
+      const ticketId = world.ticketOfGitHubIssue(runGitHubIssue)!.id;
       const started = Date.now();
-      await github(`/repos/${OWNER}/${NAME}/issues/${runIssue}`, {
+      await github(`/repos/${OWNER}/${NAME}/issues/${runGitHubIssue}`, {
         method: "PATCH",
         body: JSON.stringify({ title }),
       });

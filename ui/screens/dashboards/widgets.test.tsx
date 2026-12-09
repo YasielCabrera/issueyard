@@ -281,14 +281,14 @@ describe("github_sync_health", () => {
           repositoryId: "r1",
           lastSyncedAt: "2026-12-01T00:00:00.000Z",
           lastError: "rate limited",
-          openIssueCount: 3,
+          openGitHubIssueCount: 3,
         },
       ],
     });
     return view;
   }
 
-  it("lists each bound repository with mode, error, issues and conflicts", async () => {
+  it("lists each bound repository with mode, error, GitHub issues and conflicts", async () => {
     const api = new FakeDashboardsApi();
     api.conflicts = [
       { projectId: TL.id, githubRepo: "acme/api", linked: 5, conflicts: 2 },
@@ -308,7 +308,7 @@ describe("github_sync_health", () => {
     });
   });
 
-  it("prefers the live last sync and open issues when the owner answers", async () => {
+  it("prefers the live last sync and open GitHub issues when the owner answers", async () => {
     const api = new FakeDashboardsApi();
     const github = {
       status: () =>
@@ -323,7 +323,7 @@ describe("github_sync_health", () => {
               error: null,
               pausedUntil: null,
               importing: null,
-              openIssueCount: 9,
+              openGitHubIssueCount: 9,
             },
           ],
           connections: [],

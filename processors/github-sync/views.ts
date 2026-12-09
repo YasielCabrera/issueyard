@@ -8,7 +8,7 @@ import type { BodyContext } from "./body.js";
 import type {
   Assignee,
   ConflictRemote,
-  IssueState,
+  GitHubIssueState,
   MemberLogin,
   StatusInfo,
   SyncBase,
@@ -114,7 +114,7 @@ export type TicketGitHub = {
   number: number;
   nodeId: string;
   url: string;
-  state: IssueState;
+  state: GitHubIssueState;
   stateReason: string | null;
   remoteUpdatedAt: string;
   tracking: "TRACKED" | "STOPPED";

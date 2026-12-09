@@ -510,23 +510,23 @@ describe("GitHub and the posting switch", () => {
   };
   const statusNamed = (name: string) =>
     statuses.find((status) => status.name === name)!.id;
-  let issues = 0;
+  let githubIssues = 0;
 
-  /** A ticket linked to an issue of the repository, tracked, signed by the bot. */
+  /** A ticket linked to a GitHub issue of the repository, tracked, signed by the bot. */
   async function tracked(syncMode: keyof typeof repositories) {
     const title = `Tracked in ${syncMode}`;
     const id = await tracker.createTicket(workspace, projectId, title);
-    issues += 1;
+    githubIssues += 1;
     await asBot(
       id,
-      Ticket.actions.linkIssue({
+      Ticket.actions.linkGithubIssue({
         repositoryId: repositories[syncMode],
         githubRepoId: { TWO_WAY: 901, IMPORT: 902, OFF: 903 }[syncMode],
         owner: "acme",
         name: syncMode.toLowerCase(),
-        number: issues,
-        nodeId: `I_${issues}`,
-        url: `https://github.com/acme/${syncMode.toLowerCase()}/issues/${issues}`,
+        number: githubIssues,
+        nodeId: `I_${githubIssues}`,
+        url: `https://github.com/acme/${syncMode.toLowerCase()}/issues/${githubIssues}`,
         state: "OPEN",
         stateReason: null,
         author: "octocat",

@@ -69,7 +69,7 @@ function fakeApi(calls: ReturnType<typeof mocks>): GitHubApi {
     refreshTicket: never,
     issues: never,
     issue: never,
-    prepareIssue: never,
+    prepareGitHubIssue: never,
   };
 }
 
@@ -272,7 +272,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
       BOT,
     );
 
-  it("creates the missing labels now and confirms an import of more than 1,000 issues", async () => {
+  it("creates the missing labels now and confirms an import of more than 1,000 GitHub issues", async () => {
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
       project({ key: "TL" }),
@@ -287,7 +287,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
               owner: "acme",
               name: "api",
               private: true,
-              issuesEnabled: true,
+              githubIssuesEnabled: true,
               boundToProject: null,
             },
           ],
@@ -303,7 +303,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
               { name: "ops", color: "#123456" },
             ],
           },
-          openIssues: 1342,
+          openGitHubIssues: 1342,
           resumable: 0,
         }),
     };
@@ -378,7 +378,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
           error: null,
           pausedUntil: null,
           importing: null,
-          openIssueCount: null,
+          openGitHubIssueCount: null,
           modeSwitch: "PENDING",
         },
       ],

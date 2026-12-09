@@ -102,7 +102,7 @@ export const dashboardStrings = {
     "Initiatives with their progress and health.",
   "dashboards.type.github_sync_health": "GitHub sync health",
   "dashboards.type.github_sync_health.description":
-    "Per repository: mode, last sync, errors, open issues and conflicts.",
+    "Per repository: mode, last sync, errors, open GitHub issues and conflicts.",
 
   "dashboards.config.filters": "Filters (JSON)",
   "dashboards.config.measure": "Measure",
@@ -156,7 +156,7 @@ export const dashboardStrings = {
   "dashboards.github.mode.TWO_WAY": "Two-way",
   "dashboards.github.lastSync": "Last sync",
   "dashboards.github.never": "Never",
-  "dashboards.github.issues": "Open issues",
+  "dashboards.github.issues": "Open GitHub issues",
   "dashboards.github.conflicts": "Conflicts",
 
   "dashboards.history.title": "Status history",

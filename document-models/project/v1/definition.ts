@@ -110,7 +110,7 @@ export const RepositorySyncStatus = ph.object("RepositorySyncStatus", {
     repositoryId: ph.OID({ required: true }),
     lastSyncedAt: ph.DateTime(),
     lastError: ph.String(),
-    openIssueCount: ph.Int(),
+    openGitHubIssueCount: ph.Int(),
   },
 });
 

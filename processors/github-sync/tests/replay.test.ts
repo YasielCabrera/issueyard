@@ -22,7 +22,7 @@ describe("the sandbox recording", () => {
       owner: string;
       name: string;
       githubRepoId: number;
-      runIssue: number;
+      runGitHubIssue: number;
       editedTitle: string;
     };
     const clock = new TestClock(recording.startedAt);
@@ -41,7 +41,7 @@ describe("the sandbox recording", () => {
     expect(world.tickets().map((ticket) => ticket.title)).toContain(
       "staging: import fixture",
     );
-    const ticketId = world.ticketOfIssue(meta.runIssue)!.id;
+    const ticketId = world.ticketOfGitHubIssue(meta.runGitHubIssue)!.id;
     for (
       let run = 0;
       run < 30 && world.ticket(ticketId).title !== meta.editedTitle;

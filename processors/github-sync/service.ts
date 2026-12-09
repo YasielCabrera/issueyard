@@ -150,10 +150,10 @@ export class GithubSyncService {
         }
       } else if (documentType === "ticket-landia/ticket") {
         if (
-          type === "LINK_ISSUE" ||
+          type === "LINK_GITHUB_ISSUE" ||
           type === "STOP_TRACKING" ||
           type === "RESUME_TRACKING" ||
-          type === "REPOINT_ISSUE"
+          type === "REPOINT_GITHUB_ISSUE"
         )
           await this.linkChanged(entry);
         await this.ticketOperation(entry);
@@ -214,7 +214,7 @@ export class GithubSyncService {
     }
     if (
       type === "RESOLVE_CONFLICT" ||
-      type === "LINK_ISSUE" ||
+      type === "LINK_GITHUB_ISSUE" ||
       type === "RESUME_TRACKING"
     )
       return this.push.enqueue(ticketId, { delayMs: PUSH_CLOSE_MS });
@@ -605,7 +605,7 @@ export class GithubSyncService {
     await this.tables.unbind(id);
   }
 
-  /** Keeps the issue link table in step with `Ticket.github`, whoever changed it. */
+  /** Keeps the GitHub issue link table in step with `Ticket.github`, whoever changed it. */
   private async linkChanged(entry: Entry): Promise<void> {
     const ticket =
       ticketOf(stateDocument(entry)) ??
@@ -628,7 +628,7 @@ export class GithubSyncService {
 
   /**
    * Rebuilds what documents can rebuild, when the tables lost it: the
-   * bindings from `Project.repositories`, the issue link table from
+   * bindings from `Project.repositories`, the GitHub issue link table from
    * `Ticket.github` and the comment map from `Comment.github`. Cursors and
    * ETags start again, which costs one full poll.
    */
@@ -854,7 +854,7 @@ export class GithubSyncService {
         importing: run?.importState
           ? { imported: run.importState.imported, total: run.importState.total }
           : null,
-        openIssueCount: run?.openIssueCount ?? null,
+        openGitHubIssueCount: run?.openGitHubIssueCount ?? null,
         modeSwitch: binding.modeSwitchKeep,
         statusHolds: await this.statusHolds(binding.projectId),
       });
@@ -872,7 +872,7 @@ export class GithubSyncService {
     return { repositories: out, connections, deviceFlow: !!this.clientId() };
   }
 
-  /** The binding preview: label mapping, open issues, tickets that can resume (08 "Binding"). */
+  /** The binding preview: label mapping, open GitHub issues, tickets that can resume (08 "Binding"). */
   async preview(input: {
     workspaceId: string;
     projectId: string;
@@ -925,15 +925,15 @@ export class GithubSyncService {
             color: `#${(label.color || "ededed").replace(/^#/, "")}`,
           })),
       },
-      openIssues: search.status === 200 ? search.body.total_count : null,
+      openGitHubIssues: search.status === 200 ? search.body.total_count : null,
       resumable,
     };
   }
 
   /**
    * **Resume tracking N tickets** (08 "Binding"): for each ticket of this
-   * project stopped with `REPOSITORY_REMOVED` whose issue lives in the new
-   * binding's repository, as the bot: `REPOINT_ISSUE` when the owner or
+   * project stopped with `REPOSITORY_REMOVED` whose GitHub issue lives in the new
+   * binding's repository, as the bot: `REPOINT_GITHUB_ISSUE` when the owner or
    * name changed, then `RESUME_TRACKING` with the new binding's id.
    */
   async resumeTracking(repositoryId: string): Promise<number> {
@@ -968,7 +968,7 @@ export class GithubSyncService {
       const actions = [];
       if (github.owner !== repository.owner || github.name !== repository.name)
         actions.push(
-          Ticket.actions.repointIssue({
+          Ticket.actions.repointGithubIssue({
             repositoryId,
             githubRepoId: binding.githubRepoId,
             owner: repository.owner,

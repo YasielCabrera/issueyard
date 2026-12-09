@@ -18,7 +18,7 @@ async function restrictedWorld() {
   await world.project("WEB", { readers: [] });
   await world.connectGhCli();
   const repo = world.github.addRepo({ owner: "acme", name: "api" });
-  world.github.addIssue(repo, {
+  world.github.addGitHubIssue(repo, {
     title: "Secret",
     body: "Body",
     labels: ["new-label"],
@@ -30,7 +30,7 @@ async function restrictedWorld() {
 
 describe("restricted project repositories", () => {
   // AC 08-47
-  it("hides a restricted project's repositories and issues from a member outside its roster, and shows them once the roster holds the member", async () => {
+  it("hides a restricted project's repositories and GitHub issues from a member outside its roster, and shows them once the roster holds the member", async () => {
     const repositoryId = await restrictedWorld();
     const status = async (caller: string) =>
       (
@@ -38,7 +38,7 @@ describe("restricted project repositories", () => {
           query: { workspaceId: WORKSPACE_ID },
         })) as { body: { repositories: unknown[] } }
       ).body.repositories;
-    const issue = (caller: string) =>
+    const githubIssue = (caller: string) =>
       world.route("GET", "github/issue", caller, {
         query: { workspaceId: WORKSPACE_ID, repositoryId, number: "1" },
       });
@@ -52,7 +52,7 @@ describe("restricted project repositories", () => {
 
     expect(await status(ALICE)).toHaveLength(1);
     expect(await status(BOB)).toHaveLength(0);
-    expect((await issue(BOB)).status).toBe(404);
+    expect((await githubIssue(BOB)).status).toBe(404);
     const before = labelWrites();
     expect((await prepare(BOB)).status).toBe(404);
     expect(labelWrites()).toBe(before);
@@ -63,7 +63,7 @@ describe("restricted project repositories", () => {
       }
     ).members.push(BOB);
     expect(await status(BOB)).toHaveLength(1);
-    expect((await issue(BOB)).status).toBe(200);
+    expect((await githubIssue(BOB)).status).toBe(200);
     expect((await prepare(BOB)).status).toBe(200);
   });
 });

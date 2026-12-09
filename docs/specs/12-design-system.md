@@ -375,12 +375,12 @@ One content component in three containers. The order of the body and the propert
 - **Header:** panel header (§4.3) in the panel, breadcrumb in the page.
 - **Notices:** inline banners (§4.4).
 - **Title:** `text-lg font-semibold leading-snug`, auto-growing.
-- **GitHub line** (linked tickets): mark, `owner/repo#123`, issue state pill, sync state in `text-xs muted`.
+- **GitHub line** (linked tickets): mark, `owner/repo#123`, GitHub issue state pill, sync state in `text-xs muted`.
 - **Description:** `.tl-md`.
 - **Add bar:** ghost `sm` buttons.
 - **Properties:** full page from 1280 px: rows of a `text-xs muted` label (96 px) and a ghost value control. Panel and narrow page: one wrapping row of pills.
 - **Sections:** each a `text-sm font-medium` heading with a count and a `+`, no box. Plan rows show `P1`, title, Draft or Ready pill, open comment count and updated by; sub-tickets show a progress bar; link rows end with a state pill.
-- **GitHub section** (linked tickets): the issue line again with Refresh and Open on GitHub, then the GitHub tab ([08](08-github-sync.md#ticket-detail)).
+- **GitHub section** (linked tickets): the GitHub issue line again with Refresh and Open on GitHub, then the GitHub tab ([08](08-github-sync.md#ticket-detail)).
 - **Status history:** a section like the others; bar segments and lanes in the status colors ([11](11-notifications-and-dashboards.md#status-history-on-a-ticket)).
 - **Activity and comments:** compact activity lines (`text-xs muted`, actor and change); comments with 24 px avatar, author, time, body (`.tl-md`), reactions, one level of replies indented 32 px. Agents get a square avatar with a bot icon and "Claude Code (for Alice)"; GitHub-synced comments show the GitHub mark; internal comments show an "Internal" pill with a lock icon. The composer sits at the end with an Internal toggle.
 

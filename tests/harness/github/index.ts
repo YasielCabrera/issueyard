@@ -15,7 +15,7 @@ export type GitHubUser = { login: string; id: number };
 
 export type Label = { name: string; color: string; description?: string };
 
-export type IssueState = {
+export type GitHubIssueState = {
   id: number;
   node_id: string;
   number: number;
@@ -47,7 +47,7 @@ export type PullState = {
 export type CommentState = {
   id: number;
   node_id: string;
-  issueNumber: number;
+  githubIssueNumber: number;
   body: string;
   user: GitHubUser;
   created_at: string;
@@ -62,7 +62,7 @@ export type RepoState = {
   private: boolean;
   has_issues: boolean;
   default_branch: string;
-  issues: IssueState[];
+  issues: GitHubIssueState[];
   comments: CommentState[];
   labels: Label[];
   /** Logins that can read the repository; empty means every known user. */
@@ -248,18 +248,18 @@ export class GitHubDouble {
     return found;
   }
 
-  addIssue(
+  addGitHubIssue(
     repo: RepoState,
-    input: Partial<Omit<IssueState, "labels" | "assignees" | "user">> & {
+    input: Partial<Omit<GitHubIssueState, "labels" | "assignees" | "user">> & {
       title: string;
       labels?: (string | Label)[];
       assignees?: string[];
       user?: string;
       at?: number;
     },
-  ): IssueState {
+  ): GitHubIssueState {
     const at = githubTime(input.at ?? this.now());
-    const issue: IssueState = {
+    const githubIssue: GitHubIssueState = {
       id: this.id(),
       node_id: `I_${this.id()}`,
       number: this.nextNumber(repo),
@@ -280,15 +280,15 @@ export class GitHubDouble {
       locked: false,
       ...(input.pull ? { pull: input.pull } : {}),
     };
-    repo.issues.push(issue);
-    return issue;
+    repo.issues.push(githubIssue);
+    return githubIssue;
   }
 
   addPull(
     repo: RepoState,
     input: { title: string; head: string; body?: string; draft?: boolean },
-  ): IssueState {
-    return this.addIssue(repo, {
+  ): GitHubIssueState {
+    return this.addGitHubIssue(repo, {
       title: input.title,
       body: input.body ?? null,
       pull: {
@@ -301,7 +301,7 @@ export class GitHubDouble {
   }
 
   /** An edit on GitHub: changes the fields and moves `updated_at`. */
-  editIssue(
+  editGitHubIssue(
     repo: RepoState,
     number: number,
     patch: Partial<{
@@ -314,42 +314,46 @@ export class GitHubDouble {
       milestone: { title: string } | null;
     }>,
     at = this.now(),
-  ): IssueState {
-    const issue = this.issue(repo, number);
-    if (patch.title !== undefined) issue.title = patch.title;
-    if (patch.body !== undefined) issue.body = patch.body;
+  ): GitHubIssueState {
+    const githubIssue = this.issue(repo, number);
+    if (patch.title !== undefined) githubIssue.title = patch.title;
+    if (patch.body !== undefined) githubIssue.body = patch.body;
     if (patch.labels)
-      issue.labels = patch.labels.map((label) => this.labelOf(repo, label));
+      githubIssue.labels = patch.labels.map((label) =>
+        this.labelOf(repo, label),
+      );
     if (patch.assignees)
-      issue.assignees = patch.assignees.map((login) => this.userNamed(login));
-    if (patch.state && patch.state !== issue.state) {
-      issue.state = patch.state;
-      issue.closed_at = patch.state === "closed" ? githubTime(at) : null;
-      issue.state_reason =
+      githubIssue.assignees = patch.assignees.map((login) =>
+        this.userNamed(login),
+      );
+    if (patch.state && patch.state !== githubIssue.state) {
+      githubIssue.state = patch.state;
+      githubIssue.closed_at = patch.state === "closed" ? githubTime(at) : null;
+      githubIssue.state_reason =
         patch.state_reason ??
         (patch.state === "closed" ? "completed" : "reopened");
     } else if (patch.state_reason !== undefined)
-      issue.state_reason = patch.state_reason;
-    if (patch.milestone !== undefined) issue.milestone = patch.milestone;
-    issue.updated_at = githubTime(at);
-    return issue;
+      githubIssue.state_reason = patch.state_reason;
+    if (patch.milestone !== undefined) githubIssue.milestone = patch.milestone;
+    githubIssue.updated_at = githubTime(at);
+    return githubIssue;
   }
 
-  deleteIssue(repo: RepoState, number: number): void {
+  deleteGitHubIssue(repo: RepoState, number: number): void {
     this.issue(repo, number).gone = "deleted";
   }
 
-  /** Moves the issue to `target` under a new number; the old URL answers `301`. */
-  transferIssue(repo: RepoState, number: number, target: RepoState) {
-    const issue = this.issue(repo, number);
-    const moved: IssueState = {
-      ...issue,
+  /** Moves the GitHub issue to `target` under a new number; the old URL answers `301`. */
+  transferGitHubIssue(repo: RepoState, number: number, target: RepoState) {
+    const githubIssue = this.issue(repo, number);
+    const moved: GitHubIssueState = {
+      ...githubIssue,
       number: this.nextNumber(target),
       updated_at: githubTime(this.now()),
     };
     delete moved.gone;
     target.issues.push(moved);
-    issue.gone = {
+    githubIssue.gone = {
       owner: target.owner,
       name: target.name,
       number: moved.number,
@@ -366,7 +370,7 @@ export class GitHubDouble {
     const comment: CommentState = {
       id: this.id(),
       node_id: `IC_${this.id()}`,
-      issueNumber: number,
+      githubIssueNumber: number,
       body: input.body,
       user: this.userNamed(input.user ?? "octocat"),
       created_at: at,
@@ -386,7 +390,7 @@ export class GitHubDouble {
   deleteComment(repo: RepoState, id: number) {
     const comment = repo.comments.find((item) => item.id === id)!;
     comment.deleted = true;
-    this.issue(repo, comment.issueNumber).comments -= 1;
+    this.issue(repo, comment.githubIssueNumber).comments -= 1;
   }
 
   /** Overrides one route; the newest override wins. */
@@ -770,7 +774,10 @@ export class GitHubDouble {
           )
         : undefined;
       const open = (repo?.issues ?? []).filter(
-        (issue) => !issue.gone && !issue.pull && issue.state === "open",
+        (githubIssue) =>
+          !githubIssue.gone &&
+          !githubIssue.pull &&
+          githubIssue.state === "open",
       );
       return ok({ total_count: open.length, items: [] });
     }
@@ -821,27 +828,27 @@ export class GitHubDouble {
           body: { message: "Issues are disabled for this repo" },
         };
       return this.page(
-        this.listIssues(repo, query, false).map((issue) =>
-          this.issueJson(repo, issue),
+        this.listGitHubIssues(repo, query, false).map((githubIssue) =>
+          this.githubIssueJson(repo, githubIssue),
         ),
         query,
         base + rest,
       );
     }
     if (rest === "/issues" && method === "POST") {
-      const issue = this.addIssue(repo, {
+      const githubIssue = this.addGitHubIssue(repo, {
         title: String(input.title),
         body: (input.body as string) ?? null,
         labels: (input.labels as string[]) ?? [],
         assignees: (input.assignees as string[]) ?? [],
         user: user.login,
       });
-      return { status: 201, body: this.issueJson(repo, issue) };
+      return { status: 201, body: this.githubIssueJson(repo, githubIssue) };
     }
     if (rest === "/pulls" && method === "GET")
       return this.page(
-        this.listIssues(repo, query, true).map((issue) =>
-          this.pullJson(repo, issue),
+        this.listGitHubIssues(repo, query, true).map((githubIssue) =>
+          this.pullJson(repo, githubIssue),
         ),
         query,
         base + rest,
@@ -881,21 +888,23 @@ export class GitHubDouble {
         return { status: 204 };
       }
     }
-    const issueComments = /^\/issues\/(\d+)\/comments$/.exec(rest);
-    if (issueComments) {
-      const number = Number(issueComments[1]);
-      const issue = repo.issues.find((item) => item.number === number);
-      if (!issue) return notFound();
+    const githubIssueComments = /^\/issues\/(\d+)\/comments$/.exec(rest);
+    if (githubIssueComments) {
+      const number = Number(githubIssueComments[1]);
+      const githubIssue = repo.issues.find((item) => item.number === number);
+      if (!githubIssue) return notFound();
       if (method === "GET")
         return this.page(
           repo.comments
-            .filter((item) => item.issueNumber === number && !item.deleted)
+            .filter(
+              (item) => item.githubIssueNumber === number && !item.deleted,
+            )
             .map((item) => this.commentJson(repo, item)),
           query,
           base + rest,
         );
       if (method === "POST") {
-        if (issue.locked)
+        if (githubIssue.locked)
           return { status: 403, body: { message: "Issue is locked" } };
         const made = this.addComment(repo, number, {
           body: String(input.body),
@@ -904,31 +913,31 @@ export class GitHubDouble {
         return { status: 201, body: this.commentJson(repo, made) };
       }
     }
-    const issueMatch = /^\/issues\/(\d+)(\/[a-z]+)?$/.exec(rest);
-    if (issueMatch) {
-      const issue = repo.issues.find(
-        (item) => item.number === Number(issueMatch[1]),
+    const githubIssueMatch = /^\/issues\/(\d+)(\/[a-z]+)?$/.exec(rest);
+    if (githubIssueMatch) {
+      const githubIssue = repo.issues.find(
+        (item) => item.number === Number(githubIssueMatch[1]),
       );
-      if (!issue) return notFound();
-      if (issueMatch[2]) return ok([]);
-      if (issue.gone === "deleted")
+      if (!githubIssue) return notFound();
+      if (githubIssueMatch[2]) return ok([]);
+      if (githubIssue.gone === "deleted")
         return { status: 410, body: { message: "This issue was deleted" } };
-      if (issue.gone)
+      if (githubIssue.gone)
         return {
           status: 301,
           body: { message: "Moved Permanently" },
           headers: {
-            location: `https://${API_HOST}/repos/${issue.gone.owner}/${issue.gone.name}/issues/${issue.gone.number}`,
+            location: `https://${API_HOST}/repos/${githubIssue.gone.owner}/${githubIssue.gone.name}/issues/${githubIssue.gone.number}`,
           },
         };
-      if (method === "GET") return ok(this.issueJson(repo, issue));
+      if (method === "GET") return ok(this.githubIssueJson(repo, githubIssue));
       if (method === "PATCH") {
         if (repo.archived)
           return {
             status: 403,
             body: { message: "Repository was archived so is read-only." },
           };
-        this.editIssue(repo, issue.number, {
+        this.editGitHubIssue(repo, githubIssue.number, {
           ...(typeof input.title === "string" ? { title: input.title } : {}),
           ...(input.body !== undefined ? { body: input.body as string } : {}),
           ...(input.labels ? { labels: input.labels as string[] } : {}),
@@ -940,26 +949,26 @@ export class GitHubDouble {
             ? { state_reason: input.state_reason as string }
             : {}),
         });
-        return ok(this.issueJson(repo, issue));
+        return ok(this.githubIssueJson(repo, githubIssue));
       }
     }
     return notFound();
   }
 
   /** GitHub's issue list: state, since, sort, direction; PRs included unless `pulls`. */
-  private listIssues(
+  private listGitHubIssues(
     repo: RepoState,
     query: Record<string, string>,
     pulls: boolean,
-  ): IssueState[] {
+  ): GitHubIssueState[] {
     const state = query.state ?? "open";
     const since = query.since ? Date.parse(query.since) : 0;
     const sort = query.sort === "updated" ? "updated_at" : "created_at";
     return repo.issues
-      .filter((issue) => !issue.gone)
-      .filter((issue) => (pulls ? !!issue.pull : true))
-      .filter((issue) => state === "all" || issue.state === state)
-      .filter((issue) => Date.parse(issue.updated_at) >= since)
+      .filter((githubIssue) => !githubIssue.gone)
+      .filter((githubIssue) => (pulls ? !!githubIssue.pull : true))
+      .filter((githubIssue) => state === "all" || githubIssue.state === state)
+      .filter((githubIssue) => Date.parse(githubIssue.updated_at) >= since)
       .sort(
         (a, b) =>
           order(a[sort], b[sort], query.direction ?? "desc") ||
@@ -985,34 +994,37 @@ export class GitHubDouble {
     return { status: 200, body, headers };
   }
 
-  issueJson(repo: RepoState, issue: IssueState): Record<string, unknown> {
-    const url = `https://${API_HOST}/repos/${repo.owner}/${repo.name}/issues/${issue.number}`;
+  githubIssueJson(
+    repo: RepoState,
+    githubIssue: GitHubIssueState,
+  ): Record<string, unknown> {
+    const url = `https://${API_HOST}/repos/${repo.owner}/${repo.name}/issues/${githubIssue.number}`;
     return {
       url,
       repository_url: `https://${API_HOST}/repos/${repo.owner}/${repo.name}`,
-      html_url: `https://github.com/${repo.owner}/${repo.name}/${issue.pull ? "pull" : "issues"}/${issue.number}`,
-      id: issue.id,
-      node_id: issue.node_id,
-      number: issue.number,
-      title: issue.title,
-      user: issue.user,
-      labels: issue.labels.map(labelJson),
-      state: issue.state,
-      locked: issue.locked,
-      assignee: issue.assignees[0] ?? null,
-      assignees: issue.assignees,
-      milestone: issue.milestone,
-      comments: issue.comments,
-      created_at: issue.created_at,
-      updated_at: issue.updated_at,
-      closed_at: issue.closed_at,
-      body: issue.body,
-      state_reason: issue.state_reason,
-      ...(issue.pull
+      html_url: `https://github.com/${repo.owner}/${repo.name}/${githubIssue.pull ? "pull" : "issues"}/${githubIssue.number}`,
+      id: githubIssue.id,
+      node_id: githubIssue.node_id,
+      number: githubIssue.number,
+      title: githubIssue.title,
+      user: githubIssue.user,
+      labels: githubIssue.labels.map(labelJson),
+      state: githubIssue.state,
+      locked: githubIssue.locked,
+      assignee: githubIssue.assignees[0] ?? null,
+      assignees: githubIssue.assignees,
+      milestone: githubIssue.milestone,
+      comments: githubIssue.comments,
+      created_at: githubIssue.created_at,
+      updated_at: githubIssue.updated_at,
+      closed_at: githubIssue.closed_at,
+      body: githubIssue.body,
+      state_reason: githubIssue.state_reason,
+      ...(githubIssue.pull
         ? {
             pull_request: {
               url: url.replace("/issues/", "/pulls/"),
-              merged_at: issue.pull.merged_at,
+              merged_at: githubIssue.pull.merged_at,
             },
           }
         : {}),
@@ -1021,16 +1033,16 @@ export class GitHubDouble {
 
   private pullJson(
     repo: RepoState,
-    issue: IssueState,
+    githubIssue: GitHubIssueState,
   ): Record<string, unknown> {
     return {
-      ...this.issueJson(repo, issue),
-      html_url: `https://github.com/${repo.owner}/${repo.name}/pull/${issue.number}`,
-      draft: issue.pull!.draft,
-      merged_at: issue.pull!.merged_at,
-      head: issue.pull!.head,
+      ...this.githubIssueJson(repo, githubIssue),
+      html_url: `https://github.com/${repo.owner}/${repo.name}/pull/${githubIssue.number}`,
+      draft: githubIssue.pull!.draft,
+      merged_at: githubIssue.pull!.merged_at,
+      head: githubIssue.pull!.head,
       base: {
-        ...issue.pull!.base,
+        ...githubIssue.pull!.base,
         repo: { default_branch: repo.default_branch },
       },
     };
@@ -1040,8 +1052,8 @@ export class GitHubDouble {
     return {
       id: comment.id,
       node_id: comment.node_id,
-      html_url: `https://github.com/${repo.owner}/${repo.name}/issues/${comment.issueNumber}#issuecomment-${comment.id}`,
-      issue_url: `https://${API_HOST}/repos/${repo.owner}/${repo.name}/issues/${comment.issueNumber}`,
+      html_url: `https://github.com/${repo.owner}/${repo.name}/issues/${comment.githubIssueNumber}#issuecomment-${comment.id}`,
+      issue_url: `https://${API_HOST}/repos/${repo.owner}/${repo.name}/issues/${comment.githubIssueNumber}`,
       user: comment.user,
       created_at: comment.created_at,
       updated_at: comment.updated_at,
@@ -1049,15 +1061,18 @@ export class GitHubDouble {
     };
   }
 
-  private issue(repo: RepoState, number: number): IssueState {
-    const issue = repo.issues.find((item) => item.number === number);
-    if (!issue) throw new Error(`No issue #${number}`);
-    return issue;
+  private issue(repo: RepoState, number: number): GitHubIssueState {
+    const githubIssue = repo.issues.find((item) => item.number === number);
+    if (!githubIssue) throw new Error(`No issue #${number}`);
+    return githubIssue;
   }
 
   private nextNumber(repo: RepoState): number {
     return (
-      repo.issues.reduce((max, issue) => Math.max(max, issue.number), 0) + 1
+      repo.issues.reduce(
+        (max, githubIssue) => Math.max(max, githubIssue.number),
+        0,
+      ) + 1
     );
   }
 

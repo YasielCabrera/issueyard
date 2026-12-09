@@ -463,7 +463,7 @@ describe("agents", () => {
 
 describe("bot writes", () => {
   // AC 11-11
-  it("creates nothing for 200 imported issues with their comments", async () => {
+  it("creates nothing for 200 imported GitHub issues with their comments", async () => {
     w = await world();
     for (let i = 0; i < 200; i += 1) {
       await w.create(
@@ -500,7 +500,7 @@ describe("bot writes", () => {
     expect(await w.rows()).toEqual([]);
   }, 60_000);
 
-  it("stays quiet when GitHub later touches an imported issue, and a fresh imported comment tells only its watchers", async () => {
+  it("stays quiet when GitHub later touches an imported GitHub issue, and a fresh imported comment tells only its watchers", async () => {
     w = await world();
     const importedBy = {
       address: BOT_ADDRESS,

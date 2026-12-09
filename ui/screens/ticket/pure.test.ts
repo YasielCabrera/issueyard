@@ -52,7 +52,7 @@ describe("sort keys", () => {
 import { parseLink, shortLink } from "./link-input.js";
 
 describe("link input", () => {
-  it("recognizes GitHub pull requests, issues and branches, in their key form", () => {
+  it("recognizes GitHub pull requests, GitHub issues and branches, in their key form", () => {
     expect(
       parseLink("https://github.com/Acme/API/pull/30/files"),
     ).toMatchObject({
@@ -60,7 +60,7 @@ describe("link input", () => {
       key: "github.com/acme/api#30",
     });
     expect(parseLink("https://github.com/acme/api/issues/12")).toMatchObject({
-      kind: "ISSUE",
+      kind: "GITHUB_ISSUE",
       key: "github.com/acme/api#12",
     });
     expect(
@@ -78,7 +78,7 @@ describe("link input", () => {
       repo: "api",
       number: 12,
     });
-    expect(shortLink("Acme", "API", 12, "ISSUE").key).toBe(
+    expect(shortLink("Acme", "API", 12, "GITHUB_ISSUE").key).toBe(
       "github.com/acme/api#12",
     );
     expect(parseLink("HTTPS://Example.COM/Docs/#intro")).toMatchObject({

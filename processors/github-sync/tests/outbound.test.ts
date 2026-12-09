@@ -30,7 +30,7 @@ async function imported(
   await world.connectGhCli();
   const repo = world.github.addRepo({ owner: "acme", name: "api" });
   for (let i = 0; i < (options.count ?? 1); i++)
-    world.github.addIssue(repo, {
+    world.github.addGitHubIssue(repo, {
       title: `Issue ${i + 1}`,
       body: `Body ${i + 1}`,
     });
@@ -60,20 +60,20 @@ describe("conflicts", () => {
     const mention = `[@Alice](mention:${ALICE})`;
     const wrapped = `<!-- ticket-landia:md=${encodeWrapped(mention)} -->Alice<!-- /ticket-landia --> please look`;
     for (const number of [1, 2, 3]) {
-      const ticket = world.ticketOfIssue(number)!;
+      const ticket = world.ticketOfGitHubIssue(number)!;
       await world.as(ALICE, ticket.id, [
         Ticket.actions.setTitle({ title: `Local ${number}`, at: at() }),
       ]);
-      world.github.editIssue(repo, number, {
+      world.github.editGitHubIssue(repo, number, {
         title: `GitHub ${number}`,
         ...(number === 1 ? { body: wrapped } : {}),
       });
     }
-    await world.as(ALICE, world.ticketOfIssue(1)!.id, [
+    await world.as(ALICE, world.ticketOfGitHubIssue(1)!.id, [
       Ticket.actions.setDescription({
         description: "Local body",
         revisionId: generateId(),
-        expectedRevisionId: world.ticketOfIssue(1)!.descriptionRevisionId,
+        expectedRevisionId: world.ticketOfGitHubIssue(1)!.descriptionRevisionId,
         at: at(),
       }),
     ]);
@@ -81,18 +81,18 @@ describe("conflicts", () => {
     await world.advance(30_000, 5_000);
 
     for (const number of [1, 2, 3]) {
-      const ticket = world.ticketOfIssue(number)!;
+      const ticket = world.ticketOfGitHubIssue(number)!;
       expect(ticket.title).toBe(`Local ${number}`);
       expect(repo.issues[number - 1].title).toBe(`GitHub ${number}`);
       expect(ticket.github!.conflict!.fields).toContain("title");
     }
-    const first = world.ticketOfIssue(1)!;
+    const first = world.ticketOfGitHubIssue(1)!;
     expect(first.github!.conflict!.fields).toEqual(["title", "description"]);
     expect(remoteOf(first.id).description).toBe(`${mention} please look`);
     expect(remoteOf(first.id).description).not.toContain("<!--");
 
     const resolve = (number: number, input: object) =>
-      world.as(ALICE, world.ticketOfIssue(number)!.id, [
+      world.as(ALICE, world.ticketOfGitHubIssue(number)!.id, [
         Ticket.actions.resolveConflict({
           revisionId: generateId(),
           at: at(),
@@ -107,13 +107,15 @@ describe("conflicts", () => {
 
     const expected = ["GitHub 1", "Local 2", "Merged 3"];
     for (const [index, title] of expected.entries()) {
-      const ticket = world.ticketOfIssue(index + 1)!;
+      const ticket = world.ticketOfGitHubIssue(index + 1)!;
       expect(ticket.title).toBe(title);
       expect(repo.issues[index].title).toBe(title);
       expect(ticket.github!.conflict).toBeNull();
       expect(ticket.github!.base.title).toBe(title);
     }
-    expect(world.ticketOfIssue(1)!.description).toBe(`${mention} please look`);
+    expect(world.ticketOfGitHubIssue(1)!.description).toBe(
+      `${mention} please look`,
+    );
   });
 });
 
@@ -122,7 +124,7 @@ describe("comments", () => {
   // AC 05-14
   it("posts a connected member's comment with the marker, propagates edit and delete, keeps internal and unconnected comments local", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfIssue(1)!;
+    const ticket = world.ticketOfGitHubIssue(1)!;
     const comment = (id: string, body: string, internal = false) =>
       Ticket.actions.addComment({ id, body, internal, at: at() });
     await world.as(ALICE, ticket.id, [comment("c-public", "Public note")]);
@@ -171,7 +173,7 @@ describe("comments", () => {
   // AC 05-14
   it("applies a GitHub edit and delete of a synced comment as bot-signed operations", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfIssue(1)!;
+    const ticket = world.ticketOfGitHubIssue(1)!;
     const remote = world.github.addComment(repo, 1, { body: "From GitHub" });
     await poll();
     world.clock.advance(1_000);
@@ -201,7 +203,7 @@ describe("comments", () => {
   // AC 08-22
   it("adopts a comment whose POST landed and whose answer was lost, and reads a remote edit back without its decorations", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfIssue(1)!;
+    const ticket = world.ticketOfGitHubIssue(1)!;
     world.github.on("POST", /\/issues\/1\/comments$/, (request) => {
       world.github.addComment(repo, 1, {
         body: (request.body as { body: string }).body,
@@ -277,7 +279,7 @@ describe("requeues", () => {
         at: at(),
       }),
     ]);
-    const ticket = world.ticketOfIssue(1)!;
+    const ticket = world.ticketOfGitHubIssue(1)!;
     await world.as(ALICE, ticket.id, [
       Ticket.actions.addLabel({ labelId: "label-a", at: at() }),
       Ticket.actions.addAssignee({ address: BOB, at: at() }),
@@ -337,7 +339,7 @@ describe("requeues", () => {
         syncMode: "IMPORT",
       });
       for (const number of [1, 2])
-        await world.as(ALICE, world.ticketOfIssue(number)!.id, [
+        await world.as(ALICE, world.ticketOfGitHubIssue(number)!.id, [
           Ticket.actions.setTitle({ title: `Local ${number}`, at: at() }),
         ]);
       if (keep)
@@ -362,8 +364,8 @@ describe("requeues", () => {
       await world.advance(30_000, 5_000);
       const result = {
         patches: world.github.requests({ method: "PATCH" }).length,
-        titles: repo.issues.map((issue) => issue.title),
-        local: [1, 2].map((n) => world.ticketOfIssue(n)!.title),
+        titles: repo.issues.map((githubIssue) => githubIssue.title),
+        local: [1, 2].map((n) => world.ticketOfGitHubIssue(n)!.title),
         status: (await world.service.status(WORKSPACE_ID)).repositories[0]
           .modeSwitch,
       };
@@ -393,7 +395,7 @@ describe("requeues", () => {
 
 describe("publishing", () => {
   // AC 08-27
-  it("publishes a native ticket once, even when the Switchboard dies between the POST and LINK_ISSUE", async () => {
+  it("publishes a native ticket once, even when the Switchboard dies between the POST and LINK_GITHUB_ISSUE", async () => {
     const { repo, repositoryId } = await imported({ count: 0 });
     await world.as(ALICE, world.projectId, [
       Project.actions.createLabel({
@@ -438,15 +440,15 @@ describe("publishing", () => {
     expect(
       world.github.requests({ method: "POST", path: /\/issues$/ }),
     ).toHaveLength(1);
-    const issue = repo.issues[0];
-    expect(issue.title).toBe("Publish me");
-    expect(issue.body).toBe(
+    const githubIssue = repo.issues[0];
+    expect(githubIssue.title).toBe("Publish me");
+    expect(githubIssue.body).toBe(
       `Hello <!-- ticket-landia:md=${encodeWrapped(`[@Alice](mention:${ALICE})`)} -->@alice-gh<!-- /ticket-landia -->\n\n<!-- ticket-landia:ticket=${WORKSPACE_ID}/${ticketId} -->`,
     );
-    expect(issue.labels.map((l) => l.name)).toEqual(["bug"]);
-    expect(issue.assignees.map((a) => a.login)).toEqual(["alice-gh"]);
+    expect(githubIssue.labels.map((l) => l.name)).toEqual(["bug"]);
+    expect(githubIssue.assignees.map((a) => a.login)).toEqual(["alice-gh"]);
     const github = world.ticket(ticketId).github!;
-    expect(github.number).toBe(issue.number);
+    expect(github.number).toBe(githubIssue.number);
     expect(world.ticket(ticketId).publishRequest).toBeNull();
     expect(world.ticket(ticketId).description).toBe(
       `Hello [@Alice](mention:${ALICE})`,
@@ -456,9 +458,9 @@ describe("publishing", () => {
   });
 
   // AC 08-28
-  it("lets a member link an issue whose label the project lacks; the bot creates the label", async () => {
+  it("lets a member link a GitHub issue whose label the project lacks; the bot creates the label", async () => {
     const { repo, repositoryId } = await imported({ count: 0 });
-    world.github.addIssue(repo, {
+    world.github.addGitHubIssue(repo, {
       title: "Existing issue",
       body: "From GitHub",
       labels: [{ name: "needs-design", color: "aa00ff" }],
@@ -490,7 +492,7 @@ describe("publishing", () => {
     )!;
     expect(creator.action.context?.signer?.app?.key).toBe(BOT_KEY);
     await world.as(BOB, ticketId, [
-      Ticket.actions.linkIssue({
+      Ticket.actions.linkGithubIssue({
         ...(prepared.body as object),
         keep: "REMOTE",
         revisionId: generateId(),
@@ -528,7 +530,7 @@ describe("attachments", () => {
     expect(body).not.toContain("](http");
 
     world.clock.advance(1_000);
-    world.github.editIssue(repo, 1, { body: `Intro.\n\n${body}` });
+    world.github.editGitHubIssue(repo, 1, { body: `Intro.\n\n${body}` });
     await poll();
     expect(world.ticket(ticketId).description).toBe(`Intro.\n\n${description}`);
 

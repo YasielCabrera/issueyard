@@ -187,9 +187,9 @@ Project settings → Statuses, for admins. Statuses are listed in category secti
 | Add | Name (1–64 chars, unique in the project ignoring case), category, color. Added at the end of its category. | `ADD_STATUS` |
 | Rename, recolor | Inline. | `UPDATE_STATUS` |
 | Set default | Radio per category. The reducer clears the previous default of that category. | `UPDATE_STATUS {isDefault: true}` |
-| Close reason | `CANCELED` statuses only: Not planned or Duplicate. Used by [08](08-github-sync.md) as the issue's close reason. | `UPDATE_STATUS` |
+| Close reason | `CANCELED` statuses only: Not planned or Duplicate. Used by [08](08-github-sync.md) as the GitHub issue's close reason. | `UPDATE_STATUS` |
 | Collapsed by default | The board column starts collapsed. | `UPDATE_STATUS` |
-| Change category | Not allowed for a category's default or its last status. The UI and MCP refuse it when GitHub-linked tickets use the status and the change crosses between open and closed categories, because it would close or reopen their issues; the message names the ticket count. The project reducer can't see tickets, so a change made offline can slip past this check; github-sync then pushes no state for the affected tickets and flags the project until an admin confirms or reverts (P16, [08](08-github-sync.md#status-configuration)). | `UPDATE_STATUS` |
+| Change category | Not allowed for a category's default or its last status. The UI and MCP refuse it when GitHub-linked tickets use the status and the change crosses between open and closed categories, because it would close or reopen their GitHub issues; the message names the ticket count. The project reducer can't see tickets, so a change made offline can slip past this check; github-sync then pushes no state for the affected tickets and flags the project until an admin confirms or reverts (P16, [08](08-github-sync.md#status-configuration)). | `UPDATE_STATUS` |
 | Reorder | Drag within a category. | `REORDER_STATUSES` |
 | Delete | See below. | `DELETE_STATUS {reassignTo}` |
 
@@ -265,7 +265,7 @@ Optional automation (Project settings → Automation, admins, both off by defaul
 | `completeParentWhenChildrenDone` | When every child is `COMPLETED` or `CANCELED` and at least one is `COMPLETED`, the parent moves to the default `COMPLETED` status. |
 | `closeChildrenWhenParentCloses` | When the parent enters `COMPLETED` or `CANCELED`, each child outside those categories moves to the default status of the parent's category. |
 
-Both cascade one level per step, since each `SET_STATUS` triggers the job again. Closing a GitHub-linked child this way closes its issue ([08](08-github-sync.md)), unless an agent's operation set the cascade off: then the child moves here and its issue stays open until a member sends the change ([08](08-github-sync.md#agents-and-github), D29).
+Both cascade one level per step, since each `SET_STATUS` triggers the job again. Closing a GitHub-linked child this way closes its GitHub issue ([08](08-github-sync.md)), unless an agent's operation set the cascade off: then the child moves here and its GitHub issue stays open until a member sends the change ([08](08-github-sync.md#agents-and-github), D29).
 
 ## Relations
 
@@ -330,7 +330,7 @@ The composer sits under the activity timeline. It uses the same editor (Write an
 - A deleted or redacted comment takes no further change: `EDIT_COMMENT`, `ADD_REACTION` and `REMOVE_REACTION` on it fail with `CommentNotFound`, and a second `DELETE_COMMENT` or `REDACT_COMMENT` is a no-op. A reply to a deleted top-level comment is allowed, because its other replies stay visible under the placeholder.
 - **Mentions**: typing `@` offers members who can read the project and active agents. How mentions are stored and who gets notified is in [11](11-notifications-and-dashboards.md).
 - **Internal**: the composer has an "Internal" switch (lock icon). Internal comments show a lock badge and a tinted background and never go to GitHub. The switch is off by default for people. Agent comments through MCP default to internal ([10](10-agent-api.md)). The switch can't change after posting.
-- **GitHub-linked tickets**: non-internal comments sync to the issue, and the send button's hint reads "Also posts to acme/api#12". Comments that came from GitHub show the GitHub author (or the mapped member) and an "on GitHub" link. Sync and edit rules for synced comments are in [08](08-github-sync.md).
+- **GitHub-linked tickets**: non-internal comments sync to the GitHub issue, and the send button's hint reads "Also posts to acme/api#12". Comments that came from GitHub show the GitHub author (or the mapped member) and an "on GitHub" link. Sync and edit rules for synced comments are in [08](08-github-sync.md).
 - **Native tickets** show the Internal switch too, so it's clear which comments would go to GitHub if the ticket is published later. Comments written before publishing never post (P17, [08](08-github-sync.md#comments-outbound)); on a native ticket the switch's hint reads "If this ticket is published later, only new comments post to GitHub".
 - A comment can be linked with `#comment-<id>`; opening that URL scrolls to the comment and highlights it.
 
@@ -397,26 +397,26 @@ Filter tabs: All, Comments, History. Order is oldest first with the composer at 
 |---|---|---|---|
 | `PULL_REQUEST` | `github.com/acme/api#30`, lowercase | User, agent, automation ([08](08-github-sync.md)) | Title; state open, draft, merged or closed |
 | `BRANCH` | `github.com/acme/api@feature/login`; owner and repo lowercase, branch as written | User, agent (polling adds branch links Later, [08](08-github-sync.md#later)) | State open or deleted |
-| `ISSUE` | `github.com/acme/api#12`, lowercase | User, agent | Title; state open or closed |
+| `GITHUB_ISSUE` | `github.com/acme/api#12`, lowercase | User, agent | Title; state open or closed |
 | `URL` | Lowercase scheme and host, no fragment, no trailing slash | User, agent | Optional title |
 
-- "Link" in the add bar takes one input: a URL or a ref. GitHub pull request, issue and branch URLs and `owner/repo#n` are recognized; for a bare `owner/repo#n` the app asks GitHub whether it is a PR or an issue and asks the user when it can't tell. Anything else is a URL.
-- Adding a link that already exists does nothing. A GitHub-linked ticket can't add an `ISSUE` link to its own issue.
-- Snapshots change only through `UPDATE_LINK_SNAPSHOT`. github-sync owns a PR or issue snapshot whenever a workspace connection can read its repository; otherwise nobody updates it, and the link keeps the snapshot it was added with. The rule is in [08](08-github-sync.md#links-and-snapshots). A merged PR snapshot never changes back.
+- "Link" in the add bar takes one input: a URL or a ref. GitHub pull request, GitHub issue and branch URLs and `owner/repo#n` are recognized; for a bare `owner/repo#n` the app asks GitHub whether it is a PR or a GitHub issue and asks the user when it can't tell. Anything else is a URL.
+- Adding a link that already exists does nothing. A GitHub-linked ticket can't add an `GITHUB_ISSUE` link to its own GitHub issue.
+- Snapshots change only through `UPDATE_LINK_SNAPSHOT`. github-sync owns a PR or GitHub issue snapshot whenever a workspace connection can read its repository; otherwise nobody updates it, and the link keeps the snapshot it was added with. The rule is in [08](08-github-sync.md#links-and-snapshots). A merged PR snapshot never changes back.
 - For `PULL_REQUEST` links, `closing` says whether the PR closes the ticket. It is stored on the link (`Link.closing`), set by whoever adds or updates the link: true for links a member or agent adds, and corrected by github-sync from the PR's closing references. `UPDATE_LINK_SNAPSHOT` also takes `mergedIntoDefaultBranch`, which is not stored. The automation processor reads `closing` from state and `mergedIntoDefaultBranch` from the operation to decide status moves ([08](08-github-sync.md)).
 - Removing dispatches `REMOVE_LINK`, which writes a `LinkTombstone`. github-sync removes the links it added with `source: AUTOMATION`, which writes none, so the link comes back when the reference does ([08](08-github-sync.md#links-and-snapshots)). `ADD_LINK` from automation for a tombstoned link fails with `LinkTombstoned`. An `ADD_LINK` from a user or agent clears the tombstone.
-- The Links section lists pull requests first, then branches, issues and URLs. Each row has an icon, the short ref, title, state badge, an "auto-linked" hint for automation links, and Open, Copy and Remove.
+- The Links section lists pull requests first, then branches, GitHub issues and URLs. Each row has an icon, the short ref, title, state badge, an "auto-linked" hint for automation links, and Open, Copy and Remove.
 
 ## Archive and restore
 
 - **Manual**: `ARCHIVE` from the detail menu, context menu, bulk bar or palette; `RESTORE` from the archived banner or the menu. Members and above.
-- An archived ticket is hidden from views and search unless the view shows archived tickets ([06](06-views-and-navigation.md#display-schema)). Its key still resolves. The detail view shows "Archived on 3 Dec · Restore" and is read-only except for Restore, comments and reactions; the UI and MCP enforce this, and the ticket reducer keeps accepting field operations so inbound changes apply. GitHub inbound sync still applies ([08](08-github-sync.md)); archiving never changes the issue.
+- An archived ticket is hidden from views and search unless the view shows archived tickets ([06](06-views-and-navigation.md#display-schema)). Its key still resolves. The detail view shows "Archived on 3 Dec · Restore" and is read-only except for Restore, comments and reactions; the UI and MCP enforce this, and the ticket reducer keeps accepting field operations so inbound changes apply. GitHub inbound sync still applies ([08](08-github-sync.md)); archiving never changes the GitHub issue.
 - **Auto-archive**: the automation's daily timer archives a ticket once its status category has been `COMPLETED` for `autoArchive.completedDays` or `CANCELED` for `autoArchive.canceledDays` (defaults 28 and 7; 0 turns it off). The time counts from the later of entering its current status (`status_history`) and its last `RESTORE`, so a restored ticket isn't archived again the next morning. Set in Project settings → Automation.
 - Sub-tickets are archived and restored independently of their parent.
 
 ## Delete
 
-- Only tickets with `github` null can be deleted: native tickets that were never published or linked. For GitHub-linked tickets the menu offers "Stop tracking" instead (`STOP_TRACKING`), which never deletes the issue ([08](08-github-sync.md)).
+- Only tickets with `github` null can be deleted: native tickets that were never published or linked. For GitHub-linked tickets the menu offers "Stop tracking" instead (`STOP_TRACKING`), which never deletes the GitHub issue ([08](08-github-sync.md)).
 - Who: the ticket's creator and admins. A solo user is the owner of their workspace, so the rule lets them delete every ticket in it. Deletion goes through the `deleteWorkspaceDocument` mutation on the index subgraph, which checks that rule before deleting; Connect and MCP never delete documents directly, so a client that bypasses the UI can't delete another person's ticket (P18). The mutation runs on the workspace's owner, so deleting needs a connection to it.
 - The confirmation dialog shows the key and title and lists what happens: plans are deleted, sub-tickets lose their parent, relations to it are removed, attachment bytes remain. It offers "Archive instead".
 - The mutation removes the ticket document from the drive. The allocator marks its number `DELETED` in its table and raises the project's `numberFloor` when needed ([02](02-architecture.md#allocator-protocol)); the index keeps the key's row as `DELETED`. The number is never reused; the key resolves to "deleted" and shows "TL-42 was deleted".
@@ -465,7 +465,7 @@ The agent prompt is plain text in three parts: an instruction ("Work on TL-42. R
 ## Ticket references
 
 - In rendered Markdown (descriptions, comments, plans, initiative text), a token `KEY-n` whose key is a project key of this workspace becomes a chip: status icon plus key, with a hover card showing title, status and assignees. Matching is on uppercase tokens (`\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b`) so ordinary words with a hyphen and number stay text.
-- `KEY-n/Pm` links to the plan ([07](07-plans.md)). `owner/repo#n` links to the ticket linked to that issue, otherwise to GitHub.
+- `KEY-n/Pm` links to the plan ([07](07-plans.md)). `owner/repo#n` links to the ticket linked to that GitHub issue, otherwise to GitHub.
 - Tokens inside code spans, code blocks, links and URLs aren't linked.
 - Resolution uses the index's `resolveRef` ([18](18-index-api.md#schema)): case-insensitive, following a moved ticket's former numbers. Unknown keys and keys of tickets the reader can't see stay plain text, so a restricted ticket's existence isn't revealed.
 - Stored text never changes. In Write mode the editor shows the same chips as decorations.
@@ -540,7 +540,7 @@ The side panel and the full page render the same content. This section is the si
 | People | Assignees, Agent, Watching |
 | Planning | Cycle, Initiative, Estimate, Start date, Due date, Parent |
 | Labels | Labels |
-| GitHub | Issue (`owner/repo#n`), issue state, sync state ([08](08-github-sync.md#ticket-detail)). GitHub-linked tickets only. |
+| GitHub | GitHub issue (`owner/repo#n`), its state, sync state ([08](08-github-sync.md#ticket-detail)). GitHub-linked tickets only. |
 | Details | Created by and when, Updated, Source (Native or `owner/repo#n`), Previous keys after moves |
 
 Status, Priority, Assignees and Labels always show, and the GitHub group always shows on GitHub-linked tickets. Other properties are hidden while empty and added with "+ Add property", as in It's a Plan.
@@ -562,7 +562,7 @@ Each criterion starts with the milestone that delivers it ([16](16-testing-and-v
 11. [M1] When another person saves the description while the user has unsaved text, the banner appears; Keep mine saves the user's text, Reload shows theirs and offers to copy the discarded text.
 12. [M1] Description edits made offline on two machines end with one text applied and the other offered back to its author through the banner and "changes that didn't apply".
 13. [M1] A reply to a reply attaches to the top-level comment. Only the author can edit or delete a comment; another person's attempt fails with `NotCommentAuthor`. A comment whose body is only spaces fails with `CommentEmpty`.
-14. [M3] An internal comment on a GitHub-linked ticket never appears on the issue; a non-internal one does, per 08. An edit or deletion of a synced comment on GitHub arrives as `APPLY_REMOTE_COMMENT_EDIT` or `APPLY_REMOTE_COMMENT_DELETE` signed by the bot.
+14. [M3] An internal comment on a GitHub-linked ticket never appears on the GitHub issue; a non-internal one does, per 08. An edit or deletion of a synced comment on GitHub arrives as `APPLY_REMOTE_COMMENT_EDIT` or `APPLY_REMOTE_COMMENT_DELETE` signed by the bot.
 15. [M1] Ten label changes by one person within three minutes show as one expandable row in the activity; a comment between them splits the row.
 16. [M1] Pasting an image in the description dispatches `ADD_ATTACHMENT` before any byte is uploaded, then uploads, and inserts an image that renders. Removing it shows the history caveat, and the image renders "Removed attachment".
 17. [M3] Removing an auto-linked PR writes a tombstone, and automation doesn't add it back; adding it manually works.

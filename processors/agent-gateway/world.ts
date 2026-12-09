@@ -218,12 +218,12 @@ export function resolveProject(
 
 const KEY = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d+)$/;
 const PROVISIONAL = /^([A-Za-z][A-Za-z0-9]{0,9})-·([0-9A-Za-z_-]+)$/;
-const ISSUE =
+const GITHUB_ISSUE =
   /^(?:([a-z0-9.-]+)\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/i;
 
 /**
  * A ticket reference: `TL-42`, a provisional key, `acme/api#123` (the
- * ticket linked to that issue) or a document id. A ticket outside the
+ * ticket linked to that GitHub issue) or a document id. A ticket outside the
  * workspace looks the same as a missing one.
  */
 export async function resolveTicket(
@@ -305,10 +305,10 @@ export async function resolveTicket(
     return (await inWorkspace(rows[0].id)) ?? missing(true);
   }
 
-  const issue = ISSUE.exec(text);
-  if (issue) {
+  const githubIssue = GITHUB_ISSUE.exec(text);
+  if (githubIssue) {
     const key =
-      `${(issue[1] as string | undefined) ?? "github.com"}/${issue[2]}/${issue[3]}#${issue[4]}`.toLowerCase();
+      `${(githubIssue[1] as string | undefined) ?? "github.com"}/${githubIssue[2]}/${githubIssue[3]}#${githubIssue[4]}`.toLowerCase();
     const row = await index
       .selectFrom("ticket_links")
       .innerJoin("tickets", "tickets.id", "ticket_links.ticket_id")
@@ -316,7 +316,7 @@ export async function resolveTicket(
       .select("tickets.id")
       .where("projects.workspace_id", "=", workspaceId)
       .where("ticket_links.key", "=", key)
-      .where("ticket_links.kind", "=", "ISSUE")
+      .where("ticket_links.kind", "=", "GITHUB_ISSUE")
       .executeTakeFirst();
     return (row && (await inWorkspace(row.id))) ?? missing();
   }

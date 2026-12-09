@@ -31,7 +31,7 @@ export type Reference =
   | { kind: ReferenceKind; type: "key"; projectKey: string; number: number }
   | {
       kind: ReferenceKind;
-      type: "issue";
+      type: "githubIssue";
       owner: string | null;
       name: string | null;
       number: number;
@@ -101,8 +101,8 @@ function kindOf(word: string): ReferenceKind {
 
 /**
  * The references a PR makes (08 "References"): ticket keys in its head
- * branch, and keys or issue refs after a magic word in its title and body.
- * An issue ref counts only after a closing word.
+ * branch, and keys or GitHub issue refs after a magic word in its title and body.
+ * A GitHub issue ref counts only after a closing word.
  */
 export function parseReferences(pr: {
   head: string;
@@ -131,13 +131,13 @@ export function parseReferences(pr: {
         continue;
       }
       if (kind === "nonclosing") continue;
-      const issue = /^(?:([^/#]+)\/([^/#]+))?#(\d+)$/.exec(text)!;
+      const githubIssue = /^(?:([^/#]+)\/([^/#]+))?#(\d+)$/.exec(text)!;
       out.push({
         kind,
-        type: "issue",
-        owner: issue[1] ?? null,
-        name: issue[2] ?? null,
-        number: Number(issue[3]),
+        type: "githubIssue",
+        owner: githubIssue[1] ?? null,
+        name: githubIssue[2] ?? null,
+        number: Number(githubIssue[3]),
       });
     }
   }
@@ -504,7 +504,7 @@ export class PullRequests {
     ]);
   }
 
-  /** A reference's ticket: a key of any project of the workspace, or a tracked issue. */
+  /** A reference's ticket: a key of any project of the workspace, or a tracked GitHub issue. */
   private async resolve(
     context: RepoContext,
     ref: Reference,

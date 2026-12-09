@@ -1,7 +1,7 @@
 import { ph } from "document-model";
 import {
   AssigneeInput,
-  IssueState,
+  GitHubIssueState,
   StopReason,
   at,
 } from "../../../shared/types.js";
@@ -24,7 +24,7 @@ const SyncBaseInput = ph.input("SyncBaseInput", {
     bodyHash: ph.String({ required: true }),
     labels: ph.list(ph.String({ required: true }), { required: true }),
     assignees: ph.list(ph.String({ required: true }), { required: true }),
-    state: ph.ref(IssueState, { required: true }),
+    state: ph.ref(GitHubIssueState, { required: true }),
   },
 });
 
@@ -34,11 +34,11 @@ const SyncBasePatch = ph.input("SyncBasePatch", {
     bodyHash: ph.String(),
     labels: ph.list(ph.String({ required: true })),
     assignees: ph.list(ph.String({ required: true })),
-    state: ph.ref(IssueState),
+    state: ph.ref(GitHubIssueState),
   },
 });
 
-const IssueSnapshot = ph.input("IssueSnapshot", {
+const GitHubIssueSnapshot = ph.input("GitHubIssueSnapshot", {
   fields: {
     title: ph.String({ required: true }),
     description: ph.String({ required: true }),
@@ -182,7 +182,7 @@ function storedRemote(remote: {
 
 export const ticketGithub = ticketModel.module("github", {
   operations: ({ global }) => ({
-    linkIssue: global({
+    linkGithubIssue: global({
       input: ph.input({
         fields: {
           repositoryId: ph.OID({ required: true }),
@@ -192,13 +192,13 @@ export const ticketGithub = ticketModel.module("github", {
           number: ph.Int({ required: true }),
           nodeId: ph.String({ required: true }),
           url: ph.URL({ required: true }),
-          state: ph.ref(IssueState, { required: true }),
+          state: ph.ref(GitHubIssueState, { required: true }),
           stateReason: ph.String(),
           author: ph.String(),
           remoteUpdatedAt: ph.DateTime({ required: true }),
           base: ph.ref(SyncBaseInput, { required: true }),
           keep: ph.ref(LinkKeep, { required: true }),
-          remote: ph.ref(IssueSnapshot, { required: true }),
+          remote: ph.ref(GitHubIssueSnapshot, { required: true }),
           revisionId: ph.OID(),
           at: at(),
         },
@@ -293,7 +293,7 @@ export const ticketGithub = ticketModel.module("github", {
       input: ph.input({
         fields: {
           remoteUpdatedAt: ph.DateTime({ required: true }),
-          state: ph.ref(IssueState, { required: true }),
+          state: ph.ref(GitHubIssueState, { required: true }),
           stateReason: ph.String(),
           owner: ph.String(),
           name: ph.String(),
@@ -521,7 +521,7 @@ export const ticketGithub = ticketModel.module("github", {
       },
     }),
 
-    repointIssue: global({
+    repointGithubIssue: global({
       input: ph.input({
         fields: {
           repositoryId: ph.OID({ required: true }),

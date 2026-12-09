@@ -1,7 +1,7 @@
 // The GitHub parts of the ticket detail (08 "Ticket detail"): the GitHub
-// line with the issue, its state and the sync state, the conflict banner,
+// line with the GitHub issue, its state and the sync state, the conflict banner,
 // a publish that waits, and the dialogs of Stop tracking and Link GitHub
-// issue. Push state comes from `GET tickets/:id`; links, conflicts and the
+// GitHub issue. Push state comes from `GET tickets/:id`; links, conflicts and the
 // tracking state come from the document.
 import { Ticket } from "document-models/ticket";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -21,8 +21,8 @@ import { Textarea } from "../../components/ui/textarea.js";
 import { at, newId } from "../../lib/dispatch.js";
 import {
   useGitHubApi,
-  type IssueChoice,
-  type IssueSnapshot,
+  type GitHubIssueChoice,
+  type GitHubIssueSnapshot,
   type TicketPushState,
 } from "../../lib/github-api.js";
 import type { TicketAction } from "../../lib/workspace.js";
@@ -76,8 +76,11 @@ export function useUnposted(commentId: string): boolean {
   );
 }
 
-const issueRef = (github: { owner: string; name: string; number: number }) =>
-  `${github.owner}/${github.name}#${github.number}`;
+const githubIssueRef = (github: {
+  owner: string;
+  name: string;
+  number: number;
+}) => `${github.owner}/${github.name}#${github.number}`;
 
 /** Where Resume tracking points: a binding of the same repository in a mode other than OFF. */
 export function resumeTarget(scope: TicketScope) {
@@ -242,7 +245,7 @@ export function GitHubNotices(props: {
           rel="noreferrer noopener"
           className="font-medium tabular-nums hover:underline"
         >
-          {issueRef(github)}
+          {githubIssueRef(github)}
         </a>
         <Badge variant="outline">{pill}</Badge>
         <span className="flex-1 text-muted-foreground">{sync}</span>
@@ -419,7 +422,7 @@ export function StopTrackingDialog(props: {
         <DialogHeader>
           <DialogTitle>{t("ticket.github.stop")}</DialogTitle>
           <DialogDescription>
-            {t("ticket.github.stopBody", { ref: issueRef(github) })}
+            {t("ticket.github.stopBody", { ref: githubIssueRef(github) })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -446,11 +449,11 @@ export function StopTrackingDialog(props: {
 
 /**
  * **Link GitHub issue** on a native ticket (08 "Linking an existing
- * issue"): pick an untracked issue, choose whose title and description to
+ * GitHub issue"): pick an untracked GitHub issue, choose whose title and description to
  * keep, then the Switchboard prepares the link and the client dispatches
- * `LINK_ISSUE`.
+ * `LINK_GITHUB_ISSUE`.
  */
-export function LinkIssueDialog(props: {
+export function LinkGitHubIssueDialog(props: {
   scope: TicketScope;
   edit: Edit;
   onClose: () => void;
@@ -460,17 +463,17 @@ export function LinkIssueDialog(props: {
   const projectId = scope.ticket.state.global.projectId;
   const workspaceId = scope.workspace.header.id;
   const [query, setQuery] = useState("");
-  const [issues, setIssues] = useState<IssueChoice[]>();
-  const [chosen, setChosen] = useState<IssueChoice>();
-  const [snapshot, setSnapshot] = useState<IssueSnapshot>();
+  const [githubIssues, setGitHubIssues] = useState<GitHubIssueChoice[]>();
+  const [chosen, setChosen] = useState<GitHubIssueChoice>();
+  const [snapshot, setSnapshot] = useState<GitHubIssueSnapshot>();
   const [keep, setKeep] = useState<"REMOTE" | "LOCAL">("REMOTE");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!api) return;
     let live = true;
     api.issues(projectId, query).then(
-      (list) => live && setIssues(list),
-      () => live && setIssues([]),
+      (list) => live && setGitHubIssues(list),
+      () => live && setGitHubIssues([]),
     );
     return () => {
       live = false;
@@ -491,14 +494,14 @@ export function LinkIssueDialog(props: {
     if (!api || !chosen) return;
     setBusy(true);
     try {
-      const prepared = await api.prepareIssue(
+      const prepared = await api.prepareGitHubIssue(
         workspaceId,
         chosen.repositoryId,
         chosen.number,
       );
       await props.edit.edit(
-        Ticket.actions.linkIssue({
-          ...(prepared as Parameters<typeof Ticket.actions.linkIssue>[0]),
+        Ticket.actions.linkGithubIssue({
+          ...(prepared as Parameters<typeof Ticket.actions.linkGithubIssue>[0]),
           keep,
           revisionId: newId(),
           at: at(),
@@ -524,24 +527,26 @@ export function LinkIssueDialog(props: {
           onChange={(event) => setQuery(event.target.value)}
         />
         <ul className="flex max-h-48 flex-col overflow-y-auto rounded-md border">
-          {(issues ?? []).map((issue) => (
-            <li key={`${issue.repositoryId}#${issue.number}`}>
+          {(githubIssues ?? []).map((githubIssue) => (
+            <li key={`${githubIssue.repositoryId}#${githubIssue.number}`}>
               <button
                 type="button"
                 aria-pressed={
-                  chosen?.repositoryId === issue.repositoryId &&
-                  chosen.number === issue.number
+                  chosen?.repositoryId === githubIssue.repositoryId &&
+                  chosen.number === githubIssue.number
                 }
                 onClick={() => {
                   setSnapshot(undefined);
-                  setChosen(issue);
+                  setChosen(githubIssue);
                 }}
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent"
               >
                 <span className="tabular-nums text-muted-foreground">
-                  {t("ticket.github.issueNumber", { number: issue.number })}
+                  {t("ticket.github.githubIssueNumber", {
+                    number: githubIssue.number,
+                  })}
                 </span>
-                <span className="flex-1 truncate">{issue.title}</span>
+                <span className="flex-1 truncate">{githubIssue.title}</span>
               </button>
             </li>
           ))}

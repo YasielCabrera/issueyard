@@ -39,7 +39,7 @@ scalar JSONObject        # hostScalars.JSONObject()
 enum StatusCategory { BACKLOG UNSTARTED STARTED COMPLETED CANCELED }
 enum Priority { URGENT HIGH MEDIUM LOW NONE }
 enum RelationKind { BLOCKS RELATES DUPLICATES }
-enum IssueState { OPEN CLOSED }
+enum GitHubIssueState { OPEN CLOSED }
 enum Role { OWNER ADMIN MEMBER GUEST }
 enum ActorKind { HUMAN AGENT BOT GITHUB }
 enum TicketSource { NATIVE GITHUB }
@@ -96,7 +96,7 @@ type TicketRow {
   childCount: Int! childDoneCount: Int!       # canceled children are in neither number
   relationCount: Int!                   # both directions
   blocked: Boolean!                     # an unfinished, unarchived ticket BLOCKS this one
-  source: TicketSource! githubRepo: String githubNumber: Int githubState: IssueState hasConflict: Boolean!
+  source: TicketSource! githubRepo: String githubNumber: Int githubState: GitHubIssueState hasConflict: Boolean!
   prStates: [String!]!                  # state of each linked pull request: open, draft, merged, closed
   planCount: Int! readyPlanCount: Int! openPlanCommentCount: Int! commentCount: Int!
   createdAt: DateTime! createdBy: EthereumAddress createdByKind: ActorKind!

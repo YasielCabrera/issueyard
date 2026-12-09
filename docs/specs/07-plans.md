@@ -53,7 +53,7 @@ A plan can be named by:
 | Form | Example | Resolves through |
 |---|---|---|
 | Ticket key and plan number | `TL-42/P1` | The ticket, then `PlanEntry.number`. `P` is case-insensitive. |
-| GitHub issue and plan number | `acme/api#123/P1` | The ticket linked to that issue |
+| GitHub issue and plan number | `acme/api#123/P1` | The ticket linked to that GitHub issue |
 | Plan document id | `kM2…` | The document |
 | Provisional ref | `TL-42/P·a1b2` | The document id fragment |
 

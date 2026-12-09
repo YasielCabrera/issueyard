@@ -1,12 +1,12 @@
 // "Link" in the add bar takes one input (05 "Links"): GitHub pull request,
-// issue and branch URLs and `owner/repo#n` are recognized; anything else is
+// GitHub issue and branch URLs and `owner/repo#n` are recognized; anything else is
 // a URL, normalized to the key form of its kind.
 
 export type ParsedLink =
-  | { kind: "PULL_REQUEST" | "ISSUE"; key: string; url: string }
+  | { kind: "PULL_REQUEST" | "GITHUB_ISSUE"; key: string; url: string }
   | { kind: "BRANCH"; key: string; url: string }
   | { kind: "URL"; key: string; url: string }
-  /** `owner/repo#n`: a pull request or an issue; the user says which. */
+  /** `owner/repo#n`: a pull request or a GitHub issue; the user says which. */
   | { kind: "AMBIGUOUS"; owner: string; repo: string; number: number }
   | { kind: "INVALID" };
 
@@ -38,7 +38,8 @@ export function parseLink(raw: string): ParsedLink {
     }
     const number = /^(\d+)/.exec(rest)?.[1];
     if (number) {
-      const kind = what.toLowerCase() === "pull" ? "PULL_REQUEST" : "ISSUE";
+      const kind =
+        what.toLowerCase() === "pull" ? "PULL_REQUEST" : "GITHUB_ISSUE";
       return {
         kind,
         key: `github.com/${owner}/${repo}#${number}`,
@@ -59,12 +60,12 @@ export function parseLink(raw: string): ParsedLink {
   return { kind: "URL", key, url: key };
 }
 
-/** The key and URL of an `owner/repo#n` the user called a pull request or an issue. */
+/** The key and URL of an `owner/repo#n` the user called a pull request or a GitHub issue. */
 export function shortLink(
   owner: string,
   repo: string,
   number: number,
-  kind: "PULL_REQUEST" | "ISSUE",
+  kind: "PULL_REQUEST" | "GITHUB_ISSUE",
 ) {
   const o = owner.toLowerCase();
   const r = repo.toLowerCase();
@@ -75,8 +76,13 @@ export function shortLink(
   };
 }
 
-/** Pull requests first, then branches, issues and URLs (05 "Links"). */
-export const LINK_ORDER = ["PULL_REQUEST", "BRANCH", "ISSUE", "URL"] as const;
+/** Pull requests first, then branches, GitHub issues and URLs (05 "Links"). */
+export const LINK_ORDER = [
+  "PULL_REQUEST",
+  "BRANCH",
+  "GITHUB_ISSUE",
+  "URL",
+] as const;
 
 /** The short ref a link row shows: `acme/api#30`, `acme/api@feature`, or the URL's host and path. */
 export function shortRef(kind: string, key: string) {

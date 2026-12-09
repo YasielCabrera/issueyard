@@ -200,7 +200,7 @@ describe("routes", () => {
       }
     ).global.githubConnections[0].id;
     const repo = github.addRepo({ owner: "acme", name: "api" });
-    github.addIssue(repo, { title: "From GitHub" });
+    github.addGitHubIssue(repo, { title: "From GitHub" });
     repositoryId = generateId();
     const project = await tracker.switchboard.client.read.get(projectId);
     const backlog = (
@@ -258,7 +258,7 @@ describe("routes", () => {
       .replace(":statusId", "status-1")
       .replace(":ticketId", ticketId);
     const query =
-      spec.target === "workspace" || spec.target === "issue"
+      spec.target === "workspace" || spec.target === "githubIssue"
         ? `?workspaceId=${workspace.workspaceId}`
         : spec.target === "projectQuery"
           ? `?projectId=${projectId}`

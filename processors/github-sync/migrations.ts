@@ -1,12 +1,12 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 
 export const GITHUB_SYNC_TABLES = [
-  "issue_links",
+  "github_issue_links",
   "repository_bindings",
   "repository_status_holds",
   "repository_cursors",
   "request_etags",
-  "issue_cursors",
+  "github_issue_cursors",
   "pr_pass_buffer",
   "push_queue",
   "comment_map",
@@ -23,7 +23,7 @@ const ID = "varchar(255)";
 
 export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
-    .createTable("issue_links")
+    .createTable("github_issue_links")
     .addColumn("workspace_id", ID, (col) => col.notNull())
     .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
@@ -31,7 +31,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("project_id", ID, (col) => col.notNull())
     .addColumn("tracking", "text", (col) => col.notNull())
     .addColumn("stopped_reason", "text")
-    .addPrimaryKeyConstraint("issue_links_pk", [
+    .addPrimaryKeyConstraint("github_issue_links_pk", [
       "workspace_id",
       "github_repo_id",
       "number",
@@ -91,12 +91,12 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable("issue_cursors")
+    .createTable("github_issue_cursors")
     .addColumn("workspace_id", ID, (col) => col.notNull())
     .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
     .addColumn("seen_updated_at", "timestamptz", (col) => col.notNull())
-    .addPrimaryKeyConstraint("issue_cursors_pk", [
+    .addPrimaryKeyConstraint("github_issue_cursors_pk", [
       "workspace_id",
       "github_repo_id",
       "number",

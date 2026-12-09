@@ -164,7 +164,7 @@ Entry:
 
 Exit: the three `[M3][staging]` criteria pass in the `nightly` job against the sandbox organization, their recordings replay in CI without network access, and `MILESTONE` is 4.
 
-Walk-through: bind a sandbox repository, import its issues, edit a title on each side and see both arrive, publish a native ticket, and merge a pull request that names a ticket and see it move to Done. Then run `ticket-landia-mcp pair`, approve the agent in Connect, and let an agent create a ticket and a plan. Comment on a line of the plan and mark it Ready.
+Walk-through: bind a sandbox repository, import its GitHub issues, edit a title on each side and see both arrive, publish a native ticket, and merge a pull request that names a ticket and see it move to Done. Then run `ticket-landia-mcp pair`, approve the agent in Connect, and let an agent create a ticket and a plan. Comment on a line of the plan and mark it Ready.
 
 ## Chunk 4: planning, inbox and dashboards
 

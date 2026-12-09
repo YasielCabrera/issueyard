@@ -26,10 +26,10 @@ enum StatusCategory { BACKLOG UNSTARTED STARTED COMPLETED CANCELED }
 enum CloseReason { NOT_PLANNED DUPLICATE }          # only on CANCELED statuses
 enum Priority { URGENT HIGH MEDIUM LOW NONE }
 enum RelationKind { BLOCKS RELATES DUPLICATES }      # stored on the source ticket
-enum LinkKind { PULL_REQUEST BRANCH ISSUE URL }
+enum LinkKind { PULL_REQUEST BRANCH GITHUB_ISSUE URL }
 enum LinkSource { USER AGENT AUTOMATION }
 enum SyncMode { OFF IMPORT TWO_WAY }
-enum IssueState { OPEN CLOSED }
+enum GitHubIssueState { OPEN CLOSED }
 enum Role { OWNER ADMIN MEMBER GUEST }
 enum ActorKind { HUMAN AGENT BOT GITHUB }
 enum TicketSource { NATIVE GITHUB }
@@ -180,7 +180,7 @@ type ProjectAutomation {
   closeChildrenWhenParentCloses: Boolean!
 }
 type AutoArchive { completedDays: Int! canceledDays: Int! }   # 0 = off; defaults 28 and 7
-type RepositorySyncStatus { repositoryId: OID! lastSyncedAt: DateTime lastError: String openIssueCount: Int }
+type RepositorySyncStatus { repositoryId: OID! lastSyncedAt: DateTime lastError: String openGitHubIssueCount: Int }
 ```
 
 New projects get `features = { cycles: false, initiatives: true, estimates: false, subTickets: true }`, automation targets `agentStartedStatusId` = In Progress, `prOpenedStatusId` = In Review, `prMergedStatusId` = Done, auto-archive 28 and 7 days, both sub-ticket rules off, and these statuses. Every category always has at least one status and exactly one default.
@@ -218,7 +218,7 @@ Deletions that leave references behind are cleaned up by the automation job, whi
 
 `ARCHIVE_PROJECT` and `RESTORE_PROJECT` are mirrored into the workspace's `ProjectEntry.archived` by the bot (`UPDATE_PROJECT_ENTRY`).
 
-`SET_SYNC_STATUS` is written only when a repository's `lastError` changes: it appears, its text changes, or it clears. `lastSyncedAt` and `openIssueCount` are recorded with it, as of that moment. The live last sync and open-issue count come from the github-sync status route ([08](08-github-sync.md#idempotency)). The project document's state has nothing that grows with its tickets, and no operation is written per ticket created or per poll, so its growth budget holds for any number of tickets (D9).
+`SET_SYNC_STATUS` is written only when a repository's `lastError` changes: it appears, its text changes, or it clears. `lastSyncedAt` and `openGitHubIssueCount` are recorded with it, as of that moment. The live last sync and open-issue count come from the github-sync status route ([08](08-github-sync.md#idempotency)). The project document's state has nothing that grows with its tickets, and no operation is written per ticket created or per poll, so its growth budget holds for any number of tickets (D9).
 
 ## Ticket (`ticket-landia/ticket`)
 
@@ -290,14 +290,14 @@ type GitHubIssueLink {
   repositoryId: OID!                       # project.repositories; changes when a repository is bound again
   githubRepoId: Int!                       # GitHub's repository id; survives renames, transfers and re-binding
   owner: String! name: String! number: Int! nodeId: String! url: URL!
-  state: IssueState! stateReason: String author: String
+  state: GitHubIssueState! stateReason: String author: String
   remoteUpdatedAt: DateTime! syncedAt: DateTime!
   base: SyncBase!                          # last values both sides agreed on
   conflict: SyncConflict
   tracking: Tracking!                      # TRACKED | STOPPED
   stoppedReason: StopReason                # USER | DELETED | TRANSFERRED | MISSING | REPOSITORY_REMOVED | DUPLICATE_LINK
 }
-type SyncBase { title: String! bodyHash: String! labels: [String!]! assignees: [String!]! state: IssueState! }
+type SyncBase { title: String! bodyHash: String! labels: [String!]! assignees: [String!]! state: GitHubIssueState! }
 type SyncConflict { fields: [String!]! remote: JSONText! detectedAt: DateTime! }   # remote holds title, the parsed description and bodyHash (08)
 ```
 
@@ -310,15 +310,15 @@ Operations by module:
 | links | `ADD_LINK`, `UPDATE_LINK_SNAPSHOT` (for PR links both take `closing`, which is stored on the link; `UPDATE_LINK_SNAPSHOT` also takes the transient input `mergedIntoDefaultBranch`), `REMOVE_LINK` (writes a tombstone so automation won't re-add it, except with `source: AUTOMATION`, which github-sync sends for the links it removes itself) | [05](05-tickets.md) |
 | attachments | `ADD_ATTACHMENT`, `REMOVE_ATTACHMENT` | [05](05-tickets.md) |
 | watchers | `WATCH {address}`, `UNWATCH {address}`. Members and guests change only their own address; for another address the operations are admin-only ([14 §4](14-security.md#4-authorization-invariants)) | [05](05-tickets.md#operation-inputs-and-errors), [11](11-notifications-and-dashboards.md) |
-| github | `LINK_ISSUE`, `REQUEST_PUBLISH`, `CANCEL_PUBLISH`, `APPLY_REMOTE` (bot), `MARK_PUSHED` (bot), `SET_CONFLICT` (bot), `RESOLVE_CONFLICT {keep: LOCAL \| REMOTE \| MERGED, merged?, revisionId}`, `STOP_TRACKING {reason}`, `RESUME_TRACKING {repositoryId}`, `REPOINT_ISSUE` (bot), `IMPORT_REMOTE_COMMENT` (bot), `APPLY_REMOTE_COMMENT_EDIT` (bot), `APPLY_REMOTE_COMMENT_DELETE` (bot) | [08](08-github-sync.md) |
+| github | `LINK_GITHUB_ISSUE`, `REQUEST_PUBLISH`, `CANCEL_PUBLISH`, `APPLY_REMOTE` (bot), `MARK_PUSHED` (bot), `SET_CONFLICT` (bot), `RESOLVE_CONFLICT {keep: LOCAL \| REMOTE \| MERGED, merged?, revisionId}`, `STOP_TRACKING {reason}`, `RESUME_TRACKING {repositoryId}`, `REPOINT_GITHUB_ISSUE` (bot), `IMPORT_REMOTE_COMMENT` (bot), `APPLY_REMOTE_COMMENT_EDIT` (bot), `APPLY_REMOTE_COMMENT_DELETE` (bot) | [08](08-github-sync.md) |
 | system (bot) | `ASSIGN_NUMBER` (refused while the ticket has a number), `RENUMBER` (repairs a duplicate number), `REGISTER_PLAN`, `UNREGISTER_PLAN` | [02](02-architecture.md#allocator-protocol), [07](07-plans.md) |
 
 Rules that cross operations:
 
 - `INIT_TICKET` and `ADD_COMMENT` take an optional `actorLabel`. `INIT_TICKET` also takes optional `createdBy` and `createdAt` overrides, which only the bot may set; GitHub import uses them. Otherwise `createdBy` is the signer and `createdAt` is the operation's `at`. The ticket reducer can't read the workspace document, so it can't tell whether the signer is the bot, and it stores what it is given. Consumers decide: the index, the notifier and the UI use an override only when the operation's signer is the bot, and fall back to the signer and the operation time otherwise ([14 §4](14-security.md#4-authorization-invariants)).
-- A tracked link changes repository only through the bot-only `REPOINT_ISSUE {repositoryId, githubRepoId, owner, name, number, nodeId, url}`: after an issue transfer between bound repositories, and when a repository is bound again under a new `repositoryId`. `LINK_ISSUE` can't do it, because it throws `AlreadyLinked` on a tracked link. `RESUME_TRACKING {repositoryId}` names the repository the link resumes under; "Resume tracking N tickets" matches tickets by `githubRepoId` ([08](08-github-sync.md)).
+- A tracked link changes repository only through the bot-only `REPOINT_GITHUB_ISSUE {repositoryId, githubRepoId, owner, name, number, nodeId, url}`: after a GitHub issue transfer between bound repositories, and when a repository is bound again under a new `repositoryId`. `LINK_GITHUB_ISSUE` can't do it, because it throws `AlreadyLinked` on a tracked link. `RESUME_TRACKING {repositoryId}` names the repository the link resumes under; "Resume tracking N tickets" matches tickets by `githubRepoId` ([08](08-github-sync.md)).
 - `Link.closing` is stored. The merge rule of PR automation reads it from state, so it doesn't depend on which operation last touched the link ([08](08-github-sync.md)).
-- Reducers never create revision ids. Every operation that changes a description carries a client-made `revisionId`: `INIT_TICKET`, `SET_DESCRIPTION`, `APPLY_REMOTE` and `LINK_ISSUE` when they change it, and `RESOLVE_CONFLICT`. The new id makes an open editor see the change as a conflict.
+- Reducers never create revision ids. Every operation that changes a description carries a client-made `revisionId`: `INIT_TICKET`, `SET_DESCRIPTION`, `APPLY_REMOTE` and `LINK_GITHUB_ISSUE` when they change it, and `RESOLVE_CONFLICT`. The new id makes an open editor see the change as a conflict.
 - `EDIT_COMMENT` and `DELETE_COMMENT` are allowed only when the signer's address equals the comment's `author.address`. GitHub-originated comments, edits and deletions use the bot-only `IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT` and `APPLY_REMOTE_COMMENT_DELETE`; an imported comment's `author` is the bot actor with `githubLogin` set. Admin moderation of other people's comments is a backlog item.
 - `MOVE_TO_PROJECT` works only between projects in the same drive. It moves `number`, when set, into `formerNumbers` with reason `MOVED`, clears `number` and `cycleId`, keeps `initiativeId`, sets `parentId` from the input (the client passes the parent's id when the parent moves in the same batch, else null), and the allocator assigns a new number and marks its row for the old one `MOVED_OUT`. Restricted projects have their own drive, so tickets can't move into or out of them in v1. GitHub-linked tickets cannot move in v1 ([05](05-tickets.md)).
 
@@ -475,16 +475,16 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 | `ADD_REPOSITORY` | `repository: Repository` ([08](08-github-sync.md#binding)) | `RepositoryTaken` (same `githubRepoId`), `IntakeStatusInvalid` (not `BACKLOG`, `UNSTARTED` or `STARTED`) |
 | `UPDATE_REPOSITORY`, `REMOVE_REPOSITORY` | `id, …changed fields` | `RepositoryNotFound`, `IntakeStatusInvalid` |
 | `RAISE_NUMBER_FLOOR` (bot) | `number` | —; a number at or below `numberFloor` is a no-op, so the floor never goes down |
-| `SET_SYNC_STATUS` (bot) | `repositoryId, lastSyncedAt?, lastError?, openIssueCount?` | `RepositoryNotFound` |
-| `LINK_ISSUE` | [08](08-github-sync.md#linking-an-existing-issue) | `AlreadyLinked` (tracked link exists), `InvalidInput` (`REMOTE` without `revisionId` when the description changes) |
+| `SET_SYNC_STATUS` (bot) | `repositoryId, lastSyncedAt?, lastError?, openGitHubIssueCount?` | `RepositoryNotFound` |
+| `LINK_GITHUB_ISSUE` | [08](08-github-sync.md#linking-an-existing-github-issue) | `AlreadyLinked` (tracked link exists), `InvalidInput` (`REMOTE` without `revisionId` when the description changes) |
 | `REQUEST_PUBLISH` | `repositoryId` | `AlreadyLinked`, `PublishPending` |
 | `CANCEL_PUBLISH` | — | `NoPublishPending` |
-| `APPLY_REMOTE` (bot) | [08](08-github-sync.md#applying-an-issue) | `NotLinked`; a stale `remoteUpdatedAt` is a no-op, not an error |
+| `APPLY_REMOTE` (bot) | [08](08-github-sync.md#applying-a-github-issue) | `NotLinked`; a stale `remoteUpdatedAt` is a no-op, not an error |
 | `MARK_PUSHED`, `SET_CONFLICT` (bot) | [08](08-github-sync.md) | `NotLinked`, `CommentNotFound` |
 | `RESOLVE_CONFLICT` | `keep, merged?, revisionId` | `NoConflict`, `InvalidInput` (`MERGED` without `merged`) |
 | `STOP_TRACKING` | `reason` | `NotLinked`, `AlreadyStopped` |
 | `RESUME_TRACKING` | `repositoryId` | `NotStopped` |
-| `REPOINT_ISSUE` (bot) | `repositoryId, githubRepoId, owner, name, number, nodeId, url` | `NotLinked` |
+| `REPOINT_GITHUB_ISSUE` (bot) | `repositoryId, githubRepoId, owner, name, number, nodeId, url` | `NotLinked` |
 | `IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT`, `APPLY_REMOTE_COMMENT_DELETE` (bot) | [08](08-github-sync.md#comments-inbound) | `CommentNotFound`; a known `id` on import is a no-op |
 | `ASSIGN_NUMBER` (bot) | `number, projectId` | `NumberAlreadyAssigned`, `ProjectMismatch` (`projectId` isn't the ticket's project: the ticket moved before the number arrived, [02](02-architecture.md#allocator-protocol)) |
 | `RENUMBER` (bot) | `number, projectId, replaces` | `NumberMismatch` (the ticket's number isn't `replaces`), `ProjectMismatch` |
@@ -530,7 +530,7 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 |---|---|---|
 | Ticket key | `TL-42` | The ticket that carries number 42 in project `TL`, or carried it before a move or a renumber. A deleted ticket's number resolves to "deleted". The order of the lookup is `resolveRef`'s ([18](18-index-api.md#schema)) |
 | Plan key | `TL-42/P1` | Plan number 1 of `TL-42` |
-| GitHub issue | `acme/api#123` | The ticket linked to that issue, case-insensitive |
+| GitHub issue | `acme/api#123` | The ticket linked to that GitHub issue, case-insensitive |
 | Document id | `kM2…` | Any ticket or plan |
 | Provisional key | `TL-·k3f9` | Display only, from the document id; accepted in references as the id |
 
@@ -625,7 +625,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 |---|---|
 | allocator | `project_counters`, `ticket_numbers`, `plan_numbers`, `plan_counters`, `key_reservations`, `slug_reservations`, `allocator_errors`, `allocator_claims`; columns and constraints in [02](02-architecture.md#allocator-protocol) |
 | every processor factory that starts a timer | `processor_locks` (processor name, holder, heartbeat), the timer lock of [02](02-architecture.md#processor-instances). It never gates `onOperations` (Q31) |
-| github-sync | issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), repository runs (last run, error and backoff, import progress, the error `SET_SYNC_STATUS` last wrote), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
+| github-sync | GitHub issue link table (`githubRepoId`, number, ticket id), repository binding table, repository cursors and ETags (with the pull-request pass buffer and its start time), repository runs (last run, error and backoff, import progress, the error `SET_SYNC_STATUS` last wrote), push queue, comment map, rate-limit budget, `attachment_links` (opaque id, workspace id, document id, attachment ref, the Markdown fragment that `parse()` restores), so an attachment's hash never appears in a GitHub body ([08](08-github-sync.md)) |
 | notifier | In its own `Notifier` namespace beside `notifications`: `notifier_ticket` and `notifier_plan` (snapshots for diffing, each with the `head_index` of the last operation applied; an older redelivery is skipped), `notifier_mentions` (the mentions already notified), `notifier_access` (a cache of the workspace, project and roster documents, keyed by `(kind, id)`), `notifier_errors` (each failed operation with its workspace, error and time, for Retry; deleted after 30 days), `notifier_repository` (`repository_id`, `last_error`, `notified_at`, for the `sync_error` transition and its 24-hour rule) and `notifier_sync_errors` (`document_id`, `first_seen_at`, for the sync watch); columns in [11](11-notifications-and-dashboards.md#how-the-notifier-works) |
 | automation | fired PR events (once per ticket, PR and event, with a state of `fired`, `waiting` or `suppressed`; github-sync records a skip word through the module's `suppressPr(ticketId, key)`), fired agent-started moves (once per ticket and `SET_AGENT`), auto-archive and cleanup progress |
 | MCP server | `agent_pairings`, `agent_calls`, `prepared_writes` |
@@ -642,7 +642,7 @@ Recovery, which a restore and a workspace move both use:
 | `plan_numbers` | `Ticket.plans` |
 | `key_reservations` | `ProjectEntry.key`, and `project.key` for restricted projects |
 | `slug_reservations` | `workspace.slug`. The 30-day holds on deleted workspaces are lost |
-| Issue link table | `Ticket.github` (`githubRepoId`, `number`) |
+| GitHub issue link table | `Ticket.github` (`githubRepoId`, `number`) |
 | Comment map | `Comment.github` |
 
 Repository bindings are rebuilt from `Project.repositories`. Cursors, ETags, repository runs and the push queue start again from scratch, which costs one full poll. `processor_locks`, `allocator_errors`, `allocator_claims`, `agent_pairings`, `prepared_writes` and `workspace_moves` are transient. `notifier_access` and `notifier_errors` are too: the cache reloads from the documents, and a lost error row costs only its Retry. The other notifier tables start empty after a restore, so the first operation on a ticket or plan afterwards may notify once more; the unique `(address, source_operation_id)` key stops a repeat of a row that already exists. `agent_calls`, `invites`, `notifications`, `devices` and `attachment_links` are not derivable and belong in the Switchboard database backup.

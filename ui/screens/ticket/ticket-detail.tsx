@@ -114,7 +114,7 @@ import {
   GitHubNotices,
   PushStateContext,
   useTicketPushState,
-  LinkIssueDialog,
+  LinkGitHubIssueDialog,
   StopTrackingDialog,
   publishTarget,
   resumeTarget,
@@ -175,7 +175,7 @@ function TicketDetailBody(props: DetailProps) {
     | "link"
     | "existing"
     | "stopTracking"
-    | "linkIssue"
+    | "linkGithubIssue"
     | null
   >(null);
   const githubApi = useGitHubApi();
@@ -440,7 +440,9 @@ function TicketDetailBody(props: DetailProps) {
                 )}
                 {(scope.project?.state.global.repositories.length ?? 0) > 0 &&
                   githubApi && (
-                    <DropdownMenuItem onSelect={() => setDialog("linkIssue")}>
+                    <DropdownMenuItem
+                      onSelect={() => setDialog("linkGithubIssue")}
+                    >
                       {t("ticket.github.link")}
                     </DropdownMenuItem>
                   )}
@@ -715,8 +717,8 @@ function TicketDetailBody(props: DetailProps) {
             onClose={() => setDialog(null)}
           />
         )}
-        {dialog === "linkIssue" && (
-          <LinkIssueDialog
+        {dialog === "linkGithubIssue" && (
+          <LinkGitHubIssueDialog
             scope={scope}
             edit={edit}
             onClose={() => setDialog(null)}

@@ -2,7 +2,7 @@
  * Webhook deliveries for tests (08 "Webhooks"). The payloads are the
  * synthetic fixtures under `tests/fixtures/github/webhooks/`, built from
  * GitHub's documented shapes; the loader points one at the repository,
- * installation and issue a scenario uses.
+ * installation and GitHub issue a scenario uses.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

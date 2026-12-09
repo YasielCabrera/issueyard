@@ -57,7 +57,7 @@ export type PrDeps = {
   /** A sort key after every ticket of the status: the end of its column. */
   endOfColumn(projectId: string, statusId: string): Promise<string>;
   send(ticketId: string, actions: Action[]): Promise<void>;
-  /** github-sync's `enqueuePush`, so a move of a tracked ticket closes its issue. */
+  /** github-sync's `enqueuePush`, so a move of a tracked ticket closes its GitHub issue. */
   enqueuePush(ticketId: string, options: { hold?: string[] }): Promise<void>;
   /** Whether a registered agent's key signed the operation, whatever its switch. */
   signedByAgent(entry: OperationWithContext): Promise<boolean>;

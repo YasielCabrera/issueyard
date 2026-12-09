@@ -1,7 +1,7 @@
 // `github_sync_health` (11 "Widget catalog"): per bound repository its mode,
-// last sync, last error, open issues and tickets with conflicts. Mode and last
+// last sync, last error, open GitHub issues and tickets with conflicts. Mode and last
 // error come from the project documents this device holds; the last sync and
-// open issues from the github-sync status route when the owner answers, else
+// open GitHub issues from the github-sync status route when the owner answers, else
 // as of the last error change; conflicts from `githubConflictCounts`.
 import { useMemo } from "react";
 import { useGitHubApi, type RepositoryStatus } from "../../lib/github-api.js";
@@ -20,7 +20,7 @@ type Row = {
   mode: string;
   lastSyncedAt: string | null;
   lastError: string | null;
-  openIssues: number | null;
+  openGitHubIssues: number | null;
   linked: number;
   conflicts: number;
 };
@@ -92,9 +92,9 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
                 ? running.lastSyncedAt
                 : (stored?.lastSyncedAt ?? null),
               lastError: stored?.lastError ?? running?.error ?? null,
-              openIssues: running
-                ? running.openIssueCount
-                : (stored?.openIssueCount ?? null),
+              openGitHubIssues: running
+                ? running.openGitHubIssueCount
+                : (stored?.openGitHubIssueCount ?? null),
               linked: count?.linked ?? 0,
               conflicts: count?.conflicts ?? 0,
             };
@@ -149,7 +149,9 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
                       ? formatRelative(row.lastSyncedAt)
                       : t("dashboards.github.never")}
                   </td>
-                  <td className="tabular-nums">{row.openIssues ?? "–"}</td>
+                  <td className="tabular-nums">
+                    {row.openGitHubIssues ?? "–"}
+                  </td>
                   <td className="tabular-nums">
                     {row.conflicts} / {row.linked}
                   </td>

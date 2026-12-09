@@ -19,7 +19,7 @@ import {
 } from "./helpers.js";
 
 const at = AT;
-const ISSUE = "https://github.com/acme/api/issues/12";
+const GITHUB_ISSUE = "https://github.com/acme/api/issues/12";
 const base = {
   title: "Fix login redirect",
   bodyHash: "hash-1",
@@ -41,7 +41,7 @@ const linkFields = {
   name: "api",
   number: 12,
   nodeId: "I_1",
-  url: ISSUE,
+  url: GITHUB_ISSUE,
   state: "OPEN" as const,
   stateReason: "reopened",
   author: "octocat",
@@ -52,7 +52,7 @@ const linkFields = {
   at,
 };
 const link = (override: Record<string, unknown> = {}) =>
-  actions.linkIssue({ ...linkFields, ...override });
+  actions.linkGithubIssue({ ...linkFields, ...override });
 const linked = (override: Record<string, unknown> = {}) =>
   reducer(created(), link(override));
 const commentLink = {
@@ -76,7 +76,7 @@ function conflicted(
   );
 }
 
-describe("LINK_ISSUE", () => {
+describe("LINK_GITHUB_ISSUE", () => {
   it("keeps the local title and stores the link", () => {
     const pending = reducer(
       created(),
@@ -611,8 +611,8 @@ describe("RESOLVE_CONFLICT", () => {
   });
 });
 
-describe("STOP_TRACKING, RESUME_TRACKING and REPOINT_ISSUE", () => {
-  it("stops, resumes under a new binding, and repoints the issue", () => {
+describe("STOP_TRACKING, RESUME_TRACKING and REPOINT_GITHUB_ISSUE", () => {
+  it("stops, resumes under a new binding, and repoints the GitHub issue", () => {
     const stopped = reducer(
       linked(),
       actions.stopTracking({ reason: "REPOSITORY_REMOVED", at: LATER }),
@@ -633,7 +633,7 @@ describe("STOP_TRACKING, RESUME_TRACKING and REPOINT_ISSUE", () => {
     });
     const repointed = reducer(
       resumed,
-      actions.repointIssue({
+      actions.repointGithubIssue({
         repositoryId: "repo-2",
         githubRepoId: 100,
         owner: "acme",
@@ -685,14 +685,14 @@ describe("STOP_TRACKING, RESUME_TRACKING and REPOINT_ISSUE", () => {
     expectRejected(
       reducer,
       created(),
-      actions.repointIssue({
+      actions.repointGithubIssue({
         repositoryId: "repo-1",
         githubRepoId: 1,
         owner: "acme",
         name: "api",
         number: 1,
         nodeId: "I",
-        url: ISSUE,
+        url: GITHUB_ISSUE,
         at,
       }),
       "NotLinked",

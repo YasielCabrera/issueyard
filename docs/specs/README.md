@@ -7,7 +7,7 @@ This folder holds the product and technical specs for v1 and the backlog after i
 ## Goals
 
 - **A system of record for agents.** Agents create tickets, write plans and read reviews through an MCP server. Any MCP client connects to it: a project names the `ticket-landia-mcp` bridge in its MCP configuration (D24).
-- **Two-way GitHub sync.** Issues import as tickets. Edits made in ticket-landia (title, body, labels, state, assignees, comments) go back to GitHub. Native tickets stay local until someone publishes them as issues.
+- **Two-way GitHub sync.** GitHub issues import as tickets. Edits made in ticket-landia (title, body, labels, state, assignees, comments) go back to GitHub. Native tickets stay local until someone publishes them as GitHub issues.
 - **Native tickets.** Tickets that never touch GitHub are first-class.
 - **Many projects per workspace.** Each project has its own key (`TL-42`), workflow statuses, labels and GitHub repositories.
 - **Local first, on every device.** The app runs on the user's machine and keeps working offline. A solo user needs nothing else: the desktop's own Switchboard is the account's home and owns its workspaces. One account uses several desktops through a cloud home: a hosted Switchboard that the user or their team runs themselves (D19) owns the workspaces, and each desktop's Switchboard keeps a synced replica. A team shares a workspace the same way, through the team's hosted Switchboard. A workspace that started on one desktop can move to a cloud home later (D20).

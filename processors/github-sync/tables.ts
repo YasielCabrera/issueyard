@@ -46,7 +46,7 @@ export type RunRow = {
   reportedError: string | null;
   importState: ImportState | null;
   vanishedAt: Date | null;
-  openIssueCount: number | null;
+  openGitHubIssueCount: number | null;
   commentsCheckedAt: Date | null;
 };
 
@@ -60,7 +60,7 @@ export class SyncTables {
     this.db = db;
   }
 
-  // ---- Issue links ----
+  // ---- GitHub issue links ----
 
   async link(
     workspaceId: string,
@@ -68,7 +68,7 @@ export class SyncTables {
     number: number,
   ): Promise<LinkRow | undefined> {
     const row = await this.db
-      .selectFrom("issue_links")
+      .selectFrom("github_issue_links")
       .selectAll()
       .where("workspace_id", "=", workspaceId)
       .where("github_repo_id", "=", githubRepoId)
@@ -79,7 +79,7 @@ export class SyncTables {
 
   async linkOfTicket(ticketId: string): Promise<LinkRow | undefined> {
     const row = await this.db
-      .selectFrom("issue_links")
+      .selectFrom("github_issue_links")
       .selectAll()
       .where("ticket_id", "=", ticketId)
       .executeTakeFirst();
@@ -91,7 +91,7 @@ export class SyncTables {
     githubRepoId: number,
   ): Promise<LinkRow[]> {
     const rows = await this.db
-      .selectFrom("issue_links")
+      .selectFrom("github_issue_links")
       .selectAll()
       .where("workspace_id", "=", workspaceId)
       .where("github_repo_id", "=", githubRepoId)
@@ -99,10 +99,10 @@ export class SyncTables {
     return rows.map(linkOf);
   }
 
-  /** Writes or moves the row of a ticket: one row per ticket, one ticket per issue. */
+  /** Writes or moves the row of a ticket: one row per ticket, one ticket per GitHub issue. */
   async putLink(link: LinkRow): Promise<void> {
     await this.db
-      .deleteFrom("issue_links")
+      .deleteFrom("github_issue_links")
       .where("ticket_id", "=", link.ticketId)
       .where((eb) =>
         eb.or([
@@ -122,7 +122,7 @@ export class SyncTables {
       stopped_reason: link.stoppedReason,
     };
     await this.db
-      .insertInto("issue_links")
+      .insertInto("github_issue_links")
       .values(values)
       .onConflict((conflict) =>
         conflict
@@ -139,7 +139,7 @@ export class SyncTables {
 
   async dropLinkOfTicket(ticketId: string): Promise<void> {
     await this.db
-      .deleteFrom("issue_links")
+      .deleteFrom("github_issue_links")
       .where("ticket_id", "=", ticketId)
       .execute();
   }
@@ -291,7 +291,7 @@ export class SyncTables {
     number: number,
   ): Promise<string | null> {
     const row = await this.db
-      .selectFrom("issue_cursors")
+      .selectFrom("github_issue_cursors")
       .select("seen_updated_at")
       .where("workspace_id", "=", workspaceId)
       .where("github_repo_id", "=", githubRepoId)
@@ -308,7 +308,7 @@ export class SyncTables {
   ): Promise<void> {
     const seen = new Date(at);
     await this.db
-      .insertInto("issue_cursors")
+      .insertInto("github_issue_cursors")
       .values({
         workspace_id: workspaceId,
         github_repo_id: githubRepoId,
@@ -440,7 +440,7 @@ export class SyncTables {
         ? (JSON.parse(row.import_state) as ImportState)
         : null,
       vanishedAt: date(row.vanished_at),
-      openIssueCount: row.open_issue_count,
+      openGitHubIssueCount: row.open_issue_count,
       commentsCheckedAt: date(row.comments_checked_at),
     };
   }
@@ -468,8 +468,8 @@ export class SyncTables {
           }
         : {}),
       ...("vanishedAt" in patch ? { vanished_at: patch.vanishedAt } : {}),
-      ...("openIssueCount" in patch
-        ? { open_issue_count: patch.openIssueCount }
+      ...("openGitHubIssueCount" in patch
+        ? { open_issue_count: patch.openGitHubIssueCount }
         : {}),
       ...("commentsCheckedAt" in patch
         ? { comments_checked_at: patch.commentsCheckedAt }
@@ -491,7 +491,7 @@ export class SyncTables {
   }
 }
 
-function linkOf(row: GithubSyncDB["issue_links"]): LinkRow {
+function linkOf(row: GithubSyncDB["github_issue_links"]): LinkRow {
   return {
     workspaceId: row.workspace_id,
     githubRepoId: Number(row.github_repo_id),

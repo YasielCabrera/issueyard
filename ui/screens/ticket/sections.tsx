@@ -455,7 +455,7 @@ export function AddRelationDialog(props: {
 const LINK_ICON = {
   PULL_REQUEST: GitPullRequest,
   BRANCH: GitBranch,
-  ISSUE: CircleDot,
+  GITHUB_ISSUE: CircleDot,
   URL: Globe,
 } as const;
 
@@ -554,7 +554,7 @@ export function LinksSection(props: { scope: TicketScope; edit: Edit }) {
   );
 }
 
-/** Add link: one input, parsed; `owner/repo#n` asks whether it is a pull request or an issue. */
+/** Add link: one input, parsed; `owner/repo#n` asks whether it is a pull request or a GitHub issue. */
 export function AddLinkDialog(props: {
   scope: TicketScope;
   edit: Edit;
@@ -567,7 +567,7 @@ export function AddLinkDialog(props: {
     useState<Extract<ParsedLink, { kind: "AMBIGUOUS" }>>();
   const [invalid, setInvalid] = useState(false);
   const add = (link: {
-    kind: "PULL_REQUEST" | "ISSUE" | "BRANCH" | "URL";
+    kind: "PULL_REQUEST" | "GITHUB_ISSUE" | "BRANCH" | "URL";
     key: string;
     url: string;
   }) => {
@@ -652,11 +652,16 @@ export function AddLinkDialog(props: {
               variant="outline"
               onClick={() =>
                 add(
-                  shortLink(asking.owner, asking.repo, asking.number, "ISSUE"),
+                  shortLink(
+                    asking.owner,
+                    asking.repo,
+                    asking.number,
+                    "GITHUB_ISSUE",
+                  ),
                 )
               }
             >
-              {t("ticket.link.issue")}
+              {t("ticket.link.githubIssue")}
             </Button>
           </div>
         )}

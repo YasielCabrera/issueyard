@@ -174,10 +174,10 @@ export function ProjectRepositories(props: {
                           })
                         : null}
                   </span>
-                  {live?.openIssueCount != null && (
+                  {live?.openGitHubIssueCount != null && (
                     <span className="text-xs text-muted-foreground">
-                      {t("github.repository.openIssues", {
-                        count: live.openIssueCount,
+                      {t("github.repository.openGitHubIssues", {
+                        count: live.openGitHubIssueCount,
                       })}
                     </span>
                   )}
@@ -495,7 +495,7 @@ function AddRepositoryDialog(props: {
     );
   }, [api, connectionId, chosen, project.header.id]);
   const connection = props.connections.find((c) => c.id === connectionId);
-  const large = (preview?.openIssues ?? 0) > 1000;
+  const large = (preview?.openGitHubIssues ?? 0) > 1000;
   const createLabels = () => {
     for (const label of preview?.labels.missing ?? [])
       props.onAdd(
@@ -585,7 +585,7 @@ function AddRepositoryDialog(props: {
               <li key={repo.githubRepoId}>
                 <button
                   type="button"
-                  disabled={!!taken || !repo.issuesEnabled}
+                  disabled={!!taken || !repo.githubIssuesEnabled}
                   aria-pressed={chosen?.githubRepoId === repo.githubRepoId}
                   onClick={() => setChosen(repo)}
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-50 aria-pressed:bg-accent"
@@ -601,8 +601,8 @@ function AddRepositoryDialog(props: {
                       ? t("github.add.boundElsewhere", {
                           key: repo.boundToProject?.key ?? "",
                         })
-                      : !repo.issuesEnabled
-                        ? t("github.add.issuesDisabled")
+                      : !repo.githubIssuesEnabled
+                        ? t("github.add.githubIssuesDisabled")
                         : null}
                   </span>
                 </button>
@@ -669,12 +669,18 @@ function AddRepositoryDialog(props: {
                   </Button>
                 ))}
             </div>
-            {preview.openIssues != null && (
-              <p>{t("github.add.openIssues", { count: preview.openIssues })}</p>
+            {preview.openGitHubIssues != null && (
+              <p>
+                {t("github.add.openGitHubIssues", {
+                  count: preview.openGitHubIssues,
+                })}
+              </p>
             )}
             {large && confirmLarge && (
               <p role="alert" className="text-destructive">
-                {t("github.add.large", { count: preview.openIssues ?? 0 })}
+                {t("github.add.large", {
+                  count: preview.openGitHubIssues ?? 0,
+                })}
               </p>
             )}
             {preview.resumable > 0 && (

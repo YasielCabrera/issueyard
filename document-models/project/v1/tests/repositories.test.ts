@@ -224,7 +224,7 @@ describe("SET_SYNC_STATUS", () => {
         repositoryId: "repo-1",
         lastSyncedAt: at,
         lastError: "Needs a connection",
-        openIssueCount: 3,
+        openGitHubIssueCount: 3,
         at,
       }),
     );
@@ -233,7 +233,7 @@ describe("SET_SYNC_STATUS", () => {
         repositoryId: "repo-1",
         lastSyncedAt: at,
         lastError: "Needs a connection",
-        openIssueCount: 3,
+        openGitHubIssueCount: 3,
       },
     ]);
     document = reducer(
@@ -241,7 +241,7 @@ describe("SET_SYNC_STATUS", () => {
       actions.setSyncStatus({
         repositoryId: "repo-1",
         lastError: null,
-        openIssueCount: 0,
+        openGitHubIssueCount: 0,
         lastSyncedAt: LATER,
         at: LATER,
       }),
@@ -251,7 +251,7 @@ describe("SET_SYNC_STATUS", () => {
         repositoryId: "repo-1",
         lastSyncedAt: LATER,
         lastError: null,
-        openIssueCount: 0,
+        openGitHubIssueCount: 0,
       },
     ]);
   });

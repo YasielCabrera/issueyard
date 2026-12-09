@@ -36,7 +36,7 @@ export function crossesClosedLine(
   return CLOSED.has(from) !== CLOSED.has(to);
 }
 
-/** One issue a status change would close or reopen: `acme/api#12`. */
+/** One GitHub issue a status change would close or reopen: `acme/api#12`. */
 export type StateChange = { ref: string; closes: boolean };
 
 type Ask = { ask: boolean; dontAskAgain: () => void };

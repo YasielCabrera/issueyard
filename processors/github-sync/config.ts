@@ -16,7 +16,7 @@ export const POLL_ACTIVE_MS = 60_000;
 export const POLL_IDLE_MS = 5 * 60_000;
 export const ACTIVE_WINDOW_MS = 5 * 60_000;
 export const VANISH_INTERVAL_MS = 6 * 60 * 60_000;
-/** The deep check re-lists tracked open issues' comments at most once a day, one request a second. */
+/** The deep check re-lists tracked open GitHub issues' comments at most once a day, one request a second. */
 export const COMMENTS_DEEP_MS = 24 * 60 * 60_000;
 export const COMMENTS_DEEP_GAP_MS = 1_000;
 export const WATERMARK_OVERLAP_MS = 5 * 60_000;

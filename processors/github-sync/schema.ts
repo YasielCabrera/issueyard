@@ -3,7 +3,7 @@
  * 08 "Grants", "Tokens and refresh", "Binding", "One run", "Push queue").
  * Tokens are the store's contents; the lane encrypts them with the token-store key.
  */
-export interface IssueLinksTable {
+export interface GitHubIssueLinksTable {
   workspace_id: string;
   github_repo_id: number;
   number: number;
@@ -49,7 +49,7 @@ export interface RequestEtagsTable {
   etag: string;
 }
 
-export interface IssueCursorsTable {
+export interface GitHubIssueCursorsTable {
   workspace_id: string;
   github_repo_id: number;
   number: number;
@@ -166,7 +166,7 @@ export interface RepositoryRunsTable {
   import_state: string | null;
   vanished_at: Date | null;
   open_issue_count: number | null;
-  /** The last daily re-list of tracked open issues' comments (08 "Comments inbound"). */
+  /** The last daily re-list of tracked open GitHub issues' comments (08 "Comments inbound"). */
   comments_checked_at: Date | null;
 }
 
@@ -177,12 +177,12 @@ export interface RepositoryDeliveriesTable {
 }
 
 export interface GithubSyncDB {
-  issue_links: IssueLinksTable;
+  github_issue_links: GitHubIssueLinksTable;
   repository_bindings: RepositoryBindingsTable;
   repository_status_holds: RepositoryStatusHoldsTable;
   repository_cursors: RepositoryCursorsTable;
   request_etags: RequestEtagsTable;
-  issue_cursors: IssueCursorsTable;
+  github_issue_cursors: GitHubIssueCursorsTable;
   pr_pass_buffer: PrPassBufferTable;
   push_queue: PushQueueTable;
   comment_map: CommentMapTable;

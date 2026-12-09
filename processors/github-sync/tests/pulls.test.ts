@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Ticket } from "../../../document-models/ticket/index.js";
 import {
   githubTime,
-  type IssueState,
+  type GitHubIssueState,
   type RepoState,
 } from "../../../tests/harness/github/index.js";
 import {
@@ -43,22 +43,22 @@ async function poll(): Promise<void> {
   await world.advance(60_000);
 }
 
-const touch = (pr: IssueState) => {
+const touch = (pr: GitHubIssueState) => {
   world.clock.advance(1_000);
   pr.updated_at = githubTime(world.clock.nowMs());
 };
-const ready = (pr: IssueState) => {
+const ready = (pr: GitHubIssueState) => {
   pr.pull!.draft = false;
   touch(pr);
 };
-const merge = (pr: IssueState, into?: string) => {
+const merge = (pr: GitHubIssueState, into?: string) => {
   touch(pr);
   pr.pull!.merged_at = pr.updated_at;
   pr.state = "closed";
   pr.closed_at = pr.updated_at;
   if (into) pr.pull!.base.ref = into;
 };
-const close = (pr: IssueState) => {
+const close = (pr: GitHubIssueState) => {
   touch(pr);
   pr.state = "closed";
   pr.closed_at = pr.updated_at;
@@ -68,7 +68,7 @@ const pullLinks = (id: string) =>
   world.ticket(id).links.filter((link) => link.kind === "PULL_REQUEST");
 
 describe("references", () => {
-  it("reads branch keys, magic-word lists, issue refs and skip words", () => {
+  it("reads branch keys, magic-word lists, GitHub issue refs and skip words", () => {
     expect(
       parseReferences({
         head: "alice/tl-42-fix-login",
@@ -83,12 +83,18 @@ describe("references", () => {
       { kind: "skip", type: "key", projectKey: "TL", number: 9 },
       {
         kind: "closing",
-        type: "issue",
+        type: "githubIssue",
         owner: "acme",
         name: "api",
         number: 12,
       },
-      { kind: "closing", type: "issue", owner: null, name: null, number: 4 },
+      {
+        kind: "closing",
+        type: "githubIssue",
+        owner: null,
+        name: null,
+        number: 4,
+      },
     ]);
     expect(parseReferences({ head: "main", text: "TL-5 mentioned" })).toEqual(
       [],
@@ -182,7 +188,7 @@ describe("pull-request automation", () => {
   });
 
   // AC 08-37
-  it("links without moving for Refs, drops the link and every move for skip, and links Fixes #n to the issue's ticket", async () => {
+  it("links without moving for Refs, drops the link and every move for skip, and links Fixes #n to the GitHub issue's ticket", async () => {
     const { repo, tickets } = await setup(1);
     const ticket = tickets[0];
     const pr = world.github.addPull(repo, {
@@ -209,9 +215,9 @@ describe("pull-request automation", () => {
     ]);
     expect(status(ticket)).toBe("status-todo");
 
-    world.github.addIssue(repo, { title: "Tracked issue" });
+    world.github.addGitHubIssue(repo, { title: "Tracked issue" });
     await poll();
-    const tracked = world.ticketOfIssue(
+    const tracked = world.ticketOfGitHubIssue(
       world.github.repo("acme", "api").issues.at(-1)!.number,
     )!;
     world.github.addPull(repo, {

@@ -116,7 +116,7 @@ The view operations are `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SE
 | `githubRepo` | set | `"owner/name"`, lowercase | Always |
 | `githubState` | set | `OPEN`, `CLOSED` | Always |
 | `syncConflict` | boolean | `true`, `false` | Always |
-| `link` | set | `PULL_REQUEST`, `BRANCH`, `ISSUE`, `URL`: has a link of that kind | Always |
+| `link` | set | `PULL_REQUEST`, `BRANCH`, `GITHUB_ISSUE`, `URL`: has a link of that kind | Always |
 | `prState` | set | `open`, `draft`, `merged`, `closed`: has a linked PR in that state | Always |
 | `plan` | set | `none`, `DRAFT`, `READY`: has an active plan in that review status | Always |
 | `estimate` | number | Number | Estimates on |
@@ -329,7 +329,7 @@ On the board, cards drag with the pointer after 6 px of movement (dnd-kit). Drag
 - **Top of a column.** A drop above the first loaded card, a new ticket, and a move from the detail view or bulk bar all need a key before the column's first key. The client asks `firstSortKey(workspaceId, projectId, statusId)` ([18](18-index-api.md#schema)) and generates a key before it. When the index can't be reached, it uses a key before the smallest key among the locally loaded tickets of that status.
 - Dragging a selection moves every selected ticket, keeping their order, with keys spaced between the neighbours.
 - **Undo unit.** One drop is one undo unit, however many operations it dispatched: a lane change sends the group field's operation and the sub-group field's, and an assignee move sends `REMOVE_ASSIGNEE` and `ADD_ASSIGNEE`. Undo inverts the unit's operations in reverse order, and is offered only while they are a contiguous run of the user's own operations and still the newest on the ticket ([undo rules](05-tickets.md#undo)).
-- A move that would close or reopen GitHub issues shows the confirmation from [05](05-tickets.md#editing), listing the issues; Cancel puts the cards back.
+- A move that would close or reopen GitHub issues shows the confirmation from [05](05-tickets.md#editing), listing the GitHub issues; Cancel puts the cards back.
 - The local reactor applies the operation at once, so the card stays where it was dropped. If dispatch throws, the card returns and a toast explains why.
 - After a drop, a toast shows "Moved TL-42 to Done · Undo" ([undo rules](05-tickets.md#undo)).
 - Table rows drag between groups with the same rules, and within a group in manual ordering. Timeline and calendar drags are described in their layouts.
@@ -434,7 +434,7 @@ Rules that keep shortcuts clear of the browser's:
 | State | Shown |
 |---|---|
 | Loading | Skeleton columns or rows, only if loading takes longer than 150 ms |
-| Project has no tickets | "No tickets yet", with New ticket (`N`) and, for admins, "Connect a GitHub repository" to import issues |
+| Project has no tickets | "No tickets yet", with New ticket (`N`) and, for admins, "Connect a GitHub repository" to import GitHub issues |
 | Filters match nothing | "No tickets match these filters", with Clear filters (and Discard changes on an unsaved saved view) |
 | Search matches nothing | "No tickets match 'term'", with "Search all projects" when scoped to one project |
 | My tickets tab empty | "Nothing assigned to you", "You haven't created tickets", or "No agent is working for you right now" |

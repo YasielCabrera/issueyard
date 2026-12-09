@@ -181,8 +181,8 @@ beforeAll(async () => {
   github = new GitHubDouble();
   github.registerApp(APP_ID, KEYS.publicKey);
   repo = github.addRepo({ owner: "acme", name: "api" });
-  github.addIssue(repo, { title: "Issue 1" });
-  github.addIssue(repo, { title: "Issue 2" });
+  github.addGitHubIssue(repo, { title: "Issue 1" });
+  github.addGitHubIssue(repo, { title: "Issue 2" });
   installationId = github.addInstallation("acme", [repo]);
   uninstall = installGitHubDouble(github);
   tracker = await startTracker();
@@ -213,7 +213,7 @@ const settled = (ms = 4_000) =>
 describe("the app's webhook endpoint", () => {
   // AC 08-43
   it("syncs the repository within 5 s in every workspace that binds it, for a valid signature", async () => {
-    github.editIssue(repo, 1, { title: "Edited once" });
+    github.editGitHubIssue(repo, 1, { title: "Edited once" });
     const sent = Date.now();
     expect(
       await post("issues-edited", { repoId: repo.id, installationId }),
@@ -231,7 +231,7 @@ describe("the app's webhook endpoint", () => {
 
   // AC 08-43
   it("rejects an invalid signature with 401 and syncs nothing", async () => {
-    github.editIssue(repo, 1, { title: "Forged edit" });
+    github.editGitHubIssue(repo, 1, { title: "Forged edit" });
     expect(
       await post(
         "issues-edited",
@@ -247,7 +247,7 @@ describe("the app's webhook endpoint", () => {
   // AC 08-43
   it("ignores a repeated X-GitHub-Delivery", async () => {
     const deliveryId = generateId();
-    github.editIssue(repo, 1, { title: "First delivery" });
+    github.editGitHubIssue(repo, 1, { title: "First delivery" });
     expect(
       await post(
         "issues-edited",
@@ -260,7 +260,7 @@ describe("the app's webhook endpoint", () => {
       (rows) => rows.includes("First delivery"),
       5_000,
     );
-    github.editIssue(repo, 1, { title: "Replayed delivery" });
+    github.editGitHubIssue(repo, 1, { title: "Replayed delivery" });
     expect(
       await post(
         "issues-edited",
@@ -276,8 +276,8 @@ describe("the app's webhook endpoint", () => {
   // AC 08-43, AC 14-13
   it("answers 200 and changes nothing for an unbound repository and for an unknown installation", async () => {
     const other = github.addRepo({ owner: "acme", name: "docs" });
-    github.addIssue(other, { title: "Not bound anywhere" });
-    github.editIssue(repo, 1, { title: "Quiet edit" });
+    github.addGitHubIssue(other, { title: "Not bound anywhere" });
+    github.editGitHubIssue(repo, 1, { title: "Quiet edit" });
     const requests = github.requests().length;
     for (const [fixture, target] of [
       ["issues-edited", { repoId: other.id, installationId }],

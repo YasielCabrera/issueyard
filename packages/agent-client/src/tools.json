@@ -2942,7 +2942,7 @@
                 "type": "object",
                 "properties": {
                   "kind": {
-                    "const": "issue"
+                    "const": "github_issue"
                   },
                   "ref": {
                     "type": "string"
@@ -2955,7 +2955,7 @@
                 "type": "object",
                 "properties": {
                   "kind": {
-                    "const": "issue"
+                    "const": "github_issue"
                   },
                   "url": {
                     "type": "string"

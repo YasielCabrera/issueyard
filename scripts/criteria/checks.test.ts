@@ -197,7 +197,7 @@ describe("error catalog", () => {
       "|---|---|---|",
       "| `SET_TITLE` | `title` | `TitleInvalid` |",
       "| `SET_DESCRIPTION` | `description` | `StaleRevision` |",
-      "| `LINK_ISSUE` | x | `AlreadyLinked` (tracked), `InvalidInput` (`REMOTE` without `revisionId`) |",
+      "| `LINK_GITHUB_ISSUE` | x | `AlreadyLinked` (tracked), `InvalidInput` (`REMOTE` without `revisionId`) |",
     ].join("\n"),
     "docs/specs/18-index-api.md": [
       "## Errors",

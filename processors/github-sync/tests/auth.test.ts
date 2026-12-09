@@ -115,8 +115,8 @@ describe("token refresh", () => {
     await connection("connection-app", ref, "alice-gh");
     const api = world.github.addRepo({ owner: "acme", name: "api" });
     const web = world.github.addRepo({ owner: "acme", name: "web" });
-    world.github.addIssue(api, { title: "On api" });
-    world.github.addIssue(web, { title: "On web" });
+    world.github.addGitHubIssue(api, { title: "On api" });
+    world.github.addGitHubIssue(web, { title: "On web" });
     world.github.refreshError = "bad_refresh_token";
     const apiId = await world.bind(api, { connectionId: "connection-app" });
     await world.bind(web, { connectionId: "connection-cli" });
@@ -135,14 +135,16 @@ describe("token refresh", () => {
         lastError: "Reconnect needed",
       }),
     ]);
-    expect(world.ticketOfIssue(1, web.id)?.title).toBe("On web");
-    expect(world.ticketOfIssue(1, api.id)).toBeUndefined();
+    expect(world.ticketOfGitHubIssue(1, web.id)?.title).toBe("On web");
+    expect(world.ticketOfGitHubIssue(1, api.id)).toBeUndefined();
 
-    world.github.editIssue(web, 1, { title: "Web keeps syncing" });
+    world.github.editGitHubIssue(web, 1, { title: "Web keeps syncing" });
     const from = world.github.log.length;
     world.service.scheduler.noteActivity(WORKSPACE_ID);
     await world.advance(60_000);
-    expect(world.ticketOfIssue(1, web.id)!.title).toBe("Web keeps syncing");
+    expect(world.ticketOfGitHubIssue(1, web.id)!.title).toBe(
+      "Web keeps syncing",
+    );
     expect(
       world.github.log
         .slice(from)
@@ -159,10 +161,10 @@ describe("connections", () => {
     await world.project();
     await world.connectGhCli("alice-gh", "connection-1");
     const repo = world.github.addRepo({ owner: "acme", name: "api" });
-    world.github.addIssue(repo, { title: "One" });
+    world.github.addGitHubIssue(repo, { title: "One" });
     const repositoryId = await world.bind(repo);
     await world.settle();
-    const ticketId = world.ticketOfIssue(1)!.id;
+    const ticketId = world.ticketOfGitHubIssue(1)!.id;
     await world.service.tables.db
       .insertInto("push_queue")
       .values({
@@ -195,7 +197,7 @@ describe("connections", () => {
         id: "connection-1",
       }),
     ).toBe(true);
-    world.github.editIssue(repo, 1, { title: "Changed while paused" });
+    world.github.editGitHubIssue(repo, 1, { title: "Changed while paused" });
     const from = world.github.log.length;
     world.service.scheduler.noteActivity(WORKSPACE_ID);
     await world.advance(10 * 60_000, 60_000);
@@ -307,19 +309,23 @@ describe("connections", () => {
 
 describe("recovery", () => {
   // AC 03-5
-  it("rebuilds the same issue links and comment links after the private tables are dropped", async () => {
+  it("rebuilds the same GitHub issue links and comment links after the private tables are dropped", async () => {
     world = await World.start();
     await world.workspace();
     await world.project();
     await world.connectGhCli();
     const repo = world.github.addRepo({ owner: "acme", name: "api" });
     for (let i = 0; i < 3; i++) {
-      const issue = world.github.addIssue(repo, { title: `Issue ${i}` });
-      world.github.addComment(repo, issue.number, { body: `Comment ${i}` });
+      const githubIssue = world.github.addGitHubIssue(repo, {
+        title: `Issue ${i}`,
+      });
+      world.github.addComment(repo, githubIssue.number, {
+        body: `Comment ${i}`,
+      });
     }
     await world.bind(repo);
     await world.settle();
-    const ticketId = world.ticketOfIssue(2)!.id;
+    const ticketId = world.ticketOfGitHubIssue(2)!.id;
     const { Ticket } = await import("../../../document-models/ticket/index.js");
     await world.as(ALICE, ticketId, [
       Ticket.actions.stopTracking({ reason: "USER", at: world.clock.iso() }),
@@ -328,7 +334,7 @@ describe("recovery", () => {
     const db = world.service.tables.db;
     const snapshot = async () => ({
       links: await db
-        .selectFrom("issue_links")
+        .selectFrom("github_issue_links")
         .selectAll()
         .orderBy("number")
         .execute(),

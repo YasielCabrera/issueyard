@@ -187,7 +187,7 @@ export const views = {
   "views.value.githubState.CLOSED": "Closed",
   "views.value.link.PULL_REQUEST": "Pull request",
   "views.value.link.BRANCH": "Branch",
-  "views.value.link.ISSUE": "Issue",
+  "views.value.link.GITHUB_ISSUE": "GitHub issue",
   "views.value.link.URL": "Link",
   "views.value.prState.open": "Open",
   "views.value.prState.draft": "Draft",

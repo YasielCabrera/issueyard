@@ -260,10 +260,12 @@ function matchRow(row: TicketRow, context: MatchContext): MatchRow {
     parentId: row.parentId ?? null,
     githubRepo: row.githubRepo ?? null,
     githubState: row.githubState ?? null,
-    // The row carries its pull requests' states and whether an issue is linked.
+    // The row carries its pull requests' states and whether a GitHub issue is linked.
     links: [
       ...row.prStates.map((state) => ({ kind: "PULL_REQUEST", state })),
-      ...(row.githubNumber != null ? [{ kind: "ISSUE", state: null }] : []),
+      ...(row.githubNumber != null
+        ? [{ kind: "GITHUB_ISSUE", state: null }]
+        : []),
     ],
     estimate: row.estimate ?? null,
     startDate: row.startDate ?? null,

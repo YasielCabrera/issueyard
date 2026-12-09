@@ -5,7 +5,7 @@ import { Project } from "../../../document-models/project/index.js";
 import { Ticket } from "../../../document-models/ticket/index.js";
 import {
   githubTime,
-  type IssueState,
+  type GitHubIssueState,
   type RepoState,
 } from "../../../tests/harness/github/index.js";
 import {
@@ -29,14 +29,14 @@ async function imported(
   await world.connectGhCli();
   const repo = world.github.addRepo({ owner: "acme", name: "api" });
   for (let i = 0; i < count; i++)
-    world.github.addIssue(repo, {
+    world.github.addGitHubIssue(repo, {
       title: `Issue ${i + 1}`,
       body: `Body ${i + 1}`,
     });
   await world.bind(repo);
   await world.settle();
   const tickets = repo.issues.map(
-    (issue) => world.ticketOfIssue(issue.number)!.id,
+    (githubIssue) => world.ticketOfGitHubIssue(githubIssue.number)!.id,
   );
   return { repo, ticket: tickets[0], tickets };
 }
@@ -49,7 +49,7 @@ async function poll(): Promise<void> {
 const at = () => world.clock.iso();
 const writes = () =>
   world.github.requests().filter((request) => request.method !== "GET");
-const merge = (pr: IssueState) => {
+const merge = (pr: GitHubIssueState) => {
   world.clock.advance(1_000);
   pr.updated_at = githubTime(world.clock.nowMs());
   pr.pull!.merged_at = pr.updated_at;
@@ -57,7 +57,7 @@ const merge = (pr: IssueState) => {
   pr.closed_at = pr.updated_at;
 };
 /** The agent's `tl_ticket_link`: a placeholder that github-sync fills in. */
-const linkPull = (pr: IssueState) =>
+const linkPull = (pr: GitHubIssueState) =>
   Ticket.actions.addLink({
     id: `link-${pr.number}`,
     kind: "PULL_REQUEST",
@@ -217,15 +217,21 @@ describe("automation an agent sets off (D29)", () => {
       });
     }
     expect(writes().length).toBe(before);
-    expect(repo.issues.map((issue) => issue.state)).toEqual(["open", "open"]);
+    expect(repo.issues.map((githubIssue) => githubIssue.state)).toEqual([
+      "open",
+      "open",
+    ]);
 
     await sendToGitHub(tickets[0]);
     await poll();
-    expect(repo.issues.map((issue) => issue.state)).toEqual(["closed", "open"]);
+    expect(repo.issues.map((githubIssue) => githubIssue.state)).toEqual([
+      "closed",
+      "open",
+    ]);
   });
 
   // AC 08-46
-  it("closes the issue with no hold when the PR merges after an agent linked it", async () => {
+  it("closes the GitHub issue with no hold when the PR merges after an agent linked it", async () => {
     const { repo, ticket } = await imported();
     const pr = world.github.addPull(repo, { title: "New work", head: "new" });
     await poll();

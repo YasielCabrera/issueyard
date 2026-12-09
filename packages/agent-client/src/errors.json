@@ -352,7 +352,7 @@
     },
     {
       "code": "ALREADY_LINKED",
-      "raisedBy": ["LINK_ISSUE", "REQUEST_PUBLISH"],
+      "raisedBy": ["LINK_GITHUB_ISSUE", "REQUEST_PUBLISH"],
       "sentence": {
         "en": "This ticket is already linked to a GitHub issue."
       }
@@ -360,7 +360,7 @@
     {
       "code": "INVALID_INPUT",
       "raisedBy": [
-        "LINK_ISSUE",
+        "LINK_GITHUB_ISSUE",
         "RESOLVE_CONFLICT",
         "INIT_TICKET",
         "MOVE_TO_PROJECT",
@@ -403,7 +403,7 @@
         "MARK_PUSHED",
         "SET_CONFLICT",
         "STOP_TRACKING",
-        "REPOINT_ISSUE"
+        "REPOINT_GITHUB_ISSUE"
       ],
       "sentence": {
         "en": "This ticket isn't linked to a GitHub issue."

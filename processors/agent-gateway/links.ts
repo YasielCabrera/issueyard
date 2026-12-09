@@ -1,12 +1,12 @@
 /**
- * `tl_ticket_link` targets (10 "Link targets"). A pull request or an issue,
+ * `tl_ticket_link` targets (10 "Link targets"). A pull request or a GitHub issue,
  * as `ref` or `url`, becomes the normalized key `<host>/<owner>/<repo>#<n>`
  * in lower case; the route doesn't ask GitHub whether it exists.
  */
 import { invalid, type ToolError } from "./errors.js";
 
 export type LinkTarget = {
-  kind: "PULL_REQUEST" | "ISSUE" | "BRANCH" | "URL";
+  kind: "PULL_REQUEST" | "GITHUB_ISSUE" | "BRANCH" | "URL";
   key: string;
   url: string | null;
   title: string | null;
@@ -81,7 +81,7 @@ export function linkTarget(
       title: null,
     };
   }
-  const linkKind = kind === "pull_request" ? "PULL_REQUEST" : "ISSUE";
+  const linkKind = kind === "pull_request" ? "PULL_REQUEST" : "GITHUB_ISSUE";
   const segment = kind === "pull_request" ? "pull" : "issues";
   let host: string;
   let owner: string;

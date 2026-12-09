@@ -118,7 +118,7 @@ export type FieldValues = {
   githubRepo: string;
   githubState: "OPEN" | "CLOSED";
   syncConflict: boolean;
-  link: "PULL_REQUEST" | "BRANCH" | "ISSUE" | "URL";
+  link: "PULL_REQUEST" | "BRANCH" | "GITHUB_ISSUE" | "URL";
   prState: "open" | "draft" | "merged" | "closed";
   plan: "none" | "DRAFT" | "READY";
   estimate: number;

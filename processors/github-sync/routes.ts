@@ -30,10 +30,10 @@ import { APP_ENDPOINT, repoEndpoint } from "./webhooks.js";
 import { assertSecretRefAllowed } from "./connections.js";
 import { remoteBodyHash, parse } from "./body.js";
 import { GitHubError } from "./errors.js";
-import { assigneeFor, issueStateOf, statusForRemote } from "./merge.js";
+import { assigneeFor, githubIssueStateOf, statusForRemote } from "./merge.js";
 import { RANK, type GithubSyncService, type Role } from "./service.js";
 import { bodyContextOf, membersOf, projectOf, ticketOf } from "./views.js";
-import type { IssueJson } from "./engine.js";
+import type { GitHubIssueJson } from "./engine.js";
 
 type Body = Record<string, unknown>;
 type Call = {
@@ -52,7 +52,7 @@ type Target =
   | "ticket"
   | "projectQuery"
   | "file"
-  | "issue";
+  | "githubIssue";
 
 type RouteSpec = {
   method: "GET" | "POST";
@@ -317,24 +317,24 @@ export const ROUTES: RouteSpec[] = [
     path: "github/issues",
     role: "MEMBER",
     target: "projectQuery",
-    handle: untrackedIssues,
+    handle: untrackedGitHubIssues,
   },
   {
     method: "GET",
     path: "github/issue",
     role: "MEMBER",
-    target: "issue",
+    target: "githubIssue",
     handle: async (service, call) => {
-      const { issue } = await readIssue(service, call);
+      const { issue: githubIssue } = await readGitHubIssue(service, call);
       return {
-        title: issue.title,
+        title: githubIssue.title,
         description: parse(
-          issue.body,
+          githubIssue.body,
           bodyContextOf((await service.workspace(call.workspaceId))!),
         ),
-        labels: issue.labels.map((label) => label.name),
-        assignees: (issue.assignees ?? []).map((login) => login.login),
-        state: issueStateOf(issue),
+        labels: githubIssue.labels.map((label) => label.name),
+        assignees: (githubIssue.assignees ?? []).map((login) => login.login),
+        state: githubIssueStateOf(githubIssue),
       };
     },
   },
@@ -342,8 +342,8 @@ export const ROUTES: RouteSpec[] = [
     method: "POST",
     path: "github/issue/prepare",
     role: "MEMBER",
-    target: "issue",
-    handle: prepareIssue,
+    target: "githubIssue",
+    handle: prepareGitHubIssue,
   },
 ];
 
@@ -442,7 +442,7 @@ async function projectOfTarget(
   body: Body,
 ): Promise<string | undefined> {
   if (target === "project") return params.projectId;
-  if (target === "issue")
+  if (target === "githubIssue")
     return (
       await service.tables.binding(
         text(body.repositoryId) || query.get("repositoryId") || "",
@@ -904,7 +904,7 @@ async function repositories(service: GithubSyncService, call: Call) {
       owner: repo.owner.login,
       name: repo.name,
       private: repo.private,
-      issuesEnabled: repo.has_issues,
+      githubIssuesEnabled: repo.has_issues,
       boundToProject: project
         ? { projectId: project.id, key: project.key }
         : null,
@@ -918,17 +918,17 @@ async function repositories(service: GithubSyncService, call: Call) {
 
 const timelineCache = new Map<string, { at: number; value: unknown }>();
 
-/** The GitHub tab: the issue's timeline and milestone, through the repository connection, cached 60 s. */
+/** The GitHub tab: the GitHub issue's timeline and milestone, through the repository connection, cached 60 s. */
 async function timeline(service: GithubSyncService, call: Call) {
   const ticket = ticketOf(await service.ports.read(call.params.ticketId));
   if (!ticket?.github)
-    throw new GitHubError("NOT_FOUND", "No issue for this ticket.");
+    throw new GitHubError("NOT_FOUND", "No GitHub issue for this ticket.");
   const now = service.clock.nowMs();
   const cached = timelineCache.get(ticket.id);
   if (cached && now - cached.at < 60_000) return cached.value;
   const context = await service.repoContext(ticket.github.repositoryId);
   const path = `/repos/${context.repository.owner}/${context.repository.name}/issues/${ticket.github.number}`;
-  const [events, issue] = await Promise.all([
+  const [events, githubIssue] = await Promise.all([
     context.client.get<unknown[]>(
       `${path}/timeline`,
       { per_page: 100 },
@@ -940,7 +940,8 @@ async function timeline(service: GithubSyncService, call: Call) {
   ]);
   const value = {
     events: events.status === 200 ? events.body : [],
-    milestone: issue.status === 200 ? (issue.body.milestone ?? null) : null,
+    milestone:
+      githubIssue.status === 200 ? (githubIssue.body.milestone ?? null) : null,
   };
   timelineCache.set(ticket.id, { at: now, value });
   return value;
@@ -975,8 +976,8 @@ async function resolveFile(service: GithubSyncService, call: Call) {
   };
 }
 
-/** The picker of **Link GitHub issue**: issues of the project's repositories that no ticket tracks. */
-async function untrackedIssues(service: GithubSyncService, call: Call) {
+/** The picker of **Link GitHub issue**: GitHub issues of the project's repositories that no ticket tracks. */
+async function untrackedGitHubIssues(service: GithubSyncService, call: Call) {
   const projectId = call.query.get("projectId")!;
   const query = (call.query.get("query") ?? "").toLowerCase();
   const out = [];
@@ -990,61 +991,63 @@ async function untrackedIssues(service: GithubSyncService, call: Call) {
       binding.workspaceId,
       binding.githubRepoId,
     );
-    const response = await context.client.get<IssueJson[]>(
+    const response = await context.client.get<GitHubIssueJson[]>(
       `/repos/${context.repository.owner}/${context.repository.name}/issues`,
       { state: "all", sort: "updated", direction: "desc", per_page: 100 },
       { budget: "interactive" },
     );
-    for (const issue of response.status === 200 ? response.body : []) {
+    for (const githubIssue of response.status === 200 ? response.body : []) {
       if (
-        issue.pull_request ||
-        links.some((link) => link.number === issue.number)
+        githubIssue.pull_request ||
+        links.some((link) => link.number === githubIssue.number)
       )
         continue;
       if (
         query &&
-        !`${issue.number} ${issue.title}`.toLowerCase().includes(query)
+        !`${githubIssue.number} ${githubIssue.title}`
+          .toLowerCase()
+          .includes(query)
       )
         continue;
       out.push({
         repositoryId: binding.repositoryId,
-        number: issue.number,
-        title: issue.title,
-        state: issueStateOf(issue),
+        number: githubIssue.number,
+        title: githubIssue.title,
+        state: githubIssueStateOf(githubIssue),
       });
     }
   }
   return out;
 }
 
-async function readIssue(service: GithubSyncService, call: Call) {
+async function readGitHubIssue(service: GithubSyncService, call: Call) {
   const repositoryId =
     text(call.body.repositoryId) || call.query.get("repositoryId") || "";
   const number = Number(call.body.number ?? call.query.get("number"));
   const context = await service.repoContext(repositoryId);
   if (context.binding.workspaceId !== call.workspaceId)
     throw new GitHubError("NOT_FOUND", "No repository with this id.");
-  const response = await context.client.get<IssueJson>(
+  const response = await context.client.get<GitHubIssueJson>(
     `/repos/${context.repository.owner}/${context.repository.name}/issues/${number}`,
     undefined,
     { budget: "interactive" },
   );
   if (response.status !== 200 || response.body.pull_request)
-    throw new GitHubError("NOT_FOUND", "No issue with this number.");
+    throw new GitHubError("NOT_FOUND", "No GitHub issue with this number.");
   return { context, issue: response.body };
 }
 
 /**
- * `POST issue/prepare`: reads the issue again, creates the project labels
+ * `POST issue/prepare`: reads the GitHub issue again, creates the project labels
  * it carries and the project lacks (as the bot: only admins and the bot
- * create labels), and answers every `LINK_ISSUE` field but `keep`,
+ * create labels), and answers every `LINK_GITHUB_ISSUE` field but `keep`,
  * `revisionId` and `at`.
  */
-async function prepareIssue(service: GithubSyncService, call: Call) {
-  const { context, issue } = await readIssue(service, call);
+async function prepareGitHubIssue(service: GithubSyncService, call: Call) {
+  const { context, issue: githubIssue } = await readGitHubIssue(service, call);
   let project = projectOf(await service.ports.read(context.binding.projectId))!;
   const at = service.clock.now().toISOString();
-  for (const label of issue.labels)
+  for (const label of githubIssue.labels)
     if (
       !project.labels.some(
         (known) => known.name.toLowerCase() === label.name.toLowerCase(),
@@ -1060,41 +1063,41 @@ async function prepareIssue(service: GithubSyncService, call: Call) {
       ]);
   project = projectOf(await service.ports.read(project.id))!;
   const body = bodyContextOf(context.workspace);
-  const state = issueStateOf(issue);
+  const state = githubIssueStateOf(githubIssue);
   return {
     repositoryId: context.repository.id,
     githubRepoId: context.binding.githubRepoId,
     owner: context.repository.owner,
     name: context.repository.name,
-    number: issue.number,
-    nodeId: issue.node_id,
-    url: issue.html_url,
+    number: githubIssue.number,
+    nodeId: githubIssue.node_id,
+    url: githubIssue.html_url,
     state,
-    stateReason: issue.state_reason,
-    author: issue.user?.login ?? null,
-    remoteUpdatedAt: issue.updated_at,
+    stateReason: githubIssue.state_reason,
+    author: githubIssue.user?.login ?? null,
+    remoteUpdatedAt: githubIssue.updated_at,
     base: {
-      title: issue.title,
-      bodyHash: remoteBodyHash(issue.body, body),
-      labels: issue.labels.map((label) => label.name),
-      assignees: (issue.assignees ?? []).map((login) => login.login),
+      title: githubIssue.title,
+      bodyHash: remoteBodyHash(githubIssue.body, body),
+      labels: githubIssue.labels.map((label) => label.name),
+      assignees: (githubIssue.assignees ?? []).map((login) => login.login),
       state,
     },
     remote: {
-      title: issue.title,
-      description: parse(issue.body, body),
-      labelIds: issue.labels.flatMap(
+      title: githubIssue.title,
+      description: parse(githubIssue.body, body),
+      labelIds: githubIssue.labels.flatMap(
         (label) =>
           project.labels.find(
             (known) => known.name.toLowerCase() === label.name.toLowerCase(),
           )?.id ?? [],
       ),
-      assignees: (issue.assignees ?? []).map((login) =>
+      assignees: (githubIssue.assignees ?? []).map((login) =>
         assigneeFor(login, membersOf(context.workspace)),
       ),
       statusId:
         statusForRemote(
-          { state: issue.state, stateReason: issue.state_reason },
+          { state: githubIssue.state, stateReason: githubIssue.state_reason },
           project.statuses,
           state === "OPEN" ? context.repository.intakeStatusId : null,
         ) ?? context.repository.intakeStatusId,

@@ -9,7 +9,7 @@ afterEach(async () => {
 
 describe("initial import", () => {
   // AC 08-6
-  it("creates a ticket per open issue and per issue closed since the date, none for PRs, numbered in creation order", async () => {
+  it("creates a ticket per open GitHub issue and per GitHub issue closed since the date, none for PRs, numbered in creation order", async () => {
     world = await World.start();
     await world.workspace();
     await world.project();
@@ -20,7 +20,7 @@ describe("initial import", () => {
     const closedSince = Date.parse("2026-02-01T00:00:00Z");
     // Closed before the date: not imported.
     for (let i = 0; i < 3; i++)
-      world.github.addIssue(repo, {
+      world.github.addGitHubIssue(repo, {
         title: `Old ${i}`,
         state: "closed",
         state_reason: "completed",
@@ -32,7 +32,7 @@ describe("initial import", () => {
       if (k % 8 === 4)
         world.github.addPull(repo, { title: `PR ${k}`, head: `feature-${k}` });
       const closed = k % 4 === 2;
-      const issue = world.github.addIssue(repo, {
+      const githubIssue = world.github.addGitHubIssue(repo, {
         title: `Issue ${k}`,
         labels: k % 2 ? ["bug"] : [],
         at: start + k * day,
@@ -44,17 +44,23 @@ describe("initial import", () => {
             }
           : {}),
       });
-      expected.push(issue.number);
+      expected.push(githubIssue.number);
     }
     expect(
       repo.issues.filter(
-        (issue) => issue.state === "closed" && issue.title.startsWith("Issue"),
+        (githubIssue) =>
+          githubIssue.state === "closed" &&
+          githubIssue.title.startsWith("Issue"),
       ),
     ).toHaveLength(10);
     expect(
-      repo.issues.filter((issue) => issue.state === "open" && !issue.pull),
+      repo.issues.filter(
+        (githubIssue) => githubIssue.state === "open" && !githubIssue.pull,
+      ),
     ).toHaveLength(30);
-    expect(repo.issues.filter((issue) => issue.pull)).toHaveLength(5);
+    expect(repo.issues.filter((githubIssue) => githubIssue.pull)).toHaveLength(
+      5,
+    );
 
     await world.bind(repo, { importClosedSince: "2026-02-01" });
     await world.settle();
@@ -65,12 +71,12 @@ describe("initial import", () => {
       tickets.map((t) => t.title).filter((title) => title.startsWith("PR")),
     ).toEqual([]);
     for (const ticket of tickets) {
-      const issue = repo.issues.find(
+      const githubIssue = repo.issues.find(
         (item) => item.number === ticket.github!.number,
       )!;
-      if (issue.state === "open")
+      if (githubIssue.state === "open")
         expect(ticket.statusId).toBe("status-backlog");
-      else if (issue.state_reason === "not_planned")
+      else if (githubIssue.state_reason === "not_planned")
         expect(ticket.statusId).toBe("status-canceled");
       else expect(ticket.statusId).toBe("status-done");
     }
@@ -88,7 +94,7 @@ describe("initial import", () => {
     await world.connectGhCli();
     const repo = world.github.addRepo({ owner: "acme", name: "api" });
     for (let i = 0; i < 5; i++)
-      world.github.addIssue(repo, { title: `Issue ${i}` });
+      world.github.addGitHubIssue(repo, { title: `Issue ${i}` });
     let created = 0;
     world.crashOn = (step) => step === "create" && ++created === 3;
     await world.bind(repo);

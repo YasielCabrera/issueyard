@@ -8,7 +8,7 @@ import {
   Assignee,
   EPOCH,
   FormerNumberReason,
-  IssueState,
+  GitHubIssueState,
   LinkKind,
   LinkSource,
   Priority,
@@ -153,7 +153,7 @@ export const SyncBase = ph.object("SyncBase", {
     bodyHash: ph.String({ required: true }),
     labels: ph.list(ph.String({ required: true }), { required: true }),
     assignees: ph.list(ph.String({ required: true }), { required: true }),
-    state: ph.ref(IssueState, { required: true }),
+    state: ph.ref(GitHubIssueState, { required: true }),
   },
 });
 
@@ -174,7 +174,7 @@ export const GitHubIssueLink = ph.object("GitHubIssueLink", {
     number: ph.Int({ required: true }),
     nodeId: ph.String({ required: true }),
     url: ph.URL({ required: true }),
-    state: ph.ref(IssueState, { required: true }),
+    state: ph.ref(GitHubIssueState, { required: true }),
     stateReason: ph.String(),
     author: ph.String(),
     remoteUpdatedAt: ph.DateTime({ required: true }),

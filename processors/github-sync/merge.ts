@@ -1,6 +1,6 @@
 /**
- * The three-way merge of one issue version against `SyncBase` (08 "Three-way
- * merge", "Applying an issue"). Pure: it reads the ticket, the issue and the
+ * The three-way merge of one GitHub issue version against `SyncBase` (08 "Three-way
+ * merge", "Applying a GitHub issue"). Pure: it reads the ticket, the GitHub issue and the
  * project and answers what to dispatch. The inbound run and the outbound
  * push's pre-read both call it.
  */
@@ -12,7 +12,7 @@ import {
   type BodyContext,
 } from "./body.js";
 
-export type IssueState = "OPEN" | "CLOSED";
+export type GitHubIssueState = "OPEN" | "CLOSED";
 export type SyncMode = "OFF" | "IMPORT" | "TWO_WAY";
 
 export type SyncBase = {
@@ -20,7 +20,7 @@ export type SyncBase = {
   bodyHash: string;
   labels: string[];
   assignees: string[];
-  state: IssueState;
+  state: GitHubIssueState;
 };
 
 export type Assignee = {
@@ -50,8 +50,8 @@ export type MemberLogin = {
   githubUserId: number | null;
 };
 
-/** One version of an issue, as the issues list or `GET` returns it. */
-export type RemoteIssue = {
+/** One version of a GitHub issue, as the GitHub issues list or `GET` returns it. */
+export type RemoteGitHubIssue = {
   title: string;
   body: string | null;
   labels: { name: string; color?: string | null }[];
@@ -72,7 +72,7 @@ export type LocalTicket = {
     base: SyncBase;
     conflict: { fields: string[]; remote: ConflictRemote } | null;
     remoteUpdatedAt: string;
-    state: IssueState;
+    state: GitHubIssueState;
     stateReason: string | null;
   };
 };
@@ -94,7 +94,7 @@ export type SetConflict = {
 
 /** `APPLY_REMOTE` without `at`, `remoteUpdatedAt` and the status sort key, which the caller adds. */
 export type ApplyRemote = {
-  state: IssueState;
+  state: GitHubIssueState;
   stateReason: string | null;
   title?: { value: string; ifLocal: string };
   description?: { value: string; ifRevisionId: string; revisionId: string };
@@ -119,7 +119,9 @@ const ASSIGNEE_MAX = 10;
 const CLOSED = new Set(["COMPLETED", "CANCELED"]);
 const lower = (value: string) => value.toLowerCase();
 
-export function issueStateOf(remote: { state: string }): IssueState {
+export function githubIssueStateOf(remote: {
+  state: string;
+}): GitHubIssueState {
   return remote.state === "closed" ? "CLOSED" : "OPEN";
 }
 
@@ -135,7 +137,7 @@ export function knownAt(
     : remoteUpdatedAt;
 }
 
-/** Where a closed or reopened issue lands (08 "GitHub state to status"). */
+/** Where a closed or reopened GitHub issue lands (08 "GitHub state to status"). */
 export function statusForRemote(
   remote: { state: string; stateReason: string | null },
   statuses: StatusInfo[],
@@ -168,11 +170,11 @@ export function statusForRemote(
   return defaultOf("COMPLETED");
 }
 
-/** The issue state a status stands for: closed categories are `CLOSED`. */
+/** The GitHub issue state a status stands for: closed categories are `CLOSED`. */
 export function stateOfStatus(
   statusId: string,
   statuses: StatusInfo[],
-): IssueState {
+): GitHubIssueState {
   const status = statuses.find((s) => s.id === statusId);
   return status && CLOSED.has(status.category) ? "CLOSED" : "OPEN";
 }
@@ -245,21 +247,21 @@ function mergeText(local: string, base: string, remote: string): TextResult {
 }
 
 /**
- * Merges one issue version into the ticket. The skip rule comes first:
+ * Merges one GitHub issue version into the ticket. The skip rule comes first:
  * an older `updated_at` than the ticket has accounted for is an overlap
  * read, and an equal one whose values match `base` (and any conflicted
  * field's `conflict.remote`) is our own push or a version already merged.
  */
 export function merge(
   ticket: LocalTicket,
-  remote: RemoteIssue,
+  remote: RemoteGitHubIssue,
   context: MergeContext,
 ): MergeOutcome {
   const { github } = ticket;
   const conflict = github.conflict;
   const conflicted = new Set(conflict?.fields ?? []);
   const remoteHash = remoteBodyHash(remote.body, context.body);
-  const remoteState = issueStateOf(remote);
+  const remoteState = githubIssueStateOf(remote);
   const remoteLabels = remote.labels.map((label) => label.name);
   const remoteLogins = remote.assignees.map((assignee) => assignee.login);
 

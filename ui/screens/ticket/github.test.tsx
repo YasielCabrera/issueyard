@@ -54,7 +54,7 @@ function linked(tl: ProjectDocument): TicketDocument {
     Ticket,
     ticket({ projectId: tl.header.id, number: 42 }),
     [
-      Ticket.actions.linkIssue({
+      Ticket.actions.linkGithubIssue({
         repositoryId: "repo-1",
         githubRepoId: 7,
         owner: "acme",
@@ -103,7 +103,7 @@ async function pickStatus(name: string) {
 
 describe("GitHub-linked tickets", () => {
   // AC 05-7
-  it("asks before a status change closes or reopens the issue, unless the person chose Don't ask again", async () => {
+  it("asks before a status change closes or reopens the GitHub issue, unless the person chose Don't ask again", async () => {
     const tl = bound();
     const dontAskAgain = vi.fn();
     const harness = renderTicket({
@@ -235,7 +235,7 @@ function githubApi(state: Partial<TicketPushState> = {}): GitHubApi {
     refreshTicket: vi.fn(() => Promise.resolve({ queued: true })),
     issues: never,
     issue: never,
-    prepareIssue: never,
+    prepareGitHubIssue: never,
   };
 }
 

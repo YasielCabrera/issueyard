@@ -10,7 +10,7 @@ const repo = "[a-z0-9._-]+";
 /** The normal form of a link key per kind (05 "Links"). */
 const KEY_FORMS = {
   PULL_REQUEST: new RegExp(`^${host}/${owner}/${repo}#[1-9][0-9]*$`),
-  ISSUE: new RegExp(`^${host}/${owner}/${repo}#[1-9][0-9]*$`),
+  GITHUB_ISSUE: new RegExp(`^${host}/${owner}/${repo}#[1-9][0-9]*$`),
   BRANCH: new RegExp(`^${host}/${owner}/${repo}@[^\\s]+$`),
   URL: /^https?:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]+)?(?:[/?][^\s#]*)?$/,
 } as const;

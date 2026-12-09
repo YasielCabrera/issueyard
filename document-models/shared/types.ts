@@ -26,7 +26,7 @@ export const RelationKind = ph.enum("RelationKind", {
   values: ["BLOCKS", "RELATES", "DUPLICATES"],
 });
 export const LinkKind = ph.enum("LinkKind", {
-  values: ["PULL_REQUEST", "BRANCH", "ISSUE", "URL"],
+  values: ["PULL_REQUEST", "BRANCH", "GITHUB_ISSUE", "URL"],
 });
 export const LinkSource = ph.enum("LinkSource", {
   values: ["USER", "AGENT", "AUTOMATION"],
@@ -34,7 +34,9 @@ export const LinkSource = ph.enum("LinkSource", {
 export const SyncMode = ph.enum("SyncMode", {
   values: ["OFF", "IMPORT", "TWO_WAY"],
 });
-export const IssueState = ph.enum("IssueState", { values: ["OPEN", "CLOSED"] });
+export const GitHubIssueState = ph.enum("GitHubIssueState", {
+  values: ["OPEN", "CLOSED"],
+});
 export const Role = ph.enum("Role", {
   values: ["OWNER", "ADMIN", "MEMBER", "GUEST"],
 });

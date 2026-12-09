@@ -64,7 +64,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Ticket references (`TL-42`) render as links | IaP | v1 | M1 | [05](05-tickets.md) | VC did not auto-link bare refs. |
 | Activity timeline from operation history | VC, IaP | v1 | M1 | [05](05-tickets.md) | Built from Powerhouse operation signers. |
 | Attachments (paste, drop, upload) | VC, IaP | v1 | M1 | [05](05-tickets.md) | Bytes live on the Switchboard. |
-| Links to PRs, branches, issues, URLs | VC | v1 | M1 | [05](05-tickets.md) | People and agents add every kind; GitHub polling adds PR links only. |
+| Links to PRs, branches, GitHub issues, URLs | VC | v1 | M1 | [05](05-tickets.md) | People and agents add every kind; GitHub polling adds PR links only. |
 | Manual archive and auto-archive (28 days done, 7 days canceled) | IaP | v1 | M1 | [05](05-tickets.md) | VC had hard delete only. |
 | Delete native tickets | VC, IaP | v1 | M1 | [05](05-tickets.md) | |
 | Stop tracking a GitHub ticket | VC | v1 | M3 | [08](08-github-sync.md) | Never deletes the GitHub issue. |
@@ -128,10 +128,10 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 |---|---|---|---|---|---|
 | GitHub App sign-in with device flow | New | v1 | M3 | [08](08-github-sync.md) | VC used `gh auth token` or a pasted token; both stay as fallbacks, with `GH_TOKEN`. App installations are M8. |
 | Bind repositories to a project | VC, IaP | v1 | M3 | [08](08-github-sync.md) | |
-| Import open issues, then incremental updates | VC, IaP | v1 | M3 | [08](08-github-sync.md) | |
+| Import open GitHub issues, then incremental updates | VC, IaP | v1 | M3 | [08](08-github-sync.md) | |
 | Push title, body, labels, state, assignees to GitHub | New | v1 | M3 | [08](08-github-sync.md) | Neither app pushes title, body or labels. |
 | Push comments as their author | IaP | v1 | M3 | [08](08-github-sync.md) | |
-| Publish a native ticket as a new issue | New | v1 | M3 | [08](08-github-sync.md) | |
+| Publish a native ticket as a new GitHub issue | New | v1 | M3 | [08](08-github-sync.md) | |
 | Publish every new native ticket automatically (`publishNewTickets`) | New | v1 | M3 | [08](08-github-sync.md) | Per repository. |
 | Three-way merge with conflict flag | New | v1 | M3 | [08](08-github-sync.md) | |
 | Label sync, creating missing labels | IaP (inbound) | v1 | M3 | [08](08-github-sync.md) | |
@@ -139,7 +139,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Link PRs by branch name and magic words | IaP | v1 | M3 | [08](08-github-sync.md) | |
 | PR opened → review status, PR merged → done | VC, IaP | v1 | M3 | [08](08-github-sync.md) | Replaces VC auto-advance from threads. |
 | Copy branch name | IaP | v1 | M1 | [05](05-tickets.md) | |
-| Issue detail and timeline from GitHub | VC | v1 | M3 | [08](08-github-sync.md) | |
+| GitHub issue detail and timeline | VC | v1 | M3 | [08](08-github-sync.md) | |
 | CI check status on linked PRs | IaP | Later | — | — | |
 | Create a PR from a ticket | IaP | Later | — | — | |
 | Sub-issues, milestones, issue types, Projects fields | New | Later | — | — | |
@@ -160,7 +160,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Email, Slack, Telegram, Discord, web push delivery | IaP | Later | — | — | Needs a hosted server and an outbound queue. |
 | Dashboards with widgets (count, breakdown, throughput, burn-up, pulse, recent tickets, activity feed) | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
 | Initiative progress widget (`initiative_progress`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#widget-catalog) | Progress bar and health per initiative. |
-| GitHub sync health widget (`github_sync_health`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#widget-catalog) | Per bound repository: mode, last sync, last error, open issues, tickets with conflicts. |
+| GitHub sync health widget (`github_sync_health`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#widget-catalog) | Per bound repository: mode, last sync, last error, open GitHub issues, tickets with conflicts. |
 | Workspace dashboard across projects | IaP Pro | v1 | M6 | [11](11-notifications-and-dashboards.md) | Cheap for us because the index spans projects. |
 
 ## Agents and integrations

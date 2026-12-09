@@ -2,7 +2,7 @@ import { ph } from "document-model";
 import { SyncMode, at, calendarDate } from "../../../shared/types.js";
 import { projectModel } from "../definition.js";
 
-/** Newly imported open issues land in one of these categories (08 "Intake status"). */
+/** Newly imported open GitHub issues land in one of these categories (08 "Intake status"). */
 const INTAKE = new Set(["BACKLOG", "UNSTARTED", "STARTED"]);
 
 const RepositoryInput = ph.input("RepositoryInput", {
@@ -172,7 +172,7 @@ export const projectRepositories = projectModel.module("repositories", {
           repositoryId: ph.OID({ required: true }),
           lastSyncedAt: ph.DateTime(),
           lastError: ph.String(),
-          openIssueCount: ph.Int(),
+          openGitHubIssueCount: ph.Int(),
           at: at(),
         },
       }),
@@ -191,15 +191,15 @@ export const projectRepositories = projectModel.module("repositories", {
             repositoryId: input.repositoryId,
             lastSyncedAt: null,
             lastError: null,
-            openIssueCount: null,
+            openGitHubIssueCount: null,
           };
           state.syncStatus.push(row);
         }
         if (input.lastSyncedAt !== undefined)
           row.lastSyncedAt = input.lastSyncedAt;
         if (input.lastError !== undefined) row.lastError = input.lastError;
-        if (input.openIssueCount !== undefined) {
-          row.openIssueCount = input.openIssueCount;
+        if (input.openGitHubIssueCount !== undefined) {
+          row.openGitHubIssueCount = input.openGitHubIssueCount;
         }
       },
     }),

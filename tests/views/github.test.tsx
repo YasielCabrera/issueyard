@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // GitHub in the views (06 "Selection and bulk edit", "Command palette"):
-// one question for a gesture that closes issues, and issue refs in the palette.
+// one question for a gesture that closes GitHub issues, and GitHub issue refs in the palette.
 import {
   act,
   cleanup,

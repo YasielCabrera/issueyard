@@ -148,9 +148,9 @@ export const ticketStrings = {
   "ticket.link.placeholder": "https://… or owner/repo#12",
   "ticket.link.invalid":
     "Enter a URL that starts with http or https, or owner/repo#12.",
-  "ticket.link.which": "Is {ref} a pull request or an issue?",
+  "ticket.link.which": "Is {ref} a pull request or a GitHub issue?",
   "ticket.link.pullRequest": "Pull request",
-  "ticket.link.issue": "Issue",
+  "ticket.link.githubIssue": "GitHub issue",
   "ticket.link.submit": "Add link",
   "ticket.link.auto": "auto-linked",
   "ticket.link.open": "Open",

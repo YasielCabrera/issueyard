@@ -1,6 +1,6 @@
 # GitHub sync
 
-This spec covers how ticket-landia connects to GitHub, binds repositories to projects, imports issues, keeps tickets and issues in step in both directions, publishes native tickets as issues, and links pull requests to tickets. Types and operation names come from [03-domain-model.md](03-domain-model.md). Ticket fields, statuses and comments are in [05-tickets.md](05-tickets.md).
+This spec covers how ticket-landia connects to GitHub, binds repositories to projects, imports GitHub issues, keeps tickets and GitHub issues in step in both directions, publishes native tickets as GitHub issues, and links pull requests to tickets. Types and operation names come from [03-domain-model.md](03-domain-model.md). Ticket fields, statuses and comments are in [05-tickets.md](05-tickets.md).
 
 ## Summary
 
@@ -8,8 +8,8 @@ This spec covers how ticket-landia connects to GitHub, binds repositories to pro
 - **Polling is the primary mechanism.** A desktop Switchboard can't receive webhooks, so each bound repository is polled every 60 s while the app is in use and every 5 min when idle, with conditional requests that cost no rate limit when nothing changed. A hosted Switchboard can add webhooks; polling of a repository whose webhooks are healthy then drops to every 10 min as a safety net.
 - **Default auth is a GitHub App with the device flow.** The desktop app ships only the app's client id. No client secret is needed to sign in or to refresh, so none is shipped.
 - **Three-way merge per field** against `SyncBase`. Title and description conflict when both sides changed; labels and assignees merge as sets; state never conflicts.
-- **`remoteUpdatedAt` advances only when the whole remote version is accounted for.** A guarded field that didn't apply, or a field GitHub changed during a push, keeps the issue marked as newer, so the next run merges it again.
-- **Status categories map to issue state.** Moving between open categories never touches GitHub. Closing pushes `state_reason` from the category and `CloseReason`. A reopen from GitHub lands in the project's default `UNSTARTED` status.
+- **`remoteUpdatedAt` advances only when the whole remote version is accounted for.** A guarded field that didn't apply, or a field GitHub changed during a push, keeps the GitHub issue marked as newer, so the next run merges it again.
+- **Status categories map to GitHub issue state.** Moving between open categories never touches GitHub. Closing pushes `state_reason` from the category and `CloseReason`. A reopen from GitHub lands in the project's default `UNSTARTED` status.
 - **GitHub-originated operations never cause pushes.** The outbound processor skips bot-signed ticket operations, pushes are computed from state against `SyncBase` rather than replayed from operations, and pushed comments carry a marker.
 - **Pull requests link by branch name and magic words.** github-sync keeps their link snapshots current, and the automation processor moves tickets to `prOpenedStatusId` and `prMergedStatusId` when a snapshot changes, forward only, once per event. Whether a PR closes its ticket is stored on the link (`Link.closing`).
 - **An agent reaches GitHub only with its switch on.** "May post to GitHub" gates an agent's comments, publishing and edits to the synced fields of a tracked `TWO_WAY` ticket ([Agents and GitHub](#agents-and-github)).
@@ -165,7 +165,7 @@ Issues read covers listing issues, comments and assignable users; Issues write c
 
 ### Binding
 
-Project settings → Repositories → **Add repository** (admins). The picker lists repositories readable through a chosen connection: for `APP_USER`, the installations' repositories; for other kinds, `GET /user/repos`. Each row shows whether issues are enabled.
+Project settings → Repositories → **Add repository** (admins). The picker lists repositories readable through a chosen connection: for `APP_USER`, the installations' repositories; for other kinds, `GET /user/repos`. Each row shows whether GitHub issues are enabled.
 
 | Rule | Detail |
 |---|---|
@@ -176,25 +176,25 @@ Project settings → Repositories → **Add repository** (admins). The picker li
 
 Operations (project document; admins, and the bot for renames): `ADD_REPOSITORY {repository, at}`, where `repository` mirrors the `Repository` type (`id, host, owner, name, githubRepoId, connectionId, syncMode, intakeStatusId, importClosedSince?, isDefault, publishNewTickets`, [03](03-domain-model.md#operation-catalog)); `UPDATE_REPOSITORY {id, …changed fields}`; `REMOVE_REPOSITORY {id}`. Setting `isDefault` clears it on the others; removing the default makes the first remaining one default. `SET_SYNC_STATUS` stays system-only.
 
-**The issue link table.** github-sync keeps one private row per linked issue, keyed by `(githubRepoId, number)`, with the ticket's document id and its tracking state. The key uses the identity, never the binding, so the rows survive a removal and a new binding. The table is rebuilt from `Ticket.github` of every ticket ([03](03-domain-model.md#switchboard-private-tables)).
+**The GitHub issue link table.** github-sync keeps one private row per linked GitHub issue, keyed by `(githubRepoId, number)`, with the ticket's document id and its tracking state. The key uses the identity, never the binding, so the rows survive a removal and a new binding. The table is rebuilt from `Ticket.github` of every ticket ([03](03-domain-model.md#switchboard-private-tables)).
 
 **Removing** a repository asks for confirmation, then github-sync dispatches `STOP_TRACKING {reason: REPOSITORY_REMOVED}` to each tracked ticket of it. Tickets keep their content and their `owner/name#n` reference. Nothing changes on GitHub. A new binding of the same repository waits for this job to finish before its import starts.
 
 **Binding the same repository again** creates a new `Repository.id`, so the stopped tickets hold a `repositoryId` that names no binding. github-sync finds them through the link table: the tickets of this project whose `github.githubRepoId` equals the new binding's `githubRepoId` and whose `stoppedReason` is `REPOSITORY_REMOVED`. The Add repository dialog offers **Resume tracking N tickets**; N comes from the binding preview route. When the admin accepts, the dialog calls `POST …/github/repositories/<repositoryId>/resume-tracking` ([Routes and mutations](#routes-and-mutations)), and github-sync does this for each ticket, as the bot:
 
-1. If the repository's owner or name changed while it was unbound, dispatch `REPOINT_ISSUE` with the current values ([Missing issues](#missing-deleted-and-transferred-issues)).
+1. If the repository's owner or name changed while it was unbound, dispatch `REPOINT_GITHUB_ISSUE` with the current values ([Missing GitHub issues](#missing-deleted-and-transferred-github-issues)).
 2. Dispatch `RESUME_TRACKING {repositoryId}` with the new binding's id. The reducer stores it as `github.repositoryId` and sets `tracking: TRACKED` ([Stop and resume tracking](#stop-and-resume-tracking)).
 
-Tickets stopped for the reason `USER` stay stopped. The initial import of the new binding creates no ticket for an issue that has a link row, stopped or not.
+Tickets stopped for the reason `USER` stay stopped. The initial import of the new binding creates no ticket for a GitHub issue that has a link row, stopped or not.
 
 ### Sync modes
 
-`SyncMode` covers issues and comments. Pull request linking runs for every bound repository whatever the mode.
+`SyncMode` covers GitHub issues and comments. Pull request linking runs for every bound repository whatever the mode.
 
 | Mode | GitHub → ticket-landia | ticket-landia → GitHub |
 |---|---|---|
 | `OFF` | Nothing. Linked tickets keep their link and show "Sync off". | Nothing |
-| `IMPORT` | New issues become tickets; title, description, labels, assignees, state and comments follow GitHub | Nothing. `IMPORT` never sends a write request. Title and description are read-only in the UI and MCP; local label, assignee and status changes stay local and survive the set merge. |
+| `IMPORT` | New GitHub issues become tickets; title, description, labels, assignees, state and comments follow GitHub | Nothing. `IMPORT` never sends a write request. Title and description are read-only in the UI and MCP; local label, assignee and status changes stay local and survive the set merge. |
 | `TWO_WAY` (default) | As `IMPORT` | Title, description, labels, assignees, state and comments; publishing native tickets |
 
 Changing `IMPORT` or `OFF` to `TWO_WAY` asks first, because local values may differ from GitHub:
@@ -206,27 +206,27 @@ Changing `IMPORT` or `OFF` to `TWO_WAY` asks first, because local values may dif
 
 ### Intake status
 
-`intakeStatusId` is where newly imported open issues land. It defaults to the project's default `BACKLOG` status and must be a `BACKLOG`, `UNSTARTED` or `STARTED` status. Closed issues land by the [state mapping](#github-state-to-status). Imported tickets go to the end of their column. If the intake status is deleted, `DELETE_STATUS` repoints it to `reassignTo`.
+`intakeStatusId` is where newly imported open GitHub issues land. It defaults to the project's default `BACKLOG` status and must be a `BACKLOG`, `UNSTARTED` or `STARTED` status. Closed GitHub issues land by the [state mapping](#github-state-to-status). Imported tickets go to the end of their column. If the intake status is deleted, `DELETE_STATUS` repoints it to `reassignTo`.
 
 ### Initial import
 
 Runs right after binding, as a background job with progress on the repository row ("Importing 120 of 342").
 
 1. Labels: list the repository's labels and show the [label mapping](#labels) preview before the import starts.
-2. Open issues: `GET /repos/{o}/{r}/issues?state=open&sort=created&direction=asc&per_page=100`. Items with a `pull_request` key are skipped. For each page the import builds the new documents' headers, which fix their ids, calls the allocator's `reserveNumbers(projectId, ticketIds[])` with those ids in issue order ([02](02-architecture.md#allocator-protocol)), and then creates the documents. Ticket numbers therefore follow issue creation order, whatever order the allocator processor sees the documents in. A ticket's id derives from its workspace, repository and issue number, so a crash between the link row and the document leaves nothing to duplicate.
-3. Closed issues, only when `importClosedSince` is set. Then step 2 reads `state=all` in the same order and keeps the open issues and those whose `closed_at` is on or after the date, so numbers follow creation order across open and closed issues. A separate `state=closed&since=<date>` pass would number every closed issue after every open one.
-4. Comments: for each imported issue with `comments > 0`, all its comments, up to 1,000 per issue. A ticket with more shows "Older comments are on GitHub".
+2. Open GitHub issues: `GET /repos/{o}/{r}/issues?state=open&sort=created&direction=asc&per_page=100`. Items with a `pull_request` key are skipped. For each page the import builds the new documents' headers, which fix their ids, calls the allocator's `reserveNumbers(projectId, ticketIds[])` with those ids in GitHub issue order ([02](02-architecture.md#allocator-protocol)), and then creates the documents. Ticket numbers therefore follow GitHub issue creation order, whatever order the allocator processor sees the documents in. A ticket's id derives from its workspace, repository and GitHub issue number, so a crash between the link row and the document leaves nothing to duplicate.
+3. Closed GitHub issues, only when `importClosedSince` is set. Then step 2 reads `state=all` in the same order and keeps the open GitHub issues and those whose `closed_at` is on or after the date, so numbers follow creation order across open and closed GitHub issues. A separate `state=closed&since=<date>` pass would number every closed GitHub issue after every open one.
+4. Comments: for each imported GitHub issue with `comments > 0`, all its comments, up to 1,000 per GitHub issue. A ticket with more shows "Older comments are on GitHub".
 5. The watermark is set to the bind time, so incremental sync picks up anything that changed during the import.
 
-More than 1,000 open issues shows a warning with the count before the import starts and asks to confirm. The import resumes after a restart from its last page.
+More than 1,000 open GitHub issues shows a warning with the count before the import starts and asks to confirm. The import resumes after a restart from its last page.
 
-After the initial import, an issue unknown to github-sync is imported when it is open, or was created after the binding, or closed on or after `importClosedSince`. An old closed issue that only gets a new comment is not imported.
+After the initial import, a GitHub issue unknown to github-sync is imported when it is open, or was created after the binding, or closed on or after `importClosedSince`. An old closed GitHub issue that only gets a new comment is not imported.
 
 ### Labels
 
 Project labels and GitHub labels match by name, ignoring case. 05 makes label names unique per project ignoring case and caps them at 50 characters, so the match is unambiguous.
 
-- **Inbound:** a GitHub label with no project label is created in the project by the bot (`CREATE_LABEL`, with GitHub's color) the first time an imported issue carries it. The binding preview lists these and offers **Create all now**.
+- **Inbound:** a GitHub label with no project label is created in the project by the bot (`CREATE_LABEL`, with GitHub's color) the first time an imported GitHub issue carries it. The binding preview lists these and offers **Create all now**.
 - **Outbound:** before pushing a ticket's labels, github-sync creates any label missing on GitHub with `POST /repos/{o}/{r}/labels` (`name`, color without `#`, description cut to 100 characters). A 422 because it already exists refreshes the label cache and continues. A 403 drops that label from the push and shows "Can't create label 'x' on acme/api".
 - The repository's label list is cached per repository and refreshed with a conditional request every 10 min while a push needs it.
 - Renaming a project label is not propagated as a rename. Tracked tickets that carry it push the new name like any label change, paced by the push queue; the old label stays on GitHub. Deleting a project label removes it from tickets (05), and those removals push.
@@ -255,37 +255,37 @@ All reads send `If-None-Match` with the ETag stored for that exact URL. A `304` 
 
 | Step | Request | Notes |
 |---|---|---|
-| 1. Issues | `GET /repos/{o}/{r}/issues?state=all&sort=updated&direction=asc&since=<W − 5 min>&per_page=100` | Skips `OFF` repositories. Skips pull requests. |
-| 2. Comments | `GET /repos/{o}/{r}/issues/comments?sort=updated&direction=asc&since=<CW − 5 min>&per_page=100` | Keeps comments whose issue number is a tracked ticket; drops PR comments. |
+| 1. GitHub issues | `GET /repos/{o}/{r}/issues?state=all&sort=updated&direction=asc&since=<W − 5 min>&per_page=100` | Skips `OFF` repositories. Skips pull requests. |
+| 2. Comments | `GET /repos/{o}/{r}/issues/comments?sort=updated&direction=asc&since=<CW − 5 min>&per_page=100` | Keeps comments whose GitHub issue number is a tracked ticket; drops PR comments. |
 | 3. Pull requests | `GET /repos/{o}/{r}/pulls?state=all&sort=updated&direction=desc&per_page=50` | All modes. There is no `since`, so the list is read newest first down to the PR watermark and applied oldest first ([Polling](#polling)). At most 5 pages per tick. |
 | 4. Linked PRs elsewhere | `GET /repos/{o}/{r}/pulls/{n}` for each linked PR in a repository no project binds | Every 5 min, per workspace ([Links and snapshots](#links-and-snapshots)) |
-| 5. Vanished check | See [Missing issues](#missing-deleted-and-transferred-issues) | Every 6 h and after Sync now |
+| 5. Vanished check | See [Missing GitHub issues](#missing-deleted-and-transferred-github-issues) | Every 6 h and after Sync now |
 
-**Watermarks.** `W`, `CW` and the PR watermark are GitHub `updated_at` values kept in github-sync's cursor table. Issues and comments arrive in ascending order, and `W` or `CW` advances to each item's `updated_at` after that item is applied, so a crash resumes where it stopped. The PR list arrives newest first, so its watermark moves only after a full pass ([Polling](#polling)). The 5 min overlap re-reads recent items; they are skipped by the rules below. Because a watermark moves only when something changed, quiet polls hit the same URL and get `304`. A run reads at most 10 pages per step and continues on the next tick.
+**Watermarks.** `W`, `CW` and the PR watermark are GitHub `updated_at` values kept in github-sync's cursor table. GitHub issues and comments arrive in ascending order, and `W` or `CW` advances to each item's `updated_at` after that item is applied, so a crash resumes where it stopped. The PR list arrives newest first, so its watermark moves only after a full pass ([Polling](#polling)). The 5 min overlap re-reads recent items; they are skipped by the rules below. Because a watermark moves only when something changed, quiet polls hit the same URL and get `304`. A run reads at most 10 pages per step and continues on the next tick.
 
-The cursor table also keeps, per tracked issue, `seenUpdatedAt`: the `updated_at` of the newest version of the issue whose merge is finished. It lets a version that changed no synced field be skipped without an operation on the ticket ([Applying an issue](#applying-an-issue)).
+The cursor table also keeps, per tracked GitHub issue, `seenUpdatedAt`: the `updated_at` of the newest version of the GitHub issue whose merge is finished. It lets a version that changed no synced field be skipped without an operation on the ticket ([Applying a GitHub issue](#applying-a-github-issue)).
 
-### Applying an issue
+### Applying a GitHub issue
 
-For each issue, github-sync looks up `(githubRepoId, number)` in its link table:
+For each GitHub issue, github-sync looks up `(githubRepoId, number)` in its link table:
 
 | Found | Action |
 |---|---|
 | Nothing, and the import rule says import | Body carries a publish marker for a ticket of this workspace → adopt it (see [Publishing](#publishing-native-tickets)). Otherwise create a ticket. |
-| A ticket with `tracking: STOPPED` | Skip. Stopped issues are never re-imported. |
+| A ticket with `tracking: STOPPED` | Skip. Stopped GitHub issues are never re-imported. |
 | A tracked ticket | Apply the skip rule. Unless it says skip, run the merge procedure. |
 
-**What `remoteUpdatedAt` means.** Let `known` be the later of the ticket's `github.remoteUpdatedAt` and the cursor table's `seenUpdatedAt` for the issue. Every synced field of the issue as GitHub had it at `known` is accounted for on the ticket: it equals `base`, or it is held in `conflict.remote`. Each rule below keeps that true, so a remote change is never marked as seen before it is merged.
+**What `remoteUpdatedAt` means.** Let `known` be the later of the ticket's `github.remoteUpdatedAt` and the cursor table's `seenUpdatedAt` for the GitHub issue. Every synced field of the GitHub issue as GitHub had it at `known` is accounted for on the ticket: it equals `base`, or it is held in `conflict.remote`. Each rule below keeps that true, so a remote change is never marked as seen before it is merged.
 
-**Skip rule.** Compare the issue's `updated_at` with `known`:
+**Skip rule.** Compare the GitHub issue's `updated_at` with `known`:
 
 | `updated_at` | Action |
 |---|---|
 | Older than `known` | Skip. This is an overlap read. |
-| Equal to `known` | Compare the issue's title, body hash, labels, assignees and state with `base`, and a conflicted field with `conflict.remote`. All equal: skip, because this is our own push or a version already merged. Any difference: merge. GitHub's `updated_at` has a resolution of one second, so another person's edit can carry the same value as our push. |
+| Equal to `known` | Compare the GitHub issue's title, body hash, labels, assignees and state with `base`, and a conflicted field with `conflict.remote`. All equal: skip, because this is our own push or a version already merged. Any difference: merge. GitHub's `updated_at` has a resolution of one second, so another person's edit can carry the same value as our push. |
 | Newer than `known` | Merge. |
 
-**Merge procedure**, for one issue version R:
+**Merge procedure**, for one GitHub issue version R:
 
 1. Read the ticket's current state: the local values, `base`, `conflict` and `remoteUpdatedAt`.
 2. Run the [three-way merge](#three-way-merge).
@@ -293,9 +293,9 @@ For each issue, github-sync looks up `(githubRepoId, number)` in its link table:
 4. If the result has conflicts that `conflict` doesn't already hold with the same remote values, dispatch `SET_CONFLICT` ([Conflicts](#conflicts)).
 5. If the result applies a field, changes a set, changes the state or updates `base`, dispatch `APPLY_REMOTE` with a guard on each field it applies.
 6. Go back to step 1. The pass after a clean apply stops at step 3. A pass after a failed guard sees the field changed on both sides and raises the conflict in step 4.
-7. After three passes in one run, leave the issue for the next run. `seenUpdatedAt` hasn't moved, so the next run merges this version again.
+7. After three passes in one run, leave the GitHub issue for the next run. `seenUpdatedAt` hasn't moved, so the next run merges this version again.
 
-**Creating a ticket** is idempotent per issue: github-sync writes the link row first, then checks the index for a ticket with that `github_repo` and `github_number` before creating the document. It creates the document with `INIT_TICKET {projectId, source: GITHUB, title, description, revisionId, statusId, sortKey, labelIds, assignees, createdAt, createdBy}` (the issue's `created_at`; `createdBy` is the bot actor with `githubLogin` set to the issue's author; github-sync makes the `revisionId`) and `LINK_ISSUE` (bot) carrying the snapshot, then records the document id. If two tracked tickets ever point at one issue, the older stays and the other gets `STOP_TRACKING {reason: DUPLICATE_LINK}`.
+**Creating a ticket** is idempotent per GitHub issue: github-sync writes the link row first, then checks the index for a ticket with that `github_repo` and `github_number` before creating the document. It creates the document with `INIT_TICKET {projectId, source: GITHUB, title, description, revisionId, statusId, sortKey, labelIds, assignees, createdAt, createdBy}` (the GitHub issue's `created_at`; `createdBy` is the bot actor with `githubLogin` set to the GitHub issue's author; github-sync makes the `revisionId`) and `LINK_GITHUB_ISSUE` (bot) carrying the snapshot, then records the document id. If two tracked tickets ever point at one GitHub issue, the older stays and the other gets `STOP_TRACKING {reason: DUPLICATE_LINK}`.
 
 **`APPLY_REMOTE`** is dispatched by the bot (the Switchboard's key) through the write client. Its input carries guarded changes so a local edit made between the merge's read and the operation is never overwritten:
 
@@ -317,7 +317,7 @@ The reducer applies it in this order:
 3. For each of those three fields absent from the input, set its part of `base` from the input. github-sync leaves a field out when there is no value to apply: both sides already hold the same value, which it sends as the new `base`, or the field is unchanged or in conflict, for which it repeats the current `base` value.
 4. Apply the label and assignee deltas, and set `base.labels` and `base.assignees` from the input. `addAssignees` is applied up to the ticket's limit of 10 and the entries beyond it are ignored; `APPLY_REMOTE` never throws `AssigneeLimit`.
 5. Set `state`, `stateReason` and, when present, `owner`, `name` and `url`. They show what GitHub says and take part in no merge.
-6. Set `github.remoteUpdatedAt` and `syncedAt` only when every guard in the input held. When one failed, `remoteUpdatedAt` keeps its old value, so the issue still counts as newer and the merge procedure handles it again.
+6. Set `github.remoteUpdatedAt` and `syncedAt` only when every guard in the input held. When one failed, `remoteUpdatedAt` keeps its old value, so the GitHub issue still counts as newer and the merge procedure handles it again.
 
 Applying a description sets `descriptionRevisionId` to the input's `revisionId`, which github-sync makes because reducers never create revision ids, and bumps the `descriptionRevision` counter ([03](03-domain-model.md#ticket-ticket-landiaticket)), so an open editor shows its Reload / Keep mine banner. An inbound reopen of an archived ticket also dispatches `RESTORE`.
 
@@ -335,20 +335,20 @@ The body hash is the SHA-256 of the comment body exactly as GitHub holds it, wit
 
 These three operations are bot-only ([03](03-domain-model.md#ticket-ticket-landiaticket)); `ADD_COMMENT`, `EDIT_COMMENT` and `DELETE_COMMENT` stay with comment authors. `IMPORT_REMOTE_COMMENT` sets `author` to the bot actor with `githubLogin` set to the comment's GitHub author; the UI shows the member mapped to that login, else `@login`. Replies don't exist on GitHub, so inbound comments are always top level.
 
-Comment deletions don't show in the comments list. They are found by webhooks on hosted Switchboards, by **Refresh** on a ticket (lists that issue's comments), and by a deep check that re-lists the comments of each tracked open issue at most once a day, at most one request per second, all conditional.
+Comment deletions don't show in the comments list. They are found by webhooks on hosted Switchboards, by **Refresh** on a ticket (lists that GitHub issue's comments), and by a deep check that re-lists the comments of each tracked open GitHub issue at most once a day, at most one request per second, all conditional.
 
-### Missing, deleted and transferred issues
+### Missing, deleted and transferred GitHub issues
 
-Every 6 h, github-sync lists all open issues (conditional, per page) and compares them with tracked tickets whose `github.state` is open. Each missing one is read with `GET /repos/{o}/{r}/issues/{n}`, at most 50 per run:
+Every 6 h, github-sync lists all open GitHub issues (conditional, per page) and compares them with tracked tickets whose `github.state` is open. Each missing one is read with `GET /repos/{o}/{r}/issues/{n}`, at most 50 per run:
 
 | Answer | Meaning | Action |
 |---|---|---|
 | `200`, closed | Closed and the list lagged | Apply normally |
-| `301` | Transferred | Follow `Location`. Target bound to the same project: re-point with `REPOINT_ISSUE` (below), then merge the issue as usual. Target bound to another project: `STOP_TRACKING {reason: TRANSFERRED}`; that project imports the issue as a new ticket, and the banner links to it. Unbound: `STOP_TRACKING {reason: TRANSFERRED}` and an `ISSUE` link to the new URL. |
+| `301` | Transferred | Follow `Location`. Target bound to the same project: re-point with `REPOINT_GITHUB_ISSUE` (below), then merge the GitHub issue as usual. Target bound to another project: `STOP_TRACKING {reason: TRANSFERRED}`; that project imports the GitHub issue as a new ticket, and the banner links to it. Unbound: `STOP_TRACKING {reason: TRANSFERRED}` and an `GITHUB_ISSUE` link to the new URL. |
 | `410` | Deleted | `STOP_TRACKING {reason: DELETED}` |
 | `404` | Deleted or moved somewhere we can't read, **or** access lost | First `GET /repos/{o}/{r}`. Repository readable → `STOP_TRACKING {reason: MISSING}`. Not readable → repository error, nothing changes on tickets. |
 
-**`REPOINT_ISSUE {repositoryId, githubRepoId, owner, name, number, nodeId, url, at}`** is bot-only. It replaces those seven fields of the ticket's `github` block and leaves everything else as it was: `base`, `conflict`, `remoteUpdatedAt`, the tracking state and the ticket's content. It fails with `NotLinked` on a ticket without a `github` block. github-sync uses it when the issue itself moved (a transfer inside the project) and when a new binding finds the repository renamed ([Binding](#binding)). `LINK_ISSUE` can't do this job, because it refuses a ticket that is already linked (`AlreadyLinked`). After a `REPOINT_ISSUE`, github-sync moves the link table row to the new `(githubRepoId, number)`.
+**`REPOINT_GITHUB_ISSUE {repositoryId, githubRepoId, owner, name, number, nodeId, url, at}`** is bot-only. It replaces those seven fields of the ticket's `github` block and leaves everything else as it was: `base`, `conflict`, `remoteUpdatedAt`, the tracking state and the ticket's content. It fails with `NotLinked` on a ticket without a `github` block. github-sync uses it when the GitHub issue itself moved (a transfer inside the project) and when a new binding finds the repository renamed ([Binding](#binding)). `LINK_GITHUB_ISSUE` can't do this job, because it refuses a ticket that is already linked (`AlreadyLinked`). After a `REPOINT_GITHUB_ISSUE`, github-sync moves the link table row to the new `(githubRepoId, number)`.
 
 Webhook `issues.deleted` and `issues.transferred` apply the same rules at once. A stopped ticket shows a banner with the reason and keeps all its content; it can be archived like any ticket.
 
@@ -364,7 +364,7 @@ Webhook `issues.deleted` and `issues.transferred` apply the same rules at once. 
 | Writes | At least 1 s between write requests per token; GitHub allows 80 content-creating requests per minute and 500 per hour |
 | Abuse safety | A token that keeps failing with rate limits stops for 1 h and shows the error |
 
-A quiet repository costs nothing per poll because every read is conditional. A change costs one or two requests for the read plus one per changed issue. The repository row shows "Paused until 14:05 (rate limit)".
+A quiet repository costs nothing per poll because every read is conditional. A change costs one or two requests for the read plus one per changed GitHub issue. The repository row shows "Paused until 14:05 (rate limit)".
 
 ### Idempotency
 
@@ -374,8 +374,8 @@ Processors and timers deliver at least once. Every inbound effect is safe to rep
 - Imported comments have deterministic ids; `IMPORT_REMOTE_COMMENT` with an existing id does nothing.
 - Ticket creation is keyed by the link row and checked against the index.
 - Watermarks only move after the item is applied. The PR watermark moves only after a full pass.
-- A merge that changes nothing writes no operation; it only moves `seenUpdatedAt` in the cursor table. Losing that table costs one repeated merge per issue, which again changes nothing.
-- `SET_SYNC_STATUS` is dispatched only when a repository's `lastError` appears, changes or clears, with `lastSyncedAt` and `openIssueCount` as of that moment, so the project document grows neither with polls nor with time ([03](03-domain-model.md#project-ticket-landiaproject), D9). The live "Synced 40 s ago" and the live open-issue count come from `GET /api/ticket-landia/github/status`.
+- A merge that changes nothing writes no operation; it only moves `seenUpdatedAt` in the cursor table. Losing that table costs one repeated merge per GitHub issue, which again changes nothing.
+- `SET_SYNC_STATUS` is dispatched only when a repository's `lastError` appears, changes or clears, with `lastSyncedAt` and `openGitHubIssueCount` as of that moment, so the project document grows neither with polls nor with time ([03](03-domain-model.md#project-ticket-landiaproject), D9). The live "Synced 40 s ago" and the live open-issue count come from `GET /api/ticket-landia/github/status`.
 
 ## Outbound sync
 
@@ -394,7 +394,7 @@ Only tracked tickets of `TWO_WAY` repositories push. Each push is one `PATCH /re
 | `ADD_COMMENT`, `EDIT_COMMENT`, `DELETE_COMMENT` on non-internal comments | Comment create, edit, delete ([below](#comments-outbound)) |
 | Priority, estimate, dates, cycle, initiative, parent, relations, agent, attachments list, reactions, watchers, plans | Nothing |
 
-05 asks for confirmation when a person's move closes or reopens an issue; MCP calls don't confirm.
+05 asks for confirmation when a person's move closes or reopens a GitHub issue; MCP calls don't confirm.
 
 ### Agents and GitHub
 
@@ -441,11 +441,11 @@ These rows are due 10 s after the operation. A queued ticket whose values equal 
 The push worker takes due rows per token, one at a time:
 
 1. Read the ticket state. Stop if the ticket isn't tracked, the repository isn't `TWO_WAY`, the repository is waiting for a mode-switch answer, or nothing differs from `base` (see [Three-way merge](#three-way-merge)).
-2. `GET` the issue with its ETag. On `304` the remote equals what we last saw. On `200`, apply the skip rule of [Applying an issue](#applying-an-issue); unless it says skip, run the merge procedure for this issue first. It may apply remote changes or raise a conflict. Then read the ticket state again and recompute what differs.
+2. `GET` the GitHub issue with its ETag. On `304` the remote equals what we last saw. On `200`, apply the skip rule of [Applying a GitHub issue](#applying-a-github-issue); unless it says skip, run the merge procedure for this GitHub issue first. It may apply remote changes or raise a conflict. Then read the ticket state again and recompute what differs.
 3. Create missing labels, then send one `PATCH` with the fields where local differs from `base` and that are neither in conflict nor held.
 4. Compare the response with what was sent. Labels or assignees that GitHub dropped (no push access, user not assignable) are recorded in the row as rejected; they aren't sent again until the local value changes or the user clicks **Retry**. The ticket shows "GitHub didn't accept: assignee @bob".
-5. Treat the response as a remote read of the fields the `PATCH` did **not** send. GitHub returns the whole issue, and someone may have changed another field between step 2 and the `PATCH`. Run the three-way merge on those fields only, against the ticket state read again, and dispatch its result as in the merge procedure (`SET_CONFLICT`, then `APPLY_REMOTE` with `remoteUpdatedAt` set to the response's `updated_at` and the pushed fields repeating their current `base`).
-6. Dispatch `MARK_PUSHED` with `base` holding the pushed fields only, as GitHub returned them. Its `remoteUpdatedAt` is the response's `updated_at` when step 5 left nothing unmerged: the merge found nothing, or its operations applied with every guard holding. Otherwise it repeats the ticket's current `github.remoteUpdatedAt`, so the next inbound run sees the issue as newer and merges it again.
+5. Treat the response as a remote read of the fields the `PATCH` did **not** send. GitHub returns the whole GitHub issue, and someone may have changed another field between step 2 and the `PATCH`. Run the three-way merge on those fields only, against the ticket state read again, and dispatch its result as in the merge procedure (`SET_CONFLICT`, then `APPLY_REMOTE` with `remoteUpdatedAt` set to the response's `updated_at` and the pushed fields repeating their current `base`).
+6. Dispatch `MARK_PUSHED` with `base` holding the pushed fields only, as GitHub returned them. Its `remoteUpdatedAt` is the response's `updated_at` when step 5 left nothing unmerged: the merge found nothing, or its operations applied with every guard holding. Otherwise it repeats the ticket's current `github.remoteUpdatedAt`, so the next inbound run sees the GitHub issue as newer and merges it again.
 
 ```text
 MARK_PUSHED {
@@ -485,11 +485,11 @@ Rules:
 - Comment operations queue one row per comment, due 2 s later; edits within 10 s coalesce. A ticket's pending publish goes first.
 - The body sent is the **decorated body**, built in this order: the attribution line "**Alice Smith** wrote:" when the app posts for a member; the reply quote; `render(body)`; the agent attribution line; the marker.
 - Every pushed comment ends with the marker `<!-- ticket-landia:comment=<workspaceId>/<commentId> -->`.
-- **Posting once.** Before the `POST`, the worker records the attempt time on the comment's queue row. When a row already has an attempt time (the last try failed, timed out or was cut by a crash), the worker first lists the issue's comments with `GET …/issues/{n}/comments?since=<attempt time − 1 min>` and looks for this comment's marker. Found: it adopts that comment with `MARK_PUSHED` and sends no `POST`. Not found: it records a new attempt time and posts. Inbound sync adopts by marker too ([Comments inbound](#comments-inbound)), so whichever sees the comment first links it.
+- **Posting once.** Before the `POST`, the worker records the attempt time on the comment's queue row. When a row already has an attempt time (the last try failed, timed out or was cut by a crash), the worker first lists the GitHub issue's comments with `GET …/issues/{n}/comments?since=<attempt time − 1 min>` and looks for this comment's marker. Found: it adopts that comment with `MARK_PUSHED` and sends no `POST`. Not found: it records a new attempt time and posts. Inbound sync adopts by marker too ([Comments inbound](#comments-inbound)), so whichever sees the comment first links it.
 - `MARK_PUSHED {comment: {id, github: {commentId, url, authorLogin, syncedBodyHash}}}` records the link. `syncedBodyHash` is the SHA-256 of the decorated body as sent, marker included, with line endings normalized to `\n`. It is the hash inbound sync computes for the same comment, and `parseComment()` removes the decorations when a remote edit comes back.
 - Replies post as top-level comments starting with "> Replying to @bob: <first line>".
 - Comments that existed before a ticket was published are not posted (P17).
-- A comment on a locked issue fails with "The issue is locked on GitHub".
+- A comment on a locked GitHub issue fails with "The GitHub issue is locked on GitHub".
 - Reactions don't sync.
 
 ### Body rendering
@@ -524,15 +524,15 @@ Descriptions and comments are Markdown on both sides. `render()` turns local Mar
 
 ### Loop prevention
 
-1. The processor skips ticket operations signed by the bot. `APPLY_REMOTE`, `MARK_PUSHED`, `SET_CONFLICT`, `REPOINT_ISSUE`, the inbound comment operations (`IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT`, `APPLY_REMOTE_COMMENT_DELETE`) and imports never enqueue a push.
+1. The processor skips ticket operations signed by the bot. `APPLY_REMOTE`, `MARK_PUSHED`, `SET_CONFLICT`, `REPOINT_GITHUB_ISSUE`, the inbound comment operations (`IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT`, `APPLY_REMOTE_COMMENT_DELETE`) and imports never enqueue a push.
 2. Pushes are computed from state against `base`, not replayed from operations. After an inbound change, `base` equals the new local value, so there is nothing to send.
-3. Inbound skips an issue whose `updated_at` is older than what the ticket has accounted for, and one with an equal `updated_at` whose values equal `base` ([Applying an issue](#applying-an-issue)). The echo of a push is the second case: `MARK_PUSHED` sets `remoteUpdatedAt` from the `PATCH` response and `base` to the values sent. An equal `updated_at` with different values is another person's edit, and it is merged.
+3. Inbound skips a GitHub issue whose `updated_at` is older than what the ticket has accounted for, and one with an equal `updated_at` whose values equal `base` ([Applying a GitHub issue](#applying-a-github-issue)). The echo of a push is the second case: `MARK_PUSHED` sets `remoteUpdatedAt` from the `PATCH` response and `base` to the values sent. An equal `updated_at` with different values is another person's edit, and it is merged.
 4. Comments are matched by `commentId`, by marker, and by `syncedBodyHash`.
 5. Values GitHub silently dropped are not re-sent until they change locally.
 
 ### Publishing native tickets
 
-A native ticket becomes an issue by request. It never happens implicitly for existing tickets.
+A native ticket becomes a GitHub issue by request. It never happens implicitly for existing tickets.
 
 - **Publish to GitHub** in the ticket menu or the GitHub property dispatches `REQUEST_PUBLISH {repositoryId, at}`. The repository defaults to the project's default repository; any `TWO_WAY` repository of the project can be chosen.
 - **`publishNewTickets`**: the new-ticket dialog's "Publish to `owner/repo`" toggle (05) is on by default, and the creating client dispatches `REQUEST_PUBLISH` right after `INIT_TICKET`. The MCP server does the same for tickets created by an agent that may post to GitHub, unless the call says `publish: false`. For an agent that may not, the default resolves to `false` and the result says `published: false` with the reason ([Agents and GitHub](#agents-and-github)).
@@ -541,23 +541,23 @@ The publish worker:
 
 1. Waits until the ticket has had no edits for 30 s, at most 2 min after the request. A ticket that has been quiet for 30 s when the request arrives publishes at once.
 2. Creates missing labels.
-3. If an earlier attempt started and didn't finish, lists issues of the repository updated since that attempt and looks for this ticket's marker; if found, adopts that issue and skips to step 6.
+3. If an earlier attempt started and didn't finish, lists GitHub issues of the repository updated since that attempt and looks for this ticket's marker; if found, adopts that GitHub issue and skips to step 6.
 4. Records the attempt, then `POST /repos/{o}/{r}/issues` with `title`, `render(description)` plus `<!-- ticket-landia:ticket=<workspaceId>/<ticketId> -->`, `labels` and `assignees` (mapped logins, at most 10).
 5. If the ticket's status is in a closed category, `PATCH` the state and reason.
-6. Dispatches `LINK_ISSUE` (bot, keep `LOCAL`) with the issue's snapshot and `base` set to the values sent. This clears the publish request.
+6. Dispatches `LINK_GITHUB_ISSUE` (bot, keep `LOCAL`) with the GitHub issue's snapshot and `base` set to the values sent. This clears the publish request.
 
 The marker is only written at creation; later pushes don't add it. Publishing fails with a ticket error when the repository is not `TWO_WAY`, issues are disabled (`410`), or the token can't create issues. The ticket shows "Publishing to acme/api…" while waiting and **Retry** or **Cancel** (`CANCEL_PUBLISH`) after a failure.
 
-### Linking an existing issue
+### Linking an existing GitHub issue
 
 **Link GitHub issue** on a native ticket (members) runs in three steps:
 
-1. A picker lists the issues of the project's repositories that no ticket tracks (`GET …/github/issues?projectId&query`). Picking one reads its snapshot with `GET …/github/issue?repositoryId&number`, and the dialog asks **Which title and description to keep?**: GitHub's (default) or this ticket's.
-2. On confirm the client calls `POST …/github/issue/prepare {repositoryId, number}`. The route reads the issue again, so the link starts from a fresh snapshot. As the bot, it creates the project labels the issue carries and the project lacks (`CREATE_LABEL`, with GitHub's color): a member may link an issue, but only admins and the bot may create labels. It answers with every `LINK_ISSUE` field except `keep`, `revisionId` and `at`, with labels and assignees already mapped to `labelIds` and `Assignee`s and the state mapped to a `statusId`.
-3. The client dispatches `LINK_ISSUE`:
+1. A picker lists the GitHub issues of the project's repositories that no ticket tracks (`GET …/github/issues?projectId&query`). Picking one reads its snapshot with `GET …/github/issue?repositoryId&number`, and the dialog asks **Which title and description to keep?**: GitHub's (default) or this ticket's.
+2. On confirm the client calls `POST …/github/issue/prepare {repositoryId, number}`. The route reads the GitHub issue again, so the link starts from a fresh snapshot. As the bot, it creates the project labels the GitHub issue carries and the project lacks (`CREATE_LABEL`, with GitHub's color): a member may link a GitHub issue, but only admins and the bot may create labels. It answers with every `LINK_GITHUB_ISSUE` field except `keep`, `revisionId` and `at`, with labels and assignees already mapped to `labelIds` and `Assignee`s and the state mapped to a `statusId`.
+3. The client dispatches `LINK_GITHUB_ISSUE`:
 
 ```text
-LINK_ISSUE {
+LINK_GITHUB_ISSUE {
   repositoryId, githubRepoId, owner, name, number, nodeId, url
   state, stateReason, author, remoteUpdatedAt
   base: SyncBase                         # GitHub's values at the read
@@ -567,7 +567,7 @@ LINK_ISSUE {
 }
 ```
 
-With `REMOTE` the reducer replaces title, description, labels, assignees and status. With `LOCAL` it keeps them and the push queue sends them. Labels and assignees are merged as sets either way. When `REMOTE` changes the description, `revisionId` is required and becomes `descriptionRevisionId`; the dispatcher makes it (the client here, github-sync for its own `LINK_ISSUE`). A ticket that already has a tracked link refuses it with `AlreadyLinked`; github-sync changes where an existing link points with `REPOINT_ISSUE` ([Missing issues](#missing-deleted-and-transferred-issues)).
+With `REMOTE` the reducer replaces title, description, labels, assignees and status. With `LOCAL` it keeps them and the push queue sends them. Labels and assignees are merged as sets either way. When `REMOTE` changes the description, `revisionId` is required and becomes `descriptionRevisionId`; the dispatcher makes it (the client here, github-sync for its own `LINK_GITHUB_ISSUE`). A ticket that already has a tracked link refuses it with `AlreadyLinked`; github-sync changes where an existing link points with `REPOINT_GITHUB_ISSUE` ([Missing GitHub issues](#missing-deleted-and-transferred-github-issues)).
 
 ## Conflicts and status mapping
 
@@ -585,7 +585,7 @@ For each field, L is the local value, R the remote value, B the value in `SyncBa
 
 **Set merge:** result = (B ∪ added in L ∪ added in R) − removed in L − removed in R. Apply the result locally if it differs from L, push it if it differs from R. Local assignees without a GitHub login and labels GitHub rejected are left out of the merge.
 
-**Assignee cap.** A ticket holds at most 10 assignees, counting the local ones without a GitHub login. When the merged result would exceed that, the merge drops remote-only entries, which are logins that came from GitHub and that the ticket doesn't have yet, last in GitHub's order first, until 10 remain. It never drops a local assignee. The capped set is what `base.assignees` records and what the next push sends, so the dropped logins are removed on GitHub. The reducer applies the same cap to `APPLY_REMOTE` and doesn't throw `AssigneeLimit` for the bot ([Applying an issue](#applying-an-issue)).
+**Assignee cap.** A ticket holds at most 10 assignees, counting the local ones without a GitHub login. When the merged result would exceed that, the merge drops remote-only entries, which are logins that came from GitHub and that the ticket doesn't have yet, last in GitHub's order first, until 10 remain. It never drops a local assignee. The capped set is what `base.assignees` records and what the next push sends, so the dropped logins are removed on GitHub. The reducer applies the same cap to `APPLY_REMOTE` and doesn't throw `AssigneeLimit` for the bot ([Applying a GitHub issue](#applying-a-github-issue)).
 
 In `IMPORT` mode the merge runs the same way, but nothing is pushed, and a title or description changed on both sides takes GitHub's value instead of raising a conflict.
 
@@ -642,28 +642,28 @@ In `IMPORT` mode the merge runs the same way, but nothing is pushed, and a title
 
 ### Status configuration
 
-05 keeps status changes from touching GitHub: the UI and MCP refuse a category change across the closed line while GitHub-linked tickets use the status, and `DELETE_STATUS` reassigns within the same category, so the automation job's `SET_STATUS` never crosses the line. A category change made offline can still slip past that check. github-sync then pushes no state for the tickets in that status and sets a project sync error, "Status X changed category while N GitHub tickets used it", with **Confirm** (push the close or reopen for all of them) and **Revert** (move the status back to its previous category); until one is chosen those tickets show "Not synced: status category changed" (P16). github-sync keeps the hold in its binding table with the status id, its previous category and the ticket ids, and the status route lists it. **Confirm** (admins) calls `POST …/github/projects/<projectId>/status-holds/<statusId>/confirm`, which clears the hold and queues a push for each held ticket. **Revert** is the admin's own `UPDATE_STATUS {id, category}` with the previous category from the status route; github-sync clears the hold when it sees the category back on its old side of the line. When a status is deleted, `intakeStatusId`, `agentStartedStatusId`, `prOpenedStatusId` and `prMergedStatusId` that point at it become `reassignTo`. Changing a `CANCELED` status's `closeReason` doesn't change closed issues.
+05 keeps status changes from touching GitHub: the UI and MCP refuse a category change across the closed line while GitHub-linked tickets use the status, and `DELETE_STATUS` reassigns within the same category, so the automation job's `SET_STATUS` never crosses the line. A category change made offline can still slip past that check. github-sync then pushes no state for the tickets in that status and sets a project sync error, "Status X changed category while N GitHub tickets used it", with **Confirm** (push the close or reopen for all of them) and **Revert** (move the status back to its previous category); until one is chosen those tickets show "Not synced: status category changed" (P16). github-sync keeps the hold in its binding table with the status id, its previous category and the ticket ids, and the status route lists it. **Confirm** (admins) calls `POST …/github/projects/<projectId>/status-holds/<statusId>/confirm`, which clears the hold and queues a push for each held ticket. **Revert** is the admin's own `UPDATE_STATUS {id, category}` with the previous category from the status route; github-sync clears the hold when it sees the category back on its old side of the line. When a status is deleted, `intakeStatusId`, `agentStartedStatusId`, `prOpenedStatusId` and `prMergedStatusId` that point at it become `reassignTo`. Changing a `CANCELED` status's `closeReason` doesn't change closed GitHub issues.
 
 ### Stop and resume tracking
 
 - **Stop tracking** (members, from the ticket menu) asks "acme/api#12 stays on GitHub. This ticket stops syncing and won't be imported again." and dispatches `STOP_TRACKING {reason: USER}`. The `github` block stays with `tracking: STOPPED` as a reference. Pending pushes are dropped.
-- **Resume tracking** is offered for the reasons `USER` and `REPOSITORY_REMOVED` when a repository with the link's `githubRepoId` is bound to the ticket's project in a sync mode other than `OFF`. The match is on `githubRepoId`, because the binding's `Repository.id` may have changed since the ticket stopped ([Binding](#binding)). The client dispatches `RESUME_TRACKING {repositoryId, at}` with that binding's id. The reducer sets `github.repositoryId` to it, sets `tracking: TRACKED` and clears `stoppedReason`; a ticket that isn't stopped fails with `NotStopped`. github-sync then reads the issue and runs the merge procedure against the stored `base`; fields changed on both sides become a conflict.
+- **Resume tracking** is offered for the reasons `USER` and `REPOSITORY_REMOVED` when a repository with the link's `githubRepoId` is bound to the ticket's project in a sync mode other than `OFF`. The match is on `githubRepoId`, because the binding's `Repository.id` may have changed since the ticket stopped ([Binding](#binding)). The client dispatches `RESUME_TRACKING {repositoryId, at}` with that binding's id. The reducer sets `github.repositoryId` to it, sets `tracking: TRACKED` and clears `stoppedReason`; a ticket that isn't stopped fails with `NotStopped`. github-sync then reads the GitHub issue and runs the merge procedure against the stored `base`; fields changed on both sides become a conflict.
 - 05 forbids moving a tracked ticket to another project and deleting any ticket with a `github` block.
 
 ### Activity entries
 
 | Operation | Entry |
 |---|---|
-| `LINK_ISSUE` | "Alice linked acme/api#12"; for imports "Imported from acme/api#12 (opened by @octocat)"; after publishing "Published as acme/api#57" |
+| `LINK_GITHUB_ISSUE` | "Alice linked acme/api#12"; for imports "Imported from acme/api#12 (opened by @octocat)"; after publishing "Published as acme/api#57" |
 | `REQUEST_PUBLISH` | "Alice asked to publish to acme/api" |
 | `MARK_PUSHED` | Not shown; the local edit it confirms already has an entry |
 | `IMPORT_REMOTE_COMMENT` | The comment itself, as for `ADD_COMMENT` ([tickets](05-tickets.md#activity-timeline)): the row (`import_remote_comment`, family `COMMENT`) carries the comment's id and excerpt and names no GitHub user; the comment shows its author's login. |
 | `APPLY_REMOTE` | "GitHub: title and labels changed". The entry lists the fields that changed and names no GitHub user. |
 | `SET_CONFLICT` / `RESOLVE_CONFLICT` | "Conflict with GitHub on title" / "Alice kept GitHub's title" |
 | `STOP_TRACKING` / `RESUME_TRACKING` | "Alice stopped tracking acme/api#12", "Deleted on GitHub", "Transferred to acme/web#40" / "Alice resumed tracking" |
-| `REPOINT_ISSUE` | "Now tracks acme/web#40" when the issue moved; not shown when only the owner or name changed |
+| `REPOINT_GITHUB_ISSUE` | "Now tracks acme/web#40" when the GitHub issue moved; not shown when only the owner or name changed |
 
-The issues list says that an issue changed, not who changed it, and github-sync makes no extra request (the issue events API) to find out. Comments are different: every comment carries its author's login, and an imported comment shows that author ([Comments inbound](#comments-inbound)).
+The GitHub issues list says that a GitHub issue changed, not who changed it, and github-sync makes no extra request (the GitHub issue events API) to find out. Comments are different: every comment carries its author's login, and an imported comment shows that author ([Comments inbound](#comments-inbound)).
 
 ## Pull requests
 
@@ -696,7 +696,7 @@ A PR references a ticket through its head branch or through words in its title a
 
 Word matching follows It's a Plan: `(?<=^|[^A-Za-z0-9])(<words>)\s*:?\s+(<KEY-n list>)(?![A-Za-z0-9-])`, case-insensitive, longest words first, lists such as `TL-1, TL-2 and TL-3`. A key that appears with no magic word and not in the branch is not linked.
 
-For `Fixes #123` on a tracked issue, GitHub itself closes the issue when the PR merges into the default branch, and inbound sync then moves the ticket. The PR link and the PR-opened move come from ticket-landia.
+For `Fixes #123` on a tracked GitHub issue, GitHub itself closes the GitHub issue when the PR merges into the default branch, and inbound sync then moves the ticket. The PR link and the PR-opened move come from ticket-landia.
 
 ### Links and snapshots
 
@@ -758,7 +758,7 @@ Rules:
 
 - **Forward only.** Category rank is `BACKLOG` < `UNSTARTED` < `STARTED` < `COMPLETED`; within a category a later place in the project's status list is forward. `CANCELED` tickets are never moved.
 - **Each event fires once** per ticket, PR and event, recorded in the fired-events table. A member who moves the ticket back keeps it there.
-- Moves are `SET_STATUS` signed by the bot with `reason: PR_OPENED` or `PR_MERGED`, followed by `enqueuePush`; a merge move on a tracked ticket closes its issue if GitHub hasn't already. A merge move that an agent's `ADD_LINK` set off holds the state instead ([Agents and GitHub](#agents-and-github), D29).
+- Moves are `SET_STATUS` signed by the bot with `reason: PR_OPENED` or `PR_MERGED`, followed by `enqueuePush`; a merge move on a tracked ticket closes its GitHub issue if GitHub hasn't already. A merge move that an agent's `ADD_LINK` set off holds the state instead ([Agents and GitHub](#agents-and-github), D29).
 - A missing target status falls back to its category's default.
 
 **Stacked PRs:** a PR merged into another PR's branch moves nothing. A merge into the default branch moves the ticket only when no other closing PR linked to it is still open or draft, so in a stack the last merge into the default branch moves it. A PR linked with a non-closing word ("Refs TL-7") never blocks a merge move.
@@ -786,9 +786,9 @@ Paths are relative to `/api/ticket-landia/github`. "Member" means member or abov
 | `addGitHubConnection`, `removeGitHubConnection`, `setMemberGitHub` (mutations) | See [Authentication](#authentication) | Dispatch `ADD_GITHUB_CONNECTION`, `REMOVE_GITHUB_CONNECTION`, `SET_MEMBER_GITHUB` as the bot | [18](18-index-api.md#administrative-mutations) | M3 |
 | `GET app/installations` | Admin, hosted only | The installations of the team's app. GitHub's installation object has no repository count, so each installation costs one `GET /installation/repositories?per_page=1`; `repositoryCount` is `null` when that call fails | `[{installationId, accountLogin, repositoryCount}]` | M8 |
 | `GET connections/<connectionId>/installations` | The connection's owner, or an admin | The installations an `APP_USER` token reaches. `refresh=true` (**Check again**) skips the 60 s cache | `[{installationId, accountLogin}]`, and the install link when empty | M3 |
-| `GET connections/<connectionId>/repositories` | Admin | The repository picker: `installationId?`, `query?`, `cursor?` | `{repositories: [{githubRepoId, owner, name, private, issuesEnabled, boundToProject?}], nextCursor}` | M3 |
-| `GET connections/<connectionId>/repositories/<githubRepoId>/preview?projectId` | Admin | The binding preview: label mapping, open-issue count, tickets that can resume tracking | `{labels: {matching, toCreate, missing: [{name, color}]}, openIssues, resumable}`; **Create all now** creates `missing` | M3 |
-| `POST repositories/<repositoryId>/resume-tracking` | Admin | **Resume tracking N tickets** ([Binding](#binding)); github-sync dispatches `REPOINT_ISSUE` and `RESUME_TRACKING` as the bot | `{resumed}` | M3 |
+| `GET connections/<connectionId>/repositories` | Admin | The repository picker: `installationId?`, `query?`, `cursor?` | `{repositories: [{githubRepoId, owner, name, private, githubIssuesEnabled, boundToProject?}], nextCursor}` | M3 |
+| `GET connections/<connectionId>/repositories/<githubRepoId>/preview?projectId` | Admin | The binding preview: label mapping, open-issue count, tickets that can resume tracking | `{labels: {matching, toCreate, missing: [{name, color}]}, openGitHubIssues, resumable}`; **Create all now** creates `missing` | M3 |
+| `POST repositories/<repositoryId>/resume-tracking` | Admin | **Resume tracking N tickets** ([Binding](#binding)); github-sync dispatches `REPOINT_GITHUB_ISSUE` and `RESUME_TRACKING` as the bot | `{resumed}` | M3 |
 | `POST repositories/<repositoryId>/sync` | Admin | **Sync now**: runs the repository's next run at once | `{queued: true}` | M3 |
 | `GET repositories/<repositoryId>/differences` | Admin | The mode-switch count: tracked tickets with a synced field that differs from `base` | `{differing}` | M3 |
 | `POST repositories/<repositoryId>/mode-switch` | Admin | Body `{keep: LOCAL \| REMOTE}`. Records the answer; the client then dispatches `UPDATE_REPOSITORY` | `{recorded: true}` | M3 |
@@ -796,16 +796,16 @@ Paths are relative to `/api/ticket-landia/github`. "Member" means member or abov
 | P16 **Revert** | Admin | No route: the admin's own `UPDATE_STATUS {id, category}`, with the previous category from the status route | — | M3 |
 | `GET status?workspaceId` | Member | Live sync status: per repository the last and next run, the pause reason, import progress, webhook health, the open mode-switch question and the status holds; per connection Connected, Reconnect needed or Rate limited; and whether Sign in with GitHub is offered | `{repositories: [...], connections: [{id, state, pausedUntil}], deviceFlow}` | M3 |
 | `GET tickets/<ticketId>` | Anyone who can read the ticket | A ticket's push state: queued, sending, error, rejected values, held fields, unposted comments | `{push, comments, publish}` | M3 |
-| `POST tickets/<ticketId>/refresh` | Member | Ticket **Refresh**: reads the issue and its comments now, which also finds deleted comments | `{queued: true}` | M3 |
+| `POST tickets/<ticketId>/refresh` | Member | Ticket **Refresh**: reads the GitHub issue and its comments now, which also finds deleted comments | `{queued: true}` | M3 |
 | `POST tickets/<ticketId>/retry` | Member | **Retry** and **Send to GitHub**: body `{commentId?}`. Clears the error, the rejected values and the agent holds of the ticket, or of one comment, and queues it | `{queued: true}` | M3 |
-| `GET tickets/<ticketId>/timeline` | Anyone who can read the ticket | The GitHub tab: the issue's timeline and milestone, read through the repository connection, cached 60 s | `{events, milestone}` | M3 |
+| `GET tickets/<ticketId>/timeline` | Anyone who can read the ticket | The GitHub tab: the GitHub issue's timeline and milestone, read through the repository connection, cached 60 s | `{events, milestone}` | M3 |
 | `GET files/<opaque id>` | Anyone who can read the ticket | Resolves an attachment stand-in's id ([Body rendering](#body-rendering)); `404` for an unknown id or a ticket the caller can't read | `{workspaceSlug, ticketKey, ticketId, attachmentId}` | M3 (the Connect route that opens it, M8) |
-| `GET issues?projectId&query` | Member | The picker of **Link GitHub issue**: issues of the project's repositories that no ticket tracks | `[{repositoryId, number, title, state}]` | M3 |
-| `GET issue?repositoryId&number` | Member | One issue's snapshot for the keep-which dialog | `{title, description, labels, assignees, state}` | M3 |
-| `POST issue/prepare` | Member | Body `{repositoryId, number}`. Reads the issue again, maps labels and assignees, and creates missing project labels as the bot | Every `LINK_ISSUE` field except `keep`, `revisionId` and `at` | M3 |
+| `GET issues?projectId&query` | Member | The picker of **Link GitHub issue**: GitHub issues of the project's repositories that no ticket tracks | `[{repositoryId, number, title, state}]` | M3 |
+| `GET issue?repositoryId&number` | Member | One GitHub issue's snapshot for the keep-which dialog | `{title, description, labels, assignees, state}` | M3 |
+| `POST issue/prepare` | Member | Body `{repositoryId, number}`. Reads the GitHub issue again, maps labels and assignees, and creates missing project labels as the bot | Every `LINK_GITHUB_ISSUE` field except `keep`, `revisionId` and `at` | M3 |
 | `GET webhooks?workspaceId`, `POST webhooks/rotate` | Admin, hosted only | The app endpoint's URL and each hand-made repository endpoint; rotate takes `{key}` | `[{key, url, lastDeliveryAt}]` | M8 |
 
-The mutations, `resume-tracking` (admin) and `issue/prepare` (member) make the bot write a document, and each checks the role first. A member may link an issue, but only admins and the bot may create labels, so `issue/prepare` is where the labels an issue carries are mapped to project labels and the missing ones created (`CREATE_LABEL`, bot). Every other write a user makes here is an operation the user's own client signs: `LINK_ISSUE`, `REQUEST_PUBLISH`, `CANCEL_PUBLISH`, `RESOLVE_CONFLICT`, `STOP_TRACKING`, `RESUME_TRACKING`, and the repository operations of [Binding](#binding).
+The mutations, `resume-tracking` (admin) and `issue/prepare` (member) make the bot write a document, and each checks the role first. A member may link a GitHub issue, but only admins and the bot may create labels, so `issue/prepare` is where the labels a GitHub issue carries are mapped to project labels and the missing ones created (`CREATE_LABEL`, bot). Every other write a user makes here is an operation the user's own client signs: `LINK_GITHUB_ISSUE`, `REQUEST_PUBLISH`, `CANCEL_PUBLISH`, `RESOLVE_CONFLICT`, `STOP_TRACKING`, `RESUME_TRACKING`, and the repository operations of [Binding](#binding).
 
 The file, ticket, project and repository routes, and `github/issue`, `issue/prepare` and `status`, answer 404 for a restricted project the caller can't read, or leave it out of a list ([04](04-identity-and-access.md#project-restriction)).
 
@@ -825,13 +825,13 @@ Layouts and tokens are in [12](12-design-system.md); this section lists behavior
 
 - Rows: `owner/name`, mode select, intake status, Default radio, "Publish new tickets" switch, connection, "Synced 40 s ago", open-issue count, error line. Row menu: **Sync now**, Change connection, Remove, and on a hosted Switchboard without its own app, **Webhook URL**.
 - A repository whose connection was removed shows "Needs a connection" with **Choose connection**, which dispatches `UPDATE_REPOSITORY {id, connectionId}`.
-- Add repository: connection picker, repository picker, mode, intake status, "Also import issues closed since" date, then the label preview ("8 labels match, 3 will be created") and Import.
+- Add repository: connection picker, repository picker, mode, intake status, "Also import GitHub issues closed since" date, then the label preview ("8 labels match, 3 will be created") and Import.
 - Errors use the messages in the [table below](#failure-modes-and-limits) and link to the fix (Reconnect, Install app, Choose connection).
 - PR targets live in Project settings → Automation (12).
 
 ### Ticket detail
 
-The GitHub line (12) shows the mark, `owner/repo#123` (opens the issue), the state pill ("Open", "Closed · completed", "Closed · not planned"), and the sync state:
+The GitHub line (12) shows the mark, `owner/repo#123` (opens the GitHub issue), the state pill ("Open", "Closed · completed", "Closed · not planned"), and the sync state:
 
 | State | Text |
 |---|---|
@@ -842,13 +842,13 @@ The GitHub line (12) shows the mark, `owner/repo#123` (opens the issue), the sta
 | Stopped | "Not syncing · *reason*", with Resume when allowed |
 | Repository `OFF` or `IMPORT` | "Sync off" / "Imported from GitHub · read-only title and description" |
 
-The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for native tickets Publish to GitHub and Link GitHub issue. A **GitHub** tab shows the issue's live timeline and milestone, read through the repository connection with a 60 s cache. Linked PRs appear in the links section with their state pill. Per-ticket push state comes from `GET /api/ticket-landia/github/tickets/:id`; conflicts and links come from the document.
+The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for native tickets Publish to GitHub and Link GitHub issue. A **GitHub** tab shows the GitHub issue's live timeline and milestone, read through the repository connection with a 60 s cache. Linked PRs appear in the links section with their state pill. Per-ticket push state comes from `GET /api/ticket-landia/github/tickets/:id`; conflicts and links come from the document.
 
 ### Elsewhere
 
 - Cards and rows of GitHub tickets show the GitHub mark (12), a conflict dot when `has_conflict`, and linked PR state pills.
 - Sidebar footer sync status (12) reads `project.syncStatus`: "GitHub sync failed in 2 repositories" links to the first failing project's Repositories page.
-- Confirmations: closing or reopening issues (05, `confirmGitHubStateChange`), Stop tracking, Remove repository, switching a mode to `TWO_WAY`, and an import of more than 1,000 issues.
+- Confirmations: closing or reopening GitHub issues (05, `confirmGitHubStateChange`), Stop tracking, Remove repository, switching a mode to `TWO_WAY`, and an import of more than 1,000 GitHub issues.
 - Comments that didn't post show the reason inline with the fix.
 
 ## Failure modes and limits
@@ -862,20 +862,20 @@ The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for n
 | Repository renamed or transferred | `301` / Repository webhook | `UPDATE_REPOSITORY` with the new owner and name; tickets get new URLs through `APPLY_REMOTE` |
 | Repository deleted or access lost | `404` on the repository | Repository error, polling backs off to 30 min, tickets untouched |
 | Repository archived | `403` on writes | "acme/api is archived on GitHub"; pushes stop, inbound continues |
-| Issues disabled | `410` on issue requests | Repository error; publishing refused |
+| Issues disabled | `410` on GitHub issue requests | Repository error; publishing refused |
 | Primary or secondary rate limit | Headers | Pause as in [Rate limits](#rate-limits-and-backoff); "Paused until 14:05" |
 | Offline | Network errors | Backoff; the sidebar shows offline; nothing is lost because state is diffed against `base` |
 | Switchboard off for days | Watermark age | Catches up from the watermark on start, 10 pages per step per tick |
-| Issue deleted / transferred / unreadable | See [Missing issues](#missing-deleted-and-transferred-issues) | Ticket stops tracking with the reason |
+| GitHub issue deleted / transferred / unreadable | See [Missing GitHub issues](#missing-deleted-and-transferred-github-issues) | Ticket stops tracking with the reason |
 | Description longer than GitHub accepts | `422` | "GitHub rejected the description: too long"; title and other fields still push |
 | Label creation forbidden | `403` | Label left out, message on the ticket |
 | Assignee not assignable, or no push access | Response differs from request | "GitHub didn't accept: assignee @bob"; not re-sent until changed |
-| Locked issue | `403` on comment | "The issue is locked on GitHub" |
+| Locked GitHub issue | `403` on comment | "The GitHub issue is locked on GitHub" |
 | Same repository bound in two projects | github-sync binding table | Later binding gets "Already bound to project WEB" |
 | Same repository in two workspaces | — | Allowed. Each workspace syncs on its own; each sees the other's comments as ordinary GitHub comments, because markers carry the workspace id. |
-| Duplicate tracked tickets for one issue | Index | Newer one gets `STOP_TRACKING {reason: DUPLICATE_LINK}` |
+| Duplicate tracked tickets for one GitHub issue | Index | Newer one gets `STOP_TRACKING {reason: DUPLICATE_LINK}` |
 
-Limits used above: 10 assignees per issue; labels 50 / 100 characters (05); 100 issues or comments and 50 PRs per page; 10 pages per step per run (5 for PRs); 50 vanished-issue reads per run; 100 reads of linked PRs in unbound repositories per run; 1,000 comments imported per issue; a warning above 1,000 open issues; 15 min device codes; 10 min grants.
+Limits used above: 10 assignees per GitHub issue; labels 50 / 100 characters (05); 100 GitHub issues or comments and 50 PRs per page; 10 pages per step per run (5 for PRs); 50 vanished-issue reads per run; 100 reads of linked PRs in unbound repositories per run; 1,000 comments imported per GitHub issue; a warning above 1,000 open GitHub issues; 15 min device codes; 10 min grants.
 
 ## Acceptance criteria
 
@@ -886,38 +886,38 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 3. [M3] A refresh answered with `bad_refresh_token` marks the connection "Reconnect needed" and pauses its repositories; other repositories keep syncing.
 4. [M3] Every route tagged M3 in [Routes and mutations](#routes-and-mutations) answers `401` without a valid Renown bearer token, `404` for a workspace the caller can't read and `403` for a caller below the role in the table. No route response contains a token, and `addGitHubConnection` with another member's `grantId`, or a spent one, returns `GRANT_NOT_FOUND`.
 5. [M3] Removing a connection that a repository uses succeeds. The repository shows "Needs a connection", sends no request and keeps its pending pushes, and it syncs again after an admin picks another connection. A member who isn't an admin can't remove another member's connection.
-6. [M3] Binding a repository with 30 open issues, 5 open PRs and 10 issues closed after `importClosedSince` creates 40 tickets and no ticket for a PR. Open ones land in the intake status, closed ones by the state mapping, and ticket numbers follow issue creation order.
+6. [M3] Binding a repository with 30 open GitHub issues, 5 open PRs and 10 GitHub issues closed after `importClosedSince` creates 40 tickets and no ticket for a PR. Open ones land in the intake status, closed ones by the state mapping, and ticket numbers follow GitHub issue creation order.
 7. [M3] Ten minutes of polling a quiet repository (the recorded GitHub double with the clock advanced, [16](16-testing-and-verification.md#shared-harnesses)) sends only conditional requests.
 8. [M3][staging] In the nightly sandbox run, ten minutes of polling a quiet repository leave `x-ratelimit-used` unchanged.
-9. [M3] A title edited on GitHub (recorded, clock advanced one poll interval) shows on the ticket after the next run, with the activity entry "GitHub: title changed". The entry names no GitHub user, and the request log shows no call to the issue events API.
+9. [M3] A title edited on GitHub (recorded, clock advanced one poll interval) shows on the ticket after the next run, with the activity entry "GitHub: title changed". The entry names no GitHub user, and the request log shows no call to the GitHub issue events API.
 10. [M3][staging] In the nightly sandbox run, a title edited on GitHub shows on the ticket within 90 s of wall time.
 11. [M3] A title edited locally reaches GitHub within 15 s after the last keystroke stops.
 12. [M3] Editing the title on both sides between polls creates a conflict and changes neither side. Keep GitHub's, Keep mine and Merge each end with the same title on both sides. `conflict.remote` holds the parsed description, with no wrapper comment in it.
-13. [M3] A local title edit that lands between the merge's read and its `APPLY_REMOTE` stays: the guard fails, `github.remoteUpdatedAt` and `base.title` keep their old values, a label added in the same issue version still arrives, and the same run raises a title conflict that holds GitHub's title.
+13. [M3] A local title edit that lands between the merge's read and its `APPLY_REMOTE` stays: the guard fails, `github.remoteUpdatedAt` and `base.title` keep their old values, a label added in the same GitHub issue version still arrives, and the same run raises a title conflict that holds GitHub's title.
 14. [M3] With a local title edit queued, a description edited on GitHub between the push's pre-read and its `PATCH` (the double returns the new body in the `PATCH` response) ends with the pushed title on GitHub and GitHub's description on the ticket. No second `PATCH` is sent, and `github.remoteUpdatedAt` equals the response's `updated_at` only after the description is applied.
-15. [M3] An issue version whose `updated_at` equals `github.remoteUpdatedAt` and whose title differs from `base.title` is merged. One whose values all equal `base` is skipped, and one with an older `updated_at` is skipped.
-16. [M3] An issue version that changes no synced field (a new milestone) adds no operation to the ticket, and the next run doesn't merge that version again.
+15. [M3] A GitHub issue version whose `updated_at` equals `github.remoteUpdatedAt` and whose title differs from `base.title` is merged. One whose values all equal `base` is skipped, and one with an older `updated_at` is skipped.
+16. [M3] A GitHub issue version that changes no synced field (a new milestone) adds no operation to the ticket, and the next run doesn't merge that version again.
 17. [M3] Adding label A locally and label B on GitHub between polls ends with both labels on both sides and no conflict. A label missing on GitHub is created with the project label's color.
-18. [M3] An issue with 10 assignees, merged into a ticket that has 2 assignees without a GitHub login, ends with 10 assignees on the ticket, both local ones among them, and no `AssigneeLimit` error.
-19. [M3] Moving a tracked ticket to Done closes the issue as `completed`; to Canceled with `NOT_PLANNED`, as `not_planned`; to Canceled with `DUPLICATE`, as `duplicate`. Reopening the issue on GitHub moves the ticket to the default `UNSTARTED` status.
+18. [M3] A GitHub issue with 10 assignees, merged into a ticket that has 2 assignees without a GitHub login, ends with 10 assignees on the ticket, both local ones among them, and no `AssigneeLimit` error.
+19. [M3] Moving a tracked ticket to Done closes the GitHub issue as `completed`; to Canceled with `NOT_PLANNED`, as `not_planned`; to Canceled with `DUPLICATE`, as `duplicate`. Reopening the GitHub issue on GitHub moves the ticket to the default `UNSTARTED` status.
 20. [M3] Moving a tracked ticket between Backlog, Todo and In Progress sends no request to GitHub.
 21. [M3] A non-internal comment by a connected member appears on GitHub as that member with the marker. Editing and deleting it propagate. An internal comment never reaches GitHub. A comment by an unconnected member stays local with the "Connect GitHub to post it" notice.
-22. [M3] A comment whose `POST` succeeded and whose response was lost is adopted by its marker on the retry, so the issue has one comment. An untouched pushed comment compares equal on the next poll and produces no `APPLY_REMOTE_COMMENT_EDIT`; a remote edit of it comes back without the attribution line, the reply quote and the marker.
+22. [M3] A comment whose `POST` succeeded and whose response was lost is adopted by its marker on the retry, so the GitHub issue has one comment. An untouched pushed comment compares equal on the next poll and produces no `APPLY_REMOTE_COMMENT_EDIT`; a remote edit of it comes back without the attribution line, the reply quote and the marker.
 23. [M3] Killing the Switchboard in the middle of an inbound run and restarting it produces no duplicate tickets or comments.
 24. [M3] After an inbound change, the request log shows no `PATCH` for that ticket.
 25. [M3] Renaming a project label queues the tracked tickets that carry it and pushes the new name. A member who links a GitHub account queues the tickets they are assigned to, and no ticket's `bodyHash` changes, so no description is pushed.
 26. [M3] Switching a repository from `IMPORT` to `TWO_WAY` with "Replace local values with GitHub's" sends no `PATCH`; with "Send local changes to GitHub" it pushes each differing ticket once; with no recorded answer it pushes nothing and the repository row shows the question.
-27. [M3] Publishing a native ticket creates one issue with its title, rendered description, labels and mapped assignees, and links the ticket. Killing the Switchboard between the `POST` and `LINK_ISSUE` and restarting still leaves exactly one issue.
-28. [M3] A member who isn't an admin links a native ticket to an issue that carries a label the project lacks. The label is created by the bot, and the ticket has it after `LINK_ISSUE`.
-29. [M3] An attachment image in a description pushes as a stand-in with a wrapper that holds an opaque id. The issue body contains no `attachment://` ref and no SHA-256 of the file, and a GitHub edit elsewhere in the body round-trips the attachment ref unchanged. On a desktop the stand-in is the file name with "(attachment in ticket-landia)" and no link.
-30. [M3] Deleting an issue on GitHub stops tracking with reason `DELETED` within 6 h. Transferring it to another repository of the same project re-points the ticket with `REPOINT_ISSUE` and keeps its `base` and its content; to an unbound repository, stops tracking with reason `TRANSFERRED` and adds an `ISSUE` link.
+27. [M3] Publishing a native ticket creates one GitHub issue with its title, rendered description, labels and mapped assignees, and links the ticket. Killing the Switchboard between the `POST` and `LINK_GITHUB_ISSUE` and restarting still leaves exactly one GitHub issue.
+28. [M3] A member who isn't an admin links a native ticket to a GitHub issue that carries a label the project lacks. The label is created by the bot, and the ticket has it after `LINK_GITHUB_ISSUE`.
+29. [M3] An attachment image in a description pushes as a stand-in with a wrapper that holds an opaque id. The GitHub issue body contains no `attachment://` ref and no SHA-256 of the file, and a GitHub edit elsewhere in the body round-trips the attachment ref unchanged. On a desktop the stand-in is the file name with "(attachment in ticket-landia)" and no link.
+30. [M3] Deleting a GitHub issue on GitHub stops tracking with reason `DELETED` within 6 h. Transferring it to another repository of the same project re-points the ticket with `REPOINT_GITHUB_ISSUE` and keeps its `base` and its content; to an unbound repository, stops tracking with reason `TRANSFERRED` and adds an `GITHUB_ISSUE` link.
 31. [M3] With `x-ratelimit-remaining` below 1,000, polling pauses until reset while a local title edit still pushes.
 32. [M3] In `IMPORT` mode, the request log shows only `GET` requests, and title and description are read-only in the UI. The MCP side is criterion 41.
-33. [M3] Stop tracking leaves the issue unchanged, stops all sync for the ticket, and later polls don't import the issue again.
-34. [M3] Removing a repository stops tracking its tickets with reason `REPOSITORY_REMOVED` and sends nothing to GitHub. Binding it again, under a new `Repository.id`, offers to resume them, matched on `githubRepoId`. Accepting sets each ticket's `github.repositoryId` to the new binding, and the new binding's import creates no second ticket for those issues.
+33. [M3] Stop tracking leaves the GitHub issue unchanged, stops all sync for the ticket, and later polls don't import the GitHub issue again.
+34. [M3] Removing a repository stops tracking its tickets with reason `REPOSITORY_REMOVED` and sends nothing to GitHub. Binding it again, under a new `Repository.id`, offers to resume them, matched on `githubRepoId`. Accepting sets each ticket's `github.repositoryId` to the new binding, and the new binding's import creates no second ticket for those GitHub issues.
 35. [M3] A PR from branch `alice/tl-42-login` adds a PR link to TL-42 with state `draft` or `open` and `closing: true`. Marking it ready moves TL-42 to `prOpenedStatusId`. Merging it into the default branch moves TL-42 to `prMergedStatusId`. If the user then moves TL-42 back, it stays.
 36. [M3] With two closing PRs linked to TL-42, merging the first leaves the status unchanged and merging the second moves it. Closing the second without merging also moves it, for the first PR's merge. A PR merged into a non-default branch moves nothing, and an open PR that only says "Refs TL-42" doesn't hold the move back.
-37. [M3] "Refs TL-7" links without moving TL-7. "skip TL-7" removes that link, and a later report of that PR as merged moves nothing. "Fixes #123" on a tracked issue links the PR to its ticket.
+37. [M3] "Refs TL-7" links without moving TL-7. "skip TL-7" removes that link, and a later report of that PR as merged moves nothing. "Fixes #123" on a tracked GitHub issue links the PR to its ticket.
 38. [M3] With 120 PRs updated since the watermark, one pass reads three pages, applies the PRs oldest first and advances the watermark once, after the last one. Killing the Switchboard halfway through the apply and restarting applies every PR and adds no link twice.
 39. [M3] A linked PR in a repository no project binds, readable through a connection of the workspace, has its snapshot updated within 5 minutes of its merge. With the token's remaining requests under the background threshold, no such read is sent.
 40. [M3] A `PULL_REQUEST` link to a repository no workspace connection can read keeps the snapshot it was added with and moves no ticket, and github-sync sends no request for it.
@@ -926,7 +926,7 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 43. [M8] On a hosted Switchboard with the team's app, one webhook endpoint serves every repository. A recorded delivery sent by the test with a valid `X-Hub-Signature-256` triggers a sync within 5 s of the repository whose `githubRepoId` equals the payload's `repository.id`, in every workspace that binds it. An invalid signature is rejected, a repeated `X-GitHub-Delivery` is ignored, and a delivery about an unbound repository or an unknown installation changes nothing and gets `200`.
 44. [M8] Webhook health is per repository: a repository with a delivery in the last 24 h is polled every 10 min, and another repository of the same installation with no delivery keeps the normal interval.
 45. [M8] An `issues.deleted` delivery stops tracking the ticket at once, without waiting for the 6 h check.
-46. [M4] An agent links an already-merged pull request to a tracked ticket: the ticket moves to the merged status, no request reaches GitHub, and the ticket shows the hold with **Send to GitHub**; a member's click closes the issue. An agent closes a native parent with `closeChildrenWhenParentCloses` on: its tracked children move, and their issues stay open until a member sends them. A pull request that merges after an agent linked it closes the issue with no hold.
+46. [M4] An agent links an already-merged pull request to a tracked ticket: the ticket moves to the merged status, no request reaches GitHub, and the ticket shows the hold with **Send to GitHub**; a member's click closes the GitHub issue. An agent closes a native parent with `closeChildrenWhenParentCloses` on: its tracked children move, and their GitHub issues stay open until a member sends them. A pull request that merges after an agent linked it closes the GitHub issue with no hold.
 47. [M8] On a hosted Switchboard with `TICKET_LANDIA_CONNECT_URL` set, an attachment's stand-in links to `<that origin>/file/<opaque id>`. `GET files/<opaque id>` answers `401` without a token and `404` to a caller who can't read the ticket, and the Connect route opens the ticket for one who can.
 
 ## Later
@@ -953,14 +953,14 @@ Checked against docs.github.com on 2026-11-30.
 | Installation tokens come from a JWT and last 1 h | [Authenticating as an installation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) |
 | 5,000 requests/h per user, shared with every app and token acting for that user; installations 5,000 rising to 12,500 (15,000 on Enterprise Cloud); secondary limits: 100 concurrent, 900 REST points/min, 80 content-creating requests/min and 500/h; `retry-after`, `x-ratelimit-reset` | [Rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) |
 | A `304` to an authorized conditional request doesn't count against the primary limit; make requests serially; wait 1 s between writes | [Best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) |
-| List issues: `state=all`, `since`, `sort=updated`, `per_page` ≤ 100, includes PRs (`pull_request` key). Update: `state_reason` ∈ `completed`, `not_planned`, `duplicate`, `reopened`, ignored unless the state changes; `labels` and `assignees` replace the set and are silently dropped without push access. Get: `301` transferred, `410` deleted, `404` not readable | [Issues API](https://docs.github.com/en/rest/issues/issues) |
+| List GitHub issues: `state=all`, `since`, `sort=updated`, `per_page` ≤ 100, includes PRs (`pull_request` key). Update: `state_reason` ∈ `completed`, `not_planned`, `duplicate`, `reopened`, ignored unless the state changes; `labels` and `assignees` replace the set and are silently dropped without push access. Get: `301` transferred, `410` deleted, `404` not readable | [Issues API](https://docs.github.com/en/rest/issues/issues) |
 | Repository comment list with `since` and `sort=updated`; per-issue list; edit and delete by id | [Issue comments API](https://docs.github.com/en/rest/issues/comments) |
 | Create label with `name`, `color` without `#`, `description` ≤ 100 characters | [Labels API](https://docs.github.com/en/rest/issues/labels) |
 | Add up to 10 assignees per request; unassignable users are dropped silently; assignability check returns `204` / `404` | [Assignees API](https://docs.github.com/en/rest/issues/assignees) |
 | List PRs has no `since`; `draft`, `merged_at`, `head.ref` in the list | [Pulls API](https://docs.github.com/en/rest/pulls/pulls) |
 | Permissions per endpoint (Issues, Pull requests) for user and installation tokens | [Permissions required for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps) |
-| Transfers only between repositories of the same owner; comments and assignees kept; labels kept if present in the target | [Transferring an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository) |
-| GitHub's closing keywords work only for PRs into the default branch | [Linking a PR to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) |
+| Transfers only between repositories of the same owner; comments and assignees kept; labels kept if present in the target | [Transferring a GitHub issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository) |
+| GitHub's closing keywords work only for PRs into the default branch | [Linking a PR to a GitHub issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) |
 | `closingIssuesReferences` on `PullRequest` | [GraphQL pulls reference](https://docs.github.com/en/graphql/reference/pulls) |
 | Webhook headers `X-GitHub-Event`, `X-GitHub-Delivery`, `X-Hub-Signature-256` (`sha256=` HMAC hex, constant-time compare); `issues` actions include `deleted` and `transferred`; `issue_comment` covers PR comments; merged PRs arrive as `closed` with `merged: true`; `repository` `renamed` / `transferred` | [Webhook events](https://docs.github.com/en/webhooks/webhook-events-and-payloads), [Validating deliveries](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) |
 
@@ -969,10 +969,10 @@ Checked against docs.github.com on 2026-11-30.
 - Whether a user token can read a public repository where the app isn't installed. The picker and errors assume it can't.
 - Whether a GitHub App can have more than one webhook URL. The docs describe one URL per registration; the hosted design assumes one.
 - Whether adding a label that doesn't exist creates it. The docs are silent; we create labels first.
-- GitHub's maximum lengths for issue titles and bodies. Rejections are handled as `422`.
-- Whether 10 is the total assignee cap per issue or only per request. We cap at 10 either way.
-- Whether an issue's `updated_at` changes when a comment is added or deleted. Comments are polled separately.
-- Whether an issue keeps its `node_id` after a transfer.
-- What `state_reason` GitHub sets when a PR closes an issue. Inbound treats a missing reason as completed.
-- Whether `duplicate` needs extra input such as the original issue.
+- GitHub's maximum lengths for GitHub issue titles and bodies. Rejections are handled as `422`.
+- Whether 10 is the total assignee cap per GitHub issue or only per request. We cap at 10 either way.
+- Whether a GitHub issue's `updated_at` changes when a comment is added or deleted. Comments are polled separately.
+- Whether a GitHub issue keeps its `node_id` after a transfer.
+- What `state_reason` GitHub sets when a PR closes a GitHub issue. Inbound treats a missing reason as completed.
+- Whether `duplicate` needs extra input such as the original GitHub issue.
 - What happens to existing user tokens when a user revokes the app. We treat the next `401` as revoked.

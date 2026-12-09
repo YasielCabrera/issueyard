@@ -1245,14 +1245,14 @@ export async function resolveRef(
   if (github) {
     const repo = `${github[1]}/${github[2]}`.toLowerCase();
     const number = Number(github[3]);
-    const issue = await db
+    const githubIssue = await db
       .selectFrom("tickets")
       .select(["id", "project_id", "key"])
       .where("github_repo", "=", repo)
       .where("github_number", "=", number)
       .where(readable(scope, "tickets", "id"))
       .executeTakeFirst();
-    if (issue) return asTicket(issue);
+    if (githubIssue) return asTicket(githubIssue);
     const link = await db
       .selectFrom("ticket_links")
       .innerJoin("tickets", "tickets.id", "ticket_links.ticket_id")
