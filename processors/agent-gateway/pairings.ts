@@ -19,7 +19,7 @@ const WRONG_CODES_PER_HOUR = 20;
 export const FINGERPRINT_TRIES = 5;
 const LABEL_MAX = 80;
 
-type Access = "READ_ONLY" | "TICKETS";
+type Access = "READ_ONLY" | "ISSUES";
 
 /** What Connect sees while its dialog is open. */
 export type MemberView = {
@@ -37,7 +37,7 @@ export type BridgeView =
   | {
       status: "approved";
       agentId: string;
-      access: "read-only" | "tickets";
+      access: "read-only" | "issues";
       address: string;
       workspace: { id: string; name: string; slug: string };
       projects: { key: string; name: string }[];
@@ -64,7 +64,7 @@ function expired(row: { expires_at: Date | string }, now: Date): boolean {
 
 function accessOf(value: unknown): Access | undefined {
   if (value === "read-only" || value === "READ_ONLY") return "READ_ONLY";
-  if (value === "tickets" || value === "TICKETS") return "TICKETS";
+  if (value === "issues" || value === "ISSUES") return "ISSUES";
   return undefined;
 }
 
@@ -110,9 +110,9 @@ export async function createPairing(
       "INVALID_INPUT",
       "Enter a label of 1 to 80 characters.",
     );
-  const access = renew?.access ?? accessOf(input.access ?? "tickets");
+  const access = renew?.access ?? accessOf(input.access ?? "issues");
   if (!access)
-    throw new PairingError("INVALID_INPUT", "Pick read-only or tickets.");
+    throw new PairingError("INVALID_INPUT", "Pick read-only or issues.");
   const defaultProjectId =
     renew?.defaultProjectId ??
     (typeof input.defaultProjectId === "string" && input.defaultProjectId
@@ -386,7 +386,7 @@ export async function checkApproval(
     member: row.member_address,
     did: row.did,
     label: row.label,
-    access: row.access === "READ_ONLY" ? "READ_ONLY" : "TICKETS",
+    access: row.access === "READ_ONLY" ? "READ_ONLY" : "ISSUES",
     mayPostToGitHub: row.may_post_to_github,
     defaultProjectId: row.default_project_id,
     client: row.client,

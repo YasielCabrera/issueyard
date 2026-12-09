@@ -12,9 +12,9 @@ import {
   type RefResult,
   type RelationRow,
   type SearchHit,
-  type TicketGroup,
-  type TicketQuery,
-  type TicketRow,
+  type IssueGroup,
+  type IssueQuery,
+  type IssueRow,
 } from "../../lib/index-api.js";
 import { inDateWindow } from "../views/model/dated.js";
 import { ALICE } from "./documents.js";
@@ -31,7 +31,7 @@ export class FakeIndexApi implements IndexApi {
   /** Every call, with the input the screen sent. */
   calls: { method: Method; input: unknown }[] = [];
   account_: AccountInfo | null = null;
-  rows: TicketRow[] = [];
+  rows: IssueRow[] = [];
   /** Ids of rows the view's filters exclude: lists skip them, children don't. */
   unmatched = new Set<string>();
   relations: RelationRow[] = [];
@@ -45,7 +45,7 @@ export class FakeIndexApi implements IndexApi {
   /** What `serverInfo` reports as the oldest client the server accepts. */
   minimumClientVersion = "1.0.0";
   takenSlugs = new Set(["taken"]);
-  /** The most groups ticketGroups returns before LIMIT_EXCEEDED. */
+  /** The most groups issueGroups returns before LIMIT_EXCEEDED. */
   groupLimit = 500;
   private failures = new Map<string, string>();
   private feeds: ((batch: ChangeBatch) => void)[] = [];
@@ -91,7 +91,7 @@ export class FakeIndexApi implements IndexApi {
     }
   }
 
-  private keyOf(row: TicketRow, field: TicketQuery["group"]) {
+  private keyOf(row: IssueRow, field: IssueQuery["group"]) {
     if (field === "PRIORITY") return `priority:${row.priority}`;
     if (field === "CYCLE") return `cycle:${row.cycleId ?? "none"}`;
     if (field === "INITIATIVE")
@@ -101,7 +101,7 @@ export class FakeIndexApi implements IndexApi {
   }
 
   /** The date rules of 06 "Index queries": `dateWindow`, and `startDate`/`dueDate is_not_set` conditions. */
-  private datesMatch(row: TicketRow, query: TicketQuery) {
+  private datesMatch(row: IssueRow, query: IssueQuery) {
     if (query.dateWindow && !inDateWindow(row, query.dateWindow)) return false;
     for (const set of query.filters as {
       conditions?: { field: string; op: string }[];
@@ -116,11 +116,11 @@ export class FakeIndexApi implements IndexApi {
     return true;
   }
 
-  private sorted(query?: TicketQuery) {
+  private sorted(query?: IssueQuery) {
     return [...this.rows]
       .filter((r) => !query || !this.unmatched.has(r.id))
       .filter((r) => !query || this.datesMatch(r, query))
-      .filter((r) => query?.subTickets !== "TOP_LEVEL" || !r.parentId)
+      .filter((r) => query?.subIssues !== "TOP_LEVEL" || !r.parentId)
       .sort((a, b) =>
         a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0,
       );
@@ -289,7 +289,7 @@ export class FakeIndexApi implements IndexApi {
       const known = this.refs.get(input.ref.toUpperCase());
       if (known) return known;
       const ref = input.ref.toLowerCase();
-      // `owner/repo#n` and GitHub issue URLs name a linked ticket (18 "resolveRef").
+      // `owner/repo#n` and GitHub issue URLs name a linked issue (18 "resolveRef").
       const github =
         /^(?:https?:\/\/)?github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d+)/.exec(
           ref,
@@ -302,12 +302,12 @@ export class FakeIndexApi implements IndexApi {
       );
       return row
         ? {
-            kind: "TICKET",
-            ticketId: row.id,
+            kind: "ISSUE",
+            issueId: row.id,
             projectId: row.projectId,
             key: row.key ?? null,
           }
-        : { kind: "NOT_FOUND", ticketId: null, projectId: null, key: null };
+        : { kind: "NOT_FOUND", issueId: null, projectId: null, key: null };
     });
   }
   firstSortKey(input: Input<"firstSortKey">) {
@@ -319,17 +319,17 @@ export class FakeIndexApi implements IndexApi {
         null,
     );
   }
-  ticketCounts(input: Input<"ticketCounts">) {
-    return this.record("ticketCounts", input, () => ({
+  issueCounts(input: Input<"issueCounts">) {
+    return this.record("issueCounts", input, () => ({
       byStatus: [],
       byLabel: [],
     }));
   }
-  ticketGroups(input: Input<"ticketGroups">) {
-    return this.record("ticketGroups", input, (): TicketGroup[] => {
+  issueGroups(input: Input<"issueGroups">) {
+    return this.record("issueGroups", input, (): IssueGroup[] => {
       const { query } = input;
       const firstPerGroup = input.firstPerGroup ?? 0;
-      const cells = new Map<string, TicketRow[]>();
+      const cells = new Map<string, IssueRow[]>();
       for (const row of this.sorted(query)) {
         const key = this.keyOf(row, query.group);
         const sub =
@@ -363,8 +363,8 @@ export class FakeIndexApi implements IndexApi {
       });
     });
   }
-  listTickets(input: Input<"listTickets">) {
-    return this.record("listTickets", input, () => {
+  listIssues(input: Input<"listIssues">) {
+    return this.record("listIssues", input, () => {
       const rows = this.sorted(input.query).filter(
         (r) =>
           !input.groupKey ||
@@ -379,36 +379,36 @@ export class FakeIndexApi implements IndexApi {
       };
     });
   }
-  listTicketIds(input: Input<"listTicketIds">) {
-    return this.record("listTicketIds", input, () =>
+  listIssueIds(input: Input<"listIssueIds">) {
+    return this.record("listIssueIds", input, () =>
       this.sorted(input.query)
         .slice(0, input.limit ?? 5000)
         .map((r) => r.id),
     );
   }
-  ticketsByIds(input: Input<"ticketsByIds">) {
-    return this.record("ticketsByIds", input, () =>
+  issuesByIds(input: Input<"issuesByIds">) {
+    return this.record("issuesByIds", input, () =>
       this.rows.filter((r) => input.ids.includes(r.id)),
     );
   }
-  ticketChildren(input: Input<"ticketChildren">) {
-    return this.record("ticketChildren", input, () =>
+  issueChildren(input: Input<"issueChildren">) {
+    return this.record("issueChildren", input, () =>
       this.sorted()
         .filter((r) => input.parentIds.includes(r.parentId ?? ""))
         .filter((r) => input.includeArchived || !r.archivedAt),
     );
   }
-  ticketRelations(input: Input<"ticketRelations">) {
-    return this.record("ticketRelations", input, () =>
+  issueRelations(input: Input<"issueRelations">) {
+    return this.record("issueRelations", input, () =>
       this.relations.filter(
         (r) =>
-          input.ticketIds.includes(r.source.id) ||
-          input.ticketIds.includes(r.target.id),
+          input.issueIds.includes(r.source.id) ||
+          input.issueIds.includes(r.target.id),
       ),
     );
   }
-  searchTickets(input: Input<"searchTickets">) {
-    return this.record("searchTickets", input, () => this.hits);
+  searchIssues(input: Input<"searchIssues">) {
+    return this.record("searchIssues", input, () => this.hits);
   }
   planRevisions(input: Input<"planRevisions">) {
     return this.record("planRevisions", input, () => {
@@ -422,7 +422,7 @@ export class FakeIndexApi implements IndexApi {
     return this.record("planActivity", input, () => ({
       rows: this.activity.filter(
         (r) =>
-          (!input.ticketId || r.ticketId === input.ticketId) &&
+          (!input.issueId || r.issueId === input.issueId) &&
           (!input.planId || r.planId === input.planId),
       ),
       endCursor: null,

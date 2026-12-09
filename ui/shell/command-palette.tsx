@@ -12,7 +12,7 @@ import {
   Plus,
   Rows3,
   Sun,
-  Ticket,
+  Ticket as IssueIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -25,23 +25,23 @@ import {
   CommandShortcut,
 } from "../components/ui/command.js";
 import { useSidebar } from "../components/ui/sidebar.js";
-import { useOpenTicket } from "../lib/links.js";
-import { type SearchHit, type TicketRow } from "../lib/index-api.js";
+import { useOpenIssue } from "../lib/links.js";
+import { type SearchHit, type IssueRow } from "../lib/index-api.js";
 import { useIndexApi } from "../lib/use-index-api.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { useWorkspaceViews } from "../lib/workspace-shell.js";
 import { useDebounced } from "../screens/views/hooks.js";
 import { savedViewOf } from "../screens/views/model/view-state.js";
-import { isAdmin, ticketKey } from "../screens/views/model/workspace.js";
+import { isAdmin, issueKey } from "../screens/views/model/workspace.js";
 import { t } from "../strings/index.js";
 import { useActionTarget } from "../screens/views/actions/action-target.js";
 import { Hits } from "../screens/views/search/hits.js";
 import {
-  RecentTickets,
-  TicketActionPage,
-  TicketActions,
+  RecentIssues,
+  IssueActionPage,
+  IssueActions,
   type ActionPage,
-} from "./palette-tickets.js";
+} from "./palette-issues.js";
 import { ShortcutsDialog } from "./shortcuts-dialog.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "./shortcuts.js";
 
@@ -74,11 +74,11 @@ function useRouteProjectKey(): string | undefined {
 }
 
 /**
- * The index already ranked the ticket hits, with a resolved ref first, so
+ * The index already ranked the issue hits, with a resolved ref first, so
  * they keep its order; cmdk's fuzzy score only orders the commands.
  */
 const paletteFilter = (value: string, search: string, keywords?: string[]) =>
-  value.startsWith("ticket ") ? 1 : defaultFilter(value, search, keywords);
+  value.startsWith("issue ") ? 1 : defaultFilter(value, search, keywords);
 
 export function CommandLayer() {
   const [open, setOpen] = useState(false);
@@ -105,12 +105,12 @@ export function CommandLayer() {
           return true;
         }
         if (!data) return false;
-        const newTicket = () =>
+        const newIssue = () =>
           void navigate({
             to: ".",
             search: (prev: Record<string, unknown>) => ({
               ...prev,
-              newTicket: "1",
+              newIssue: "1",
             }),
           } as never);
         if (
@@ -118,7 +118,7 @@ export function CommandLayer() {
           event.altKey &&
           (key === "k" || event.code === "KeyK")
         ) {
-          newTicket();
+          newIssue();
           return true;
         }
         if (
@@ -134,7 +134,7 @@ export function CommandLayer() {
         }
         if (event.shiftKey) return false;
         if (key === "n") {
-          newTicket();
+          newIssue();
           return true;
         }
         if (key === "s" && projectKey && isAdmin(data.role)) {
@@ -204,7 +204,7 @@ function Palette(props: {
   const text = useDebounced(input.trim(), 150);
   const [found, setFound] = useState<{
     key: string;
-    ref: TicketRow | null;
+    ref: IssueRow | null;
     here: SearchHit[];
     elsewhere: SearchHit[];
   } | null>(null);
@@ -232,7 +232,7 @@ function Palette(props: {
               .catch(() => null)
           : null,
         index
-          .searchTickets({
+          .searchIssues({
             workspaceId: workspaceId,
             text,
             projectId: scoped,
@@ -241,17 +241,17 @@ function Palette(props: {
           .catch(() => []),
         scoped
           ? index
-              .searchTickets({ workspaceId: workspaceId, text, first: 13 })
+              .searchIssues({ workspaceId: workspaceId, text, first: 13 })
               .catch(() => [])
           : [],
       ]);
       const refRow =
-        ref?.ticketId && (ref.kind === "TICKET" || ref.kind === "MOVED")
+        ref?.issueId && (ref.kind === "ISSUE" || ref.kind === "MOVED")
           ? ((
               await index
-                .ticketsByIds({
+                .issuesByIds({
                   workspaceId: workspaceId,
-                  ids: [ref.ticketId],
+                  ids: [ref.issueId],
                 })
                 .catch(() => [])
             )[0] ?? null)
@@ -279,24 +279,24 @@ function Palette(props: {
       params: { workspace: data?.slug ?? "", ...extra },
     } as never);
   };
-  const openInMode = useOpenTicket();
-  const openTicket = (row: TicketRow) => {
+  const openInMode = useOpenIssue();
+  const openIssue = (row: IssueRow) => {
     props.close();
     if (data) openInMode(data.slug, row.key ?? row.id);
   };
-  const ticketItem = (row: TicketRow, hit?: SearchHit) => {
+  const issueItem = (row: IssueRow, hit?: SearchHit) => {
     if (!data) return null;
     // Degraded search returns no marks; the client marks the query's words (06).
     const degraded = !!hit && hit.titleMarked == null;
     return (
       <CommandItem
         key={row.id}
-        value={`ticket ${row.id} ${row.key ?? ""} ${row.title}`}
-        onSelect={() => openTicket(row)}
+        value={`issue ${row.id} ${row.key ?? ""} ${row.title}`}
+        onSelect={() => openIssue(row)}
       >
-        <Ticket />
+        <IssueIcon />
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {ticketKey(row, data)}
+          {issueKey(row, data)}
         </span>
         <span className="flex min-w-0 flex-col">
           <Hits
@@ -358,10 +358,10 @@ function Palette(props: {
           <CommandEmpty>{t("palette.empty")}</CommandEmpty>
         )}
         {page && target && (
-          <TicketActionPage target={target} page={page} close={props.close} />
+          <IssueActionPage target={target} page={page} close={props.close} />
         )}
         {!page && target && (
-          <TicketActions
+          <IssueActions
             target={target}
             close={props.close}
             onPage={(next) => {
@@ -371,19 +371,19 @@ function Palette(props: {
           />
         )}
         {!page && data && !needle && (
-          <RecentTickets data={data} onOpen={openTicket} />
+          <RecentIssues data={data} onOpen={openIssue} />
         )}
         {!page && (
           <>
             {(hits.ref || hits.here.length > 0) && (
-              <CommandGroup heading={t("palette.tickets")} forceMount>
-                {hits.ref && ticketItem(hits.ref)}
-                {hits.here.map((h) => ticketItem(h.row, h))}
+              <CommandGroup heading={t("palette.issues")} forceMount>
+                {hits.ref && issueItem(hits.ref)}
+                {hits.here.map((h) => issueItem(h.row, h))}
               </CommandGroup>
             )}
             {hits.elsewhere.length > 0 && (
               <CommandGroup heading={t("palette.otherProjects")} forceMount>
-                {hits.elsewhere.map((h) => ticketItem(h.row, h))}
+                {hits.elsewhere.map((h) => issueItem(h.row, h))}
               </CommandGroup>
             )}
             {data && needle && (
@@ -434,20 +434,20 @@ function Palette(props: {
             <CommandGroup heading={t("palette.commands")}>
               {data && (
                 <CommandItem
-                  value={t("palette.cmd.newTicket")}
+                  value={t("palette.cmd.newIssue")}
                   onSelect={() => {
                     props.close();
                     void navigate({
                       to: ".",
                       search: (prev: Record<string, unknown>) => ({
                         ...prev,
-                        newTicket: "1",
+                        newIssue: "1",
                       }),
                     } as never);
                   }}
                 >
                   <Plus />
-                  {t("palette.cmd.newTicket")}
+                  {t("palette.cmd.newIssue")}
                   <CommandShortcut>{t("palette.key.n")}</CommandShortcut>
                 </CommandItem>
               )}
@@ -508,18 +508,18 @@ function Palette(props: {
             {data && (
               <CommandGroup heading={t("palette.navigate")}>
                 <CommandItem
-                  value={t("sidebar.nav.myTickets")}
+                  value={t("sidebar.nav.myIssues")}
                   onSelect={() => go("/$workspace/my")}
                 >
                   <ListTodo />
-                  {t("sidebar.nav.myTickets")}
+                  {t("sidebar.nav.myIssues")}
                 </CommandItem>
                 <CommandItem
-                  value={t("sidebar.nav.allTickets")}
+                  value={t("sidebar.nav.allIssues")}
                   onSelect={() => go("/$workspace/all")}
                 >
                   <Rows3 />
-                  {t("sidebar.nav.allTickets")}
+                  {t("sidebar.nav.allIssues")}
                 </CommandItem>
                 <CommandItem
                   value={t("sidebar.nav.inbox")}

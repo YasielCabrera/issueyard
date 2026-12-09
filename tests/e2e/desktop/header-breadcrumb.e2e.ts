@@ -1,12 +1,12 @@
 // The header breadcrumb (12 §4.2) on a workspace made through the product:
-// a project's list, a saved view, a ticket page under a parent, and
+// a project's list, a saved view, an issue page under a parent, and
 // workspace and project settings. A narrow window folds the earliest
 // segments first and keeps the current page readable.
 import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, test } from "./fixture.js";
-import { firstProject, newTicket, onboard } from "./product.js";
+import { firstProject, newIssue, onboard } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "header-breadcrumb" } });
 
@@ -30,29 +30,29 @@ async function shoot(page: Page, name: string) {
   await header(page).screenshot({ path: `${SHOTS}${name}.png` });
 }
 
-/** Creates a ticket from the header and returns its key once numbered. */
-async function createTicket(page: Page, title: string) {
+/** Creates an issue from the header and returns its key once numbered. */
+async function createIssue(page: Page, title: string) {
   await page
-    .getByRole("button", { name: t("header.newTicket"), exact: true })
+    .getByRole("button", { name: t("header.newIssue"), exact: true })
     .click();
-  await newTicket(page, title);
+  await newIssue(page, title);
   const key = page
     .locator("[data-created-toast]")
     .last()
-    .locator("[data-ticket-key^=IY-]")
+    .locator("[data-issue-key^=IY-]")
     .first();
-  await expect(key).toHaveAttribute("data-ticket-key", /^IY-\d+$/);
-  return (await key.getAttribute("data-ticket-key"))!;
+  await expect(key).toHaveAttribute("data-issue-key", /^IY-\d+$/);
+  return (await key.getAttribute("data-issue-key"))!;
 }
 
 test(
-  "the breadcrumb follows the project, a saved view, a sub-ticket's page and settings",
+  "the breadcrumb follows the project, a saved view, a sub-issue's page and settings",
   { tag: "@slow" },
   async ({ page }) => {
     mkdirSync(SHOTS, { recursive: true });
     await onboard(page, "owner", "Acme");
     await firstProject(page, PROJECT, "IY");
-    // The New ticket dialog takes its project when it opens, so wait for the
+    // The New issue dialog takes its project when it opens, so wait for the
     // project to come back from the Switchboard first.
     await page.goto("/acme/settings/projects");
     await expect(page.getByText(PROJECT)).toBeVisible();
@@ -76,29 +76,27 @@ test(
     await expect(segments(page)).toHaveText([PROJECT, "Bugs"]);
     await shoot(page, "saved-view");
 
-    // Project › IY-1 › IY-2 on the page of a sub-ticket.
+    // Project › IY-1 › IY-2 on the page of a sub-issue.
     await page.goto("/acme/IY");
-    const parent = await createTicket(page, "Retire the old importer");
-    await page.goto(`/acme/IY?ticket=${parent}`);
-    const panel = page.locator("[data-slot=ticket-panel]");
-    await panel
-      .getByRole("button", { name: t("ticket.add.subTicket") })
-      .click();
+    const parent = await createIssue(page, "Retire the old importer");
+    await page.goto(`/acme/IY?issue=${parent}`);
+    const panel = page.locator("[data-slot=issue-panel]");
+    await panel.getByRole("button", { name: t("issue.add.subIssue") }).click();
     await page
-      .getByRole("menuitem", { name: t("ticket.subTickets.create") })
+      .getByRole("menuitem", { name: t("issue.subIssues.create") })
       .click();
-    await newTicket(page, "Move the last customers off it");
+    await newIssue(page, "Move the last customers off it");
     const childRow = panel
-      .getByRole("region", { name: t("ticket.section.subTickets") })
-      .locator("[data-ticket-row^=IY-]")
+      .getByRole("region", { name: t("issue.section.subIssues") })
+      .locator("[data-issue-row^=IY-]")
       .first();
-    await expect(childRow).toHaveAttribute("data-ticket-row", /^IY-\d+$/);
-    const child = (await childRow.getAttribute("data-ticket-row"))!;
+    await expect(childRow).toHaveAttribute("data-issue-row", /^IY-\d+$/);
+    const child = (await childRow.getAttribute("data-issue-row"))!;
 
-    await page.goto(`/acme/ticket/${child}`);
+    await page.goto(`/acme/issue/${child}`);
     await expect(segments(page)).toHaveText([PROJECT, parent, child]);
     await expect(trail(page).locator("[aria-current=page]")).toHaveText(child);
-    await shoot(page, "ticket-page");
+    await shoot(page, "issue-page");
 
     // At 800 px (sidebar as a rail) and 700 px (sidebar as a sheet) the trail
     // is narrower than it is long: what folds is always the start, the menu
@@ -126,14 +124,14 @@ test(
         );
         await page.keyboard.press("Escape");
       }
-      await shoot(page, `ticket-page-${width}`);
+      await shoot(page, `issue-page-${width}`);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(segments(page)).toHaveText(full);
 
     // An ancestor is a link to its own page.
     await trail(page).getByRole("link", { name: parent }).click();
-    await expect(page).toHaveURL(new RegExp(`/acme/ticket/${parent}$`));
+    await expect(page).toHaveURL(new RegExp(`/acme/issue/${parent}$`));
     await expect(segments(page)).toHaveText([PROJECT, parent]);
 
     // Settings › Members, and the Settings segment leads to General.

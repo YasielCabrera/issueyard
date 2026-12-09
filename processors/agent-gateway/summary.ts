@@ -1,5 +1,5 @@
 /**
- * Ticket and plan summaries (10 "Results"). Actors render as text, such as
+ * Issue and plan summaries (10 "Results"). Actors render as text, such as
  * "Claude Code on alice-laptop (for Alice)". Text by anyone other than the
  * caller's member and that member's agents is marked as data, so an agent
  * doesn't follow it as instructions (14 §5).
@@ -7,10 +7,10 @@
 import {
   personName,
   planRef,
-  ticketRef,
+  issueRef,
   type PlanRecord,
   type ProjectRecord,
-  type TicketRecord,
+  type IssueRecord,
   type WorkspaceRecord,
 } from "./world.js";
 
@@ -75,12 +75,12 @@ export function openCommentCount(plan: PlanRecord): number {
 }
 
 export function planLine(
-  ticket: string,
+  issue: string,
   plan: PlanRecord,
   number: number | null,
 ): PlanLine {
   return {
-    ref: planRef(ticket, plan.state.number ?? number, plan.id),
+    ref: planRef(issue, plan.state.number ?? number, plan.id),
     title: plan.state.title,
     reviewStatus: plan.state.reviewStatus === "READY" ? "ready" : "draft",
     status: plan.state.status === "ARCHIVED" ? "archived" : "active",
@@ -89,8 +89,8 @@ export function planLine(
   };
 }
 
-export function ticketSummary(input: {
-  ticket: TicketRecord;
+export function issueSummary(input: {
+  issue: IssueRecord;
   project: ProjectRecord;
   workspace: WorkspaceRecord;
   base: string;
@@ -100,18 +100,18 @@ export function ticketSummary(input: {
   cycle?: { id: string; name: string };
   initiative?: { id: string; title: string };
 }) {
-  const { ticket, project, workspace } = input;
-  const state = ticket.state;
-  const ref = ticketRef(project.key, state.number, ticket.id);
+  const { issue, project, workspace } = input;
+  const state = issue.state;
+  const ref = issueRef(project.key, state.number, issue.id);
   const status = project.statuses.find((item) => item.id === state.statusId);
   const agentEntry = state.agent
     ? workspace.agents.find((item) => item.id === state.agent?.agentId)
     : undefined;
   return {
-    id: ticket.id,
+    id: issue.id,
     ref,
     numberPending: state.number == null,
-    url: `${input.base}/${workspace.slug}/ticket/${encodeURIComponent(ref)}`,
+    url: `${input.base}/${workspace.slug}/issue/${encodeURIComponent(ref)}`,
     project: { key: project.key, name: project.name },
     title: state.title,
     status: {
@@ -176,17 +176,17 @@ export function ticketSummary(input: {
   };
 }
 
-export type TicketSummary = ReturnType<typeof ticketSummary>;
+export type IssueSummary = ReturnType<typeof issueSummary>;
 
 export function planSummary(input: {
   plan: PlanRecord;
-  ticket: { id: string; ref: string };
+  issue: { id: string; ref: string };
   number: number | null;
   workspace: WorkspaceRecord;
   base: string;
 }) {
   const { plan, workspace } = input;
-  const line = planLine(input.ticket.ref, plan, input.number);
+  const line = planLine(input.issue.ref, plan, input.number);
   const number = plan.state.number ?? input.number;
   return {
     id: plan.id,
@@ -194,9 +194,9 @@ export function planSummary(input: {
     numberPending: number == null,
     url:
       number == null
-        ? `${input.base}/${workspace.slug}/ticket/${encodeURIComponent(input.ticket.ref)}`
-        : `${input.base}/${workspace.slug}/ticket/${encodeURIComponent(input.ticket.ref)}/plans/${number}`,
-    ticket: input.ticket,
+        ? `${input.base}/${workspace.slug}/issue/${encodeURIComponent(input.issue.ref)}`
+        : `${input.base}/${workspace.slug}/issue/${encodeURIComponent(input.issue.ref)}/plans/${number}`,
+    issue: input.issue,
     title: plan.state.title,
     status: line.status,
     reviewStatus: line.reviewStatus,

@@ -60,7 +60,7 @@ async function seed(handles: Record<string, Handle>) {
         id,
         workspace_id,
         agent_id: "agent-1",
-        tool: "create_ticket",
+        tool: "create_issue",
         label: null,
         operation_ids: JSON.stringify(["op-1", "op-2"]),
         at: AT,

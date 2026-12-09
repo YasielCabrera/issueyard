@@ -157,7 +157,7 @@ describe("changing home", () => {
   // AC 04-15
   it("creates the account with the imported memberships and preferences, and returns an existing one unchanged", async () => {
     const preferences = {
-      "ticket.openMode": "page",
+      "issue.openMode": "page",
       lastProject: { "ws-1": "project-1" },
       favorites: { "ws-1": [{ id: "v1", kind: "view", position: 1 }] },
       "not a key": true,
@@ -199,7 +199,7 @@ describe("changing home", () => {
         .preferences,
     );
     expect(stored).toEqual({
-      "ticket.openMode": "page",
+      "issue.openMode": "page",
       lastProject: { "ws-1": "project-1" },
       favorites: { "ws-1": [{ id: "v1", kind: "view", position: 1 }] },
     });

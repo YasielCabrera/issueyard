@@ -40,7 +40,7 @@ export const PUSH_CLOSE_MS = 2_000;
 export const PUSH_MAX_WAIT_MS = 60_000;
 export const COMMENT_DELAY_MS = 2_000;
 export const COMMENT_EDIT_MS = 10_000;
-/** 08 "Publishing native tickets": 30 s without edits, at most 2 min after the request. */
+/** 08 "Publishing native issues": 30 s without edits, at most 2 min after the request. */
 export const PUBLISH_QUIET_MS = 30_000;
 export const PUBLISH_MAX_WAIT_MS = 2 * 60_000;
 /** 08 "Push queue" failures: 30 s, 2 min, 8 min, 30 min, then hourly for 24 h. */

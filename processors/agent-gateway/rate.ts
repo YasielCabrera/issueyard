@@ -1,6 +1,6 @@
 /**
  * The writes and search buckets (10 "Rate limits", 14 §9). Search is one
- * budget per address, shared with `searchTickets` in Connect: 60 shares a
+ * budget per address, shared with `searchIssues` in Connect: 60 shares a
  * minute. A call costs one share; a `iy_search` page smaller than the
  * default of 10 costs `limit / 25`, so 60 pages of 20 fill a minute and
  * 300 pages of 5 fit in one (14 criterion 18).
@@ -16,7 +16,7 @@ const SEARCH_SHARES = 60;
 const WRITES_PER_MINUTE = 60;
 
 /**
- * On `globalThis`: the index subgraph's `searchTickets` and this route
+ * On `globalThis`: the index subgraph's `searchIssues` and this route
  * share the search bucket, and a build may give each its own copy of this
  * module.
  */

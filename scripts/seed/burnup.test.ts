@@ -3,10 +3,10 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectV1 } from "../../document-models/project/index.js";
 import { projectPolicy } from "../../document-models/project/policy.js";
-import { TicketV1 } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { IssueV1 } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import { forecast } from "../../packages/planning/src/forecast.js";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import * as reads from "../../subgraphs/issueyard/reads.js";
 import * as widgets from "../../subgraphs/issueyard/widgets.js";
 import {
@@ -63,18 +63,12 @@ describe("burn-up fixtures", () => {
       (row) => row.name === "cycle on its third day",
     )!;
     db = createTestRelationalDb();
-    const store = await db.createNamespace<DB>(TicketIndex.getNamespace("s"));
+    const store = await db.createNamespace<DB>(IssueIndex.getNamespace("s"));
     const docs = documents();
-    const index = new TicketIndex(
-      TicketIndex.getNamespace("s"),
-      {},
-      store,
-      "s",
-      {
-        driveOf: () => Promise.resolve(docs.driveId),
-        read: () => Promise.resolve(undefined),
-      },
-    );
+    const index = new IssueIndex(IssueIndex.getNamespace("s"), {}, store, "s", {
+      driveOf: () => Promise.resolve(docs.driveId),
+      read: () => Promise.resolve(undefined),
+    });
     await index.initAndUpgrade();
 
     const delivered = [docs.initWorkspace()];
@@ -134,12 +128,12 @@ describe("burn-up fixtures", () => {
       "2026-01-01T00:00:00.000Z",
     );
 
-    const ticketIds: { id: string; projectId: string }[] = [];
+    const issueIds: { id: string; projectId: string }[] = [];
     for (let n = 0; n < 12; n += 1) {
       const id = `t${n}`;
-      const init = TicketV1.actions.initTicket({
+      const init = IssueV1.actions.initIssue({
         projectId: "p1",
-        title: `Ticket ${n}`,
+        title: `Issue ${n}`,
         description: "",
         revisionId: `r${n}`,
         statusId: statuses.find((s) => s.category === "UNSTARTED")!.id,
@@ -150,10 +144,10 @@ describe("burn-up fixtures", () => {
       });
       born(
         id,
-        "issueyard/ticket",
-        TicketV1.reducer,
-        ticketPolicy(ROSTERS, BOT_ADDRESS),
-        TicketV1.reducer(TicketV1.utils.createDocument(), {
+        "issueyard/issue",
+        IssueV1.reducer,
+        issuePolicy(ROSTERS, BOT_ADDRESS),
+        IssueV1.reducer(IssueV1.utils.createDocument(), {
           ...init,
           context: {
             signer: {
@@ -163,18 +157,18 @@ describe("burn-up fixtures", () => {
             },
           },
         }),
-        { type: "INIT_TICKET", input: init.input },
+        { type: "INIT_ISSUE", input: init.input },
         "2026-01-05T00:00:00.000Z",
         { address: ALICE, appKey: ALICE_KEY },
       );
-      ticketIds.push({ id, projectId: "p1" });
+      issueIds.push({ id, projectId: "p1" });
     }
 
     const ctx = {
       workspaceId: "w1",
       driveId: docs.driveId,
       projects: ["p1"],
-      ticketIds,
+      issueIds,
       timeline: undefined,
       read: (id: string) =>
         Promise.resolve(live.get(id)!.document.state.global),

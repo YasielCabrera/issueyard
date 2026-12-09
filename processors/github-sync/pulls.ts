@@ -3,15 +3,15 @@
  * repository's PRs newest first and applies them oldest first, the
  * references a PR makes, the `PULL_REQUEST` links and their snapshots,
  * and the reads of linked PRs in repositories no project binds. github-sync
- * never moves a ticket for a PR; the automation processor does.
+ * never moves an issue for a PR; the automation processor does.
  */
 import { generateId } from "document-model";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { RateLimited, type GitHubClient } from "./client.js";
 import { urlKey, type EnginePorts, type RepoContext } from "./engine.js";
 import { logGitHub } from "./log.js";
 import type { SyncTables } from "./tables.js";
-import { projectOf, ticketOf, workspaceOf, type TicketLink } from "./views.js";
+import { projectOf, issueOf, workspaceOf, type IssueLink } from "./views.js";
 
 export type PullJson = {
   number: number;
@@ -100,7 +100,7 @@ function kindOf(word: string): ReferenceKind {
 }
 
 /**
- * The references a PR makes (08 "References"): ticket keys in its head
+ * The references a PR makes (08 "References"): issue keys in its head
  * branch, and keys or GitHub issue refs after a magic word in its title and body.
  * A GitHub issue ref counts only after a closing word.
  */
@@ -374,41 +374,41 @@ export class PullRequests {
       head: pr.head.ref,
       text: `${pr.title}\n${pr.body ?? ""}`,
     })) {
-      const ticketId = await this.resolve(context, ref);
-      if (!ticketId) continue;
-      const known = referenced.get(ticketId);
+      const issueId = await this.resolve(context, ref);
+      if (!issueId) continue;
+      const known = referenced.get(issueId);
       if (known === "skip") continue;
       if (ref.kind === "skip" || ref.kind === "closing" || !known)
-        referenced.set(ticketId, ref.kind);
+        referenced.set(issueId, ref.kind);
     }
     const state = snapshotState(pr);
     const intoDefault =
       pr.base.ref ===
       (pr.base.repo?.default_branch ?? binding.defaultBranch ?? "main");
-    const linked = await this.ports.ticketsWithLink("PULL_REQUEST", key);
+    const linked = await this.ports.issuesWithLink("PULL_REQUEST", key);
     const at = this.ports.clock.now().toISOString();
-    for (const ticketId of new Set([...referenced.keys(), ...linked])) {
-      const ticket = ticketOf(await this.ports.read(ticketId));
-      if (!ticket) continue;
-      const project = projectOf(await this.ports.read(ticket.projectId));
+    for (const issueId of new Set([...referenced.keys(), ...linked])) {
+      const issue = issueOf(await this.ports.read(issueId));
+      if (!issue) continue;
+      const project = projectOf(await this.ports.read(issue.projectId));
       if (project?.workspaceId !== workspace.id) continue;
-      const link = ticket.links.find(
+      const link = issue.links.find(
         (item) => item.kind === "PULL_REQUEST" && item.key === key,
       );
-      const kind = referenced.get(ticketId);
+      const kind = referenced.get(issueId);
       if (kind === "skip") {
-        await this.ports.suppressPr(ticketId, key);
+        await this.ports.suppressPr(issueId, key);
         if (link?.source === "AUTOMATION")
-          await this.ports.execute(ticketId, [
-            Ticket.actions.removeLink({
+          await this.ports.execute(issueId, [
+            Issue.actions.removeLink({
               id: link.id,
               source: "AUTOMATION",
               at,
             }),
           ]);
         else if (link && link.closing !== false)
-          await this.ports.execute(ticketId, [
-            Ticket.actions.updateLinkSnapshot({
+          await this.ports.execute(issueId, [
+            Issue.actions.updateLinkSnapshot({
               id: link.id,
               closing: false,
               at,
@@ -418,27 +418,27 @@ export class PullRequests {
       }
       if (!kind) {
         if (link?.source === "AUTOMATION")
-          await this.ports.execute(ticketId, [
-            Ticket.actions.removeLink({
+          await this.ports.execute(issueId, [
+            Issue.actions.removeLink({
               id: link.id,
               source: "AUTOMATION",
               at,
             }),
           ]);
-        else if (link) await this.snapshot(ticketId, link, pr, intoDefault);
+        else if (link) await this.snapshot(issueId, link, pr, intoDefault);
         continue;
       }
       const closing = kind === "closing";
       if (!link) {
         if (
-          ticket.linkTombstones.some(
+          issue.linkTombstones.some(
             (item) => item.kind === "PULL_REQUEST" && item.key === key,
           )
         )
           continue;
         const id = generateId();
-        await this.ports.execute(ticketId, [
-          Ticket.actions.addLink({
+        await this.ports.execute(issueId, [
+          Issue.actions.addLink({
             id,
             kind: "PULL_REQUEST",
             key,
@@ -453,8 +453,8 @@ export class PullRequests {
         // A merge's branch travels on the snapshot update, so a PR found
         // already merged reaches automation with `mergedIntoDefaultBranch`.
         if (state === "merged")
-          await this.ports.execute(ticketId, [
-            Ticket.actions.updateLinkSnapshot({
+          await this.ports.execute(issueId, [
+            Issue.actions.updateLinkSnapshot({
               id,
               state,
               mergedIntoDefaultBranch: intoDefault,
@@ -469,13 +469,13 @@ export class PullRequests {
           : closing && link.closing !== true
             ? true
             : undefined;
-      await this.snapshot(ticketId, link, pr, intoDefault, nextClosing);
+      await this.snapshot(issueId, link, pr, intoDefault, nextClosing);
     }
   }
 
   private async snapshot(
-    ticketId: string,
-    link: TicketLink,
+    issueId: string,
+    link: IssueLink,
     pr: PullJson,
     intoDefault: boolean,
     closing?: boolean,
@@ -495,8 +495,8 @@ export class PullRequests {
     if (closing !== undefined && link.closing !== closing)
       patch.closing = closing;
     if (!Object.keys(patch).length) return;
-    await this.ports.execute(ticketId, [
-      Ticket.actions.updateLinkSnapshot({
+    await this.ports.execute(issueId, [
+      Issue.actions.updateLinkSnapshot({
         id: link.id,
         ...patch,
         at: this.ports.clock.now().toISOString(),
@@ -504,14 +504,14 @@ export class PullRequests {
     ]);
   }
 
-  /** A reference's ticket: a key of any project of the workspace, or a tracked GitHub issue. */
+  /** A reference's issue: a key of any project of the workspace, or a tracked GitHub issue. */
   private async resolve(
     context: RepoContext,
     ref: Reference,
   ): Promise<string | undefined> {
     const { binding, repository } = context;
     if (ref.type === "key")
-      return this.ports.ticketByKey(
+      return this.ports.issueByKey(
         binding.workspaceId,
         ref.projectKey,
         ref.number,
@@ -536,7 +536,7 @@ export class PullRequests {
       githubRepoId,
       ref.number,
     );
-    return link?.tracking === "TRACKED" ? link.ticketId : undefined;
+    return link?.tracking === "TRACKED" ? link.issueId : undefined;
   }
 
   private async boundRepo(
@@ -619,11 +619,11 @@ export class PullRequests {
       const bound = repos.some(
         (r) => r.host === host && r.owner === owner && r.name === name,
       );
-      const ticket = ticketOf(await this.ports.read(row.ticket_id));
-      const link = ticket?.links.find(
+      const issue = issueOf(await this.ports.read(row.issue_id));
+      const link = issue?.links.find(
         (item) => item.kind === "PULL_REQUEST" && item.key === row.key,
       );
-      if (!ticket || !link || link.state === "merged") continue;
+      if (!issue || !link || link.state === "merged") continue;
       // A bound repository's pass snapshots its PRs as they change. A link
       // a person or an agent added to a PR the pass has already gone past
       // has no snapshot until this reads it once.
@@ -633,7 +633,7 @@ export class PullRequests {
       const through = repos.find((r) => r.host === host && r.owner === owner);
       if (!through) continue;
       candidates.push({
-        ticketId: ticket.id,
+        issueId: issue.id,
         link,
         host,
         owner,
@@ -671,7 +671,7 @@ export class PullRequests {
       await this.tables.setEtag(etagKey, path, response.etag);
       const pr = response.body;
       await this.snapshot(
-        item.ticketId,
+        item.issueId,
         item.link,
         pr,
         pr.base.ref === pr.base.repo?.default_branch,

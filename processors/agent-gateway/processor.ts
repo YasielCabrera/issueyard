@@ -14,7 +14,7 @@ import { dropBatches } from "./writes.js";
  * Holds the pairing, call and prepared-write tables; the routes do the
  * work. It watches workspaces for `REVOKE_AGENT`, however it arrives, and
  * drops the key's prepared batches (10 "Expiry and revocation"), and notes
- * ticket operations for the index-lag check of the list tools.
+ * issue operations for the index-lag check of the list tools.
  */
 export class AgentGateway extends RelationalDbProcessor<DB> {
   private readonly watch: IndexWatch;
@@ -34,7 +34,7 @@ export class AgentGateway extends RelationalDbProcessor<DB> {
   ): Promise<void> {
     this.watch.onOperations(
       operations.filter(
-        (entry) => entry.context.documentType === "issueyard/ticket",
+        (entry) => entry.context.documentType === "issueyard/issue",
       ),
     );
     for (const entry of operations) {

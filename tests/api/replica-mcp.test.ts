@@ -85,7 +85,7 @@ describe("a Switchboard that stops owning its workspace", () => {
       body: {
         workspaceId: workspace.workspaceId,
         label: "laptop",
-        access: "tickets",
+        access: "issues",
         mayPostToGitHub: false,
         defaultProjectId: null,
       },

@@ -6,7 +6,7 @@
 // Run: node --import ./tests/harness/register-native-ts.mjs spikes/q36/run.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { revokedAgentKeys } from "../../processors/agent-gateway/revoked.js";
 import {
   REPO_ROOT,
@@ -50,7 +50,7 @@ async function titleOf(side: TestSwitchboard, id: string) {
 
 async function rename(side: TestSwitchboard, id: string, title: string) {
   const job = await side.client.write.execute(id, "main", [
-    Ticket.actions.setTitle({ title, at: new Date().toISOString() }),
+    Issue.actions.setTitle({ title, at: new Date().toISOString() }),
   ]);
   await job.readable;
 }
@@ -61,7 +61,7 @@ const owner = await startOwner({
 let replica: Replica | undefined;
 try {
   const alice = await owner.identity("alice");
-  const { workspace, ids, tickets } = await seed(owner, alice, 2);
+  const { workspace, ids, issues } = await seed(owner, alice, 2);
   replica = await startReplica(owner);
   const device = replica;
   const deviceKey = device.identity.appKey;
@@ -91,7 +91,7 @@ try {
     });
     return response.status;
   };
-  const [first, second] = tickets as [string, string];
+  const [first, second] = issues as [string, string];
 
   // Control: push and pull work.
   const pushAt = Date.now();
@@ -147,8 +147,8 @@ try {
     {
       statusRightAfter: after,
       msFromAddingToRefusal: refusedMs,
-      ownerTitleOfPushedTicket: ownerFirst,
-      deviceTitleOfPulledTicket: deviceSecond,
+      ownerTitleOfPushedIssue: ownerFirst,
+      deviceTitleOfPulledIssue: deviceSecond,
       waitedSeconds: Math.max(15, pushSeconds * 3, pullSeconds * 3),
     },
   );

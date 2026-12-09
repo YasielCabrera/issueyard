@@ -1,6 +1,6 @@
-// The descendants of a set of tickets through `ticketChildren`, level by
+// The descendants of a set of issues through `issueChildren`, level by
 // level, for moving whole subtrees (05 "Move to another project").
-import type { IndexApi, TicketRow } from "../../../lib/index-api.js";
+import type { IndexApi, IssueRow } from "../../../lib/index-api.js";
 
 const MAX_DEPTH = 8;
 const PARENTS_PER_CALL = 100;
@@ -8,15 +8,15 @@ const PARENTS_PER_CALL = 100;
 export async function loadDescendants(
   reads: IndexApi,
   workspaceId: string,
-  roots: readonly TicketRow[],
-): Promise<TicketRow[]> {
-  const found = new Map<string, TicketRow>();
+  roots: readonly IssueRow[],
+): Promise<IssueRow[]> {
+  const found = new Map<string, IssueRow>();
   const seen = new Set(roots.map((r) => r.id));
   let level = roots.filter((r) => r.childCount > 0).map((r) => r.id);
   for (let depth = 0; depth < MAX_DEPTH && level.length > 0; depth++) {
     const next: string[] = [];
     for (let i = 0; i < level.length; i += PARENTS_PER_CALL) {
-      const children = await reads.ticketChildren({
+      const children = await reads.issueChildren({
         workspaceId,
         parentIds: level.slice(i, i + PARENTS_PER_CALL),
         includeArchived: true,

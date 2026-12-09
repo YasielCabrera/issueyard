@@ -3,10 +3,10 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
-import { project, ticket, workspace } from "../testing/documents.js";
+import { project, issue, workspace } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
-import type { PropertyProps } from "../ticket/properties.js";
-import type { TicketScope } from "../ticket/scope.js";
+import type { PropertyProps } from "../issue/properties.js";
+import type { IssueScope } from "../issue/scope.js";
 import { Toaster } from "../../components/ui/sonner.js";
 import { InitiativesApiProvider } from "./api.js";
 import { InitiativePicker } from "./initiative-picker.js";
@@ -14,7 +14,7 @@ import {
   FakeInitiativesApi,
   initiativeRow,
 } from "./testing/fake-initiatives-api.js";
-import { InitiativeProperty } from "./ticket-initiative.js";
+import { InitiativeProperty } from "./issue-initiative.js";
 
 beforeAll(() => {
   Object.defineProperty(Element.prototype, "scrollIntoView", {
@@ -200,23 +200,23 @@ describe("the initiative picker's lookups", () => {
   });
 });
 
-describe("the ticket's Initiative property", () => {
+describe("the issue's Initiative property", () => {
   function setup(features = { initiatives: true }) {
     const iy = project({ key: "IY" });
     iy.state.global.features.initiatives = features.initiatives;
-    const tk = ticket({ projectId: iy.header.id, number: 7 });
+    const tk = issue({ projectId: iy.header.id, number: 7 });
     const execute = vi.fn(() => Promise.resolve());
     const edit = vi.fn(() => Promise.resolve());
     const scope = {
-      ticket: tk,
+      issue: tk,
       project: iy,
       projects: [iy],
-      tickets: [tk],
+      issues: [tk],
       workspace: workspace(),
       role: "member",
       me: "0xa11ce00000000000000000000000000000000001",
       writer: { execute },
-    } as unknown as TicketScope;
+    } as unknown as IssueScope;
     const api = world();
     api.rows[0].projectIds = [iy.header.id];
     renderInRouter(
@@ -233,7 +233,7 @@ describe("the ticket's Initiative property", () => {
   }
 
   // AC 09-13
-  it("adds the ticket's project to an initiative that doesn't list it, then sets the initiative", async () => {
+  it("adds the issue's project to an initiative that doesn't list it, then sets the initiative", async () => {
     const { execute, edit, iy } = setup();
     await userEvent.click(
       await screen.findByRole("button", {

@@ -19,11 +19,11 @@ import { WORKSPACE_TYPE } from "../../ui/lib/workspace.js";
 
 const calls = { listings: 0, subscriptions: 0, recorders: 0 };
 
-vi.mock("../../ui/lib/recent-tickets.js", async (orig) => {
+vi.mock("../../ui/lib/recent-issues.js", async (orig) => {
   const original = await orig<Record<string, unknown>>();
   return {
     ...original,
-    useRecordRecentTicket: () => {
+    useRecordRecentIssue: () => {
       calls.recorders += 1;
     },
   };
@@ -130,7 +130,7 @@ describe("the shell's workspace", () => {
   });
 
   // AC 06-25
-  it("records the tickets the URL opens, from one place in the shell", async () => {
+  it("records the issues the URL opens, from one place in the shell", async () => {
     const root = createRootRoute({
       component: () => (
         <ShellWorkspace>

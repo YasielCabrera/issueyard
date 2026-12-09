@@ -55,9 +55,9 @@ export type BurnupResult = {
 export type PulseColumn = { start: string; cells: number[] };
 export type ActivityRow = {
   id: string;
-  ticketId: string;
-  ticketKey: string | null;
-  ticketTitle: string;
+  issueId: string;
+  issueKey: string | null;
+  issueTitle: string;
   type: string;
   family: string;
   actor: {
@@ -93,8 +93,8 @@ export type InitiativeProgressRow = {
 };
 
 export interface DashboardsApi {
-  ticketCount(query: WidgetQuery, measure: Measure): Promise<MeasuredValue>;
-  ticketBreakdown(
+  issueCount(query: WidgetQuery, measure: Measure): Promise<MeasuredValue>;
+  issueBreakdown(
     query: WidgetQuery,
     by: string,
     measure: Measure,
@@ -117,10 +117,7 @@ export interface DashboardsApi {
     query: WidgetQuery,
     options: { actor?: string | null; families?: string[]; first: number },
   ): Promise<{ rows: ActivityRow[]; hasMore: boolean }>;
-  statusHistory(
-    workspaceId: string,
-    ticketId: string,
-  ): Promise<StatusStretch[]>;
+  statusHistory(workspaceId: string, issueId: string): Promise<StatusStretch[]>;
   githubConflictCounts(
     workspaceId: string,
     projectIds: string[] | null,
@@ -144,10 +141,10 @@ export function dashboardsApi(send: IndexGraphql): DashboardsApi {
       field
     ];
   return {
-    ticketCount: (query, measure) =>
-      call("ticketCount", "ticketCount", { query, measure }),
-    ticketBreakdown: (query, by, measure) =>
-      call("ticketBreakdown", "ticketBreakdown", { query, by, measure }),
+    issueCount: (query, measure) =>
+      call("issueCount", "issueCount", { query, measure }),
+    issueBreakdown: (query, by, measure) =>
+      call("issueBreakdown", "issueBreakdown", { query, by, measure }),
     throughput: (query, weeks) =>
       call("throughput", "throughput", { query, weeks }),
     burnup: (input) => call("burnup", "burnup", input),
@@ -160,8 +157,8 @@ export function dashboardsApi(send: IndexGraphql): DashboardsApi {
         families: options.families?.length ? options.families : null,
         first: options.first,
       }),
-    statusHistory: (workspaceId, ticketId) =>
-      call("statusHistory", "statusHistory", { workspaceId, ticketId }),
+    statusHistory: (workspaceId, issueId) =>
+      call("statusHistory", "statusHistory", { workspaceId, issueId }),
     githubConflictCounts: (workspaceId, projectIds) =>
       call("githubConflictCounts", "githubConflictCounts", {
         workspaceId,

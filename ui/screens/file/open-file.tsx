@@ -1,7 +1,7 @@
 // The Connect page behind `<CONNECT_URL>/file/<opaque id>`, the link a
 // GitHub issue carries for an attachment (08 "Body rendering"). It asks the
-// Switchboard which ticket the id belongs to and opens that ticket; an
-// unknown id and a ticket the caller can't read look the same.
+// Switchboard which issue the id belongs to and opens that issue; an
+// unknown id and an issue the caller can't read look the same.
 import { FileX, LoaderCircle, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -32,8 +32,8 @@ export function OpenFile(props: {
     api.file(fileId).then(
       (target) => {
         if (!current) return;
-        if (target.workspaceSlug && target.ticketKey)
-          go(paths.ticket(target.workspaceSlug, target.ticketKey), {
+        if (target.workspaceSlug && target.issueKey)
+          go(paths.issue(target.workspaceSlug, target.issueKey), {
             replace: true,
           });
         else setOutcome("notFound");

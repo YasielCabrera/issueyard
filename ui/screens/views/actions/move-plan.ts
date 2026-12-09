@@ -1,8 +1,8 @@
 // 05 "Move to another project" for a selection: the mapping the dialog
-// previews and one MOVE_TO_PROJECT per ticket of each subtree, parent first.
+// previews and one MOVE_TO_PROJECT per issue of each subtree, parent first.
 import type { Action } from "document-model";
-import { TicketV1 } from "../../../../document-models/index.js";
-import type { TicketRow } from "../../../lib/index-api.js";
+import { IssueV1 } from "../../../../document-models/index.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import {
   isAdmin,
   type LabelInfo,
@@ -58,42 +58,42 @@ export function mapLabels(
   return { kept, dropped };
 }
 
-/** A ticket synced with GitHub stays in its repository's project in v1. */
-export const isGitHubLinked = (row: TicketRow) =>
+/** An issue synced with GitHub stays in its repository's project in v1. */
+export const isGitHubLinked = (row: IssueRow) =>
   row.source === "GITHUB" || row.githubNumber != null;
 
 export type MovePlan = {
-  /** Every ticket that moves, parents before their children. */
-  tickets: TicketRow[];
+  /** Every issue that moves, parents before their children. */
+  issues: IssueRow[];
   /** Status mappings shown in the preview, one per source status. */
   statuses: StatusMapping[];
   /** Labels the target lacks, by name. */
   dropped: LabelInfo[];
-  /** Tickets of the selection's subtrees that are linked to GitHub. */
-  linked: TicketRow[];
-  /** Selected tickets in a restricted project, or a restricted target. */
+  /** Issues of the selection's subtrees that are linked to GitHub. */
+  linked: IssueRow[];
+  /** Selected issues in a restricted project, or a restricted target. */
   restricted: boolean;
 };
 
 /**
- * The selection and the descendants of each selected ticket. A child sits
+ * The selection and the descendants of each selected issue. A child sits
  * after its parent because a subtree's depth is its ancestor chain.
  */
 export function planMove(
-  selected: readonly TicketRow[],
-  descendants: readonly TicketRow[],
+  selected: readonly IssueRow[],
+  descendants: readonly IssueRow[],
   target: ProjectInfo,
   data: ViewsWorkspace,
 ): MovePlan {
-  const byId = new Map<string, TicketRow>();
+  const byId = new Map<string, IssueRow>();
   for (const row of [...selected, ...descendants])
     if (row.projectId !== target.id) byId.set(row.id, row);
-  const tickets = [...byId.values()].sort(
+  const issues = [...byId.values()].sort(
     (a, b) => a.parentChain.length - b.parentChain.length,
   );
   const statuses = new Map<string, StatusMapping>();
   const dropped = new Map<string, LabelInfo>();
-  for (const row of tickets) {
+  for (const row of issues) {
     const source = data.projects.find((p) => p.id === row.projectId);
     if (!source) continue;
     const mapping = mapStatus(source, target, row.statusId);
@@ -102,31 +102,31 @@ export function planMove(
       dropped.set(label.name.toLowerCase(), label);
   }
   return {
-    tickets,
+    issues,
     statuses: [...statuses.values()],
     dropped: [...dropped.values()],
-    linked: tickets.filter(isGitHubLinked),
+    linked: issues.filter(isGitHubLinked),
     restricted:
       target.restricted ||
-      tickets.some(
+      issues.some(
         (row) => data.projects.find((p) => p.id === row.projectId)?.restricted,
       ),
   };
 }
 
-/** One MOVE_TO_PROJECT per ticket, in the plan's order (05). */
+/** One MOVE_TO_PROJECT per issue, in the plan's order (05). */
 export function moveActions(
   plan: MovePlan,
   target: ProjectInfo,
   data: ViewsWorkspace,
   at: string,
-): { ticketId: string; action: Action }[] {
-  const moving = new Set(plan.tickets.map((t) => t.id));
-  return plan.tickets.map((row) => {
+): { issueId: string; action: Action }[] {
+  const moving = new Set(plan.issues.map((t) => t.id));
+  return plan.issues.map((row) => {
     const source = data.projects.find((p) => p.id === row.projectId)!;
     return {
-      ticketId: row.id,
-      action: TicketV1.actions.moveToProject({
+      issueId: row.id,
+      action: IssueV1.actions.moveToProject({
         projectId: target.id,
         statusId: mapStatus(source, target, row.statusId).to.id,
         labelIds: mapLabels(source, target, row.labelIds).kept,
@@ -138,8 +138,8 @@ export function moveActions(
   });
 }
 
-/** 05 "Delete": native tickets only, by their creator or an admin. */
-export function canDelete(row: TicketRow, data: ViewsWorkspace) {
+/** 05 "Delete": native issues only, by their creator or an admin. */
+export function canDelete(row: IssueRow, data: ViewsWorkspace) {
   if (isGitHubLinked(row)) return false;
   const admin = isAdmin(data.role);
   return (

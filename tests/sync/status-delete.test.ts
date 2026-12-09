@@ -1,6 +1,6 @@
 // 05 "Status settings": a status is deleted only with a replacement of the
-// same category, and every ticket that used it ends in the replacement:
-// the tickets the index lists when the delete arrives, and a ticket a
+// same category, and every issue that used it ends in the replacement:
+// the issues the index lists when the delete arrives, and an issue a
 // device moved into the status offline before it heard of the delete. The
 // board's "No status" group stays empty once the automation has run.
 import { generateId } from "document-model";
@@ -8,13 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
 import { Project } from "../../document-models/project/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { Issue } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -37,7 +37,7 @@ let peer: ClientPeer | undefined;
 type Status = { id: string; name: string; category: string };
 
 const GROUPS = `query ($w: PHID!, $p: PHID!) {
-  ticketGroups(query: { workspaceId: $w, projectId: $p, group: STATUS, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  issueGroups(query: { workspaceId: $w, projectId: $p, group: STATUS, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     key count
   }
 }`;
@@ -63,7 +63,7 @@ afterAll(async () => {
 
 describe("deleting a status", () => {
   // AC 05-6
-  it("needs a replacement of the same category, and leaves every ticket in it and none under No status", async () => {
+  it("needs a replacement of the same category, and leaves every issue in it and none under No status", async () => {
     const owner = tracker.switchboard.client;
     const statuses = (await stateOf<{ statuses: Status[] }>(owner, projectId))!
       .statuses;
@@ -74,21 +74,21 @@ describe("deleting a status", () => {
     expect(review.category).toBe(progress.category);
 
     const into = (statusId: string) =>
-      Ticket.actions.setStatus({
+      Issue.actions.setStatus({
         statusId,
         sortKey: "a1",
         at: new Date().toISOString(),
       });
     const listed: string[] = [];
     for (const title of ["One", "Two"]) {
-      const id = await tracker.createTicket(workspace, projectId, title);
+      const id = await tracker.createIssue(workspace, projectId, title);
       await (
         await owner.write.execute(id, "main", [into(review.id)])
       ).readable;
       listed.push(id);
     }
-    // The device creates the third ticket, so it already holds the document.
-    // Pulling a ticket the owner just created sometimes applies CREATE_DOCUMENT
+    // The device creates the third issue, so it already holds the document.
+    // Pulling an issue the owner just created sometimes applies CREATE_DOCUMENT
     // twice and dead-letters the copy, and a dead-lettered copy never sends
     // the offline edit.
     const [group, drive] = await Promise.all(
@@ -106,7 +106,7 @@ describe("deleting a status", () => {
         drive,
         AccountV1,
         ProjectV1,
-        TicketV1,
+        IssueV1,
         ViewV1,
         WorkspaceV1,
       ],
@@ -119,8 +119,8 @@ describe("deleting a status", () => {
       30_000,
     );
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
-    const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-    const drafted = await peer.client.read.newDocument("issueyard/ticket", {
+    const policy = issuePolicy(workspace.rosters, workspace.botAddress);
+    const drafted = await peer.client.read.newDocument("issueyard/issue", {
       initialState: { auth: policy },
     });
     (drafted.state as { auth?: unknown }).auth = policy;
@@ -132,7 +132,7 @@ describe("deleting a status", () => {
     const late = added.documentId;
     await (
       await peer.client.write.execute(late, "main", [
-        Ticket.actions.initTicket({
+        Issue.actions.initIssue({
           projectId,
           title: "Three",
           description: "",
@@ -203,7 +203,7 @@ describe("deleting a status", () => {
       ).toBe(progress.id);
 
     // The device comes back: its offline move lands in a deleted status,
-    // and the owner moves the ticket on to the replacement.
+    // and the owner moves the issue on to the replacement.
     peer.link.online = true;
     const settled = await until(
       async () => (pull(), stateOf<{ statusId: string }>(owner, late)),
@@ -226,18 +226,18 @@ describe("deleting a status", () => {
 
     const groups = await until(
       () =>
-        tracker.call<{ ticketGroups: { key: string; count: number }[] }>(
+        tracker.call<{ issueGroups: { key: string; count: number }[] }>(
           GROUPS,
           { w: workspace.workspaceId, p: projectId },
           alice,
         ),
       (result) =>
-        result.data?.ticketGroups.find((g) => g.key === `status:${progress.id}`)
+        result.data?.issueGroups.find((g) => g.key === `status:${progress.id}`)
           ?.count === 3,
       15_000,
     );
     expect(groups.errors).toEqual([]);
-    const keys = groups.data!.ticketGroups.map((g) => g.key);
+    const keys = groups.data!.issueGroups.map((g) => g.key);
     expect(keys).not.toContain("status:none");
     expect(keys).not.toContain(`status:${review.id}`);
   }, 180_000);

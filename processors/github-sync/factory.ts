@@ -19,7 +19,7 @@ import {
   runRecovery,
   systemClock,
 } from "../shared/index.js";
-import { indexLookups } from "../ticket-index/index.js";
+import { indexLookups } from "../issue-index/index.js";
 import { tableRateLimits } from "./client.js";
 import { appClientId, isDesktop } from "./config.js";
 import {
@@ -110,7 +110,7 @@ function portsOf(
     },
     reserveNumbers,
     async sortKeys(projectId, statusId) {
-      return (await indexLookups.ticketsInStatus(projectId, statusId)).map(
+      return (await indexLookups.issuesInStatus(projectId, statusId)).map(
         (row) => row.sort_key,
       );
     },
@@ -122,13 +122,13 @@ function portsOf(
         .execute();
       return new Map(rows.map((row) => [row.id, row.markdown]));
     },
-    ticketByKey: (workspaceId, projectKey, number) =>
-      indexLookups.ticketByKey(workspaceId, projectKey, number),
-    ticketsWithLink: (kind, key) => indexLookups.ticketsWithLink(kind, key),
+    issueByKey: (workspaceId, projectKey, number) =>
+      indexLookups.issueByKey(workspaceId, projectKey, number),
+    issuesWithLink: (kind, key) => indexLookups.issuesWithLink(kind, key),
     openPullLinks: (workspaceId) => indexLookups.openPullLinks(workspaceId),
     suppressPr,
     workspaces: () => documentsOfType(module.read, "issueyard/workspace"),
-    tickets: () => documentsOfType(module.read, "issueyard/ticket"),
+    issues: () => documentsOfType(module.read, "issueyard/issue"),
     projects: () => documentsOfType(module.read, "issueyard/project"),
   };
 }
@@ -171,8 +171,8 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
           return undefined;
         });
     }
-    setGitHubPushQueue((ticketId, options) =>
-      service.enqueuePush(ticketId, {
+    setGitHubPushQueue((issueId, options) =>
+      service.enqueuePush(issueId, {
         hold: options.hold as SyncedField[] | undefined,
       }),
     );
@@ -198,7 +198,7 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
       documentId: ["*"],
       documentType: [
         "issueyard/project",
-        "issueyard/ticket",
+        "issueyard/issue",
         "issueyard/workspace",
       ],
       scope: ["global"],

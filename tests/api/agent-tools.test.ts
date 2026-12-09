@@ -20,7 +20,7 @@ import { Initiative } from "../../document-models/initiative/index.js";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import { Project } from "../../document-models/project/index.js";
 import { toolsAt } from "../../packages/agent-client/src/schema.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   callChecked,
@@ -46,7 +46,7 @@ type Summary = {
   linkCount: number;
 };
 type WriteResult = {
-  ticket: Summary;
+  issue: Summary;
   applied: { operation: string; documentId: string }[];
   failed: {
     operation: string;
@@ -133,7 +133,7 @@ afterAll(async () => {
 describe("tools/list", () => {
   // AC 10-1
   // AC 17-10
-  it("equals tools.json for a tickets session", async () => {
+  it("equals tools.json for an issues session", async () => {
     const answer = await agent.rpc("tools/list");
     expect(answer.status).toBe(200);
     expect((answer.body.result as { tools: unknown }).tools).toEqual(
@@ -152,9 +152,9 @@ describe("tools/list", () => {
       true,
     );
     expect(listed.tools.map((tool) => tool.name)).not.toContain(
-      "iy_ticket_create",
+      "iy_issue_create",
     );
-    const write = await reader.client.callTool("iy_ticket_create", {
+    const write = await reader.client.callTool("iy_issue_create", {
       title: "Nope",
       project: "IY",
     });
@@ -173,34 +173,34 @@ describe("writes", () => {
   // AC 10-3
   it("are operations signed by the agent's key for its member, never by the Switchboard", async () => {
     const created = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+      await callChecked(agent, "iy_issue_create", {
         title: "Signed by the agent",
         project: "IY",
       }),
     );
     expect(created.failed).toEqual([]);
     await callChecked(agent, "iy_comment_add", {
-      ticket: created.ticket.id,
+      issue: created.issue.id,
       body: "A note",
     });
-    await callChecked(agent, "iy_ticket_update", {
-      ticket: created.ticket.id,
+    await callChecked(agent, "iy_issue_update", {
+      issue: created.issue.id,
       priority: "high",
     });
     const operations = await tracker.switchboard.client.read.getOperations(
-      created.ticket.id,
+      created.issue.id,
       {
         branch: "main",
         scopes: ["global"],
       },
     );
     const written = operations.results.filter((operation) =>
-      ["INIT_TICKET", "ADD_COMMENT", "SET_PRIORITY"].includes(
+      ["INIT_ISSUE", "ADD_COMMENT", "SET_PRIORITY"].includes(
         operation.action.type,
       ),
     );
     expect(written.map((operation) => operation.action.type)).toEqual([
-      "INIT_TICKET",
+      "INIT_ISSUE",
       "ADD_COMMENT",
       "SET_PRIORITY",
     ]);
@@ -214,14 +214,14 @@ describe("writes", () => {
 
   // AC 10-11
   it("list what applied and what failed when a reducer refuses the second operation", async () => {
-    const ticket = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Partly updated",
         project: "IY",
       }),
-    ).ticket;
-    const result = await callChecked(agent, "iy_ticket_update", {
-      ticket: ticket.ref,
+    ).issue;
+    const result = await callChecked(agent, "iy_issue_update", {
+      issue: issue.ref,
       title: "Renamed by the agent",
       startDate: "2027-02-10",
       dueDate: "2027-02-01",
@@ -229,36 +229,36 @@ describe("writes", () => {
     expect(result.isError).toBeFalsy();
     const value = structured<WriteResult>(result);
     expect(value.applied).toEqual([
-      { operation: "SET_TITLE", documentId: ticket.id },
+      { operation: "SET_TITLE", documentId: issue.id },
     ]);
     expect(value.failed).toEqual([
       expect.objectContaining({
         operation: "SET_DATES",
-        documentId: ticket.id,
+        documentId: issue.id,
         code: "invalid_input",
       }),
     ]);
-    expect(value.ticket.title).toBe("Renamed by the agent");
+    expect(value.issue.title).toBe("Renamed by the agent");
   });
 
   // AC 10-13
   it("link a pull request by ref or URL under one closing key, and refuse other forms", async () => {
-    const ticket = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Linked",
         project: "IY",
       }),
-    ).ticket;
+    ).issue;
     const byRef = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_link", {
-        ticket: ticket.ref,
+      await callChecked(agent, "iy_issue_link", {
+        issue: issue.ref,
         target: { kind: "pull_request", ref: "acme/api#30" },
       }),
     );
     expect(byRef.applied).toHaveLength(1);
     const byUrl = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_link", {
-        ticket: ticket.ref,
+      await callChecked(agent, "iy_issue_link", {
+        issue: issue.ref,
         target: {
           kind: "pull_request",
           url: "https://github.com/acme/api/pull/30",
@@ -266,10 +266,10 @@ describe("writes", () => {
       }),
     );
     expect(byUrl.applied).toEqual([]);
-    expect(byUrl.ticket.linkCount).toBe(1);
+    expect(byUrl.issue.linkCount).toBe(1);
     const state = await globalState<{
       links: { key: string; kind: string; closing: boolean | null }[];
-    }>(ticket.id);
+    }>(issue.id);
     expect(state.links).toEqual([
       expect.objectContaining({
         kind: "PULL_REQUEST",
@@ -277,8 +277,8 @@ describe("writes", () => {
         closing: true,
       }),
     ]);
-    const wrong = await agent.client.callTool("iy_ticket_link", {
-      ticket: ticket.ref,
+    const wrong = await agent.client.callTool("iy_issue_link", {
+      issue: issue.ref,
       target: { kind: "pull_request", ref: "acme/api/30" },
     });
     expect(errorOf(wrong).code).toBe("invalid_input");
@@ -288,15 +288,15 @@ describe("writes", () => {
 describe("plans", () => {
   // AC 10-10
   it("refuse a body change against an old revision and change nothing", async () => {
-    const ticket = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Planned",
         project: "IY",
       }),
-    ).ticket;
+    ).issue;
     const created = structured<{ plan: { id: string; revisionId: string } }>(
       await callChecked(agent, "iy_plan_create", {
-        ticket: ticket.ref,
+        issue: issue.ref,
         title: "First plan",
         body: "Step one.",
       }),
@@ -334,49 +334,49 @@ describe("plans", () => {
 
 describe("the agent field", () => {
   // AC 10-19
-  it("moves a Todo ticket to In Progress once, and a person's move back stays", async () => {
-    const ticket = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+  it("moves a Todo issue to In Progress once, and a person's move back stays", async () => {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Agent work",
         project: "IY",
         status: "Todo",
       }),
-    ).ticket;
-    expect(ticket.status.name).toBe("Todo");
+    ).issue;
+    expect(issue.status.name).toBe("Todo");
     const set = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_set_agent", {
-        ticket: ticket.ref,
+      await callChecked(agent, "iy_issue_set_agent", {
+        issue: issue.ref,
         working: true,
         note: "on it",
       }),
     );
-    expect(set.ticket.agent?.label).toContain("Claude Code on alice-laptop");
+    expect(set.issue.agent?.label).toContain("Claude Code on alice-laptop");
     const project = await globalState<{
       statuses: { id: string; name: string }[];
-    }>((await globalState<{ projectId: string }>(ticket.id)).projectId);
+    }>((await globalState<{ projectId: string }>(issue.id)).projectId);
     const named = (name: string) =>
       project.statuses.find((status) => status.name === name)!.id;
     const moved = await until(
-      () => globalState<{ statusId: string }>(ticket.id),
+      () => globalState<{ statusId: string }>(issue.id),
       (state) => state.statusId === named("In Progress"),
       10_000,
     );
     expect(moved.statusId).toBe(named("In Progress"));
     await asMember(
       alice,
-      ticket.id,
-      Ticket.actions.setStatus({
+      issue.id,
+      Issue.actions.setStatus({
         statusId: named("Todo"),
         sortKey: "a0",
         at: new Date().toISOString(),
       }),
     );
     await new Promise((resolve) => setTimeout(resolve, 1_500));
-    expect((await globalState<{ statusId: string }>(ticket.id)).statusId).toBe(
+    expect((await globalState<{ statusId: string }>(issue.id)).statusId).toBe(
       named("Todo"),
     );
     const operations = await tracker.switchboard.client.read.getOperations(
-      ticket.id,
+      issue.id,
       {
         branch: "main",
         scopes: ["global"],
@@ -397,16 +397,16 @@ describe("rate limits", () => {
   it("refuse the 61st write and the 61st search of a minute, and a 201-character query", async () => {
     const dave = await member("dave");
     const rater = await paired(dave);
-    const ticket = structured<WriteResult>(
-      await callChecked(rater, "iy_ticket_create", {
+    const issue = structured<WriteResult>(
+      await callChecked(rater, "iy_issue_create", {
         title: "Rated",
         project: "IY",
       }),
-    ).ticket;
+    ).issue;
     const prepare = () =>
       rater.rpc("tools/call", {
-        name: "iy_ticket_set_agent",
-        arguments: { ticket: ticket.id, working: true },
+        name: "iy_issue_set_agent",
+        arguments: { issue: issue.id, working: true },
       });
     // The create above was the first write of the minute.
     for (let call = 2; call <= 60; call++) {
@@ -447,7 +447,7 @@ describe("rate limits", () => {
       expect(
         (
           await large.client.callTool("iy_search", {
-            query: "ticket",
+            query: "issue",
             limit: 20,
           })
         ).isError,
@@ -455,7 +455,7 @@ describe("rate limits", () => {
     expect(
       errorOf(
         await large.client.callTool("iy_search", {
-          query: "ticket",
+          query: "issue",
           limit: 20,
         }),
       ).code,
@@ -465,7 +465,7 @@ describe("rate limits", () => {
       expect(
         (
           await small.client.callTool("iy_search", {
-            query: "ticket",
+            query: "issue",
             limit: 5,
           })
         ).isError,
@@ -491,7 +491,7 @@ async function asBot(documentId: string, action: Action) {
 type ProjectState = {
   statuses: { id: string; name: string; category: string }[];
 };
-type TicketState = {
+type IssueState = {
   title: string;
   priority: string;
   statusId: string;
@@ -512,14 +512,14 @@ describe("GitHub and the posting switch", () => {
     statuses.find((status) => status.name === name)!.id;
   let githubIssues = 0;
 
-  /** A ticket linked to a GitHub issue of the repository, tracked, signed by the bot. */
+  /** An issue linked to a GitHub issue of the repository, tracked, signed by the bot. */
   async function tracked(syncMode: keyof typeof repositories) {
     const title = `Tracked in ${syncMode}`;
-    const id = await tracker.createTicket(workspace, projectId, title);
+    const id = await tracker.createIssue(workspace, projectId, title);
     githubIssues += 1;
     await asBot(
       id,
-      Ticket.actions.linkGithubIssue({
+      Issue.actions.linkGithubIssue({
         repositoryId: repositories[syncMode],
         githubRepoId: { TWO_WAY: 901, IMPORT: 902, OFF: 903 }[syncMode],
         owner: "acme",
@@ -583,7 +583,7 @@ describe("GitHub and the posting switch", () => {
             intakeStatusId: statusNamed("Todo"),
             importClosedSince: null,
             isDefault: syncMode === "TWO_WAY",
-            publishNewTickets: true,
+            publishNewIssues: true,
           },
           at: new Date().toISOString(),
         }),
@@ -592,10 +592,10 @@ describe("GitHub and the posting switch", () => {
   }, 60_000);
 
   // AC 10-7
-  it("keeps an agent from moving a GitHub ticket across the closed line", async () => {
-    const ticket = await tracked("TWO_WAY");
-    const done = await callChecked(agent, "iy_ticket_update", {
-      ticket,
+  it("keeps an agent from moving a GitHub-linked issue across the closed line", async () => {
+    const issue = await tracked("TWO_WAY");
+    const done = await callChecked(agent, "iy_issue_update", {
+      issue,
       status: "Done",
     });
     expect(errorOf(done)).toMatchObject({
@@ -603,22 +603,22 @@ describe("GitHub and the posting switch", () => {
       details: { reason: "github_closed_line" },
     });
     const review = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_update", {
-        ticket,
+      await callChecked(agent, "iy_issue_update", {
+        issue,
         status: "In Review",
       }),
     );
-    expect(review.ticket.status.name).toBe("In Review");
+    expect(review.issue.status.name).toBe("In Review");
     expect(review.failed).toEqual([]);
   }, 60_000);
 
   // AC 10-8
   // AC 08-41
   // AC 14-19
-  it("refuses synced fields of a tracked two-way ticket while the switch is off, and allows the rest", async () => {
+  it("refuses synced fields of a tracked two-way issue while the switch is off, and allows the rest", async () => {
     const twoWay = await tracked("TWO_WAY");
-    const refused = await callChecked(agent, "iy_ticket_update", {
-      ticket: twoWay,
+    const refused = await callChecked(agent, "iy_issue_update", {
+      issue: twoWay,
       title: "Renamed by the agent",
       priority: "high",
     });
@@ -626,33 +626,33 @@ describe("GitHub and the posting switch", () => {
       code: "denied",
       details: { reason: "github_posting", fields: ["title"] },
     });
-    const kept = await globalState<TicketState>(twoWay);
+    const kept = await globalState<IssueState>(twoWay);
     expect(kept.title).toBe("Tracked in TWO_WAY");
     expect(kept.priority).toBe("NONE");
 
-    const native = await tracker.createTicket(workspace, projectId, "Native");
-    for (const ticket of [native, await tracked("OFF")]) {
+    const native = await tracker.createIssue(workspace, projectId, "Native");
+    for (const issue of [native, await tracked("OFF")]) {
       const result = structured<WriteResult>(
-        await callChecked(agent, "iy_ticket_update", {
-          ticket,
+        await callChecked(agent, "iy_issue_update", {
+          issue,
           title: "Renamed by the agent",
           priority: "high",
         }),
       );
-      expect(result.ticket.title).toBe("Renamed by the agent");
+      expect(result.issue.title).toBe("Renamed by the agent");
       expect(result.failed).toEqual([]);
     }
 
     const imported = await tracked("IMPORT");
-    const label = await callChecked(agent, "iy_ticket_update", {
-      ticket: imported,
+    const label = await callChecked(agent, "iy_issue_update", {
+      issue: imported,
       addLabels: ["Bug"],
     });
     expect(structured<WriteResult>(label).failed).toEqual([]);
     expect(
       errorOf(
-        await callChecked(agent, "iy_ticket_update", {
-          ticket: imported,
+        await callChecked(agent, "iy_issue_update", {
+          issue: imported,
           title: "Renamed by the agent",
         }),
       ),
@@ -664,31 +664,31 @@ describe("GitHub and the posting switch", () => {
     expect(
       errorOf(
         await callChecked(agent, "iy_comment_add", {
-          ticket: twoWay,
+          issue: twoWay,
           body: "Posted to the issue",
           internal: false,
         }),
       ),
     ).toMatchObject({ code: "denied", details: { reason: "github_posting" } });
     await callChecked(agent, "iy_comment_add", {
-      ticket: twoWay,
+      issue: twoWay,
       body: "Only here",
       internal: true,
     });
     expect(
-      (await globalState<TicketState>(twoWay)).comments.map((c) => c.body),
+      (await globalState<IssueState>(twoWay)).comments.map((c) => c.body),
     ).toEqual(["Only here"]);
   }, 60_000);
 
   // AC 10-9
   // AC 08-41
-  it("leaves a new ticket unpublished while the switch is off, and publishes it with the switch on", async () => {
+  it("leaves a new issue unpublished while the switch is off, and publishes it with the switch on", async () => {
     type Created = WriteResult & {
       published: boolean;
       publishReason?: string;
     };
     const quiet = structured<Created>(
-      await callChecked(agent, "iy_ticket_create", {
+      await callChecked(agent, "iy_issue_create", {
         title: "Not on GitHub",
         project: "GH",
       }),
@@ -698,13 +698,13 @@ describe("GitHub and the posting switch", () => {
       publishReason: "github_posting",
     });
     expect(
-      (await globalState<TicketState>(quiet.ticket.id)).publishRequest,
+      (await globalState<IssueState>(quiet.issue.id)).publishRequest,
     ).toBeNull();
 
-    const before = (await callChecked(agent, "iy_ticket_list", {
+    const before = (await callChecked(agent, "iy_issue_list", {
       project: "GH",
-    })) as { structuredContent?: { tickets: unknown[] } };
-    const explicit = await callChecked(agent, "iy_ticket_create", {
+    })) as { structuredContent?: { issues: unknown[] } };
+    const explicit = await callChecked(agent, "iy_issue_create", {
       title: "Asked to publish",
       project: "GH",
       publish: true,
@@ -713,11 +713,11 @@ describe("GitHub and the posting switch", () => {
       code: "denied",
       details: { reason: "github_posting" },
     });
-    const after = (await callChecked(agent, "iy_ticket_list", {
+    const after = (await callChecked(agent, "iy_issue_list", {
       project: "GH",
-    })) as { structuredContent?: { tickets: unknown[] } };
-    expect(after.structuredContent?.tickets.length).toBe(
-      before.structuredContent?.tickets.length,
+    })) as { structuredContent?: { issues: unknown[] } };
+    expect(after.structuredContent?.issues.length).toBe(
+      before.structuredContent?.issues.length,
     );
 
     const poster = await paired(alice, {
@@ -725,7 +725,7 @@ describe("GitHub and the posting switch", () => {
       mayPostToGitHub: true,
     });
     const published = structured<Created>(
-      await callChecked(poster, "iy_ticket_create", {
+      await callChecked(poster, "iy_issue_create", {
         title: "On GitHub",
         project: "GH",
       }),
@@ -733,44 +733,44 @@ describe("GitHub and the posting switch", () => {
     expect(published.published).toBe(true);
     expect(published.publishReason).toBeUndefined();
     expect(
-      (await globalState<TicketState>(published.ticket.id)).publishRequest,
+      (await globalState<IssueState>(published.issue.id)).publishRequest,
     ).toMatchObject({ repositoryId: repositories.TWO_WAY });
   }, 60_000);
 });
 
-describe("tickets in full", () => {
+describe("issues in full", () => {
   // AC 10-1
   it("return comment threads with their replies, and estimates with two decimals", async () => {
-    const created = structured<WriteResult & { ticket: { estimate: number } }>(
-      await callChecked(agent, "iy_ticket_create", {
+    const created = structured<WriteResult & { issue: { estimate: number } }>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Threads",
         project: "IY",
         estimate: 2.5,
       }),
     );
-    expect(created.ticket.estimate).toBe(2.5);
-    const ticket = created.ticket.id;
-    await callChecked(agent, "iy_comment_add", { ticket, body: "First" });
-    const [first] = (await globalState<{ comments: { id: string }[] }>(ticket))
+    expect(created.issue.estimate).toBe(2.5);
+    const issue = created.issue.id;
+    await callChecked(agent, "iy_comment_add", { issue, body: "First" });
+    const [first] = (await globalState<{ comments: { id: string }[] }>(issue))
       .comments;
     await callChecked(agent, "iy_comment_add", {
-      ticket,
+      issue,
       body: "A reply",
       parentCommentId: first.id,
     });
     const read = structured<{
       comments: { body: string; replies: { body: string }[] }[];
-    }>(await callChecked(agent, "iy_ticket_get", { ticket }));
+    }>(await callChecked(agent, "iy_issue_get", { issue }));
     expect(read.comments).toEqual([
       expect.objectContaining({
         body: "First",
         replies: [expect.objectContaining({ body: "A reply" })],
       }),
     ]);
-    const updated = structured<WriteResult & { ticket: { estimate: number } }>(
-      await callChecked(agent, "iy_ticket_update", { ticket, estimate: 0.25 }),
+    const updated = structured<WriteResult & { issue: { estimate: number } }>(
+      await callChecked(agent, "iy_issue_update", { issue, estimate: 0.25 }),
     );
-    expect(updated.ticket.estimate).toBe(0.25);
+    expect(updated.issue.estimate).toBe(0.25);
   }, 60_000);
 
   it("upload a file a write names and place it in the text by its alias", async () => {
@@ -781,7 +781,7 @@ describe("tickets in full", () => {
     const path = join(mkdtempSync(join(tmpdir(), "iy-upload-")), "shot.png");
     writeFileSync(path, bytes);
     const created = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+      await callChecked(agent, "iy_issue_create", {
         title: "With a screenshot",
         project: "IY",
         description: "See ![shot](attachment-alias://shot)",
@@ -793,7 +793,7 @@ describe("tickets in full", () => {
       description: string;
       attachments: { ref: string; name: string; mimeType: string }[];
     };
-    const state = await globalState<Stored>(created.ticket.id);
+    const state = await globalState<Stored>(created.issue.id);
     expect(state.attachments).toEqual([
       expect.objectContaining({
         ref: `attachment://v1:${hash}`,
@@ -805,7 +805,7 @@ describe("tickets in full", () => {
     const download = await until(
       async () =>
         fetch(
-          `${tracker.switchboard.url}/attachments/${hash}?documentId=${created.ticket.id}`,
+          `${tracker.switchboard.url}/attachments/${hash}?documentId=${created.issue.id}`,
           { headers: { authorization: `Bearer ${await alice.bearerToken()}` } },
         ),
       (response) => response.status === 200,
@@ -813,16 +813,16 @@ describe("tickets in full", () => {
     );
     expect(new Uint8Array(await download.arrayBuffer())).toEqual(bytes);
 
-    // The same bytes again: nothing to upload, and the ticket keeps one entry.
+    // The same bytes again: nothing to upload, and the issue keeps one entry.
     const again = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_update", {
-        ticket: created.ticket.id,
+      await callChecked(agent, "iy_issue_update", {
+        issue: created.issue.id,
         attachments: [{ path }],
       }),
     );
     expect(again.failed).toEqual([]);
     expect(
-      (await globalState<Stored>(created.ticket.id)).attachments,
+      (await globalState<Stored>(created.issue.id)).attachments,
     ).toHaveLength(1);
   }, 60_000);
 });
@@ -891,7 +891,7 @@ describe("cycles and initiatives", () => {
     initiativeId = await createInitiative("Launch", [projectId]);
     await until(
       () =>
-        agent.client.callTool("iy_ticket_list", {
+        agent.client.callTool("iy_issue_list", {
           project: "PL",
           initiative: initiativeId,
         }),
@@ -901,76 +901,74 @@ describe("cycles and initiatives", () => {
   }, 60_000);
 
   // AC 10-23
-  it("set a ticket's cycle and initiative, list the current cycle's tickets and describe the cycles of the project", async () => {
-    const inCycle = structured<WriteResult & { ticket: Planned }>(
-      await callChecked(agent, "iy_ticket_create", {
+  it("set an issue's cycle and initiative, list the current cycle's issues and describe the cycles of the project", async () => {
+    const inCycle = structured<WriteResult & { issue: Planned }>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Planned",
         project: "PL",
         cycle: "sprint 1",
       }),
     );
     expect(inCycle.failed).toEqual([]);
-    expect(inCycle.ticket.cycle).toEqual({
+    expect(inCycle.issue.cycle).toEqual({
       id: cycleIds.current,
       name: "Sprint 1",
     });
     const outside = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+      await callChecked(agent, "iy_issue_create", {
         title: "Unplanned",
         project: "PL",
       }),
     );
 
-    const current = structured<{ tickets: Planned[] }>(
-      await callChecked(agent, "iy_ticket_list", {
+    const current = structured<{ issues: Planned[] }>(
+      await callChecked(agent, "iy_issue_list", {
         project: "PL",
         cycle: "current",
       }),
     );
-    expect(current.tickets.map((ticket) => ticket.id)).toEqual([
-      inCycle.ticket.id,
-    ]);
-    const everywhere = structured<{ tickets: Planned[] }>(
-      await callChecked(agent, "iy_ticket_list", {
+    expect(current.issues.map((issue) => issue.id)).toEqual([inCycle.issue.id]);
+    const everywhere = structured<{ issues: Planned[] }>(
+      await callChecked(agent, "iy_issue_list", {
         project: "*",
         cycle: "current",
       }),
     );
-    expect(everywhere.tickets.map((ticket) => ticket.id)).toEqual([
-      inCycle.ticket.id,
+    expect(everywhere.issues.map((issue) => issue.id)).toEqual([
+      inCycle.issue.id,
     ]);
 
-    const moved = structured<WriteResult & { ticket: Planned }>(
-      await callChecked(agent, "iy_ticket_update", {
-        ticket: outside.ticket.id,
+    const moved = structured<WriteResult & { issue: Planned }>(
+      await callChecked(agent, "iy_issue_update", {
+        issue: outside.issue.id,
         cycle: cycleIds.next,
         initiative: initiativeId,
       }),
     );
     expect(moved.failed).toEqual([]);
-    expect(moved.ticket.cycle).toEqual({ id: cycleIds.next, name: "Sprint 2" });
-    expect(moved.ticket.initiative).toEqual({
+    expect(moved.issue.cycle).toEqual({ id: cycleIds.next, name: "Sprint 2" });
+    expect(moved.issue.initiative).toEqual({
       id: initiativeId,
       title: "Launch",
     });
-    const byInitiative = structured<{ tickets: Planned[] }>(
-      await callChecked(agent, "iy_ticket_list", {
+    const byInitiative = structured<{ issues: Planned[] }>(
+      await callChecked(agent, "iy_issue_list", {
         project: "PL",
         initiative: initiativeId,
       }),
     );
-    expect(byInitiative.tickets.map((ticket) => ticket.id)).toEqual([
-      outside.ticket.id,
+    expect(byInitiative.issues.map((issue) => issue.id)).toEqual([
+      outside.issue.id,
     ]);
-    const cleared = structured<WriteResult & { ticket: Planned }>(
-      await callChecked(agent, "iy_ticket_update", {
-        ticket: outside.ticket.id,
+    const cleared = structured<WriteResult & { issue: Planned }>(
+      await callChecked(agent, "iy_issue_update", {
+        issue: outside.issue.id,
         cycle: null,
         initiative: null,
       }),
     );
-    expect(cleared.ticket.cycle).toBeUndefined();
-    expect(cleared.ticket.initiative).toBeUndefined();
+    expect(cleared.issue.cycle).toBeUndefined();
+    expect(cleared.issue.initiative).toBeUndefined();
 
     const project = structured<{
       cycles: { id: string; name: string; state: string }[];
@@ -985,15 +983,15 @@ describe("cycles and initiatives", () => {
 
   // AC 10-23
   it("refuse a cycle name that two cycles share or nobody has, and an unknown initiative", async () => {
-    const ticket = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Refusals",
         project: "PL",
       }),
-    ).ticket.id;
+    ).issue.id;
     const ambiguous = errorOf(
-      await agent.client.callTool("iy_ticket_update", {
-        ticket,
+      await agent.client.callTool("iy_issue_update", {
+        issue,
         cycle: "twin",
       }),
     );
@@ -1001,16 +999,16 @@ describe("cycles and initiatives", () => {
     expect(ambiguous.details.candidates).toHaveLength(2);
     expect(
       errorOf(
-        await agent.client.callTool("iy_ticket_update", {
-          ticket,
+        await agent.client.callTool("iy_issue_update", {
+          issue,
           cycle: "Sprint 99",
         }),
       ),
     ).toMatchObject({ code: "not_found", details: { kind: "cycle" } });
     expect(
       errorOf(
-        await agent.client.callTool("iy_ticket_update", {
-          ticket,
+        await agent.client.callTool("iy_issue_update", {
+          issue,
           initiative: generateId(),
         }),
       ),
@@ -1018,11 +1016,11 @@ describe("cycles and initiatives", () => {
   }, 60_000);
 
   // AC 09-13
-  it("refuse an initiative that doesn't link the ticket's project, because agents can't manage initiatives", async () => {
+  it("refuse an initiative that doesn't link the issue's project, because agents can't manage initiatives", async () => {
     const unlinked = await createInitiative("Elsewhere", []);
     await until(
       () =>
-        agent.client.callTool("iy_ticket_list", {
+        agent.client.callTool("iy_issue_list", {
           project: "PL",
           initiative: unlinked,
         }),
@@ -1030,7 +1028,7 @@ describe("cycles and initiatives", () => {
       15_000,
     );
     const created = errorOf(
-      await agent.client.callTool("iy_ticket_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Unlinked",
         project: "PL",
         initiative: unlinked,
@@ -1040,24 +1038,24 @@ describe("cycles and initiatives", () => {
       code: "denied",
       details: { reason: "initiative_not_linked", kind: "initiative" },
     });
-    const ticket = structured<WriteResult>(
-      await callChecked(agent, "iy_ticket_create", {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Stays out",
         project: "PL",
       }),
-    ).ticket.id;
+    ).issue.id;
     expect(
       errorOf(
-        await agent.client.callTool("iy_ticket_update", {
-          ticket,
+        await agent.client.callTool("iy_issue_update", {
+          issue,
           initiative: unlinked,
         }),
       ),
     ).toMatchObject({ code: "denied" });
     const read = structured<Planned>(
-      await callChecked(agent, "iy_ticket_get", { ticket }),
+      await callChecked(agent, "iy_issue_get", { issue }),
     );
-    expect(read.id).toBe(ticket);
+    expect(read.id).toBe(issue);
     expect(read.initiative).toBeUndefined();
   }, 60_000);
 
@@ -1071,11 +1069,11 @@ describe("cycles and initiatives", () => {
       toolsAt(5).map((tool) => [tool.name, ajv.compile(tool.inputSchema)]),
     );
     const calls: [string, Record<string, unknown>][] = [
-      ["iy_ticket_list", { project: "PL", cycle: "current" }],
-      ["iy_ticket_list", { project: "PL", initiative: "x" }],
-      ["iy_ticket_create", { title: "t", cycle: "Sprint 1" }],
-      ["iy_ticket_update", { ticket: "t", cycle: null }],
-      ["iy_ticket_update", { ticket: "t", initiative: "x" }],
+      ["iy_issue_list", { project: "PL", cycle: "current" }],
+      ["iy_issue_list", { project: "PL", initiative: "x" }],
+      ["iy_issue_create", { title: "t", cycle: "Sprint 1" }],
+      ["iy_issue_update", { issue: "t", cycle: null }],
+      ["iy_issue_update", { issue: "t", initiative: "x" }],
     ];
     for (const [name, args] of calls) {
       expect(m5.get(name)!(args)).toBe(true);

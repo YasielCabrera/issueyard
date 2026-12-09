@@ -1,4 +1,4 @@
-// One ticket view (06 "Where tickets are listed"): the view row with tabs
+// One issue view (06 "Where issues are listed"): the view row with tabs
 // and toolbar, the filter pills, the edit bar of unsaved changes, the board
 // or table, the bulk bar, and the view's keyboard shortcuts.
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
@@ -12,20 +12,20 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
-import type { TicketRow } from "../../lib/index-api.js";
+import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { useInitiativeStatuses } from "./data/use-initiative-statuses.js";
 import { useViewsWorkspace } from "./data/use-workspace.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
 import { publishActionTarget } from "./actions/action-target.js";
-import { useOpenTicketRow } from "./actions/open-ticket.js";
+import { useOpenIssueRow } from "./actions/open-issue.js";
 import { matchingCount, useMatchingRows } from "./actions/select-matching.js";
-import { TicketDialogs, type TicketDialog } from "./actions/ticket-dialogs.js";
-import { useRecordRecentTicket } from "../../lib/account.js";
-import { useGo, useOpenTicket, withTicket } from "../../lib/links.js";
-import { publishPrefillSource } from "../ticket/prefill-source.js";
-import { dialogPrefill } from "./data/create-ticket.js";
+import { IssueDialogs, type IssueDialog } from "./actions/issue-dialogs.js";
+import { useRecordRecentIssue } from "../../lib/account.js";
+import { useGo, useOpenIssue, withIssue } from "../../lib/links.js";
+import { publishPrefillSource } from "../issue/prefill-source.js";
+import { dialogPrefill } from "./data/create-issue.js";
 import { Board } from "./board.js";
 import { BulkBar } from "./bulk-bar.js";
 import {
@@ -35,7 +35,7 @@ import {
   type TabScope,
 } from "./data/saved-views.js";
 import { CalendarScreen, TimelineScreen } from "./dated-layouts.js";
-import { useTicketList } from "./data/use-ticket-list.js";
+import { useIssueList } from "./data/use-issue-list.js";
 import { useViewState } from "./data/use-view-state.js";
 import { DisplayPanel } from "./display-panel.js";
 import { FilterMenu, FilterPills } from "./filter-bar.js";
@@ -54,7 +54,7 @@ import { featuresIn, matchContext, type FilterSet } from "./model/filters.js";
 import { collapsedByDefault, isCollapsed, type Scope } from "./model/groups.js";
 import { buildQuery } from "./model/query.js";
 import type { SavedView, ViewBase } from "./model/view-state.js";
-import { canWrite, memberName, ticketKey } from "./model/workspace.js";
+import { canWrite, memberName, issueKey } from "./model/workspace.js";
 import { ListState } from "./states.js";
 import { useTree } from "./tree/use-tree.js";
 import { useViewEdits } from "./undo/use-view-edits.js";
@@ -73,9 +73,9 @@ export type FixedView = {
   id: string;
   label: string;
   base: ViewBase;
-  /** Filters the user can't edit, such as a My tickets tab's (06 "Fixed and locked filters"). */
+  /** Filters the user can't edit, such as a My issues tab's (06 "Fixed and locked filters"). */
   fixedFilters: readonly FilterSet[];
-  myTickets?: boolean;
+  myIssues?: boolean;
   /** The empty state of 06 for this tab. */
   empty?: "assigned" | "created" | "agent";
 };
@@ -88,10 +88,10 @@ export type ViewScreenProps = {
   onSelectFixed: (id: string) => void;
   savedViewId: string | null;
   onOpenView: (id: string) => void;
-  /** False on My tickets, whose tabs are fixed (06 "Workspace views"). */
+  /** False on My issues, whose tabs are fixed (06 "Workspace views"). */
   savedTabs?: boolean;
-  /** Where New ticket goes when neither the scope nor a clicked group names a project. */
-  newTicketProjectId?: string;
+  /** Where New issue goes when neither the scope nor a clicked group names a project. */
+  newIssueProjectId?: string;
 };
 
 export function ViewScreen(props: ViewScreenProps) {
@@ -141,7 +141,7 @@ export function ViewScreen(props: ViewScreenProps) {
     () => [...fixedFilters, effective.filters],
     [fixedFilters, effective.filters],
   );
-  const myTickets = !saved && !!fixed.myTickets;
+  const myIssues = !saved && !!fixed.myIssues;
 
   const query = useMemo(
     () =>
@@ -166,7 +166,7 @@ export function ViewScreen(props: ViewScreenProps) {
       listLayout,
     ],
   );
-  const list = useTicketList(query);
+  const list = useIssueList(query);
 
   const initiativeStatuses = useInitiativeStatuses(
     data.workspaceId,
@@ -203,7 +203,7 @@ export function ViewScreen(props: ViewScreenProps) {
     ],
   );
   const order = useMemo(() => {
-    const rows: TicketRow[] = [];
+    const rows: IssueRow[] = [];
     const seen = new Set<string>();
     for (const g of groups) {
       if (listLayout === "board" && display.board.hiddenGroups.includes(g.key))
@@ -216,7 +216,7 @@ export function ViewScreen(props: ViewScreenProps) {
           listDisplay.group,
           data,
           props.scope,
-          myTickets,
+          myIssues,
         ),
       );
       if (collapsed && listDisplay.group !== "none") continue;
@@ -234,7 +234,7 @@ export function ViewScreen(props: ViewScreenProps) {
     listDisplay,
     data,
     props.scope,
-    myTickets,
+    myIssues,
   ]);
   const selection = useSelection(order);
   const tree = useTree({
@@ -251,7 +251,7 @@ export function ViewScreen(props: ViewScreenProps) {
   }, [layout, overlayId]);
   const matching = useMatchingRows(query, list.rowsById);
   useEffect(() => {
-    // Tickets that leave the view are deselected; "all matching" keeps the unloaded ones.
+    // Issues that leave the view are deselected; "all matching" keeps the unloaded ones.
     const ids = new Set(order.map((r) => r.id));
     const kept = [...selection.ids].filter(
       (id) => ids.has(id) || matching.extra.has(id),
@@ -266,14 +266,14 @@ export function ViewScreen(props: ViewScreenProps) {
 
   const writer = canWrite(data.role);
   const edits = useViewEdits({ data, list, scope: props.scope });
-  const [ticketDialog, setTicketDialog] = useState<TicketDialog>(null);
+  const [issueDialog, setIssueDialog] = useState<IssueDialog>(null);
   const openRef = useSearch({
     strict: false,
     select: (search: Record<string, unknown>) =>
-      typeof search.ticket === "string" ? search.ticket : undefined,
+      typeof search.issue === "string" ? search.issue : undefined,
   });
-  const openRow = useOpenTicketRow(openRef, list.rowsById, data.workspaceId);
-  const recordRecent = useRecordRecentTicket(data.workspaceId);
+  const openRow = useOpenIssueRow(openRef, list.rowsById, data.workspaceId);
+  const recordRecent = useRecordRecentIssue(data.workspaceId);
   const openId = openRow?.id;
   useEffect(() => {
     if (openId) recordRecent(openId);
@@ -282,7 +282,7 @@ export function ViewScreen(props: ViewScreenProps) {
     () =>
       [...selection.ids]
         .map((id) => rowOf(id))
-        .filter((r): r is TicketRow => !!r),
+        .filter((r): r is IssueRow => !!r),
     [selection.ids, rowOf],
   );
   useEffect(() => {
@@ -294,24 +294,24 @@ export function ViewScreen(props: ViewScreenProps) {
             data,
             scope: props.scope,
             bulk: edits.bulk,
-            dialog: (kind, target) => setTicketDialog({ kind, rows: target }),
+            dialog: (kind, target) => setIssueDialog({ kind, rows: target }),
           }
         : null,
     );
   }, [selectedRows, openRow, data, props.scope, edits.bulk]);
   useEffect(() => () => publishActionTarget(null), []);
 
-  const openInMode = useOpenTicket();
+  const openInMode = useOpenIssue();
   const go = useGo();
   const here = useRouterState({
     select: (s) => `${s.location.pathname}${s.location.searchStr}`,
   });
-  const openTicket = useCallback(
-    (row: TicketRow, mode: "default" | "page" | "tab" = "default") => {
-      const key = ticketKey(row, data);
+  const openIssue = useCallback(
+    (row: IssueRow, mode: "default" | "page" | "tab" = "default") => {
+      const key = issueKey(row, data);
       const ref = row.key ?? row.id;
       if (mode === "tab") {
-        window.open(`/${data.slug}/ticket/${ref}`, "_blank", "noopener");
+        window.open(`/${data.slug}/issue/${ref}`, "_blank", "noopener");
         return;
       }
       openInMode(
@@ -339,17 +339,17 @@ export function ViewScreen(props: ViewScreenProps) {
     layout: listLayout,
     activeLayout: layout,
     match,
-    newTicketProject: props.newTicketProjectId,
+    newIssueProject: props.newIssueProjectId,
     display,
     setDisplay,
     list,
     groups,
     order,
     selection,
-    myTickets,
+    myIssues,
     canEdit: writer,
     filterSets,
-    openTicket,
+    openIssue,
     apply: edits.apply,
     bulk: edits.bulk,
     tree,
@@ -361,13 +361,13 @@ export function ViewScreen(props: ViewScreenProps) {
       selectAll: () =>
         void matching.loadAll().then((ids) => selection.set(ids)),
     },
-    ticketDialog: (kind, rows) => setTicketDialog({ kind, rows }),
-    newTicketIn: (groupKey) =>
+    issueDialog: (kind, rows) => setIssueDialog({ kind, rows }),
+    newIssueIn: (groupKey) =>
       void navigate({
         to: ".",
         search: (prev: Record<string, unknown>) => ({
           ...prev,
-          newTicket: "1",
+          newIssue: "1",
           group: groupKey,
         }),
       } as never),
@@ -379,7 +379,7 @@ export function ViewScreen(props: ViewScreenProps) {
     layout: listLayout,
     scope: props.scope,
     filterSets,
-    newTicketProject: props.newTicketProjectId,
+    newIssueProject: props.newIssueProjectId,
   };
   const prefillRef = useRef(prefillView);
   prefillRef.current = prefillView;
@@ -449,7 +449,7 @@ export function ViewScreen(props: ViewScreenProps) {
           return true;
         case "ArrowDown":
         case "ArrowUp":
-          // With a ticket open in the panel, ↑/↓ step it through the view (06).
+          // With an issue open in the panel, ↑/↓ step it through the view (06).
           return openRef ? stepPanel(event.key) : moveFocus(event.key);
         case "ArrowLeft":
         case "ArrowRight":
@@ -457,7 +457,7 @@ export function ViewScreen(props: ViewScreenProps) {
         case "Enter": {
           const row = order.find((r) => r.id === selection.focused);
           if (!row) return false;
-          openTicket(row);
+          openIssue(row);
           return true;
         }
         default:
@@ -474,7 +474,7 @@ export function ViewScreen(props: ViewScreenProps) {
     if (index === -1 || !next) return index !== -1;
     selection.setFocused(next.id);
     // Stepping replaces the entry, so Back still closes the panel.
-    go(withTicket(here, next.key ?? ticketKey(next, data)), { replace: true });
+    go(withIssue(here, next.key ?? issueKey(next, data)), { replace: true });
     return true;
   };
 
@@ -499,7 +499,7 @@ export function ViewScreen(props: ViewScreenProps) {
     selection.setFocused(row.id);
     document
       .querySelector<HTMLElement>(
-        `[data-ticket="${CSS.escape(row.key ?? row.id)}"]`,
+        `[data-issue="${CSS.escape(row.key ?? row.id)}"]`,
       )
       ?.focus();
     return true;
@@ -705,7 +705,7 @@ export function ViewScreen(props: ViewScreenProps) {
               empty={groups.every((g) => g.count === 0 && g.rows.length === 0)}
               filtered={filterSets.some((s) => s.conditions.length > 0)}
               search={debouncedSearch}
-              myTicketsEmpty={fixed.empty}
+              myIssuesEmpty={fixed.empty}
               onClear={() =>
                 setFilters({ ...effective.filters, conditions: [] })
               }
@@ -727,10 +727,7 @@ export function ViewScreen(props: ViewScreenProps) {
           <BulkBar progress={edits.progress} />
         </div>
       </div>
-      <TicketDialogs
-        dialog={ticketDialog}
-        onClose={() => setTicketDialog(null)}
-      />
+      <IssueDialogs dialog={issueDialog} onClose={() => setIssueDialog(null)} />
       {dialog?.kind === "create" && (
         <SaveViewDialog
           open

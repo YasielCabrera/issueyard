@@ -2,14 +2,14 @@
 // reducers and signed the way Connect signs them (Q18 `context.signer`).
 // Tests only; no screen imports this file.
 import { Project } from "document-models/project";
-import { Ticket } from "document-models/ticket";
+import { Issue } from "document-models/issue";
 import { Workspace } from "document-models/workspace";
 import { projectDefaults } from "../../../document-models/project/defaults.js";
 import type {
   ProjectDocument,
-  TicketAction,
-  TicketDocument,
-  TicketState,
+  IssueAction,
+  IssueDocument,
+  IssueState,
   WorkspaceData,
   WorkspaceDocument,
 } from "../../lib/workspace.js";
@@ -133,15 +133,15 @@ export function apply<D extends { state: unknown }>(
   );
 }
 
-export function ticket(
-  options: Partial<TicketState> & { by?: string; id?: string } = {},
-): TicketDocument {
-  let document = Ticket.utils.createDocument();
+export function issue(
+  options: Partial<IssueState> & { by?: string; id?: string } = {},
+): IssueDocument {
+  let document = Issue.utils.createDocument();
   document.header.id = options.id ?? nextId("tk");
-  document = Ticket.reducer(
+  document = Issue.reducer(
     document,
     signed(
-      Ticket.actions.initTicket({
+      Issue.actions.initIssue({
         projectId: options.projectId ?? "pr",
         title: options.title ?? "Fix login redirect",
         description: options.description ?? "",
@@ -161,19 +161,19 @@ export function ticket(
   return document;
 }
 
-/** A ticket store whose dispatch applies actions with the ticket reducer. */
-export function ticketStore(initial: TicketDocument, address = ALICE) {
+/** An issue store whose dispatch applies actions with the issue reducer. */
+export function issueStore(initial: IssueDocument, address = ALICE) {
   let document = initial;
-  const dispatched: TicketAction[] = [];
+  const dispatched: IssueAction[] = [];
   return {
     get document() {
       return document;
     },
     dispatched,
-    dispatch(action: TicketAction | TicketAction[]) {
+    dispatch(action: IssueAction | IssueAction[]) {
       for (const a of Array.isArray(action) ? action : [action]) {
         dispatched.push(a);
-        document = Ticket.reducer(document, signed(a, address));
+        document = Issue.reducer(document, signed(a, address));
       }
     },
   };
@@ -226,7 +226,7 @@ export function workspaceData(
     slug: doc.state.global.slug ?? "acme",
     workspace: doc,
     projects: [],
-    tickets: [],
+    issues: [],
     plans: [],
     me: ALICE,
     role,

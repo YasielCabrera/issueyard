@@ -21,7 +21,7 @@ const MOVE = `mutation ($workspaceId: PHID!, $phase: MovePhase!, $peerUrl: URL!)
   moveWorkspace(workspaceId: $workspaceId, phase: $phase, peerUrl: $peerUrl) { phase pendingOperations }
 }`;
 const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listTickets(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id key }
   }
 }`;
@@ -45,9 +45,9 @@ const phase = (caller: TestIdentity, phase: string, peerUrl = CLOUD) =>
 const rows = async () =>
   (
     await tracker.call<{
-      listTickets: { rows: { id: string; key: string | null }[] };
+      listIssues: { rows: { id: string; key: string | null }[] };
     }>(LIST, { workspaceId: team.workspaceId, projectId }, alice)
-  ).data?.listTickets.rows ?? [];
+  ).data?.listIssues.rows ?? [];
 
 const keysOf = async () =>
   (await rows())
@@ -68,7 +68,7 @@ beforeAll(async () => {
   projectId = await tracker.createProject(alice, team, "MV");
   await tracker.addMember(team, bob, "members");
   await tracker.addMember(team, carol, "admins");
-  await tracker.createTicket(team, projectId, "before the move");
+  await tracker.createIssue(team, projectId, "before the move");
   await until(keysOf, (keys) => keys.length === 1, 15_000);
 }, 180_000);
 
@@ -110,7 +110,7 @@ describe("the freeze", () => {
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
 
-    await tracker.createTicket(team, projectId, "during the freeze");
+    await tracker.createIssue(team, projectId, "during the freeze");
     await until(rows, (found) => found.length === 2, 15_000);
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     expect(await keysOf()).toEqual(["MV-1"]);
@@ -118,7 +118,7 @@ describe("the freeze", () => {
     await tracker.stop();
     tracker = await startTracker({ dataDir, keepData: true });
     await identities();
-    await tracker.createTicket(team, projectId, "after a restart");
+    await tracker.createIssue(team, projectId, "after a restart");
     await until(rows, (found) => found.length === 3, 15_000);
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     expect(await keysOf()).toEqual(["MV-1"]);
@@ -131,7 +131,7 @@ describe("the freeze", () => {
       "MV-3",
     ]);
 
-    await tracker.createTicket(team, projectId, "resumed");
+    await tracker.createIssue(team, projectId, "resumed");
     expect(await until(keysOf, (keys) => keys.length === 4, 15_000)).toContain(
       "MV-4",
     );

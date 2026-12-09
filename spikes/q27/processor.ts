@@ -127,7 +127,7 @@ async function up(db: IRelationalDb<DB>) {
 /**
  * The read-only index: one namespace for every drive, each operation claimed
  * by id and index, and one row per document kept at the state of its highest global
- * operation index, as `ticket-index` keeps `head_operation_index`.
+ * operation index, as `issue-index` keeps `head_operation_index`.
  */
 class Q27Index extends RelationalDbProcessor<DB> {
   readonly #hostKey: string;

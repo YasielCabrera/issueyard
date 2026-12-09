@@ -7,7 +7,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { OperationWithContext } from "document-model";
 import { PlanV1 } from "../../../document-models/plan/index.js";
-import { TicketV1 } from "../../../document-models/ticket/index.js";
+import { IssueV1 } from "../../../document-models/issue/index.js";
 import {
   ALICE,
   AT,
@@ -158,9 +158,9 @@ export async function world(
     };
   };
 
-  const ticketActions = TicketV1.actions;
+  const issueActions = IssueV1.actions;
   const planActions = PlanV1.actions;
-  let ticketDoc = TicketV1.utils.createDocument() as unknown as Doc;
+  let issueDoc = IssueV1.utils.createDocument() as unknown as Doc;
   let planDoc = PlanV1.utils.createDocument() as unknown as Doc;
 
   const publish = (id: string, type: string, doc: Doc) =>
@@ -174,7 +174,7 @@ export async function world(
     workspace,
     project,
     rosters: ROSTERS,
-    actions: { ticket: ticketActions, plan: planActions },
+    actions: { issue: issueActions, plan: planActions },
     /** Sets a roster's members. */
     setRoster(name: keyof typeof ROSTERS, members: string[]) {
       states.set(ROSTERS[name], {
@@ -190,15 +190,12 @@ export async function world(
         state: { members: rosterMembers },
       });
     },
-    /** Delivers a ticket operation signed by `signer`; returns the entry. */
-    async ticket(action: unknown, signer: string, appKey?: string) {
+    /** Delivers an issue operation signed by `signer`; returns the entry. */
+    async issue(action: unknown, signer: string, appKey?: string) {
       const signed = signedBy(action as never, signer, appKey);
-      ticketDoc = TicketV1.reducer(
-        ticketDoc as never,
-        signed,
-      ) as unknown as Doc;
-      const entry = entryOf("issueyard/ticket", ticketDoc);
-      publish(ticketDoc.header.id, "issueyard/ticket", ticketDoc);
+      issueDoc = IssueV1.reducer(issueDoc as never, signed) as unknown as Doc;
+      const entry = entryOf("issueyard/issue", issueDoc);
+      publish(issueDoc.header.id, "issueyard/issue", issueDoc);
       if (!unseen) await engine.onOperations([entry]);
       return entry;
     },
@@ -248,20 +245,20 @@ export async function world(
         }),
       ]);
     },
-    get ticketId() {
-      return ticketDoc.header.id;
+    get issueId() {
+      return issueDoc.header.id;
     },
     get planId() {
       return planDoc.header.id;
     },
-    ticketState: () => ticketDoc.state.global as Record<string, any>,
+    issueState: () => issueDoc.state.global as Record<string, any>,
     async create(
       signer = ALICE,
       input: Record<string, unknown> = {},
       appKey?: string,
     ) {
-      return this.ticket(
-        ticketActions.initTicket({
+      return this.issue(
+        issueActions.initIssue({
           projectId: PROJECT,
           title: "Fix login redirect",
           description: "",
@@ -278,8 +275,8 @@ export async function world(
       );
     },
     comment(id: string, body: string, signer = ALICE, input = {}) {
-      return this.ticket(
-        ticketActions.addComment({
+      return this.issue(
+        issueActions.addComment({
           id,
           body,
           internal: false,

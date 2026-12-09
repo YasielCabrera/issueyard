@@ -89,12 +89,12 @@ describe("widget bodies", () => {
   it("shows the count with the measure it was asked in", async () => {
     const api = new FakeDashboardsApi();
     api.count = { value: 12, measure: "POINTS" };
-    show(api, "ticket_count", { measure: "POINTS" });
-    expect((await screen.findByTestId("ticket-count-value")).textContent).toBe(
+    show(api, "issue_count", { measure: "POINTS" });
+    expect((await screen.findByTestId("issue-count-value")).textContent).toBe(
       "12",
     );
     expect(screen.getByText(t("dashboards.points"))).toBeTruthy();
-    expect(api.callsOf("ticketCount")[0].input).toMatchObject({
+    expect(api.callsOf("issueCount")[0].input).toMatchObject({
       measure: "POINTS",
       query: {
         workspaceId: "workspace-1",
@@ -114,7 +114,7 @@ describe("widget bodies", () => {
     const todo = await screen.findByText("Todo");
     expect(within(todo.closest("li")!).getByText("4")).toBeTruthy();
     expect(screen.getByText("Done")).toBeTruthy();
-    expect(api.callsOf("ticketBreakdown")[0].input).toMatchObject({
+    expect(api.callsOf("issueBreakdown")[0].input).toMatchObject({
       by: "STATUS",
     });
   });
@@ -181,9 +181,9 @@ describe("widget bodies", () => {
     api.feed = [
       {
         id: "1",
-        ticketId: "t1",
-        ticketKey: "IY-1",
-        ticketTitle: "A",
+        issueId: "t1",
+        issueKey: "IY-1",
+        issueTitle: "A",
         type: "comment_added",
         family: "COMMENT",
         actor: {
@@ -199,7 +199,7 @@ describe("widget bodies", () => {
     show(api, "activity_feed", { types: ["COMMENT"] });
     expect(
       await screen.findByText(
-        t("dashboards.activity.COMMENT", { actor: "Alice", ticket: "IY-1" }),
+        t("dashboards.activity.COMMENT", { actor: "Alice", issue: "IY-1" }),
       ),
     ).toBeTruthy();
     expect(api.callsOf("activityFeed")[0].input).toMatchObject({
@@ -245,14 +245,14 @@ describe("widget bodies", () => {
 
   it("keeps the last data and says it is offline when the network drops", async () => {
     const api = new FakeDashboardsApi();
-    show(api, "ticket_count");
-    await screen.findByTestId("ticket-count-value");
+    show(api, "issue_count");
+    await screen.findByTestId("issue-count-value");
     api.failNext = "NETWORK";
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
     expect(await screen.findByText(/Offline · updated/)).toBeTruthy();
-    expect(screen.getByTestId("ticket-count-value").textContent).toBe("7");
+    expect(screen.getByTestId("issue-count-value").textContent).toBe("7");
   });
 });
 
@@ -273,7 +273,7 @@ describe("github_sync_health", () => {
           intakeStatusId: "iy-todo",
           importClosedSince: null,
           isDefault: true,
-          publishNewTickets: false,
+          publishNewIssues: false,
         },
       ],
       syncStatus: [

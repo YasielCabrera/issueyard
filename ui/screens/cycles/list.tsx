@@ -327,7 +327,7 @@ function CycleGroup(props: {
             </span>
             <span
               className="w-16 text-muted-foreground"
-              data-testid={`cycle-tickets-${row.id}`}
+              data-testid={`cycle-issues-${row.id}`}
             >
               {row.progress.total}
             </span>

@@ -1,6 +1,6 @@
-// 05 "Sub-tickets": two devices, each offline, set parents that close a
+// 05 "Sub-issues": two devices, each offline, set parents that close a
 // loop neither could see. When both sync, the owner's automation clears the
-// parent of the ticket whose SET_PARENT is the later one, with reason LOOP,
+// parent of the issue whose SET_PARENT is the later one, with reason LOOP,
 // and the index's activity names why. The index is read from its store
 // after the Switchboard stops, since no API field serves activity before M5.
 import { PGlite } from "@electric-sql/pglite";
@@ -10,11 +10,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import { freshDataDir } from "../harness/switchboard/index.js";
 import {
@@ -52,7 +52,7 @@ async function device(name: string) {
       drive,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],
@@ -89,8 +89,8 @@ afterAll(async () => {
 describe("a parent loop made offline", () => {
   // AC 05-8
   it("ends with the later SET_PARENT's parent cleared by the bot and an activity entry saying why", async () => {
-    const a = await tracker!.createTicket(workspace, projectId, "Ticket A");
-    const b = await tracker!.createTicket(workspace, projectId, "Ticket B");
+    const a = await tracker!.createIssue(workspace, projectId, "Issue A");
+    const b = await tracker!.createIssue(workspace, projectId, "Issue B");
     const laptop = await device("laptop");
     const desktop = await device("desktop");
     for (const { peer, pull } of [laptop, desktop])
@@ -106,7 +106,7 @@ describe("a parent loop made offline", () => {
     const set = async (peer: ClientPeer, id: string, parentId: string) =>
       (
         await peer.client.write.execute(id, "main", [
-          Ticket.actions.setParent({
+          Issue.actions.setParent({
             parentId,
             at: new Date().toISOString(),
           }),
@@ -180,8 +180,8 @@ describe("a parent loop made offline", () => {
   }, 180_000);
 });
 
-/** The `activity` rows of a ticket, read from the stopped Switchboard's read-model store. */
-async function activityOf(ticketId: string) {
+/** The `activity` rows of an issue, read from the stopped Switchboard's read-model store. */
+async function activityOf(issueId: string) {
   const ph = join(dataDir, ".ph");
   const dir = readdirSync(ph)
     .filter((name) => /read/i.test(name))
@@ -200,8 +200,8 @@ async function activityOf(ticketId: string) {
         actor_kind: string;
         summary: unknown;
       }>(
-        `select type, actor_kind, summary from "${table_schema}".activity where ticket_id = $1 order by at`,
-        [ticketId],
+        `select type, actor_kind, summary from "${table_schema}".activity where issue_id = $1 order by at`,
+        [issueId],
       );
       rows.push(...found.rows);
     }

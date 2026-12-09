@@ -15,7 +15,7 @@ test(
     const count = (name: string) =>
       page
         .getByRole("region", { name, exact: true })
-        .getByTestId("ticket-count-value");
+        .getByTestId("issue-count-value");
     await expect(count(t("dashboards.overview.open"))).toHaveText("26", {
       timeout: 60_000,
     });

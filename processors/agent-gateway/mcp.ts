@@ -215,7 +215,7 @@ async function resolveSession(
     session: {
       agent,
       workspace,
-      access: agent.access === "READ_ONLY" ? "read-only" : "tickets",
+      access: agent.access === "READ_ONLY" ? "read-only" : "issues",
     },
   };
 }
@@ -322,7 +322,7 @@ async function answer(
       return fail(
         denied(
           "access_level",
-          "This agent is read-only. A member can pair a tickets agent in Settings → Agents.",
+          "This agent is read-only. A member can pair an issues agent in Settings → Agents.",
         ),
       );
     const shape = inputError(name, args);
@@ -336,7 +336,7 @@ async function answer(
           details: { retryAfter: slot.retryAfter, bucket: "writes" },
         });
     }
-    if (name === "iy_search" || (name === "iy_ticket_list" && args.query)) {
+    if (name === "iy_search" || (name === "iy_issue_list" && args.query)) {
       const limit = typeof args.limit === "number" ? args.limit : 10;
       const slot = consumeSearch(
         session.agent.onBehalfOf,

@@ -33,7 +33,7 @@ const OVERLAY = "view-overlay:fixed:workspace-1:workspace:all";
 
 describe("Open as view", () => {
   // AC 11-29
-  it("opens the All tab on the widget's filters, lists the tickets they match, offers Save as new view and changes no view document", async () => {
+  it("opens the All tab on the widget's filters, lists the issues they match, offers Save as new view and changes no view document", async () => {
     const user = userEvent.setup();
     const view = renderDashboards({ dashboardId: "overview" });
     const region = await screen.findByRole("region", {
@@ -58,7 +58,7 @@ describe("Open as view", () => {
       "statusCategory",
     ]);
     const counted = view.api
-      .callsOf("ticketCount")
+      .callsOf("issueCount")
       .map(
         (call) => (call.input as { query: { filters: unknown } }).query.filters,
       );
@@ -88,7 +88,7 @@ describe("Open as view", () => {
       await screen.findByRole("button", { name: t("views.edit.saveAs") }),
     ).toBeTruthy();
     const asked = index.calls
-      .filter((call) => call.method === "ticketGroups")
+      .filter((call) => call.method === "issueGroups")
       .map(
         (call) =>
           (call.input as { query: { filters: unknown[] } }).query.filters,

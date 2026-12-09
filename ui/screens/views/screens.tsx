@@ -1,5 +1,5 @@
-// The ticket list screens of 06 "Where tickets are listed": a project's list
-// (the All tab), All tickets and My tickets, each with its saved views.
+// The issue list screens of 06 "Where issues are listed": a project's list
+// (the All tab), All issues and My issues, each with its saved views.
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -114,24 +114,24 @@ function ProjectViews(props: { projectKey: string; viewId?: string }) {
   );
 }
 
-export function AllTicketsScreen(props: { viewId?: string }) {
+export function AllIssuesScreen(props: { viewId?: string }) {
   return (
-    <InWorkspace screen="screen.allTickets">
-      <AllTickets {...props} />
+    <InWorkspace screen="screen.allIssues">
+      <AllIssues {...props} />
     </InWorkspace>
   );
 }
 
 const WORKSPACE_SCOPE = { kind: "workspace" } as const;
 
-function AllTickets(props: { viewId?: string }) {
+function AllIssues(props: { viewId?: string }) {
   const data = useViewsWorkspace()!;
   const navigate = useNavigate();
   const fixed = useMemo<FixedView[]>(
     () => [
       {
         id: "all",
-        label: t("views.tabs.allTickets"),
+        label: t("views.tabs.allIssues"),
         base: fixedBase("board"),
         fixedFilters: [],
       },
@@ -161,47 +161,47 @@ function AllTickets(props: { viewId?: string }) {
   );
 }
 
-export function MyTicketsScreen() {
+export function MyIssuesScreen() {
   return (
-    <InWorkspace screen="screen.myTickets">
-      <MyTickets />
+    <InWorkspace screen="screen.myIssues">
+      <MyIssues />
     </InWorkspace>
   );
 }
 
-const MY_TAB = "issueyard:my-tickets-tab";
+const MY_TAB = "issueyard:my-issues-tab";
 
-/** The My tickets tabs and their fixed filters (06 "Where tickets are listed"). */
-export function myTicketsTabs(): FixedView[] {
+/** The My issues tabs and their fixed filters (06 "Where issues are listed"). */
+export function myIssuesTabs(): FixedView[] {
   return [
     {
       id: "assigned",
       label: t("views.tabs.assigned"),
-      base: fixedBase("myTickets"),
+      base: fixedBase("myIssues"),
       fixedFilters: [oneCondition("assignee", "me")],
-      myTickets: true,
+      myIssues: true,
       empty: "assigned",
     },
     {
       id: "created",
       label: t("views.tabs.created"),
-      base: fixedBase("myTickets"),
+      base: fixedBase("myIssues"),
       fixedFilters: [oneCondition("creator", "me")],
-      myTickets: true,
+      myIssues: true,
       empty: "created",
     },
     {
       id: "agent",
       label: t("views.tabs.agent"),
-      base: fixedBase("myTickets"),
+      base: fixedBase("myIssues"),
       fixedFilters: [oneCondition("agent", "mine")],
-      myTickets: true,
+      myIssues: true,
       empty: "agent",
     },
   ];
 }
 
-function MyTickets() {
+function MyIssues() {
   const data = useViewsWorkspace()!;
   const navigate = useNavigate();
   const [tab, setTab] = useState(() => {
@@ -211,7 +211,7 @@ function MyTickets() {
       return "assigned";
     }
   });
-  const fixed = useMemo(() => myTicketsTabs(), []);
+  const fixed = useMemo(() => myIssuesTabs(), []);
 
   return (
     <ViewScreen
@@ -241,7 +241,7 @@ function MyTickets() {
 
 /**
  * `/$workspace` itself (12 §6): the account's last project board, else My
- * tickets. A workspace with no project yet shows "Create your first project"
+ * issues. A workspace with no project yet shows "Create your first project"
  * (12 §4.2).
  */
 export function WorkspaceHome() {
@@ -253,7 +253,7 @@ export function WorkspaceHome() {
   useEffect(() => {
     if (!data || empty || last === undefined) return;
     const project = data.projects.find((p) => p.id === last && !p.archived);
-    // Keep the query, so a new-ticket dialog open on this page survives the
+    // Keep the query, so a new-issue dialog open on this page survives the
     // redirect that follows the first project.
     const search = (prev: { [key: string]: string | undefined }) => prev;
     if (project)

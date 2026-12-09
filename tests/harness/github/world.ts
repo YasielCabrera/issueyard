@@ -11,7 +11,7 @@ import type { Action, OperationWithContext, PHDocument } from "document-model";
 import { generateId } from "document-model";
 import { Project } from "../../../document-models/project/index.js";
 import { projectDefaults } from "../../../document-models/project/defaults.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
 import { signedBy } from "../../../document-models/shared/testing.js";
 import { GitHubDouble, type RepoState } from "./index.js";
@@ -41,10 +41,10 @@ import { TokenStore } from "../../../processors/github-sync/store.js";
 import { clearHostCache } from "../../../processors/github-sync/hosts.js";
 import {
   projectOf,
-  ticketOf,
+  issueOf,
   workspaceOf,
   type ProjectView,
-  type TicketView,
+  type IssueView,
   type WorkspaceView,
 } from "../../../processors/github-sync/views.js";
 
@@ -74,7 +74,7 @@ const MODELS: Record<
     utils: { createDocument(): unknown };
   }
 > = {
-  "issueyard/ticket": Ticket,
+  "issueyard/issue": Issue,
   "issueyard/project": Project,
   "issueyard/workspace": Workspace,
 };
@@ -172,7 +172,7 @@ export class World {
         return ids.map((id) => this.numbers.indexOf(id) + 1);
       },
       sortKeys: async (projectId, statusId) =>
-        this.tickets()
+        this.issues()
           .filter((t) => t.projectId === projectId && t.statusId === statusId)
           .map((t) => t.sortKey),
       hostKey: () => BOT_KEY,
@@ -185,7 +185,7 @@ export class World {
           .execute();
         return new Map(rows.map((row) => [row.id, row.markdown]));
       },
-      ticketByKey: async (workspaceId, projectKey, number) => {
+      issueByKey: async (workspaceId, projectKey, number) => {
         const project = [...this.docs.values()]
           .map((doc) => projectOf(doc))
           .find(
@@ -194,26 +194,26 @@ export class World {
               p.key?.toLowerCase() === projectKey.toLowerCase(),
           );
         return project
-          ? this.tickets().find(
+          ? this.issues().find(
               (t) =>
                 t.projectId === project.id &&
                 (t as { number?: number | null }).number === number,
             )?.id
           : undefined;
       },
-      ticketsWithLink: async (kind, key) =>
-        this.tickets()
+      issuesWithLink: async (kind, key) =>
+        this.issues()
           .filter((t) => t.links.some((l) => l.kind === kind && l.key === key))
           .map((t) => t.id),
       openPullLinks: async () =>
-        this.tickets().flatMap((t) =>
+        this.issues().flatMap((t) =>
           t.links
             .filter((l) => l.kind === "PULL_REQUEST" && l.state !== "merged")
-            .map((l) => ({ ticket_id: t.id, key: l.key })),
+            .map((l) => ({ issue_id: t.id, key: l.key })),
         ),
-      suppressPr: (ticketId, key) => this.automation.suppressPr(ticketId, key),
+      suppressPr: (issueId, key) => this.automation.suppressPr(issueId, key),
       workspaces: async () => this.ofType("issueyard/workspace"),
-      tickets: async () => this.ofType("issueyard/ticket"),
+      issues: async () => this.ofType("issueyard/issue"),
       projects: async () => this.ofType("issueyard/project"),
     };
     this.service = new GithubSyncService(
@@ -245,21 +245,21 @@ export class World {
         }),
       },
       {
-        ticketsInStatus: async (projectId, statusId) =>
-          this.tickets()
+        issuesInStatus: async (projectId, statusId) =>
+          this.issues()
             .filter((t) => t.projectId === projectId && t.statusId === statusId)
             .map((t) => ({ id: t.id, sort_key: t.sortKey })),
-        ticketsWithLabel: async () => [],
+        issuesWithLabel: async () => [],
         relationsTo: async () => [],
-        childrenOf: async (ticketId) =>
-          this.tickets()
+        childrenOf: async (issueId) =>
+          this.issues()
             .filter(
-              (t) => (t as { parentId?: string | null }).parentId === ticketId,
+              (t) => (t as { parentId?: string | null }).parentId === issueId,
             )
             .map((t) => ({ id: t.id, project_id: t.projectId })),
         archiveCandidates: async () => [],
-        ticketsInCycle: async () => [],
-        ticketsInInitiative: async () => [],
+        issuesInCycle: async () => [],
+        issuesInInitiative: async () => [],
       },
       {
         project: async () => undefined,
@@ -293,25 +293,25 @@ export class World {
               }
             : undefined;
         },
-        statusOf: async (ticketId) =>
-          this.docs.has(ticketId) ? this.ticket(ticketId).statusId : undefined,
+        statusOf: async (issueId) =>
+          this.docs.has(issueId) ? this.issue(issueId).statusId : undefined,
       },
       this.clock,
     );
-    this.automation.pushQueue = (ticketId, options) =>
-      this.service.enqueuePush(ticketId, {
+    this.automation.pushQueue = (issueId, options) =>
+      this.service.enqueuePush(issueId, {
         hold: options.hold as never,
       });
   }
 
-  /** Gives a ticket its number, as the allocator would. */
-  async assignNumber(ticketId: string, number: number): Promise<void> {
+  /** Gives an issue its number, as the allocator would. */
+  async assignNumber(issueId: string, number: number): Promise<void> {
     await this.apply(
-      ticketId,
+      issueId,
       [
-        Ticket.actions.assignNumber({
+        Issue.actions.assignNumber({
           number,
-          projectId: this.ticket(ticketId).projectId,
+          projectId: this.issue(issueId).projectId,
           at: this.clock.iso(),
         }),
       ],
@@ -367,7 +367,7 @@ export class World {
       } as unknown as OperationWithContext;
       this.delivered.push(entry);
       await this.service.onOperations([entry]);
-      if (doc.header.documentType === "issueyard/ticket")
+      if (doc.header.documentType === "issueyard/issue")
         await this.automation.onOperations([entry]);
     }
     return ok;
@@ -441,7 +441,7 @@ export class World {
   /** Registers an agent that acts for Alice; returns its key, which signs with `asAgent`. */
   async agent(
     options: Partial<{
-      access: "READ_ONLY" | "TICKETS";
+      access: "READ_ONLY" | "ISSUES";
       mayPostToGitHub: boolean;
     }> = {},
   ): Promise<string> {
@@ -455,7 +455,7 @@ export class World {
             label: "Claude Code on alice-laptop",
             appKey,
             onBehalfOf: ALICE,
-            access: options.access ?? "TICKETS",
+            access: options.access ?? "ISSUES",
             mayPostToGitHub: options.mayPostToGitHub ?? false,
             client: "issueyard-mcp",
             defaultProjectId: null,
@@ -641,7 +641,7 @@ export class World {
           intakeStatusId: options.intakeStatusId ?? "status-backlog",
           importClosedSince: options.importClosedSince ?? null,
           isDefault: false,
-          publishNewTickets: true,
+          publishNewIssues: true,
         },
         at: this.clock.iso(),
       }),
@@ -649,8 +649,8 @@ export class World {
     return id;
   }
 
-  /** A native ticket Alice creates in the project. */
-  async nativeTicket(
+  /** A native issue Alice creates in the project. */
+  async nativeIssue(
     input: Partial<{
       title: string;
       description: string;
@@ -659,12 +659,12 @@ export class World {
       assignees: { address?: string; githubLogin?: string }[];
     }> = {},
   ): Promise<string> {
-    const id = `ticket-${generateId().slice(0, 8)}`;
-    this.create("issueyard/ticket", id);
+    const id = `issue-${generateId().slice(0, 8)}`;
+    this.create("issueyard/issue", id);
     await this.as(ALICE, id, [
-      Ticket.actions.initTicket({
+      Issue.actions.initIssue({
         projectId: this.projectId,
-        title: input.title ?? "Native ticket",
+        title: input.title ?? "Native issue",
         description: input.description ?? "",
         revisionId: generateId(),
         statusId: input.statusId ?? "status-todo",
@@ -761,22 +761,22 @@ export class World {
     return projectOf(this.docs.get(id))!;
   }
 
-  ticket(id: string): TicketView {
-    return ticketOf(this.docs.get(id))!;
+  issue(id: string): IssueView {
+    return issueOf(this.docs.get(id))!;
   }
 
-  tickets(): TicketView[] {
+  issues(): IssueView[] {
     return [...this.docs.values()].flatMap((doc) => {
-      const ticket = ticketOf(doc);
-      return ticket ? [ticket] : [];
+      const issue = issueOf(doc);
+      return issue ? [issue] : [];
     });
   }
 
-  ticketOfGitHubIssue(
+  issueOfGitHubIssue(
     number: number,
     githubRepoId?: number,
-  ): TicketView | undefined {
-    return this.tickets().find(
+  ): IssueView | undefined {
+    return this.issues().find(
       (t) =>
         t.github?.number === number &&
         (githubRepoId == null || t.github.githubRepoId === githubRepoId),

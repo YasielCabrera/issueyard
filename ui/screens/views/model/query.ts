@@ -1,8 +1,8 @@
-// 06 "How a view builds its query": one TicketQuery per view.
+// 06 "How a view builds its query": one IssueQuery per view.
 import type {
   GroupField,
   OrderField,
-  TicketQuery,
+  IssueQuery,
 } from "../../../lib/index-api.js";
 import type { Display, GroupBy, ListLayout, OrderBy } from "./display.js";
 import type { FilterSet } from "./filters.js";
@@ -42,7 +42,7 @@ export function buildQuery(options: {
   display: Display;
   layout: ListLayout | "timeline";
   now?: Date;
-}): TicketQuery {
+}): IssueQuery {
   const list = options.display[options.layout];
   const search = options.search.trim();
   return {
@@ -60,7 +60,7 @@ export function buildQuery(options: {
       field: ORDER[list.ordering.field],
       direction: list.ordering.direction === "desc" ? "DESC" : "ASC",
     },
-    subTickets: list.subTickets.separate ? "ALL" : "TOP_LEVEL",
+    subIssues: list.subIssues.separate ? "ALL" : "TOP_LEVEL",
     dateWindow: null,
     ...viewerClock(options.now),
   };

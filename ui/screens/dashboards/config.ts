@@ -11,12 +11,12 @@ import {
 export const CONFIG_VERSION = 1;
 
 export const WIDGET_TYPES = [
-  "ticket_count",
+  "issue_count",
   "breakdown",
   "throughput",
   "burnup",
   "pulse",
-  "recent_tickets",
+  "recent_issues",
   "activity_feed",
   "initiative_progress",
   "github_sync_health",
@@ -65,7 +65,7 @@ export const OPEN_FILTERS: FilterSet = {
 };
 
 export const CONFIG_SPECS: Record<WidgetType, Record<string, KeySpec>> = {
-  ticket_count: {
+  issue_count: {
     filters: filters(OPEN_FILTERS),
     measure: choice(["COUNT", "POINTS"]),
   },
@@ -89,7 +89,7 @@ export const CONFIG_SPECS: Record<WidgetType, Record<string, KeySpec>> = {
     who: choice(["EVERYONE", "ME"]),
     filters: filters(),
   },
-  recent_tickets: {
+  recent_issues: {
     sort: choice(["CREATED", "UPDATED"]),
     limit: int(5, 50, 10),
     filters: filters(),

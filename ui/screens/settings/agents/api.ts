@@ -25,7 +25,7 @@ export type AgentUse = { id: string; lastUsedAt: string | null };
 
 export type NewPairing = {
   label: string;
-  access: "read-only" | "tickets";
+  access: "read-only" | "issues";
   mayPostToGitHub: boolean;
   defaultProjectId: string | null;
 };

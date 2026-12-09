@@ -2,7 +2,7 @@
 // "Moving a workspace to a cloud home", 04): the phases of `moveWorkspace` on
 // the hosted Switchboard and on desktop A, with the owner's Connect carrying
 // the drive to the cloud between them. Afterwards the cloud is the bot, the
-// desktop is a replica that signs nothing as the bot, and the next ticket is
+// desktop is a replica that signs nothing as the bot, and the next issue is
 // numbered by the cloud.
 import { describe, expect, it } from "vitest";
 import { topologyEnabled } from "./enabled.ts";
@@ -17,14 +17,14 @@ import { REPLICATION_MS } from "./replica-steps.ts";
 // DocumentAlreadyExistsError ("create requested revision 0 but the document
 // stream is at revision 3"). The second creation resets the global scope, so
 // the snapshot of both documents is the empty initial state (name "", key "",
-// workspaceId ""), the ticket index skips them, and every ticket then fails
+// workspaceId ""), the issue index skips them, and every issue then fails
 // with "The project ... isn't indexed yet". At the same instant the
 // read-model coordinator logs "Pre-ready read model indexing failed ...
 // duplicate key value violates unique constraint unique_doc_scope_branch" (two
 // jobs insert the document's first header snapshot). Only documents with
-// auth-scope operations (workspace, project) double; tickets arrive once. Ours
-// and fixed: the ticket index's concurrent instances inserted a project's
-// statuses twice (statuses_pk), see processors/ticket-index/processor.ts. A
+// auth-scope operations (workspace, project) double; issues arrive once. Ours
+// and fixed: the issue index's concurrent instances inserted a project's
+// statuses twice (statuses_pk), see processors/issue-index/processor.ts. A
 // second remote on a drive the cloud doesn't hold also holds every document
 // until the remote knows the peer's manifest, which `carry` passes in. When
 // the push is applied once, these tests fail as `it.fails` and the marker
@@ -64,7 +64,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
       );
       const peers: Awaited<ReturnType<typeof steps.connect>>["peer"][] = [];
       try {
-        const write = await steps.ticketWriter(owner, local);
+        const write = await steps.issueWriter(owner, local);
         const seeded: string[] = [];
         for (let n = 1; n <= 5; n += 1) seeded.push(await write(`seed ${n}`));
         for (const id of seeded)
@@ -87,7 +87,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
             .errors,
         ).toBeUndefined();
 
-        // A ticket made during the freeze keeps its provisional key.
+        // An issue made during the freeze keeps its provisional key.
         const waiting = await write("made during the freeze");
         await new Promise((resolve) => setTimeout(resolve, 8_000));
         expect(await keyOf(a.url, waiting)).toBeFalsy();
@@ -95,7 +95,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         // 3. Connect carries the drive to the cloud.
         await move.carry(owner.peer, `${world.homeUrl}/graphql`, driveId);
         const arrived = await eventually(
-          "the workspace's tickets on the cloud",
+          "the workspace's issues on the cloud",
           async () => {
             move.pullAll(owner.peer);
             const rows = await steps.rowsAt(world.homeUrl, alice, workspaceId);
@@ -200,9 +200,9 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
           appKeyA,
         );
 
-        // Tickets that waited get their numbers from the cloud.
+        // Issues that waited get their numbers from the cloud.
         const waitingKey = await eventually(
-          "the waiting ticket numbered by the cloud",
+          "the waiting issue numbered by the cloud",
           () => keyOf(world.homeUrl, waiting),
           REPLICATION_MS,
         );
@@ -214,7 +214,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
           REPLICATION_MS,
         );
 
-        // The next ticket is numbered by the cloud, and the desktop signs nothing as the bot.
+        // The next issue is numbered by the cloud, and the desktop signs nothing as the bot.
         const next = await write("after the move");
         const nextKey = await eventually(
           "the next number from the cloud",
@@ -289,7 +289,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         driveId,
       );
       try {
-        const write = await steps.ticketWriter(owner, local);
+        const write = await steps.issueWriter(owner, local);
         const first = await write("before");
         await eventually("numbered", () => keyOf(a.url, first));
         await move.phase(world, world.homeUrl, workspaceId, "PREPARE", a.url);
@@ -337,7 +337,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         expect(state!.switchboard.appKey).toBe(info);
         expect(await keyOf(world.homeUrl, first)).toBeFalsy();
         expect(
-          await eventually("the waiting ticket numbered", () =>
+          await eventually("the waiting issue numbered", () =>
             keyOf(a.url, waiting),
           ),
         ).toBe("MV-2");

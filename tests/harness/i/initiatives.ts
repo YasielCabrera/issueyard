@@ -1,7 +1,7 @@
 /**
  * Initiative operations as the index receives them, produced by the real
  * reducers: each call reduces the document, then wraps the resulting state in
- * a delivery like `tests/harness/operations/documents.ts` does for tickets.
+ * a delivery like `tests/harness/operations/documents.ts` does for issues.
  */
 import type { OperationWithContext } from "document-model";
 import { InitiativeV1 } from "../../../document-models/initiative/index.js";

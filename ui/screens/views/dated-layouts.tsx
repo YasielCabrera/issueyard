@@ -1,11 +1,11 @@
 // The timeline and calendar layouts' data (06 "What each layout requests"):
-// `listTickets` with a `dateWindow`, a group count and a paged request for
+// `listIssues` with a `dateWindow`, a group count and a paged request for
 // the rows without dates. Their rows refresh on `indexChanges` and show the
 // user's own edits through the view's overlay, like the board's.
 import { useCallback, useMemo, useState } from "react";
 import { addDays } from "../../../packages/planning/src/index.js";
 import type { FilterSet } from "../../../packages/filters/src/schema.js";
-import type { TicketQuery, TicketRow } from "../../lib/index-api.js";
+import type { IssueQuery, IssueRow } from "../../lib/index-api.js";
 import { CalendarLayout, calendarDays } from "./calendar.js";
 import { useMatchCount, useRowPages } from "./data/use-dated-rows.js";
 import { TimelineLayout, PX_PER_DAY, type TimelineScale } from "./timeline.js";
@@ -34,7 +34,7 @@ const noDate = (field: string) => ({
 function useShows(view: ViewApi) {
   const { scope, filterSets, match, display } = view;
   return useCallback(
-    (row: TicketRow) =>
+    (row: IssueRow) =>
       (display.showArchived || !row.archivedAt) &&
       (scope.kind !== "project" || row.projectId === scope.projectId) &&
       matchesFilters(row, filterSets, match),
@@ -62,7 +62,7 @@ function useBaseQuery(
 }
 
 /** The query for rows without `fields`, and no window. */
-const withoutDates = (base: TicketQuery, fields: string[]): TicketQuery => ({
+const withoutDates = (base: IssueQuery, fields: string[]): IssueQuery => ({
   ...base,
   dateWindow: null,
   filters: [
@@ -157,7 +157,7 @@ export function TimelineScreen(props: {
       onDates={(row, dates: Dates) =>
         void view.bulk([row], { kind: "dates", ...dates })
       }
-      onOpen={(row) => view.openTicket(row)}
+      onOpen={(row) => view.openIssue(row)}
     />
   );
 }
@@ -238,8 +238,8 @@ export function CalendarScreen(props: {
       onDates={(row, dates: Dates) =>
         void view.bulk([row], { kind: "dates", ...dates })
       }
-      onOpen={(row) => view.openTicket(row)}
-      onNewTicket={(day) => view.newTicketIn(`${field}:${day}`)}
+      onOpen={(row) => view.openIssue(row)}
+      onNewIssue={(day) => view.newIssueIn(`${field}:${day}`)}
       onAnchor={setAnchor}
       onShowUnscheduled={(on) => setCalendar({ showUnscheduled: on })}
       onMoreUnscheduled={() => void unscheduled.loadMore()}

@@ -50,7 +50,7 @@ const V1_MODULES = [
   shipped.InitiativeV1,
   shipped.PlanV1,
   shipped.ProjectV1,
-  shipped.TicketV1,
+  shipped.IssueV1,
   shipped.ViewV1,
   shipped.WorkspaceV1,
 ];

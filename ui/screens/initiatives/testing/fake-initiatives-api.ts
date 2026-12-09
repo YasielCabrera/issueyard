@@ -171,7 +171,7 @@ export class FakeInitiativesApi implements InitiativesApi {
     return () => void this.listeners.delete(onChange);
   }
 
-  /** Tells every watcher that a ticket or initiative changed. */
+  /** Tells every watcher that an issue or initiative changed. */
   emit() {
     for (const listener of this.listeners) listener();
   }

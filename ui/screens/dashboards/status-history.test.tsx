@@ -30,7 +30,7 @@ function renderSection(api: FakeDashboardsApi) {
   return render(
     <TooltipProvider>
       <DashboardsApiProvider api={api}>
-        <StatusHistorySection ticketId="t1" workspaceId="w1" />
+        <StatusHistorySection issueId="t1" workspaceId="w1" />
       </DashboardsApiProvider>
     </TooltipProvider>,
   );
@@ -38,7 +38,7 @@ function renderSection(api: FakeDashboardsApi) {
 
 describe("Status history", () => {
   // AC 11-23
-  it("shows lead and cycle time for a ticket that went Todo, In Progress, Done", async () => {
+  it("shows lead and cycle time for an issue that went Todo, In Progress, Done", async () => {
     const api = new FakeDashboardsApi();
     api.history = [
       stretch(
@@ -69,7 +69,7 @@ describe("Status history", () => {
   });
 
   // AC 11-23
-  it("shows no section for a ticket that has only been in Backlog", async () => {
+  it("shows no section for an issue that has only been in Backlog", async () => {
     const api = new FakeDashboardsApi();
     api.history = [
       stretch("backlog", "BACKLOG", "2026-12-01T00:00:00.000Z", null),
@@ -130,7 +130,7 @@ describe("statusMetrics", () => {
     expect(metrics.cycleMs).toBeNull();
   });
 
-  it("counts a negative stretch as 0 and a ticket completed without starting has no cycle time", () => {
+  it("counts a negative stretch as 0 and an issue completed without starting has no cycle time", () => {
     const metrics = statusMetrics(
       [
         stretch(

@@ -15,11 +15,11 @@ import { notifierFactoryBuilder } from "../../processors/notifier/index.js";
 import { sharingFactoryBuilder } from "../../processors/sharing/index.js";
 import { processorFactoryBuilders } from "../../processors/switchboard.js";
 import {
-  TicketIndex,
-  ticketIndexFactoryBuilder,
-} from "../../processors/ticket-index/index.js";
-import { TABLES } from "../../processors/ticket-index/migrations.js";
-import type { DB } from "../../processors/ticket-index/schema.js";
+  IssueIndex,
+  issueIndexFactoryBuilder,
+} from "../../processors/issue-index/index.js";
+import { TABLES } from "../../processors/issue-index/migrations.js";
+import type { DB } from "../../processors/issue-index/schema.js";
 import { documents } from "../harness/operations/documents.js";
 import { BOT_KEY } from "../harness/operations/fixtures.js";
 
@@ -51,7 +51,7 @@ describe("processors", () => {
   it("register with the startFrom and replayState of 02, and a replay adds no row", async () => {
     db = createTestRelationalDb();
     expect(processorFactoryBuilders).toEqual([
-      ticketIndexFactoryBuilder,
+      issueIndexFactoryBuilder,
       allocatorFactoryBuilder,
       automationFactoryBuilder,
       agentGatewayFactoryBuilder,
@@ -73,7 +73,7 @@ describe("processors", () => {
         replayState,
       })),
     ).toEqual([
-      { id: "ticket-index", startFrom: "beginning", replayState: "exact" },
+      { id: "issue-index", startFrom: "beginning", replayState: "exact" },
       { id: "allocator", startFrom: "beginning", replayState: "latest" },
       { id: "automation", startFrom: "current", replayState: "latest" },
       { id: "agent-gateway", startFrom: "current", replayState: "latest" },
@@ -90,23 +90,23 @@ describe("processors", () => {
       "allocator",
       "automation",
       "github-sync",
+      "issue-index",
       "notifier",
       "sharing",
-      "ticket-index",
     ]);
 
     // A code change in Vetra drops the cursors and replays every operation.
     const docs = documents();
-    const index = records[0].processor as TicketIndex;
+    const index = records[0].processor as IssueIndex;
     const history = [
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
-      docs.initTicket("t1", "p1"),
-      docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Renamed")),
+      docs.initIssue("t1", "p1"),
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "Renamed")),
       docs.assignNumber("t1", 1),
     ];
     const count = async () => {
-      const store = await db!.createNamespace<DB>(TicketIndex.getNamespace(""));
+      const store = await db!.createNamespace<DB>(IssueIndex.getNamespace(""));
       const counts: Record<string, number> = {};
       for (const table of TABLES.filter(
         (t) => t !== "index_changes" && t !== "index_errors",
@@ -125,20 +125,20 @@ describe("processors", () => {
     const once = await count();
     await index.onOperations(history);
     expect(await count()).toEqual(once);
-    expect(once.tickets).toBe(1);
+    expect(once.issues).toBe(1);
   });
 
   // AC 02-10
-  it("turns one ticket creation on a Switchboard with three drives into one row per table and one ASSIGN_NUMBER", async () => {
+  it("turns one issue creation on a Switchboard with three drives into one row per table and one ASSIGN_NUMBER", async () => {
     db = createTestRelationalDb();
     const docs = documents();
     const indexStore = await db.createNamespace<DB>(
-      TicketIndex.getNamespace(""),
+      IssueIndex.getNamespace(""),
     );
     const indexes = ["d1", "d2", "d3"].map(
       (drive) =>
-        new TicketIndex(
-          TicketIndex.getNamespace(""),
+        new IssueIndex(
+          IssueIndex.getNamespace(""),
           {},
           indexStore,
           drive,
@@ -171,7 +171,7 @@ describe("processors", () => {
         await processor.onOperations(entries);
     };
     await deliver([docs.initWorkspace(), docs.initProject("p1", "IY")]);
-    await deliver([docs.initTicket("t1", "p1")]);
+    await deliver([docs.initIssue("t1", "p1")]);
     const assigned = dispatched.filter(
       (action) => action.type === "ASSIGN_NUMBER",
     );
@@ -180,9 +180,9 @@ describe("processors", () => {
       docs.assignNumber("t1", (assigned[0].input as { number: number }).number),
     ]);
     for (const table of [
-      "tickets",
-      "ticket_keys",
-      "ticket_search_text",
+      "issues",
+      "issue_keys",
+      "issue_search_text",
       "status_history",
     ] as const)
       expect(

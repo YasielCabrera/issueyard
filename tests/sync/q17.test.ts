@@ -6,10 +6,10 @@
 // this suite fails and Q17 is run again.
 //
 // Fixture 4 is a document whose state grows with every operation, the shape
-// the ticket-number registry had on the project document before README D9
+// the issue-number registry had on the project document before README D9
 // moved it off (2026-12-02). No issueyard document grows that way now, so
 // the fixture tracks the platform limit: it merges at 1,000 operations (the
-// default run) and is dead-lettered at 10,000 (TL_SYNC_FULL=1, about 8 more
+// default run) and is dead-lettered at 10,000 (ISSUEYARD_SYNC_FULL=1, about 8 more
 // minutes).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -24,7 +24,7 @@ import {
 } from "./q17-fixtures.js";
 
 const sizes =
-  process.env.TL_SYNC_FULL === "1"
+  process.env.ISSUEYARD_SYNC_FULL === "1"
     ? FULL_SIZES
     : { ...FULL_SIZES, registry: 1_000 };
 const SEED = 17;

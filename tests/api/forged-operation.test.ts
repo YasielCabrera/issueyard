@@ -10,8 +10,8 @@ import {
   AutomationService,
   type AutomationDB,
 } from "../../processors/automation/service.js";
-import { TicketIndex } from "../../processors/ticket-index/processor.js";
-import type { DB as IndexDB } from "../../processors/ticket-index/schema.js";
+import { IssueIndex } from "../../processors/issue-index/processor.js";
+import type { DB as IndexDB } from "../../processors/issue-index/schema.js";
 import { inboxWorld } from "../harness/inbox/index.js";
 import { ROSTERS, documents } from "../harness/operations/documents.js";
 import {
@@ -43,9 +43,9 @@ describe("forged operations", () => {
   it("ignores a bot-only operation a member signs in every processor, and the index marks the document", async () => {
     db = createTestRelationalDb();
     const docs = documents();
-    const indexStore = await db.createNamespace<IndexDB>("TicketIndex");
-    const index = new TicketIndex(
-      "TicketIndex",
+    const indexStore = await db.createNamespace<IndexDB>("IssueIndex");
+    const index = new IssueIndex(
+      "IssueIndex",
       {},
       indexStore,
       "d",
@@ -87,13 +87,13 @@ describe("forged operations", () => {
         info: () => Promise.resolve(workspace),
       },
       {
-        ticketsInStatus: none,
-        ticketsWithLabel: none,
+        issuesInStatus: none,
+        issuesWithLabel: none,
         relationsTo: none,
         childrenOf: none,
         archiveCandidates: none,
-        ticketsInCycle: none,
-        ticketsInInitiative: none,
+        issuesInCycle: none,
+        issuesInInitiative: none,
       },
       {
         project: () => Promise.resolve(undefined),
@@ -106,17 +106,17 @@ describe("forged operations", () => {
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
     ]);
-    const created = docs.initTicket("t1", "p1");
+    const created = docs.initIssue("t1", "p1");
     await index.onOperations([created]);
-    // The member's ticket is adopted once; the forged operations add nothing.
+    // The member's issue is adopted once; the forged operations add nothing.
     await automation.onOperations([created]);
     sent.length = 0;
     const forged = [
-      docs.ticketOp("t1", "ASSIGN_NUMBER", (s) => (s.number = 9), {
+      docs.issueOp("t1", "ASSIGN_NUMBER", (s) => (s.number = 9), {
         input: { number: 9, projectId: "p1" },
         signer: { address: ALICE, appKey: ALICE_KEY },
       }),
-      docs.ticketOp("t1", "RENUMBER", (s) => (s.number = 10), {
+      docs.issueOp("t1", "RENUMBER", (s) => (s.number = 10), {
         input: { number: 10, projectId: "p1", replaces: 9 },
         signer: { address: BOT_ADDRESS, appKey: "did:key:another-app" },
       }),
@@ -126,7 +126,7 @@ describe("forged operations", () => {
     expect(dispatched).toEqual([]);
     expect(sent).toEqual([]);
     const counters = await allocatorStore
-      .selectFrom("ticket_numbers")
+      .selectFrom("issue_numbers")
       .selectAll()
       .execute();
     expect(counters).toEqual([]);
@@ -146,7 +146,7 @@ describe("forged operations", () => {
       await world.deliver(
         docs.initWorkspace(),
         docs.initProject("p1", "IY"),
-        docs.initTicket("t1", "p1"),
+        docs.initIssue("t1", "p1"),
         docs.assignNumber("t1", 1),
       );
       const before = await store.selectFrom("projects").selectAll().execute();
@@ -177,7 +177,7 @@ describe("forged operations", () => {
         user: { address: BOT_ADDRESS, chainId: 1, networkId: "eip155" },
         app: { name: "x", key: "did:key:other" },
       };
-      const importedComment = docs.ticketOp(
+      const importedComment = docs.issueOp(
         "t1",
         "IMPORT_REMOTE_COMMENT",
         (s) =>

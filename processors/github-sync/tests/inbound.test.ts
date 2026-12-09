@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { activityFor } from "../../../packages/activity/src/index.js";
 import { Project } from "../../../document-models/project/index.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import type { RepoState } from "../../../tests/harness/github/index.js";
 import { merge } from "../merge.js";
-import { mergeTicketOf, remoteOf, type GitHubIssueJson } from "../engine.js";
+import { mergeIssueOf, remoteOf, type GitHubIssueJson } from "../engine.js";
 import {
   ALICE,
   BOB,
@@ -65,12 +65,12 @@ describe("polling", () => {
   it("applies a title edited on GitHub after the next run, with an activity entry that names no GitHub user", async () => {
     const { repo } = await imported();
     world.github.editGitHubIssue(repo, 2, { title: "Renamed on GitHub" });
-    const ticket = world.ticketOfGitHubIssue(2)!;
+    const issue = world.issueOfGitHubIssue(2)!;
     await poll();
-    expect(world.ticket(ticket.id).title).toBe("Renamed on GitHub");
+    expect(world.issue(issue.id).title).toBe("Renamed on GitHub");
 
     const operations = (
-      world.docs.get(ticket.id)!.operations as Record<string, never[]>
+      world.docs.get(issue.id)!.operations as Record<string, never[]>
     ).global as {
       action: { type: string; input: unknown };
       index: number;
@@ -78,7 +78,7 @@ describe("polling", () => {
     }[];
     const apply = operations.at(-1)!;
     expect(apply.action.type).toBe("APPLY_REMOTE");
-    const before = { ...fieldsOf(ticket), title: "Issue 2" };
+    const before = { ...fieldsOf(issue), title: "Issue 2" };
     const entry = activityFor(
       {
         type: "APPLY_REMOTE",
@@ -86,7 +86,7 @@ describe("polling", () => {
         signerAddress: null,
       },
       before,
-      fieldsOf(world.ticket(ticket.id)),
+      fieldsOf(world.issue(issue.id)),
     );
     expect(entry).toEqual({
       type: "apply_remote",
@@ -100,13 +100,13 @@ describe("polling", () => {
   it("merges an equal updated_at with a different title, skips one equal to base and an older one", async () => {
     const { repo, repositoryId } = await imported();
     const context = await world.service.repoContext(repositoryId);
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     const githubIssue = world.github.githubIssueJson(
       repo,
       repo.issues[0],
     ) as unknown as GitHubIssueJson;
 
-    const count = () => world.operations(ticket.id).length;
+    const count = () => world.operations(issue.id).length;
     const before = count();
     await world.service.engine.applyGitHubIssue(context, githubIssue);
     expect(count()).toBe(before);
@@ -119,31 +119,31 @@ describe("polling", () => {
       ).toISOString(),
     });
     expect(count()).toBe(before);
-    expect(world.ticket(ticket.id).title).toBe("Issue 1");
+    expect(world.issue(issue.id).title).toBe("Issue 1");
 
     await world.service.engine.applyGitHubIssue(context, {
       ...githubIssue,
       title: "Same second",
     });
-    expect(world.ticket(ticket.id).title).toBe("Same second");
-    expect(world.ticket(ticket.id).github!.base.title).toBe("Same second");
+    expect(world.issue(issue.id).title).toBe("Same second");
+    expect(world.issue(issue.id).github!.base.title).toBe("Same second");
   });
 
   // AC 08-16
   it("adds no operation for a version that changes no synced field, and doesn't merge it again", async () => {
     const { repo, repositoryId } = await imported();
-    const ticket = world.ticketOfGitHubIssue(3)!;
-    const before = world.operations(ticket.id).length;
+    const issue = world.issueOfGitHubIssue(3)!;
+    const before = world.operations(issue.id).length;
     world.clock.advance(60_000);
     world.github.editGitHubIssue(repo, 3, { milestone: { title: "v2" } });
     await poll();
     await poll();
-    expect(world.operations(ticket.id).length).toBe(before);
+    expect(world.operations(issue.id).length).toBe(before);
     const seen = await world.service.tables.seen(WORKSPACE_ID, repo.id, 3);
     expect(seen).toBe(new Date(repo.issues[2].updated_at).toISOString());
     const context = await world.service.repoContext(repositoryId);
     const outcome = merge(
-      mergeTicketOf(world.ticket(ticket.id)),
+      mergeIssueOf(world.issue(issue.id)),
       remoteOf(world.github.githubIssueJson(repo, repo.issues[2]) as never),
       {
         mode: "TWO_WAY",
@@ -160,22 +160,22 @@ describe("polling", () => {
   // AC 08-18
   it("caps a merged assignee set at ten and keeps the local assignees without a GitHub login", async () => {
     const { repo } = await imported(1);
-    const ticket = world.ticketOfGitHubIssue(1)!;
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.addAssignee({ address: ALICE, at: world.clock.iso() }),
-      Ticket.actions.addAssignee({ address: BOB, at: world.clock.iso() }),
+    const issue = world.issueOfGitHubIssue(1)!;
+    await world.as(ALICE, issue.id, [
+      Issue.actions.addAssignee({ address: ALICE, at: world.clock.iso() }),
+      Issue.actions.addAssignee({ address: BOB, at: world.clock.iso() }),
     ]);
     world.github.editGitHubIssue(repo, 1, {
       assignees: Array.from({ length: 10 }, (_, i) => `dev${i}`),
     });
     await poll();
-    const after = world.ticket(ticket.id);
+    const after = world.issue(issue.id);
     expect(after.assignees).toHaveLength(10);
     expect(after.assignees.map((a) => a.address)).toEqual(
       expect.arrayContaining([ALICE, BOB]),
     );
     const last = (
-      world.docs.get(ticket.id)!.operations as Record<
+      world.docs.get(issue.id)!.operations as Record<
         string,
         { action: { type: string }; error?: string }[]
       >
@@ -188,7 +188,7 @@ describe("polling", () => {
 
 describe("crashes", () => {
   // AC 08-23
-  it("leaves no duplicate ticket or comment after a kill in the middle of an inbound run", async () => {
+  it("leaves no duplicate issue or comment after a kill in the middle of an inbound run", async () => {
     const { repo } = await imported(2);
     for (let i = 0; i < 4; i++) {
       const githubIssue = world.github.addGitHubIssue(repo, {
@@ -209,17 +209,17 @@ describe("crashes", () => {
     await world.open();
     await poll();
     await poll();
-    const tickets = world.tickets();
-    expect(tickets).toHaveLength(6);
-    expect(new Set(tickets.map((t) => t.github!.number)).size).toBe(6);
-    for (const ticket of tickets) {
-      const ids = ticket.comments.map((c) => c.github?.commentId);
+    const issues = world.issues();
+    expect(issues).toHaveLength(6);
+    expect(new Set(issues.map((t) => t.github!.number)).size).toBe(6);
+    for (const issue of issues) {
+      const ids = issue.comments.map((c) => c.github?.commentId);
       expect(new Set(ids).size).toBe(ids.length);
     }
-    expect(world.ticketOfGitHubIssue(1)!.comments.map((c) => c.body)).toEqual([
+    expect(world.issueOfGitHubIssue(1)!.comments.map((c) => c.body)).toEqual([
       "On an old issue",
     ]);
-    expect(tickets.flatMap((t) => t.comments)).toHaveLength(9);
+    expect(issues.flatMap((t) => t.comments)).toHaveLength(9);
   });
 });
 
@@ -229,9 +229,9 @@ describe("missing, deleted and transferred GitHub issues", () => {
     const { repo } = await imported(2);
     world.github.deleteGitHubIssue(repo, 2);
     await world.advance(6 * 3600_000, 60_000);
-    const ticket = world.ticketOfGitHubIssue(2)!;
-    expect(ticket.github!.tracking).toBe("STOPPED");
-    expect(ticket.github!.stoppedReason).toBe("DELETED");
+    const issue = world.issueOfGitHubIssue(2)!;
+    expect(issue.github!.tracking).toBe("STOPPED");
+    expect(issue.github!.stoppedReason).toBe("DELETED");
   });
 
   // AC 08-30
@@ -240,11 +240,11 @@ describe("missing, deleted and transferred GitHub issues", () => {
     const web = world.github.addRepo({ owner: "acme", name: "web" });
     const webId = await world.bind(web);
     await world.settle();
-    const ticket = world.ticketOfGitHubIssue(2, repo.id)!;
+    const issue = world.issueOfGitHubIssue(2, repo.id)!;
     const moved = world.github.transferGitHubIssue(repo, 2, web);
     await world.service.scheduler.runNow(repositoryId, true);
     await world.settle();
-    const after = world.ticket(ticket.id);
+    const after = world.issue(issue.id);
     expect(after.github).toMatchObject({
       repositoryId: webId,
       githubRepoId: web.id,
@@ -252,16 +252,16 @@ describe("missing, deleted and transferred GitHub issues", () => {
       name: "web",
       number: moved.number,
       tracking: "TRACKED",
-      base: ticket.github!.base,
+      base: issue.github!.base,
     });
-    expect(after.title).toBe(ticket.title);
-    expect(after.description).toBe(ticket.description);
-    expect(world.operations(ticket.id).map((op) => op.type)).toContain(
+    expect(after.title).toBe(issue.title);
+    expect(after.description).toBe(issue.description);
+    expect(world.operations(issue.id).map((op) => op.type)).toContain(
       "REPOINT_GITHUB_ISSUE",
     );
     await poll();
     expect(
-      world.tickets().filter((t) => t.github?.tracking === "TRACKED"),
+      world.issues().filter((t) => t.github?.tracking === "TRACKED"),
     ).toHaveLength(2);
   });
 
@@ -272,10 +272,10 @@ describe("missing, deleted and transferred GitHub issues", () => {
     const moved = world.github.transferGitHubIssue(repo, 1, other);
     await world.service.scheduler.runNow(repositoryId, true);
     await world.settle();
-    const ticket = world.ticketOfGitHubIssue(1, repo.id)!;
-    expect(ticket.github!.stoppedReason).toBe("TRANSFERRED");
+    const issue = world.issueOfGitHubIssue(1, repo.id)!;
+    expect(issue.github!.stoppedReason).toBe("TRANSFERRED");
     const links = (
-      world.docs.get(ticket.id)!.state.global as {
+      world.docs.get(issue.id)!.state.global as {
         links: { kind: string; url: string }[];
       }
     ).links;
@@ -296,14 +296,14 @@ describe("rate limits", () => {
     world.github.rate.reset = Math.floor(world.clock.nowMs() / 1000) + 1800;
     world.github.editGitHubIssue(repo, 1, { title: "Seen before the pause" });
     await poll();
-    expect(world.ticketOfGitHubIssue(1)!.title).toBe("Seen before the pause");
+    expect(world.issueOfGitHubIssue(1)!.title).toBe("Seen before the pause");
     world.github.editGitHubIssue(repo, 1, {
       title: "Changed during the pause",
     });
     const from = world.github.log.length;
     for (let minute = 0; minute < 10; minute++) await poll();
     expect(world.github.log.length).toBe(from);
-    expect(world.ticketOfGitHubIssue(1)!.title).toBe("Seen before the pause");
+    expect(world.issueOfGitHubIssue(1)!.title).toBe("Seen before the pause");
 
     const client = (await world.service.repoContext(repositoryId)).client;
     const interactive = await client.get("/user", undefined, {
@@ -313,9 +313,7 @@ describe("rate limits", () => {
 
     world.github.rate.remaining = 5000;
     await world.advance(30 * 60_000, 60_000);
-    expect(world.ticketOfGitHubIssue(1)!.title).toBe(
-      "Changed during the pause",
-    );
+    expect(world.issueOfGitHubIssue(1)!.title).toBe("Changed during the pause");
   });
 });
 
@@ -323,9 +321,9 @@ describe("stop tracking and repository removal", () => {
   // AC 08-33
   it("leaves the GitHub issue alone after Stop tracking and never imports it again", async () => {
     const { repo } = await imported(2);
-    const ticket = world.ticketOfGitHubIssue(1)!;
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.stopTracking({ reason: "USER", at: world.clock.iso() }),
+    const issue = world.issueOfGitHubIssue(1)!;
+    await world.as(ALICE, issue.id, [
+      Issue.actions.stopTracking({ reason: "USER", at: world.clock.iso() }),
     ]);
     world.github.editGitHubIssue(repo, 1, { title: "Edited after the stop" });
     world.github.addComment(repo, 1, { body: "After the stop" });
@@ -335,14 +333,14 @@ describe("stop tracking and repository removal", () => {
       true,
     );
     await world.settle();
-    expect(world.tickets()).toHaveLength(2);
-    expect(world.ticket(ticket.id).title).toBe("Issue 1");
-    expect(world.ticket(ticket.id).comments).toEqual([]);
+    expect(world.issues()).toHaveLength(2);
+    expect(world.issue(issue.id).title).toBe("Issue 1");
+    expect(world.issue(issue.id).comments).toEqual([]);
     expect(writes()).toEqual([]);
   });
 
   // AC 08-34
-  it("stops a removed repository's tickets, and a new binding resumes them without a second import", async () => {
+  it("stops a removed repository's issues, and a new binding resumes them without a second import", async () => {
     const { repo, repositoryId } = await imported(3);
     await world.as(ALICE, world.projectId, [
       Project.actions.removeRepository({
@@ -350,15 +348,15 @@ describe("stop tracking and repository removal", () => {
         at: world.clock.iso(),
       }),
     ]);
-    for (const ticket of world.tickets()) {
-      expect(ticket.github!.tracking).toBe("STOPPED");
-      expect(ticket.github!.stoppedReason).toBe("REPOSITORY_REMOVED");
+    for (const issue of world.issues()) {
+      expect(issue.github!.tracking).toBe("STOPPED");
+      expect(issue.github!.stoppedReason).toBe("REPOSITORY_REMOVED");
     }
     expect(writes()).toEqual([]);
 
     const again = await world.bind(repo);
     await world.settle();
-    expect(world.tickets()).toHaveLength(3);
+    expect(world.issues()).toHaveLength(3);
     const preview = await world.service.preview({
       workspaceId: WORKSPACE_ID,
       projectId: world.projectId,
@@ -368,24 +366,24 @@ describe("stop tracking and repository removal", () => {
     expect(preview.resumable).toBe(3);
     expect(await world.service.resumeTracking(again)).toBe(3);
     await world.settle();
-    for (const ticket of world.tickets())
-      expect(ticket.github).toMatchObject({
+    for (const issue of world.issues())
+      expect(issue.github).toMatchObject({
         repositoryId: again,
         tracking: "TRACKED",
       });
     await poll();
-    expect(world.tickets()).toHaveLength(3);
+    expect(world.issues()).toHaveLength(3);
     expect(writes()).toEqual([]);
   });
 });
 
-function fieldsOf(ticket: ReturnType<World["ticket"]>) {
-  const state = ticket as unknown as Record<string, unknown>;
+function fieldsOf(issue: ReturnType<World["issue"]>) {
+  const state = issue as unknown as Record<string, unknown>;
   return {
-    projectId: ticket.projectId,
+    projectId: issue.projectId,
     number: null,
-    title: ticket.title,
-    statusId: ticket.statusId,
+    title: issue.title,
+    statusId: issue.statusId,
     priority: String(state.priority),
     estimate: null,
     startDate: null,
@@ -394,8 +392,8 @@ function fieldsOf(ticket: ReturnType<World["ticket"]>) {
     initiativeId: null,
     parentId: null,
     descriptionRevision: state.descriptionRevision as number,
-    labelIds: ticket.labelIds,
-    assignees: ticket.assignees,
+    labelIds: issue.labelIds,
+    assignees: issue.assignees,
   };
 }
 
@@ -405,14 +403,14 @@ describe("the daily comment check", () => {
     const { repo } = await imported(2);
     const remote = world.github.addComment(repo, 1, { body: "Soon gone" });
     await poll();
-    const ticket = world.ticketOfGitHubIssue(1)!;
-    expect(world.ticket(ticket.id).comments).toHaveLength(1);
+    const issue = world.issueOfGitHubIssue(1)!;
+    expect(world.issue(issue.id).comments).toHaveLength(1);
     world.github.deleteComment(repo, remote.id);
     for (let hour = 0; hour < 25; hour++) {
       world.clock.advance(60 * 60_000);
       await poll();
     }
-    expect(world.ticket(ticket.id).comments[0].deletedAt).not.toBeNull();
+    expect(world.issue(issue.id).comments[0].deletedAt).not.toBeNull();
     const relists = world.github.requests({
       method: "GET",
       path: /\/issues\/\d+\/comments$/,

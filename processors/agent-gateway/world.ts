@@ -7,14 +7,14 @@ import type { GlobalStateOf } from "document-model";
 import type { Kysely } from "kysely";
 import type { Plan } from "../../document-models/plan/index.js";
 import type { Project } from "../../document-models/project/index.js";
-import type { Ticket } from "../../document-models/ticket/index.js";
+import type { Issue } from "../../document-models/issue/index.js";
 import type { Workspace } from "../../document-models/workspace/index.js";
-import type { DB as IndexDB } from "../ticket-index/index.js";
+import type { DB as IndexDB } from "../issue-index/index.js";
 import { toolError, type ToolError } from "./errors.js";
 
 export type WorkspaceState = GlobalStateOf<typeof Workspace>;
 export type ProjectState = GlobalStateOf<typeof Project>;
-export type TicketState = GlobalStateOf<typeof Ticket>;
+export type IssueState = GlobalStateOf<typeof Issue>;
 export type PlanState = GlobalStateOf<typeof Plan>;
 export type AgentRecord = WorkspaceState["agents"][number];
 export type MemberProfile = WorkspaceState["members"][number];
@@ -22,7 +22,7 @@ export type StatusRecord = ProjectState["statuses"][number];
 
 export type WorkspaceRecord = WorkspaceState & { id: string; driveId: string };
 export type ProjectRecord = ProjectState & { id: string };
-export type TicketRecord = { id: string; driveId?: string; state: TicketState };
+export type IssueRecord = { id: string; driveId?: string; state: IssueState };
 export type PlanRecord = { id: string; state: PlanState };
 
 type Stored = {
@@ -75,7 +75,7 @@ export type Indexes = Pick<Kysely<IndexDB>, "selectFrom">;
 export const TYPES = {
   workspace: "issueyard/workspace",
   project: "issueyard/project",
-  ticket: "issueyard/ticket",
+  issue: "issueyard/issue",
   plan: "issueyard/plan",
 } as const;
 
@@ -118,11 +118,11 @@ export async function loadProject(
   return state?.key ? { ...state, id: projectId } : undefined;
 }
 
-export async function loadTicket(
+export async function loadIssue(
   read: ReadApi,
   id: string,
-): Promise<TicketRecord | undefined> {
-  const state = await stateOf<TicketState>(read, id, TYPES.ticket);
+): Promise<IssueRecord | undefined> {
+  const state = await stateOf<IssueState>(read, id, TYPES.issue);
   return state?.projectId ? { id, state } : undefined;
 }
 
@@ -131,7 +131,7 @@ export async function loadPlan(
   id: string,
 ): Promise<PlanRecord | undefined> {
   const state = await stateOf<PlanState>(read, id, TYPES.plan);
-  return state?.ticketId ? { id, state } : undefined;
+  return state?.issueId ? { id, state } : undefined;
 }
 
 export type ProjectRow = {
@@ -163,7 +163,7 @@ export async function projectsOf(
 }
 
 /** `IY-42`, or `IY-·k3f9` while the number is pending (05 "Keys"). */
-export function ticketRef(
+export function issueRef(
   projectKey: string,
   number: number | null | undefined,
   documentId: string,
@@ -174,13 +174,13 @@ export function ticketRef(
 }
 
 export function planRef(
-  ticket: string,
+  issue: string,
   number: number | null | undefined,
   planId: string,
 ): string {
   return number != null
-    ? `${ticket}/P${number}`
-    : `${ticket}/P·${planId.slice(0, 4)}`;
+    ? `${issue}/P${number}`
+    : `${issue}/P·${planId.slice(0, 4)}`;
 }
 
 export function isToolError(value: unknown): value is ToolError {
@@ -222,32 +222,32 @@ const GITHUB_ISSUE =
   /^(?:([a-z0-9.-]+)\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/i;
 
 /**
- * A ticket reference: `IY-42`, a provisional key, `acme/api#123` (the
- * ticket linked to that GitHub issue) or a document id. A ticket outside the
+ * An issue reference: `IY-42`, a provisional key, `acme/api#123` (the
+ * issue linked to that GitHub issue) or a document id. An issue outside the
  * workspace looks the same as a missing one.
  */
-export async function resolveTicket(
+export async function resolveIssue(
   index: Indexes,
   read: ReadApi,
   workspaceId: string,
   ref: string,
-): Promise<TicketRecord | ToolError> {
+): Promise<IssueRecord | ToolError> {
   const text = ref.trim();
   const missing = (provisional = false) =>
     toolError("NOT_FOUND", {
-      kind: "ticket",
+      kind: "issue",
       ref: text,
       ...(provisional ? { provisional: true } : {}),
     });
   const inWorkspace = async (id: string) => {
-    const ticket = await loadTicket(read, id);
-    if (!ticket) return undefined;
+    const issue = await loadIssue(read, id);
+    if (!issue) return undefined;
     const project = await index
       .selectFrom("projects")
       .select("workspace_id")
-      .where("id", "=", ticket.state.projectId)
+      .where("id", "=", issue.state.projectId)
       .executeTakeFirst();
-    return project?.workspace_id === workspaceId ? ticket : undefined;
+    return project?.workspace_id === workspaceId ? issue : undefined;
   };
   const projectByKey = (key: string) =>
     index
@@ -264,15 +264,15 @@ export async function resolveTicket(
     const number = Number(keyed[2]);
     const row =
       (await index
-        .selectFrom("tickets")
+        .selectFrom("issues")
         .select("id")
         .where("project_id", "=", project.id)
         .where("number", "=", number)
         .executeTakeFirst()) ??
       // An old key keeps resolving after a move (05 "Move").
       (await index
-        .selectFrom("ticket_keys")
-        .select("ticket_id as id")
+        .selectFrom("issue_keys")
+        .select("issue_id as id")
         .where("project_id", "=", project.id)
         .where("number", "=", number)
         .where("state", "!=", "DELETED")
@@ -285,20 +285,20 @@ export async function resolveTicket(
     const project = await projectByKey(provisional[1]);
     if (!project) return missing(true);
     const rows = await index
-      .selectFrom("tickets")
+      .selectFrom("issues")
       .select(["id", "title", "number"])
       .where("project_id", "=", project.id)
       .where("id", "like", `${provisional[2]}%`)
       .limit(11)
       .execute();
     if (rows.length === 0) {
-      // The index may not have a ticket created a moment ago.
+      // The index may not have an issue created a moment ago.
       return missing(true);
     }
     if (rows.length > 1)
       return toolError("ambiguous_reference", {
         candidates: rows.map((row) => ({
-          ref: ticketRef(project.key, row.number, row.id),
+          ref: issueRef(project.key, row.number, row.id),
           title: row.title,
         })),
       });
@@ -310,13 +310,13 @@ export async function resolveTicket(
     const key =
       `${(githubIssue[1] as string | undefined) ?? "github.com"}/${githubIssue[2]}/${githubIssue[3]}#${githubIssue[4]}`.toLowerCase();
     const row = await index
-      .selectFrom("ticket_links")
-      .innerJoin("tickets", "tickets.id", "ticket_links.ticket_id")
-      .innerJoin("projects", "projects.id", "tickets.project_id")
-      .select("tickets.id")
+      .selectFrom("issue_links")
+      .innerJoin("issues", "issues.id", "issue_links.issue_id")
+      .innerJoin("projects", "projects.id", "issues.project_id")
+      .select("issues.id")
       .where("projects.workspace_id", "=", workspaceId)
-      .where("ticket_links.key", "=", key)
-      .where("ticket_links.kind", "=", "GITHUB_ISSUE")
+      .where("issue_links.key", "=", key)
+      .where("issue_links.kind", "=", "GITHUB_ISSUE")
       .executeTakeFirst();
     return (row && (await inWorkspace(row.id))) ?? missing();
   }
@@ -371,7 +371,7 @@ export function resolveMember(
   return toolError("NOT_FOUND", { kind: "member", ref: text });
 }
 
-/** A member's name as tickets show it. */
+/** A member's name as issues show it. */
 export function personName(
   workspace: WorkspaceRecord,
   address: string | null | undefined,

@@ -12,8 +12,8 @@ import { planOperations } from "../../document-models/plan/policy.ts";
 import { Project } from "../../document-models/project/index.ts";
 import { projectOperations } from "../../document-models/project/policy.ts";
 import type { OperationClasses } from "../../document-models/shared/policy.ts";
-import { Ticket } from "../../document-models/ticket/index.ts";
-import { ticketOperations } from "../../document-models/ticket/policy.ts";
+import { Issue } from "../../document-models/issue/index.ts";
+import { issueOperations } from "../../document-models/issue/policy.ts";
 import { View } from "../../document-models/view/index.ts";
 import { viewOperations } from "../../document-models/view/policy.ts";
 import { Workspace } from "../../document-models/workspace/index.ts";
@@ -67,7 +67,7 @@ function contract(
 const models = [
   contract("Workspace", Workspace),
   contract("Project", Project),
-  contract("Ticket", Ticket),
+  contract("Issue", Issue),
   contract("Plan", Plan),
   contract("Account", Account),
   contract("View", View),
@@ -80,7 +80,7 @@ describe("the models match 03", () => {
     expect(
       compareModels(
         spec("03-domain-model.md"),
-        spec("05-tickets.md"),
+        spec("05-issues.md"),
         models,
         readMilestone(root, process.env.MILESTONE),
         spec("07-plans.md"),
@@ -90,10 +90,10 @@ describe("the models match 03", () => {
   });
 
   it("reads every model's operations and the catalog rows from the spec", () => {
-    expect(specOperations(spec("03-domain-model.md"), "Ticket")).toContain(
+    expect(specOperations(spec("03-domain-model.md"), "Issue")).toContain(
       "MOVE_TO_PROJECT",
     );
-    const rows = catalogRows("05-tickets.md", spec("05-tickets.md"));
+    const rows = catalogRows("05-issues.md", spec("05-issues.md"));
     expect(
       rows.find((r) => r.operations.includes("ADD_ASSIGNEE")),
     ).toMatchObject({
@@ -125,7 +125,7 @@ describe("the models match 03", () => {
     );
     const failures = compareModels(
       spec("03-domain-model.md"),
-      spec("05-tickets.md"),
+      spec("05-issues.md"),
       broken,
       0,
     );
@@ -143,7 +143,7 @@ describe("the policy templates of 04 name every operation once", () => {
   const cases: [string, OperationClasses][] = [
     ["Workspace", workspaceOperations],
     ["Project", projectOperations],
-    ["Ticket", ticketOperations],
+    ["Issue", issueOperations],
     ["View", viewOperations],
     ["Plan", planOperations],
     ["Initiative", initiativeOperations],

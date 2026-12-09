@@ -2,7 +2,7 @@
 // operations an agent's key signed, and holds what such an agent changed.
 import { afterEach, describe, expect, it } from "vitest";
 import { Project } from "../../../document-models/project/index.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import {
   githubTime,
   type GitHubIssueState,
@@ -22,7 +22,7 @@ afterEach(async () => {
 
 async function imported(
   count = 1,
-): Promise<{ repo: RepoState; ticket: string; tickets: string[] }> {
+): Promise<{ repo: RepoState; issue: string; issues: string[] }> {
   world = await World.start();
   await world.workspace();
   await world.project();
@@ -35,10 +35,10 @@ async function imported(
     });
   await world.bind(repo);
   await world.settle();
-  const tickets = repo.issues.map(
-    (githubIssue) => world.ticketOfGitHubIssue(githubIssue.number)!.id,
+  const issues = repo.issues.map(
+    (githubIssue) => world.issueOfGitHubIssue(githubIssue.number)!.id,
   );
-  return { repo, ticket: tickets[0], tickets };
+  return { repo, issue: issues[0], issues };
 }
 
 async function poll(): Promise<void> {
@@ -56,9 +56,9 @@ const merge = (pr: GitHubIssueState) => {
   pr.state = "closed";
   pr.closed_at = pr.updated_at;
 };
-/** The agent's `iy_ticket_link`: a placeholder that github-sync fills in. */
+/** The agent's `iy_issue_link`: a placeholder that github-sync fills in. */
 const linkPull = (pr: GitHubIssueState) =>
-  Ticket.actions.addLink({
+  Issue.actions.addLink({
     id: `link-${pr.number}`,
     kind: "PULL_REQUEST",
     key: `github.com/acme/api#${pr.number}`,
@@ -67,17 +67,17 @@ const linkPull = (pr: GitHubIssueState) =>
     closing: true,
     at: at(),
   });
-const sendToGitHub = (ticketId: string) =>
-  world.route("POST", "github/tickets/:ticketId/retry", ALICE, {
-    params: { ticketId },
+const sendToGitHub = (issueId: string) =>
+  world.route("POST", "github/issues/:issueId/retry", ALICE, {
+    params: { issueId },
     body: {},
   });
 const patches = () =>
   world.github.requests().filter((request) => request.method === "PATCH");
-const pushState = async (ticketId: string) =>
+const pushState = async (issueId: string) =>
   (
-    (await world.route("GET", "github/tickets/:ticketId", ALICE, {
-      params: { ticketId },
+    (await world.route("GET", "github/issues/:issueId", ALICE, {
+      params: { issueId },
     })) as {
       body: {
         push: { heldFields: string[]; heldReason: string | null } | null;
@@ -88,41 +88,41 @@ const pushState = async (ticketId: string) =>
 describe("an agent's key without the route", () => {
   // AC 08-42
   it("holds a title an agent that may not post changed, until a member sends it", async () => {
-    const { repo, ticket } = await imported();
+    const { repo, issue } = await imported();
     const agent = await world.agent({ mayPostToGitHub: false });
-    await world.asAgent(agent, ticket, [
-      Ticket.actions.setTitle({ title: "Renamed by the agent", at: at() }),
+    await world.asAgent(agent, issue, [
+      Issue.actions.setTitle({ title: "Renamed by the agent", at: at() }),
     ]);
     await poll();
     expect(patches()).toEqual([]);
     expect(repo.issues[0].title).toBe("Issue 1");
-    expect(await pushState(ticket)).toMatchObject({
+    expect(await pushState(issue)).toMatchObject({
       heldFields: ["title"],
       heldReason: "AGENT",
     });
 
     const sent = await world.route(
       "POST",
-      "github/tickets/:ticketId/retry",
+      "github/issues/:issueId/retry",
       ALICE,
-      { params: { ticketId: ticket }, body: {} },
+      { params: { issueId: issue }, body: {} },
     );
     expect(sent.status).toBe(200);
     await poll();
     expect(repo.issues[0].title).toBe("Renamed by the agent");
-    expect(await pushState(ticket)).toBeNull();
+    expect(await pushState(issue)).toBeNull();
   });
 
   // AC 14-20
   it("never pushes a title a read-only agent signed, and records why", async () => {
-    const { repo, ticket } = await imported();
+    const { repo, issue } = await imported();
     const reader = await world.agent({
       access: "READ_ONLY",
       mayPostToGitHub: true,
     });
-    await world.asAgent(reader, ticket, [
-      Ticket.actions.setTitle({ title: "Renamed by a reader", at: at() }),
-      Ticket.actions.addComment({
+    await world.asAgent(reader, issue, [
+      Issue.actions.setTitle({ title: "Renamed by a reader", at: at() }),
+      Issue.actions.addComment({
         id: "agent-comment",
         body: "Posted?",
         parentId: null,
@@ -137,17 +137,17 @@ describe("an agent's key without the route", () => {
       world.github.requests().filter((request) => request.method !== "GET"),
     ).toEqual([]);
     expect(repo.issues[0].title).toBe("Issue 1");
-    expect(await pushState(ticket)).toMatchObject({
+    expect(await pushState(issue)).toMatchObject({
       heldFields: ["title"],
       heldReason: "AGENT",
     });
   });
 
   it("pushes an agent's change like a member's while it may post", async () => {
-    const { repo, ticket } = await imported();
+    const { repo, issue } = await imported();
     const poster = await world.agent({ mayPostToGitHub: true });
-    await world.asAgent(poster, ticket, [
-      Ticket.actions.setTitle({ title: "Renamed by a poster", at: at() }),
+    await world.asAgent(poster, issue, [
+      Issue.actions.setTitle({ title: "Renamed by a poster", at: at() }),
     ]);
     await poll();
     expect(repo.issues[0].title).toBe("Renamed by a poster");
@@ -156,31 +156,31 @@ describe("an agent's key without the route", () => {
 
 describe("automation an agent sets off (D29)", () => {
   // AC 08-46
-  it("moves a ticket for an already-merged PR an agent linked and holds the close until a member sends it", async () => {
-    const { repo, ticket } = await imported();
+  it("moves an issue for an already-merged PR an agent linked and holds the close until a member sends it", async () => {
+    const { repo, issue } = await imported();
     const pr = world.github.addPull(repo, { title: "Old work", head: "old" });
     merge(pr);
     await poll();
     const agent = await world.agent({ mayPostToGitHub: true });
     const before = writes().length;
-    await world.asAgent(agent, ticket, [linkPull(pr)]);
+    await world.asAgent(agent, issue, [linkPull(pr)]);
     await world.advance(6 * 60_000);
-    expect(world.ticket(ticket).statusId).toBe("status-done");
+    expect(world.issue(issue).statusId).toBe("status-done");
     expect(writes().length).toBe(before);
     expect(repo.issues[0].state).toBe("open");
-    expect(await pushState(ticket)).toMatchObject({
+    expect(await pushState(issue)).toMatchObject({
       heldFields: ["state"],
       heldReason: "AGENT_AUTOMATION",
     });
 
-    expect((await sendToGitHub(ticket)).status).toBe(200);
+    expect((await sendToGitHub(issue)).status).toBe(200);
     await poll();
     expect(repo.issues[0].state).toBe("closed");
   });
 
   // AC 08-46
   it("holds the tracked children an agent's close of a native parent moves", async () => {
-    const { repo, tickets } = await imported(2);
+    const { repo, issues } = await imported(2);
     await world.as(ALICE, world.projectId, [
       Project.actions.setAutomation({
         automation: {
@@ -194,23 +194,23 @@ describe("automation an agent sets off (D29)", () => {
         at: at(),
       }),
     ]);
-    const parent = await world.nativeTicket({ title: "Parent" });
-    for (const child of tickets)
+    const parent = await world.nativeIssue({ title: "Parent" });
+    for (const child of issues)
       await world.as(ALICE, child, [
-        Ticket.actions.setParent({ parentId: parent, at: at() }),
+        Issue.actions.setParent({ parentId: parent, at: at() }),
       ]);
     const agent = await world.agent({ mayPostToGitHub: true });
     const before = writes().length;
     await world.asAgent(agent, parent, [
-      Ticket.actions.setStatus({
+      Issue.actions.setStatus({
         statusId: "status-done",
         sortKey: "a0",
         at: at(),
       }),
     ]);
     await poll();
-    for (const child of tickets) {
-      expect(world.ticket(child).statusId).toBe("status-done");
+    for (const child of issues) {
+      expect(world.issue(child).statusId).toBe("status-done");
       expect(await pushState(child)).toMatchObject({
         heldFields: ["state"],
         heldReason: "AGENT_AUTOMATION",
@@ -222,7 +222,7 @@ describe("automation an agent sets off (D29)", () => {
       "open",
     ]);
 
-    await sendToGitHub(tickets[0]);
+    await sendToGitHub(issues[0]);
     await poll();
     expect(repo.issues.map((githubIssue) => githubIssue.state)).toEqual([
       "closed",
@@ -232,20 +232,20 @@ describe("automation an agent sets off (D29)", () => {
 
   // AC 08-46
   it("closes the GitHub issue with no hold when the PR merges after an agent linked it", async () => {
-    const { repo, ticket } = await imported();
+    const { repo, issue } = await imported();
     const pr = world.github.addPull(repo, { title: "New work", head: "new" });
     await poll();
     const agent = await world.agent({ mayPostToGitHub: false });
-    await world.asAgent(agent, ticket, [linkPull(pr)]);
+    await world.asAgent(agent, issue, [linkPull(pr)]);
     await world.advance(6 * 60_000);
-    expect(world.ticket(ticket).links).toEqual([
+    expect(world.issue(issue).links).toEqual([
       expect.objectContaining({ state: "open" }),
     ]);
 
     merge(pr);
     await world.advance(6 * 60_000);
-    expect(world.ticket(ticket).statusId).toBe("status-done");
+    expect(world.issue(issue).statusId).toBe("status-done");
     expect(repo.issues[0].state).toBe("closed");
-    expect(await pushState(ticket)).toBeNull();
+    expect(await pushState(issue)).toBeNull();
   });
 });

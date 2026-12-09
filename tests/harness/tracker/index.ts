@@ -1,14 +1,14 @@
 /**
  * A Switchboard that runs the project's own package (models, processors and
  * the index subgraph) with the hosted auth settings, and the product steps
- * tests repeat: a workspace and a project through the index mutations, a
- * ticket as a client creates one, and a second member written into a roster
+ * tests repeat: a workspace and a project through the index mutations, an
+ * issue as a client creates one, and a second member written into a roster
  * by the bot, as spec 16 "Several members before M8" says.
  */
 import type { HostPlugin } from "@powerhousedao/host-core";
 import { generateId, type Action } from "document-model";
-import { Ticket } from "../../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../../document-models/ticket/policy.js";
+import { Issue } from "../../../document-models/issue/index.js";
+import { issuePolicy } from "../../../document-models/issue/policy.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
 import {
   CLIENT_VERSION,
@@ -59,8 +59,8 @@ export type Tracker = {
     workspace: TrackerWorkspace,
     key: string,
   ): Promise<string>;
-  /** A ticket as a client creates it: born with the template, then `INIT_TICKET`. */
-  createTicket(
+  /** An issue as a client creates it: born with the template, then `INIT_ISSUE`. */
+  createIssue(
     workspace: TrackerWorkspace,
     projectId: string,
     title: string,
@@ -213,26 +213,26 @@ export async function startTracker(
       if (!created.data) failed("createProject", created);
       return created.data.createProject.projectId;
     },
-    async createTicket(workspace, projectId, title, actions = []) {
+    async createIssue(workspace, projectId, title, actions = []) {
       const project = await switchboard.client.read.get(projectId);
       const todo = (
         project.state as unknown as {
           global: { statuses: { id: string; category: string }[] };
         }
       ).global.statuses.find((status) => status.category === "UNSTARTED")!;
-      const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-      const ticket = await switchboard.client.read.newDocument(
-        "issueyard/ticket",
+      const policy = issuePolicy(workspace.rosters, workspace.botAddress);
+      const issue = await switchboard.client.read.newDocument(
+        "issueyard/issue",
         { initialState: { auth: policy } },
       );
-      (ticket.state as { auth?: unknown }).auth = policy;
+      (issue.state as { auth?: unknown }).auth = policy;
       const added = await switchboard.client.write.drives.addFile(
         workspace.driveId,
-        ticket,
+        issue,
       );
       await added.readable;
       await run(added.documentId, [
-        Ticket.actions.initTicket({
+        Issue.actions.initIssue({
           projectId,
           title,
           description: "",

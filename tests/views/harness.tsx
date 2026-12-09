@@ -1,4 +1,4 @@
-// Renders a ticket view as the routes do: a memory router, the workspace
+// Renders an issue view as the routes do: a memory router, the workspace
 // documents, the fake index and the fake reactor of reactor-mock.ts. Test files must
 // mock "@powerhousedao/reactor-browser" with mockReactorBrowser first.
 import { render, type RenderResult } from "@testing-library/react";

@@ -159,20 +159,20 @@ describe("SET_PREFERENCE", () => {
 
   it("sets and removes an account-wide value", () => {
     let document = apply(
-      set({ key: "ticket.openMode", value: json("page") }),
+      set({ key: "issue.openMode", value: json("page") }),
       set({ key: "confirmGitHubStateChange", value: json(false) }),
       set({
-        key: "ticket.statusHistory",
+        key: "issue.statusHistory",
         value: json({ open: true, view: "timeline" }),
       }),
     );
     expect(prefs(document)).toStrictEqual({
-      "ticket.openMode": "page",
+      "issue.openMode": "page",
       confirmGitHubStateChange: false,
-      "ticket.statusHistory": { open: true, view: "timeline" },
+      "issue.statusHistory": { open: true, view: "timeline" },
     });
-    document = reducer(document, set({ key: "ticket.openMode", value: null }));
-    expect(prefs(document)).not.toHaveProperty(["ticket.openMode"]);
+    document = reducer(document, set({ key: "issue.openMode", value: null }));
+    expect(prefs(document)).not.toHaveProperty(["issue.openMode"]);
   });
 
   it("sets and removes a value nested under a workspace or project", () => {
@@ -226,10 +226,10 @@ describe("SET_PREFERENCE", () => {
     expect(prefs(document).favorites).toStrictEqual({ "ws-1": [] });
   });
 
-  it("drops the oldest recent ticket when the list is full", () => {
+  it("drops the oldest recent issue when the list is full", () => {
     const recent = (id: string, minute: number) =>
       set({
-        key: "recentTickets",
+        key: "recentIssues",
         scope: "ws-1",
         itemId: id,
         value: json({
@@ -243,7 +243,7 @@ describe("SET_PREFERENCE", () => {
       recent("t5", 12),
     );
     const ids = (
-      prefs(document).recentTickets as Record<string, { id: string }[]>
+      prefs(document).recentIssues as Record<string, { id: string }[]>
     )["ws-1"].map((t) => t.id);
     expect(ids).toHaveLength(10);
     expect(ids).not.toContain("t1");
@@ -269,10 +269,10 @@ describe("SET_PREFERENCE", () => {
   // AC 03-2
   it.each([
     ["an unknown key", { key: "theme", value: json("dark") }],
-    ["a malformed value", { key: "ticket.openMode", value: "{" }],
+    ["a malformed value", { key: "issue.openMode", value: "{" }],
     [
       "a value of the wrong shape",
-      { key: "ticket.openMode", value: json("tab") },
+      { key: "issue.openMode", value: json("tab") },
     ],
     [
       "a value over 16 KB",
@@ -280,7 +280,7 @@ describe("SET_PREFERENCE", () => {
     ],
     [
       "a scope on an account-wide key",
-      { key: "ticket.openMode", scope: "ws", value: json("page") },
+      { key: "issue.openMode", scope: "ws", value: json("page") },
     ],
     ["no scope on a nested key", { key: "lastProject", value: json("p") }],
     [
@@ -366,7 +366,7 @@ describe("SET_PREFERENCE", () => {
         itemId: "p",
         value: json({ id: "p", at: AT }),
       }),
-      set({ key: "ticket.activityOrder", value: json("newest") }),
+      set({ key: "issue.activityOrder", value: json("newest") }),
       set({
         key: "initiatives.tabOrder",
         scope: "ws",

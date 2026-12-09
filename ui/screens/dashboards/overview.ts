@@ -61,18 +61,12 @@ export function defaultOverview(
   });
   const project = scope === "PROJECT";
   const widgets = [
-    widget(
-      "open",
-      "ticket_count",
-      t("dashboards.overview.open"),
-      [0, 0, 3, 3],
-      {
-        filters: OPEN_FILTERS,
-      },
-    ),
+    widget("open", "issue_count", t("dashboards.overview.open"), [0, 0, 3, 3], {
+      filters: OPEN_FILTERS,
+    }),
     widget(
       "progress",
-      "ticket_count",
+      "issue_count",
       t("dashboards.overview.progress"),
       [3, 0, 3, 3],
       {
@@ -85,7 +79,7 @@ export function defaultOverview(
     ),
     widget(
       "overdue",
-      "ticket_count",
+      "issue_count",
       t("dashboards.overview.overdue"),
       [6, 0, 3, 3],
       {
@@ -97,7 +91,7 @@ export function defaultOverview(
     ),
     widget(
       "completed",
-      "ticket_count",
+      "issue_count",
       t("dashboards.overview.completed"),
       [9, 0, 3, 3],
       {
@@ -118,7 +112,7 @@ export function defaultOverview(
         }),
       );
     widgets.push(
-      widget("recent", "recent_tickets", null, [cyclesOn ? 6 : 0, 9, 6, 7], {}),
+      widget("recent", "recent_issues", null, [cyclesOn ? 6 : 0, 9, 6, 7], {}),
       widget(
         "activity",
         "activity_feed",

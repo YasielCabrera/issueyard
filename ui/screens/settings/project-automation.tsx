@@ -62,7 +62,7 @@ export function ProjectAutomationRoute() {
   );
 }
 
-/** Project → Automation (12 §5.9): target statuses, auto-archive days and the sub-ticket rules. */
+/** Project → Automation (12 §5.9): target statuses, auto-archive days and the sub-issue rules. */
 export function ProjectAutomation(props: {
   project: ProjectDocument;
   role: Role | null;
@@ -169,7 +169,7 @@ export function ProjectAutomation(props: {
           />
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup title={t("settings.project.automation.subTickets")}>
+      <SettingsGroup title={t("settings.project.automation.subIssues")}>
         <SettingsRow
           label={t("settings.project.automation.completeParent")}
           description={t(

@@ -1,19 +1,19 @@
 // The requests of the timeline and calendar (06 "What each layout requests"):
-// a paged `listTickets` and a group count, both refetched on `indexChanges`
+// a paged `listIssues` and a group count, both refetched on `indexChanges`
 // and settling the view's overlay rows as the index reaches them.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TicketQuery, TicketRow } from "../../../lib/index-api.js";
+import type { IssueQuery, IssueRow } from "../../../lib/index-api.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
 import { useView } from "../view-context.js";
-import { useChangeFeed } from "./use-ticket-list.js";
+import { useChangeFeed } from "./use-issue-list.js";
 
 const MAX_PAGE = 500;
 
-type Pages = { rows: TicketRow[]; cursor: string | null; hasMore: boolean };
+type Pages = { rows: IssueRow[]; cursor: string | null; hasMore: boolean };
 const NONE: Pages = { rows: [], cursor: null, hasMore: false };
 
 /** The rows of `query`, `first` at a time; a null query loads nothing. */
-export function useRowPages(query: TicketQuery | null, first: number) {
+export function useRowPages(query: IssueQuery | null, first: number) {
   const client = useIndexApi();
   const { settle } = useView().list;
   const [pages, setPages] = useState<Pages>(NONE);
@@ -28,7 +28,7 @@ export function useRowPages(query: TicketQuery | null, first: number) {
       if (!client || !query) return;
       const requested = key;
       try {
-        const page = await client.listTickets({
+        const page = await client.listIssues({
           query,
           first: keepPages
             ? Math.min(MAX_PAGE, Math.max(first, latest.current.loaded))
@@ -60,7 +60,7 @@ export function useRowPages(query: TicketQuery | null, first: number) {
   const loadMore = useCallback(async () => {
     if (!client || !query || !latest.current.cursor) return;
     const requested = key;
-    const page = await client.listTickets({
+    const page = await client.listIssues({
       query,
       first,
       after: latest.current.cursor,
@@ -81,8 +81,8 @@ export function useRowPages(query: TicketQuery | null, first: number) {
   return { rows: pages.rows, hasMore: pages.hasMore, loadMore };
 }
 
-/** How many tickets `query` matches, from its group headers; null until known. */
-export function useMatchCount(query: TicketQuery | null) {
+/** How many issues `query` matches, from its group headers; null until known. */
+export function useMatchCount(query: IssueQuery | null) {
   const client = useIndexApi();
   const [count, setCount] = useState<number | null>(null);
   const key = query ? JSON.stringify(query) : "";
@@ -92,7 +92,7 @@ export function useMatchCount(query: TicketQuery | null) {
     if (!client || !query) return;
     const requested = key;
     try {
-      const groups = await client.ticketGroups({ query, firstPerGroup: 0 });
+      const groups = await client.issueGroups({ query, firstPerGroup: 0 });
       if (latest.current === requested)
         setCount(groups.reduce((sum, g) => sum + g.count, 0));
     } catch {

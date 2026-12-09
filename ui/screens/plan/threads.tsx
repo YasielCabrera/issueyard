@@ -14,9 +14,9 @@ import { Textarea } from "../../components/ui/textarea.js";
 import { cn } from "../../lib/utils.js";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
-import { actorLabel } from "../ticket/activity-view.js";
-import { Markdown, type MarkdownContext } from "../ticket/markdown.js";
-import type { TicketScope } from "../ticket/scope.js";
+import { actorLabel } from "../issue/activity-view.js";
+import { Markdown, type MarkdownContext } from "../issue/markdown.js";
+import type { IssueScope } from "../issue/scope.js";
 
 export type PlanComment = PlanDocument["state"]["global"]["comments"][number];
 export type Thread = PlanCommentThread<PlanComment>;
@@ -97,11 +97,7 @@ export function Composer(props: {
   );
 }
 
-function Author(props: {
-  scope: TicketScope;
-  comment: PlanComment;
-  now: Date;
-}) {
+function Author(props: { scope: IssueScope; comment: PlanComment; now: Date }) {
   const { comment } = props;
   return (
     <p className="flex flex-wrap items-baseline gap-1 text-xs">
@@ -129,7 +125,7 @@ function Author(props: {
 
 /** A thread card (07 "Comment panel"; 12 §5.4). */
 export function ThreadCard(props: {
-  scope: TicketScope;
+  scope: IssueScope;
   thread: Thread;
   context: MarkdownContext;
   focused: boolean;

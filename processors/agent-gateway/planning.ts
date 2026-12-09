@@ -1,6 +1,6 @@
 /**
- * The `cycle` and `initiative` parameters of the ticket tools and the cycle
- * lines of `iy_project_get` (10 "References", "Tickets"; 09).
+ * The `cycle` and `initiative` parameters of the issue tools and the cycle
+ * lines of `iy_project_get` (10 "References", "Issues"; 09).
  */
 import {
   cycleState,
@@ -75,7 +75,7 @@ export async function resolveInitiative(
   return row ?? toolError("NOT_FOUND", { kind: "initiative", ref });
 }
 
-/** Agents don't manage initiatives (09 "Access"), so an initiative must already link the ticket's project. */
+/** Agents don't manage initiatives (09 "Access"), so an initiative must already link the issue's project. */
 export async function resolveLinkedInitiative(
   index: Indexes,
   workspaceId: string,
@@ -94,12 +94,12 @@ export async function resolveLinkedInitiative(
     ? initiative
     : denied(
         "initiative_not_linked",
-        `The initiative "${initiative.title}" doesn't include this ticket's project, and agents can't link projects to initiatives. Ask a member to link it in the app, or pick another initiative.`,
+        `The initiative "${initiative.title}" doesn't include this issue's project, and agents can't link projects to initiatives. Ask a member to link it in the app, or pick another initiative.`,
         { kind: "initiative", ref },
       );
 }
 
-/** The ticket's cycle and initiative as a summary shows them; a reference that matches nothing is left out. */
+/** The issue's cycle and initiative as a summary shows them; a reference that matches nothing is left out. */
 export async function planningOf(
   index: Indexes,
   workspaceId: string,

@@ -1,4 +1,4 @@
-// 05 "Undo": a gesture's operations on one ticket can be undone only while
+// 05 "Undo": a gesture's operations on one issue can be undone only while
 // they are a contiguous run of the user's own operations and still the
 // newest in the document. The check looks the operations up by action id,
 // because a merge can change their indexes (06 "Live refresh").
@@ -14,7 +14,7 @@ export type OperationLike = {
 
 export type UnitState =
   | { kind: "newest" }
-  /** Someone changed the ticket after the unit; `by` is their address. */
+  /** Someone changed the issue after the unit; `by` is their address. */
   | { kind: "changed"; by: string | null }
   /** The unit's operations aren't all applied in the document. */
   | { kind: "missing" };

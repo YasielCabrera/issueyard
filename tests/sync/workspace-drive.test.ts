@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -54,7 +54,7 @@ beforeAll(async () => {
       ...modules,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],

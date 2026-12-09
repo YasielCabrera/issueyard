@@ -10,7 +10,7 @@ type Agent = {
   label: string;
   appKey: string;
   onBehalfOf: string;
-  access: "READ_ONLY" | "TICKETS";
+  access: "READ_ONLY" | "ISSUES";
   mayPostToGitHub: boolean;
   client: string | null | undefined;
   defaultProjectId: string | null | undefined;

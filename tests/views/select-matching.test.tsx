@@ -23,8 +23,8 @@ afterEach(() => {
   resetReactor();
 });
 
-describe("selecting every matching ticket", () => {
-  it("selects the tickets the list hasn't loaded through listTicketIds and edits them all", async () => {
+describe("selecting every matching issue", () => {
+  it("selects the issues the list hasn't loaded through listIssueIds and edits them all", async () => {
     const index = new FakeIndexApi();
     index.rows = Array.from({ length: 60 }, (_, i) =>
       row({ title: `Card ${i}`, sortKey: `a${String(i).padStart(3, "0")}` }),
@@ -40,14 +40,14 @@ describe("selecting every matching ticket", () => {
     await within(bar).findByText(t("views.bulk.count", { count: 60 }));
     expect(
       (
-        index.calls.find((c) => c.method === "listTicketIds")!.input as {
+        index.calls.find((c) => c.method === "listIssueIds")!.input as {
           limit: number;
         }
       ).limit,
     ).toBe(5000);
     expect(
       (
-        index.calls.find((c) => c.method === "ticketsByIds")!.input as {
+        index.calls.find((c) => c.method === "issuesByIds")!.input as {
           ids: string[];
         }
       ).ids.length,

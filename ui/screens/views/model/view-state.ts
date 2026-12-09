@@ -100,10 +100,10 @@ export function savedViewOf(doc: PHDocument): SavedView | undefined {
 export const stampOf = (base: ViewBase) =>
   JSON.stringify([base.layout, base.filters, base.display]);
 
-/** Fixed tabs' saved state: their default layout and display (06 "Where tickets are listed"). */
-export function fixedBase(kind: "board" | "myTickets"): ViewBase {
+/** Fixed tabs' saved state: their default layout and display (06 "Where issues are listed"). */
+export function fixedBase(kind: "board" | "myIssues"): ViewBase {
   const display = defaultDisplay();
-  if (kind === "myTickets")
+  if (kind === "myIssues")
     return {
       layout: "table",
       filters: EMPTY_FILTER_SET,

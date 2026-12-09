@@ -8,7 +8,7 @@
 // can reach without breaking the deployment are named in
 // deploy/monitoring/README.md ("What no signal covers yet").
 import { beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.ts";
+import { Issue } from "../../document-models/issue/index.ts";
 import { operatorCompose, rehearsal, stagingEnabled } from "./env.ts";
 import { stagingWorld, type StagingWorld } from "./world.ts";
 
@@ -400,7 +400,7 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
         const { reactorDriveDocumentModelModule } =
           await import("@powerhousedao/reactor-drive");
         const models = await import("../../document-models/index.ts");
-        const { ticketWriter } = await import("../topology/replica-steps.ts");
+        const { issueWriter } = await import("../topology/replica-steps.ts");
         const owner = world.caller("allowed");
         await world.index(owner, "mutation { createAccount { address } }");
         const slug = `volume-${Date.now().toString(36)}`;
@@ -432,7 +432,7 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
             models.ReactorGroupV1,
             models.AccountV1,
             models.ProjectV1,
-            models.TicketV1,
+            models.IssueV1,
             models.ViewV1,
             models.WorkspaceV1,
           ],
@@ -443,9 +443,9 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
             peer,
             pull: () => peer.syncManager.triggerPull(remote),
           };
-          const ticketId = await (
-            await ticketWriter(connected, hosted)
-          )("busy ticket");
+          const issueId = await (
+            await issueWriter(connected, hosted)
+          )("busy issue");
           // In batches of 100, because one job of 601 operations aborts a client peer's
           // in-memory PGlite, and 601 of them take longer than a minute on a loaded
           // machine. So the run lowers the limits (the script's are 600 a minute and
@@ -454,13 +454,13 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
             const actions = Array.from(
               { length: Math.min(100, OPERATIONS - sent) },
               (_, n) =>
-                Ticket.actions.setTitle({
+                Issue.actions.setTitle({
                   title: `edit ${sent + n}`,
                   at: new Date().toISOString(),
                 }),
             );
             await (
-              await peer.client.write.execute(ticketId, "main", actions)
+              await peer.client.write.execute(issueId, "main", actions)
             ).readable;
           }
           await eventually(
@@ -468,7 +468,7 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
             async () => {
               const count = await psql(
                 "reactor",
-                `select count(*) from "Operation" where "documentId" = '${ticketId}' and "writeTimestampUtcMs" > now() - interval '1 minute'`,
+                `select count(*) from "Operation" where "documentId" = '${issueId}' and "writeTimestampUtcMs" > now() - interval '1 minute'`,
               );
               return Number(count) >= OPERATIONS ? count : undefined;
             },

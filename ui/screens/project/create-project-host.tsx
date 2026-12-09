@@ -1,5 +1,5 @@
 // One create-project dialog for the sidebar, the switcher and the
-// new-ticket dialog (12 §4.1, §5.2). `slug` opens the new project;
+// new-issue dialog (12 §4.1, §5.2). `slug` opens the new project;
 // without it the caller stays where it is.
 import {
   createContext,

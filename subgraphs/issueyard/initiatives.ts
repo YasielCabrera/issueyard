@@ -44,7 +44,7 @@ const PAGE_MAX = 100;
 
 type Counts = Progress;
 
-type TicketFacts = {
+type IssueFacts = {
   initiative_id: string | null;
   project_id: string;
   status_category: string;
@@ -70,14 +70,14 @@ type Row = {
 
 const iso = (value: Date | string) => new Date(value).toISOString();
 
-async function ticketFacts(
+async function issueFacts(
   db: IndexReader,
   scope: Scope,
   initiativeIds: string[],
-): Promise<TicketFacts[]> {
+): Promise<IssueFacts[]> {
   if (initiativeIds.length === 0) return [];
   return db
-    .selectFrom("tickets")
+    .selectFrom("issues")
     .select([
       "initiative_id",
       "project_id",
@@ -86,7 +86,7 @@ async function ticketFacts(
       "archived_at",
     ])
     .where("initiative_id", "in", initiativeIds)
-    .where(readable(scope, "tickets", "id"))
+    .where(readable(scope, "issues", "id"))
     .execute();
 }
 
@@ -229,12 +229,12 @@ type ListArgs = {
 async function rowsOf(db: IndexReader, scope: Scope, now: string, rows: Row[]) {
   const ids = rows.map((row) => row.id);
   const [facts, projects] = await Promise.all([
-    ticketFacts(db, scope, ids),
+    issueFacts(db, scope, ids),
     readableProjects(db, scope, ids),
   ]);
   const counts = new Map(ids.map((id) => [id, emptyProgress()]));
-  for (const ticket of facts)
-    addToProgress(counts.get(ticket.initiative_id!)!, ticket);
+  for (const issue of facts)
+    addToProgress(counts.get(issue.initiative_id!)!, issue);
   return rows.map((row) =>
     toRow(
       row,
@@ -357,11 +357,11 @@ export async function initiative(
   if (visible.length === 0) return notFound("initiative");
   const [row] = await rowsOf(db, scope, clock.now().toISOString(), visible);
   const projects = (await readableProjects(db, scope, [args.id])).get(args.id);
-  const facts = await ticketFacts(db, scope, [args.id]);
+  const facts = await issueFacts(db, scope, [args.id]);
   const byProject = (projects ?? []).map((project) => {
     const counts = emptyProgress();
-    for (const ticket of facts) {
-      if (ticket.project_id === project.id) addToProgress(counts, ticket);
+    for (const issue of facts) {
+      if (issue.project_id === project.id) addToProgress(counts, issue);
     }
     return { projectId: project.id, progress: counts };
   });

@@ -90,7 +90,7 @@ export const notifierFactoryBuilder: ProcessorFactoryBuilder = (
       documentType: [
         "issueyard/workspace",
         "issueyard/project",
-        "issueyard/ticket",
+        "issueyard/issue",
         "issueyard/plan",
         ROSTER_TYPE,
       ],

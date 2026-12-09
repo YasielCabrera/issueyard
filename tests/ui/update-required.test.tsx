@@ -29,11 +29,11 @@ import type { WorkspaceData } from "../../ui/lib/workspace.js";
 import {
   ALICE,
   project,
-  ticket,
+  issue,
   workspace,
 } from "../../ui/screens/testing/documents.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
-import { TicketPanelHost } from "../../ui/screens/ticket/ticket-panel.js";
+import { IssuePanelHost } from "../../ui/screens/issue/issue-panel.js";
 import { OPS, row } from "../views/fixture.js";
 import { renderView, stubLayout } from "../views/harness.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
@@ -105,7 +105,7 @@ describe("Update required", () => {
 
     const dispatch = vi.fn();
     await expect(
-      dispatchAsync(dispatch, { type: "CREATE_TICKET" }),
+      dispatchAsync(dispatch, { type: "CREATE_ISSUE" }),
     ).rejects.toMatchObject({ code: "CLIENT_TOO_OLD" });
     expect(dispatch).not.toHaveBeenCalled();
 
@@ -125,7 +125,7 @@ describe("Update required", () => {
     expect(error).toHaveBeenCalledOnce();
     const dispatch = vi.fn();
     await expect(
-      dispatchAsync(dispatch, { type: "CREATE_TICKET" }),
+      dispatchAsync(dispatch, { type: "CREATE_ISSUE" }),
     ).rejects.toMatchObject({ code: "CLIENT_TOO_OLD" });
     error.mockRestore();
   });
@@ -138,7 +138,7 @@ describe("Update required", () => {
     const dispatch = vi.fn<Dispatch<unknown>>((_actions, _onErrors, done) =>
       done?.({}, { rejected: [] }),
     );
-    await dispatchAsync(dispatch, { type: "CREATE_TICKET" });
+    await dispatchAsync(dispatch, { type: "CREATE_ISSUE" });
     expect(dispatch).toHaveBeenCalledOnce();
   });
 
@@ -260,15 +260,15 @@ describe("Update required checks again", () => {
 
 describe("Update required through the screens", () => {
   // AC 15-9
-  it("sends nothing to the reactor when a ticket's title is edited in the side panel", async () => {
+  it("sends nothing to the reactor when an issue's title is edited in the side panel", async () => {
     const iy = project({ key: "IY" });
     const data: WorkspaceData = {
       driveId: "drive",
       slug: "acme",
       workspace: workspace(),
       projects: [iy],
-      tickets: [
-        ticket({ projectId: iy.header.id, number: 1, title: "Fix login" }),
+      issues: [
+        issue({ projectId: iy.header.id, number: 1, title: "Fix login" }),
       ],
       plans: [],
       me: ALICE,
@@ -283,7 +283,7 @@ describe("Update required through the screens", () => {
         <IndexApiProvider api={api}>
           <TooltipProvider>
             <UpdateRequired />
-            <TicketPanelHost />
+            <IssuePanelHost />
           </TooltipProvider>
         </IndexApiProvider>
       </WorkspaceProvider>
@@ -300,13 +300,13 @@ describe("Update required through the screens", () => {
             }),
           ]),
           history: createMemoryHistory({
-            initialEntries: ["/acme/IY?ticket=IY-1"],
+            initialEntries: ["/acme/IY?issue=IY-1"],
           }),
         })}
       />,
     );
     await screen.findByText(t("update.required"));
-    const title = await screen.findByLabelText(t("ticket.title"));
+    const title = await screen.findByLabelText(t("issue.title"));
     await userEvent.click(title);
     await userEvent.type(title, " now{Enter}");
     expect(dispatched).toEqual([]);
@@ -314,7 +314,7 @@ describe("Update required through the screens", () => {
   });
 
   // AC 15-9
-  it("sends nothing to the reactor when a ticket is created from the table's quick add", async () => {
+  it("sends nothing to the reactor when an issue is created from the table's quick add", async () => {
     const index = new FakeIndexApi();
     index.rows = [row({ title: "Existing" })];
     renderOutdatedView(index);
@@ -328,12 +328,12 @@ describe("Update required through the screens", () => {
   });
 
   // AC 15-9
-  it("sends nothing to the reactor when tickets are moved to another project", async () => {
+  it("sends nothing to the reactor when issues are moved to another project", async () => {
     const index = new FakeIndexApi();
     index.rows = [row({ title: "Alpha" })];
     renderOutdatedView(
       index,
-      new Map([[OPS.id, { root: "f-ops", tickets: "f-ops-t" }]]),
+      new Map([[OPS.id, { root: "f-ops", issues: "f-ops-t" }]]),
     );
     await screen.findByText(t("update.required"));
     fireEvent.click(await screen.findByText("Alpha"), { ctrlKey: true });

@@ -17,7 +17,7 @@ import { setGrant, type Action } from "document-model";
 import { Account } from "../../document-models/account/index.js";
 import {
   dropSlug,
-  numberWaitingTickets,
+  numberWaitingIssues,
   reserveSlug,
   undispatchedAllocations,
 } from "../../processors/allocator/index.js";
@@ -274,7 +274,7 @@ async function requireSettled(
   if (waiting > 0)
     fail(
       "MOVE_NOT_READY",
-      "Some ticket numbers haven't reached their tickets yet. Try again in a moment.",
+      "Some issue numbers haven't reached their issues yet. Try again in a moment.",
     );
   if ((await unsynced(host, driveIds)) > 0)
     fail(
@@ -332,7 +332,7 @@ async function cancel(
   if (row.state === "moving") {
     await clearMove(db, args.workspaceId);
     setWorkspaceMoving(args.workspaceId, false);
-    await numberWaitingTickets();
+    await numberWaitingIssues();
     return status("CANCEL");
   }
   if (state) {
@@ -382,7 +382,7 @@ async function finalize(
   return takeOver(context, args, state);
 }
 
-/** Steps 7 to 8 on the cloud: the private tables, the drives' protection, the number of every ticket that waited, the registry. */
+/** Steps 7 to 8 on the cloud: the private tables, the drives' protection, the number of every issue that waited, the registry. */
 async function takeOver(
   context: AdminContext,
   args: Args,
@@ -400,7 +400,7 @@ async function takeOver(
   const drives = await admitOwner(context, args.workspaceId, state);
   await reserveArrivedSlug(context, args.workspaceId, state.slug);
   await syncOwnedNow(context, args.workspaceId, drives.workspace);
-  await numberWaitingTickets({ rebuild: true });
+  await numberWaitingIssues({ rebuild: true });
   const home = await accountInfo(context);
   const membership = home?.memberships.find(
     (m) =>

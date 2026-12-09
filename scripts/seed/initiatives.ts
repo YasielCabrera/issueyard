@@ -4,7 +4,7 @@ import { creationActions, generateId, type Action } from "document-model";
 import { InitiativeV1 } from "../../document-models/initiative/index.js";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import type { SeedTimeline } from "../../tests/harness/seed/index.js";
 import type { SeedContext } from "./context.js";
 
@@ -71,7 +71,7 @@ async function createStamped(
   return id;
 }
 
-/** Two initiatives over the seeded projects with target dates and linked tickets (09). */
+/** Two initiatives over the seeded projects with target dates and linked issues (09). */
 export async function seedInitiatives(ctx: SeedContext): Promise<void> {
   const workspace = await ctx.read<{
     rosters: RosterIds;
@@ -151,14 +151,14 @@ export async function seedInitiatives(ctx: SeedContext): Promise<void> {
   }
 
   const taken = new Map<string, number>();
-  for (const [index, ticket] of ctx.ticketIds.entries()) {
+  for (const [index, issue] of ctx.issueIds.entries()) {
     const slot = index % ids.length;
     const initiativeId = ids[slot];
     const count = taken.get(initiativeId) ?? 0;
     if (count >= LINKED_PER_INITIATIVE) continue;
     taken.set(initiativeId, count + 1);
-    await execute(ticket.id, [
-      Ticket.actions.setInitiative({
+    await execute(issue.id, [
+      Issue.actions.setInitiative({
         initiativeId,
         at: new Date(
           inProcess ? inProcess.timeline.tick().getTime() : Date.now(),

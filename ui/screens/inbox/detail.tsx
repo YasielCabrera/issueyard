@@ -3,17 +3,17 @@ import { SearchX } from "lucide-react";
 import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
 import { paths, useGo } from "../../lib/links.js";
-import type { findTicket } from "../../lib/workspace.js";
+import type { findIssue } from "../../lib/workspace.js";
 import { type PlanDocument } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { formatDate, t } from "../../strings/index.js";
-import { plansOfTicket } from "../plan/documents.js";
+import { plansOfIssue } from "../plan/documents.js";
 import { PlanScreen } from "../plan/page.js";
-import { useTicketOperations } from "../ticket/activity-view.js";
-import { keyOf } from "../ticket/scope.js";
-import { TicketDetail } from "../ticket/ticket-detail.js";
-import { useTicketScope } from "../ticket/ticket-panel.js";
+import { useIssueOperations } from "../issue/activity-view.js";
+import { keyOf } from "../issue/scope.js";
+import { IssueDetail } from "../issue/issue-detail.js";
+import { useIssueScope } from "../issue/issue-panel.js";
 import type { InboxItem } from "./api.js";
 import { field, memberName } from "./format.js";
 
@@ -34,12 +34,12 @@ export function InboxDetail(props: {
       return opensPlan(item) ? (
         <PlanItem item={item} />
       ) : (
-        <TicketItem item={item} />
+        <IssueItem item={item} />
       );
   }
 }
 
-/** The plan view, rather than the ticket, for plan events, plan mentions and a lost plan edit. */
+/** The plan view, rather than the issue, for plan events, plan mentions and a lost plan edit. */
 const opensPlan = (item: InboxItem) =>
   !!item.planId &&
   (item.type === "PLAN_READY" ||
@@ -53,32 +53,32 @@ function Gone() {
   );
 }
 
-function TicketItem(props: { item: InboxItem }) {
-  const { tickets } = useWorkspace();
-  const ticket = props.item.ticketId
-    ? tickets.find((x) => x.header.id === props.item.ticketId)
+function IssueItem(props: { item: InboxItem }) {
+  const { issues } = useWorkspace();
+  const issue = props.item.issueId
+    ? issues.find((x) => x.header.id === props.item.issueId)
     : undefined;
-  if (!ticket) return <Gone />;
-  return <Ticket key={props.item.id} ticket={ticket} item={props.item} />;
+  if (!issue) return <Gone />;
+  return <Issue key={props.item.id} issue={issue} item={props.item} />;
 }
 
-function Ticket(props: {
-  ticket: NonNullable<ReturnType<typeof findTicket>>;
+function Issue(props: {
+  issue: NonNullable<ReturnType<typeof findIssue>>;
   item: InboxItem;
 }) {
-  const scope = useTicketScope(props.ticket);
-  const operations = useTicketOperations(props.ticket.header.id);
+  const scope = useIssueScope(props.issue);
+  const operations = useIssueOperations(props.issue.header.id);
   const { preferences, set } = useAccountPreferences();
   const { item } = props;
   const inDescription =
     item.type === "MENTIONED" && item.payload.in === "description";
   return (
-    <TicketDetail
+    <IssueDetail
       scope={scope}
       container="page"
       operations={operations}
-      activityOrder={preferences["ticket.activityOrder"] ?? "oldest"}
-      onActivityOrderChange={(order) => void set("ticket.activityOrder", order)}
+      activityOrder={preferences["issue.activityOrder"] ?? "oldest"}
+      onActivityOrderChange={(order) => void set("issue.activityOrder", order)}
       focus={{
         commentId: item.commentId ?? undefined,
         description: inDescription || undefined,
@@ -90,19 +90,19 @@ function Ticket(props: {
 
 function PlanItem(props: { item: InboxItem }) {
   const data = useWorkspace();
-  const ticket = props.item.ticketId
-    ? data.tickets.find((x) => x.header.id === props.item.ticketId)
+  const issue = props.item.issueId
+    ? data.issues.find((x) => x.header.id === props.item.issueId)
     : undefined;
-  const plan = ticket
-    ? plansOfTicket(data.plans, ticket.header.id).find(
+  const plan = issue
+    ? plansOfIssue(data.plans, issue.header.id).find(
         (p) => p.header.id === props.item.planId,
       )
     : undefined;
-  if (!ticket || !plan) return <Gone />;
+  if (!issue || !plan) return <Gone />;
   return (
     <Plan
       key={props.item.id}
-      ticket={ticket}
+      issue={issue}
       plan={plan}
       commentId={props.item.commentId ?? undefined}
     />
@@ -110,13 +110,13 @@ function PlanItem(props: { item: InboxItem }) {
 }
 
 function Plan(props: {
-  ticket: NonNullable<ReturnType<typeof findTicket>>;
+  issue: NonNullable<ReturnType<typeof findIssue>>;
   plan: PlanDocument;
   commentId: string | undefined;
 }) {
-  const scope = useTicketScope(props.ticket);
+  const scope = useIssueScope(props.issue);
   const [live, dispatch] = useDispatch(props.plan);
-  const operations = useTicketOperations(props.plan.header.id);
+  const operations = useIssueOperations(props.plan.header.id);
   return (
     <PlanScreen
       scope={scope}
@@ -166,10 +166,10 @@ function Forged(props: { item: InboxItem }) {
   const data = useWorkspace();
   const go = useGo();
   const { item } = props;
-  const ticket = item.ticketId
-    ? data.tickets.find((x) => x.header.id === item.ticketId)
+  const issue = item.issueId
+    ? data.issues.find((x) => x.header.id === item.issueId)
     : undefined;
-  const key = ticket ? keyOf({ projects: data.projects }, ticket) : undefined;
+  const key = issue ? keyOf({ projects: data.projects }, issue) : undefined;
   return (
     <div className="mx-auto max-w-xl space-y-3 p-6">
       <h2 className="text-lg font-semibold">{t("inbox.detail.forged")}</h2>
@@ -183,7 +183,7 @@ function Forged(props: { item: InboxItem }) {
       {key && (
         <Button
           variant="outline"
-          onClick={() => go(paths.ticket(data.slug, key))}
+          onClick={() => go(paths.issue(data.slug, key))}
         >
           {t("inbox.detail.forged.open")}
         </Button>
@@ -195,16 +195,16 @@ function Forged(props: { item: InboxItem }) {
 function Stuck(props: { item: InboxItem }) {
   const { item } = props;
   const data = useWorkspace();
-  const ticket = item.ticketId
-    ? data.tickets.find((x) => x.header.id === item.ticketId)
+  const issue = item.issueId
+    ? data.issues.find((x) => x.header.id === item.issueId)
     : undefined;
   return (
     <div className="mx-auto max-w-xl space-y-3 p-6">
       <h2 className="text-lg font-semibold">
         {t("inbox.detail.stuck", {
-          ticket: ticket
-            ? keyOf({ projects: data.projects }, ticket)
-            : (item.ticketKey ?? ""),
+          issue: issue
+            ? keyOf({ projects: data.projects }, issue)
+            : (item.issueKey ?? ""),
         })}
       </h2>
       <p className="text-sm text-muted-foreground">

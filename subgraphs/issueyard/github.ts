@@ -123,28 +123,28 @@ export async function setMemberGitHub(
   );
 }
 
-/** Per project and repository: the linked tickets the caller can read, and how many are in conflict. */
+/** Per project and repository: the linked issues the caller can read, and how many are in conflict. */
 export async function githubConflictCounts(
   db: IndexReader,
   scope: Scope,
   projectIds: readonly string[] | null | undefined,
 ) {
   let query = db
-    .selectFrom("tickets")
+    .selectFrom("issues")
     .select([
-      "tickets.project_id as projectId",
-      "tickets.github_repo as githubRepo",
+      "issues.project_id as projectId",
+      "issues.github_repo as githubRepo",
       sql<number>`count(*)`.as("linked"),
-      sql<number>`count(*) filter (where tickets.has_conflict)`.as("conflicts"),
+      sql<number>`count(*) filter (where issues.has_conflict)`.as("conflicts"),
     ])
-    .where("tickets.github_repo", "is not", null)
-    .where(readable(scope, "tickets", "id"));
+    .where("issues.github_repo", "is not", null)
+    .where(readable(scope, "issues", "id"));
   if (projectIds?.length)
-    query = query.where("tickets.project_id", "in", projectIds);
+    query = query.where("issues.project_id", "in", projectIds);
   const rows = await query
-    .groupBy(["tickets.project_id", "tickets.github_repo"])
-    .orderBy("tickets.project_id")
-    .orderBy("tickets.github_repo")
+    .groupBy(["issues.project_id", "issues.github_repo"])
+    .orderBy("issues.project_id")
+    .orderBy("issues.github_repo")
     .execute();
   return rows.map((row) => ({
     projectId: row.projectId,

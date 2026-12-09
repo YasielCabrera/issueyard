@@ -14,11 +14,11 @@ import { at } from "./dispatch.js";
 
 export const ACCOUNT_TYPE = "issueyard/account";
 
-export type RecentTicket = { id: string; at: string };
+export type RecentIssue = { id: string; at: string };
 
 export type Preferences = {
-  "ticket.openMode"?: "panel" | "page";
-  "ticket.activityOrder"?: "oldest" | "newest";
+  "issue.openMode"?: "panel" | "page";
+  "issue.activityOrder"?: "oldest" | "newest";
   [key: string]: unknown;
 };
 
@@ -244,9 +244,9 @@ export function throttled(key: string, send: () => Promise<void>) {
 }
 
 type Session = {
-  recent: Map<string, RecentTicket[]>;
+  recent: Map<string, RecentIssue[]>;
   lastProject: Map<string, string>;
-  recentProjects: Map<string, RecentTicket[]>;
+  recentProjects: Map<string, RecentIssue[]>;
 };
 let session: Session = {
   recent: new Map(),
@@ -280,25 +280,22 @@ export function resetAccountSession() {
   stores.clear();
 }
 
-/** Records that a ticket was opened, for the palette's Recent section. */
-export function useRecordRecentTicket(workspaceId: string | undefined) {
+/** Records that an issue was opened, for the palette's Recent section. */
+export function useRecordRecentIssue(workspaceId: string | undefined) {
   const write = useSetPreference();
   return useCallback(
-    (ticketId: string) => {
+    (issueId: string) => {
       if (!workspaceId) return;
-      const entry = { id: ticketId, at: at() };
+      const entry = { id: issueId, at: at() };
       const list = session.recent.get(workspaceId) ?? [];
       session.recent.set(
         workspaceId,
-        [entry, ...list.filter((r) => r.id !== ticketId)].slice(
-          0,
-          RECENT_LIMIT,
-        ),
+        [entry, ...list.filter((r) => r.id !== issueId)].slice(0, RECENT_LIMIT),
       );
       sessionChanged();
-      throttled(`recentTickets:${workspaceId}`, () =>
+      throttled(`recentIssues:${workspaceId}`, () =>
         write({
-          key: "recentTickets",
+          key: "recentIssues",
           scope: workspaceId,
           itemId: entry.id,
           value: entry,
@@ -309,20 +306,20 @@ export function useRecordRecentTicket(workspaceId: string | undefined) {
   );
 }
 
-/** The last 10 tickets opened in a workspace, newest first. */
-export function useRecentTickets(workspaceId: string | undefined) {
+/** The last 10 issues opened in a workspace, newest first. */
+export function useRecentIssues(workspaceId: string | undefined) {
   const account = useAccount();
   const local = useSession();
   if (!workspaceId) return [];
   const stored =
     account.status === "ready"
       ? ((
-          account.preferences.recentTickets as
-            | Record<string, RecentTicket[]>
+          account.preferences.recentIssues as
+            | Record<string, RecentIssue[]>
             | undefined
         )?.[workspaceId] ?? [])
       : [];
-  const merged = new Map<string, RecentTicket>();
+  const merged = new Map<string, RecentIssue>();
   for (const entry of [...(local.recent.get(workspaceId) ?? []), ...stored])
     if (!merged.has(entry.id) || merged.get(entry.id)!.at < entry.at)
       merged.set(entry.id, entry);
@@ -376,17 +373,17 @@ export function useLastProject(
 /** The recent list `key` under a workspace, this session's entries first. */
 function mergedRecent(
   account: AccountState,
-  local: RecentTicket[] | undefined,
+  local: RecentIssue[] | undefined,
   key: string,
   workspaceId: string,
 ) {
   const stored =
     account.status === "ready"
       ? ((
-          account.preferences[key] as Record<string, RecentTicket[]> | undefined
+          account.preferences[key] as Record<string, RecentIssue[]> | undefined
         )?.[workspaceId] ?? [])
       : [];
-  const merged = new Map<string, RecentTicket>();
+  const merged = new Map<string, RecentIssue>();
   for (const entry of [...(local ?? []), ...stored])
     if (!merged.has(entry.id) || merged.get(entry.id)!.at < entry.at)
       merged.set(entry.id, entry);

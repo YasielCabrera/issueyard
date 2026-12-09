@@ -36,7 +36,7 @@ function show(splitByDay: boolean) {
       canEdit={false}
       onDates={() => undefined}
       onOpen={() => undefined}
-      onNewTicket={() => undefined}
+      onNewIssue={() => undefined}
       onAnchor={() => undefined}
       onShowUnscheduled={() => undefined}
       onMoreUnscheduled={() => undefined}

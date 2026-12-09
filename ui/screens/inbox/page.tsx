@@ -35,15 +35,15 @@ import { SnoozeMenu } from "./snooze-menu.js";
 
 const TYPES = NOTIFICATION_TYPE_KEYS;
 
-/** The item's own page: its ticket or plan, or the repository settings of a sync error. */
+/** The item's own page: its issue or plan, or the repository settings of a sync error. */
 function pageOf(item: InboxItem, slug: string): string | undefined {
-  if (item.ticketKey && item.planId)
+  if (item.issueKey && item.planId)
     return paths.plan(
       slug,
-      item.ticketKey,
+      item.issueKey,
       planPathSegment(item.planNumber, item.planId),
     );
-  if (item.ticketKey) return paths.ticket(slug, item.ticketKey);
+  if (item.issueKey) return paths.issue(slug, item.issueKey);
   if (item.type === "SYNC_ERROR" && item.projectKey)
     return paths.projectSettings(slug, item.projectKey, "repositories");
   return undefined;
@@ -395,7 +395,7 @@ export function InboxPage(props: {
                   onSelect={() =>
                     writer &&
                     void act(() =>
-                      writer.removeWhere(workspaceId, "COMPLETED_TICKETS"),
+                      writer.removeWhere(workspaceId, "COMPLETED_ISSUES"),
                     )
                   }
                 >
@@ -589,10 +589,10 @@ function Row(props: {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
-          {item.ticketKey
-            ? `${item.ticketKey} ${item.ticketTitle ?? ""}`
-            : field(item.payload, "repository") || item.ticketTitle || ""}
-          {item.ticketArchived && (
+          {item.issueKey
+            ? `${item.issueKey} ${item.issueTitle ?? ""}`
+            : field(item.payload, "repository") || item.issueTitle || ""}
+          {item.issueArchived && (
             <span className="ms-2 text-xs text-muted-foreground">
               {t("inbox.row.archived")}
             </span>

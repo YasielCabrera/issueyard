@@ -15,7 +15,7 @@ export function BreakdownWidget(props: WidgetProps) {
   const measure = values.measure as "COUNT" | "POINTS";
   const { state, retry } = useWidgetData(
     api
-      ? () => api.ticketBreakdown(queryOf(context, filters), by, measure)
+      ? () => api.issueBreakdown(queryOf(context, filters), by, measure)
       : undefined,
     {
       key: keyOf(context, filters, by, measure),

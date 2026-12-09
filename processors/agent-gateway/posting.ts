@@ -12,49 +12,47 @@ import type {
   AgentRecord,
   ProjectRecord,
   StatusRecord,
-  TicketRecord,
+  IssueRecord,
 } from "./world.js";
 
 export type PostingCheck =
   | {
-      tool: "iy_ticket_update";
+      tool: "iy_issue_update";
       agent: AgentRecord;
-      ticket: TicketRecord;
+      issue: IssueRecord;
       project: ProjectRecord;
       /** The fields the call changes, as the tool names them. */
       fields: string[];
-      /** The status the call moves the ticket to, when it does. */
+      /** The status the call moves the issue to, when it does. */
       status?: StatusRecord;
     }
   | {
       tool: "iy_comment_add";
       agent: AgentRecord;
-      ticket: TicketRecord;
+      issue: IssueRecord;
       project: ProjectRecord;
       internal: boolean;
     }
   | {
-      tool: "iy_ticket_move" | "iy_ticket_set_agent" | "iy_ticket_link";
+      tool: "iy_issue_move" | "iy_issue_set_agent" | "iy_issue_link";
       agent: AgentRecord;
-      ticket: TicketRecord;
+      issue: IssueRecord;
       project: ProjectRecord;
     };
 
-/** The ticket fields a `TWO_WAY` push sends, besides the state (08 "What pushes"). */
+/** The issue fields a `TWO_WAY` push sends, besides the state (08 "What pushes"). */
 const SYNCED = ["title", "description", "labels", "assignees"];
-/** The fields nobody edits on a tracked ticket of an `IMPORT` repository. */
+/** The fields nobody edits on a tracked issue of an `IMPORT` repository. */
 const IMPORT_READ_ONLY = ["title", "description"];
 
-/** D14, D23: the switch, for an agent that writes tickets and isn't revoked. */
+/** D14, D23: the switch, for an agent that writes issues and isn't revoked. */
 export function mayPost(agent: AgentRecord): boolean {
-  return (
-    agent.mayPostToGitHub && agent.access === "TICKETS" && !agent.revokedAt
-  );
+  return agent.mayPostToGitHub && agent.access === "ISSUES" && !agent.revokedAt;
 }
 
-/** The repository a tracked ticket syncs with; none for a native or stopped ticket. */
-function trackedRepository(ticket: TicketRecord, project: ProjectRecord) {
-  const github = ticket.state.github;
+/** The repository a tracked issue syncs with; none for a native or stopped issue. */
+function trackedRepository(issue: IssueRecord, project: ProjectRecord) {
+  const github = issue.state.github;
   if (github?.tracking !== "TRACKED") return undefined;
   return project.repositories.find(
     (repository) => repository.id === github.repositoryId,
@@ -65,25 +63,25 @@ const closed = (status: StatusRecord | undefined) =>
   status?.category === "COMPLETED" || status?.category === "CANCELED";
 
 export function postingDenial(check: PostingCheck): ToolError | undefined {
-  const repository = trackedRepository(check.ticket, check.project);
+  const repository = trackedRepository(check.issue, check.project);
   if (!repository) return undefined;
   if (check.tool === "iy_comment_add") {
     if (check.internal || repository.syncMode !== "TWO_WAY") return undefined;
     if (mayPost(check.agent)) return undefined;
     return denied(
       "github_posting",
-      'This agent may not post to GitHub, so it can only add internal comments to this ticket. Leave out internal: false, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
+      'This agent may not post to GitHub, so it can only add internal comments to this issue. Leave out internal: false, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
     );
   }
-  if (check.tool !== "iy_ticket_update") return undefined;
+  if (check.tool !== "iy_issue_update") return undefined;
   if (check.fields.includes("status")) {
     const current = check.project.statuses.find(
-      (status) => status.id === check.ticket.state.statusId,
+      (status) => status.id === check.issue.state.statusId,
     );
     if (closed(current) !== closed(check.status))
       return denied(
         "github_closed_line",
-        "Agents don't close or reopen GitHub issues. Move the ticket among backlog, unstarted and started statuses, or ask a member to close it.",
+        "Agents don't close or reopen GitHub issues. Move the issue among backlog, unstarted and started statuses, or ask a member to close it.",
       );
   }
   if (repository.syncMode === "IMPORT") {
@@ -93,7 +91,7 @@ export function postingDenial(check: PostingCheck): ToolError | undefined {
     if (fields.length > 0)
       return denied(
         "import_read_only",
-        "This ticket is imported from GitHub, so its title and description are read-only. Change them on GitHub.",
+        "This issue is imported from GitHub, so its title and description are read-only. Change them on GitHub.",
         { fields },
       );
     return undefined;
@@ -109,7 +107,7 @@ export function postingDenial(check: PostingCheck): ToolError | undefined {
   );
 }
 
-/** 10 "The publish default": whether `iy_ticket_create` adds `REQUEST_PUBLISH`. */
+/** 10 "The publish default": whether `iy_issue_create` adds `REQUEST_PUBLISH`. */
 export type PublishDecision = {
   publish: boolean;
   repositoryId?: string;
@@ -128,19 +126,19 @@ export function publishDecision(
     if (requested === true)
       return invalid(
         "publish",
-        "This project has no default two-way repository, so a ticket can't be published from here.",
+        "This project has no default two-way repository, so an issue can't be published from here.",
       );
     return { publish: false };
   }
   if (mayPost(agent))
     return {
-      publish: requested ?? repository.publishNewTickets,
+      publish: requested ?? repository.publishNewIssues,
       repositoryId: repository.id,
     };
   if (requested === true)
     return denied(
       "github_posting",
-      'This agent may not post to GitHub, so it can\'t publish a ticket. Call again without publish, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
+      'This agent may not post to GitHub, so it can\'t publish an issue. Call again without publish, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
     );
   return {
     publish: false,

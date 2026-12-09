@@ -34,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
 import { PriorityIcon, StatusIcon } from "./marks.js";
-import type { TicketRow } from "../../lib/index-api.js";
+import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 import { useIsNarrow } from "./hooks.js";
@@ -59,10 +59,10 @@ import {
   PullRequestPills,
   SourceMark,
   StatusAgePill,
-  SubTicketProgress,
+  SubIssueProgress,
   UpdatedLine,
-} from "./ticket-bits.js";
-import { TicketMenuItems } from "./ticket-menu.js";
+} from "./issue-bits.js";
+import { IssueMenuItems } from "./issue-menu.js";
 import { Hits } from "./search/hits.js";
 import { NestedChildren, RelationLines } from "./tree/nested.js";
 import { useView } from "./view-context.js";
@@ -77,7 +77,7 @@ const has = (properties: readonly Property[], p: Property) =>
 export function Board() {
   const view = useView();
   const display = view.display.board;
-  const [dragging, setDragging] = useState<TicketRow[] | null>(null);
+  const [dragging, setDragging] = useState<IssueRow[] | null>(null);
   const narrow = useIsNarrow(640);
   const dragEnabled = view.canEdit && !narrow;
   const sensors = useSensors(
@@ -297,7 +297,7 @@ function Column(props: {
   meta: GroupMeta;
   cell: LoadedGroup | undefined;
   lane: string | null;
-  dragging: TicketRow[] | null;
+  dragging: IssueRow[] | null;
   onCollapse: (collapsed: boolean) => void;
   onHide: () => void;
 }) {
@@ -315,7 +315,7 @@ function Column(props: {
         display.group,
         view.data,
         view.scope,
-        view.myTickets,
+        view.myIssues,
       ),
     );
   const source = props.dragging
@@ -383,8 +383,8 @@ function Column(props: {
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={t("views.board.newTicket")}
-              onClick={() => view.newTicketIn(meta.key)}
+              aria-label={t("views.board.newIssue")}
+              onClick={() => view.newIssueIn(meta.key)}
             >
               <Plus />
             </Button>
@@ -495,7 +495,7 @@ function CardList(props: {
   );
 }
 
-function Card(props: { row: TicketRow; cellKey: string }) {
+function Card(props: { row: IssueRow; cellKey: string }) {
   const view = useView();
   const { row } = props;
   const draggable = useDraggable({ id: row.id, disabled: !view.canEdit });
@@ -517,20 +517,20 @@ function Card(props: { row: TicketRow; cellKey: string }) {
           {...draggable.attributes}
           role="button"
           tabIndex={0}
-          data-testid="ticket-card"
-          data-ticket={row.key ?? row.id}
+          data-testid="issue-card"
+          data-issue={row.key ?? row.id}
           aria-selected={selected}
           aria-label={`${row.key ?? ""} ${row.title}`}
           onClick={(event) => {
             view.selection.setFocused(row.id);
-            if (!view.selection.click(row, event)) view.openTicket(row);
+            if (!view.selection.click(row, event)) view.openIssue(row);
           }}
           onAuxClick={(event) => {
-            if (event.button === 1) view.openTicket(row, "tab");
+            if (event.button === 1) view.openIssue(row, "tab");
           }}
           onFocus={() => view.selection.setFocused(row.id)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") view.openTicket(row);
+            if (event.key === "Enter") view.openIssue(row);
           }}
           className={cn(
             "rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -543,13 +543,13 @@ function Card(props: { row: TicketRow; cellKey: string }) {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-56">
-        <TicketMenuItems row={row} kind="context" />
+        <IssueMenuItems row={row} kind="context" />
       </ContextMenuContent>
     </ContextMenu>
   );
 }
 
-function CardBody(props: { row: TicketRow; selected?: boolean }) {
+function CardBody(props: { row: IssueRow; selected?: boolean }) {
   const view = useView();
   const { row } = props;
   const properties = view.display.board.properties;
@@ -596,8 +596,8 @@ function CardBody(props: { row: TicketRow; selected?: boolean }) {
         {has(properties, "estimate") && row.estimate != null && (
           <Pill>{row.estimate}</Pill>
         )}
-        {has(properties, "subTicketProgress") && !view.tree.nested && (
-          <SubTicketProgress row={row} />
+        {has(properties, "subIssueProgress") && !view.tree.nested && (
+          <SubIssueProgress row={row} />
         )}
         {has(properties, "pullRequests") && <PullRequestPills row={row} />}
         {has(properties, "comments") && row.commentCount > 0 && (

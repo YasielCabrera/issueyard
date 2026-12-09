@@ -7,9 +7,9 @@ import { readMilestone } from "./milestone.ts";
 import { parseSpec } from "./specs.ts";
 import { testReferencesIn } from "./test-ids.ts";
 
-const TICKETS_SPEC = `# Tickets
+const ISSUES_SPEC = `# Issues
 
-## 2. Creating a ticket
+## 2. Creating an issue
 
 1. [M1] A numbered step outside the criteria section, which is not a criterion.
 
@@ -21,12 +21,12 @@ The tag example below is in a code block and is not a criterion:
 1. [M1] …
 \`\`\`
 
-1. [M0] A ticket is created
+1. [M0] An issue is created
    with a title that wraps.
-2. [M1] A ticket is edited.
-3. [M0][manual] A person reads the ticket.
-4. [M0][staging] The ticket reaches GitHub.
-5. [M2][manual] A person prints the ticket.
+2. [M1] An issue is edited.
+3. [M0][manual] A person reads the issue.
+4. [M0][staging] The issue reaches GitHub.
+5. [M2][manual] A person prints the issue.
 
 ## Later
 
@@ -42,7 +42,7 @@ afterEach(() => {
 function repo(files: Record<string, string>): string {
   const made = makeRepo({
     ".github/workflows/ci.yml": CI_CONFIG(0),
-    "docs/specs/05-tickets.md": TICKETS_SPEC,
+    "docs/specs/05-issues.md": ISSUES_SPEC,
     "docs/specs/17-conventions.md": CONVENTIONS_SPEC,
     ...files,
   });
@@ -60,7 +60,7 @@ const failures = (root: string, milestone?: string) =>
 
 describe("parseSpec", () => {
   it("reads only the numbered items under the Acceptance criteria heading", () => {
-    const { criteria, problems } = parseSpec("05-tickets.md", TICKETS_SPEC);
+    const { criteria, problems } = parseSpec("05-issues.md", ISSUES_SPEC);
     expect(problems).toEqual([]);
     expect(criteria.map((c) => [c.id, c.milestone, c.class])).toEqual([
       ["AC 05-1", 0, "automated"],
@@ -70,7 +70,7 @@ describe("parseSpec", () => {
       ["AC 05-5", 2, "manual"],
     ]);
     expect(criteria[0].text).toBe(
-      "A ticket is created with a title that wraps.",
+      "An issue is created with a title that wraps.",
     );
   });
 
@@ -96,13 +96,13 @@ describe("parseSpec", () => {
 describe("the criteria job", () => {
   // AC 16-2
   it("lists every criterion with its tags and test ids, and passes when every enforced one has a test", () => {
-    const root = repo({ "tests/sync/ticket.test.ts": testOf("05-1") });
+    const root = repo({ "tests/sync/issue.test.ts": testOf("05-1") });
     const result = runCriteriaJob(root);
     expect(result.failed).toBe(false);
     const listing = result.output.filter((line) => line.startsWith("AC "));
     expect(listing).toHaveLength(5);
     expect(listing[0]).toMatch(
-      /^AC 05-1 +\[M0\] +tested +tests\/sync\/ticket\.test\.ts:1$/,
+      /^AC 05-1 +\[M0\] +tested +tests\/sync\/issue\.test\.ts:1$/,
     );
     expect(listing[1]).toMatch(/^AC 05-2 +\[M1\] +pending +-$/);
     expect(listing[2]).toMatch(/^AC 05-3 +\[M0\]\[manual\] +checklist/);
@@ -121,7 +121,7 @@ describe("the criteria job", () => {
 
   // AC 16-2
   it("doesn't fail on a criterion above MILESTONE, and enforces it once MILESTONE reaches it", () => {
-    const root = repo({ "ui/ticket.test.tsx": testOf("05-1") });
+    const root = repo({ "ui/issue.test.tsx": testOf("05-1") });
     expect(failures(root, "0")).toEqual([]);
     expect(failures(root, "1")).toEqual([
       expect.stringContaining(
@@ -132,10 +132,10 @@ describe("the criteria job", () => {
 
   // AC 17-8
   it("fails on a numbered acceptance criterion without a milestone tag", () => {
-    const spec = `${TICKETS_SPEC.replace("## Later", "6. A criterion with no tag.\n7. [manual] A class without a milestone.\n\n## Later")}`;
+    const spec = `${ISSUES_SPEC.replace("## Later", "6. A criterion with no tag.\n7. [manual] A class without a milestone.\n\n## Later")}`;
     const root = repo({
-      "docs/specs/05-tickets.md": spec,
-      "tests/ticket.test.ts": testOf("05-1"),
+      "docs/specs/05-issues.md": spec,
+      "tests/issue.test.ts": testOf("05-1"),
     });
     const found = failures(root);
     expect(found).toHaveLength(2);
@@ -145,11 +145,11 @@ describe("the criteria job", () => {
 
   it("fails on a test id that names no criterion", () => {
     const root = repo({
-      "tests/ticket.test.ts": testOf("05-1", "05-99", "42-1"),
+      "tests/issue.test.ts": testOf("05-1", "05-99", "42-1"),
     });
     expect(failures(root)).toEqual([
-      "tests/ticket.test.ts:3: AC 05-99 names no acceptance criterion",
-      "tests/ticket.test.ts:5: AC 42-1 names no acceptance criterion",
+      "tests/issue.test.ts:3: AC 05-99 names no acceptance criterion",
+      "tests/issue.test.ts:5: AC 42-1 names no acceptance criterion",
     ]);
   });
 
@@ -166,15 +166,15 @@ describe("the criteria job", () => {
 
   // AC 16-3
   it("writes a release checklist with every [manual] criterion and no other", () => {
-    const root = repo({ "tests/ticket.test.ts": testOf("05-1") });
+    const root = repo({ "tests/issue.test.ts": testOf("05-1") });
     runCriteriaJob(root);
     expect(readFileSync(join(root, DEFAULT_CHECKLIST), "utf8"))
       .toBe(`# Release checklist
 
 Written by \`pnpm criteria\` from the \`[manual]\` acceptance criteria in \`docs/specs/\`. Tick each item when a person has checked it.
 
-- [ ] AC 05-3 (M0, 05-tickets.md, criterion 3): A person reads the ticket.
-- [ ] AC 05-5 (M2, 05-tickets.md, criterion 5): A person prints the ticket.
+- [ ] AC 05-3 (M0, 05-issues.md, criterion 3): A person reads the issue.
+- [ ] AC 05-5 (M2, 05-issues.md, criterion 5): A person prints the issue.
 `);
   });
 });

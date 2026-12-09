@@ -24,7 +24,7 @@ import { addDays, utcDay } from "./model.js";
 import { CyclesPage } from "./list.js";
 import {
   FakeCyclesApi,
-  type FakeCycleTicket,
+  type FakeCycleIssue,
 } from "./testing/fake-cycles-api.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
@@ -51,7 +51,7 @@ type Seed = {
 
 function setup(
   seeds: Seed[],
-  tickets: FakeCycleTicket[],
+  issues: FakeCycleIssue[],
   layout: "table" | "timeline" = "table",
 ) {
   const base = project({ key: "IY" });
@@ -80,7 +80,7 @@ function setup(
       projectId: store.document.header.id,
       cycles: store.document.state.global.cycles,
     }),
-    tickets,
+    issues,
   );
   const index = new FakeIndexApi();
   api.feed = index.push.bind(index);
@@ -88,9 +88,9 @@ function setup(
   reactor.write.execute = async (id, branch, actions) => {
     for (const action of actions)
       if (action.type === "SET_CYCLE")
-        for (const ticket of api.tickets)
-          if (ticket.id === id)
-            ticket.cycleId = (
+        for (const issue of api.issues)
+          if (issue.id === id)
+            issue.cycleId = (
               action.input as { cycleId: string | null }
             ).cycleId;
     return original.call(reactor.write, id, branch, actions);
@@ -125,11 +125,11 @@ function setup(
   return { store, api, restore: () => (reactor.write.execute = original) };
 }
 
-const ticket = (
+const issue = (
   id: string,
   cycleId: string | null,
-  category: FakeCycleTicket["category"] = "UNSTARTED",
-): FakeCycleTicket => ({ id, key: `IY-${id}`, cycleId, category });
+  category: FakeCycleIssue["category"] = "UNSTARTED",
+): FakeCycleIssue => ({ id, key: `IY-${id}`, cycleId, category });
 
 async function openMenu(rowId: string, item: RegExp | string) {
   const row = await screen.findByTestId(`cycle-row-${rowId}`);
@@ -145,9 +145,9 @@ describe("cycles list", { timeout: 30_000 }, () => {
     const { store } = setup(
       [{ id: "c1", name: "Sprint 1", from: -3, to: 10 }],
       [
-        ticket("a", "c1"),
-        ticket("b", "c1", "STARTED"),
-        ticket("c", "c1", "COMPLETED"),
+        issue("a", "c1"),
+        issue("b", "c1", "STARTED"),
+        issue("c", "c1", "COMPLETED"),
       ],
     );
     await openMenu("c1", t("cycles.action.finish"));
@@ -169,19 +169,19 @@ describe("cycles list", { timeout: 30_000 }, () => {
   });
 
   // AC 09-6
-  it("starts the next cycle today and moves only the unfinished, unarchived tickets", async () => {
+  it("starts the next cycle today and moves only the unfinished, unarchived issues", async () => {
     const { store, api } = setup(
       [
         { id: "c1", name: "Sprint 1", from: -3, to: 10 },
         { id: "c2", name: "Sprint 2", from: 11, to: 24 },
       ],
       [
-        ticket("a", "c1"),
-        ticket("b", "c1", "STARTED"),
-        ticket("c", "c1", "BACKLOG"),
-        ticket("done", "c1", "COMPLETED"),
-        ticket("canceled", "c1", "CANCELED"),
-        { ...ticket("archived", "c1"), archived: true },
+        issue("a", "c1"),
+        issue("b", "c1", "STARTED"),
+        issue("c", "c1", "BACKLOG"),
+        issue("done", "c1", "COMPLETED"),
+        issue("canceled", "c1", "CANCELED"),
+        { ...issue("archived", "c1"), archived: true },
       ],
     );
     await openMenu("c1", t("cycles.action.startNext"));
@@ -191,7 +191,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
       }),
     );
     await waitFor(() =>
-      expect(api.tickets.filter((x) => x.cycleId === "c2")).toHaveLength(3),
+      expect(api.issues.filter((x) => x.cycleId === "c2")).toHaveLength(3),
     );
     const [first, next] = store.document.state.global.cycles;
     expect(store.dispatched.map((a) => a.type)).toEqual(["START_NEXT_CYCLE"]);
@@ -201,13 +201,13 @@ describe("cycles list", { timeout: 30_000 }, () => {
       endDate: addDays(today, 24),
     });
     expect(
-      api.tickets
+      api.issues
         .filter((x) => x.cycleId === "c2")
         .map((x) => x.id)
         .sort(),
     ).toEqual(["a", "b", "c"]);
     expect(
-      api.tickets
+      api.issues
         .filter((x) => x.cycleId === "c1")
         .map((x) => x.id)
         .sort(),
@@ -215,13 +215,13 @@ describe("cycles list", { timeout: 30_000 }, () => {
   });
 
   // AC 09-6
-  it("lists the tickets Start next couldn't move, and says so when it can't list them", async () => {
+  it("lists the issues Start next couldn't move, and says so when it can't list them", async () => {
     const { restore } = setup(
       [
         { id: "c1", name: "Sprint 1", from: -3, to: 10 },
         { id: "c2", name: "Sprint 2", from: 11, to: 24 },
       ],
-      [ticket("a", "c1"), ticket("b", "c1")],
+      [issue("a", "c1"), issue("b", "c1")],
     );
     const execute = reactor.write.execute;
     reactor.write.execute = async (id, branch, actions) => {
@@ -243,15 +243,15 @@ describe("cycles list", { timeout: 30_000 }, () => {
   });
 
   // AC 09-6
-  it("says so when Start next can't list the tickets to move", async () => {
+  it("says so when Start next can't list the issues to move", async () => {
     const { api } = setup(
       [
         { id: "c1", name: "Sprint 1", from: -3, to: 10 },
         { id: "c2", name: "Sprint 2", from: 11, to: 24 },
       ],
-      [ticket("a", "c1")],
+      [issue("a", "c1")],
     );
-    api.unfinishedTicketIds = async () => {
+    api.unfinishedIssueIds = async () => {
       throw new Error("index down");
     };
     await openMenu("c1", t("cycles.action.startNext"));
@@ -275,7 +275,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
         { id: "c1", name: "Sprint 1", from: -3, to: 10 },
         { id: "c2", name: "Sprint 2", from: 11, to: 24 },
       ],
-      ids.map((id) => ticket(id, "c1")),
+      ids.map((id) => issue(id, "c1")),
     );
     const apply = reactor.write.execute;
     let calls = 0;
@@ -289,14 +289,14 @@ describe("cycles list", { timeout: 30_000 }, () => {
       await screen.findByRole("button", { name: t("cycles.transfer.confirm") }),
     );
     await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3));
-    expect(api.tickets.filter((x) => x.cycleId === "c2")).toHaveLength(2);
+    expect(api.issues.filter((x) => x.cycleId === "c2")).toHaveLength(2);
 
     reactor.write.execute = apply;
     await userEvent.click(
       await screen.findByRole("button", { name: t("cycles.transfer.confirm") }),
     );
     await waitFor(() =>
-      expect(api.tickets.filter((x) => x.cycleId === "c2")).toHaveLength(5),
+      expect(api.issues.filter((x) => x.cycleId === "c2")).toHaveLength(5),
     );
     const writes = reactor.writes.filter(
       (w) => w.actions[0]?.type === "SET_CYCLE",
@@ -380,7 +380,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
           goal: "Ship the board",
         },
       ],
-      [ticket("a", "c1", "COMPLETED"), ticket("b", "c1")],
+      [issue("a", "c1", "COMPLETED"), issue("b", "c1")],
     );
     const row = await screen.findByTestId("cycle-row-c1");
     expect(
@@ -396,7 +396,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
     const capture = vi.spyOn(Element.prototype, "setPointerCapture");
     const { store } = setup(
       [{ id: "c2", name: "Sprint 2", from: 11, to: 24 }],
-      [ticket("a", "c2", "COMPLETED"), ticket("b", "c2")],
+      [issue("a", "c2", "COMPLETED"), issue("b", "c2")],
       "timeline",
     );
     const bar = await screen.findByTestId("cycle-bar-c2");

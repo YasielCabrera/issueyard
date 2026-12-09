@@ -65,7 +65,7 @@ describe("initiativeHealth", () => {
     );
   });
 
-  it("counts canceled tickets out and reports no open work when none remain", () => {
+  it("counts canceled issues out and reports no open work when none remain", () => {
     expect(health({ total: 4, canceled: 4 })).toMatchObject({
       health: null,
       noHealth: "NO_OPEN_WORK",

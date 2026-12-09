@@ -6,7 +6,7 @@ const { actions, reducer, utils } = DashboardV1;
 
 const widget = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
-  type: "ticket_count",
+  type: "issue_count",
   title: null,
   x: 0,
   y: 0,

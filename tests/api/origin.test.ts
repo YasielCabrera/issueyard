@@ -79,7 +79,7 @@ describe("Origin check", () => {
     expect(page.status).toBe(200);
     await page.arrayBuffer();
 
-    // A issueyard route: refused before routing, not found otherwise.
+    // An issueyard route: refused before routing, not found otherwise.
     expect((await post("/api/issueyard/bootstrap/claim", EVIL)).status).toBe(
       403,
     );

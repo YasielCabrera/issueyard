@@ -1,4 +1,4 @@
-// A workspace with projects and numbered tickets for the desktop tests that
+// A workspace with projects and numbered issues for the desktop tests that
 // only need data to exist, built through the product's own paths without
 // its screens:
 //
@@ -8,15 +8,15 @@
 //   subgraph adds labels or deletes a status;
 // - onboarding finds the owner's membership, attaches the workspace drive
 //   and opens it;
-// - each ticket is written from Connect the way the new-ticket dialog's
-//   writer does it (ui/screens/ticket/writer.tsx), born with the ticket
+// - each issue is written from Connect the way the new-issue dialog's
+//   writer does it (ui/screens/issue/writer.tsx), born with the issue
 //   template, and the allocator on the Switchboard numbers it.
 //
-// The tickets are written from Connect rather than the reactor subgraph
+// The issues are written from Connect rather than the reactor subgraph
 // because on 6.3.0-dev.17 Connect's first pull of a workspace drive that
-// already holds many Switchboard-made tickets applies one ticket's
-// CREATE_DOCUMENT a second time and loses its state (with 27 + 7 tickets it
-// is always OPS-2), whereas tickets written in Connect arrive whole.
+// already holds many Switchboard-made issues applies one issue's
+// CREATE_DOCUMENT a second time and loses its state (with 27 + 7 issues it
+// is always OPS-2), whereas issues written in Connect arrive whole.
 //
 // The walk-through (walkthrough.e2e.ts) is the one test that creates all of
 // this through the screens instead.
@@ -24,8 +24,8 @@ import type { Page } from "@playwright/test";
 import { generateId, type Action } from "document-model";
 import { Project } from "../../../document-models/project/index.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../../document-models/ticket/policy.js";
+import { Issue } from "../../../document-models/issue/index.js";
+import { issuePolicy } from "../../../document-models/issue/policy.js";
 import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
@@ -33,7 +33,7 @@ import {
 import { t } from "../../../ui/strings/index.js";
 import { type Desktop, expect, finishFirstRun } from "./fixture.js";
 
-export type TicketSeed = {
+export type IssueSeed = {
   title: string;
   /** The status's name. */
   status: string;
@@ -44,7 +44,7 @@ export type ProjectSeed = {
   key: string;
   name: string;
   /** In board order within each status; numbered in this order. */
-  tickets?: TicketSeed[];
+  issues?: IssueSeed[];
   labels?: string[];
   /** Statuses to delete, each moved into another of its category. */
   without?: string[];
@@ -54,7 +54,7 @@ export type WorldSpec = {
   name: string;
   slug: string;
   projects: ProjectSeed[];
-  /** BLOCKS relations, by ticket title. */
+  /** BLOCKS relations, by issue title. */
   blocks?: { blocker: string; blocked: string }[];
 };
 
@@ -69,8 +69,8 @@ export type World = {
   driveId: string;
   workspaceId: string;
   projects: Record<string, SeededProject>;
-  /** Each ticket's id and key, by title. */
-  tickets: Record<string, { id: string; key: string }>;
+  /** Each issue's id and key, by title. */
+  issues: Record<string, { id: string; key: string }>;
 };
 
 type Graphql = <T>(
@@ -102,7 +102,7 @@ function graphql(url: string, token: () => Promise<string>): Graphql {
 
 /**
  * Signs the owner in, seeds `spec`, and leaves `page` in the workspace
- * once Connect holds every project and every ticket with its number.
+ * once Connect holds every project and every issue with its number.
  */
 export async function seedWorld(
   page: Page,
@@ -149,10 +149,10 @@ export async function seedWorld(
     rosters: RosterIds;
     switchboard: { address: string };
   }>(workspaceId);
-  const policy = ticketPolicy(workspace.rosters, workspace.switchboard.address);
+  const policy = issuePolicy(workspace.rosters, workspace.switchboard.address);
 
   const projects: Record<string, SeededProject> = {};
-  const tickets: World["tickets"] = {};
+  const issues: World["issues"] = {};
   for (const seed of spec.projects) {
     const { createProject } = await call<{
       createProject: { projectId: string };
@@ -205,40 +205,40 @@ export async function seedWorld(
 
   for (const seed of spec.projects) {
     const { id: projectId, statuses } = projects[seed.key];
-    for (const [n, ticket] of (seed.tickets ?? []).entries()) {
-      const init = Ticket.actions.initTicket({
+    for (const [n, issue] of (seed.issues ?? []).entries()) {
+      const init = Issue.actions.initIssue({
         projectId,
-        title: ticket.title,
+        title: issue.title,
         description: "",
         revisionId: generateId(),
-        statusId: statuses[ticket.status],
+        statusId: statuses[issue.status],
         sortKey: `a${String(n).padStart(3, "0")}`,
-        priority: ticket.priority ?? "NONE",
+        priority: issue.priority ?? "NONE",
         source: "NATIVE",
         at: at(),
       } as never);
       const id = await writeInConnect(page, {
         driveId,
-        name: ticket.title,
+        name: issue.title,
         auth: policy,
         actions: [init],
       });
       // One at a time, so the allocator numbers them in this order.
-      const number = await numberInConnect(page, id, ticket.title);
-      tickets[ticket.title] = { id, key: `${seed.key}-${number}` };
+      const number = await numberInConnect(page, id, issue.title);
+      issues[issue.title] = { id, key: `${seed.key}-${number}` };
     }
   }
 
   for (const { blocker, blocked } of spec.blocks ?? [])
-    await executeInConnect(page, tickets[blocker].id, [
-      Ticket.actions.addRelation({
+    await executeInConnect(page, issues[blocker].id, [
+      Issue.actions.addRelation({
         id: generateId(),
         kind: "BLOCKS",
-        targetTicketId: tickets[blocked].id,
+        targetIssueId: issues[blocked].id,
         at: at(),
       } as never),
     ]);
-  return { slug: spec.slug, driveId, workspaceId, projects, tickets };
+  return { slug: spec.slug, driveId, workspaceId, projects, issues };
 }
 
 type ConnectClient = {
@@ -264,7 +264,7 @@ type ConnectClient = {
   get(id: string): Promise<{ state: { global: { number: number | null } } }>;
 };
 
-/** Stores a new ticket in the drive's root and applies `actions`, as the writer does. */
+/** Stores a new issue in the drive's root and applies `actions`, as the writer does. */
 function writeInConnect(
   page: Page,
   input: { driveId: string; name: string; auth: unknown; actions: Action[] },
@@ -273,7 +273,7 @@ function writeInConnect(
     const client = (
       window as unknown as { ph: { reactorClient: ConnectClient } }
     ).ph.reactorClient;
-    const draft = await client.read.newDocument("issueyard/ticket");
+    const draft = await client.read.newDocument("issueyard/issue");
     draft.state.auth = input.auth;
     draft.header.name = input.name;
     const added = await client.write.drives.addFile(input.driveId, draft);
@@ -299,7 +299,7 @@ function executeInConnect(page: Page, id: string, actions: Action[]) {
   );
 }
 
-/** The number the allocator gave the ticket, once Connect has it. */
+/** The number the allocator gave the issue, once Connect has it. */
 async function numberInConnect(page: Page, id: string, title: string) {
   const deadline = Date.now() + 60_000;
   for (;;) {

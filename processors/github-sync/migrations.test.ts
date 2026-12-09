@@ -16,7 +16,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "workspace_id",
     "github_repo_id",
     "number",
-    "ticket_id",
+    "issue_id",
     "project_id",
     "tracking",
     "stopped_reason",
@@ -34,7 +34,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "project_id",
     "status_id",
     "previous_category",
-    "ticket_ids",
+    "issue_ids",
   ],
   repository_cursors: [
     "repository_id",
@@ -55,7 +55,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
   ],
   pr_pass_buffer: ["repository_id", "pr_number", "updated_at", "payload"],
   push_queue: [
-    "ticket_id",
+    "issue_id",
     "comment_id",
     "due_at",
     "queued_at",
@@ -70,7 +70,7 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "workspace_id",
     "github_repo_id",
     "github_comment_id",
-    "ticket_id",
+    "issue_id",
     "comment_id",
   ],
   rate_limit_budget: [

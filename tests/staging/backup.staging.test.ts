@@ -11,7 +11,7 @@ import {
   AccountV1,
   ProjectV1,
   ReactorGroupV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.ts";
@@ -23,7 +23,7 @@ import {
 import {
   callIndex,
   rowsAt,
-  ticketWriter,
+  issueWriter,
   type Connected,
   type Hosted,
 } from "../topology/replica-steps.ts";
@@ -36,7 +36,7 @@ const MODELS = [
   ReactorGroupV1,
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 ];
@@ -140,7 +140,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       });
       remote = await peer.attachDrive(hosted.driveId);
       connected = { peer, pull: () => peer.syncManager.triggerPull(remote) };
-      write = await ticketWriter(connected, hosted);
+      write = await issueWriter(connected, hosted);
     }, 600_000);
 
     afterAll(async () => {
@@ -151,7 +151,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
     it("applies the operations a Connect holds that the backup lacks, and rebuilds the index, when the identity files come back too", async () => {
       titles.push("before the backup");
       await write(titles[0]);
-      await eventually("the first ticket numbered in the index", async () =>
+      await eventually("the first issue numbered in the index", async () =>
         (await rows()).find((row) => row.title === titles[0] && row.key),
       );
 
@@ -169,7 +169,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
         await write(titles.at(-1)!);
       }
       await eventually(
-        "all tickets in the index",
+        "all issues in the index",
         async () => (seen = (await rows()).length) === titles.length,
         300_000,
         () => `(${seen} of ${titles.length} rows)`,
@@ -217,7 +217,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       ).toBe(bot.appKey);
       await reconnect();
       await eventually(
-        "the tickets back in the index",
+        "the issues back in the index",
         async () => (seen = (await rows()).length) >= titles.length,
         300_000,
         () => `(${seen} of ${titles.length} rows)`,
@@ -225,7 +225,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
 
       const unnumbered = "after the new key";
       await write(unnumbered);
-      await eventually("the new ticket in the index", async () =>
+      await eventually("the new issue in the index", async () =>
         (await rows()).find((row) => row.title === unnumbered),
       );
       await new Promise((resolve) => setTimeout(resolve, 30_000));

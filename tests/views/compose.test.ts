@@ -94,7 +94,7 @@ describe("the local overlay", () => {
   });
 
   // AC 06-34
-  it("shows a ticket created in this session before its index row exists and counts it", () => {
+  it("shows an issue created in this session before its index row exists and counts it", () => {
     const created = row({
       key: null,
       number: null,

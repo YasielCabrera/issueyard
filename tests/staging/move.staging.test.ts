@@ -1,6 +1,6 @@
 // The operator procedure of 15 "Move a workspace to a cloud home" (15-12):
 // move a seeded workspace from a desktop to the deployment, with equal
-// counts, the next ticket numbered by the cloud, and `CANCEL` before
+// counts, the next issue numbered by the cloud, and `CANCEL` before
 // `SET_SWITCHBOARD` leaving the desktop as owner with every job running.
 //
 // Not written yet: it needs `moveWorkspace` (L7b, merged after this lane) and
@@ -16,7 +16,7 @@ describe.skipIf(!stagingEnabled)(
   () => {
     // AC 15-12
     it.todo(
-      "moves a seeded workspace: counts match, the cloud numbers the next ticket, and CANCEL keeps the desktop owner",
+      "moves a seeded workspace: counts match, the cloud numbers the next issue, and CANCEL keeps the desktop owner",
     );
   },
 );

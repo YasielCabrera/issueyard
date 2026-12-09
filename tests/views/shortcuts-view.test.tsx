@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The shortcuts of 06 "Keyboard shortcuts" as they act on a rendered view
 // with the shell's command layer. `3` and `4` arrived in M5; `I` is the initiatives lane's. The new-
-// ticket dialog's Enter and the composer's ⌘Enter belong to the ticket
+// issue dialog's Enter and the composer's ⌘Enter belong to the issue
 // screens (tests/e2e/desktop/walkthrough.e2e.ts on that lane).
 import {
   act,
@@ -71,8 +71,8 @@ async function setup(): Promise<Rendered & { index: FakeIndexApi }> {
   return { ...rendered, index };
 }
 
-const focusedTicket = () =>
-  (document.activeElement as HTMLElement | null)?.dataset.ticket;
+const focusedIssue = () =>
+  (document.activeElement as HTMLElement | null)?.dataset.issue;
 const search = (r: Rendered) =>
   r.router.state.location.search as Record<string, unknown>;
 
@@ -101,7 +101,7 @@ describe("keyboard shortcuts in a view", () => {
   });
 
   // AC 06-20
-  it("open the palette, new tickets, the filter, search, layouts, settings and the list", async () => {
+  it("open the palette, new issues, the filter, search, layouts, settings and the list", async () => {
     const r = await setup();
     press("k", mod);
     expect(await screen.findByRole("dialog")).toBeTruthy();
@@ -109,10 +109,10 @@ describe("keyboard shortcuts in a view", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     press("k", { ...mod, altKey: true });
-    await waitFor(() => expect(search(r).newTicket).toBe("1"));
+    await waitFor(() => expect(search(r).newIssue).toBe("1"));
     await act(() => r.router.navigate({ to: "/acme/IY" } as never));
     press("n");
-    await waitFor(() => expect(search(r).newTicket).toBe("1"));
+    await waitFor(() => expect(search(r).newIssue).toBe("1"));
     await act(() => r.router.navigate({ to: "/acme/IY" } as never));
 
     press("b", mod);
@@ -138,7 +138,7 @@ describe("keyboard shortcuts in a view", () => {
     (document.activeElement as HTMLElement).blur();
 
     press("2");
-    await screen.findByTestId("ticket-table");
+    await screen.findByTestId("issue-table");
     press("1");
     await screen.findByTestId("board");
 
@@ -164,18 +164,18 @@ describe("keyboard shortcuts in a view", () => {
   it("move focus between cards and columns, open, select all, clear and undo", async () => {
     const r = await setup();
     press("ArrowDown");
-    expect(focusedTicket()).toBe(r.index.rows[0].key);
+    expect(focusedIssue()).toBe(r.index.rows[0].key);
     press("ArrowDown");
-    expect(focusedTicket()).toBe(r.index.rows[1].key);
+    expect(focusedIssue()).toBe(r.index.rows[1].key);
     press("ArrowUp");
-    expect(focusedTicket()).toBe(r.index.rows[0].key);
+    expect(focusedIssue()).toBe(r.index.rows[0].key);
     press("ArrowRight");
-    expect(focusedTicket()).toBe(r.index.rows[2].key);
+    expect(focusedIssue()).toBe(r.index.rows[2].key);
     press("ArrowLeft");
-    expect(focusedTicket()).toBe(r.index.rows[0].key);
+    expect(focusedIssue()).toBe(r.index.rows[0].key);
 
     press("Enter", {}, document.body);
-    await waitFor(() => expect(search(r).ticket).toBe(r.index.rows[0].key));
+    await waitFor(() => expect(search(r).issue).toBe(r.index.rows[0].key));
 
     press("a", mod);
     expect(
@@ -184,7 +184,7 @@ describe("keyboard shortcuts in a view", () => {
     press("Escape");
     await waitFor(() => expect(screen.queryByTestId("bulk-bar")).toBeNull());
 
-    for (const ticket of r.index.rows) reactor.seed(ticket);
+    for (const issue of r.index.rows) reactor.seed(issue);
     press("a", mod);
     fireEvent.click(await screen.findByText(t("views.menu.archive")));
     await waitFor(() => expect(reactor.writes).toHaveLength(3));

@@ -43,7 +43,7 @@ import {
   type ProjectDocument,
   type Role,
   type Status,
-  type TicketDocument,
+  type IssueDocument,
 } from "../../lib/workspace.js";
 import { useProject, useWorkspace } from "../../lib/workspace-context.js";
 import { t, type MessageKey } from "../../strings/index.js";
@@ -59,13 +59,13 @@ export const CATEGORY_LABEL: Record<StatusCategory, MessageKey> = {
 
 export function ProjectStatusesRoute() {
   const project = useProject();
-  const { workspace, role, tickets } = useWorkspace();
+  const { workspace, role, issues } = useWorkspace();
   const [, dispatch] = useDispatch(project);
   return (
     <ProjectStatuses
       project={project}
       workspaceId={workspace.header.id}
-      tickets={tickets}
+      issues={issues}
       role={role}
       dispatch={dispatch}
       api={useIndexApi()}
@@ -82,7 +82,7 @@ export function ProjectStatusesRoute() {
 export function ProjectStatuses(props: {
   project: ProjectDocument;
   workspaceId: string;
-  tickets: TicketDocument[];
+  issues: IssueDocument[];
   role: Role | null;
   dispatch: Dispatch<ProjectAction>;
   api: IndexApi | undefined;
@@ -137,7 +137,7 @@ export function ProjectStatuses(props: {
             (s) => s.category === deleting.category && s.id !== deleting.id,
           )}
           localCount={
-            props.tickets.filter((t) => t.state.global.statusId === deleting.id)
+            props.issues.filter((t) => t.state.global.statusId === deleting.id)
               .length
           }
           api={props.api}
@@ -386,7 +386,7 @@ function CategorySection(props: {
 }
 
 /**
- * Deleting a status (05 "Status settings"): its ticket count, from the index
+ * Deleting a status (05 "Status settings"): its issue count, from the index
  * when it answers, and a required replacement in the same category.
  */
 export function DeleteStatusDialog(props: {
@@ -404,7 +404,7 @@ export function DeleteStatusDialog(props: {
   const { api, workspaceId, projectId, status } = props;
   useEffect(() => {
     let current = true;
-    api?.ticketCounts({ workspaceId, projectId }).then(
+    api?.issueCounts({ workspaceId, projectId }).then(
       (counts) => {
         const indexed = counts.byStatus.find((c) => c.id === status.id)?.count;
         if (current && indexed !== undefined) setCount(indexed);

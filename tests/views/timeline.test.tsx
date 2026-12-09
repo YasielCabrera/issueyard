@@ -135,7 +135,7 @@ describe("timeline", () => {
   });
 
   // AC 06-23
-  it("folds tickets without dates, and a drag across an empty track sets both dates", async () => {
+  it("folds issues without dates, and a drag across an empty track sets both dates", async () => {
     const { bare } = await setup();
     fireEvent.click(
       await screen.findByRole("button", { name: /1 without dates/ }),
@@ -165,19 +165,19 @@ describe("timeline", () => {
       index.push({
         cursor: "1",
         reset: false,
-        changes: [{ kind: "TICKET", id: far.id, projectId: far.projectId }],
+        changes: [{ kind: "ISSUE", id: far.id, projectId: far.projectId }],
       }),
     );
     await waitFor(() =>
       expect(
-        index.calls.filter((c) => c.method === "listTickets").length,
+        index.calls.filter((c) => c.method === "listIssues").length,
       ).toBeGreaterThan(1),
     );
     expect(screen.queryByTestId(`timeline-item-${far.id}`)).toBeNull();
-    const listed = index.calls.find((c) => c.method === "listTickets")!
+    const listed = index.calls.find((c) => c.method === "listIssues")!
       .input as { query: { dateWindow: { field: string } } };
     expect(listed.query.dateWindow.field).toBe("SPAN");
-    const grouped = index.calls.find((c) => c.method === "ticketGroups")!
+    const grouped = index.calls.find((c) => c.method === "issueGroups")!
       .input as { query: { filters: unknown } };
     expect(JSON.stringify(grouped.query.filters)).toContain("is_not_set");
     expect(
@@ -203,7 +203,7 @@ describe("timeline", () => {
       index.push({
         cursor: "2",
         reset: false,
-        changes: [{ kind: "TICKET", id: bar.id, projectId: bar.projectId }],
+        changes: [{ kind: "ISSUE", id: bar.id, projectId: bar.projectId }],
       }),
     );
     await waitFor(() => expect(left(bar.id)).toBe(before + PX * 3));

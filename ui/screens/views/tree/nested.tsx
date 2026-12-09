@@ -1,16 +1,16 @@
-// A parent's nested sub-tickets and a ticket's relation rows inside a card
-// (06 "Board", "Sub-ticket rows").
+// A parent's nested sub-issues and an issue's relation rows inside a card
+// (06 "Board", "Sub-issue rows").
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import { cn } from "../../../lib/utils.js";
 import { t } from "../../../strings/index.js";
-import { ticketKey } from "../model/workspace.js";
-import { TicketStatusIcon } from "../ticket-bits.js";
+import { issueKey } from "../model/workspace.js";
+import { IssueStatusIcon } from "../issue-bits.js";
 import { useView } from "../view-context.js";
 import type { RelationKind } from "../../../lib/index-api.js";
 import { CHILDREN_SHOWN, relationFrom } from "./use-tree.js";
 
-export function SubTicketBar(props: { row: TicketRow }) {
+export function SubIssueBar(props: { row: IssueRow }) {
   const { childCount, childDoneCount } = props.row;
   return (
     <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
@@ -38,7 +38,7 @@ export function SubTicketBar(props: { row: TicketRow }) {
 }
 
 /** The toggle that folds or opens a parent's nested list. */
-export function NestToggle(props: { row: TicketRow; className?: string }) {
+export function NestToggle(props: { row: IssueRow; className?: string }) {
   const { tree } = useView();
   const open = tree.isOpen(props.row.id);
   return (
@@ -68,7 +68,7 @@ export function NestToggle(props: { row: TicketRow; className?: string }) {
 }
 
 /** A card's list of children with a progress bar (06 "Board"). */
-export function NestedChildren(props: { parent: TicketRow }) {
+export function NestedChildren(props: { parent: IssueRow }) {
   const view = useView();
   const { parent } = props;
   if (!view.tree.nested || parent.childCount === 0) return null;
@@ -78,7 +78,7 @@ export function NestedChildren(props: { parent: TicketRow }) {
     <div data-testid="nested-children" className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
         <NestToggle row={parent} />
-        <SubTicketBar row={parent} />
+        <SubIssueBar row={parent} />
       </div>
       {open && children && (
         <ul className="flex flex-col">
@@ -95,7 +95,7 @@ export function NestedChildren(props: { parent: TicketRow }) {
           className="self-start text-xs text-muted-foreground hover:text-foreground"
           onClick={(event) => {
             event.stopPropagation();
-            view.openTicket(parent);
+            view.openIssue(parent);
           }}
         >
           {t("views.tree.showAll", { count: parent.childCount })}
@@ -105,33 +105,33 @@ export function NestedChildren(props: { parent: TicketRow }) {
   );
 }
 
-function ChildLine(props: { row: TicketRow }) {
+function ChildLine(props: { row: IssueRow }) {
   const view = useView();
   const { row } = props;
   return (
     <button
       type="button"
       data-testid="nested-child"
-      data-ticket={row.key ?? row.id}
+      data-issue={row.key ?? row.id}
       onClick={(event) => {
         event.stopPropagation();
-        view.openTicket(row);
+        view.openIssue(row);
       }}
       onPointerDown={(event) => event.stopPropagation()}
       className="flex w-full min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 text-start text-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
-      <TicketStatusIcon row={row} data={view.data} />
+      <IssueStatusIcon row={row} data={view.data} />
       <span className="shrink-0 text-muted-foreground tabular-nums">
-        {ticketKey(row, view.data)}
+        {issueKey(row, view.data)}
       </span>
       <span className="truncate">{row.title}</span>
     </button>
   );
 }
 
-/** A ticket's relations as small rows; the board shows blocking and duplicates. */
+/** An issue's relations as small rows; the board shows blocking and duplicates. */
 export function RelationLines(props: {
-  row: TicketRow;
+  row: IssueRow;
   kinds: readonly RelationKind[];
 }) {
   const view = useView();

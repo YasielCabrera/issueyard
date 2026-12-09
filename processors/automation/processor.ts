@@ -21,7 +21,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .execute();
   await db.schema
     .createTable("automation_parents")
-    .addColumn("ticket_id", "varchar(255)", (col) => col.primaryKey())
+    .addColumn("issue_id", "varchar(255)", (col) => col.primaryKey())
     .addColumn("parent_id", "varchar(255)")
     .ifNotExists()
     .execute();

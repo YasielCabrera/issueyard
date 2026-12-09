@@ -4,7 +4,7 @@
 // desktop Switchboard whose reactor the replica plugin builds and whose own
 // key is delegated to Alice; two hosted owners run the revocation plugin.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   attachDrive,
   forgetRefusal,
@@ -27,7 +27,7 @@ type Side = {
   alice: TestIdentity;
   workspace: TrackerWorkspace;
   projectId: string;
-  ticketId: string;
+  issueId: string;
 };
 
 let first: Side;
@@ -42,8 +42,8 @@ async function startSide(slug: string, key: string): Promise<Side> {
   const alice = await tracker.identity("alice");
   const workspace = await tracker.createWorkspace(alice, slug);
   const projectId = await tracker.createProject(alice, workspace, key);
-  const ticketId = await tracker.createTicket(workspace, projectId, "start");
-  return { tracker, alice, workspace, projectId, ticketId };
+  const issueId = await tracker.createIssue(workspace, projectId, "start");
+  return { tracker, alice, workspace, projectId, issueId };
 }
 
 async function titleOf(side: TestSwitchboard, id: string) {
@@ -54,7 +54,7 @@ async function titleOf(side: TestSwitchboard, id: string) {
 
 async function rename(side: TestSwitchboard, id: string, title: string) {
   const job = await side.client.write.execute(id, "main", [
-    Ticket.actions.setTitle({ title, at: new Date().toISOString() }),
+    Issue.actions.setTitle({ title, at: new Date().toISOString() }),
   ]);
   await job.readable;
 }
@@ -89,7 +89,7 @@ beforeAll(async () => {
   );
   await attachDrive(device, first.tracker, first.workspace.driveId);
   const converged = await until(
-    async () => (await titleOf(device, first.ticketId)) === "start",
+    async () => (await titleOf(device, first.issueId)) === "start",
     Boolean,
     400_000,
   );
@@ -137,10 +137,10 @@ describe("signing out a device that syncs with an owner", () => {
     // Control: the owners admit the device and it syncs.
     expect(await ownerStatusFor(device, first.tracker)).toBe(200);
     expect(await ownerStatusFor(device, second.tracker)).toBe(200);
-    await rename(device, first.ticketId, "pushed before");
+    await rename(device, first.issueId, "pushed before");
     expect(
       await until(
-        () => titleOf(first.tracker.switchboard, first.ticketId),
+        () => titleOf(first.tracker.switchboard, first.issueId),
         (title) => title === "pushed before",
         60_000,
       ),
@@ -150,13 +150,13 @@ describe("signing out a device that syncs with an owner", () => {
     expect((await revokeOn(first)).errors).toEqual([]);
     expect(await ownerStatusFor(device, first.tracker)).toBe(401);
 
-    await rename(device, first.ticketId, "pushed after");
-    await rename(first.tracker.switchboard, first.ticketId, "owner after");
+    await rename(device, first.issueId, "pushed after");
+    await rename(first.tracker.switchboard, first.issueId, "owner after");
     await new Promise((resolve) => setTimeout(resolve, 15_000));
-    expect(await titleOf(first.tracker.switchboard, first.ticketId)).toBe(
+    expect(await titleOf(first.tracker.switchboard, first.issueId)).toBe(
       "owner after",
     );
-    expect(await titleOf(device, first.ticketId)).not.toBe("owner after");
+    expect(await titleOf(device, first.issueId)).not.toBe("owner after");
 
     // The second owner was offline and never heard: it admits the device
     // until the next Connect start replays the sign-out there. It runs the

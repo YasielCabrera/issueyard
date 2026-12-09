@@ -35,7 +35,7 @@ describe("INIT_PROJECT", () => {
         cycles: false,
         initiatives: true,
         estimates: false,
-        subTickets: true,
+        subIssues: true,
       },
       automation: {
         agentStartedStatusId: "status-In Progress",
@@ -239,7 +239,7 @@ describe("features, archive and automation", () => {
       cycles: true,
       initiatives: false,
       estimates: true,
-      subTickets: false,
+      subIssues: false,
     };
     const document = reducer(
       initialized(),

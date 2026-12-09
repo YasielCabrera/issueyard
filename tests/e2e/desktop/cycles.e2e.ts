@@ -1,4 +1,4 @@
-// Cycles end to end (09): a cycle made from the dialog's defaults, tickets
+// Cycles end to end (09): a cycle made from the dialog's defaults, issues
 // put in it from the board's bulk bar, Finish with Transfer, and the Progress
 // tab kept across a reload.
 import type { Page } from "@playwright/test";
@@ -64,7 +64,7 @@ async function showsInList(
 ) {
   await expect(async () => {
     await openWorkspace(page, world, "/IY/cycles");
-    await expect(rowOf(page, name).getByTestId(/^cycle-tickets-/)).toHaveText(
+    await expect(rowOf(page, name).getByTestId(/^cycle-issues-/)).toHaveText(
       text,
       { timeout: 5_000 },
     );
@@ -81,7 +81,7 @@ test(
           cycles: true,
           initiatives: true,
           estimates: false,
-          subTickets: true,
+          subIssues: true,
         },
         at: new Date().toISOString(),
       }),

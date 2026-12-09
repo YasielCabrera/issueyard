@@ -1,15 +1,15 @@
 // Runs edit plans through the browser reactor (06 "Selection and bulk edit"):
-// one job per ticket, 25 tickets at a time, each ticket's actions in order.
+// one job per issue, 25 issues at a time, each issue's actions in order.
 // The local reactor applies them at once; the list overlays the rows until
 // the index catches up.
 import { useReactorClient } from "../../../lib/reactor.js";
 import type { Action } from "document-model";
 import { useCallback } from "react";
-import type { TicketEdit } from "../model/edits.js";
+import type { IssueEdit } from "../model/edits.js";
 
 export type DispatchResult = {
-  done: TicketEdit[];
-  failed: { edit: TicketEdit; reason: string }[];
+  done: IssueEdit[];
+  failed: { edit: IssueEdit; reason: string }[];
 };
 
 const BATCH = 25;
@@ -26,7 +26,7 @@ type Writer = {
 
 export async function runEdits(
   client: Writer,
-  edits: readonly TicketEdit[],
+  edits: readonly IssueEdit[],
   which: "actions" | "undo",
   onProgress?: (done: number) => void,
 ): Promise<DispatchResult> {
@@ -39,7 +39,7 @@ export async function runEdits(
         if (actions.length === 0) return;
         try {
           const handle = await client.write.execute(
-            edit.ticketId,
+            edit.issueId,
             "main",
             actions,
           );
@@ -62,7 +62,7 @@ export function useRunEdits() {
   const client = useReactorClient();
   return useCallback(
     (
-      edits: readonly TicketEdit[],
+      edits: readonly IssueEdit[],
       which: "actions" | "undo" = "actions",
       onProgress?: (done: number) => void,
     ) => {

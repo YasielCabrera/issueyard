@@ -1,6 +1,6 @@
 // The board of 06 on the desktop stack: columns with counts, a card moved
 // to another column, a reorder in manual ordering, and the merged In Review
-// column of All tickets.
+// column of All issues.
 import { t } from "../../../ui/strings/index.js";
 import {
   card,
@@ -34,7 +34,7 @@ test(
     );
     const order = async () =>
       (
-        await column(page, "Todo").getByTestId("ticket-card").allInnerTexts()
+        await column(page, "Todo").getByTestId("issue-card").allInnerTexts()
       ).join("\n");
     await expect
       .poll(
@@ -60,7 +60,7 @@ test(
             ),
           );
         },
-        [world.tickets["Todo item 04"].id, world.tickets["Todo item 02"].id],
+        [world.issues["Todo item 04"].id, world.issues["Todo item 02"].id],
       );
     await page.waitForTimeout(3000);
     console.log("PROBE before", await keys(), await order());
@@ -82,7 +82,7 @@ test(
 
 // AC 06-3
 test(
-  "All tickets merges In Review across projects and refuses a project without it",
+  "All issues merges In Review across projects and refuses a project without it",
   { tag: "@slow" },
   async ({ page, world }) => {
     await openWorkspace(page, world, "/all");

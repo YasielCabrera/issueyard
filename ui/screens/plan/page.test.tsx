@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { Plan } from "document-models/plan";
-import { Ticket } from "document-models/ticket";
+import { Issue } from "document-models/issue";
 import { Workspace } from "document-models/workspace";
 import { planThreads, type PlanAnchor } from "@issueyard/plan-anchors";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,13 +21,13 @@ import {
   apply,
   project,
   signed,
-  ticket,
+  issue,
   workspace,
 } from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { plan, renderPlan } from "../testing/plan-harness.js";
-import { renderTicket } from "../testing/ticket-harness.js";
-import { journal } from "../ticket/journal.js";
+import { renderIssue } from "../testing/issue-harness.js";
+import { journal } from "../issue/journal.js";
 import type { PlanAction } from "./editor.js";
 
 afterEach(() => {
@@ -53,7 +53,7 @@ function world() {
           label: "Claude Code",
           appKey: AGENT_KEY,
           onBehalfOf: ALICE,
-          access: "TICKETS",
+          access: "ISSUES",
           mayPostToGitHub: false,
           createdAt: AT,
         },
@@ -63,7 +63,7 @@ function world() {
     ),
   );
   const iy = project({ key: "IY" });
-  const tk = ticket({ projectId: iy.header.id, number: 42 });
+  const tk = issue({ projectId: iy.header.id, number: 42 });
   return { ws, iy, tk };
 }
 
@@ -71,8 +71,8 @@ const at = (minute: number) =>
   new Date(Date.UTC(2026, 11, 1, 11, minute)).toISOString();
 
 /** Applies content edits in turn, each against the revision before it. */
-function edited(ticketId: string, contents: { title: string; body: string }[]) {
-  let doc = plan(ticketId, { number: 1, ...contents[0] });
+function edited(issueId: string, contents: { title: string; body: string }[]) {
+  let doc = plan(issueId, { number: 1, ...contents[0] });
   for (const [index, content] of contents.slice(1).entries())
     doc = Plan.reducer(
       doc,
@@ -136,7 +136,7 @@ describe("the History tab", () => {
     );
     const h = renderPlan({
       plan: doc,
-      ticket: tk,
+      issue: tk,
       project: iy,
       workspace: ws,
       api,
@@ -208,7 +208,7 @@ describe("the lost-edit banner", () => {
     journal.record(doc.header.id, [mine]);
     journal.fail(mine.id, "STALE_REVISION");
 
-    const h = renderPlan({ plan: doc, ticket: tk, project: iy, workspace: ws });
+    const h = renderPlan({ plan: doc, issue: tk, project: iy, workspace: ws });
     const banner = await screen.findByRole("alert");
     expect(banner.textContent).toContain(
       "didn't apply because Bob changed the plan first",
@@ -238,7 +238,7 @@ const quoted = (text: string, source: string): PlanAnchor => ({
 });
 
 function commented(
-  ticketId: string,
+  issueId: string,
   body: string,
   comments: { id: string; anchor?: PlanAnchor; parentId?: string }[],
   resolve: string[] = [],
@@ -252,7 +252,7 @@ function commented(
       at: AT,
     }),
   );
-  let doc = plan(ticketId, { number: 1, body, actions });
+  let doc = plan(issueId, { number: 1, body, actions });
   if (resolve.length)
     doc = apply(Plan, doc, [
       Plan.actions.updatePlan({
@@ -301,7 +301,7 @@ describe("the comment panel", () => {
       "whole",
       "gone",
     ]);
-    renderPlan({ plan: doc, ticket: tk, project: iy, workspace: ws });
+    renderPlan({ plan: doc, issue: tk, project: iy, workspace: ws });
     const panel = (await screen.findByText(/Comment beta/)).closest(
       "[data-plan-panel]",
     )!;
@@ -341,7 +341,7 @@ describe("the comment panel", () => {
         at: AT,
       }),
     ]);
-    renderPlan({ plan: doc, ticket: tk, project: iy, workspace: ws });
+    renderPlan({ plan: doc, issue: tk, project: iy, workspace: ws });
     await screen.findByText(/Comment kept/);
     const kept = screen.getByText(/Comment kept/).closest("[data-comment-id]")!;
     const dropped = screen
@@ -359,13 +359,13 @@ describe("the comment panel", () => {
   });
 });
 
-describe("plans on the ticket", () => {
+describe("plans on the issue", () => {
   const REF = "attachment://v1:design.png";
 
   function withFile() {
     const { ws, iy, tk } = world();
-    const tkWithFile = apply(Ticket, tk, [
-      Ticket.actions.addAttachment({
+    const tkWithFile = apply(Issue, tk, [
+      Issue.actions.addAttachment({
         id: "file-1",
         ref: REF,
         name: "design.png",
@@ -382,10 +382,10 @@ describe("plans on the ticket", () => {
   }
 
   // AC 07-15
-  it("refuses to remove a file a plan uses, and a deleted plan leaves the file removable on the ticket", async () => {
+  it("refuses to remove a file a plan uses, and a deleted plan leaves the file removable on the issue", async () => {
     const { ws, iy, tk, used } = withFile();
-    const h = renderTicket({
-      ticket: tk,
+    const h = renderIssue({
+      issue: tk,
       projects: [iy],
       workspace: ws,
       plans: [used],
@@ -403,8 +403,8 @@ describe("plans on the ticket", () => {
     );
     cleanup();
 
-    const after = renderTicket({
-      ticket: tk,
+    const after = renderIssue({
+      issue: tk,
       projects: [iy],
       workspace: ws,
       plans: [],
@@ -413,15 +413,15 @@ describe("plans on the ticket", () => {
       .findByText("design.png")
       .then((n) => n.closest("li")!);
     expect(left.querySelector("[data-used-by]")).toBeNull();
-    expect(after.ticket().state.global.attachments.map((a) => a.ref)).toEqual([
+    expect(after.issue().state.global.attachments.map((a) => a.ref)).toEqual([
       REF,
     ]);
     fireEvent.click(within(left).getByLabelText(/Remove design.png/));
     fireEvent.click(
-      await screen.findByText(t("ticket.attachment.removeConfirm")),
+      await screen.findByText(t("issue.attachment.removeConfirm")),
     );
     await waitFor(() =>
-      expect(after.ticket().state.global.attachments).toEqual([]),
+      expect(after.issue().state.global.attachments).toEqual([]),
     );
   });
 
@@ -435,7 +435,7 @@ describe("plans on the ticket", () => {
       summary: Record<string, unknown> = {},
     ): ActivityRow => ({
       id,
-      ticketId: tk.header.id,
+      issueId: tk.header.id,
       planId: "plan-a1b2c3",
       planNumber: 1,
       operationId: id,
@@ -460,7 +460,7 @@ describe("plans on the ticket", () => {
         { title: "Ship it" },
       ),
     ];
-    renderTicket({ ticket: tk, projects: [iy], workspace: ws, api });
+    renderIssue({ issue: tk, projects: [iy], workspace: ws, api });
     const added = await screen.findByText(/added plan IY-42\/P1 Ship it/);
     expect(added.closest("p")?.textContent).toMatch(
       /^Claude Code \(for Alice\) added plan IY-42\/P1 Ship it/,

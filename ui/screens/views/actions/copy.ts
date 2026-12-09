@@ -1,9 +1,9 @@
 // The Copy actions of 05 "Copy actions" that lists offer, shared by the
 // context menu and the palette.
 import { toast } from "sonner";
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
-import { ticketKey, type ViewsWorkspace } from "../model/workspace.js";
+import { issueKey, type ViewsWorkspace } from "../model/workspace.js";
 
 export type CopyKind = "id" | "link" | "title" | "branch" | "prompt";
 
@@ -14,19 +14,19 @@ const slug = (text: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 48);
 
-/** The text a Copy action puts on the clipboard; ids for several tickets. */
+/** The text a Copy action puts on the clipboard; ids for several issues. */
 export function copyText(
   kind: CopyKind,
-  rows: readonly TicketRow[],
+  rows: readonly IssueRow[],
   data: ViewsWorkspace,
 ): string {
   const row = rows[0];
-  const key = ticketKey(row, data);
+  const key = issueKey(row, data);
   switch (kind) {
     case "id":
-      return rows.map((r) => ticketKey(r, data)).join(", ");
+      return rows.map((r) => issueKey(r, data)).join(", ");
     case "link":
-      return `${window.location.origin}/${data.slug}/ticket/${key}`;
+      return `${window.location.origin}/${data.slug}/issue/${key}`;
     case "title":
       return row.title;
     case "branch":

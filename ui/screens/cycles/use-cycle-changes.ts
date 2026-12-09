@@ -4,7 +4,7 @@ import { useIndexApi } from "../../lib/use-index-api.js";
 const COALESCE_MS = 150;
 
 /**
- * Calls `onChange` when the index reports a cycle or ticket change (06 "Live
+ * Calls `onChange` when the index reports a cycle or issue change (06 "Live
  * refresh"), so a screen reads the index again once it has caught up with a
  * write, the user's own included.
  */
@@ -19,7 +19,7 @@ export function useCycleChanges(
     const stop = client.watchChanges({ workspaceId }, (batch) => {
       if (
         !batch.reset &&
-        !batch.changes.some((c) => c.kind === "CYCLE" || c.kind === "TICKET")
+        !batch.changes.some((c) => c.kind === "CYCLE" || c.kind === "ISSUE")
       )
         return;
       clearTimeout(timer);

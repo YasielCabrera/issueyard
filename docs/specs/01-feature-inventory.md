@@ -14,11 +14,11 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | One account on several devices and a cloud reactor, with offline replicas | New | v1 | M8 | [02](02-architecture.md#deployment-shapes), [04](04-identity-and-access.md#devices) | A home Switchboard that the user or their team runs (D19), the account registry, and device Switchboards that replicate the drives. |
 | Run your own home Switchboard | New | v1 | M8 | [15](15-deployment-and-operations.md#run-your-own-home) | The cloud home is self-hosted: Postgres, S3, TLS and the team's own GitHub App. There is no first-party service, and no build ships a home URL (D19). The image is hardened in M9. |
 | Multiple projects per workspace | VC, IaP | v1 | M1 | [03](03-domain-model.md) | |
-| Project key (`IY`), fixed once the first ticket is numbered | IaP | v1 | M1 | [03](03-domain-model.md) | Pattern `^[A-Z][A-Z0-9]{0,9}$`. |
-| Per-project workflow statuses with categories | VC, IaP | v1 | M1 | [05](05-tickets.md) | Five categories from IaP; VC's close reasons map onto them. Per-status close reason and collapsed-by-default. |
-| Per-project labels with colors and groups | IaP | v1 | M1 | [05](05-tickets.md) | VC labels were free strings. |
+| Project key (`IY`), fixed once the first issue is numbered | IaP | v1 | M1 | [03](03-domain-model.md) | Pattern `^[A-Z][A-Z0-9]{0,9}$`. |
+| Per-project workflow statuses with categories | VC, IaP | v1 | M1 | [05](05-issues.md) | Five categories from IaP; VC's close reasons map onto them. Per-status close reason and collapsed-by-default. |
+| Per-project labels with colors and groups | IaP | v1 | M1 | [05](05-issues.md) | VC labels were free strings. |
 | Project switcher (recent, starred, hidden) | IaP | v1 | M1 | [12](12-design-system.md) | |
-| Project archive (read-only) | IaP | v1 | M1 | [05](05-tickets.md) | |
+| Project archive (read-only) | IaP | v1 | M1 | [05](05-issues.md) | |
 | Project feature toggles (cycles, initiatives, …) | IaP | v1 | M1 | [03](03-domain-model.md) | |
 | Project name, key, description, icon, color and lead | IaP | v1 | M1 | [03](03-domain-model.md) | |
 | Workspace name, slug, icon and color | IaP | v1 | M1 | [03](03-domain-model.md) | |
@@ -37,49 +37,49 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Custom roles (permission matrix) | IaP | Later | — | — | |
 | SSO, SCIM, audit log | IaP Pro | Out | — | — | |
 
-## Tickets
+## Issues
 
 | Feature | From | Release | Milestone | Spec | Notes |
 |---|---|---|---|---|---|
-| Native tickets | VC, IaP | v1 | M1 | [05](05-tickets.md) | |
-| GitHub-linked tickets | VC, IaP | v1 | M3 | [08](08-github-sync.md) | |
+| Native issues | VC, IaP | v1 | M1 | [05](05-issues.md) | |
+| GitHub-linked issues | VC, IaP | v1 | M3 | [08](08-github-sync.md) | |
 | Identifier `KEY-n`, per-project counter, aliases after moves | IaP | v1 | M1 | [03](03-domain-model.md) | |
-| Title and Markdown description with rich editor | VC, IaP | v1 | M1 | [05](05-tickets.md) | Tiptap with Write/Markdown modes, as in VC. |
-| Status | VC, IaP | v1 | M1 | [05](05-tickets.md) | |
-| Priority (urgent, high, medium, low, none) | IaP | v1 | M1 | [05](05-tickets.md) | VC had none. |
-| Multiple assignees | VC (GitHub only) | v1 | M1 | [05](05-tickets.md) | IaP has one assignee; we allow up to 10 to match GitHub. |
-| Agent field ("working on it") | IaP (delegate) | v1 | M1 | [05](05-tickets.md) | Set by agents through MCP, from M4. |
-| Labels | VC, IaP | v1 | M1 | [05](05-tickets.md) | |
-| Story-point estimate | IaP | v1 | M1 | [05](05-tickets.md) | Feeds cycle burn-up. |
-| Start and due dates | IaP | v1 | M1 | [05](05-tickets.md) | Needed for timeline and calendar. |
-| Sub-tickets (parent/child, depth 8) | IaP | v1 | M1 | [05](05-tickets.md) | Same project only. |
-| Relations: blocks, relates, duplicates | IaP | v1 | M1 | [05](05-tickets.md) | |
-| Comments with one level of replies | VC (notes), IaP | v1 | M1 | [05](05-tickets.md) | Takes the place of VC's notes. |
-| Comment edit and delete by the author | IaP | v1 | M1 | [05](05-tickets.md) | VC had neither. |
+| Title and Markdown description with rich editor | VC, IaP | v1 | M1 | [05](05-issues.md) | Tiptap with Write/Markdown modes, as in VC. |
+| Status | VC, IaP | v1 | M1 | [05](05-issues.md) | |
+| Priority (urgent, high, medium, low, none) | IaP | v1 | M1 | [05](05-issues.md) | VC had none. |
+| Multiple assignees | VC (GitHub only) | v1 | M1 | [05](05-issues.md) | IaP has one assignee; we allow up to 10 to match GitHub. |
+| Agent field ("working on it") | IaP (delegate) | v1 | M1 | [05](05-issues.md) | Set by agents through MCP, from M4. |
+| Labels | VC, IaP | v1 | M1 | [05](05-issues.md) | |
+| Story-point estimate | IaP | v1 | M1 | [05](05-issues.md) | Feeds cycle burn-up. |
+| Start and due dates | IaP | v1 | M1 | [05](05-issues.md) | Needed for timeline and calendar. |
+| Sub-issues (parent/child, depth 8) | IaP | v1 | M1 | [05](05-issues.md) | Same project only. |
+| Relations: blocks, relates, duplicates | IaP | v1 | M1 | [05](05-issues.md) | |
+| Comments with one level of replies | VC (notes), IaP | v1 | M1 | [05](05-issues.md) | Takes the place of VC's notes. |
+| Comment edit and delete by the author | IaP | v1 | M1 | [05](05-issues.md) | VC had neither. |
 | Admins delete other people's comments | IaP | Later | — | — | Needs a moderation operation. |
-| Redact one comment for an erasure request | New | v1 | M1 | [05](05-tickets.md) | Admins only (P27); distinct from deletion. |
-| Emoji reactions on comments | IaP | v1 | M1 | [05](05-tickets.md) | |
-| Internal (not synced) comments | New | v1 | M1 | [05](05-tickets.md) | Agent notes default to internal, as in VC. |
+| Redact one comment for an erasure request | New | v1 | M1 | [05](05-issues.md) | Admins only (P27); distinct from deletion. |
+| Emoji reactions on comments | IaP | v1 | M1 | [05](05-issues.md) | |
+| Internal (not synced) comments | New | v1 | M1 | [05](05-issues.md) | Agent notes default to internal, as in VC. |
 | @mentions of members and agents | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | The editor's `@` picker and the notification ship together. |
-| Ticket references (`IY-42`) render as links | IaP | v1 | M1 | [05](05-tickets.md) | VC did not auto-link bare refs. |
-| Activity timeline from operation history | VC, IaP | v1 | M1 | [05](05-tickets.md) | Built from Powerhouse operation signers. |
-| Attachments (paste, drop, upload) | VC, IaP | v1 | M1 | [05](05-tickets.md) | Bytes live on the Switchboard. |
-| Links to PRs, branches, GitHub issues, URLs | VC | v1 | M1 | [05](05-tickets.md) | People and agents add every kind; GitHub polling adds PR links only. |
-| Manual archive and auto-archive (28 days done, 7 days canceled) | IaP | v1 | M1 | [05](05-tickets.md) | VC had hard delete only. |
-| Delete native tickets | VC, IaP | v1 | M1 | [05](05-tickets.md) | |
-| Stop tracking a GitHub ticket | VC | v1 | M3 | [08](08-github-sync.md) | Never deletes the GitHub issue. |
-| Move ticket to another project | IaP | v1 | M1 | [05](05-tickets.md) | New number, alias kept. |
+| Issue references (`IY-42`) render as links | IaP | v1 | M1 | [05](05-issues.md) | VC did not auto-link bare refs. |
+| Activity timeline from operation history | VC, IaP | v1 | M1 | [05](05-issues.md) | Built from Powerhouse operation signers. |
+| Attachments (paste, drop, upload) | VC, IaP | v1 | M1 | [05](05-issues.md) | Bytes live on the Switchboard. |
+| Links to PRs, branches, GitHub issues, URLs | VC | v1 | M1 | [05](05-issues.md) | People and agents add every kind; GitHub polling adds PR links only. |
+| Manual archive and auto-archive (28 days done, 7 days canceled) | IaP | v1 | M1 | [05](05-issues.md) | VC had hard delete only. |
+| Delete native issues | VC, IaP | v1 | M1 | [05](05-issues.md) | |
+| Stop tracking a GitHub-linked issue | VC | v1 | M3 | [08](08-github-sync.md) | Never deletes the GitHub issue. |
+| Move issue to another project | IaP | v1 | M1 | [05](05-issues.md) | New number, alias kept. |
 | Watchers and auto-watch | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
-| Copy ID, link, title, branch name, agent prompt | IaP, VC | v1 | M1 | [05](05-tickets.md) | |
+| Copy ID, link, title, branch name, agent prompt | IaP, VC | v1 | M1 | [05](05-issues.md) | |
 | Status history and time-in-status stats | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
-| Autosave with conflict banner (Reload / Keep mine) | VC | v1 | M1 | [05](05-tickets.md) | |
-| Undo of the user's own last change | New | v1 | M1 | [05](05-tickets.md#undo) | One gesture is one undo unit, made of inverse operations; offered while those operations are still the newest on the ticket. |
-| Changes that didn't apply | New | v1 | M1 | [05](05-tickets.md#changes-that-didnt-apply) | An offline or concurrent edit that lost the merge, or was denied after sync, is listed for its author. |
+| Autosave with conflict banner (Reload / Keep mine) | VC | v1 | M1 | [05](05-issues.md) | |
+| Undo of the user's own last change | New | v1 | M1 | [05](05-issues.md#undo) | One gesture is one undo unit, made of inverse operations; offered while those operations are still the newest on the issue. |
+| Changes that didn't apply | New | v1 | M1 | [05](05-issues.md#changes-that-didnt-apply) | An offline or concurrent edit that lost the merge, or was denied after sync, is listed for its author. |
 | Read description aloud | VC | Later | — | — | |
 | Checklists with close gate | IaP | Later | — | — | Markdown task lists cover v1. |
 | Issue types | IaP | Later | — | — | |
 | Custom fields (11 types) | IaP | Later | — | — | |
-| Ticket templates | IaP | Later | — | — | |
+| Issue templates | IaP | Later | — | — | |
 | Quick actions (macros) | IaP | Later | — | — | |
 | Auto-assign on status | IaP | Later | — | — | |
 | WIP limits per status | IaP | Later | — | — | |
@@ -91,7 +91,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 
 | Feature | From | Release | Milestone | Spec | Notes |
 |---|---|---|---|---|---|
-| Many plans per ticket, numbered `IY-42/P1` | VC | v1 | M4 | [07](07-plans.md) | |
+| Many plans per issue, numbered `IY-42/P1` | VC | v1 | M4 | [07](07-plans.md) | |
 | Draft / Ready review status | VC | v1 | M4 | [07](07-plans.md) | |
 | Optimistic revisions (`expectedRevision`) | VC | v1 | M4 | [07](07-plans.md) | |
 | Find/replace `edits` for agents | VC | v1 | M4 | [07](07-plans.md) | |
@@ -112,14 +112,14 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Filters with operators and match all/any | IaP | v1 | M2 | [06](06-views-and-navigation.md) | Superset of VC filters. |
 | Display options: grouping, ordering, card properties, empty groups | IaP | v1 | M2 | [06](06-views-and-navigation.md) | |
 | Saved views (shared or private), favorites in sidebar | IaP | v1 | M2 | [06](06-views-and-navigation.md) | |
-| Workspace-wide "All tickets" and "My tickets" | VC (merged board), New | v1 | M2 | [06](06-views-and-navigation.md) | IaP has neither. |
+| Workspace-wide "All issues" and "My issues" | VC (merged board), New | v1 | M2 | [06](06-views-and-navigation.md) | IaP has neither. |
 | Full-text search | VC | v1 | M2 | [06](06-views-and-navigation.md) | Postgres full-text in the index. |
 | Command palette (⌘K) | IaP | v1 | M2 | [06](06-views-and-navigation.md) | |
 | Keyboard shortcuts | IaP, VC | v1 | M2 | [06](06-views-and-navigation.md) | Fixed set in v1. |
 | Rebindable shortcuts | IaP | Later | — | — | |
 | Bulk edit (board and table) | IaP | v1 | M2 | [06](06-views-and-navigation.md) | IaP has it on the board only. |
 | Context menu on cards and rows | IaP | v1 | M2 | [06](06-views-and-navigation.md) | |
-| Side panel or full page for a ticket | IaP | v1 | M1 | [06](06-views-and-navigation.md) | The side panel and the full page in M1 ([05](05-tickets.md#acceptance-criteria) criterion 25); the open-mode preference and stepping with ↑ and ↓ in M2. |
+| Side panel or full page for an issue | IaP | v1 | M1 | [06](06-views-and-navigation.md) | The side panel and the full page in M1 ([05](05-issues.md#acceptance-criteria) criterion 25); the open-mode preference and stepping with ↑ and ↓ in M2. |
 | ICS feed of a view | IaP | Later | — | — | |
 
 ## GitHub
@@ -131,17 +131,17 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Import open GitHub issues, then incremental updates | VC, IaP | v1 | M3 | [08](08-github-sync.md) | |
 | Push title, body, labels, state, assignees to GitHub | New | v1 | M3 | [08](08-github-sync.md) | Neither app pushes title, body or labels. |
 | Push comments as their author | IaP | v1 | M3 | [08](08-github-sync.md) | |
-| Publish a native ticket as a new GitHub issue | New | v1 | M3 | [08](08-github-sync.md) | |
-| Publish every new native ticket automatically (`publishNewTickets`) | New | v1 | M3 | [08](08-github-sync.md) | Per repository. |
+| Publish a native issue as a new GitHub issue | New | v1 | M3 | [08](08-github-sync.md) | |
+| Publish every new native issue automatically (`publishNewIssues`) | New | v1 | M3 | [08](08-github-sync.md) | Per repository. |
 | Three-way merge with conflict flag | New | v1 | M3 | [08](08-github-sync.md) | |
 | Label sync, creating missing labels | IaP (inbound) | v1 | M3 | [08](08-github-sync.md) | |
 | Polling with ETags; webhooks on hosted Switchboards | VC, IaP | v1 | M3 | [08](08-github-sync.md) | D2. Polling in M3; app installations and webhooks in M8, on a self-hosted Switchboard with the team's own GitHub App (D19). |
 | Link PRs by branch name and magic words | IaP | v1 | M3 | [08](08-github-sync.md) | |
 | PR opened → review status, PR merged → done | VC, IaP | v1 | M3 | [08](08-github-sync.md) | Replaces VC auto-advance from threads. |
-| Copy branch name | IaP | v1 | M1 | [05](05-tickets.md) | |
+| Copy branch name | IaP | v1 | M1 | [05](05-issues.md) | |
 | GitHub issue detail and timeline | VC | v1 | M3 | [08](08-github-sync.md) | |
 | CI check status on linked PRs | IaP | Later | — | — | |
-| Create a PR from a ticket | IaP | Later | — | — | |
+| Create a PR from an issue | IaP | Later | — | — | |
 | Sub-issues, milestones, issue types, Projects fields | New | Later | — | — | |
 | GitLab, Gitea, Forgejo, Bitbucket | IaP | Later | — | — | |
 
@@ -158,9 +158,9 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Agent and GitHub events in the inbox | New | v1 | M6 | [11](11-notifications-and-dashboards.md) | For example "agent marked plan Ready". |
 | System notifications: an edit that didn't apply, a forged system operation, a document stuck in sync (`edit_not_applied`, `forged_operation`, `sync_stuck`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#event-types) | The last two go to owners and admins. |
 | Email, Slack, Telegram, Discord, web push delivery | IaP | Later | — | — | Needs a hosted server and an outbound queue. |
-| Dashboards with widgets (count, breakdown, throughput, burn-up, pulse, recent tickets, activity feed) | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
+| Dashboards with widgets (count, breakdown, throughput, burn-up, pulse, recent issues, activity feed) | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | |
 | Initiative progress widget (`initiative_progress`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#widget-catalog) | Progress bar and health per initiative. |
-| GitHub sync health widget (`github_sync_health`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#widget-catalog) | Per bound repository: mode, last sync, last error, open GitHub issues, tickets with conflicts. |
+| GitHub sync health widget (`github_sync_health`) | New | v1 | M6 | [11](11-notifications-and-dashboards.md#widget-catalog) | Per bound repository: mode, last sync, last error, open GitHub issues, issues with conflicts. |
 | Workspace dashboard across projects | IaP Pro | v1 | M6 | [11](11-notifications-and-dashboards.md) | Cheap for us because the index spans projects. |
 
 ## Agents and integrations
@@ -170,11 +170,11 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Domain MCP server with the `iy_*` tools | VC | v1 | M4 | [10](10-agent-api.md) | |
 | `issueyard-mcp` bridge, so any MCP client connects per project | New | v1 | M4 | [10](10-agent-api.md#the-bridge) | D24. |
 | Agent identity and attribution | VC | v1 | M4 | [10](10-agent-api.md) | Delegated Renown keys. |
-| Read-only and tickets access levels for agents | VC | v1 | M4 | [10](10-agent-api.md#sessions-and-access-levels) | |
-| Agent field and status auto-advance | VC | v1 | M4 | [10](10-agent-api.md#tickets) | An agent sets the agent field with `iy_ticket_set_agent`; the automation processor moves the ticket (D11). |
-| Links from a ticket to an agent thread, with the thread's live state | VC | Out | — | — | No hooks for one client (D24). An agent can add its session as a URL link. |
-| `#IY-42` ticket chips in an agent tool's composer | VC | Out | — | — | Belongs to the client (D24). |
-| "Create with agent" ticket drafting | VC | Out | — | — | Belongs to the client (D24). An agent creates tickets with `iy_ticket_create`. |
+| Read-only and issues access levels for agents | VC | v1 | M4 | [10](10-agent-api.md#sessions-and-access-levels) | |
+| Agent field and status auto-advance | VC | v1 | M4 | [10](10-agent-api.md#issues) | An agent sets the agent field with `iy_issue_set_agent`; the automation processor moves the issue (D11). |
+| Links from an issue to an agent thread, with the thread's live state | VC | Out | — | — | No hooks for one client (D24). An agent can add its session as a URL link. |
+| `#IY-42` issue chips in an agent tool's composer | VC | Out | — | — | Belongs to the client (D24). |
+| "Create with agent" issue drafting | VC | Out | — | — | Belongs to the client (D24). An agent creates issues with `iy_issue_create`. |
 | Import of Vetra Code tickets, plans and statuses | New | Out | — | — | D25. |
 | GraphQL API (index subgraph) | New | v1 | M1 | [18](18-index-api.md) | For our own clients. The skeleton and the administrative mutations in M1, the full read side in M2. The generated per-model subgraphs stay off ([14 §3](14-security.md#3-settings-per-shape)). |
 | REST API with OpenAPI | IaP | Later | — | — | |

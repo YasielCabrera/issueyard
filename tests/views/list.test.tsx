@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type { TicketQuery } from "../../ui/lib/index-api.js";
+import type { IssueQuery } from "../../ui/lib/index-api.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
-import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
+import { useIssueList } from "../../ui/screens/views/data/use-issue-list.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
 
-const query = (overrides: Partial<TicketQuery> = {}): TicketQuery => ({
+const query = (overrides: Partial<IssueQuery> = {}): IssueQuery => ({
   workspaceId: "workspace-1",
   projectId: "project-iy",
   filters: [],
@@ -15,24 +15,24 @@ const query = (overrides: Partial<TicketQuery> = {}): TicketQuery => ({
   group: "STATUS",
   subGroup: "NONE",
   ordering: { field: "MANUAL", direction: "ASC" },
-  subTickets: "ALL",
+  subIssues: "ALL",
   today: "2026-12-02",
   timeZone: "UTC",
   ...overrides,
 });
 
-function setup(index: FakeIndexApi, q: TicketQuery) {
+function setup(index: FakeIndexApi, q: IssueQuery) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IndexApiProvider api={index}>{children}</IndexApiProvider>
   );
-  return renderHook(() => useTicketList(q), { wrapper });
+  return renderHook(() => useIssueList(q), { wrapper });
 }
 
 const keyAt = (n: number) => `a${String(n).padStart(3, "0")}`;
 
 describe("loading a board", () => {
   // AC 06-12
-  it("loads every column with its count and first page in one ticketGroups call, then pages a column", async () => {
+  it("loads every column with its count and first page in one issueGroups call, then pages a column", async () => {
     const index = new FakeIndexApi();
     index.rows = [
       ...Array.from({ length: 60 }, (_, i) =>
@@ -42,7 +42,7 @@ describe("loading a board", () => {
     ];
     const { result } = setup(index, query());
     await waitFor(() => expect(result.current.status.kind).toBe("ready"));
-    expect(index.calls.map((c) => c.method)).toEqual(["ticketGroups"]);
+    expect(index.calls.map((c) => c.method)).toEqual(["issueGroups"]);
     expect(
       (index.calls[0].input as { firstPerGroup: number }).firstPerGroup,
     ).toBe(50);
@@ -54,7 +54,7 @@ describe("loading a board", () => {
     ]);
     await act(() => result.current.loadMore("status:iy-todo", null));
     expect(index.calls.at(-1)).toMatchObject({
-      method: "listTickets",
+      method: "listIssues",
       input: { groupKey: "status:iy-todo", after: "50" },
     });
     expect(
@@ -93,11 +93,11 @@ describe("changing the grouping", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     class Held extends FakeIndexApi {
-      override async ticketGroups(
-        input: Parameters<FakeIndexApi["ticketGroups"]>[0],
+      override async issueGroups(
+        input: Parameters<FakeIndexApi["issueGroups"]>[0],
       ) {
         if (this.calls.length > 0) await held;
-        return super.ticketGroups(input);
+        return super.issueGroups(input);
       }
     }
     const index = new Held();
@@ -106,7 +106,7 @@ describe("changing the grouping", () => {
       <IndexApiProvider api={index}>{children}</IndexApiProvider>
     );
     const { result, rerender } = renderHook(
-      (q: TicketQuery) => useTicketList(q),
+      (q: IssueQuery) => useIssueList(q),
       { wrapper, initialProps: query() },
     );
     await waitFor(() =>
@@ -129,13 +129,13 @@ describe("live refresh", () => {
   // AC 06-13
   it("shows another member's change after an indexChanges batch without a reload", async () => {
     const index = new FakeIndexApi();
-    const ticket = row();
-    index.rows = [ticket];
+    const issue = row();
+    index.rows = [issue];
     const { result } = setup(index, query());
     await waitFor(() => expect(result.current.status.kind).toBe("ready"));
     index.rows = [
       {
-        ...ticket,
+        ...issue,
         statusId: "iy-done",
         statusCategory: "COMPLETED",
         headOperationIndex: 9,
@@ -144,7 +144,7 @@ describe("live refresh", () => {
     act(() =>
       index.push({
         cursor: "2",
-        changes: [{ kind: "TICKET", id: ticket.id, projectId: "project-iy" }],
+        changes: [{ kind: "ISSUE", id: issue.id, projectId: "project-iy" }],
         reset: false,
       }),
     );
@@ -163,13 +163,13 @@ describe("live refresh", () => {
     act(() => result.current.pause(true));
     act(() => index.push({ cursor: "3", changes: [], reset: true }));
     await new Promise((r) => setTimeout(r, 400));
-    expect(index.calls.filter((c) => c.method === "ticketGroups")).toHaveLength(
+    expect(index.calls.filter((c) => c.method === "issueGroups")).toHaveLength(
       1,
     );
     act(() => result.current.pause(false));
     await waitFor(() =>
       expect(
-        index.calls.filter((c) => c.method === "ticketGroups"),
+        index.calls.filter((c) => c.method === "issueGroups"),
       ).toHaveLength(2),
     );
   });

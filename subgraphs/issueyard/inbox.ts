@@ -95,8 +95,8 @@ async function itemsOf(
   rows: Selectable<NotificationsTable>[],
 ) {
   const index = subgraph.index();
-  const ticketIds = [
-    ...new Set(rows.flatMap((r) => (r.ticket_id ? [r.ticket_id] : []))),
+  const issueIds = [
+    ...new Set(rows.flatMap((r) => (r.issue_id ? [r.issue_id] : []))),
   ];
   const planIds = [
     ...new Set(rows.flatMap((r) => (r.plan_id ? [r.plan_id] : []))),
@@ -109,14 +109,14 @@ async function itemsOf(
       ? [r.source_operation_id]
       : [],
   );
-  const tickets = new Map(
-    ticketIds.length
+  const issues = new Map(
+    issueIds.length
       ? (
           await index
-            .selectFrom("tickets")
+            .selectFrom("issues")
             .select(["id", "key", "title", "status_id", "archived_at"])
-            .where("id", "in", ticketIds)
-            .where(readable(scope, "tickets", "id"))
+            .where("id", "in", issueIds)
+            .where(readable(scope, "issues", "id"))
             .execute()
         ).map((t) => [t.id, t] as const)
       : [],
@@ -150,14 +150,14 @@ async function itemsOf(
             .selectFrom("activity")
             .select(["operation_id", "summary"])
             .where("operation_id", "in", sourceIds)
-            .where(readable(scope, "activity", "ticket_id"))
+            .where(readable(scope, "activity", "issue_id"))
             .execute()
         ).map((a) => [a.operation_id, excerptOf(a.summary)] as const)
       : [],
   );
   return rows.flatMap((row) => {
-    const ticket = row.ticket_id ? tickets.get(row.ticket_id) : undefined;
-    if (row.ticket_id && !ticket) return [];
+    const issue = row.issue_id ? issues.get(row.issue_id) : undefined;
+    if (row.issue_id && !issue) return [];
     return [
       {
         id: row.id,
@@ -167,11 +167,11 @@ async function itemsOf(
         snoozedUntil: row.snoozed_until ? new Date(row.snoozed_until) : null,
         projectId: row.project_id,
         projectKey: row.project_id ? (keys.get(row.project_id) ?? null) : null,
-        ticketId: row.ticket_id,
-        ticketKey: ticket?.key ?? null,
-        ticketTitle: ticket?.title ?? null,
-        ticketStatusId: ticket?.status_id ?? null,
-        ticketArchived: !!ticket?.archived_at,
+        issueId: row.issue_id,
+        issueKey: issue?.key ?? null,
+        issueTitle: issue?.title ?? null,
+        issueStatusId: issue?.status_id ?? null,
+        issueArchived: !!issue?.archived_at,
         planId: row.plan_id,
         planNumber: row.plan_id ? (plans.get(row.plan_id) ?? null) : null,
         commentId: row.comment_id,
@@ -339,29 +339,29 @@ async function viewerOf(
   return (await subgraph.scope(request, workspaceId)).viewer;
 }
 
-/** The ticket ids among the caller's own rows that are now completed or canceled. */
-async function completedTicketsOf(
+/** The issue ids among the caller's own rows that are now completed or canceled. */
+async function completedIssuesOf(
   subgraph: IssueyardSubgraph,
   workspaceId: string,
   caller: string,
 ): Promise<string[]> {
   const own = await Notifier.query("", subgraph.relationalDb)
     .selectFrom("notifications")
-    .select("ticket_id")
+    .select("issue_id")
     .distinct()
     .where("workspace_id", "=", workspaceId)
     .where("address", "=", caller)
     .where("deleted_at", "is", null)
-    .where("ticket_id", "is not", null)
+    .where("issue_id", "is not", null)
     .execute();
-  const ids = own.flatMap((row) => (row.ticket_id ? [row.ticket_id] : []));
+  const ids = own.flatMap((row) => (row.issue_id ? [row.issue_id] : []));
   const done: string[] = [];
   for (const part of chunks(ids))
     done.push(
       ...(
         await subgraph
           .index()
-          .selectFrom("tickets")
+          .selectFrom("issues")
           .select("id")
           .where("id", "in", part)
           .where("status_category", "in", ["COMPLETED", "CANCELED"])
@@ -519,15 +519,15 @@ export const deleteNotifications: Mutation<{
 
 export const deleteNotificationsWhere: Mutation<{
   workspaceId: string;
-  kind: "READ" | "COMPLETED_TICKETS";
+  kind: "READ" | "COMPLETED_ISSUES";
 }> = async (subgraph, request, args) => {
   const caller = await viewerOf(subgraph, request, args.workspaceId);
   return deleteWhere(
     caller,
     args.workspaceId,
     args.kind,
-    args.kind === "COMPLETED_TICKETS"
-      ? await completedTicketsOf(subgraph, args.workspaceId, caller)
+    args.kind === "COMPLETED_ISSUES"
+      ? await completedIssuesOf(subgraph, args.workspaceId, caller)
       : [],
   );
 };

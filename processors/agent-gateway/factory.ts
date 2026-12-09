@@ -17,7 +17,7 @@ import {
   tooOldDetails,
 } from "../shared/index.js";
 import { documentViewReader, globalOperations } from "../shared/index.js";
-import { TicketIndex } from "../ticket-index/index.js";
+import { IssueIndex } from "../issue-index/index.js";
 import { sentence } from "./errors.js";
 import { handleMcp } from "./mcp.js";
 import {
@@ -361,7 +361,7 @@ function register(
           return {
             status: "approved",
             agentId: row.agent_id as string,
-            access: row.access === "READ_ONLY" ? "read-only" : "tickets",
+            access: row.access === "READ_ONLY" ? "read-only" : "issues",
             address: row.member_address,
             workspace: {
               id: row.workspace_id,
@@ -391,7 +391,7 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
       NAMESPACE,
     )) as unknown as Kysely<DB>;
     await (await import("./migrations.js")).up(db as never);
-    const index = TicketIndex.query("", module.relationalDb);
+    const index = IssueIndex.query("", module.relationalDb);
     const read = readApi(module);
     // Keys revoked before this start; the processor adds later ones.
     const revoked = await index
@@ -435,8 +435,8 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      // Ticket operations feed the index-lag check of the list tools.
-      documentType: ["issueyard/workspace", "issueyard/ticket"],
+      // Issue operations feed the index-lag check of the list tools.
+      documentType: ["issueyard/workspace", "issueyard/issue"],
       scope: ["global", "document"],
     };
     const processor = new AgentGateway(

@@ -40,7 +40,7 @@ export class FakeReactor {
     this.operations.set(documentId, list);
   }
 
-  /** The operations a ticket already had, up to its index row's head. */
+  /** The operations an issue already had, up to its index row's head. */
   seed(row: { id: string; headOperationIndex: number }) {
     this.operations.set(
       row.id,

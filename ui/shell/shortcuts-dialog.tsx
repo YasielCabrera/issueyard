@@ -12,8 +12,8 @@ import { isMac } from "./shortcuts.js";
 
 const ROWS: [string[], MessageKey][] = [
   [["mod", "K"], "shortcuts.palette"],
-  [["mod", "alt", "K"], "shortcuts.newTicket"],
-  [["N"], "shortcuts.newTicket"],
+  [["mod", "alt", "K"], "shortcuts.newIssue"],
+  [["N"], "shortcuts.newIssue"],
   [["mod", "B"], "shortcuts.sidebar"],
   [["F"], "shortcuts.filter"],
   [["/"], "shortcuts.search"],

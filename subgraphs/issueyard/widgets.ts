@@ -1,5 +1,5 @@
 /**
- * `burnup`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`,
+ * `burnup`, `issueCount`, `issueBreakdown`, `throughput`, `pulse`,
  * `activityFeed` and `statusHistory` (18, M5 and M6; 11 "Widget catalog").
  * Every function takes the caller's `Scope`, so no row they can't read is
  * counted.
@@ -22,12 +22,12 @@ import { serverToday } from "../../processors/shared/index.js";
 import { invalid, limit, notFound } from "./errors.js";
 import type { IssueyardSubgraph } from "./index.js";
 import {
-  matchingTickets,
+  matchingIssues,
   readable,
-  ticketGroups,
+  issueGroups,
   type IndexReader,
   type Scope,
-  type TicketQueryInput,
+  type IssueQueryInput,
 } from "./reads.js";
 import {
   ActivityFamily,
@@ -73,10 +73,10 @@ function chunks<T>(values: T[], size = CHUNK): T[][] {
   return result;
 }
 
-function ticketQuery(
+function issueQuery(
   query: WidgetQueryArgs,
   includeArchived = false,
-): TicketQueryInput {
+): IssueQueryInput {
   return {
     workspaceId: query.workspaceId,
     projectId: query.projectId ?? null,
@@ -119,17 +119,17 @@ async function effectiveMeasure(
   return (await estimatesOn(db, scope, projectIds)) ? "POINTS" : "COUNT";
 }
 
-// ---- ticketCount, ticketBreakdown ----
+// ---- issueCount, issueBreakdown ----
 
-export async function ticketCount(
+export async function issueCount(
   db: IndexReader,
   scope: Scope,
   args: { query: WidgetQueryArgs; measure: MeasureName },
 ) {
-  const groups = await ticketGroups(
+  const groups = await issueGroups(
     db,
     scope,
-    { ...ticketQuery(args.query), group: "NONE", subGroup: "NONE" },
+    { ...issueQuery(args.query), group: "NONE", subGroup: "NONE" },
     0,
   );
   const measure = await effectiveMeasure(
@@ -184,7 +184,7 @@ function capBars(bars: Bar[]): Bar[] {
 const largestFirst = (bars: Bar[]) =>
   [...bars].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
 
-export async function ticketBreakdown(
+export async function issueBreakdown(
   db: IndexReader,
   scope: Scope,
   args: { query: WidgetQueryArgs; by: string; measure: MeasureName },
@@ -204,10 +204,10 @@ export async function ticketBreakdown(
   if (by === "LABEL")
     return capBars(await labelBars(db, scope, query, measure));
 
-  const groups = await ticketGroups(
+  const groups = await issueGroups(
     db,
     scope,
-    { ...ticketQuery(query), group: by, subGroup: "NONE" },
+    { ...issueQuery(query), group: by, subGroup: "NONE" },
     0,
   );
   const value = (group: (typeof groups)[number]) =>
@@ -332,16 +332,16 @@ async function labelBars(
   query: WidgetQueryArgs,
   measure: MeasureName,
 ): Promise<Bar[]> {
-  const rows = await matchingTickets(db, scope, ticketQuery(query));
+  const rows = await matchingIssues(db, scope, issueQuery(query));
   const labelsOf = new Map<string, string[]>();
   for (const ids of chunks(rows.map((row) => row.id)))
     for (const link of await db
-      .selectFrom("ticket_labels")
-      .select(["ticket_id", "label_id"])
-      .where("ticket_id", "in", ids)
+      .selectFrom("issue_labels")
+      .select(["issue_id", "label_id"])
+      .where("issue_id", "in", ids)
       .execute())
-      labelsOf.set(link.ticket_id, [
-        ...(labelsOf.get(link.ticket_id) ?? []),
+      labelsOf.set(link.issue_id, [
+        ...(labelsOf.get(link.issue_id) ?? []),
         link.label_id,
       ]);
   const labels = await db
@@ -382,7 +382,7 @@ const mondayOf = (day: string) => {
 };
 
 /**
- * The moment a ticket completed: the start of the unbroken run of
+ * The moment an issue completed: the start of the unbroken run of
  * `COMPLETED` stretches it is still in (11 "Widget catalog"), or null when it
  * is not completed now.
  */
@@ -398,14 +398,14 @@ export function completionMoment(
   return start;
 }
 
-async function stretchesOf(db: IndexReader, ticketIds: string[]) {
+async function stretchesOf(db: IndexReader, issueIds: string[]) {
   const rows = [];
-  for (const ids of chunks(ticketIds))
+  for (const ids of chunks(issueIds))
     rows.push(
       ...(await db
         .selectFrom("status_history")
-        .select(["ticket_id", "status_id", "category", "entered_at", "left_at"])
-        .where("ticket_id", "in", ids)
+        .select(["issue_id", "status_id", "category", "entered_at", "left_at"])
+        .where("issue_id", "in", ids)
         .orderBy("entered_at")
         .execute()),
     );
@@ -422,7 +422,7 @@ export async function throughput(
     invalid("weeks", "weeks is between 4 and 52.");
   const lastWeek = dayNumber(mondayOf(today));
   const firstWeek = lastWeek - 7 * (args.weeks - 1);
-  const rows = await matchingTickets(db, scope, ticketQuery(args.query, true));
+  const rows = await matchingIssues(db, scope, issueQuery(args.query, true));
   const created = new Array<number>(args.weeks).fill(0);
   const completed = new Array<number>(args.weeks).fill(0);
   const week = (moment: number) =>
@@ -440,8 +440,8 @@ export async function throughput(
     db,
     rows.map((row) => row.id),
   ))
-    history.set(stretch.ticket_id, [
-      ...(history.get(stretch.ticket_id) ?? []),
+    history.set(stretch.issue_id, [
+      ...(history.get(stretch.issue_id) ?? []),
       stretch,
     ]);
   for (const stretches of history.values()) {
@@ -496,7 +496,7 @@ function zonedStart(day: string, timeZone: string): Date {
   return new Date(guess - offsetAt(first));
 }
 
-/** The ids of the tickets a widget's filters match, or null when it has none. */
+/** The ids of the issues a widget's filters match, or null when it has none. */
 async function filteredIds(
   db: IndexReader,
   scope: Scope,
@@ -505,19 +505,19 @@ async function filteredIds(
   const filters = query.filters as Record<string, unknown> | null | undefined;
   const conditions = filters?.conditions;
   if (!Array.isArray(conditions) || conditions.length === 0) return null;
-  const rows = await matchingTickets(db, scope, ticketQuery(query, true));
+  const rows = await matchingIssues(db, scope, issueQuery(query, true));
   return rows.map((row) => row.id);
 }
 
 function activityBase(db: IndexReader, scope: Scope, query: WidgetQueryArgs) {
   let activity = db
     .selectFrom("activity")
-    .innerJoin("tickets", "tickets.id", "activity.ticket_id")
-    .innerJoin("projects", "projects.id", "tickets.project_id")
+    .innerJoin("issues", "issues.id", "activity.issue_id")
+    .innerJoin("projects", "projects.id", "issues.project_id")
     .where("projects.workspace_id", "=", scope.workspaceId)
-    .where(readable(scope, "tickets", "id"));
+    .where(readable(scope, "issues", "id"));
   if (query.projectId)
-    activity = activity.where("tickets.project_id", "=", query.projectId);
+    activity = activity.where("issues.project_id", "=", query.projectId);
   return activity;
 }
 
@@ -559,7 +559,7 @@ export async function pulse(
         .groupBy(sql`1`);
       if (args.who === "ME")
         rows = rows.where("activity.actor_address", "=", scope.viewer);
-      if (part) rows = rows.where("activity.ticket_id", "in", part);
+      if (part) rows = rows.where("activity.issue_id", "in", part);
       for (const row of await rows.execute())
         counts.set(row.bucket, (counts.get(row.bucket) ?? 0) + Number(row.n));
     }
@@ -639,7 +639,7 @@ export async function activityFeed(
   scope: Scope,
   args: {
     query: WidgetQueryArgs;
-    ticketId?: string | null;
+    issueId?: string | null;
     actor?: string | null;
     families?: string[] | null;
     first: number;
@@ -651,7 +651,7 @@ export async function activityFeed(
     .leftJoin("plans", "plans.id", "activity.plan_id")
     .select([
       "activity.id",
-      "activity.ticket_id",
+      "activity.issue_id",
       "activity.plan_id",
       "activity.operation_id",
       "activity.type",
@@ -662,14 +662,13 @@ export async function activityFeed(
       "activity.agent_call_id",
       "activity.at",
       "activity.summary",
-      "tickets.key as ticket_key",
-      "tickets.title as ticket_title",
+      "issues.key as issue_key",
+      "issues.title as issue_title",
       "plans.number as plan_number",
     ])
     .orderBy("activity.at", "desc")
     .orderBy("activity.id", "desc");
-  if (args.ticketId)
-    rows = rows.where("activity.ticket_id", "=", args.ticketId);
+  if (args.issueId) rows = rows.where("activity.issue_id", "=", args.issueId);
   if (args.actor)
     rows = rows.where("activity.actor_address", "=", args.actor.toLowerCase());
   if (args.families?.length) {
@@ -685,7 +684,7 @@ export async function activityFeed(
     .update(
       JSON.stringify({
         query: args.query,
-        ticketId: args.ticketId,
+        issueId: args.issueId,
         actor: args.actor,
         families: args.families,
       }),
@@ -707,7 +706,7 @@ export async function activityFeed(
   const parts: Awaited<ReturnType<typeof rows.execute>>[] = [];
   for (const part of ids ? chunks(ids) : [null])
     parts.push(
-      await (part ? rows.where("activity.ticket_id", "in", part) : rows)
+      await (part ? rows.where("activity.issue_id", "in", part) : rows)
         .limit(args.first + 1)
         .execute(),
     );
@@ -724,9 +723,9 @@ export async function activityFeed(
   return {
     rows: page.map((row) => ({
       id: row.id,
-      ticketId: row.ticket_id,
-      ticketKey: row.ticket_key,
-      ticketTitle: row.ticket_title,
+      issueId: row.issue_id,
+      issueKey: row.issue_key,
+      issueTitle: row.issue_title,
       planId: row.plan_id,
       planNumber: row.plan_number,
       operationId: row.operation_id,
@@ -758,19 +757,19 @@ export async function activityFeed(
 export async function statusHistory(
   db: IndexReader,
   scope: Scope,
-  args: { ticketId: string },
+  args: { issueId: string },
 ) {
-  const ticket = await db
-    .selectFrom("tickets")
+  const issue = await db
+    .selectFrom("issues")
     .select("id")
-    .where("id", "=", args.ticketId)
-    .where(readable(scope, "tickets", "id"))
+    .where("id", "=", args.issueId)
+    .where(readable(scope, "issues", "id"))
     .executeTakeFirst();
-  if (!ticket) return notFound("ticket");
+  if (!issue) return notFound("issue");
   const rows = await db
     .selectFrom("status_history")
     .select(["status_id", "category", "entered_at", "left_at"])
-    .where("ticket_id", "=", args.ticketId)
+    .where("issue_id", "=", args.issueId)
     .orderBy("entered_at")
     .execute();
   return rows.map((row) => ({
@@ -824,25 +823,25 @@ export async function burnup(
   let finished = false;
   let membership: Map<string, Stretch[]> | null = null;
   let projectIds: string[] | null = query.projectId ? [query.projectId] : null;
-  let tickets: {
+  let issues: {
     id: string;
     estimate: number | null;
     created_at: unknown;
     archived_at: unknown;
   }[] = [];
-  const ticketColumns = [
-    "tickets.id",
-    "tickets.estimate",
-    "tickets.created_at",
-    "tickets.archived_at",
+  const issueColumns = [
+    "issues.id",
+    "issues.estimate",
+    "issues.created_at",
+    "issues.archived_at",
   ] as const;
   const scoped = () =>
     db
-      .selectFrom("tickets")
-      .innerJoin("projects", "projects.id", "tickets.project_id")
+      .selectFrom("issues")
+      .innerJoin("projects", "projects.id", "issues.project_id")
       .where("projects.workspace_id", "=", scope.workspaceId)
-      .where(readable(scope, "tickets", "id"))
-      .select(ticketColumns);
+      .where(readable(scope, "issues", "id"))
+      .select(issueColumns);
 
   if (source.kind === "CYCLE" || source.kind === "ACTIVE_CYCLE") {
     let cycleQuery = db
@@ -875,23 +874,21 @@ export async function burnup(
       "COMPLETED";
     last = completedAt ? utcDay(completedAt) : end < today ? end : today;
     const stretches = await db
-      .selectFrom("ticket_cycles")
-      .select(["ticket_id", "entered_at", "left_at"])
+      .selectFrom("issue_cycles")
+      .select(["issue_id", "entered_at", "left_at"])
       .where("cycle_id", "=", cycle.id)
       .execute();
     membership = new Map();
     for (const row of stretches)
-      membership.set(row.ticket_id, [
-        ...(membership.get(row.ticket_id) ?? []),
+      membership.set(row.issue_id, [
+        ...(membership.get(row.issue_id) ?? []),
         {
           entered: ms(row.entered_at),
           left: row.left_at ? ms(row.left_at) : null,
         },
       ]);
     for (const ids of chunks([...membership.keys()]))
-      tickets.push(
-        ...(await scoped().where("tickets.id", "in", ids).execute()),
-      );
+      issues.push(...(await scoped().where("issues.id", "in", ids).execute()));
   } else if (source.kind === "INITIATIVE") {
     if (!source.initiativeId)
       invalid("source", "INITIATIVE needs an initiativeId.");
@@ -905,15 +902,15 @@ export async function burnup(
     if (!initiative) return notFound("initiative");
     start = initiative.start_date ?? utcDay(iso(initiative.created_at));
     end = initiative.target_date;
-    tickets = await scoped()
-      .where("tickets.initiative_id", "=", initiative.id)
+    issues = await scoped()
+      .where("issues.initiative_id", "=", initiative.id)
       .execute();
   } else {
     start = dayText(dayNumber(today) - (args.days - 1));
     let rows = scoped();
     if (query.projectId)
-      rows = rows.where("tickets.project_id", "=", query.projectId);
-    tickets = await rows.execute();
+      rows = rows.where("issues.project_id", "=", query.projectId);
+    issues = await rows.execute();
   }
 
   const measure = await effectiveMeasure(db, scope, args.measure, projectIds);
@@ -924,10 +921,10 @@ export async function burnup(
   const history = new Map<string, (Stretch & { category: string })[]>();
   for (const stretch of await stretchesOf(
     db,
-    tickets.map((ticket) => ticket.id),
+    issues.map((issue) => issue.id),
   ))
-    history.set(stretch.ticket_id, [
-      ...(history.get(stretch.ticket_id) ?? []),
+    history.set(stretch.issue_id, [
+      ...(history.get(stretch.issue_id) ?? []),
       {
         category: stretch.category,
         entered: ms(stretch.entered_at),
@@ -935,26 +932,26 @@ export async function burnup(
       },
     ]);
 
-  const weight = (ticket: (typeof tickets)[number]) =>
-    measure === "POINTS" ? Number(ticket.estimate ?? 0) : 1;
+  const weight = (issue: (typeof issues)[number]) =>
+    measure === "POINTS" ? Number(issue.estimate ?? 0) : 1;
   /** What counts toward a day's scope: its category, or null when it doesn't. */
   const countedCategory = (
-    ticket: (typeof tickets)[number],
+    issue: (typeof issues)[number],
     dayEnd: number,
   ): string | null => {
     const member = membership
-      ? (membership.get(ticket.id) ?? []).some((stretch) =>
+      ? (membership.get(issue.id) ?? []).some((stretch) =>
           covers(stretch, dayEnd),
         )
-      : ms(ticket.created_at) < dayEnd;
+      : ms(issue.created_at) < dayEnd;
     if (!member) return null;
-    const category = (history.get(ticket.id) ?? []).find((stretch) =>
+    const category = (history.get(issue.id) ?? []).find((stretch) =>
       covers(stretch, dayEnd),
     )?.category;
     if (!category || category === "CANCELED") return null;
     if (
-      ticket.archived_at &&
-      ms(ticket.archived_at) < dayEnd &&
+      issue.archived_at &&
+      ms(issue.archived_at) < dayEnd &&
       category !== "COMPLETED"
     )
       return null;
@@ -963,10 +960,10 @@ export async function burnup(
   const rowOf = (day: number) => {
     const dayEnd = (day + 1) * DAY_MS;
     const row = { date: dayText(day), scope: 0, started: 0, completed: 0 };
-    for (const ticket of tickets) {
-      const category = countedCategory(ticket, dayEnd);
+    for (const issue of issues) {
+      const category = countedCategory(issue, dayEnd);
       if (!category) continue;
-      const by = weight(ticket);
+      const by = weight(issue);
       row.scope += by;
       if (category === "STARTED" || category === "COMPLETED") row.started += by;
       if (category === "COMPLETED") row.completed += by;
@@ -980,9 +977,8 @@ export async function burnup(
   const finalEnd = (dayNumber(last) + 1) * DAY_MS;
   const unestimated =
     measure === "POINTS"
-      ? tickets.filter(
-          (ticket) =>
-            ticket.estimate == null && countedCategory(ticket, finalEnd),
+      ? issues.filter(
+          (issue) => issue.estimate == null && countedCategory(issue, finalEnd),
         ).length
       : 0;
 
@@ -1044,21 +1040,21 @@ export function widgetEntries(
           serverToday(),
         ) as never,
     }),
-    schema.query("ticketCount", {
+    schema.query("issueCount", {
       args: { query, measure },
       type: ph.ref(MeasuredValue, required),
       resolve: async ({ args, request, subgraph }) =>
-        ticketCount(
+        issueCount(
           subgraph.index(),
           await subgraph.scope(request, args.query.workspaceId),
           args as never,
         ) as never,
     }),
-    schema.query("ticketBreakdown", {
+    schema.query("issueBreakdown", {
       args: { query, by: ph.ref(BreakdownBy, required), measure },
       type: ph.list(ph.ref(BreakdownBar, required), required),
       resolve: async ({ args, request, subgraph }) =>
-        ticketBreakdown(
+        issueBreakdown(
           subgraph.index(),
           await subgraph.scope(request, args.query.workspaceId),
           args as never,
@@ -1093,7 +1089,7 @@ export function widgetEntries(
     schema.query("activityFeed", {
       args: {
         query,
-        ticketId: ph.PHID(),
+        issueId: ph.PHID(),
         actor: ph.EthereumAddress(),
         families: ph.list(ph.ref(ActivityFamily, required)),
         first: ph.Int({ required: true, defaultValue: 20 }),
@@ -1108,7 +1104,7 @@ export function widgetEntries(
         ) as never,
     }),
     schema.query("statusHistory", {
-      args: { workspaceId: ph.PHID(required), ticketId: ph.PHID(required) },
+      args: { workspaceId: ph.PHID(required), issueId: ph.PHID(required) },
       type: ph.list(ph.ref(StatusStretch, required), required),
       resolve: async ({ args, request, subgraph }) =>
         statusHistory(

@@ -2,7 +2,7 @@ import { Target } from "lucide-react";
 import { type ReactNode } from "react";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
-import { Picker, type PickerItem } from "../ticket/picker.js";
+import { Picker, type PickerItem } from "../issue/picker.js";
 import {
   useInitiativeRead,
   useInitiativesApi,
@@ -15,9 +15,9 @@ import { isOffered } from "./model.js";
 const NONE = "";
 
 /**
- * Picks an initiative for a ticket: the ones that link its project first,
- * then "Other initiatives" (09 "Tickets and projects"). Choosing another
- * initiative reports `alsoLinkProject` so the caller adds the ticket's
+ * Picks an initiative for an issue: the ones that link its project first,
+ * then "Other initiatives" (09 "Issues and projects"). Choosing another
+ * initiative reports `alsoLinkProject` so the caller adds the issue's
  * project to it. Completed and canceled initiatives aren't offered, but the
  * current value stays shown.
  */
@@ -137,7 +137,7 @@ export function InitiativePicker(props: {
   );
 }
 
-/** Every initiative a ticket can be set to, page after page. */
+/** Every initiative an issue can be set to, page after page. */
 async function allOffered(api: InitiativesApi, workspaceId: string) {
   const rows: InitiativeRow[] = [];
   let after: string | null = null;

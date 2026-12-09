@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Project } from "document-models/project";
-import { Ticket } from "document-models/ticket";
+import { Issue } from "document-models/issue";
 import { afterEach, describe, expect, it } from "vitest";
 import { effective } from "../../../packages/filters/src/sql.js";
 import type { ProjectAction, ProjectDocument } from "../../lib/workspace.js";
@@ -13,18 +13,18 @@ import {
   apply,
   documentStore,
   project,
-  ticket,
+  issue,
   workspace,
 } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
-import { renderTicket } from "../testing/ticket-harness.js";
+import { renderIssue } from "../testing/issue-harness.js";
 import { ProjectFeatures } from "./project-features.js";
 
 afterEach(cleanup);
 
 describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
   // AC 09-15
-  it("keeps the cycles and a ticket's cycleId when turned off, hides the Cycles page and filter, and shows them again", async () => {
+  it("keeps the cycles and an issue's cycleId when turned off, hides the Cycles page and filter, and shows them again", async () => {
     const base = project({ key: "IY" });
     const features = base.state.global.features;
     const store = documentStore<ProjectDocument, ProjectAction>(
@@ -43,8 +43,8 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
         }),
       ]),
     );
-    const member = apply(Ticket, ticket({ projectId: base.header.id }), [
-      Ticket.actions.setCycle({ cycleId: "c1", at: AT }),
+    const member = apply(Issue, issue({ projectId: base.header.id }), [
+      Issue.actions.setCycle({ cycleId: "c1", at: AT }),
     ]);
 
     const { container } = render(
@@ -66,8 +66,8 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
     const global = store.document.state.global;
     expect(global.features.cycles).toBe(false);
     expect(global.cycles.map((c) => c.id)).toEqual(["c1"]);
-    const edited = apply(Ticket, member, [
-      Ticket.actions.setTitle({ title: "Edited while cycles are off", at: AT }),
+    const edited = apply(Issue, member, [
+      Issue.actions.setTitle({ title: "Edited while cycles are off", at: AT }),
     ]);
     expect(edited.state.global.cycleId).toBe("c1");
     void container;
@@ -106,7 +106,7 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
           cycles,
           initiatives: true,
           estimates: true,
-          subTickets: true,
+          subIssues: true,
         },
       }) as never;
     expect(effective(condition, context(false))).toBe(false);
@@ -126,7 +126,7 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
   });
 
   // AC 09-15
-  it("hides a ticket's Cycle property while cycles are off and shows the kept cycle when they are on", async () => {
+  it("hides an issue's Cycle property while cycles are off and shows the kept cycle when they are on", async () => {
     const base = project({ key: "IY" });
     const features = base.state.global.features;
     const withFeature = (cycles: boolean) =>
@@ -143,14 +143,14 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
           at: AT,
         }),
       ]);
-    const edited = apply(Ticket, ticket({ projectId: base.header.id }), [
-      Ticket.actions.setCycle({ cycleId: "c1", at: AT }),
-      Ticket.actions.setTitle({ title: "Edited while cycles are off", at: AT }),
+    const edited = apply(Issue, issue({ projectId: base.header.id }), [
+      Issue.actions.setCycle({ cycleId: "c1", at: AT }),
+      Issue.actions.setTitle({ title: "Edited while cycles are off", at: AT }),
     ]);
     expect(edited.state.global.cycleId).toBe("c1");
 
-    renderTicket({
-      ticket: edited,
+    renderIssue({
+      issue: edited,
       projects: [withFeature(false)],
       workspace: workspace(),
     });
@@ -160,8 +160,8 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
     ).toBeNull();
     cleanup();
 
-    renderTicket({
-      ticket: edited,
+    renderIssue({
+      issue: edited,
       projects: [withFeature(true)],
       workspace: workspace(),
     });

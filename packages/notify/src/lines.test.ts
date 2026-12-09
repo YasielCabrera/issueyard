@@ -33,7 +33,7 @@ describe("inboxLine", () => {
         {},
       ),
     ).toBe("Sync with acme/api failed: Bad credentials");
-    expect(inboxLine("forged_operation", {}, { ticket: "IY-42" })).toBe(
+    expect(inboxLine("forged_operation", {}, { issue: "IY-42" })).toBe(
       "A forged system operation on IY-42 was ignored",
     );
   });

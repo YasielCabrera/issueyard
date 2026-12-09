@@ -1,6 +1,6 @@
 /**
  * The filter-to-SQL builder of 06 "Index queries": one filter set becomes
- * one boolean expression over the `tickets` row of the index, with
+ * one boolean expression over the `issues` row of the index, with
  * sub-queries on its child tables. Everything goes through Kysely's
  * expression builder, so the processor namespace applies to every table.
  */
@@ -13,9 +13,9 @@ import {
 } from "kysely";
 import { FIELDS, type FilterCondition, type FilterSet } from "./schema.js";
 
-/** The index columns the builder reads, a structural subset of the `ticket-index` schema. */
+/** The index columns the builder reads, a structural subset of the `issue-index` schema. */
 export interface FilterDB {
-  tickets: {
+  issues: {
     id: string;
     project_id: string;
     status_id: string;
@@ -50,19 +50,19 @@ export interface FilterDB {
   initiatives: { id: string; status: string };
   statuses: { project_id: string; id: string; name: string; category: string };
   labels: { project_id: string; id: string; name: string };
-  ticket_assignees: {
-    ticket_id: string;
+  issue_assignees: {
+    issue_id: string;
     address: string | null;
     github_login: string | null;
   };
-  ticket_labels: { ticket_id: string; label_id: string };
-  ticket_links: { ticket_id: string; kind: string; state: string | null };
-  ticket_relations: {
-    ticket_id: string;
+  issue_labels: { issue_id: string; label_id: string };
+  issue_links: { issue_id: string; kind: string; state: string | null };
+  issue_relations: {
+    issue_id: string;
     kind: string;
-    target_ticket_id: string;
+    target_issue_id: string;
   };
-  status_history: { ticket_id: string; category: string; entered_at: Date };
+  status_history: { issue_id: string; category: string; entered_at: Date };
 }
 
 export type FilterContext = {
@@ -82,7 +82,7 @@ export type FilterContext = {
   cycleToday: string;
   /**
    * Which initiatives the viewer reads, a condition on the `initiatives` row.
-   * A ticket's initiative outside it counts as "No initiative" (09); without
+   * An issue's initiative outside it counts as "No initiative" (09); without
    * it every indexed initiative counts as readable.
    */
   readableInitiatives?: Expression<SqlBool>;
@@ -91,11 +91,11 @@ export type FilterContext = {
     cycles: boolean;
     initiatives: boolean;
     estimates: boolean;
-    subTickets: boolean;
+    subIssues: boolean;
   };
 };
 
-type EB = ExpressionBuilder<FilterDB, "tickets">;
+type EB = ExpressionBuilder<FilterDB, "issues">;
 type Bool = Expression<SqlBool>;
 
 const NEEDS_NO_VALUES = new Set(["is_set", "is_not_set"]);
@@ -115,7 +115,7 @@ export function effective(
     !context.features[available as keyof FilterContext["features"]]
   )
     return false;
-  if (available === "sub-tickets" && !context.features.subTickets) return false;
+  if (available === "sub-issues" && !context.features.subIssues) return false;
   return NEEDS_NO_VALUES.has(condition.op) || condition.values.length > 0;
 }
 
@@ -143,7 +143,7 @@ function scalarIs(
 
 /**
  * A comparison with a NULL column is NULL, and `NOT NULL` is NULL too, so a
- * negation would drop the tickets with no value. `is_not` without `null`
+ * negation would drop the issues with no value. `is_not` without `null`
  * keeps them (06 "Filter schema").
  */
 function not(eb: EB, match: Bool): Bool {
@@ -155,32 +155,32 @@ function setOp(eb: EB, op: string, match: Bool): Bool {
   return op === "is_not" ? not(eb, match) : match;
 }
 
-/** The ticket's cycle id; a cycle its project no longer lists counts as "No cycle" (09). */
+/** The issue's cycle id; a cycle its project no longer lists counts as "No cycle" (09). */
 export const liveCycleId = () =>
-  sql<string | null>`${expressionBuilder<FilterDB, "tickets">()
+  sql<string | null>`${expressionBuilder<FilterDB, "issues">()
     .selectFrom("cycles")
     .select("cycles.id")
-    .whereRef("cycles.project_id", "=", "tickets.project_id")
-    .whereRef("cycles.id", "=", "tickets.cycle_id")}`;
+    .whereRef("cycles.project_id", "=", "issues.project_id")
+    .whereRef("cycles.id", "=", "issues.cycle_id")}`;
 
-/** The ticket's initiative id; one the viewer can't read, or that no longer exists, counts as "No initiative" (09). */
+/** The issue's initiative id; one the viewer can't read, or that no longer exists, counts as "No initiative" (09). */
 export const liveInitiativeId = (readable?: Expression<SqlBool>) => {
-  const initiative = expressionBuilder<FilterDB, "tickets">()
+  const initiative = expressionBuilder<FilterDB, "issues">()
     .selectFrom("initiatives")
     .select("initiatives.id")
-    .whereRef("initiatives.id", "=", "tickets.initiative_id");
+    .whereRef("initiatives.id", "=", "issues.initiative_id");
   return sql<
     string | null
   >`${readable ? initiative.where(readable) : initiative}`;
 };
 
-/** The ticket's cycle, in its own project, is `ACTIVE` or `UPCOMING` on `today` (09 "Derived state"). */
+/** The issue's cycle, in its own project, is `ACTIVE` or `UPCOMING` on `today` (09 "Derived state"). */
 function cycleInState(eb: EB, state: string, today: string): Bool {
   const cycle = eb
     .selectFrom("cycles")
     .select(eb.lit(1).as("one"))
-    .whereRef("cycles.project_id", "=", "tickets.project_id")
-    .whereRef("cycles.id", "=", "tickets.cycle_id")
+    .whereRef("cycles.project_id", "=", "issues.project_id")
+    .whereRef("cycles.id", "=", "issues.cycle_id")
     .where("cycles.completed_at", "is", null);
   if (state === "ACTIVE")
     return eb.exists(
@@ -198,13 +198,13 @@ function initiativeInState(eb: EB, state: string): Bool {
     eb
       .selectFrom("initiatives")
       .select(eb.lit(1).as("one"))
-      .whereRef("initiatives.id", "=", "tickets.initiative_id")
+      .whereRef("initiatives.id", "=", "issues.initiative_id")
       .where("initiatives.status", "=", state),
   );
 }
 
 function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
-  const t = (column: keyof FilterDB["tickets"]) => eb.ref(`tickets.${column}`);
+  const t = (column: keyof FilterDB["issues"]) => eb.ref(`issues.${column}`);
   const values = c.values as (string | number | boolean | null)[];
   switch (c.field) {
     case "project":
@@ -262,8 +262,8 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
             eb
               .selectFrom("statuses")
               .select(eb.lit(1).as("one"))
-              .whereRef("statuses.project_id", "=", "tickets.project_id")
-              .whereRef("statuses.id", "=", "tickets.status_id")
+              .whereRef("statuses.project_id", "=", "issues.project_id")
+              .whereRef("statuses.id", "=", "issues.status_id")
               .where(
                 sql<string>`statuses.category || ':' || lower(statuses.name)`,
                 "in",
@@ -277,8 +277,8 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
               eb
                 .selectFrom("statuses")
                 .select(eb.lit(1).as("one"))
-                .whereRef("statuses.project_id", "=", "tickets.project_id")
-                .whereRef("statuses.id", "=", "tickets.status_id"),
+                .whereRef("statuses.project_id", "=", "issues.project_id")
+                .whereRef("statuses.id", "=", "issues.status_id"),
             ),
           )
         : eb.lit(false);
@@ -300,23 +300,23 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
       ) => eb.exists(where(assigned()));
       const assigned = () =>
         eb
-          .selectFrom("ticket_assignees")
+          .selectFrom("issue_assignees")
           .select(eb.lit(1).as("one"))
-          .whereRef("ticket_assignees.ticket_id", "=", "tickets.id");
+          .whereRef("issue_assignees.issue_id", "=", "issues.id");
       const parts: Bool[] = [];
       if (addresses.length)
         parts.push(
-          has((q) => q.where("ticket_assignees.address", "in", addresses)),
+          has((q) => q.where("issue_assignees.address", "in", addresses)),
         );
       if (logins.length)
         parts.push(
-          has((q) => q.where("ticket_assignees.github_login", "in", logins)),
+          has((q) => q.where("issue_assignees.github_login", "in", logins)),
         );
       if (values.includes(null)) parts.push(eb.not(has((q) => q)));
       return setOp(eb, c.op, parts.length ? eb.or(parts) : eb.lit(false));
     }
     case "agent": {
-      // `mine` needs the agents table of M4; until then it matches no ticket.
+      // `mine` needs the agents table of M4; until then it matches no issue.
       const ids = values.filter((v) => v !== "mine");
       return setOp(eb, c.op, scalarIs(eb, t("agent_id"), ids));
     }
@@ -343,13 +343,13 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
         else if (typeof value === "string") ids.push(value);
       const labelled = () =>
         eb
-          .selectFrom("ticket_labels")
+          .selectFrom("issue_labels")
           .select(eb.lit(1).as("one"))
-          .whereRef("ticket_labels.ticket_id", "=", "tickets.id");
+          .whereRef("issue_labels.issue_id", "=", "issues.id");
       const parts: Bool[] = [];
       if (ids.length)
         parts.push(
-          eb.exists(labelled().where("ticket_labels.label_id", "in", ids)),
+          eb.exists(labelled().where("issue_labels.label_id", "in", ids)),
         );
       if (names.length)
         parts.push(
@@ -357,8 +357,8 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
             labelled()
               .innerJoin("labels", (join) =>
                 join
-                  .onRef("labels.id", "=", "ticket_labels.label_id")
-                  .onRef("labels.project_id", "=", "tickets.project_id"),
+                  .onRef("labels.id", "=", "issue_labels.label_id")
+                  .onRef("labels.project_id", "=", "issues.project_id"),
               )
               .where(sql<string>`lower(labels.name)`, "in", names),
           ),
@@ -370,23 +370,23 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
     case "prState": {
       const linked = () =>
         eb
-          .selectFrom("ticket_links")
+          .selectFrom("issue_links")
           .select(eb.lit(1).as("one"))
-          .whereRef("ticket_links.ticket_id", "=", "tickets.id");
+          .whereRef("issue_links.issue_id", "=", "issues.id");
       const present = values.filter((v): v is string => typeof v === "string");
       const match = present.length
         ? eb.exists(
             c.field === "link"
-              ? linked().where("ticket_links.kind", "in", present)
+              ? linked().where("issue_links.kind", "in", present)
               : linked()
-                  .where("ticket_links.kind", "=", "PULL_REQUEST")
-                  .where("ticket_links.state", "in", present),
+                  .where("issue_links.kind", "=", "PULL_REQUEST")
+                  .where("issue_links.state", "in", present),
           )
         : eb.lit(false);
       return setOp(eb, c.op, match);
     }
     case "plan": {
-      // Plans arrive with M4: until then every ticket has none.
+      // Plans arrive with M4: until then every issue has none.
       const none = values.includes("none");
       return setOp(
         eb,
@@ -402,18 +402,14 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
           ? eb(t("has_conflict"), "=", true)
           : eb.exists(
               eb
-                .selectFrom("ticket_relations as blocker_relation")
+                .selectFrom("issue_relations as blocker_relation")
                 .innerJoin(
-                  "tickets as blocker",
+                  "issues as blocker",
                   "blocker.id",
-                  "blocker_relation.ticket_id",
+                  "blocker_relation.issue_id",
                 )
                 .select(eb.lit(1).as("one"))
-                .whereRef(
-                  "blocker_relation.target_ticket_id",
-                  "=",
-                  "tickets.id",
-                )
+                .whereRef("blocker_relation.target_issue_id", "=", "issues.id")
                 .where("blocker_relation.kind", "=", "BLOCKS")
                 .where("blocker.archived_at", "is", null)
                 .where("blocker.status_category", "not in", [
@@ -426,7 +422,7 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
     case "estimate":
       return numberCondition(
         eb,
-        eb.ref("tickets.estimate"),
+        eb.ref("issues.estimate"),
         c.op,
         values as (number | null)[],
       );
@@ -442,7 +438,7 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
     case "startDate":
       return dateCondition(
         eb,
-        eb.ref("tickets.start_date"),
+        eb.ref("issues.start_date"),
         c.op,
         values,
         context,
@@ -450,7 +446,7 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
     case "dueDate":
       return dateCondition(
         eb,
-        eb.ref("tickets.due_date"),
+        eb.ref("issues.due_date"),
         c.op,
         values,
         context,
@@ -475,7 +471,7 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
   }
 }
 
-/** The start of the unbroken run of COMPLETED stretches the ticket is still in (11). */
+/** The start of the unbroken run of COMPLETED stretches the issue is still in (11). */
 function completedDay(
   eb: EB,
   context: FilterContext,
@@ -483,7 +479,7 @@ function completedDay(
   const run = eb
     .selectFrom("status_history as stretch")
     .select(sql<Date>`min(stretch.entered_at)`.as("started"))
-    .whereRef("stretch.ticket_id", "=", "tickets.id")
+    .whereRef("stretch.issue_id", "=", "issues.id")
     .where("stretch.category", "=", "COMPLETED")
     .where((inner) =>
       inner.not(
@@ -491,7 +487,7 @@ function completedDay(
           inner
             .selectFrom("status_history as later")
             .select(inner.lit(1).as("one"))
-            .whereRef("later.ticket_id", "=", "stretch.ticket_id")
+            .whereRef("later.issue_id", "=", "stretch.issue_id")
             .whereRef("later.entered_at", ">", "stretch.entered_at")
             .where("later.category", "!=", "COMPLETED"),
         ),
@@ -499,7 +495,7 @@ function completedDay(
     );
   return sql<
     string | null
-  >`case when ${eb.ref("tickets.status_category")} = 'COMPLETED'
+  >`case when ${eb.ref("issues.status_category")} = 'COMPLETED'
     then to_char((${run}) at time zone ${context.timeZone}, 'YYYY-MM-DD') end`;
 }
 
@@ -550,7 +546,7 @@ function dateCondition(
 /**
  * One filter set as a boolean expression. Conditions that don't take part
  * are left out; `any` with fewer than two effective conditions acts as
- * `all`. A set with no effective condition matches every ticket.
+ * `all`. A set with no effective condition matches every issue.
  */
 export function compileFilterSet(
   eb: EB,

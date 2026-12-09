@@ -1,0 +1,397 @@
+import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
+import type { OperationWithContext } from "document-model";
+import { afterEach, describe, expect, it } from "vitest";
+import { issuePolicy } from "../../document-models/issue/policy.js";
+import {
+  ALICE,
+  ALICE_KEY,
+  BOT_ADDRESS,
+} from "../../tests/harness/operations/fixtures.js";
+import {
+  ROSTERS,
+  documents,
+} from "../../tests/harness/operations/documents.js";
+import { IssueIndex } from "./processor.js";
+import type { DB } from "./schema.js";
+
+let db: IRelationalDb | undefined;
+
+afterEach(async () => {
+  await db?.destroy();
+  db = undefined;
+});
+
+async function openIndex(
+  docs: ReturnType<typeof documents>,
+  drives = ["drive-w1"],
+) {
+  db = createTestRelationalDb();
+  const namespace = IssueIndex.getNamespace("any");
+  const store = await db.createNamespace<DB>(namespace);
+  const instances = drives.map(
+    (drive) => new IssueIndex(namespace, {}, store, drive, docs.resolver),
+  );
+  for (const instance of instances) await instance.initAndUpgrade();
+  const deliver = async (...entries: OperationWithContext[]) => {
+    for (const instance of instances) await instance.onOperations(entries);
+  };
+  return { store, deliver };
+}
+
+async function counts(store: Awaited<ReturnType<typeof openIndex>>["store"]) {
+  const tables = [
+    "workspaces",
+    "members",
+    "projects",
+    "statuses",
+    "issues",
+    "issue_keys",
+    "issue_assignees",
+    "issue_labels",
+    "issue_relations",
+    "issue_search_text",
+    "status_history",
+    "activity",
+  ] as const;
+  const result: Record<string, number> = {};
+  for (const table of tables) {
+    const row = await store
+      .selectFrom(table)
+      .select((eb) => eb.fn.countAll<number>().as("n"))
+      .executeTakeFirstOrThrow();
+    result[table] = Number(row.n);
+  }
+  return result;
+}
+
+describe("issue-index", () => {
+  it("writes one row per index table for an issue that three drives' instances all receive, twice", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs, ["d1", "d2", "d3"]);
+    const operations = [
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1"),
+      docs.issueOp(
+        "t1",
+        "ADD_ASSIGNEE",
+        (s) => s.assignees.push({ address: ALICE }),
+        {
+          input: { address: ALICE },
+        },
+      ),
+      docs.assignNumber("t1", 1),
+    ];
+    await deliver(...operations);
+    await deliver(...operations);
+    expect(await counts(store)).toEqual({
+      workspaces: 1,
+      members: 1,
+      projects: 1,
+      statuses: 6,
+      issues: 1,
+      issue_keys: 1,
+      issue_assignees: 1,
+      issue_labels: 0,
+      issue_relations: 0,
+      issue_search_text: 1,
+      status_history: 1,
+      activity: 2,
+    });
+    const issue = await store
+      .selectFrom("issues")
+      .select([
+        "key",
+        "number",
+        "drive_id",
+        "status_category",
+        "created_by",
+        "created_by_kind",
+      ])
+      .executeTakeFirstOrThrow();
+    expect(issue).toEqual({
+      key: "IY-1",
+      number: 1,
+      drive_id: "drive-w1",
+      status_category: "UNSTARTED",
+      created_by: ALICE,
+      created_by_kind: "HUMAN",
+    });
+  });
+
+  it("writes one row per index table when three drives' instances receive the same operations at the same time", async () => {
+    const docs = documents();
+    const drives = ["d1", "d2", "d3"];
+    db = createTestRelationalDb();
+    const namespace = IssueIndex.getNamespace("any");
+    const store = await db.createNamespace<DB>(namespace);
+    const instances = drives.map(
+      (drive) => new IssueIndex(namespace, {}, store, drive, docs.resolver),
+    );
+    for (const instance of instances) await instance.initAndUpgrade();
+    const operations = [
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1"),
+    ];
+    await Promise.all(
+      instances.map((instance) => instance.onOperations(operations)),
+    );
+    const errors = await store
+      .selectFrom("index_errors")
+      .select("error")
+      .execute();
+    expect(errors).toEqual([]);
+    expect((await counts(store)).statuses).toBe(6);
+    expect((await counts(store)).issues).toBe(1);
+  });
+
+  it("shows the signer and the operation time for a member's INIT_ISSUE with creator overrides", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1", {
+        at: "2026-03-03T10:00:00.000Z",
+        createdBy: {
+          address: "0x00000000000000000000000000000000000000ff",
+          appKey: "did:key:x",
+        },
+        createdAt: "2020-01-01T00:00:00.000Z",
+      }),
+    );
+    const issue = await store
+      .selectFrom("issues")
+      .select(["created_by", "created_by_kind", "created_at"])
+      .executeTakeFirstOrThrow();
+    expect(issue.created_by).toBe(ALICE);
+    expect(issue.created_by_kind).toBe("HUMAN");
+    expect(new Date(issue.created_at).toISOString()).toBe(
+      "2026-03-03T10:00:00.000Z",
+    );
+    const activity = await store
+      .selectFrom("activity")
+      .select(["type", "actor_address", "actor_kind", "at"])
+      .executeTakeFirstOrThrow();
+    expect(activity).toMatchObject({
+      type: "issue_created",
+      actor_address: ALICE,
+      actor_kind: "HUMAN",
+    });
+    expect(new Date(activity.at).toISOString()).toBe(
+      "2026-03-03T10:00:00.000Z",
+    );
+  });
+
+  it("keeps an ACTIVE key, the MOVED_OUT key of a move, and a DELETED key after deletion", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("pa", "IY"),
+      docs.initProject("pb", "OPS"),
+      docs.initIssue("t1", "pa"),
+      docs.assignNumber("t1", 42),
+      docs.issueOp(
+        "t1",
+        "MOVE_TO_PROJECT",
+        (s) => {
+          s.formerNumbers.push({
+            projectId: "pa",
+            number: 42,
+            reason: "MOVED",
+          });
+          s.projectId = "pb";
+          s.number = null;
+        },
+        { input: { projectId: "pb" } },
+      ),
+      docs.assignNumber("t1", 7),
+    );
+    const keys = () =>
+      store
+        .selectFrom("issue_keys")
+        .select(["project_id", "number", "state"])
+        .orderBy("project_id")
+        .execute();
+    expect(await keys()).toEqual([
+      { project_id: "pa", number: 42, state: "MOVED_OUT" },
+      { project_id: "pb", number: 7, state: "ACTIVE" },
+    ]);
+    const activity = await store
+      .selectFrom("activity")
+      .select(["type", "summary"])
+      .where("type", "=", "move_to_project")
+      .executeTakeFirstOrThrow();
+    expect(activity.summary).toEqual({
+      fromProjectId: "pa",
+      fromNumber: 42,
+      toProjectId: "pb",
+    });
+
+    await deliver(docs.deleteIssue("t1"));
+    expect(await keys()).toEqual([
+      { project_id: "pa", number: 42, state: "DELETED" },
+      { project_id: "pb", number: 7, state: "DELETED" },
+    ]);
+    expect((await counts(store)).issues).toBe(0);
+    expect((await counts(store)).activity).toBe(0);
+  });
+
+  it("records status stretches, previous values in activity, and skips operations stored with an error", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1", { title: "Old" }),
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "New"), {
+        input: { title: "New" },
+      }),
+      docs.issueOp("t1", "SET_STATUS", (s) => (s.statusId = "done"), {
+        input: { statusId: "done" },
+      }),
+      docs.issueOp("t1", "SET_PRIORITY", () => undefined, {
+        input: { priority: "HIGH" },
+        error: "StaleRevision",
+      }),
+      docs.issueOp("t1", "SET_SORT_KEY", (s) => (s.sortKey = "b0"), {
+        input: { sortKey: "b0" },
+      }),
+    );
+    const history = await store
+      .selectFrom("status_history")
+      .select(["status_id", "category", "left_at"])
+      .orderBy("entered_at")
+      .execute();
+    expect(
+      history.map((h) => [h.status_id, h.category, h.left_at === null]),
+    ).toEqual([
+      ["todo", "UNSTARTED", false],
+      ["done", "COMPLETED", true],
+    ]);
+    const activity = await store
+      .selectFrom("activity")
+      .select(["type", "summary"])
+      .orderBy("at")
+      .execute();
+    expect(activity).toEqual([
+      { type: "issue_created", summary: { projectId: "p1" } },
+      {
+        type: "set_title",
+        summary: { changes: [{ field: "title", from: "Old", to: "New" }] },
+      },
+      { type: "set_status", summary: { from: "todo", to: "done" } },
+    ]);
+  });
+
+  // AC 04-18
+  it("quarantines an issue created with another policy or with a creator, and lists the template one", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    const template = issuePolicy(ROSTERS, BOT_ADDRESS);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("other", "p1", {
+        policy: { grants: template.grants.slice(1) },
+      }),
+      docs.initIssue("creator", "p1", {
+        policy: { grants: template.grants, creator: { address: ALICE } },
+      }),
+      docs.initIssue("listed", "p1"),
+    );
+    const listed = await store.selectFrom("issues").select("id").execute();
+    expect(listed).toEqual([{ id: "listed" }]);
+    const flags = await store
+      .selectFrom("document_flags")
+      .select(["document_id", "reason", "signer_address", "signer_app_key"])
+      .orderBy("document_id")
+      .execute();
+    expect(flags).toEqual([
+      {
+        document_id: "creator",
+        reason: "OFF_TEMPLATE",
+        signer_address: ALICE,
+        signer_app_key: ALICE_KEY,
+      },
+      {
+        document_id: "other",
+        reason: "OFF_TEMPLATE",
+        signer_address: ALICE,
+        signer_app_key: ALICE_KEY,
+      },
+    ]);
+    const searchable = await store
+      .selectFrom("issue_search_text")
+      .select("issue_id")
+      .execute();
+    expect(searchable).toEqual([{ issue_id: "listed" }]);
+  });
+
+  it("marks a document that holds a bot-only operation signed by a member, with either app key", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1"),
+      docs.initIssue("t2", "p1"),
+      docs.issueOp("t1", "ASSIGN_NUMBER", (s) => (s.number = 5), {
+        input: { number: 5, projectId: "p1" },
+        signer: { address: ALICE, appKey: ALICE_KEY },
+      }),
+      docs.issueOp("t2", "ASSIGN_NUMBER", (s) => (s.number = 6), {
+        input: { number: 6, projectId: "p1" },
+        signer: { address: BOT_ADDRESS, appKey: "did:key:not-the-bot" },
+      }),
+    );
+    const flags = await store
+      .selectFrom("document_flags")
+      .select(["document_id", "reason"])
+      .orderBy("document_id")
+      .execute();
+    expect(flags).toEqual([
+      { document_id: "t1", reason: "FORGED_OPERATION" },
+      { document_id: "t2", reason: "FORGED_OPERATION" },
+    ]);
+  });
+
+  it("records an operation it can't index instead of throwing", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(docs.initIssue("t1", "missing-project"));
+    const errors = await store
+      .selectFrom("index_errors")
+      .select(["document_id", "error"])
+      .execute();
+    expect(errors).toEqual([
+      {
+        document_id: "t1",
+        error: "The project missing-project isn't indexed yet.",
+      },
+    ]);
+  });
+
+  it("updates issue keys and categories when the project's key or a status category changes", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1"),
+      docs.assignNumber("t1", 3),
+      docs.projectOp("p1", "SET_PROJECT_KEY", (s) => (s.key = "WEB")),
+      docs.projectOp("p1", "UPDATE_STATUS", (s) => {
+        s.statuses[1].category = "STARTED";
+      }),
+    );
+    const issue = await store
+      .selectFrom("issues")
+      .select(["key", "status_category"])
+      .executeTakeFirstOrThrow();
+    expect(issue).toEqual({ key: "WEB-3", status_category: "STARTED" });
+  });
+});

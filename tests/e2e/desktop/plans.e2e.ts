@@ -1,7 +1,7 @@
 // A plan in the desktop Connect over a workspace seeded on the desktop
-// Switchboard (./world.ts): created from the ticket, numbered by the
+// Switchboard (./world.ts): created from the issue, numbered by the
 // Switchboard's allocator, edited, commented on through the rendered
-// passages, restored from its history, and shown on the ticket's timeline
+// passages, restored from its history, and shown on the issue's timeline
 // from the index.
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
@@ -15,7 +15,7 @@ let world: World;
 let page: Page;
 const plan = () => page.locator("[data-plan-page]");
 const comments = () => page.locator("[data-plan-panel]");
-const key = () => world.tickets["Roll out the importer"].key;
+const key = () => world.issues["Roll out the importer"].key;
 
 const FIRST = [
   "Intro about the rollout of the importer.",
@@ -103,7 +103,7 @@ test.beforeAll(async ({ browser, desktop }) => {
       {
         key: "IY",
         name: "Tracker",
-        tickets: [{ title: "Roll out the importer", status: "Todo" }],
+        issues: [{ title: "Roll out the importer", status: "Todo" }],
       },
     ],
   });
@@ -115,7 +115,7 @@ test.afterAll(async () => {
 
 // AC 07-1
 test("a new plan opens in edit mode and gets its number from the Switchboard", async () => {
-  await page.goto(`/acme/ticket/${key()}`);
+  await page.goto(`/acme/issue/${key()}`);
   await page.getByRole("button", { name: t("plan.add"), exact: true }).click();
   await page.getByRole("menuitem", { name: t("plan.new") }).click();
   await expect(plan()).toHaveAttribute(
@@ -123,7 +123,7 @@ test("a new plan opens in edit mode and gets its number from the Switchboard", a
     new RegExp(`^${key()}/P(·[0-9a-zA-Z]{4}|1)$`),
   );
   await expect(plan()).toHaveAttribute("data-plan-page", `${key()}/P1`);
-  await expect(page).toHaveURL(new RegExp(`/acme/ticket/${key()}/plans/1$`));
+  await expect(page).toHaveURL(new RegExp(`/acme/issue/${key()}/plans/1$`));
   const editor = plan().getByRole("textbox", {
     name: t("plan.body.label"),
     exact: true,
@@ -211,10 +211,10 @@ test("the History tab lists the revisions and restores one as a new revision", a
 });
 
 // AC 07-16
-test("the ticket's timeline shows the plan's events with the member who made them", async () => {
-  await page.goto(`/acme/ticket/${key()}`);
+test("the issue's timeline shows the plan's events with the member who made them", async () => {
+  await page.goto(`/acme/issue/${key()}`);
   const timeline = page.getByRole("region", {
-    name: t("ticket.activity.title"),
+    name: t("issue.activity.title"),
   });
   await expect(timeline).toContainText(
     `Owner added plan ${key()}/P1 Untitled plan`,

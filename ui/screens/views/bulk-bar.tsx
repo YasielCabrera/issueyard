@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
 import { PriorityIcon, StatusIcon } from "./marks.js";
-import type { TicketRow } from "../../lib/index-api.js";
+import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 import type { BulkChange } from "./model/edits.js";
@@ -25,7 +25,7 @@ import {
   canWrite,
   memberName,
   projectById,
-  ticketKey,
+  issueKey,
 } from "./model/workspace.js";
 import { isGitHubLinked } from "./actions/move-plan.js";
 import { MATCHING_LIMIT } from "./actions/select-matching.js";
@@ -53,7 +53,7 @@ export function BulkBar(props: {
   const { data } = view;
   const rows = [...view.selection.ids]
     .map((id) => view.rowOf(id))
-    .filter((r): r is TicketRow => !!r);
+    .filter((r): r is IssueRow => !!r);
   if (rows.length === 0) return null;
   const { count } = view.matching;
   const more =
@@ -258,7 +258,7 @@ export function BulkBar(props: {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => view.ticketDialog("move", rows)}
+            onClick={() => view.issueDialog("move", rows)}
           >
             {t("views.move.menu")}
           </Button>
@@ -283,9 +283,9 @@ export function BulkBar(props: {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => view.ticketDialog("delete", rows)}
+              onClick={() => view.issueDialog("delete", rows)}
             >
-              {t("views.deleteTickets.menu")}
+              {t("views.deleteIssues.menu")}
             </Button>
           )}
         </>
@@ -295,7 +295,7 @@ export function BulkBar(props: {
         size="sm"
         onClick={() => {
           void navigator.clipboard
-            ?.writeText(rows.map((r) => ticketKey(r, data)).join(", "))
+            ?.writeText(rows.map((r) => issueKey(r, data)).join(", "))
             .catch(() => undefined);
           toast(t("views.menu.copied"));
         }}

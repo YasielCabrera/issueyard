@@ -1,5 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
-import { Ticket } from "document-models/ticket";
+import { Issue } from "document-models/issue";
 import { CalendarDays, Ellipsis, FolderKanban, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -33,8 +33,8 @@ import { useIndexApi } from "../../lib/use-index-api.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
-import { keyOf } from "../ticket/scope.js";
-import { useTicketWriter } from "../ticket/writer.js";
+import { keyOf } from "../issue/scope.js";
+import { useIssueWriter } from "../issue/writer.js";
 import { useViewsWorkspace } from "../views/data/use-workspace.js";
 import { canWrite } from "../views/model/workspace.js";
 import { useInitiativeRead, useInitiativesApi } from "./api.js";
@@ -45,10 +45,10 @@ import { OwnerChip } from "./list.js";
 import { RemoveProjectDialog } from "./remove-project.js";
 import { InitiativeProgress } from "./progress.js";
 import { StarButton, useInitiativeStar } from "./star.js";
-import { InitiativeTickets } from "./tickets-tab.js";
+import { InitiativeIssues } from "./issues-tab.js";
 import { InitiativeUpdates } from "./updates.js";
 
-const TABS = ["overview", "progress", "tickets"] as const;
+const TABS = ["overview", "progress", "issues"] as const;
 type DetailTab = (typeof TABS)[number];
 const STATUSES = [
   "PROPOSED",
@@ -89,7 +89,7 @@ function Body(props: {
   const workspace = useOptionalWorkspace()!;
   const go = useGo();
   const index = useIndexApi();
-  const writer = useTicketWriter();
+  const writer = useIssueWriter();
   const api = useInitiativesApi();
   const location = useRouterState({ select: (s) => s.location });
   const tab = useDetailTab();
@@ -118,12 +118,12 @@ function Body(props: {
   const context = useMemo(
     () => ({
       slug: data.slug,
-      ticketId: "",
+      issueId: "",
       projects: workspace.projects,
-      tickets: workspace.tickets,
+      issues: workspace.issues,
       attachments: [],
-      keyOf: (ticket: (typeof workspace.tickets)[number]) =>
-        keyOf({ projects: workspace.projects }, ticket),
+      keyOf: (issue: (typeof workspace.issues)[number]) =>
+        keyOf({ projects: workspace.projects }, issue),
     }),
     [data.slug, workspace],
   );
@@ -134,11 +134,11 @@ function Body(props: {
   const linked = state.projectIds
     .map((pid) => data.projects.find((p) => p.id === pid))
     .filter((p): p is NonNullable<typeof p> => !!p);
-  const ticketsOf = (projectId: string) =>
-    workspace.tickets.filter(
-      (ticket) =>
-        ticket.state.global.initiativeId === id &&
-        ticket.state.global.projectId === projectId,
+  const issuesOf = (projectId: string) =>
+    workspace.issues.filter(
+      (issue) =>
+        issue.state.global.initiativeId === id &&
+        issue.state.global.projectId === projectId,
     );
   const commitTitle = async () => {
     const next = title?.trim();
@@ -159,21 +159,21 @@ function Body(props: {
   const owner = state.ownerAddress
     ? data.members.find((m) => m.address === state.ownerAddress?.toLowerCase())
     : undefined;
-  const remove = async (alsoTickets: boolean) => {
+  const remove = async (alsoIssues: boolean) => {
     const projectId = removing;
     setRemoving(null);
     if (!projectId) return;
-    const tickets = alsoTickets ? ticketsOf(projectId) : [];
+    const issues = alsoIssues ? issuesOf(projectId) : [];
     if (
       !(await run(
         InitiativeV1.actions.removeInitiativeProject({ projectId, at: at() }),
       ))
     )
       return;
-    for (const ticket of tickets) {
+    for (const issue of issues) {
       try {
-        await writer?.execute(ticket.header.id, [
-          Ticket.actions.setInitiative({ initiativeId: null, at: at() }),
+        await writer?.execute(issue.header.id, [
+          Issue.actions.setInitiative({ initiativeId: null, at: at() }),
         ]);
       } catch (error) {
         toast.error(errorSentence(errorCodeOf(error as Error)));
@@ -447,12 +447,12 @@ function Body(props: {
             now={props.now}
           />
         )}
-        {tab === "tickets" && <InitiativeTickets initiativeId={id} />}
+        {tab === "issues" && <InitiativeIssues initiativeId={id} />}
       </div>
       {removingProject && (
         <RemoveProjectDialog
           projectName={removingProject.name}
-          linkedTickets={ticketsOf(removingProject.id).length}
+          linkedIssues={issuesOf(removingProject.id).length}
           onCancel={() => setRemoving(null)}
           onConfirm={(also) => void remove(also)}
         />

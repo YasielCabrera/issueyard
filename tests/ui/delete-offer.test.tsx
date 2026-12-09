@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// 05 "Delete" from a view: a selection made only of GitHub-linked tickets is
+// 05 "Delete" from a view: a selection made only of GitHub-linked issues is
 // offered no Delete in the bulk bar, while a mixed one still is.
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
@@ -29,7 +29,7 @@ async function bulkBar(titles: string[]) {
 }
 
 describe("Delete in the bulk bar", () => {
-  it("is left out when every selected ticket is linked to GitHub", async () => {
+  it("is left out when every selected issue is linked to GitHub", async () => {
     const index = new FakeIndexApi();
     index.rows = [
       row({ title: "Issue one", source: "GITHUB", githubNumber: 4 }),
@@ -39,10 +39,10 @@ describe("Delete in the bulk bar", () => {
     renderView({ index });
     const linkedOnly = await bulkBar(["Issue one", "Issue two"]);
     expect(
-      within(linkedOnly).queryByText(t("views.deleteTickets.menu")),
+      within(linkedOnly).queryByText(t("views.deleteIssues.menu")),
     ).toBeNull();
 
     const mixed = await bulkBar(["Native"]);
-    expect(within(mixed).getByText(t("views.deleteTickets.menu"))).toBeTruthy();
+    expect(within(mixed).getByText(t("views.deleteIssues.menu"))).toBeTruthy();
   });
 });

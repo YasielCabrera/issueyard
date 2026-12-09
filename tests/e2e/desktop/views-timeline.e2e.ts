@@ -1,7 +1,7 @@
 // The timeline and calendar layouts of 06 on the real reactor: one bar drag
 // and one calendar drop, each a single SET_DATES that survives a reload.
 import type { Action } from "document-model";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import { formatRange, t } from "../../../ui/strings/index.js";
 import type { Desktop } from "./fixture.js";
 import { expect, openWorkspace, test } from "./views-world.js";
@@ -71,22 +71,22 @@ const inMonth = (day: number) => {
 };
 
 test(
-  "drags a timeline bar by three days and drops a calendar ticket on another day",
+  "drags a timeline bar by three days and drops a calendar issue on another day",
   { tag: "@slow" },
   async ({ page, world, desktop }) => {
     test.setTimeout(240_000);
-    const bar = world.tickets["Fix label sync"];
-    const dated = world.tickets["Polish the board cards"];
+    const bar = world.issues["Fix label sync"];
+    const dated = world.issues["Polish the board cards"];
     const at = () => new Date().toISOString();
     await execute(desktop, bar.id, [
-      Ticket.actions.setDates({
+      Issue.actions.setDates({
         startDate: local(-1),
         dueDate: local(2),
         at: at(),
       }),
     ]);
     await execute(desktop, dated.id, [
-      Ticket.actions.setDates({
+      Issue.actions.setDates({
         startDate: null,
         dueDate: inMonth(10),
         at: at(),
@@ -139,13 +139,13 @@ test(
 
     // AC 06-24
     await page.keyboard.press("4");
-    const ticket = page.getByTestId(`calendar-ticket-${dated.id}`);
-    await expect(ticket).toBeVisible({ timeout: 30_000 });
-    await ticket.dragTo(page.getByTestId(`calendar-day-${inMonth(12)}`));
+    const issue = page.getByTestId(`calendar-issue-${dated.id}`);
+    await expect(issue).toBeVisible({ timeout: 30_000 });
+    await issue.dragTo(page.getByTestId(`calendar-day-${inMonth(12)}`));
     await expect(
       page
         .getByTestId(`calendar-day-${inMonth(12)}`)
-        .getByTestId(`calendar-ticket-${dated.id}`),
+        .getByTestId(`calendar-issue-${dated.id}`),
     ).toBeVisible();
     await expect
       .poll(() => datesOnSwitchboard(desktop, dated.id), { timeout: 60_000 })
@@ -156,7 +156,7 @@ test(
       await expect(
         page
           .getByTestId(`calendar-day-${inMonth(12)}`)
-          .getByTestId(`calendar-ticket-${dated.id}`),
+          .getByTestId(`calendar-issue-${dated.id}`),
       ).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 90_000 });
   },

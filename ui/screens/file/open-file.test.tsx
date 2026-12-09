@@ -20,12 +20,12 @@ const hosted = (file: HostedGitHubApi["file"]): HostedGitHubApi => ({
 
 describe("the Connect /file/<opaque id> page", () => {
   // AC 08-47
-  it("opens the ticket the Switchboard names for a reader", async () => {
+  it("opens the issue the Switchboard names for a reader", async () => {
     const file = vi.fn(() =>
       Promise.resolve({
         workspaceSlug: "acme",
-        ticketKey: "WEB-7",
-        ticketId: "ticket-7",
+        issueKey: "WEB-7",
+        issueId: "issue-7",
         attachmentId: "attachment-1",
       }),
     );
@@ -35,13 +35,13 @@ describe("the Connect /file/<opaque id> page", () => {
     );
     expect(await screen.findByText(t("file.opening"))).toBeTruthy();
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/acme/ticket/WEB-7"),
+      expect(router.state.location.pathname).toBe("/acme/issue/WEB-7"),
     );
     expect(file).toHaveBeenCalledWith("abc123");
   });
 
   // AC 08-47
-  it("shows the same not-found page for an unknown id and a ticket the caller can't read", async () => {
+  it("shows the same not-found page for an unknown id and an issue the caller can't read", async () => {
     for (const code of ["NOT_FOUND", "UNAUTHENTICATED"]) {
       const { router, unmount } = renderInRouter(
         <OpenFile

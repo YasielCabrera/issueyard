@@ -1,12 +1,12 @@
 /**
- * Opening a ticket by key from the documents a device holds, without asking
+ * Opening an issue by key from the documents a device holds, without asking
  * the owner (05 "References"): a key names a project key and a number. The
- * ticket that carries the number now wins over one that carried it before a
+ * issue that carries the number now wins over one that carried it before a
  * move, as `resolveRef` ranks an ACTIVE number above a former one (02).
  */
 
 export type LocalProject = { id: string; key: string };
-export type LocalTicket = {
+export type LocalIssue = {
   id: string;
   projectId: string;
   number: number | null;
@@ -18,14 +18,14 @@ export type LocalTicket = {
 };
 
 export type LocalRef =
-  | { kind: "TICKET"; ticketId: string }
-  | { kind: "MOVED"; ticketId: string; projectId: string }
+  | { kind: "ISSUE"; issueId: string }
+  | { kind: "MOVED"; issueId: string; projectId: string }
   | { kind: "NOT_FOUND" };
 
 export function resolveKeyLocally(
   key: string,
   projects: readonly LocalProject[],
-  tickets: readonly LocalTicket[],
+  issues: readonly LocalIssue[],
 ): LocalRef {
   const match = /^([A-Za-z][A-Za-z0-9]*)-(\d+)$/.exec(key.trim());
   if (!match) return { kind: "NOT_FOUND" };
@@ -34,16 +34,16 @@ export function resolveKeyLocally(
   );
   if (!project) return { kind: "NOT_FOUND" };
   const number = Number(match[2]);
-  const current = tickets.find(
+  const current = issues.find(
     (t) => t.projectId === project.id && t.number === number,
   );
-  if (current) return { kind: "TICKET", ticketId: current.id };
-  const former = tickets.find((t) =>
+  if (current) return { kind: "ISSUE", issueId: current.id };
+  const former = issues.find((t) =>
     t.formerNumbers.some(
       (f) => f.projectId === project.id && f.number === number,
     ),
   );
   return former
-    ? { kind: "MOVED", ticketId: former.id, projectId: former.projectId }
+    ? { kind: "MOVED", issueId: former.id, projectId: former.projectId }
     : { kind: "NOT_FOUND" };
 }

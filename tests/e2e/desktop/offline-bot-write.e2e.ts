@@ -2,7 +2,7 @@
 // (04 "Offline and credential expiry"; spikes/q23): after an offline
 // restart, the real Connect applies it while still offline, with no dead
 // letter, and the two converge once Renown is back. From M1 the bot numbers
-// every ticket created offline this way.
+// every issue created offline this way.
 import { t } from "../../../ui/strings/index.js";
 import {
   hostKeyRoute,
@@ -41,7 +41,7 @@ test(
       (await hostKeyRoute(switchboardUrl, await reader.bearerToken(), "status"))
         .body.did ?? "";
 
-    // A drive Connect creates, as a ticket is. Connect never sees a write of
+    // A drive Connect creates, as an issue is. Connect never sees a write of
     // the bot's while Renown answers.
     const driveId = await createDriveInConnect(page, "created in Connect");
     await attachDrive(page, switchboardUrl, driveId);

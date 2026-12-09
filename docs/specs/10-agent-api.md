@@ -1,15 +1,15 @@
 # Agent API
 
-Agents read and change tickets and plans through a domain MCP server on the Switchboard that owns the workspace. Any MCP client can use it: a project adds the `issueyard-mcp` bridge to its MCP configuration, and the agents that work in that project get the `iy_*` tools. Issueyard knows nothing about the application an agent runs in. This spec defines the server and its tools, the bridge, how agents are identified, and the limits on agents.
+Agents read and change issues and plans through a domain MCP server on the Switchboard that owns the workspace. Any MCP client can use it: a project adds the `issueyard-mcp` bridge to its MCP configuration, and the agents that work in that project get the `iy_*` tools. Issueyard knows nothing about the application an agent runs in. This spec defines the server and its tools, the bridge, how agents are identified, and the limits on agents.
 
 ## Summary
 
-- The `iy_*` tools at `/api/issueyard/mcp` cover discovery, search, tickets, comments, relations, links, the agent field, plans, plan history and attachments.
+- The `iy_*` tools at `/api/issueyard/mcp` cover discovery, search, issues, comments, relations, links, the agent field, plans, plan history and attachments.
 - Each agent has its own `did:key`, delegated by a member. Every write is a typed operation that the agent's client signs. The Switchboard never signs for an agent.
 - The client that holds the key is the `issueyard-mcp` bridge, a stdio MCP server that any MCP client starts. It hides the signing step from the model.
 - A project connects by naming the bridge in its MCP configuration, with the workspace and, optionally, a default project ([The bridge](#the-bridge)).
-- Agents can't close or reopen GitHub-linked tickets. An agent reaches GitHub at all only when its pairing turned on "may post to GitHub": comments, publishing, and edits to the synced fields of a tracked two-way ticket (D14, D23).
-- Issueyard has no hooks for a particular client: no hidden host tools, no thread links, no deep links into another application and no embed mode (D24). An agent marks its own work with `iy_ticket_set_agent` and links its pull requests with `iy_ticket_link`.
+- Agents can't close or reopen GitHub-linked issues. An agent reaches GitHub at all only when its pairing turned on "may post to GitHub": comments, publishing, and edits to the synced fields of a tracked two-way issue (D14, D23).
+- Issueyard has no hooks for a particular client: no hidden host tools, no thread links, no deep links into another application and no embed mode (D24). An agent marks its own work with `iy_issue_set_agent` and links its pull requests with `iy_issue_link`.
 - The server, the agent client and the bridge are built in this repository in M4.
 - The `cycle` and `initiative` parameters of the tools ship in M5 with planning; guest and hosted behavior ships in M8 ([README](README.md#build-order)).
 
@@ -20,15 +20,15 @@ Agents read and change tickets and plans through a domain MCP server on the Swit
 - MCP Streamable HTTP at `/api/issueyard/mcp`, mounted with `module.http.nodeRoute` from the `agent-gateway` processor factory on the Switchboard that owns the workspace drive ([architecture](02-architecture.md#side-effects)), because a route on a subgraph has no write client. `nodeRoute` writes its own response, so the 1 MiB buffered-body cap doesn't apply. The route has a fixed path, so the factory's outer function registers it once per process, and no per-drive instance disposes it ([02](02-architecture.md#processor-instances)). Local: `http://127.0.0.1:<port>/api/issueyard/mcp`, where the port is pinned in the desktop host (`runner.port` with `strictPort`; `ISSUEYARD_SWITCHBOARD_PORT` overrides it on one machine, [15](15-deployment-and-operations.md#the-pinned-port)) so the URL an agent was paired with survives restarts ([Pairing](#pairing)). Hosted: `https://<host>/api/issueyard/mcp`. The URL is always the workspace owner's: the member pairs against it, and `iy_workspace_get` returns it. A device's replica Switchboard serves no MCP route ([02](02-architecture.md#deployment-shapes)).
 - The stock Switchboard `/mcp` stays for developers. Agents don't use it: it signs writes as the Switchboard and has no domain operations.
 - One session serves one workspace for one agent key. The bearer token selects the workspace.
-- **Reads.** Lists, search and counts query the index tables with the caller's read filter ([read path](02-architecture.md#read-path)). Reading one ticket or plan loads the document from the owning reactor, so it includes changes the index hasn't processed yet. Activity and reverse relations come from the index.
-- **Writes** are typed operations on ticket and plan documents, signed by the agent key ([Signing writes](#signing-writes)). They pass the same checks as writes from Connect: the in-document grants, which a release in trusted-team mode doesn't enforce ([04](04-identity-and-access.md#trusted-team-mode)), plus the route's own checks in [Limits on agents](#limits-on-agents), which run in every mode.
+- **Reads.** Lists, search and counts query the index tables with the caller's read filter ([read path](02-architecture.md#read-path)). Reading one issue or plan loads the document from the owning reactor, so it includes changes the index hasn't processed yet. Activity and reverse relations come from the index.
+- **Writes** are typed operations on issue and plan documents, signed by the agent key ([Signing writes](#signing-writes)). They pass the same checks as writes from Connect: the in-document grants, which a release in trusted-team mode doesn't enforce ([04](04-identity-and-access.md#trusted-team-mode)), plus the route's own checks in [Limits on agents](#limits-on-agents), which run in every mode.
 - The route runs on the owning Switchboard, so a reducer error such as `StaleRevision` comes back in the same call. An agent's write can still fail later if an offline member's edit with an earlier timestamp syncs after it ([plans](07-plans.md#edits-that-lose-after-sync)).
 
 ### Signing writes
 
 The Switchboard can't sign as the agent, and a model can't sign at all. So every write takes two steps. The bridge runs both, and the model sees one tool call:
 
-1. The bridge forwards the model's call, adding a fresh `revisionId` when the call changes a ticket description or plan content (reducers never create revision ids). The route validates the input and the caller's permissions, resolves references, checks revisions against current state, and builds a batch: headers for new documents, then operations with their ids and timestamps. It also records the head operation index of each document the batch writes. It returns no content, only `_meta["issueyard/sign"] = {prepareId, expiresAt, items}`. A batch expires after 60 seconds; `prepareId` is 128 bits and bound to the session key.
+1. The bridge forwards the model's call, adding a fresh `revisionId` when the call changes an issue description or plan content (reducers never create revision ids). The route validates the input and the caller's permissions, resolves references, checks revisions against current state, and builds a batch: headers for new documents, then operations with their ids and timestamps. It also records the head operation index of each document the batch writes. It returns no content, only `_meta["issueyard/sign"] = {prepareId, expiresAt, items}`. A batch expires after 60 seconds; `prepareId` is 128 bits and bound to the session key.
 2. The bridge signs each item with the agent key, in the format Connect's Renown signer uses, and calls `iy_commit {prepareId, items}`.
 3. The route checks that the items equal the prepared ones apart from their signatures, that the signer's app key is the session's key, that the batch hasn't expired, and that no operation landed on its documents since prepare (each head index is the one recorded). It submits the items as pre-signed actions through `module.dispatch`, which keeps their signatures ([Q7](../../spikes/q07/README.md)), waits for the reducers, and returns the original tool's result or error. A second `iy_commit` with the same `prepareId` returns the first result.
 4. A batch isn't a transaction: each item commits on its own, and a reducer error such as `StaleRevision` on one item doesn't undo earlier items. Route validation catches input errors before anything is submitted, not reducer errors. So the result of every write tool lists what applied and what failed ([Results](#results)), and each `iy_*` write sends the fewest operations that express the change, one when it can.
@@ -73,21 +73,21 @@ The file holds no secret, so it can be committed. The key stays on the machine, 
 
 | Access level | Tools listed |
 |---|---|
-| `read-only` (`AgentAccess.READ_ONLY`) | Discovery, ticket and plan reads, search, plan history |
-| `tickets` (`AgentAccess.TICKETS`, default) | All tools |
+| `read-only` (`AgentAccess.READ_ONLY`) | Discovery, issue and plan reads, search, plan history |
+| `issues` (`AgentAccess.ISSUES`, default) | All tools |
 
 A guest's agent can only comment; guests arrive in M8 and don't exist in trusted-team mode ([04](04-identity-and-access.md#trusted-team-mode)). A read-only session doesn't list write tools. There is no admin level in v1, because no tool changes project configuration.
 
 ### Project context
 
-Ticket keys are unique in a workspace, so `IY-42` never needs context. Context matters only for creating tickets and for lists without a project. The project comes from the first of:
+Issue keys are unique in a workspace, so `IY-42` never needs context. Context matters only for creating issues and for lists without a project. The project comes from the first of:
 
 1. the `project` parameter;
 2. the per-call context the bridge sends in `_meta["issueyard/context"].project`, taken from `--project`;
 3. the agent's default project, chosen at pairing;
 4. the workspace's `settings.defaultProjectId`.
 
-With none of these, `iy_ticket_create` fails with `project_required` and lists the projects, and `iy_ticket_list` covers all projects. With one, `iy_ticket_list` covers that project unless `project` is `*`.
+With none of these, `iy_issue_create` fails with `project_required` and lists the projects, and `iy_issue_list` covers all projects. With one, `iy_issue_list` covers that project unless `project` is `*`.
 
 The context object is `{project?, label?}`. The bridge sets it from its flags; the model never does. `label` (at most 80 characters, from `--label`) becomes the `actorLabel` of the comments, plans and plan comments the session writes. The route treats the context as a hint from an authenticated key: it picks defaults and display labels, never permissions.
 
@@ -95,13 +95,13 @@ The context object is `{project?, label?}`. The bridge sets it from its flags; t
 
 | Parameter | Accepts |
 |---|---|
-| `ticket` | `IY-42`; a provisional key `IY-·k3f9`; `acme/api#123` (the ticket linked to that GitHub issue, case-insensitive); a document id |
+| `issue` | `IY-42`; a provisional key `IY-·k3f9`; `acme/api#123` (the issue linked to that GitHub issue, case-insensitive); a document id |
 | `plan` | `IY-42/P1`; `acme/api#123/P1`; a provisional plan ref; a plan document id |
 | `project` | Key (`IY`), exact name or document id; `*` in lists |
-| `status` | Status id; status name in the ticket's project, case-insensitive; or a category (`backlog`, `unstarted`, `started`, `completed`, `canceled`) |
-| Labels | Names in the ticket's project, case-insensitive |
-| `cycle` (M5) | A cycle id; or a cycle name in the ticket's project, case-insensitive, only when exactly one cycle has it (several fail with `ambiguous_reference`). In lists, `current` is the active cycle of each project in scope: with no active cycle it returns `not_found` with `kind: "cycle"`. Any other value in a list needs `project`, because a name resolves within one project. |
-| `initiative` (M5) | An initiative id. A write accepts only an initiative that already lists the ticket's project ([Limits on agents](#limits-on-agents)). |
+| `status` | Status id; status name in the issue's project, case-insensitive; or a category (`backlog`, `unstarted`, `started`, `completed`, `canceled`) |
+| Labels | Names in the issue's project, case-insensitive |
+| `cycle` (M5) | A cycle id; or a cycle name in the issue's project, case-insensitive, only when exactly one cycle has it (several fail with `ambiguous_reference`). In lists, `current` is the active cycle of each project in scope: with no active cycle it returns `not_found` with `kind: "cycle"`. Any other value in a list needs `project`, because a name resolves within one project. |
+| `initiative` (M5) | An initiative id. A write accepts only an initiative that already lists the issue's project ([Limits on agents](#limits-on-agents)). |
 | Members | `me` (the member the agent acts for), an address, a GitHub login, or a display name that matches exactly one member |
 
 A category in a filter means all its statuses. In a write it means the category's default status.
@@ -122,28 +122,28 @@ Writes return the updated summary, so agents don't need a follow-up read. The `d
 |---|---|---|
 | `iy_workspace_get` | none | Workspace name, slug and URL; the caller (member name and address, agent label, access level, role); context and default project; the projects the caller can see (key, name, archived). |
 | `iy_project_get` | `project?` | Statuses in order (id, name, category, default, close reason), labels (name, color, group), current and upcoming cycles, members (name, address, GitHub login), repositories (owner/name, sync mode), and automation targets. |
-| `iy_search` | `query` (1–200 characters, [14 §9](14-security.md#9-api-limits)), `project?`, `kinds?` (`ticket`, `plan`; default `["ticket"]`), `limit?` (≤50, default 10, applied per kind) | Returns `{tickets, plans}`. Tickets: ranked full-text search over key, title, description, comments and labels, with a highlighted snippet. Plans: a match on the plan's ref or its title only, from the index's `plans` rows; plan bodies and plan comments aren't searched ([Later](#later)). A query that parses as a reference (`IY-42`, `IY-42/P1`, `acme/api#12`) puts that ticket or plan first, and `IY-42/` lists that ticket's plans. |
+| `iy_search` | `query` (1–200 characters, [14 §9](14-security.md#9-api-limits)), `project?`, `kinds?` (`issue`, `plan`; default `["issue"]`), `limit?` (≤50, default 10, applied per kind) | Returns `{issues, plans}`. Issues: ranked full-text search over key, title, description, comments and labels, with a highlighted snippet. Plans: a match on the plan's ref or its title only, from the index's `plans` rows; plan bodies and plan comments aren't searched ([Later](#later)). A query that parses as a reference (`IY-42`, `IY-42/P1`, `acme/api#12`) puts that issue or plan first, and `IY-42/` lists that issue's plans. |
 
-#### Tickets
+#### Issues
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `iy_ticket_list` | `project?`, `status?`, `assignee?` (or `none`), `agent?` (`me`, `any`, `none`), `labels?` (all must match), `priority?`, `cycle?`, `initiative?`, `parent?`, `source?` (`native`, `github`), `query?` (≤200), `includeArchived?` (false), `limit?` (≤200, default 50), `cursor?` | Most recently updated first. Returns `{tickets, nextCursor, statuses}`; `statuses` is the project's set when one project is in scope. Archived tickets and GitHub tickets with tracking stopped are left out unless `includeArchived`. |
-| `iy_ticket_get` | `ticket`, `activityBefore?`, `activityLimit?` (default 20, ≤200), `commentsBefore?`, `commentsLimit?` (default 50, ≤200) | The summary plus description, `descriptionRevision`, `descriptionRevisionId`, relations in both directions, links, attachments with the plans that use them, comment threads (latest page, oldest first), activity (oldest first, with `activityNextBefore` when there is more), and plans. |
-| `iy_ticket_create` | `title`, `project?`, `description?`, `status?`, `priority?`, `assignees?`, `labels?`, `estimate?`, `startDate?`, `dueDate?`, `cycle?`, `initiative?`, `parent?`, `links?` (≤100), `attachments?`, `publish?` | Creates a native ticket, in the UNSTARTED default unless `status` is given. Waits up to 2 seconds for the number; if it hasn't arrived, returns the provisional key with `numberPending: true`. `publish` follows [the publish default](#the-publish-default); when it resolves to true, the batch adds `REQUEST_PUBLISH` ([GitHub](08-github-sync.md#publishing-native-tickets)). The result carries `published` and, when false, `publishReason`. |
-| `iy_ticket_update` | `ticket`, `expectedRevision?`, `title?`, `description?`, `status?`, `priority?`, `addAssignees?`, `removeAssignees?`, `addLabels?`, `removeLabels?`, `estimate?`, `startDate?`, `dueDate?`, `cycle?`, `initiative?`, `parent?`, `attachments?`, `removeAttachmentIds?` (≤100) | Omitted fields stay; `null` clears estimate, dates, cycle, initiative and parent. `expectedRevision` is the `descriptionRevisionId` that `iy_ticket_get` returned; it is required only with `description` and is checked exactly. The bridge generates the new `revisionId` (`SET_DESCRIPTION` compare-and-set). Other fields are last-writer-wins ([concurrency](02-architecture.md#concurrency)). A status change puts the ticket at the top of its new status, as in [tickets](05-tickets.md#editing). Removing a file a plan uses is refused. On a tracked ticket of a `TWO_WAY` repository, `title`, `description`, labels and assignees need "may post to GitHub" ([Limits on agents](#limits-on-agents)). |
-| `iy_ticket_move` | `ticket`, `project`, `status?`, `labels?` | `MOVE_TO_PROJECT` for the ticket and its sub-tickets, parent first, with `parentId` set for children whose parent moves too. The ticket gets a new number in the target project and its old key keeps resolving. Without `status`, status and labels map as in [tickets](05-tickets.md#move-to-another-project); dropped labels are listed in the result. Follows the move rules there, including that tickets can't move into or out of a restricted project in v1 ([03](03-domain-model.md#ticket-issueyardticket)). |
-| `iy_ticket_link` | `ticket`, `target`: `{kind: "pull_request", ref}` or `{kind: "pull_request", url}`, `{kind: "github_issue", ref}` or `{kind: "github_issue", url}`, `{kind: "branch", repository, name}` or `{kind: "url", url, title?}` | `ADD_LINK` with source AGENT and a placeholder snapshot that sync fills in; a pull request link is added with `closing: true` ([08](08-github-sync.md#links-and-snapshots)). `ref` and `url` take the forms in [Link targets](#link-targets). Linking an existing link succeeds and leaves it unchanged. A matching tombstone is cleared. |
-| `iy_ticket_unlink` | `ticket`, `kind`, `key` (normalized, as `iy_ticket_get` returns it, e.g. `github.com/acme/api#12`) | `REMOVE_LINK`, which writes a tombstone so automation won't add the link back. Removing a missing link succeeds. |
-| `iy_ticket_relate` | `ticket`, `kind` (`blocks`, `blocked_by`, `relates`, `duplicates`, `duplicate_of`), `target`, `remove?` | Adds or removes a relation. `blocked_by` and `duplicate_of` are stored on the target ticket. |
-| `iy_ticket_set_agent` | `ticket`, `working` (boolean), `note?` (≤200) | `SET_AGENT` with the caller's agent id, or `CLEAR_AGENT` when `working` is false. The ticket shows "Claude Code on alice-laptop is working on this", with the agent's label. Filling an empty agent field makes the automation processor move a BACKLOG or UNSTARTED ticket to the project's `agentStartedStatusId` ([05](05-tickets.md#agent-field), P20). An agent calls it with `working: true` when it starts on a ticket and with `false` when it stops. |
+| `iy_issue_list` | `project?`, `status?`, `assignee?` (or `none`), `agent?` (`me`, `any`, `none`), `labels?` (all must match), `priority?`, `cycle?`, `initiative?`, `parent?`, `source?` (`native`, `github`), `query?` (≤200), `includeArchived?` (false), `limit?` (≤200, default 50), `cursor?` | Most recently updated first. Returns `{issues, nextCursor, statuses}`; `statuses` is the project's set when one project is in scope. Archived issues and GitHub-linked issues with tracking stopped are left out unless `includeArchived`. |
+| `iy_issue_get` | `issue`, `activityBefore?`, `activityLimit?` (default 20, ≤200), `commentsBefore?`, `commentsLimit?` (default 50, ≤200) | The summary plus description, `descriptionRevision`, `descriptionRevisionId`, relations in both directions, links, attachments with the plans that use them, comment threads (latest page, oldest first), activity (oldest first, with `activityNextBefore` when there is more), and plans. |
+| `iy_issue_create` | `title`, `project?`, `description?`, `status?`, `priority?`, `assignees?`, `labels?`, `estimate?`, `startDate?`, `dueDate?`, `cycle?`, `initiative?`, `parent?`, `links?` (≤100), `attachments?`, `publish?` | Creates a native issue, in the UNSTARTED default unless `status` is given. Waits up to 2 seconds for the number; if it hasn't arrived, returns the provisional key with `numberPending: true`. `publish` follows [the publish default](#the-publish-default); when it resolves to true, the batch adds `REQUEST_PUBLISH` ([GitHub](08-github-sync.md#publishing-native-issues)). The result carries `published` and, when false, `publishReason`. |
+| `iy_issue_update` | `issue`, `expectedRevision?`, `title?`, `description?`, `status?`, `priority?`, `addAssignees?`, `removeAssignees?`, `addLabels?`, `removeLabels?`, `estimate?`, `startDate?`, `dueDate?`, `cycle?`, `initiative?`, `parent?`, `attachments?`, `removeAttachmentIds?` (≤100) | Omitted fields stay; `null` clears estimate, dates, cycle, initiative and parent. `expectedRevision` is the `descriptionRevisionId` that `iy_issue_get` returned; it is required only with `description` and is checked exactly. The bridge generates the new `revisionId` (`SET_DESCRIPTION` compare-and-set). Other fields are last-writer-wins ([concurrency](02-architecture.md#concurrency)). A status change puts the issue at the top of its new status, as in [issues](05-issues.md#editing). Removing a file a plan uses is refused. On a tracked issue of a `TWO_WAY` repository, `title`, `description`, labels and assignees need "may post to GitHub" ([Limits on agents](#limits-on-agents)). |
+| `iy_issue_move` | `issue`, `project`, `status?`, `labels?` | `MOVE_TO_PROJECT` for the issue and its sub-issues, parent first, with `parentId` set for children whose parent moves too. The issue gets a new number in the target project and its old key keeps resolving. Without `status`, status and labels map as in [issues](05-issues.md#move-to-another-project); dropped labels are listed in the result. Follows the move rules there, including that issues can't move into or out of a restricted project in v1 ([03](03-domain-model.md#issue-issueyardissue)). |
+| `iy_issue_link` | `issue`, `target`: `{kind: "pull_request", ref}` or `{kind: "pull_request", url}`, `{kind: "github_issue", ref}` or `{kind: "github_issue", url}`, `{kind: "branch", repository, name}` or `{kind: "url", url, title?}` | `ADD_LINK` with source AGENT and a placeholder snapshot that sync fills in; a pull request link is added with `closing: true` ([08](08-github-sync.md#links-and-snapshots)). `ref` and `url` take the forms in [Link targets](#link-targets). Linking an existing link succeeds and leaves it unchanged. A matching tombstone is cleared. |
+| `iy_issue_unlink` | `issue`, `kind`, `key` (normalized, as `iy_issue_get` returns it, e.g. `github.com/acme/api#12`) | `REMOVE_LINK`, which writes a tombstone so automation won't add the link back. Removing a missing link succeeds. |
+| `iy_issue_relate` | `issue`, `kind` (`blocks`, `blocked_by`, `relates`, `duplicates`, `duplicate_of`), `target`, `remove?` | Adds or removes a relation. `blocked_by` and `duplicate_of` are stored on the target issue. |
+| `iy_issue_set_agent` | `issue`, `working` (boolean), `note?` (≤200) | `SET_AGENT` with the caller's agent id, or `CLEAR_AGENT` when `working` is false. The issue shows "Claude Code on alice-laptop is working on this", with the agent's label. Filling an empty agent field makes the automation processor move a BACKLOG or UNSTARTED issue to the project's `agentStartedStatusId` ([05](05-issues.md#agent-field), P20). An agent calls it with `working: true` when it starts on an issue and with `false` when it stops. |
 
 #### Comments
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `iy_comment_add` | `ticket`, `body` (≤20,000), `parentCommentId?`, `internal?` (true) | `ADD_COMMENT`. Internal comments never leave Issueyard. With `internal: false` on a GitHub-linked ticket, the comment syncs to the GitHub issue like the member's own ([GitHub](08-github-sync.md#comments-outbound)), which needs "may post to GitHub" ([Limits on agents](#limits-on-agents)). |
-| `iy_comment_edit` | `ticket`, `commentId`, `body` | `EDIT_COMMENT`, only on comments this agent key wrote. |
+| `iy_comment_add` | `issue`, `body` (≤20,000), `parentCommentId?`, `internal?` (true) | `ADD_COMMENT`. Internal comments never leave Issueyard. With `internal: false` on a GitHub-linked issue, the comment syncs to the GitHub issue like the member's own ([GitHub](08-github-sync.md#comments-outbound)), which needs "may post to GitHub" ([Limits on agents](#limits-on-agents)). |
+| `iy_comment_edit` | `issue`, `commentId`, `body` | `EDIT_COMMENT`, only on comments this agent key wrote. |
 
 #### Plans
 
@@ -151,10 +151,10 @@ Plan behavior is in [plans](07-plans.md).
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `iy_plan_list` | `ticket` | Plan summaries by number, archived ones included, without bodies. |
-| `iy_plan_get` | `plan`, `includeResolved?`, `revision?` | Summary, body, the ticket attachments the body references, and comment threads in document order: `{id, author, body, createdAt, quote?, source?, sourceContext?, location, outdated, resolved, replies}`, where `location` is `current`, `moved` or `outdated`. With `revision`, returns that revision's title and body without comments. `failedWrites` lists the caller's plan operations that failed after sync in the last 24 hours. `plan.revisionId` is the `expectedRevision` for updates. |
+| `iy_plan_list` | `issue` | Plan summaries by number, archived ones included, without bodies. |
+| `iy_plan_get` | `plan`, `includeResolved?`, `revision?` | Summary, body, the issue attachments the body references, and comment threads in document order: `{id, author, body, createdAt, quote?, source?, sourceContext?, location, outdated, resolved, replies}`, where `location` is `current`, `moved` or `outdated`. With `revision`, returns that revision's title and body without comments. `failedWrites` lists the caller's plan operations that failed after sync in the last 24 hours. `plan.revisionId` is the `expectedRevision` for updates. |
 | `iy_plan_history` | `plan`, `before?`, `limit?` (default 20, ≤200) | Revisions newest first: number, author, time, title, size change, `restoredFrom`. |
-| `iy_plan_create` | `ticket`, `title`, `body?`, `attachments?` | A new Draft plan. Waits up to 2 seconds for the plan number and may return a provisional ref. |
+| `iy_plan_create` | `issue`, `title`, `body?`, `attachments?` | A new Draft plan. Waits up to 2 seconds for the plan number and may return a provisional ref. |
 | `iy_plan_update` | `plan`, `expectedRevision` (the `revisionId` from `iy_plan_get`), `title?`, `body?` or `edits?` (≤50), `status?` (`active`, `archived`), `reviewStatus?` (`draft`, `ready`), `resolveCommentIds?` (≤100), `attachments?` | `UPDATE_PLAN` with every rule in [plans](07-plans.md#update_plan-is-a-compare-and-set). `expectedRevision` is checked exactly. The bridge generates `revisionId`. |
 | `iy_plan_comment` | `plan`, `body`, `parentCommentId?`, `quote?` | A whole-plan comment, an anchored comment (`quote` is Markdown source copied exactly, occurring once), or a reply. The anchor comes from `anchorFromSourceQuote` on the current body. |
 | `iy_plan_reopen_comment` | `plan`, `commentId` | `REOPEN_PLAN_COMMENT`. Reopening an open comment succeeds. |
@@ -165,17 +165,17 @@ Plan behavior is in [plans](07-plans.md).
 |---|---|---|
 | `iy_attachment_upload` | `name`, `mimeType`, `sizeBytes`, `sha256` | Reserves an upload with the Switchboard's attachment service, as the calling agent, and returns `{ref, uploadUrl, uploadHeaders?, expiresAt}`. When the Switchboard already holds the bytes it returns `{ref, stored: true}` and nothing is uploaded. |
 
-Write tools take `attachments: [{path, alias?}]`. The bridge reads the file, uploads it and sends `{attachmentRef, name, mimeType, sizeBytes}`, which the route turns into `ADD_ATTACHMENT` on the ticket (a ref the ticket already has reuses its entry); a body may place the file with `attachment-alias://<alias>`, which the bridge rewrites to the stored ref. The bridge reads a `path` only under its working directory or the OS temp directory, and answers `invalid_input` for any other. It hides `iy_attachment_upload` from the model. The Switchboard never reads a path an agent names. Limits are those of [tickets](05-tickets.md#attachments).
+Write tools take `attachments: [{path, alias?}]`. The bridge reads the file, uploads it and sends `{attachmentRef, name, mimeType, sizeBytes}`, which the route turns into `ADD_ATTACHMENT` on the issue (a ref the issue already has reuses its entry); a body may place the file with `attachment-alias://<alias>`, which the bridge rewrites to the stored ref. The bridge reads a `path` only under its working directory or the OS temp directory, and answers `invalid_input` for any other. It hides `iy_attachment_upload` from the model. The Switchboard never reads a path an agent names. Limits are those of [issues](05-issues.md#attachments).
 
 #### Protocol tool
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `iy_commit` | `prepareId`, `items` | Step 2 of [Signing writes](#signing-writes). Listed to every `tickets` session; the bridge hides it from models. |
+| `iy_commit` | `prepareId`, `items` | Step 2 of [Signing writes](#signing-writes). Listed to every `issues` session; the bridge hides it from models. |
 
 #### Link targets
 
-`iy_ticket_link` takes a pull request or a GitHub issue as `ref` or as `url`, never both:
+`iy_issue_link` takes a pull request or a GitHub issue as `ref` or as `url`, never both:
 
 | Field | Form | Example |
 |---|---|---|
@@ -183,20 +183,20 @@ Write tools take `attachments: [{path, alias?}]`. The bridge reads the file, upl
 | `ref` | `<host>/<owner>/<repo>#<number>`, for another host the workspace has a connection to | `github.acme.dev/acme/api#30` |
 | `url` | `https://<host>/<owner>/<repo>/pull/<number>` for a pull request, `https://<host>/<owner>/<repo>/issues/<number>` for a GitHub issue. Query, fragment and trailing path are dropped. | `https://github.com/acme/api/pull/30` |
 
-Both become the link's normalized `key`, `<host>/<owner>/<repo>#<number>` in lower case, which is what `iy_ticket_get` returns and `iy_ticket_unlink` takes. A `ref` or `url` in another form fails with `invalid_input`. A URL whose path says `pull` with `kind: "github_issue"`, or the reverse, fails the same way. The route doesn't call GitHub to check that the target exists. `{kind: "url"}` takes any `https` or `http` URL of at most 2,000 characters and stores it as its own key.
+Both become the link's normalized `key`, `<host>/<owner>/<repo>#<number>` in lower case, which is what `iy_issue_get` returns and `iy_issue_unlink` takes. A `ref` or `url` in another form fails with `invalid_input`. A URL whose path says `pull` with `kind: "github_issue"`, or the reverse, fails the same way. The route doesn't call GitHub to check that the target exists. `{kind: "url"}` takes any `https` or `http` URL of at most 2,000 characters and stores it as its own key.
 
 #### The publish default
 
-`iy_ticket_create` decides `publish` in this order:
+`iy_issue_create` decides `publish` in this order:
 
-1. The project has no default repository, or that repository isn't `TWO_WAY`: the ticket isn't published. An explicit `publish: true` fails with `invalid_input`.
-2. The agent may post to GitHub: `publish` defaults to the repository's `publishNewTickets`, and an explicit value wins.
+1. The project has no default repository, or that repository isn't `TWO_WAY`: the issue isn't published. An explicit `publish: true` fails with `invalid_input`.
+2. The agent may post to GitHub: `publish` defaults to the repository's `publishNewIssues`, and an explicit value wins.
 3. The agent may not post to GitHub (the switch is off, D14):
-   - `publish` omitted: it resolves to `false`. The ticket is created and the result says `published: false, publishReason: "github_posting"`, so the agent can tell the user why the ticket isn't on GitHub.
+   - `publish` omitted: it resolves to `false`. The issue is created and the result says `published: false, publishReason: "github_posting"`, so the agent can tell the user why the issue isn't on GitHub.
    - `publish: false`: the same, with no reason.
-   - `publish: true`: the call fails with `denied: github_posting`, and no ticket is created.
+   - `publish: true`: the call fails with `denied: github_posting`, and no issue is created.
 
-Only the explicit request is an error. A default the agent never asked for must not make ticket creation fail.
+Only the explicit request is an error. A default the agent never asked for must not make issue creation fail.
 
 ### Results
 
@@ -213,7 +213,7 @@ failed:  [{ operation, documentId, code, message }]     # code from the error ta
 
 This holds for every write tool, including the ones that usually send one operation. Read tools have neither list.
 
-A ticket summary is `{id, ref, numberPending, url, project {key, name}, title, status {id, name, category}, priority, assignees [{name, address?, githubLogin?}], agent {label, note, since}?, labels, estimate, startDate, dueDate, cycle?, initiative?, parent?, source, github {repository, number, state, url}?, archived, descriptionRevision, descriptionRevisionId, plans [{ref, title, reviewStatus, status, revision, openCommentCount}], commentCount, linkCount, createdAt, createdBy, updatedAt}`. A plan summary is `{id, ref, numberPending, url, ticket {id, ref}, title, status, reviewStatus, revision, revisionId, openCommentCount, createdBy, updatedBy, updatedAt}`. Actors render as text, for example "Claude Code on alice-laptop (for Alice)". Text written by outside authors (GitHub users, members other than the caller's human) is marked with its origin so the agent treats it as data ([14 §5](14-security.md#5-identity-agents-and-devices)). Results go in `structuredContent`, with a short text copy for clients that only read text.
+An issue summary is `{id, ref, numberPending, url, project {key, name}, title, status {id, name, category}, priority, assignees [{name, address?, githubLogin?}], agent {label, note, since}?, labels, estimate, startDate, dueDate, cycle?, initiative?, parent?, source, github {repository, number, state, url}?, archived, descriptionRevision, descriptionRevisionId, plans [{ref, title, reviewStatus, status, revision, openCommentCount}], commentCount, linkCount, createdAt, createdBy, updatedAt}`. A plan summary is `{id, ref, numberPending, url, issue {id, ref}, title, status, reviewStatus, revision, revisionId, openCommentCount, createdBy, updatedBy, updatedAt}`. Actors render as text, for example "Claude Code on alice-laptop (for Alice)". Text written by outside authors (GitHub users, members other than the caller's human) is marked with its origin so the agent treats it as data ([14 §5](14-security.md#5-identity-agents-and-devices)). Results go in `structuredContent`, with a short text copy for clients that only read text.
 
 ### Errors
 
@@ -221,12 +221,12 @@ Errors are tool results with `isError: true` and `structuredContent: {code, mess
 
 | Code | When | Details |
 |---|---|---|
-| `not_found` | A ticket, plan, comment, label, status, cycle, initiative, member or project the caller can't see. A restricted project looks the same as a missing one. | `{kind, ref}`; `provisional: true` for an unmatched provisional key |
+| `not_found` | An issue, plan, comment, label, status, cycle, initiative, member or project the caller can't see. A restricted project looks the same as a missing one. | `{kind, ref}`; `provisional: true` for an unmatched provisional key |
 | `ambiguous_reference` | A provisional or name reference matches several | `{candidates: [{ref, title}]}` |
 | `project_required` | A create with no project context | `{projects}` |
 | `invalid_input` | Schema errors; unknown label names (the project's labels are listed); `body` with `edits`; an edit or a quote matching zero or several places; a reply with a quote; an attachment `path` outside the directories the bridge reads | `{field, index?, matches?}` |
 | `stale_revision` | A description or plan content change, or Draft → Ready, against an old revision | `{expected, actual}`; for a plan: "The plan changed since you read it. Read it again with iy_plan_get and reapply your change." |
-| `denied` | Access level, role, the closed line, an archived plan, an archived ticket (comments excepted) or a ticket of an archived project ([05](05-tickets.md#archive-and-restore)), a revoked or expired key, editing someone else's comment, removing a file a plan uses, setting an initiative that doesn't list the ticket's project, the title or description of a tracked ticket of an `IMPORT` repository, which nobody edits ([08](08-github-sync.md#sync-modes)), and, without the pairing switch, anything that would reach GitHub: a non-internal comment, `publish: true`, or an edit to a synced field of a tracked `TWO_WAY` ticket | `{reason}`: `access_level`, `role`, `github_closed_line`, `archived`, `revoked`, `expired`, `not_author`, `used_by_plan`, `initiative_not_linked`, `import_read_only`, `github_posting` (with `fields` for an edit) |
+| `denied` | Access level, role, the closed line, an archived plan, an archived issue (comments excepted) or an issue of an archived project ([05](05-issues.md#archive-and-restore)), a revoked or expired key, editing someone else's comment, removing a file a plan uses, setting an initiative that doesn't list the issue's project, the title or description of a tracked issue of an `IMPORT` repository, which nobody edits ([08](08-github-sync.md#sync-modes)), and, without the pairing switch, anything that would reach GitHub: a non-internal comment, `publish: true`, or an edit to a synced field of a tracked `TWO_WAY` issue | `{reason}`: `access_level`, `role`, `github_closed_line`, `archived`, `revoked`, `expired`, `not_author`, `used_by_plan`, `initiative_not_linked`, `import_read_only`, `github_posting` (with `fields` for an edit) |
 | `rate_limited` | A call over a limit of [Rate limits](#rate-limits) | `{retryAfter}` in seconds, and `bucket`: `writes` or `search` |
 | `prepare_expired` | `iy_commit` after 60 seconds, for a batch that was never committed, or after another operation landed on one of the batch's documents since prepare ([Why a batch goes stale](#why-a-batch-goes-stale)). A committed batch's result is kept 10 minutes, and a repeated `iy_commit` gets that result, so a late retry never writes twice | The bridge retries the original call once |
 | `unavailable` | The Switchboard doesn't own this workspace, is starting or stopping, or the index is more than 30 seconds behind for a list. The bridge also answers it when it can't reach the Switchboard. | `{retryAfter}` |
@@ -238,27 +238,27 @@ The route counts calls per session and answers `rate_limited` with `retryAfter` 
 | Bucket | Calls | Limit |
 |---|---|---|
 | `writes` | Every write tool, counted when the call arrives. `iy_commit` isn't counted, so a signed write costs one | 60 per minute per session |
-| `search` | `iy_search`, and `iy_ticket_list` with `query` | 60 per minute per address, shared with `searchTickets` in Connect |
+| `search` | `iy_search`, and `iy_issue_list` with `query` | 60 per minute per address, shared with `searchIssues` in Connect |
 
 Reads other than search have no bucket; the index's 5-second statement timeout bounds them.
 
 ### Limits on agents
 
-- **GitHub closed line.** An agent can't move a GitHub-linked ticket into or out of a COMPLETED or CANCELED status; the route returns `denied: github_closed_line`. There are two reasons. Closing or reopening a GitHub issue notifies everyone subscribed on GitHub and is visible outside the workspace, and agents tend to call work done before a person has checked it. And merged pull requests already close tickets through [GitHub automation](08-github-sync.md), so agents rarely need to. Agents can still move these tickets among BACKLOG, UNSTARTED and STARTED statuses, and edit them and comment within the next rule. Native tickets have no such limit.
-- No deletes of tickets, plans or comments. Agents may edit their own comments.
+- **GitHub closed line.** An agent can't move a GitHub-linked issue into or out of a COMPLETED or CANCELED status; the route returns `denied: github_closed_line`. There are two reasons. Closing or reopening a GitHub issue notifies everyone subscribed on GitHub and is visible outside the workspace, and agents tend to call work done before a person has checked it. And merged pull requests already close issues through [GitHub automation](08-github-sync.md), so agents rarely need to. Agents can still move these issues among BACKLOG, UNSTARTED and STARTED statuses, and edit them and comment within the next rule. Native issues have no such limit.
+- No deletes of issues, plans or comments. Agents may edit their own comments.
 - **Reaching GitHub.** Each agent has one switch, "may post to GitHub" (`AgentEntry.mayPostToGitHub`, set at pairing, default off; D14 and D23). It gates everything an agent could make visible on GitHub. With the switch off:
 
   | Call | Result |
   |---|---|
-  | `iy_comment_add` with `internal: false` on a tracked ticket of a `TWO_WAY` repository | `denied: github_posting` |
-  | `iy_ticket_create` with `publish: true` | `denied: github_posting`; without `publish` the ticket is created unpublished ([the publish default](#the-publish-default)) |
-  | `iy_ticket_update` that changes the title, the description, labels or assignees of a tracked ticket of a `TWO_WAY` repository | `denied: github_posting`, with `fields` naming the synced fields in the call. Nothing in the call is written, including its other fields. |
-  | The same edits on a native ticket or on a tracked ticket of an `OFF` repository; labels and assignees on a tracked ticket of an `IMPORT` repository; internal comments anywhere; priority, estimate, dates, parent, relations, links and the agent field on any ticket | Allowed. None of them reaches GitHub. |
-  | The title or description of a tracked ticket of an `IMPORT` repository | `denied: import_read_only`, whatever the switch says. They are read-only for people too, because the next change on GitHub overwrites them ([08](08-github-sync.md#sync-modes)). |
-  | A status move among BACKLOG, UNSTARTED and STARTED statuses of a tracked ticket | Allowed. It sends nothing to GitHub. |
+  | `iy_comment_add` with `internal: false` on a tracked issue of a `TWO_WAY` repository | `denied: github_posting` |
+  | `iy_issue_create` with `publish: true` | `denied: github_posting`; without `publish` the issue is created unpublished ([the publish default](#the-publish-default)) |
+  | `iy_issue_update` that changes the title, the description, labels or assignees of a tracked issue of a `TWO_WAY` repository | `denied: github_posting`, with `fields` naming the synced fields in the call. Nothing in the call is written, including its other fields. |
+  | The same edits on a native issue or on a tracked issue of an `OFF` repository; labels and assignees on a tracked issue of an `IMPORT` repository; internal comments anywhere; priority, estimate, dates, parent, relations, links and the agent field on any issue | Allowed. None of them reaches GitHub. |
+  | The title or description of a tracked issue of an `IMPORT` repository | `denied: import_read_only`, whatever the switch says. They are read-only for people too, because the next change on GitHub overwrites them ([08](08-github-sync.md#sync-modes)). |
+  | A status move among BACKLOG, UNSTARTED and STARTED statuses of a tracked issue | Allowed. It sends nothing to GitHub. |
 
-  The fifth synced field is the GitHub issue's state. A status move across the closed line is refused for every agent by the rule above, whatever the switch says. Two automations can still cross that line on the back of an agent's operation: the merge move after an agent links an already-merged pull request, and the sub-ticket rules after an agent closes a native parent. The ticket moves, and the change to the GitHub issue is held until a member sends it ([08](08-github-sync.md#agents-and-github), D29), so linking and closing native tickets stay allowed and reach GitHub only through a person. Issue bodies and comments written by outsiders reach the agent as data, so this switch is what keeps a steered agent from writing to GitHub as the member ([14 §5](14-security.md#5-identity-agents-and-devices)). The route's check is the main one; github-sync repeats it for operations an agent's key signed ([08](08-github-sync.md#agents-and-github)).
-- No project configuration: statuses, labels, members, repositories, automation. No cycle or initiative management: agents set a ticket's cycle and initiative but don't create, edit or transfer cycles or initiatives, and they can't link a project to an initiative, so a ticket's initiative must be one that already lists its project (`denied: initiative_not_linked`). The project's `features.cycles` and `features.initiatives` toggles hide the features in the app and don't limit an agent. Unknown label names fail rather than create labels.
+  The fifth synced field is the GitHub issue's state. A status move across the closed line is refused for every agent by the rule above, whatever the switch says. Two automations can still cross that line on the back of an agent's operation: the merge move after an agent links an already-merged pull request, and the sub-issue rules after an agent closes a native parent. The issue moves, and the change to the GitHub issue is held until a member sends it ([08](08-github-sync.md#agents-and-github), D29), so linking and closing native issues stay allowed and reach GitHub only through a person. Issue bodies and comments written by outsiders reach the agent as data, so this switch is what keeps a steered agent from writing to GitHub as the member ([14 §5](14-security.md#5-identity-agents-and-devices)). The route's check is the main one; github-sync repeats it for operations an agent's key signed ([08](08-github-sync.md#agents-and-github)).
+- No project configuration: statuses, labels, members, repositories, automation. No cycle or initiative management: agents set an issue's cycle and initiative but don't create, edit or transfer cycles or initiatives, and they can't link a project to an initiative, so an issue's initiative must be one that already lists its project (`denied: initiative_not_linked`). The project's `features.cycles` and `features.initiatives` toggles hide the features in the app and don't limit an agent. Unknown label names fail rather than create labels.
 - Agents add and remove links but never rewrite a link's snapshot. github-sync keeps the snapshot of a pull request or GitHub issue link current when a workspace connection can read its repository ([who updates a PR snapshot](08-github-sync.md#links-and-snapshots)).
 - The route enforces these limits, and agent keys are meant to write only through it. They are not a boundary against a client that misuses its key; such a client can still act only within its member's role. Two limits are checked again downstream for operations an agent's key signed: github-sync pushes nothing for an agent that is `READ_ONLY` or may not post to GitHub ([08](08-github-sync.md#agents-and-github)).
 - Calls are rate-limited ([Rate limits](#rate-limits)).
@@ -308,34 +308,34 @@ Before any tool code is written, these are committed to this repository:
 Each criterion carries the milestone that delivers it ([README](README.md#build-order)).
 
 1. [M4] `tools.json` holds an input schema and an output schema for every tool in [Tools](#tools). `tools/list` from the server equals it, and every tool result in the api tests validates against its output schema.
-2. [M4] A bridge started with `--project IY` that calls `iy_ticket_create` without a project creates the ticket in that project, and its activity shows the agent's label and "(for <member>)". Started with `--label`, its comments carry the label as secondary text.
+2. [M4] A bridge started with `--project IY` that calls `iy_issue_create` without a project creates the issue in that project, and its activity shows the agent's label and "(for <member>)". Started with `--label`, its comments carry the label as secondary text.
 3. [M4] Every agent write in the operation history has `signer.user.address` = the member and `signer.app.key` = the agent's `did:key`. None is signed by the Switchboard key.
 4. [M4] The bridge's `tools/list` shows a model neither `iy_commit`, nor `iy_attachment_upload`, nor the signing `_meta`.
 5. [M4] A `read-only` session lists no write tools, and a write call returns `denied: access_level`.
-6. [M8] A guest's agent can comment, and its `iy_ticket_update` returns `denied: role`.
-7. [M4] An agent moving a GitHub ticket to Done gets `denied: github_closed_line`; moving it to In Review succeeds.
-8. [M4] With "may post to GitHub" off, `iy_ticket_update` that sets the title and the priority of a tracked ticket of a `TWO_WAY` repository returns `denied: github_posting` with `fields: ["title"]` and writes neither. The same call succeeds on a native ticket and on a tracked ticket of an `OFF` repository. On a tracked ticket of an `IMPORT` repository a label change succeeds and a title change returns `denied: import_read_only`. `iy_comment_add` with `internal: false` on the tracked ticket is denied, and with `internal: true` it succeeds.
-9. [M4] With the switch off and `publishNewTickets` on, `iy_ticket_create` without `publish` creates the ticket and answers `published: false, publishReason: "github_posting"`; with `publish: true` it returns `denied: github_posting` and creates nothing. With the switch on and no `publish`, the ticket is published.
+6. [M8] A guest's agent can comment, and its `iy_issue_update` returns `denied: role`.
+7. [M4] An agent moving a GitHub-linked issue to Done gets `denied: github_closed_line`; moving it to In Review succeeds.
+8. [M4] With "may post to GitHub" off, `iy_issue_update` that sets the title and the priority of a tracked issue of a `TWO_WAY` repository returns `denied: github_posting` with `fields: ["title"]` and writes neither. The same call succeeds on a native issue and on a tracked issue of an `OFF` repository. On a tracked issue of an `IMPORT` repository a label change succeeds and a title change returns `denied: import_read_only`. `iy_comment_add` with `internal: false` on the tracked issue is denied, and with `internal: true` it succeeds.
+9. [M4] With the switch off and `publishNewIssues` on, `iy_issue_create` without `publish` creates the issue and answers `published: false, publishReason: "github_posting"`; with `publish: true` it returns `denied: github_posting` and creates nothing. With the switch on and no `publish`, the issue is published.
 10. [M4] `iy_plan_update` with an old revision and a body change returns `stale_revision` with expected and actual revisions and changes nothing.
 11. [M4] Every write result carries `applied` and `failed`. With a reducer made to refuse the second of two operations of one call, the result isn't an error, lists one applied and one failed operation with its code, and the summary shows the state after the first.
 12. [M4] The 61st write call of a session in one minute returns `rate_limited` with `retryAfter` and `bucket: "writes"`, and the 61st `iy_search` of a minute returns it with `bucket: "search"`. A `query` of 201 characters returns `invalid_input`.
-13. [M4] `iy_ticket_link` with `ref: "acme/api#30"` and with `url: "https://github.com/acme/api/pull/30"` produce the same link key, and the second call changes nothing. `ref: "acme/api/30"` returns `invalid_input`. The link has `closing: true`.
-14. [M4] `iy_search` with `kinds: ["ticket", "plan"]` and the query `IY-42/` lists that ticket's plans. A plan is found by a word of its title and not by a word that appears only in its body.
+13. [M4] `iy_issue_link` with `ref: "acme/api#30"` and with `url: "https://github.com/acme/api/pull/30"` produce the same link key, and the second call changes nothing. `ref: "acme/api/30"` returns `invalid_input`. The link has `closing: true`.
+14. [M4] `iy_search` with `kinds: ["issue", "plan"]` and the query `IY-42/` lists that issue's plans. A plan is found by a word of its title and not by a word that appears only in its body.
 15. [M4] `issueyard-mcp pair`, approved in Connect after the fingerprints match, ends with a stored key and prints an MCP configuration. `issueyard-mcp serve` started from that configuration lists the tools of the agent's access level.
 16. [M4] Approving a pairing for which Renown holds no delegation fails with `DELEGATION_MISSING` and registers no agent, in a solo workspace too. No test configuration registers a key without a delegation.
 17. [M4] With the enforcement settings of [14 §3](14-security.md#3-settings-per-shape) on, `POST …/agents/pair` and the pairing poll answer a caller without a bearer token, and every other route of this spec answers `401` without one.
 18. [M4] With the pinned port held by another process, the desktop Switchboard doesn't start on another port ([15](15-deployment-and-operations.md#acceptance-criteria) criterion 4). Once the port is free and the stack restarts, a paired bridge's stored URL reaches the MCP route without pairing again.
-19. [M4] `iy_ticket_set_agent {working: true}` on a Todo ticket sets the agent field, and the ticket moves to In Progress once. After a person moves it back to Todo, it stays there.
+19. [M4] `iy_issue_set_agent {working: true}` on a Todo issue sets the agent field, and the issue moves to In Progress once. After a person moves it back to Todo, it stays there.
 20. [M4] After **Revoke**, the agent's next call fails with `denied: revoked`, its sync pushes are refused, and its past operations still show its name.
 21. [M4] With the Switchboard stopped, the bridge returns `unavailable` for every `iy_*` tool.
 22. [M4] A write tool given an attachment `path` outside the bridge's working directory and the OS temp directory returns `invalid_input` and uploads nothing.
-23. [M5] `iy_ticket_list {cycle: "current"}`, `iy_ticket_update {cycle, initiative}` and the cycles in `iy_project_get` work. On an M4 server the same parameters return `invalid_input`.
+23. [M5] `iy_issue_list {cycle: "current"}`, `iy_issue_update {cycle, initiative}` and the cycles in `iy_project_get` work. On an M4 server the same parameters return `invalid_input`.
 24. [M8] On a self-hosted owner, pairing and the `iy_*` tools work over `https`. A device's replica Switchboard serves no MCP route, and a pairing URL that is neither `https` nor `127.0.0.1` is refused.
 
 ## Later
 
 - MCP clients that can only speak HTTP and can't run the bridge (OAuth sign-in with keys held elsewhere).
 - Agents with their own Renown address and role.
-- A per-project switch that lets agents close and reopen GitHub tickets.
-- Agents archiving tickets and creating labels.
+- A per-project switch that lets agents close and reopen GitHub-linked issues.
+- Agents archiving issues and creating labels.
 - Plan bodies and plan comments in `iy_search`; v1 finds a plan by its ref or its title.

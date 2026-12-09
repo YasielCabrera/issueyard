@@ -10,13 +10,13 @@ import { screen } from "../screens.js";
 import { chooseTheme } from "../shell.js";
 import { expect, test } from "./fixture.js";
 import { expectBoard } from "./parity.js";
-import { seedWorld, type TicketSeed, type World } from "./world.js";
+import { seedWorld, type IssueSeed, type World } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "views-screens" } });
 test.describe.configure({ mode: "serial", timeout: 240_000 });
 
 // Numbered IY-1 to IY-6 in this order.
-const TICKETS: TicketSeed[] = [
+const ISSUES: IssueSeed[] = [
   { title: "Fix login redirect", status: "Todo", priority: "HIGH" },
   { title: "Write the docs", status: "Todo" },
   {
@@ -39,8 +39,8 @@ let boardView: string;
 const board = () => page.getByTestId("board");
 const columns = () => board().getByTestId("board-column");
 const card = (title: string) =>
-  page.getByTestId("ticket-card").filter({ hasText: title });
-const panel = () => page.locator("[data-slot=ticket-panel]");
+  page.getByTestId("issue-card").filter({ hasText: title });
+const panel = () => page.locator("[data-slot=issue-panel]");
 const shot = (name: string) => screen(page, `views-${name}`);
 
 async function settle() {
@@ -53,10 +53,10 @@ async function settle() {
 const discard = () =>
   page.getByRole("button", { name: t("views.edit.discard") });
 
-/** Opens the saved IY board, which shows only the columns that hold tickets. */
+/** Opens the saved IY board, which shows only the columns that hold issues. */
 async function openBoard() {
   await page.goto(boardView);
-  await expect(page.getByTestId("ticket-card")).toHaveCount(6, {
+  await expect(page.getByTestId("issue-card")).toHaveCount(6, {
     timeout: 60_000,
   });
   await expect(columns()).toHaveCount(3);
@@ -73,7 +73,7 @@ test.beforeAll(async ({ browser, desktop }) => {
     name: "Acme",
     slug: "acme",
     projects: [
-      { key: "IY", name: "Tracker", tickets: TICKETS },
+      { key: "IY", name: "Tracker", issues: ISSUES },
       { key: "OPS", name: "Operations" },
     ],
     blocks: [
@@ -88,7 +88,7 @@ test.beforeAll(async ({ browser, desktop }) => {
   // local"). Hiding the empty groups is one, which the board keeps by saving
   // it as a view of its own.
   await page.goto("/acme/IY");
-  await expect(page.getByTestId("ticket-card")).toHaveCount(6, {
+  await expect(page.getByTestId("issue-card")).toHaveCount(6, {
     timeout: 60_000,
   });
   await expect(discard()).toHaveCount(0);
@@ -145,7 +145,7 @@ test(
 
     // A card opens the panel; ↑/↓ step through the view; Escape closes it.
     await card("Write the docs").click();
-    await expect(page).toHaveURL(/[?&]ticket=IY-/);
+    await expect(page).toHaveURL(/[?&]issue=IY-/);
     await expect(panel()).toBeVisible();
     await shot("panel-from-card");
     await page.keyboard.press("Escape");
@@ -153,12 +153,12 @@ test(
 
     // The table, grouped by status, then by priority.
     await page.keyboard.press("2");
-    await expect(page.getByTestId("ticket-table")).toBeVisible();
-    await expect(page.getByTestId("ticket-row")).toHaveCount(6);
+    await expect(page.getByTestId("issue-table")).toBeVisible();
+    await expect(page.getByTestId("issue-row")).toHaveCount(6);
     await shot("table");
     // The title, not the middle of the row, where a property's picker sits.
     await page
-      .getByTestId("ticket-row")
+      .getByTestId("issue-row")
       .getByText("Fix label sync when the repository is archived")
       .click();
     await expect(panel()).toBeVisible();
@@ -172,28 +172,28 @@ test(
     await shot("filter-picker");
     await page.getByRole("option", { name: t("priority.HIGH") }).click();
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("ticket-card")).toHaveCount(1);
+    await expect(page.getByTestId("issue-card")).toHaveCount(1);
     await shot("filtered-board");
     await page
       .getByRole("button", {
         name: t("views.filter.remove", { field: t("views.field.priority") }),
       })
       .click();
-    await expect(page.getByTestId("ticket-card")).toHaveCount(6);
+    await expect(page.getByTestId("issue-card")).toHaveCount(6);
 
     // A column's + opens the dialog in that status.
     await columns()
       .filter({ hasText: "In Review" })
-      .getByRole("button", { name: t("views.board.newTicket") })
+      .getByRole("button", { name: t("views.board.newIssue") })
       .click();
-    const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
+    const dialog = page.getByRole("dialog", { name: t("issue.new.title") });
     await expect(
       dialog.getByRole("button", {
-        name: t("ticket.property.status"),
+        name: t("issue.property.status"),
         exact: true,
       }),
     ).toContainText("In Review");
-    await shot("new-ticket-from-column");
+    await shot("new-issue-from-column");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
@@ -204,20 +204,20 @@ test(
     await shot("bulk-bar");
     await page.keyboard.press("Escape");
 
-    // The palette finds a ticket by its key and opens it.
+    // The palette finds an issue by its key and opens it.
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: t("palette.title") });
     await palette.getByRole("combobox").fill("IY-1");
     await expect(palette.getByRole("option").first()).toContainText("IY-1");
     await shot("palette-ref");
     await palette.getByRole("option").first().click();
-    await expect(page).toHaveURL(/[?&]ticket=IY-1\b/);
+    await expect(page).toHaveURL(/[?&]issue=IY-1\b/);
     await expect(panel()).toBeVisible();
     await panel()
-      .getByRole("button", { name: t("ticket.close") })
+      .getByRole("button", { name: t("issue.close") })
       .click();
 
-    // Search in the palette, then All tickets and My tickets.
+    // Search in the palette, then All issues and My issues.
     await expect(panel()).toHaveCount(0);
     await page.getByRole("button", { name: t("header.search") }).click();
     await palette.getByRole("combobox").fill("label sync");
@@ -227,15 +227,15 @@ test(
     await shot("palette-search");
     await page.keyboard.press("Escape");
     await page.goto(`/${world.slug}/all`);
-    await expect(page.getByTestId("ticket-card").first()).toBeVisible({
+    await expect(page.getByTestId("issue-card").first()).toBeVisible({
       timeout: 60_000,
     });
-    await shot("all-tickets");
+    await shot("all-issues");
     await page.goto(`/${world.slug}/my`);
     await expect(page.getByRole("main")).toContainText(
       t("views.tabs.assigned"),
     );
-    await shot("my-tickets");
+    await shot("my-issues");
 
     // Dark theme, the board and the panel.
     await chooseTheme(page, "dark");
@@ -318,12 +318,12 @@ test(
   async () => {
     for (const theme of ["light", "dark"] as const) {
       await chooseTheme(page, theme);
-      for (const path of ["/IY", "/IY?ticket=IY-2", "/settings/general"]) {
+      for (const path of ["/IY", "/IY?issue=IY-2", "/settings/general"]) {
         await page.goto(`/${world.slug}${path}`);
         await expect(page.getByRole("main")).toBeVisible();
         if (path === "/IY")
-          await expect(page.getByTestId("ticket-card")).toHaveCount(6);
-        if (path.includes("ticket=")) await expect(panel()).toBeVisible();
+          await expect(page.getByTestId("issue-card")).toHaveCount(6);
+        if (path.includes("issue=")) await expect(panel()).toBeVisible();
         if (path.includes("settings"))
           await expect(
             page.getByLabel(t("settings.workspace.name")),

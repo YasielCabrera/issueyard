@@ -178,7 +178,7 @@ async function notify(api: InboxApi, workspaceId: string, live: Live) {
     }
     for (const item of show) {
       const title =
-        [item.ticketKey, item.ticketTitle].filter(Boolean).join(" · ") ||
+        [item.issueKey, item.issueTitle].filter(Boolean).join(" · ") ||
         target.name;
       const excerpt = ["COMMENTED", "MENTIONED"].includes(item.type)
         ? item.excerpt?.slice(0, 100)

@@ -7,9 +7,9 @@ import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHANGE_RETENTION_MS,
-  TicketIndex,
+  IssueIndex,
   type DB,
-} from "../../processors/ticket-index/index.js";
+} from "../../processors/issue-index/index.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
 import * as reads from "./reads.js";
@@ -29,10 +29,10 @@ describe("indexChanges cursors", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-01T08:00:00.000Z"));
     db = createTestRelationalDb();
-    const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+    const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
     const docs = documents();
-    const index = new TicketIndex(
-      TicketIndex.getNamespace("d"),
+    const index = new IssueIndex(
+      IssueIndex.getNamespace("d"),
       {},
       store,
       "d",
@@ -42,7 +42,7 @@ describe("indexChanges cursors", () => {
     await index.onOperations([
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
-      docs.initTicket("t1", "p1"),
+      docs.initIssue("t1", "p1"),
     ]);
     const scope = await reads.scopeOf(store, "w1", ALICE, () =>
       Promise.resolve({ kind: "all" as const }),
@@ -51,7 +51,7 @@ describe("indexChanges cursors", () => {
 
     vi.setSystemTime(new Date("2026-12-01T20:00:00.000Z"));
     await index.onOperations([
-      docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Evening")),
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "Evening")),
     ]);
     const halfDay = await reads.newestCursor(store, scope);
 
@@ -63,7 +63,7 @@ describe("indexChanges cursors", () => {
       ),
     );
     await index.onOperations([
-      docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Next morning")),
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "Next morning")),
     ]);
 
     const stale = await reads.changesAfter(store, scope, dayOld);
@@ -71,7 +71,7 @@ describe("indexChanges cursors", () => {
     const fresh = await reads.changesAfter(store, scope, halfDay);
     expect(fresh).toMatchObject({
       reset: false,
-      changes: [{ kind: "TICKET", id: "t1", projectId: "p1" }],
+      changes: [{ kind: "ISSUE", id: "t1", projectId: "p1" }],
     });
   });
 });

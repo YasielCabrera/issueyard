@@ -57,7 +57,7 @@ export function progressShare(progress: Progress): number {
 export const progressPercent = (progress: Progress) =>
   Math.round(progressShare(progress) * 100);
 
-/** Finished initiatives are the ones pickers don't offer (09 "Tickets and projects"). */
+/** Finished initiatives are the ones pickers don't offer (09 "Issues and projects"). */
 export const isOffered = (row: Pick<InitiativeRow, "status">) =>
   row.status !== "COMPLETED" && row.status !== "CANCELED";
 

@@ -16,13 +16,13 @@ The run on the date above printed one `Q35 RESULT` line and asserted nothing. Th
 
 ## Observed
 
-Desktop A replicates a hosted workspace. Desktop A's Connect records `ADD_ATTACHMENT` on a ticket, and the file is reserved and uploaded to desktop A's `/attachments` routes as the account. Ten seconds later each Switchboard is asked for the file with the ticket's id.
+Desktop A replicates a hosted workspace. Desktop A's Connect records `ADD_ATTACHMENT` on an issue, and the file is reserved and uploaded to desktop A's `/attachments` routes as the account. Ten seconds later each Switchboard is asked for the file with the issue's id.
 
-| Switchboard         | Answer to `GET /attachments/<hash>?documentId=<ticket>` |
-| ------------------- | ------------------------------------------------------- |
-| desktop A (replica) | 200                                                     |
-| hosted owner        | 404                                                     |
-| desktop B (replica) | 404                                                     |
+| Switchboard         | Answer to `GET /attachments/<hash>?documentId=<issue>` |
+| ------------------- | ------------------------------------------------------ |
+| desktop A (replica) | 200                                                    |
+| hosted owner        | 404                                                    |
+| desktop B (replica) | 404                                                    |
 
 Reserve and upload on the replica answered 201 and 200.
 

@@ -4,17 +4,17 @@ import type { Ctx } from "./tools.js";
 /**
  * The write tools a guest's agent can't call (04 "Roles as rosters"): a
  * guest comments, and every other write is a member operation. Checked here
- * so the answer is `denied: role` whatever the reactor would say. The ticket
+ * so the answer is `denied: role` whatever the reactor would say. The issue
  * tools run first for every tool name, so one check covers the plan tools.
  */
 const MEMBER_TOOLS = new Set([
-  "iy_ticket_create",
-  "iy_ticket_update",
-  "iy_ticket_move",
-  "iy_ticket_link",
-  "iy_ticket_unlink",
-  "iy_ticket_relate",
-  "iy_ticket_set_agent",
+  "iy_issue_create",
+  "iy_issue_update",
+  "iy_issue_move",
+  "iy_issue_link",
+  "iy_issue_unlink",
+  "iy_issue_relate",
+  "iy_issue_set_agent",
   "iy_attachment_upload",
   "iy_plan_create",
   "iy_plan_update",

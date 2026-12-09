@@ -1,5 +1,5 @@
-// The ticket's status history (11 "Status history on a ticket"): a compact bar
-// split by each status's share of the ticket's life, or one lane per status on
+// The issue's status history (11 "Status history on an issue"): a compact bar
+// split by each status's share of the issue's life, or one lane per status on
 // a shared axis, with Lead time and Cycle time beneath.
 import {
   ChevronDown,
@@ -39,9 +39,9 @@ export function formatDuration(ms: number): string {
 export type StatusMetrics = {
   perStatus: Map<string, { ms: number; stretches: number }>;
   lifeMs: number;
-  /** Null until the ticket is completed. */
+  /** Null until the issue is completed. */
   leadMs: number | null;
-  /** Null until the ticket is completed, and when it never started. */
+  /** Null until the issue is completed, and when it never started. */
   cycleMs: number | null;
 };
 
@@ -88,25 +88,23 @@ type View = "compact" | "timeline";
 type HistoryPreference = { open?: boolean; view?: View };
 
 export function StatusHistorySection(props: {
-  ticketId: string;
+  issueId: string;
   workspaceId: string;
 }) {
   const api = useDashboardsApi();
   const workspace = useOptionalWorkspace();
   const { preferences } = useAccountPreferences();
-  const preference = (preferences["ticket.statusHistory"] ??
+  const preference = (preferences["issue.statusHistory"] ??
     {}) as HistoryPreference;
   const [open, setOpen] = useState<boolean | null>(null);
   const [view, setView] = useState<View | null>(null);
   const { state, retry } = useWidgetData(
-    api
-      ? () => api.statusHistory(props.workspaceId, props.ticketId)
-      : undefined,
-    { key: props.ticketId, workspaceId: props.workspaceId },
+    api ? () => api.statusHistory(props.workspaceId, props.issueId) : undefined,
+    { key: props.issueId, workspaceId: props.workspaceId },
   );
-  const ticket = workspace?.tickets.find((d) => d.header.id === props.ticketId);
+  const issue = workspace?.issues.find((d) => d.header.id === props.issueId);
   const project = workspace?.projects.find(
-    (d) => d.header.id === ticket?.state.global.projectId,
+    (d) => d.header.id === issue?.state.global.projectId,
   );
 
   if (!api)
@@ -162,7 +160,7 @@ export function StatusHistorySection(props: {
               stretches={stretches}
               view={shownView}
               createdAt={
-                ticket?.state.global.createdAt ?? stretches[0].enteredAt
+                issue?.state.global.createdAt ?? stretches[0].enteredAt
               }
               statuses={project?.state.global.statuses ?? []}
             />

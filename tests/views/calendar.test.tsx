@@ -62,9 +62,9 @@ const drop = (target: HTMLElement) => fireEvent.drop(target);
 
 describe("calendar", () => {
   // AC 06-24
-  it("keeps the duration when a ticket with both dates moves by its due date", async () => {
+  it("keeps the duration when an issue with both dates moves by its due date", async () => {
     const { span } = await setup();
-    const card = await screen.findByTestId(`calendar-ticket-${span.id}`);
+    const card = await screen.findByTestId(`calendar-issue-${span.id}`);
     fireEvent.dragStart(card);
     drop(screen.getByTestId(`calendar-day-${addDays(today, 1)}`));
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
@@ -80,9 +80,9 @@ describe("calendar", () => {
   });
 
   // AC 06-24
-  it("clears only dateField when a ticket drops on Unscheduled", async () => {
+  it("clears only dateField when an issue drops on Unscheduled", async () => {
     const { span } = await setup();
-    const card = await screen.findByTestId(`calendar-ticket-${span.id}`);
+    const card = await screen.findByTestId(`calendar-issue-${span.id}`);
     fireEvent.dragStart(card);
     drop(screen.getByTestId("calendar-unscheduled"));
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
@@ -98,16 +98,16 @@ describe("calendar", () => {
     await waitFor(() =>
       expect(
         within(screen.getByTestId("calendar-unscheduled")).getByTestId(
-          `calendar-ticket-${span.id}`,
+          `calendar-issue-${span.id}`,
         ),
       ).toBeTruthy(),
     );
   });
 
   // AC 06-24
-  it("sets the date of an unscheduled ticket dropped on a day", async () => {
+  it("sets the date of an unscheduled issue dropped on a day", async () => {
     const { later } = await setup();
-    const card = await screen.findByTestId(`calendar-ticket-${later.id}`);
+    const card = await screen.findByTestId(`calendar-issue-${later.id}`);
     fireEvent.dragStart(card);
     drop(screen.getByTestId(`calendar-day-${today}`));
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
@@ -120,10 +120,10 @@ describe("calendar", () => {
   });
 
   // AC 06-24
-  it("asks for the visible days and, apart, for the tickets without the date", async () => {
+  it("asks for the visible days and, apart, for the issues without the date", async () => {
     const { index } = await setup();
     const queries = index.calls
-      .filter((c) => c.method === "listTickets")
+      .filter((c) => c.method === "listIssues")
       .map((c) => (c.input as { query: Record<string, unknown> }).query);
     expect(
       queries.some(
@@ -138,7 +138,7 @@ describe("calendar", () => {
   // AC 06-24
   it("shows other members' changes and moves a card to Unscheduled when its date is cleared", async () => {
     const { span, index } = await setup();
-    await screen.findByTestId(`calendar-ticket-${span.id}`);
+    await screen.findByTestId(`calendar-issue-${span.id}`);
     index.rows = index.rows.map((r) =>
       r.id === span.id ? { ...r, dueDate: null, headOperationIndex: 4 } : r,
     );
@@ -146,13 +146,13 @@ describe("calendar", () => {
       index.push({
         cursor: "1",
         reset: false,
-        changes: [{ kind: "TICKET", id: span.id, projectId: span.projectId }],
+        changes: [{ kind: "ISSUE", id: span.id, projectId: span.projectId }],
       }),
     );
     await waitFor(() =>
       expect(
         within(screen.getByTestId("calendar-unscheduled")).getByTestId(
-          `calendar-ticket-${span.id}`,
+          `calendar-issue-${span.id}`,
         ),
       ).toBeTruthy(),
     );
@@ -203,7 +203,7 @@ describe("calendar", () => {
   });
 
   // 06 "Calendar"
-  it("opens New ticket with the day in dateField from a day's +", async () => {
+  it("opens New issue with the day in dateField from a day's +", async () => {
     const { router } = await setup();
     fireEvent.click(
       screen.getByRole("button", {
@@ -212,7 +212,7 @@ describe("calendar", () => {
     );
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({
-        newTicket: "1",
+        newIssue: "1",
         group: `dueDate:${today}`,
       }),
     );

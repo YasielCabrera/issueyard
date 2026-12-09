@@ -10,7 +10,7 @@ export interface NotificationsTable {
   drive_id: string;
   address: string;
   project_id: string | null;
-  ticket_id: string | null;
+  issue_id: string | null;
   plan_id: string | null;
   comment_id: string | null;
   type: string;
@@ -26,9 +26,9 @@ export interface NotificationsTable {
   created_at: Timestamp;
 }
 
-/** What the notifier last saw of a ticket, to tell what an operation changed (11 "How the notifier works"). */
-export interface NotifierTicketTable {
-  ticket_id: string;
+/** What the notifier last saw of an issue, to tell what an operation changed (11 "How the notifier works"). */
+export interface NotifierIssueTable {
+  issue_id: string;
   workspace_id: string;
   project_id: string;
   status_id: string;
@@ -41,7 +41,7 @@ export interface NotifierTicketTable {
 
 export interface NotifierPlanTable {
   plan_id: string;
-  ticket_id: string;
+  issue_id: string;
   review_status: string;
   author_address: string | null;
   head_index: number;
@@ -90,7 +90,7 @@ export interface NotifierSyncErrorsTable {
 
 export interface DB {
   notifications: NotificationsTable;
-  notifier_ticket: NotifierTicketTable;
+  notifier_issue: NotifierIssueTable;
   notifier_plan: NotifierPlanTable;
   notifier_mentions: NotifierMentionsTable;
   notifier_access: NotifierAccessTable;

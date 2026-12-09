@@ -1,5 +1,5 @@
 /**
- * `iy_ticket_link` targets (10 "Link targets"). A pull request or a GitHub issue,
+ * `iy_issue_link` targets (10 "Link targets"). A pull request or a GitHub issue,
  * as `ref` or `url`, becomes the normalized key `<host>/<owner>/<repo>#<n>`
  * in lower case; the route doesn't ask GitHub whether it exists.
  */

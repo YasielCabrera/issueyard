@@ -6,7 +6,7 @@ export const membersStrings = {
   "members.remove": "Remove",
   "members.remove.title": "Remove {name}?",
   "members.remove.description":
-    "{name} loses access to this workspace and the projects in it. Their tickets and comments stay, shown as a former member. Their private views and agents are removed.",
+    "{name} loses access to this workspace and the projects in it. Their issues and comments stay, shown as a former member. Their private views and agents are removed.",
   "members.remove.confirm": "Remove member",
   "members.remove.working": "Removing…",
   "members.ownerOnly": "Only an owner changes an owner.",
@@ -19,7 +19,7 @@ export const membersStrings = {
   "workspace.leave.working": "Leaving…",
   "workspace.delete.title": "Delete workspace",
   "workspace.delete.description":
-    "Deletes {name}, every project and ticket, and removes every member. This can't be undone.",
+    "Deletes {name}, every project and issue, and removes every member. This can't be undone.",
   "workspace.delete.open": "Delete workspace",
   "workspace.delete.typeSlug": "Type {slug} to confirm",
   "workspace.delete.confirm": "Delete workspace",

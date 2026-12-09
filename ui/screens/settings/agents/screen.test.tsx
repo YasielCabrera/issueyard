@@ -56,7 +56,7 @@ function withAgent(
           label: "Claude Code on alice-laptop",
           appKey: DID,
           onBehalfOf,
-          access: "TICKETS",
+          access: "ISSUES",
           mayPostToGitHub: false,
           createdAt: AT,
           expiresAt,

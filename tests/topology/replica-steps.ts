@@ -1,6 +1,6 @@
 // What the replica tests of the topology share: a workspace on the hosted
 // Switchboard, desktops that replicate it through `attachReplica`, Connect
-// peers (a reactor built as Connect builds its own) that write tickets, and
+// peers (a reactor built as Connect builds its own) that write issues, and
 // the reads that tell what each side holds.
 import { reactorDriveDocumentModelModule } from "@powerhousedao/reactor-drive";
 import { generateId } from "document-model";
@@ -9,12 +9,12 @@ import {
   AccountV1,
   ProjectV1,
   ReactorGroupV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.ts";
-import { Ticket } from "../../document-models/ticket/index.ts";
-import { ticketPolicy } from "../../document-models/ticket/policy.ts";
+import { Issue } from "../../document-models/issue/index.ts";
+import { issuePolicy } from "../../document-models/issue/policy.ts";
 import type { RosterIds } from "../../document-models/shared/policy.ts";
 import {
   CLIENT_VERSION,
@@ -36,7 +36,7 @@ const MODELS = [
   ReactorGroupV1,
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 ];
@@ -68,28 +68,28 @@ export async function callIndex<T = Record<string, unknown>>(
 export type Row = { id: string; key: string | null; title: string };
 
 const LIST = `query ($workspaceId: PHID!) {
-  listTickets(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id key title }
   }
 }`;
 
-/** The ticket rows the index at `url` lists; none while it doesn't hold the workspace. */
+/** The issue rows the index at `url` lists; none while it doesn't hold the workspace. */
 export async function rowsAt(
   url: string,
   caller: TestIdentity,
   workspaceId: string,
 ): Promise<Row[]> {
-  const body = await callIndex<{ listTickets: { rows: Row[] } }>(
+  const body = await callIndex<{ listIssues: { rows: Row[] } }>(
     url,
     caller,
     LIST,
     { workspaceId },
   );
-  return body.data?.listTickets.rows ?? [];
+  return body.data?.listIssues.rows ?? [];
 }
 
 const RESOLVE = `query ($workspaceId: PHID!, $ref: String!) {
-  resolveRef(workspaceId: $workspaceId, ref: $ref) { kind ticketId key }
+  resolveRef(workspaceId: $workspaceId, ref: $ref) { kind issueId key }
 }`;
 
 export async function resolveAt(
@@ -99,7 +99,7 @@ export async function resolveAt(
   ref: string,
 ) {
   const body = await callIndex<{
-    resolveRef: { kind: string; ticketId: string | null; key: string | null };
+    resolveRef: { kind: string; issueId: string | null; key: string | null };
   }>(url, caller, RESOLVE, { workspaceId, ref });
   return body.data?.resolveRef;
 }
@@ -188,8 +188,8 @@ export async function readGlobal<T>({ peer, pull }: Connected, id: string) {
 type WorkspaceState = { rosters: RosterIds; switchboard: { address: string } };
 type Statuses = { statuses: { id: string; category: string }[] };
 
-/** What a Connect needs from the workspace and the project to write a ticket. */
-export async function ticketWriter(
+/** What a Connect needs from the workspace and the project to write an issue. */
+export async function issueWriter(
   connected: Connected,
   hosted: Hosted,
   projectId = hosted.projectId,
@@ -213,10 +213,10 @@ export async function ticketWriter(
     },
   );
   const todo = statuses.find((status) => status.category === "UNSTARTED")!;
-  const policy = ticketPolicy(workspace.rosters, workspace.switchboard.address);
+  const policy = issuePolicy(workspace.rosters, workspace.switchboard.address);
   return async (title: string) => {
     const { client } = connected.peer;
-    const draft = await client.read.newDocument("issueyard/ticket", {
+    const draft = await client.read.newDocument("issueyard/issue", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;
@@ -224,7 +224,7 @@ export async function ticketWriter(
     await added.readable;
     await (
       await client.write.execute(added.documentId, "main", [
-        Ticket.actions.initTicket({
+        Issue.actions.initIssue({
           projectId,
           title,
           description: "",

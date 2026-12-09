@@ -1,4 +1,4 @@
-// Cycles (09): list, timeline, detail, dialogs, ticket property.
+// Cycles (09): list, timeline, detail, dialogs, issue property.
 export const cyclesStrings = {
   "cycles.title": "Cycles",
   "cycles.new": "New cycle",
@@ -19,7 +19,7 @@ export const cyclesStrings = {
   "cycles.col.name": "Name",
   "cycles.col.dates": "Dates",
   "cycles.col.length": "Length",
-  "cycles.col.tickets": "Tickets",
+  "cycles.col.issues": "Issues",
   "cycles.col.progress": "Progress",
   "cycles.state.ACTIVE": "Active",
   "cycles.state.UPCOMING": "Upcoming",
@@ -27,14 +27,14 @@ export const cyclesStrings = {
   "cycles.length.weeks": "{count, plural, one {# week} other {# weeks}}",
   "cycles.length.days": "{count, plural, one {# day} other {# days}}",
   "cycles.progress": "{percent}%",
-  "cycles.progress.detail": "{percent}% · {completed} of {total} tickets",
+  "cycles.progress.detail": "{percent}% · {completed} of {total} issues",
   "cycles.progress.points": "{completed} of {total} pts",
   "cycles.daysLeft": "{count, plural, one {# day left} other {# days left}}",
   "cycles.finishedEarly": "Finished early on {date}",
   "cycles.menu": "Cycle actions",
   "cycles.action.edit": "Edit",
   "cycles.action.transfer":
-    "Transfer {count, plural, one {# ticket} other {# tickets}}",
+    "Transfer {count, plural, one {# issue} other {# issues}}",
   "cycles.action.finish": "Finish cycle",
   "cycles.action.startNext": "Start next cycle today",
   "cycles.action.delete": "Delete cycle",
@@ -60,33 +60,33 @@ export const cyclesStrings = {
   "cycles.error.generic": "The cycle couldn't be saved.",
   "cycles.finish.title": "Finish {name}?",
   "cycles.finish.description":
-    "It ends today and can't be reopened. Completed and canceled tickets stay in it.",
+    "It ends today and can't be reopened. Completed and canceled issues stay in it.",
   "cycles.finish.confirm": "Finish",
   "cycles.startNext.title": "Start {next} today?",
   "cycles.startNext.description":
-    "{name} ends now. {next} runs {range}, and its unfinished tickets move there.",
+    "{name} ends now. {next} runs {range}, and its unfinished issues move there.",
   "cycles.startNext.confirm": "Start next cycle",
   "cycles.delete.title": "Delete {name}?",
   "cycles.delete.description":
-    "{count, plural, =0 {No ticket is in it.} one {# ticket will have no cycle.} other {# tickets will have no cycle.}}",
+    "{count, plural, =0 {No issue is in it.} one {# issue will have no cycle.} other {# issues will have no cycle.}}",
   "cycles.delete.confirm": "Delete",
   "cycles.transfer.title":
-    "Transfer {count, plural, one {# ticket} other {# tickets}}",
+    "Transfer {count, plural, one {# issue} other {# issues}}",
   "cycles.transfer.description":
-    "Unfinished tickets of {name} move to the cycle you pick.",
+    "Unfinished issues of {name} move to the cycle you pick.",
   "cycles.transfer.target": "Move to",
   "cycles.transfer.none": "No cycle",
   "cycles.transfer.confirm": "Transfer",
   "cycles.transfer.progress": "Moved {done} of {total}",
   "cycles.transfer.done":
-    "Moved {count, plural, one {# ticket} other {# tickets}} to {target}",
+    "Moved {count, plural, one {# issue} other {# issues}} to {target}",
   "cycles.transfer.failed": "{key} didn't move: {reason}",
   "cycles.transfer.lookupFailed":
-    "Couldn't list the unfinished tickets to move: {reason}",
+    "Couldn't list the unfinished issues to move: {reason}",
   "cycles.transfer.offline":
-    "Transferring needs a connection. The unfinished tickets stayed where they were.",
-  "cycles.transfer.nothing": "No unfinished tickets.",
-  "cycles.detail.tickets": "Tickets",
+    "Transferring needs a connection. The unfinished issues stayed where they were.",
+  "cycles.transfer.nothing": "No unfinished issues.",
+  "cycles.detail.issues": "Issues",
   "cycles.detail.progress": "Progress",
   "cycles.detail.notFound": "This cycle doesn't exist.",
   "cycles.detail.back": "All cycles",

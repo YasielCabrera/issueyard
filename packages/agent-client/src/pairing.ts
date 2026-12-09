@@ -45,7 +45,7 @@ export type PairPoll =
   | {
       status: "approved";
       agentId: string;
-      access: "read-only" | "tickets";
+      access: "read-only" | "issues";
       address: string;
       workspace: { id: string; name: string; slug: string };
       projects: { key: string; name: string }[];

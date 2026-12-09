@@ -37,7 +37,7 @@ export function dragEdge(
 }
 
 /**
- * Dropping a ticket on a calendar day: `dateField` becomes that day, and the
+ * Dropping an issue on a calendar day: `dateField` becomes that day, and the
  * other date shifts with it so a start-to-due duration stays.
  */
 export function dropOnDay(

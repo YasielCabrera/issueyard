@@ -8,8 +8,8 @@ import {
   type WorkspaceRouteData,
 } from "../lib/workspace-attach.js";
 import { WorkspaceGate } from "../lib/workspace-shell.js";
-import { NewTicketHost } from "../screens/ticket/new-ticket-host.js";
-import { TicketPanelHost } from "../screens/ticket/ticket-panel.js";
+import { NewIssueHost } from "../screens/issue/new-issue-host.js";
+import { IssuePanelHost } from "../screens/issue/issue-panel.js";
 import { WorkspaceHome } from "../screens/views/screens.js";
 import { t } from "../strings/index.js";
 import { ContentSkeleton } from "./content-skeleton.js";
@@ -64,10 +64,10 @@ export function WorkspaceRouteBody(props: {
         <LayoutOutlet index={<ScreenPlaceholder screen="screen.workspace" />} />
       }
     >
-      <NewTicketHost>
+      <NewIssueHost>
         <LayoutOutlet index={<WorkspaceHome />} />
-        <TicketPanelHost />
-      </NewTicketHost>
+        <IssuePanelHost />
+      </NewIssueHost>
     </WorkspaceGate>
   );
 }

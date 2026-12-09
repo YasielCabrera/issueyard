@@ -2,10 +2,10 @@
 import { cleanup, screen } from "@testing-library/react";
 import { locatePlanAnchor, planThreads } from "@issueyard/plan-anchors";
 import { afterEach, describe, expect, it } from "vitest";
-import { ticketKey } from "../../lib/workspace.js";
-import { project, ticket } from "../testing/documents.js";
+import { issueKey } from "../../lib/workspace.js";
+import { project, issue } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
-import type { MarkdownContext } from "../ticket/markdown.js";
+import type { MarkdownContext } from "../issue/markdown.js";
 import { draftAnchor, passageRange, selectionDraft } from "./anchors.js";
 import { PlanMarkdown, type MarginBlock } from "./markdown.js";
 
@@ -17,11 +17,11 @@ function context(): MarkdownContext {
   const iy = project({ key: "IY" });
   return {
     slug: "acme",
-    ticketId: "x",
+    issueId: "x",
     projects: [iy],
-    tickets: [ticket({ projectId: iy.header.id, number: 42 })],
+    issues: [issue({ projectId: iy.header.id, number: 42 })],
     attachments: [{ ref: REF, name: "a.png", mimeType: "image/png" }],
-    keyOf: (t) => ticketKey("IY", t.state.global.number, t.header.id),
+    keyOf: (t) => issueKey("IY", t.state.global.number, t.header.id),
   };
 }
 

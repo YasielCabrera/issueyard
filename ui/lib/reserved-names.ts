@@ -30,7 +30,7 @@ export const RESERVED_PROJECT_KEYS: readonly string[] = [
   "MY",
   "ALL",
   "INBOX",
-  "TICKET",
+  "ISSUE",
   "SETTINGS",
   "DASHBOARDS",
 ];

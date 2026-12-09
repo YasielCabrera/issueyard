@@ -89,7 +89,7 @@ describe("routing a delivery", () => {
     const { api, web, installationId } = await hosted();
     world.github.editGitHubIssue(api, 1, { title: "Renamed on GitHub" });
     world.github.editGitHubIssue(web, 1, { title: "Not announced" });
-    const before = world.ticketOfGitHubIssue(1, api.id)!;
+    const before = world.issueOfGitHubIssue(1, api.id)!;
     expect(before.title).toBe("Issue 1");
 
     const answer = await send("issues-edited", {
@@ -98,10 +98,10 @@ describe("routing a delivery", () => {
       issue: 1,
     });
     expect(answer.status).toBe(200);
-    expect(world.ticket(before.id).title).toBe("Issue 1");
+    expect(world.issue(before.id).title).toBe("Issue 1");
     await world.advance(5_000, 1_000);
-    expect(world.ticket(before.id).title).toBe("Renamed on GitHub");
-    expect(world.ticketOfGitHubIssue(1, web.id)!.title).toBe("Page 1");
+    expect(world.issue(before.id).title).toBe("Renamed on GitHub");
+    expect(world.issueOfGitHubIssue(1, web.id)!.title).toBe("Page 1");
   });
 
   // AC 08-43, AC 14-13
@@ -110,7 +110,7 @@ describe("routing a delivery", () => {
     const other = world.github.addRepo({ owner: "acme", name: "docs" });
     world.github.editGitHubIssue(api, 1, { title: "Renamed on GitHub" });
     const requests = world.github.log.length;
-    const titles = world.tickets().map((ticket) => ticket.title);
+    const titles = world.issues().map((issue) => issue.title);
 
     for (const [fixture, target] of [
       ["issues-edited", { repoId: other.id, installationId }],
@@ -125,7 +125,7 @@ describe("routing a delivery", () => {
     }
     await world.advance(10_000, 1_000);
     expect(world.github.log.length).toBe(requests);
-    expect(world.tickets().map((ticket) => ticket.title)).toEqual(titles);
+    expect(world.issues().map((issue) => issue.title)).toEqual(titles);
     for (const row of (await world.service.status(WORKSPACE_ID)).repositories)
       expect(row.lastDeliveryAt).toBeNull();
   });
@@ -134,7 +134,7 @@ describe("routing a delivery", () => {
   it("lets a hand-made repository endpoint act only on its own repository, with no installation", async () => {
     const { api, web, apiId } = await hosted();
     world.github.editGitHubIssue(api, 1, { title: "Renamed on GitHub" });
-    const ticket = world.ticketOfGitHubIssue(1, api.id)!;
+    const issue = world.issueOfGitHubIssue(1, api.id)!;
 
     await send(
       "issues-edited",
@@ -142,7 +142,7 @@ describe("routing a delivery", () => {
       repoEndpoint(apiId),
     );
     await world.advance(5_000, 1_000);
-    expect(world.ticket(ticket.id).title).toBe("Issue 1");
+    expect(world.issue(issue.id).title).toBe("Issue 1");
 
     await send(
       "issues-edited",
@@ -150,7 +150,7 @@ describe("routing a delivery", () => {
       repoEndpoint(apiId),
     );
     await world.advance(5_000, 1_000);
-    expect(world.ticket(ticket.id).title).toBe("Renamed on GitHub");
+    expect(world.issue(issue.id).title).toBe("Renamed on GitHub");
   });
 
   it("runs one sync for deliveries inside the debounce, and answers a ping with 200", async () => {
@@ -201,8 +201,8 @@ describe("deletions polling can't see", () => {
   // AC 08-45
   it("stops tracking a deleted GitHub issue at once, without waiting for the 6 h check", async () => {
     const { api, installationId } = await hosted();
-    const ticket = world.ticketOfGitHubIssue(2, api.id)!;
-    expect(world.ticket(ticket.id).github!.tracking).toBe("TRACKED");
+    const issue = world.issueOfGitHubIssue(2, api.id)!;
+    expect(world.issue(issue.id).github!.tracking).toBe("TRACKED");
     world.github.deleteGitHubIssue(api, 2);
     const answer = await send("issues-deleted", {
       repoId: api.id,
@@ -210,11 +210,11 @@ describe("deletions polling can't see", () => {
       issue: 2,
     });
     expect(answer.status).toBe(200);
-    expect(world.ticket(ticket.id).github).toMatchObject({
+    expect(world.issue(issue.id).github).toMatchObject({
       tracking: "STOPPED",
       stoppedReason: "DELETED",
     });
-    expect(world.ticketOfGitHubIssue(1, api.id)!.github!.tracking).toBe(
+    expect(world.issueOfGitHubIssue(1, api.id)!.github!.tracking).toBe(
       "TRACKED",
     );
   });
@@ -225,8 +225,8 @@ describe("deletions polling can't see", () => {
     const remote = world.github.addComment(api, 1, { body: "Soon gone" });
     await world.service.scheduler.runNow(apiId, true);
     await world.settle();
-    const first = world.ticketOfGitHubIssue(1, api.id)!;
-    expect(world.ticket(first.id).comments).toHaveLength(1);
+    const first = world.issueOfGitHubIssue(1, api.id)!;
+    expect(world.issue(first.id).comments).toHaveLength(1);
     world.github.deleteComment(api, remote.id);
     await send("issue_comment-deleted", {
       repoId: api.id,
@@ -234,16 +234,16 @@ describe("deletions polling can't see", () => {
       issue: 1,
       commentId: remote.id,
     });
-    expect(world.ticket(first.id).comments[0].deletedAt).not.toBeNull();
+    expect(world.issue(first.id).comments[0].deletedAt).not.toBeNull();
 
-    const second = world.ticketOfGitHubIssue(2, api.id)!;
+    const second = world.issueOfGitHubIssue(2, api.id)!;
     const moved = world.github.transferGitHubIssue(api, 2, web);
     await send("issues-transferred", {
       repoId: api.id,
       installationId,
       issue: 2,
     });
-    expect(world.ticket(second.id).github).toMatchObject({
+    expect(world.issue(second.id).github).toMatchObject({
       githubRepoId: web.id,
       number: moved.number,
       tracking: "TRACKED",
@@ -293,7 +293,7 @@ describe("the team's app", () => {
       .requests()
       .filter((request) => request.status === 401);
     expect(unauthorized).toEqual([]);
-    expect(world.ticketOfGitHubIssue(1, api.id)).toBeDefined();
+    expect(world.issueOfGitHubIssue(1, api.id)).toBeDefined();
 
     await world.advance(56 * 60_000, 60_000);
     expect(mintedTokens(world.github)).toBe(2);

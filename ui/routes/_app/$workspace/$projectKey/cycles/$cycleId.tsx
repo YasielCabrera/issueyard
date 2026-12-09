@@ -20,7 +20,7 @@ function CycleScreen() {
     <ProjectScope projectKey={projectKey}>
       <CycleDetailRoute
         cycleId={cycleId}
-        tab={tab ?? "tickets"}
+        tab={tab ?? "issues"}
         onTab={(next) =>
           void navigate({ search: { tab: next }, replace: true })
         }

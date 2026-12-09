@@ -21,7 +21,7 @@ import {
   type FilterContext,
 } from "../../../../packages/filters/src/sql.js";
 import { cycleState } from "../../../../packages/planning/src/index.js";
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import type { Scope } from "./groups.js";
 import { viewerClock } from "./query.js";
 import type { ProjectInfo, ViewsWorkspace } from "./workspace.js";
@@ -131,7 +131,7 @@ const NO_VALUES = new Set(["is_set", "is_not_set"]);
 export const isEffective = (c: FilterCondition) =>
   NO_VALUES.has(c.op) || c.values.length > 0;
 
-/** Two sets select the same tickets when their effective conditions match, ids aside. */
+/** Two sets select the same issues when their effective conditions match, ids aside. */
 export function sameFilters(a: FilterSet, b: FilterSet): boolean {
   const shape = (set: FilterSet) => {
     const conditions = set.conditions
@@ -177,7 +177,7 @@ export function featuresIn(data: ViewsWorkspace, scope: Scope) {
     cycles: on("cycles"),
     initiatives: on("initiatives"),
     estimates: on("estimates"),
-    subTickets: on("subTickets"),
+    subIssues: on("subIssues"),
   };
 }
 
@@ -228,8 +228,8 @@ export function matchContext(
   };
 }
 
-/** A ticket's index row as the shared matcher reads it. */
-function matchRow(row: TicketRow, context: MatchContext): MatchRow {
+/** An issue's index row as the shared matcher reads it. */
+function matchRow(row: IssueRow, context: MatchContext): MatchRow {
   return {
     ...row,
     statusName: context.statusName(row.projectId, row.statusId) ?? null,
@@ -279,7 +279,7 @@ function matchRow(row: TicketRow, context: MatchContext): MatchRow {
 
 /** Whether `row` matches every set (06: fixed and effective sets are AND-ed). */
 export function matchesFilters(
-  row: TicketRow,
+  row: IssueRow,
   sets: readonly FilterSet[],
   context: MatchContext,
 ): boolean {

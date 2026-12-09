@@ -119,8 +119,8 @@ export const projectById = (data: ViewsWorkspace, id: string) =>
 export const mergeKey = (status: Pick<StatusInfo, "category" | "name">) =>
   `${status.category}:${status.name.toLowerCase()}`;
 
-/** A ticket's key, or its provisional key before the allocator numbers it (05). */
-export function ticketKey(
+/** An issue's key, or its provisional key before the allocator numbers it (05). */
+export function issueKey(
   row: { key?: string | null; id: string; projectId: string },
   data: ViewsWorkspace,
 ) {

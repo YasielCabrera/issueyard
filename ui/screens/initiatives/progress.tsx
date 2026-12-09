@@ -1,6 +1,6 @@
-// The Progress tab of an initiative (09 "Initiative detail"): ticket counts
+// The Progress tab of an initiative (09 "Initiative detail"): issue counts
 // by status category, one row per linked project, the time frame meter, the
-// burn-up chart and the 20 latest activity rows of its tickets.
+// burn-up chart and the 20 latest activity rows of its issues.
 import { AppLink, paths } from "../../lib/links.js";
 import { cn } from "../../lib/utils.js";
 import { formatRelative, t } from "../../strings/index.js";
@@ -186,14 +186,11 @@ export function InitiativeProgress(props: {
                     )}
                   </span>
                   <AppLink
-                    href={paths.ticket(
-                      data.slug,
-                      item.ticketKey ?? item.ticketId,
-                    )}
+                    href={paths.issue(data.slug, item.issueKey ?? item.issueId)}
                     className="min-w-0 truncate hover:underline"
                   >
-                    {item.ticketKey ? `${item.ticketKey} ` : ""}
-                    {item.ticketTitle}
+                    {item.issueKey ? `${item.issueKey} ` : ""}
+                    {item.issueTitle}
                   </AppLink>
                   <span className="ms-auto shrink-0 text-xs text-muted-foreground">
                     {formatRelative(item.at, props.now)}

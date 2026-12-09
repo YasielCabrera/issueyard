@@ -1,4 +1,4 @@
-import { Ticket } from "document-models/ticket";
+import { Issue } from "document-models/issue";
 import { Eye, EyeOff, Users } from "lucide-react";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -13,19 +13,19 @@ import {
   effectiveWatchers,
   watchInputOf,
 } from "../../../packages/notify/src/index.js";
-import { Row, Trigger, type PropertyProps } from "../ticket/properties.js";
-import { permissions, type TicketScope } from "../ticket/scope.js";
+import { Row, Trigger, type PropertyProps } from "../issue/properties.js";
+import { permissions, type IssueScope } from "../issue/scope.js";
 import { memberName } from "./format.js";
 
-/** The ticket's effective watchers (11 "Watchers and auto-watch"), as the notifier computes them. */
-export function watchersOf(scope: TicketScope) {
+/** The issue's effective watchers (11 "Watchers and auto-watch"), as the notifier computes them. */
+export function watchersOf(scope: IssueScope) {
   const ws = scope.workspace.state.global;
   const members = ws.members.map((m) => ({
     address: m.address,
     handle: m.handle,
     githubLogin: m.githubLogin,
   }));
-  const input = watchInputOf(scope.ticket.state.global, {
+  const input = watchInputOf(scope.issue.state.global, {
     members,
     agents: ws.agents.map((a) => ({
       appKey: a.appKey,
@@ -46,7 +46,7 @@ export function watchersOf(scope: TicketScope) {
  * the signer, so this helper refuses another address for a non-admin (R4).
  */
 export function watchAction(
-  scope: Pick<TicketScope, "me" | "role">,
+  scope: Pick<IssueScope, "me" | "role">,
   address: string,
   subscribe: boolean,
 ) {
@@ -54,8 +54,8 @@ export function watchAction(
   if (!own && !atLeast(scope.role, "admin"))
     throw new Error(t("watch.elsewhereRefused"));
   return subscribe
-    ? Ticket.actions.watch({ address, at: at() })
-    : Ticket.actions.unwatch({ address, at: at() });
+    ? Issue.actions.watch({ address, at: at() })
+    : Issue.actions.unwatch({ address, at: at() });
 }
 
 /** Watching (05 "Editing", 11): the toggle shows the effective state and writes the opposite entry. */
@@ -76,11 +76,11 @@ export function WatchingControl(props: PropertyProps) {
       !list.some((w) => w.address === m.address.toLowerCase()),
   );
   return (
-    <Row layout={layout} label={t("ticket.property.watching")}>
+    <Row layout={layout} label={t("issue.property.watching")}>
       <div className="flex items-center gap-1">
         <Trigger
           layout={layout}
-          label={watching ? t("ticket.watch.stop") : t("ticket.watch.start")}
+          label={watching ? t("issue.watch.stop") : t("issue.watch.start")}
           readOnly={readOnly}
           aria-pressed={watching}
           onClick={() => me && write(me, !watching)}
@@ -92,8 +92,8 @@ export function WatchingControl(props: PropertyProps) {
           )}
           <span>
             {watching
-              ? t("ticket.watch.watching")
-              : t("ticket.watch.notWatching")}
+              ? t("issue.watch.watching")
+              : t("issue.watch.notWatching")}
           </span>
         </Trigger>
         <Popover>

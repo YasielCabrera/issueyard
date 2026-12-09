@@ -1,5 +1,5 @@
 import { useReactorClient } from "../../lib/reactor.js";
-import { Ticket } from "document-models/ticket";
+import { Issue } from "document-models/issue";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
@@ -21,7 +21,7 @@ type Writer = {
     execute(
       id: string,
       branch: string,
-      actions: ReturnType<typeof Ticket.actions.setCycle>[],
+      actions: ReturnType<typeof Issue.actions.setCycle>[],
     ): Promise<{ written: Promise<unknown> }>;
   };
 };
@@ -34,16 +34,16 @@ export type TransferResult = {
 const BATCH = 10;
 
 /**
- * One `SET_CYCLE` per ticket through the browser reactor, signed by the user
- * (09 "Transfer unfinished tickets"). Each ticket stands alone, so a transfer
+ * One `SET_CYCLE` per issue through the browser reactor, signed by the user
+ * (09 "Transfer unfinished issues"). Each issue stands alone, so a transfer
  * that stops leaves the rest for the next run.
  */
-export async function transferTickets(options: {
+export async function transferIssues(options: {
   client: Writer;
   ids: readonly string[];
   cycleId: string | null;
-  /** Names the failed tickets by key; without it, or for a ticket it can't name, the id stands in. */
-  keys?: Pick<CyclesApi, "ticketKeys">;
+  /** Names the failed issues by key; without it, or for an issue it can't name, the id stands in. */
+  keys?: Pick<CyclesApi, "issueKeys">;
   onProgress?: (done: number) => void;
 }): Promise<TransferResult> {
   const result: TransferResult = { moved: [], failed: [] };
@@ -52,7 +52,7 @@ export async function transferTickets(options: {
       options.ids.slice(start, start + BATCH).map(async (id) => {
         try {
           const handle = await options.client.write.execute(id, "main", [
-            Ticket.actions.setCycle({
+            Issue.actions.setCycle({
               cycleId: options.cycleId,
               at: new Date().toISOString(),
             }),
@@ -72,7 +72,7 @@ export async function transferTickets(options: {
   }
   if (result.failed.length > 0 && options.keys) {
     const keys: Record<string, string> = await options.keys
-      .ticketKeys(result.failed.map((failure) => failure.id))
+      .issueKeys(result.failed.map((failure) => failure.id))
       .catch(() => ({}));
     for (const failure of result.failed)
       failure.key = keys[failure.id] ?? failure.id;
@@ -80,7 +80,7 @@ export async function transferTickets(options: {
   return result;
 }
 
-/** Moves the unfinished tickets of `cycleId` without asking, as Start next does. */
+/** Moves the unfinished issues of `cycleId` without asking, as Start next does. */
 export async function transferAll(options: {
   api: CyclesApi;
   client: Writer;
@@ -91,7 +91,7 @@ export async function transferAll(options: {
 }): Promise<TransferResult | null> {
   let ids: string[];
   try {
-    ids = await options.api.unfinishedTicketIds(
+    ids = await options.api.unfinishedIssueIds(
       options.projectId,
       options.fromCycleId,
     );
@@ -103,7 +103,7 @@ export async function transferAll(options: {
     );
     return null;
   }
-  const result = await transferTickets({
+  const result = await transferIssues({
     client: options.client,
     ids,
     cycleId: options.toCycleId,
@@ -151,7 +151,7 @@ export function TransferDialog(props: {
   useEffect(() => {
     setTarget(earliestUpcoming?.id ?? NONE);
     void props.api
-      ?.unfinishedTicketIds(props.projectId, props.source.id)
+      ?.unfinishedIssueIds(props.projectId, props.source.id)
       .then(setIds);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.source.id]);
@@ -160,7 +160,7 @@ export function TransferDialog(props: {
   const run = async () => {
     if (!client || !ids) return;
     setProgress(0);
-    const outcome = await transferTickets({
+    const outcome = await transferIssues({
       client,
       ids,
       cycleId: target === NONE ? null : target,
@@ -176,7 +176,7 @@ export function TransferDialog(props: {
     props.onDone?.(outcome);
     if (outcome.failed.length === 0) return props.onClose();
     setIds(
-      await props.api?.unfinishedTicketIds(props.projectId, props.source.id),
+      await props.api?.unfinishedIssueIds(props.projectId, props.source.id),
     );
     setProgress(undefined);
   };

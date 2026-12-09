@@ -1,10 +1,10 @@
-// The calendar layout (06 "Calendar"): tickets on the day of `dateField`,
+// The calendar layout (06 "Calendar"): issues on the day of `dateField`,
 // and an Unscheduled panel for those without one. Each drop is one SET_DATES.
 import { Plus } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Button } from "../../components/ui/button.js";
 import { addDays } from "../../../packages/planning/src/index.js";
-import type { TicketRow } from "../../lib/index-api.js";
+import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, t } from "../../strings/index.js";
 import type { CalendarDisplay } from "./model/display.js";
@@ -14,7 +14,7 @@ import {
   type DateField,
   type Dates,
 } from "./model/dates-drag.js";
-import { ticketKey, type ViewsWorkspace } from "./model/workspace.js";
+import { issueKey, type ViewsWorkspace } from "./model/workspace.js";
 
 const PRIORITY_RANK: Record<string, number> = {
   URGENT: 0,
@@ -68,14 +68,14 @@ export const shiftMonth = (day: string, delta: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-const datesOf = (row: TicketRow): Dates => ({
+const datesOf = (row: IssueRow): Dates => ({
   startDate: row.startDate ?? null,
   dueDate: row.dueDate ?? null,
 });
 
 export function CalendarLayout(props: {
-  rows: readonly TicketRow[];
-  unscheduled: readonly TicketRow[];
+  rows: readonly IssueRow[];
+  unscheduled: readonly IssueRow[];
   /** More rows without a date than the panel has loaded. */
   moreUnscheduled: boolean;
   /** The day grid holds only the first page of what the window matches. */
@@ -86,29 +86,29 @@ export function CalendarLayout(props: {
   anchor: string;
   today: string;
   canEdit: boolean;
-  onDates: (row: TicketRow, dates: Dates) => void;
-  onOpen: (row: TicketRow) => void;
-  onNewTicket: (day: string) => void;
+  onDates: (row: IssueRow, dates: Dates) => void;
+  onOpen: (row: IssueRow) => void;
+  onNewIssue: (day: string) => void;
   onAnchor: (day: string) => void;
   onShowUnscheduled: (show: boolean) => void;
   onMoreUnscheduled: () => void;
 }) {
   const field: DateField = props.display.dateField;
   const days = calendarDays(props.display, props.anchor, props.weekStart);
-  const [dragging, setDragging] = useState<TicketRow>();
+  const [dragging, setDragging] = useState<IssueRow>();
   const [expanded, setExpanded] = useState<string>();
-  const byDay = new Map<string, TicketRow[]>();
+  const byDay = new Map<string, IssueRow[]>();
   for (const row of props.rows) {
     const day = row[field];
     if (!day) continue;
     byDay.set(day, [...(byDay.get(day) ?? []), row]);
   }
-  const order = (rows: TicketRow[]) =>
+  const order = (rows: IssueRow[]) =>
     [...rows].sort(
       (a, b) =>
         (PRIORITY_RANK[a.priority] ?? 4) - (PRIORITY_RANK[b.priority] ?? 4) ||
-        ticketKey(a, props.data).localeCompare(
-          ticketKey(b, props.data),
+        issueKey(a, props.data).localeCompare(
+          issueKey(b, props.data),
           undefined,
           { numeric: true },
         ),
@@ -143,12 +143,12 @@ export function CalendarLayout(props: {
         : addDays(props.anchor, sign * stepDays),
     );
 
-  const card = (row: TicketRow) => (
+  const card = (row: IssueRow) => (
     <button
       key={row.id}
       type="button"
       draggable={props.canEdit}
-      data-testid={`calendar-ticket-${row.id}`}
+      data-testid={`calendar-issue-${row.id}`}
       onDragStart={() => setDragging(row)}
       onDragEnd={() => setDragging(undefined)}
       onClick={() => props.onOpen(row)}
@@ -157,7 +157,7 @@ export function CalendarLayout(props: {
       {row.title}
     </button>
   );
-  const drop = (compute: (row: TicketRow) => Dates | null, row?: TicketRow) => {
+  const drop = (compute: (row: IssueRow) => Dates | null, row?: IssueRow) => {
     const target = row ?? dragging;
     setDragging(undefined);
     if (!target) return;
@@ -260,7 +260,7 @@ export function CalendarLayout(props: {
                       aria-label={t("views.calendar.add", {
                         date: formatDate(first),
                       })}
-                      onClick={() => props.onNewTicket(first)}
+                      onClick={() => props.onNewIssue(first)}
                     >
                       <Plus />
                     </Button>

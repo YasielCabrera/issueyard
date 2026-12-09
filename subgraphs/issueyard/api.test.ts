@@ -4,8 +4,8 @@ import {
 } from "../../packages/agent-client/src/version.js";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { Issue } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import {
   RenownDouble,
   testWallet,
@@ -21,11 +21,11 @@ type Data = {
   createAccount: { address: string; documentId: string };
   createWorkspace: { workspaceId: string; driveId: string };
   createProject: { projectId: string };
-  listTickets: {
+  listIssues: {
     rows: { id: string; key: string | null; title: string }[];
     hasMore: boolean;
   };
-  resolveRef: { kind: string; ticketId: string | null; key: string | null };
+  resolveRef: { kind: string; issueId: string | null; key: string | null };
 };
 
 type Result = {
@@ -69,12 +69,12 @@ const SET_KEY = `mutation ($workspaceId: PHID!, $projectId: PHID!, $key: String!
   setProjectKey(workspaceId: $workspaceId, projectId: $projectId, key: $key)
 }`;
 const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listTickets(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id key title } hasMore
   }
 }`;
 const RESOLVE = `query ($workspaceId: PHID!, $ref: String!) {
-  resolveRef(workspaceId: $workspaceId, ref: $ref) { kind ticketId key }
+  resolveRef(workspaceId: $workspaceId, ref: $ref) { kind issueId key }
 }`;
 
 async function until<T>(
@@ -124,7 +124,7 @@ afterAll(async () => {
 describe("issueyard subgraph on a Switchboard", () => {
   let workspaceId = "";
   let projectId = "";
-  let ticketId = "";
+  let issueId = "";
 
   // AC 04-3
   it("creates the caller's account and a workspace with the caller as its only owner", async () => {
@@ -211,10 +211,10 @@ describe("issueyard subgraph on a Switchboard", () => {
   }, 30_000);
 
   // AC 18-6
-  it("lists a new project at once and a new ticket within 2 seconds", async () => {
+  it("lists a new project at once and a new issue within 2 seconds", async () => {
     const empty = await call(LIST, { workspaceId, projectId }, alice);
     expect(empty).toEqual({
-      data: { listTickets: { rows: [], hasMore: false } },
+      data: { listIssues: { rows: [], hasMore: false } },
       errors: [],
     });
 
@@ -222,7 +222,7 @@ describe("issueyard subgraph on a Switchboard", () => {
     const { rosters, switchboard: bot } = (
       workspace.state as unknown as {
         global: {
-          rosters: Parameters<typeof ticketPolicy>[0];
+          rosters: Parameters<typeof issuePolicy>[0];
           switchboard: { address: string };
         };
       }
@@ -233,24 +233,21 @@ describe("issueyard subgraph on a Switchboard", () => {
         global: { statuses: { id: string; category: string }[] };
       }
     ).global.statuses.find((status) => status.category === "UNSTARTED")!;
-    const policy = ticketPolicy(rosters, bot.address);
-    const ticket = await switchboard.client.read.newDocument(
-      "issueyard/ticket",
-      {
-        initialState: { auth: policy },
-      },
-    );
-    (ticket.state as { auth?: unknown }).auth = policy;
+    const policy = issuePolicy(rosters, bot.address);
+    const issue = await switchboard.client.read.newDocument("issueyard/issue", {
+      initialState: { auth: policy },
+    });
+    (issue.state as { auth?: unknown }).auth = policy;
     const added = await switchboard.client.write.drives.addFile(
       (await switchboard.client.read.get("acme")).header.id,
-      ticket,
+      issue,
     );
     await added.readable;
-    ticketId = added.documentId;
-    const write = await switchboard.client.write.execute(ticketId, "main", [
-      Ticket.actions.initTicket({
+    issueId = added.documentId;
+    const write = await switchboard.client.write.execute(issueId, "main", [
+      Issue.actions.initIssue({
         projectId,
-        title: "First ticket",
+        title: "First issue",
         description: "",
         revisionId: generateId(),
         statusId: todo.id,
@@ -264,19 +261,19 @@ describe("issueyard subgraph on a Switchboard", () => {
     const started = Date.now();
     const listed = await until(
       () => call(LIST, { workspaceId, projectId }, alice),
-      (result) => result.data?.listTickets.rows.length === 1,
+      (result) => result.data?.listIssues.rows.length === 1,
       2000,
     );
-    expect(listed.data!.listTickets.rows).toMatchObject([
-      { id: ticketId, title: "First ticket" },
+    expect(listed.data!.listIssues.rows).toMatchObject([
+      { id: issueId, title: "First issue" },
     ]);
     expect(Date.now() - started).toBeLessThanOrEqual(2000);
     const numbered = await until(
       () => call(LIST, { workspaceId, projectId }, alice),
-      (result) => result.data?.listTickets.rows[0]?.key === "IY-1",
+      (result) => result.data?.listIssues.rows[0]?.key === "IY-1",
       5000,
     );
-    expect(numbered.data!.listTickets.rows[0].key).toBe("IY-1");
+    expect(numbered.data!.listIssues.rows[0].key).toBe("IY-1");
   }, 30_000);
 
   // AC 18-3, AC 02-6
@@ -303,7 +300,7 @@ describe("issueyard subgraph on a Switchboard", () => {
     expect(
       codeOf(
         await call(
-          `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${ticketId}") }`,
+          `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${issueId}") }`,
         ),
       ),
     ).toBe("UNAUTHENTICATED");
@@ -334,7 +331,7 @@ describe("issueyard subgraph on a Switchboard", () => {
     expect(
       codeOf(
         await call(
-          `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${ticketId}") }`,
+          `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${issueId}") }`,
           {},
           bob,
         ),
@@ -372,30 +369,27 @@ describe("issueyard subgraph on a Switchboard", () => {
   }, 30_000);
 
   // AC 04-18
-  it("keeps a ticket born off its template out of lists, and lets an admin delete it", async () => {
+  it("keeps an issue born off its template out of lists, and lets an admin delete it", async () => {
     const workspace = await switchboard.client.read.get(workspaceId);
     const { rosters, switchboard: bot } = (
       workspace.state as unknown as {
         global: {
-          rosters: Parameters<typeof ticketPolicy>[0];
+          rosters: Parameters<typeof issuePolicy>[0];
           switchboard: { address: string };
         };
       }
     ).global;
     const policy = {
-      ...ticketPolicy(rosters, bot.address),
+      ...issuePolicy(rosters, bot.address),
       creator: { address: bob.address },
     };
-    const ticket = await switchboard.client.read.newDocument(
-      "issueyard/ticket",
-      {
-        initialState: { auth: policy },
-      } as never,
-    );
-    (ticket.state as { auth?: unknown }).auth = policy;
+    const issue = await switchboard.client.read.newDocument("issueyard/issue", {
+      initialState: { auth: policy },
+    } as never);
+    (issue.state as { auth?: unknown }).auth = policy;
     const added = await switchboard.client.write.drives.addFile(
       (await switchboard.client.read.get("acme")).header.id,
-      ticket,
+      issue,
     );
     await added.readable;
     const project = await switchboard.client.read.get(projectId);
@@ -404,7 +398,7 @@ describe("issueyard subgraph on a Switchboard", () => {
     ).global.statuses[1].id;
     await (
       await switchboard.client.write.execute(added.documentId, "main", [
-        Ticket.actions.initTicket({
+        Issue.actions.initIssue({
           projectId,
           title: "Off template",
           description: "",
@@ -427,7 +421,7 @@ describe("issueyard subgraph on a Switchboard", () => {
     );
     expect(codeOf(refused)).toBe("FORBIDDEN");
     const listed = await call(LIST, { workspaceId, projectId }, alice);
-    expect(listed.data!.listTickets.rows.map((row) => row.id)).not.toContain(
+    expect(listed.data!.listIssues.rows.map((row) => row.id)).not.toContain(
       added.documentId,
     );
     expect(
@@ -449,8 +443,8 @@ describe("issueyard subgraph on a Switchboard", () => {
       ).indexStatus.cursor;
     const before = await cursorOf();
     await (
-      await switchboard.client.write.execute(ticketId, "main", [
-        Ticket.actions.setTitle({
+      await switchboard.client.write.execute(issueId, "main", [
+        Issue.actions.setTitle({
           title: "Renamed",
           at: new Date().toISOString(),
         }),
@@ -461,7 +455,7 @@ describe("issueyard subgraph on a Switchboard", () => {
   }, 30_000);
 
   // AC 18-5
-  it("answers NOT_FOUND to a caller outside the workspace, and DELETED for a deleted ticket's key", async () => {
+  it("answers NOT_FOUND to a caller outside the workspace, and DELETED for a deleted issue's key", async () => {
     const carol = await renown.identity("carol", "user");
     expect(
       codeOf(await call(RESOLVE, { workspaceId, ref: "IY-1" }, carol)),
@@ -473,10 +467,10 @@ describe("issueyard subgraph on a Switchboard", () => {
     expect(
       await call(RESOLVE, { workspaceId, ref: "iy-1" }, alice),
     ).toMatchObject({
-      data: { resolveRef: { kind: "TICKET", ticketId, key: "IY-1" } },
+      data: { resolveRef: { kind: "ISSUE", issueId, key: "IY-1" } },
     });
     const deleted = await call(
-      `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${ticketId}") }`,
+      `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${issueId}") }`,
       {},
       alice,
     );

@@ -1,6 +1,6 @@
 /**
  * The filter schema of 06 "Filter schema": one filter set, as stored in
- * `view.filters`, sent in `TicketQuery.filters`, kept in a dashboard
+ * `view.filters`, sent in `IssueQuery.filters`, kept in a dashboard
  * widget's `filters`, and matched by the client for local overlays.
  */
 
@@ -26,7 +26,7 @@ export type Availability =
   | "workspace-scope"
   | "cycles"
   | "initiatives"
-  | "sub-tickets"
+  | "sub-issues"
   | "estimates";
 
 export const FIELDS = {
@@ -40,7 +40,7 @@ export const FIELDS = {
   labels: { kind: "set", available: "always" },
   cycle: { kind: "set", available: "cycles" },
   initiative: { kind: "set", available: "initiatives" },
-  parent: { kind: "set", available: "sub-tickets" },
+  parent: { kind: "set", available: "sub-issues" },
   blocked: { kind: "boolean", available: "always" },
   source: { kind: "set", available: "always" },
   githubRepo: { kind: "set", available: "always" },
@@ -64,7 +64,7 @@ export const FIELDS = {
 export type FilterField = keyof typeof FIELDS;
 export type KindOf<F extends FilterField> = (typeof FIELDS)[F]["kind"];
 
-/** Fields whose ticket can hold several values; "has" means at least one. */
+/** Fields whose issue can hold several values; "has" means at least one. */
 export const MULTI_VALUED: readonly FilterField[] = [
   "assignee",
   "labels",
@@ -110,7 +110,7 @@ export type FieldValues = {
   cycle: string | null;
   /** An initiative PHID, `"status:ACTIVE"`, `"status:PLANNED"`, `"status:PROPOSED"`, or `null`. */
   initiative: string | null;
-  /** A ticket PHID, or `null` for top-level tickets only. */
+  /** An issue PHID, or `null` for top-level issues only. */
   parent: string | null;
   blocked: boolean;
   source: "NATIVE" | "GITHUB";

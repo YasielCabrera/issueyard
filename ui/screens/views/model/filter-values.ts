@@ -22,7 +22,7 @@ export function offeredFields(
     scope.kind === "project"
       ? data.projects.filter((p) => p.id === scope.projectId)
       : data.projects;
-  const on = (feature: "cycles" | "initiatives" | "estimates" | "subTickets") =>
+  const on = (feature: "cycles" | "initiatives" | "estimates" | "subIssues") =>
     projects.some((p) => p.features[feature]);
   return (Object.keys(FIELDS) as FilterField[]).filter((field) => {
     switch (FIELDS[field].available) {
@@ -34,8 +34,8 @@ export function offeredFields(
         return on("initiatives");
       case "estimates":
         return on("estimates");
-      case "sub-tickets":
-        return on("subTickets");
+      case "sub-issues":
+        return on("subIssues");
       default:
         return true;
     }

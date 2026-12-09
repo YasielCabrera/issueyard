@@ -16,12 +16,12 @@ Q17_SIZES=small pnpm spike:q17 # 50 autosaves, 100 comments, 1,000 registry oper
 Q17_ONLY=4 pnpm spike:q17      # one fixture; writes last-run-fixture-4.json
 ```
 
-The fixtures live in [`tests/sync/q17-fixtures.ts`](../../tests/sync/q17-fixtures.ts); the permanent suite [`tests/sync/q17.test.ts`](../../tests/sync/q17.test.ts) (`// AC 16-5`) runs them in `pnpm test`, with a 1,000-operation registry document unless `TL_SYNC_FULL=1`.
+The fixtures live in [`tests/sync/q17-fixtures.ts`](../../tests/sync/q17-fixtures.ts); the permanent suite [`tests/sync/q17.test.ts`](../../tests/sync/q17.test.ts) (`// AC 16-5`) runs them in `pnpm test`, with a 1,000-operation registry document unless `ISSUEYARD_SYNC_FULL=1`.
 
 ## Setup
 
 - A Switchboard (the owner) and two client peers, Alice and Bob, each built as Connect builds its reactor and signing as its own Renown-double identity. The four enforcement flags are on everywhere. They sync through the `gql` channel; a peer goes offline when its link drops every request ([two-reactor harness](../../tests/harness/two-reactors/README.md)).
-- The throwaway model from [`spikes/q18/model/`](../q18/model/). `SET_TEXT` takes the revision it was based on and throws `StaleRevision` on a mismatch, as ticket descriptions will.
+- The throwaway model from [`spikes/q18/model/`](../q18/model/). `SET_TEXT` takes the revision it was based on and throws `StaleRevision` on a mismatch, as issue descriptions will.
 - Inputs come from the seed generator (`q17Inputs(17)`, `registryBatches(17, n)`).
 
 | Fixture                      | Steps                                                                                                                                                                            |
@@ -58,9 +58,9 @@ From [`last-run.json`](last-run.json). "skips" lists each stored operation that 
 ## Decision
 
 - The conflict model is the timestamp model: reducers re-run in timestamp order and the loser is stored with its error. 05's reducer-error path, 07's "earlier edit wins" and the `StaleRevision` UX stand.
-- The dead-letter model also holds, for operations a peer can't apply. Per the fallback, [02 "Concurrency"](../../docs/specs/02-architecture.md#concurrency) is rewritten to both mechanisms, the dead-letter paragraph of [05 "Changes that didn't apply"](../../docs/specs/05-tickets.md#changes-that-didnt-apply) applies alongside the reducer-error one, [07 "Edits that lose after sync"](../../docs/specs/07-plans.md#edits-that-lose-after-sync) records the confirmed ordering, and [03](../../docs/specs/03-domain-model.md#schema-evolution-and-document-growth) notes that budgets count re-applied operations.
+- The dead-letter model also holds, for operations a peer can't apply. Per the fallback, [02 "Concurrency"](../../docs/specs/02-architecture.md#concurrency) is rewritten to both mechanisms, the dead-letter paragraph of [05 "Changes that didn't apply"](../../docs/specs/05-issues.md#changes-that-didnt-apply) applies alongside the reducer-error one, [07 "Edits that lose after sync"](../../docs/specs/07-plans.md#edits-that-lose-after-sync) records the confirmed ordering, and [03](../../docs/specs/03-domain-model.md#schema-evolution-and-document-growth) notes that budgets count re-applied operations.
 - A document can get stuck in `ERROR`. The docs' `requeueDeadLetter` and `clearDeadLetter` are the levers; the spike didn't call them.
-- The project document, which carries one registry operation per ticket (P14, P32), reaches the size that failed here. That goes back to the product owner with this result before M1.
+- The project document, which carries one registry operation per issue (P14, P32), reaches the size that failed here. That goes back to the product owner with this result before M1.
 
 ## Re-run of fixture 4 on a quiet machine
 
@@ -135,19 +135,19 @@ No. On a quiet machine 10,000 entries failed the same way twice, and 5,000 faile
 
 ## What this means for the project document
 
-The project document carries one `REGISTER_TICKET_NUMBER` per ticket, and the registry is part of its state (README D9, [13](../../docs/specs/13-open-questions.md#product-questions) P14 and P32). Fixture 4's registry document is the same shape: one entry per operation, all of them in state. On this machine:
+The project document carries one `REGISTER_ISSUE_NUMBER` per issue, and the registry is part of its state (README D9, [13](../../docs/specs/13-open-questions.md#product-questions) P14 and P32). Fixture 4's registry document is the same shape: one entry per operation, all of them in state. On this machine:
 
-- A new device receives a project document with 1,000 tickets in about 15 s, and one with 2,500 in about 75 s, past the 60 s first-sync budget of P19, and about 6 minutes at 5,000.
-- With Connect's 270 s job timeout it doesn't stop syncing up to 10,000 tickets, but at 10,000 it hadn't finished after 30 minutes.
-- Where the 30 s timeout applies (a Switchboard replica pulling the workspace, Q26 and Q27, or a peer under load), the project document goes to the dead letter between 2,500 and 5,000 tickets, and the requeue rarely recovers it.
+- A new device receives a project document with 1,000 issues in about 15 s, and one with 2,500 in about 75 s, past the 60 s first-sync budget of P19, and about 6 minutes at 5,000.
+- With Connect's 270 s job timeout it doesn't stop syncing up to 10,000 issues, but at 10,000 it hadn't finished after 30 minutes.
+- Where the 30 s timeout applies (a Switchboard replica pulling the workspace, Q26 and Q27, or a peer under load), the project document goes to the dead letter between 2,500 and 5,000 issues, and the requeue rarely recovers it.
 
-So on this machine the project document fits the P19 budget up to roughly 2,000 tickets, and stops syncing into a Switchboard replica between 2,500 and 5,000.
+So on this machine the project document fits the P19 budget up to roughly 2,000 issues, and stops syncing into a Switchboard replica between 2,500 and 5,000.
 
 The alternatives the evidence supports, each with its cost. The product owner chooses; D9 stands until then.
 
-1. **Keep the registry on the project document and state the ceiling.** Cost: a project's ticket count is capped near the numbers above, new devices wait minutes for large projects, and replicas need a Powerhouse change for the timeout.
-2. **Keep the registry only in the allocator's private table and on each ticket (`ASSIGN_NUMBER`).** The project document keeps tombstones at most (`MOVED_OUT`, `DELETED`, P32's alternative), so its state no longer grows with tickets. Cost: the second guard against duplicate numbers (the project reducer) goes away and the SQL unique constraint is the only one; resolving `IY-42` reads the index, so a device offline from the index resolves only the tickets it holds.
+1. **Keep the registry on the project document and state the ceiling.** Cost: a project's issue count is capped near the numbers above, new devices wait minutes for large projects, and replicas need a Powerhouse change for the timeout.
+2. **Keep the registry only in the allocator's private table and on each issue (`ASSIGN_NUMBER`).** The project document keeps tombstones at most (`MOVED_OUT`, `DELETED`, P32's alternative), so its state no longer grows with issues. Cost: the second guard against duplicate numbers (the project reducer) goes away and the SQL unique constraint is the only one; resolving `IY-42` reads the index, so a device offline from the index resolves only the issues it holds.
 3. **Move the registry to its own documents, one per block of numbers (for example 1,000).** Cost: more documents per project, and the allocator must route each number to its block document; each block stays small.
 4. **Wait for Powerhouse to sync a long document faster or by snapshot.** Cost: a dependency on an upstream change, with no date.
 
-**Decided on 2026-12-02.** The product owner asked for no limit on tickets and correct numbering per project. Alternative 2 was taken without its tombstones: the allocator's table and each ticket's own `number` and `formerNumbers` hold the registry, and the project document keeps one `numberFloor` (README D9, [02 "Identifiers and the allocator"](../../docs/specs/02-architecture.md#identifiers-and-the-allocator)). Fixture 4 stays as the record of the platform limit.
+**Decided on 2026-12-02.** The product owner asked for no limit on issues and correct numbering per project. Alternative 2 was taken without its tombstones: the allocator's table and each issue's own `number` and `formerNumbers` hold the registry, and the project document keeps one `numberFloor` (README D9, [02 "Identifiers and the allocator"](../../docs/specs/02-architecture.md#identifiers-and-the-allocator)). Fixture 4 stays as the record of the platform limit.

@@ -18,7 +18,7 @@ const repository = {
   syncMode: "TWO_WAY" as const,
   intakeStatusId: "status-Backlog",
   isDefault: false,
-  publishNewTickets: false,
+  publishNewIssues: false,
 };
 
 const bind = (
@@ -110,7 +110,7 @@ describe("UPDATE_REPOSITORY", () => {
         name: "api2",
         connectionId: "conn-2",
         syncMode: "IMPORT",
-        publishNewTickets: true,
+        publishNewIssues: true,
         at,
       }),
     );
@@ -119,7 +119,7 @@ describe("UPDATE_REPOSITORY", () => {
       name: "api2",
       connectionId: "conn-2",
       syncMode: "IMPORT",
-      publishNewTickets: true,
+      publishNewIssues: true,
       importClosedSince: null,
     });
     document = reducer(

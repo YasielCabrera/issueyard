@@ -1,7 +1,7 @@
 /**
- * `cycles`, `cycle`, `unfinishedTicketIds`, `cycleAssignees` and
- * `ticketCycles` (18, M5; 09). State comes from the server's UTC date, and
- * every count covers only the tickets the caller can read.
+ * `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees` and
+ * `issueCycles` (18, M5; 09). State comes from the server's UTC date, and
+ * every count covers only the issues the caller can read.
  */
 import type {
   SchemaBuilder,
@@ -25,7 +25,7 @@ import {
   CycleDetail,
   CycleGroup,
   CyclePage,
-  TicketCycles,
+  IssueCycles,
 } from "./schema.js";
 
 const UNFINISHED = new Set(["BACKLOG", "UNSTARTED", "STARTED"]);
@@ -40,7 +40,7 @@ type CycleRecord = {
   completed_at: Date | null;
 };
 
-type TicketFacts = {
+type IssueFacts = {
   id: string;
   cycle_id: string | null;
   status_category: string;
@@ -59,9 +59,9 @@ const stateOf = (cycle: CycleRecord, today: string): CycleState =>
 
 const isUnfinished = (category: string) => UNFINISHED.has(category);
 
-/** Archived unfinished tickets are outside a cycle's total (09 "Cycle detail"). */
-const counted = (ticket: TicketFacts) =>
-  !(ticket.archived_at && isUnfinished(ticket.status_category));
+/** Archived unfinished issues are outside a cycle's total (09 "Cycle detail"). */
+const counted = (issue: IssueFacts) =>
+  !(issue.archived_at && isUnfinished(issue.status_category));
 
 async function readableProject(db: IndexReader, scope: Scope, id: string) {
   const project = await db
@@ -89,7 +89,7 @@ async function cyclesOf(db: IndexReader, scope: Scope, projectId: string) {
     .execute()) as CycleRecord[];
 }
 
-async function ticketsIn(
+async function issuesIn(
   db: IndexReader,
   scope: Scope,
   projectId: string,
@@ -97,17 +97,17 @@ async function ticketsIn(
 ) {
   if (!cycleIds.length) return [];
   return (await db
-    .selectFrom("tickets")
+    .selectFrom("issues")
     .select(["id", "cycle_id", "status_category", "archived_at", "estimate"])
     .where("project_id", "=", projectId)
     .where("cycle_id", "in", [...cycleIds])
-    .where(readable(scope, "tickets", "id"))
-    .execute()) as TicketFacts[];
+    .where(readable(scope, "issues", "id"))
+    .execute()) as IssueFacts[];
 }
 
 function rowOf(
   cycle: CycleRecord,
-  tickets: readonly TicketFacts[],
+  issues: readonly IssueFacts[],
   today: string,
 ) {
   return {
@@ -118,9 +118,9 @@ function rowOf(
     endDate: cycle.end_date,
     completedAt: cycle.completed_at,
     state: stateOf(cycle, today),
-    progress: progressOf(tickets),
-    unfinished: tickets.filter(
-      (ticket) => isUnfinished(ticket.status_category) && !ticket.archived_at,
+    progress: progressOf(issues),
+    unfinished: issues.filter(
+      (issue) => isUnfinished(issue.status_category) && !issue.archived_at,
     ).length,
   };
 }
@@ -170,7 +170,7 @@ export async function cycles(
           (cycle) => direction * keyOf(cycle).localeCompare(after) > 0,
         );
   const page = rest.slice(0, args.first);
-  const tickets = await ticketsIn(
+  const issues = await issuesIn(
     db,
     scope,
     args.projectId,
@@ -180,7 +180,7 @@ export async function cycles(
     rows: page.map((cycle) =>
       rowOf(
         cycle,
-        tickets.filter((ticket) => ticket.cycle_id === cycle.id),
+        issues.filter((issue) => issue.cycle_id === cycle.id),
         today,
       ),
     ),
@@ -195,45 +195,45 @@ export async function cycles(
 }
 
 type Stretch = {
-  ticket_id: string;
+  issue_id: string;
   cycle_id: string;
   entered_at: Date;
   left_at: Date | null;
 };
 type History = {
-  ticket_id: string;
+  issue_id: string;
   category: string;
   entered_at: Date;
   left_at: Date | null;
 };
 
-function categoryAt(history: readonly History[], ticketId: string, ms: number) {
+function categoryAt(history: readonly History[], issueId: string, ms: number) {
   return history.find(
     (row) =>
-      row.ticket_id === ticketId &&
+      row.issue_id === issueId &&
       row.entered_at.getTime() <= ms &&
       (row.left_at === null || row.left_at.getTime() > ms),
   )?.category;
 }
 
-/** 09 "Carry-over history": the scope numbers of one cycle, in tickets or in points. */
+/** 09 "Carry-over history": the scope numbers of one cycle, in issues or in points. */
 function scopeNumbers(
   cycle: CycleRecord,
   state: CycleState,
   progress: Progress,
-  tickets: ReadonlyMap<string, TicketFacts>,
+  issues: ReadonlyMap<string, IssueFacts>,
   stretches: readonly Stretch[],
   history: readonly History[],
   cycleById: ReadonlyMap<string, CycleRecord>,
-  weigh: (ticket: TicketFacts) => number,
+  weigh: (issue: IssueFacts) => number,
   pointsMode: boolean,
 ) {
   const endMs = cycleEndMoment(datesOf(cycle)).getTime();
   const inThisCycle = stretches.filter((s) => s.cycle_id === cycle.id);
   const sum = (ids: Iterable<string>) =>
-    [...new Set(ids)].reduce((total, id) => total + weigh(tickets.get(id)!), 0);
-  const unfinishedAt = (ticketId: string, ms: number) => {
-    const category = categoryAt(history, ticketId, ms);
+    [...new Set(ids)].reduce((total, id) => total + weigh(issues.get(id)!), 0);
+  const unfinishedAt = (issueId: string, ms: number) => {
+    const category = categoryAt(history, issueId, ms);
     return category !== undefined && isUnfinished(category);
   };
   const addedAfterStart = inThisCycle.filter(
@@ -243,7 +243,7 @@ function scopeNumbers(
     (s) =>
       s.left_at !== null &&
       s.left_at.getTime() < endMs &&
-      unfinishedAt(s.ticket_id, s.left_at.getTime()),
+      unfinishedAt(s.issue_id, s.left_at.getTime()),
   );
   const reachedEnd = inThisCycle.filter(
     (s) =>
@@ -251,18 +251,18 @@ function scopeNumbers(
       (s.left_at === null || s.left_at.getTime() >= endMs),
   );
   const leftUnfinished = reachedEnd.filter((s) => {
-    const ticket = tickets.get(s.ticket_id)!;
-    const archived = ticket.archived_at?.getTime();
+    const issue = issues.get(s.issue_id)!;
+    const archived = issue.archived_at?.getTime();
     return (
       !(archived !== undefined && archived <= endMs) &&
-      unfinishedAt(s.ticket_id, endMs)
+      unfinishedAt(s.issue_id, endMs)
     );
   });
   const carriedOverIn = inThisCycle.filter((s) => {
     const previous = stretches
       .filter(
         (other) =>
-          other.ticket_id === s.ticket_id &&
+          other.issue_id === s.issue_id &&
           other.cycle_id !== cycle.id &&
           other.entered_at.getTime() < s.entered_at.getTime(),
       )
@@ -273,7 +273,7 @@ function scopeNumbers(
     const earlierEnd = cycleEndMoment(datesOf(earlier)).getTime();
     return (
       (previous.left_at === null || previous.left_at.getTime() >= earlierEnd) &&
-      unfinishedAt(s.ticket_id, earlierEnd)
+      unfinishedAt(s.issue_id, earlierEnd)
     );
   });
   const pick = (count: number, points: number) => (pointsMode ? points : count);
@@ -285,13 +285,11 @@ function scopeNumbers(
     started: pick(progress.started, progress.startedPoints),
     completed: pick(progress.completed, progress.completedPoints),
     canceled: pick(progress.canceled, progress.canceledPoints),
-    addedAfterStart: sum(addedAfterStart.map((s) => s.ticket_id)),
-    removed: sum(removed.map((s) => s.ticket_id)),
-    carriedOverIn: sum(carriedOverIn.map((s) => s.ticket_id)),
+    addedAfterStart: sum(addedAfterStart.map((s) => s.issue_id)),
+    removed: sum(removed.map((s) => s.issue_id)),
+    carriedOverIn: sum(carriedOverIn.map((s) => s.issue_id)),
     leftUnfinished:
-      state === "COMPLETED"
-        ? sum(leftUnfinished.map((s) => s.ticket_id))
-        : null,
+      state === "COMPLETED" ? sum(leftUnfinished.map((s) => s.issue_id)) : null,
   };
 }
 
@@ -304,17 +302,17 @@ export async function cycle(
   const all = await cyclesOf(db, scope, args.projectId);
   const found = all.find((c) => c.id === args.id);
   if (!found) return null;
-  const inCycle = await ticketsIn(db, scope, args.projectId, [found.id]);
+  const inCycle = await issuesIn(db, scope, args.projectId, [found.id]);
   const progress = progressOf(inCycle);
-  const stretchTickets = await db
-    .selectFrom("ticket_cycles")
-    .select("ticket_id")
+  const stretchIssues = await db
+    .selectFrom("issue_cycles")
+    .select("issue_id")
     .where("cycle_id", "=", found.id)
     .execute();
-  const ids = [...new Set(stretchTickets.map((row) => row.ticket_id))];
+  const ids = [...new Set(stretchIssues.map((row) => row.issue_id))];
   const facts = ids.length
     ? ((await db
-        .selectFrom("tickets")
+        .selectFrom("issues")
         .select([
           "id",
           "cycle_id",
@@ -323,26 +321,26 @@ export async function cycle(
           "estimate",
         ])
         .where("id", "in", ids)
-        .where(readable(scope, "tickets", "id"))
-        .execute()) as TicketFacts[])
+        .where(readable(scope, "issues", "id"))
+        .execute()) as IssueFacts[])
     : [];
-  const readableIds = facts.map((ticket) => ticket.id);
+  const readableIds = facts.map((issue) => issue.id);
   const stretches = readableIds.length
     ? ((await db
-        .selectFrom("ticket_cycles")
-        .select(["ticket_id", "cycle_id", "entered_at", "left_at"])
-        .where("ticket_id", "in", readableIds)
+        .selectFrom("issue_cycles")
+        .select(["issue_id", "cycle_id", "entered_at", "left_at"])
+        .where("issue_id", "in", readableIds)
         .execute()) as Stretch[])
     : [];
   const history = readableIds.length
     ? ((await db
         .selectFrom("status_history")
-        .select(["ticket_id", "category", "entered_at", "left_at"])
-        .where("ticket_id", "in", readableIds)
+        .select(["issue_id", "category", "entered_at", "left_at"])
+        .where("issue_id", "in", readableIds)
         .execute()) as History[])
     : [];
   const state = stateOf(found, today);
-  const byId = new Map(facts.map((ticket) => [ticket.id, ticket]));
+  const byId = new Map(facts.map((issue) => [issue.id, issue]));
   const cycleById = new Map(all.map((c) => [c.id, c]));
   const numbers = (pointsMode: boolean) =>
     scopeNumbers(
@@ -353,7 +351,7 @@ export async function cycle(
       stretches,
       history,
       cycleById,
-      pointsMode ? (ticket) => ticket.estimate ?? 0 : () => 1,
+      pointsMode ? (issue) => issue.estimate ?? 0 : () => 1,
       pointsMode,
     );
   return {
@@ -363,20 +361,20 @@ export async function cycle(
   };
 }
 
-export async function unfinishedTicketIds(
+export async function unfinishedIssueIds(
   db: IndexReader,
   scope: Scope,
   args: { projectId: string; cycleId: string },
 ) {
   await readableProject(db, scope, args.projectId);
   const rows = await db
-    .selectFrom("tickets")
+    .selectFrom("issues")
     .select("id")
     .where("project_id", "=", args.projectId)
     .where("cycle_id", "=", args.cycleId)
     .where("status_category", "in", [...UNFINISHED])
     .where("archived_at", "is", null)
-    .where(readable(scope, "tickets", "id"))
+    .where(readable(scope, "issues", "id"))
     .orderBy("id")
     .limit(UNFINISHED_IDS_MAX)
     .execute();
@@ -389,17 +387,17 @@ export async function cycleAssignees(
   args: { projectId: string; cycleId: string },
 ) {
   await readableProject(db, scope, args.projectId);
-  const tickets = (
-    await ticketsIn(db, scope, args.projectId, [args.cycleId])
+  const issues = (
+    await issuesIn(db, scope, args.projectId, [args.cycleId])
   ).filter(counted);
-  const assignees = tickets.length
+  const assignees = issues.length
     ? await db
-        .selectFrom("ticket_assignees")
-        .select(["ticket_id", "address", "github_login"])
+        .selectFrom("issue_assignees")
+        .select(["issue_id", "address", "github_login"])
         .where(
-          "ticket_id",
+          "issue_id",
           "in",
-          tickets.map((ticket) => ticket.id),
+          issues.map((issue) => issue.id),
         )
         .execute()
     : [];
@@ -416,7 +414,7 @@ export async function cycleAssignees(
   const add = (
     key: string,
     assignee: { address: string | null; githubLogin: string | null } | null,
-    ticket: TicketFacts,
+    issue: IssueFacts,
   ) => {
     const row = rows.get(key) ?? {
       assignee,
@@ -425,18 +423,18 @@ export async function cycleAssignees(
       points: 0,
       completedPoints: 0,
     };
-    const points = ticket.estimate ?? 0;
+    const points = issue.estimate ?? 0;
     row.total += 1;
     row.points += points;
-    if (ticket.status_category === "COMPLETED") {
+    if (issue.status_category === "COMPLETED") {
       row.completed += 1;
       row.completedPoints += points;
     }
     rows.set(key, row);
   };
-  for (const ticket of tickets) {
-    const own = assignees.filter((row) => row.ticket_id === ticket.id);
-    if (!own.length) add("", null, ticket);
+  for (const issue of issues) {
+    const own = assignees.filter((row) => row.issue_id === issue.id);
+    if (!own.length) add("", null, issue);
     for (const row of own)
       add(
         row.address ?? `gh:${row.github_login}`,
@@ -444,7 +442,7 @@ export async function cycleAssignees(
           address: row.address,
           githubLogin: row.github_login,
         },
-        ticket,
+        issue,
       );
   }
   return [...rows.entries()]
@@ -452,22 +450,22 @@ export async function cycleAssignees(
     .map(([, row]) => row);
 }
 
-export async function ticketCycles(
+export async function issueCycles(
   db: IndexReader,
   scope: Scope,
-  args: { ticketId: string },
+  args: { issueId: string },
 ) {
-  const ticket = await db
-    .selectFrom("tickets")
+  const issue = await db
+    .selectFrom("issues")
     .select("id")
-    .where("id", "=", args.ticketId)
-    .where(readable(scope, "tickets", "id"))
+    .where("id", "=", args.issueId)
+    .where(readable(scope, "issues", "id"))
     .executeTakeFirst();
-  if (!ticket) return notFound("ticket");
+  if (!issue) return notFound("issue");
   const stretches = await db
-    .selectFrom("ticket_cycles")
+    .selectFrom("issue_cycles")
     .select(["cycle_id", "entered_at", "left_at"])
-    .where("ticket_id", "=", args.ticketId)
+    .where("issue_id", "=", args.issueId)
     .orderBy("entered_at")
     .execute();
   const stretchCycles = [...new Set(stretches.map((s) => s.cycle_id))];
@@ -543,11 +541,11 @@ export function cycleEntries(
           serverToday(),
         ) as never,
     }),
-    schema.query("unfinishedTicketIds", {
+    schema.query("unfinishedIssueIds", {
       args: { workspaceId, projectId, cycleId: ph.OID(required) },
       type: ph.list(ph.PHID(required), required),
       resolve: async ({ args, request, subgraph }) =>
-        unfinishedTicketIds(
+        unfinishedIssueIds(
           subgraph.index(),
           await subgraph.scope(request, args.workspaceId),
           args,
@@ -563,11 +561,11 @@ export function cycleEntries(
           args,
         ) as never,
     }),
-    schema.query("ticketCycles", {
-      args: { workspaceId, ticketId: ph.PHID(required) },
-      type: ph.ref(TicketCycles, required),
+    schema.query("issueCycles", {
+      args: { workspaceId, issueId: ph.PHID(required) },
+      type: ph.ref(IssueCycles, required),
       resolve: async ({ args, request, subgraph }) =>
-        ticketCycles(
+        issueCycles(
           subgraph.index(),
           await subgraph.scope(request, args.workspaceId),
           args,

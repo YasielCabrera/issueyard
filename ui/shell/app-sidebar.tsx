@@ -34,8 +34,8 @@ import { WorkspaceSwitcher } from "./workspace-switcher.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.inbox", Inbox],
-  ["sidebar.nav.myTickets", ListTodo],
-  ["sidebar.nav.allTickets", Rows3],
+  ["sidebar.nav.myIssues", ListTodo],
+  ["sidebar.nav.allIssues", Rows3],
   ["sidebar.nav.dashboards", Gauge],
 ];
 

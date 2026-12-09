@@ -1,7 +1,7 @@
 // The groups a view shows: the index's groups, with locally overlaid rows
 // re-matched and regrouped on the client (06 "Live refresh"), plus the empty
 // groups of `showEmptyGroups` (06 "Grouping").
-import type { TicketGroup, TicketRow } from "../../../lib/index-api.js";
+import type { IssueGroup, IssueRow } from "../../../lib/index-api.js";
 import type { GroupBy, Ordering } from "./display.js";
 import {
   matchesFilters,
@@ -24,7 +24,7 @@ export type LoadedGroup = {
   subKey: string | null;
   count: number;
   estimateSum: number | null;
-  rows: TicketRow[];
+  rows: IssueRow[];
   endCursor: string | null;
   hasMore: boolean;
 };
@@ -32,7 +32,7 @@ export type LoadedGroup = {
 export const cellId = (key: string, subKey: string | null) =>
   subKey === null ? key : `${key}/${subKey}`;
 
-export function loadedFrom(group: TicketGroup): LoadedGroup {
+export function loadedFrom(group: IssueGroup): LoadedGroup {
   return {
     key: group.key,
     subKey: group.subKey ?? null,
@@ -45,7 +45,7 @@ export function loadedFrom(group: TicketGroup): LoadedGroup {
 }
 
 /** A row the user changed in this session that the index doesn't reflect yet. */
-export type OverlayRow = { row: TicketRow; expectHead: number };
+export type OverlayRow = { row: IssueRow; expectHead: number };
 
 const PRIORITY_RANK = (p: string) => {
   const index = PRIORITIES.indexOf(p as never);
@@ -54,13 +54,13 @@ const PRIORITY_RANK = (p: string) => {
 
 /** The view's row order (06 "Display schema" `ordering.field`), total by key number and id. */
 export function rowComparator(ordering: Ordering, data: ViewsWorkspace) {
-  const statusRank = (row: TicketRow) => {
+  const statusRank = (row: IssueRow) => {
     const project = data.projects.find((p) => p.id === row.projectId);
     const index =
       project?.statuses.findIndex((s) => s.id === row.statusId) ?? -1;
     return CATEGORIES.indexOf(row.statusCategory) * 1000 + index;
   };
-  const value = (row: TicketRow): string | number | null => {
+  const value = (row: IssueRow): string | number | null => {
     switch (ordering.field) {
       case "manual":
         return row.sortKey;
@@ -89,7 +89,7 @@ export function rowComparator(ordering: Ordering, data: ViewsWorkspace) {
     }
   };
   const sign = ordering.direction === "desc" ? -1 : 1;
-  return (a: TicketRow, b: TicketRow) => {
+  return (a: IssueRow, b: IssueRow) => {
     const va = value(a);
     const vb = value(b);
     if (va !== vb) {
@@ -224,7 +224,7 @@ export function composeGroups(options: {
 /** Drops overlays the index has caught up with (06: `headOperationIndex` at or past the dispatched operation). */
 export function settleOverlays(
   overlays: ReadonlyMap<string, OverlayRow>,
-  fresh: readonly TicketRow[],
+  fresh: readonly IssueRow[],
 ): Map<string, OverlayRow> {
   const next = new Map(overlays);
   for (const row of fresh) {

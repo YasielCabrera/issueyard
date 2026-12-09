@@ -1,5 +1,5 @@
 import { Project } from "../../document-models/project/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { addDays, utcDay } from "../../packages/planning/src/index.js";
 import type { SeedContext } from "./context.js";
 
@@ -15,7 +15,7 @@ const EXECUTE = `mutation ($id: String!, $actions: [ActionInput!]!) { execute(do
 
 /**
  * Two cycles per project, one completed and one active, with the project's
- * tickets spread over them and some left out (09). Asking for cycles turns
+ * issues spread over them and some left out (09). Asking for cycles turns
  * the feature on for the seeded projects.
  */
 export async function seedCycles(ctx: SeedContext): Promise<void> {
@@ -45,7 +45,7 @@ export async function seedCycles(ctx: SeedContext): Promise<void> {
           cycles: true,
           initiatives: state.features.initiatives ?? false,
           estimates: state.features.estimates ?? false,
-          subTickets: state.features.subTickets ?? true,
+          subIssues: state.features.subIssues ?? true,
         },
         at,
       }),
@@ -69,13 +69,11 @@ export async function seedCycles(ctx: SeedContext): Promise<void> {
       );
     await send(projectId, actions);
     if (state.cycles.length > 0) continue;
-    for (const ticket of ctx.ticketIds.filter(
-      (t) => t.projectId === projectId,
-    )) {
+    for (const issue of ctx.issueIds.filter((t) => t.projectId === projectId)) {
       const roll = ctx.rng.next();
       const cycleId = roll < 0.4 ? completed : roll < 0.8 ? active : null;
       if (cycleId)
-        await send(ticket.id, [Ticket.actions.setCycle({ cycleId, at })]);
+        await send(issue.id, [Issue.actions.setCycle({ cycleId, at })]);
     }
   }
 }

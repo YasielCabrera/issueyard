@@ -50,7 +50,7 @@ export const upgradeCases: UpgradeCase[] = [
     init: [
       "initPlan",
       {
-        ticketId: "ticket-1",
+        issueId: "issue-1",
         title: "Ship it",
         body: "alpha beta alpha",
         revisionId: "rev-1",
@@ -97,9 +97,9 @@ export const upgradeCases: UpgradeCase[] = [
     touches: ["name"],
   },
   {
-    documentType: "issueyard/ticket",
+    documentType: "issueyard/issue",
     init: [
-      "initTicket",
+      "initIssue",
       {
         projectId: "project-iy",
         title: "Fix login redirect",

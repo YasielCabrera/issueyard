@@ -12,7 +12,7 @@ export type WatchReason =
   | "MENTIONED"
   | "ADDED";
 
-export type TicketWatchInput = {
+export type IssueWatchInput = {
   creator: string | null;
   assignees: string[];
   commenters: string[];
@@ -30,7 +30,7 @@ export type WatchAccess = {
 const lower = (address: string) => address.toLowerCase();
 
 export function effectiveWatchers(
-  ticket: TicketWatchInput,
+  issue: IssueWatchInput,
   access: WatchAccess,
 ): { address: string; reason: WatchReason }[] {
   const auto = new Map(
@@ -38,19 +38,19 @@ export function effectiveWatchers(
   );
   const result = new Map<string, WatchReason>();
   const candidates: [string, WatchReason][] = [
-    ...(ticket.creator
-      ? [[ticket.creator, "CREATOR"] as [string, WatchReason]]
+    ...(issue.creator
+      ? [[issue.creator, "CREATOR"] as [string, WatchReason]]
       : []),
-    ...ticket.assignees.map((a): [string, WatchReason] => [a, "ASSIGNEE"]),
-    ...ticket.commenters.map((a): [string, WatchReason] => [a, "COMMENTED"]),
-    ...ticket.mentioned.map((a): [string, WatchReason] => [a, "MENTIONED"]),
+    ...issue.assignees.map((a): [string, WatchReason] => [a, "ASSIGNEE"]),
+    ...issue.commenters.map((a): [string, WatchReason] => [a, "COMMENTED"]),
+    ...issue.mentioned.map((a): [string, WatchReason] => [a, "MENTIONED"]),
   ];
   for (const [address, reason] of candidates) {
     const key = lower(address);
     if (result.has(key)) continue;
     if (auto.get(key) ?? access.workspaceAutoWatch) result.set(key, reason);
   }
-  for (const entry of ticket.watchers) {
+  for (const entry of issue.watchers) {
     const key = lower(entry.address);
     if (!entry.subscribed) result.delete(key);
     else if (!result.has(key)) result.set(key, "ADDED");
@@ -62,7 +62,7 @@ export function effectiveWatchers(
 
 type ActorLike = { address?: string | null; appKey?: string | null } | null;
 
-export type TicketLike = {
+export type IssueLike = {
   description: string;
   createdBy?: ActorLike;
   assignees: { address?: string | null }[];
@@ -91,13 +91,13 @@ export function humanOf(
   return address ? lower(address) : null;
 }
 
-/** The watch inputs of a ticket's state: the agent's human stands in for the agent (rule 1). */
+/** The watch inputs of an issue's state: the agent's human stands in for the agent (rule 1). */
 export function watchInputOf(
-  ticket: TicketLike,
+  issue: IssueLike,
   context: { members: MentionMember[]; agents: readonly AgentKey[] },
-): TicketWatchInput {
-  const live = ticket.comments.filter((c) => !c.deletedAt && !c.redactedAt);
-  const texts = [ticket.description, ...live.map((c) => c.body)];
+): IssueWatchInput {
+  const live = issue.comments.filter((c) => !c.deletedAt && !c.redactedAt);
+  const texts = [issue.description, ...live.map((c) => c.body)];
   const mentioned = new Set<string>();
   for (const text of texts)
     for (const address of resolveMentions(parseMentions(text), context.members))
@@ -111,11 +111,11 @@ export function watchInputOf(
     ),
   ];
   return {
-    creator: humanOf(ticket.createdBy, context.agents),
-    assignees: people(ticket.assignees.map((a) => ({ address: a.address }))),
+    creator: humanOf(issue.createdBy, context.agents),
+    assignees: people(issue.assignees.map((a) => ({ address: a.address }))),
     commenters: people(live.map((c) => c.author)),
     mentioned: [...mentioned],
-    watchers: ticket.watchers.map((w) => ({
+    watchers: issue.watchers.map((w) => ({
       address: lower(w.address),
       subscribed: w.subscribed,
     })),

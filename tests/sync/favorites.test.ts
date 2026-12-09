@@ -8,7 +8,7 @@ import {
   AccountV1,
   AccountV2,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -49,7 +49,7 @@ async function device(name: string) {
       AccountV1,
       AccountV2,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],

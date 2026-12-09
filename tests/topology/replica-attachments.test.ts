@@ -14,7 +14,7 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
     async () => {
       const { topologyWorld, eventually } = await import("./world.ts");
       const steps = await import("./replica-steps.ts");
-      const { Ticket } = await import("../../document-models/ticket/index.ts");
+      const { Issue } = await import("../../document-models/issue/index.ts");
       const world = await topologyWorld();
       const { a, b } = world.desktops;
       const alice = a.owner;
@@ -28,15 +28,15 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
         hosted.driveId,
       );
       try {
-        const write = await steps.ticketWriter(desktopA, hosted);
+        const write = await steps.issueWriter(desktopA, hosted);
         const bytes = Uint8Array.from([
           0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
         ]);
         const hash = createHash("sha256").update(bytes).digest("hex");
-        const ticketId = await write("with a file");
+        const issueId = await write("with a file");
         await (
-          await desktopA.peer.client.write.execute(ticketId, "main", [
-            Ticket.actions.addAttachment({
+          await desktopA.peer.client.write.execute(issueId, "main", [
+            Issue.actions.addAttachment({
               id: randomUUID(),
               ref: `attachment://v1:${hash}`,
               name: "pixel.png",
@@ -47,10 +47,10 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
           ])
         ).readable;
         await eventually(
-          "the ticket on the owner",
+          "the issue on the owner",
           async () =>
             (await steps.rowsAt(world.homeUrl, alice, hosted.workspaceId)).find(
-              (row) => row.id === ticketId,
+              (row) => row.id === issueId,
             ),
           steps.REPLICATION_MS,
         );
@@ -89,7 +89,7 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
         expect(uploaded.status).toBe(200);
         for (const base of [world.homeUrl, a.url, b.url]) {
           const response = await fetch(
-            `${base}/attachments/${hash}?documentId=${ticketId}`,
+            `${base}/attachments/${hash}?documentId=${issueId}`,
             { headers: await headers() },
           );
           expect(response.status).toBe(200);

@@ -166,16 +166,16 @@ export async function signedBy(
 }
 
 export const LIST = `query ($workspaceId: PHID!) {
-  listTickets(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id key title }
   }
 }`;
 
 type Rows = {
-  listTickets: { rows: { id: string; key: string | null; title: string }[] };
+  listIssues: { rows: { id: string; key: string | null; title: string }[] };
 };
 
-/** The ticket rows the index subgraph of `switchboard` answers to `caller`. */
+/** The issue rows the index subgraph of `switchboard` answers to `caller`. */
 export async function listRows(
   switchboard: TestSwitchboard,
   caller: TestIdentity,
@@ -191,17 +191,17 @@ export async function listRows(
     body: JSON.stringify({ query: LIST, variables: { workspaceId } }),
   });
   const body = (await response.json()) as { data?: Rows };
-  return body.data?.listTickets.rows ?? [];
+  return body.data?.listIssues.rows ?? [];
 }
 
 export type Seeded = {
   workspace: TrackerWorkspace;
   projectId: string;
-  tickets: string[];
+  issues: string[];
   ids: Record<string, string>;
 };
 
-/** A workspace, a project and `count` tickets on the owner, numbered by its allocator. */
+/** A workspace, a project and `count` issues on the owner, numbered by its allocator. */
 export async function seed(
   owner: Tracker,
   alice: TestIdentity,
@@ -209,9 +209,9 @@ export async function seed(
 ): Promise<Seeded> {
   const workspace = await owner.createWorkspace(alice, "s1");
   const projectId = await owner.createProject(alice, workspace, "SO");
-  const tickets: string[] = [];
+  const issues: string[] = [];
   for (let n = 1; n <= count; n += 1) {
-    tickets.push(await owner.createTicket(workspace, projectId, `ticket ${n}`));
+    issues.push(await owner.createIssue(workspace, projectId, `issue ${n}`));
   }
   const ids: Record<string, string> = {
     drive: workspace.driveId,
@@ -223,7 +223,7 @@ export async function seed(
         id,
       ]),
     ),
-    ...Object.fromEntries(tickets.map((id, n) => [`ticket-${n + 1}`, id])),
+    ...Object.fromEntries(issues.map((id, n) => [`issue-${n + 1}`, id])),
   };
-  return { workspace, projectId, tickets, ids };
+  return { workspace, projectId, issues, ids };
 }

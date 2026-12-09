@@ -18,7 +18,7 @@ import { palette } from "./palette.js";
 import { planStrings } from "./plan.js";
 import { settingsStrings } from "./settings.js";
 import { switcher } from "./switcher.js";
-import { ticketStrings } from "./ticket.js";
+import { issueStrings } from "./issue.js";
 import { updateStrings } from "./update.js";
 import { views } from "./views.js";
 import { viewsActions } from "./views-actions.js";
@@ -34,7 +34,7 @@ export const messages = {
   ...en,
   ...onboardingStrings,
   ...settingsStrings,
-  ...ticketStrings,
+  ...issueStrings,
   ...views,
   ...viewsActions,
   ...palette,
@@ -60,7 +60,7 @@ export const AREAS = {
   en,
   onboarding: onboardingStrings,
   settings: settingsStrings,
-  ticket: ticketStrings,
+  issue: issueStrings,
   views,
   viewsActions,
   palette,

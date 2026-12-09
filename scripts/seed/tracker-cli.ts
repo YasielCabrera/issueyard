@@ -1,5 +1,5 @@
 /**
- * `pnpm seed --tickets <n> --projects <n> --seed <n>`: the tracker dataset
+ * `pnpm seed --issues <n> --projects <n> --seed <n>`: the tracker dataset
  * in an in-process Switchboard, or with `--desktop` in a desktop stack in
  * CI mode, first-run included: the owner claims the install and approves
  * the host key on the Renown double's console page.

@@ -175,13 +175,13 @@ try {
     ],
   );
 
-  // The ticket stand-in: the spike model, with a policy naming the group.
+  // The issue stand-in: the spike model, with a policy naming the group.
   const documentId = await addFile(
     switchboard.client,
     Spike.documentModel.global.id,
-    "ticket",
+    "issue",
   );
-  const ticketPolicy: Grant[] = [
+  const issuePolicy: Grant[] = [
     {
       id: "members",
       description: "group members write",
@@ -205,17 +205,17 @@ try {
     },
   ];
   await write(
-    "ticket: INITIALIZE_AUTH by the bot",
+    "issue: INITIALIZE_AUTH by the bot",
     switchboard.client,
     documentId,
-    [initializeAuth({ version: 1, grants: ticketPolicy })],
+    [initializeAuth({ version: 1, grants: issuePolicy })],
   );
 
   const gate: Record<string, unknown> = {};
   for (const who of [alice, carol, mallory, raw]) {
     for (const id of [driveId, groupId, documentId]) {
       gate[
-        `${who.name}@${id === driveId ? "drive" : id === groupId ? "group" : "ticket"}`
+        `${who.name}@${id === driveId ? "drive" : id === groupId ? "group" : "issue"}`
       ] = (await grantWrite(switchboard, operator, id, who.address)).status;
     }
   }
@@ -419,7 +419,7 @@ try {
       Spike.documentModel.global.id,
       "policy in initialState",
       {
-        initialState: { auth: { version: 1, grants: ticketPolicy } },
+        initialState: { auth: { version: 1, grants: issuePolicy } },
       },
     );
     await grantWrite(switchboard, operator, stampedId, mallory.address);
@@ -461,14 +461,14 @@ try {
     "late child: INITIALIZE_AUTH by alice (not the creator)",
     alicePeer.client,
     lateId,
-    [initializeAuth({ version: 1, grants: ticketPolicy })],
+    [initializeAuth({ version: 1, grants: issuePolicy })],
   );
   await settle(switchboard, peers, [lateId]);
   await write(
     "late child: INITIALIZE_AUTH by the bot (the creator)",
     switchboard.client,
     lateId,
-    [initializeAuth({ version: 1, grants: ticketPolicy })],
+    [initializeAuth({ version: 1, grants: issuePolicy })],
   );
   await settle(switchboard, peers, [lateId]);
   report.creatorStamp = await observeAll(switchboard, [alicePeer], lateId, [

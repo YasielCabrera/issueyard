@@ -9,7 +9,7 @@ describe("widget config", () => {
       measure: "POINTS",
       futureSetting: { a: 1 },
     });
-    const read = readWidgetConfig("ticket_count", stored);
+    const read = readWidgetConfig("issue_count", stored);
     expect(read.kind).toBe("ok");
     if (read.kind !== "ok") return;
     expect(read.values.measure).toBe("POINTS");
@@ -27,7 +27,7 @@ describe("widget config", () => {
   // AC 11-30
   it("treats a higher version and an unknown type as unsupported", () => {
     expect(
-      readWidgetConfig("ticket_count", JSON.stringify({ version: 2 })).kind,
+      readWidgetConfig("issue_count", JSON.stringify({ version: 2 })).kind,
     ).toBe("unsupported");
     expect(readWidgetConfig("sparkline", "{}").kind).toBe("unsupported");
   });
@@ -45,8 +45,8 @@ describe("widget config", () => {
     expect(broken.kind === "ok" && broken.values.cycleId).toBe("active");
   });
 
-  it("defaults ticket_count to the open tickets", () => {
-    const read = readWidgetConfig("ticket_count", "{}");
+  it("defaults issue_count to the open issues", () => {
+    const read = readWidgetConfig("issue_count", "{}");
     expect(
       read.kind === "ok" &&
         JSON.stringify(

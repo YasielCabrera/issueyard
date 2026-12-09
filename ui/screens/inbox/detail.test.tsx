@@ -4,26 +4,26 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { ALICE, project, ticket, workspace } from "../testing/documents.js";
+import { ALICE, project, issue, workspace } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
-import { noAttachments } from "../testing/ticket-harness.js";
-import { journal } from "../ticket/journal.js";
-import { AttachmentServiceProvider } from "../ticket/attachments.js";
-import { GitHubStateAskProvider } from "../ticket/github-state.js";
-import type { TicketScope } from "../ticket/scope.js";
+import { noAttachments } from "../testing/issue-harness.js";
+import { journal } from "../issue/journal.js";
+import { AttachmentServiceProvider } from "../issue/attachments.js";
+import { GitHubStateAskProvider } from "../issue/github-state.js";
+import type { IssueScope } from "../issue/scope.js";
 import { InboxDetail } from "./detail.js";
 import { item } from "./testing/fake-inbox-api.js";
 
 const scopeOf = vi.hoisted(() => ({
   current: undefined as undefined | ((t: unknown) => unknown),
 }));
-vi.mock("../ticket/ticket-panel.js", async (orig) => ({
+vi.mock("../issue/issue-panel.js", async (orig) => ({
   ...(await orig<object>()),
-  useTicketScope: (t: unknown) => scopeOf.current!(t),
+  useIssueScope: (t: unknown) => scopeOf.current!(t),
 }));
-vi.mock("../ticket/activity-view.js", async (orig) => ({
+vi.mock("../issue/activity-view.js", async (orig) => ({
   ...(await orig<object>()),
-  useTicketOperations: () => [],
+  useIssueOperations: () => [],
 }));
 vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
   ...(await orig<object>()),
@@ -61,7 +61,7 @@ describe("the detail pane", () => {
     const alert = vi.fn();
     vi.stubGlobal("alert", alert);
     const iy = project({ key: "IY" });
-    const imported = ticket({
+    const imported = issue({
       id: "t1",
       projectId: iy.header.id,
       number: 1,
@@ -73,7 +73,7 @@ describe("the detail pane", () => {
       slug: "acme",
       workspace: ws,
       projects: [iy],
-      tickets: [imported],
+      issues: [imported],
       plans: [],
       me: ALICE,
       role: "owner",
@@ -81,11 +81,11 @@ describe("the detail pane", () => {
       folders: new Map(),
     };
     scopeOf.current = (doc) => ({
-      ticket: doc,
+      issue: doc,
       dispatch: () => undefined,
       project: iy,
       projects: [iy],
-      tickets: [imported],
+      issues: [imported],
       plans: [],
       workspace: ws,
       slug: "acme",
@@ -103,7 +103,7 @@ describe("the detail pane", () => {
       >
         <AttachmentServiceProvider service={noAttachments}>
           <WorkspaceProvider data={data}>
-            <InboxDetail item={item({ ticketId: "t1", type: "ASSIGNED" })} />
+            <InboxDetail item={item({ issueId: "t1", type: "ASSIGNED" })} />
           </WorkspaceProvider>
         </AttachmentServiceProvider>
       </GitHubStateAskProvider>,
@@ -111,7 +111,7 @@ describe("the detail pane", () => {
     );
     fireEvent.click(
       await screen.findByRole("button", {
-        name: t("ticket.description.preview"),
+        name: t("issue.description.preview"),
       }),
     );
     const body = (await screen.findByText(/onerror=alert/)).closest(".iy-md")!;
@@ -125,13 +125,13 @@ describe("the detail pane", () => {
     vi.unstubAllGlobals();
   });
 
-  it("says an item is gone when its ticket isn't held", async () => {
+  it("says an item is gone when its issue isn't held", async () => {
     const data = {
       driveId: "d",
       slug: "acme",
       workspace: workspace(),
       projects: [],
-      tickets: [],
+      issues: [],
       plans: [],
       me: ALICE,
       role: "owner",
@@ -140,7 +140,7 @@ describe("the detail pane", () => {
     } as WorkspaceData;
     renderInRouter(
       <WorkspaceProvider data={data}>
-        <InboxDetail item={item({ ticketId: "zz" })} />
+        <InboxDetail item={item({ issueId: "zz" })} />
       </WorkspaceProvider>,
     );
     expect(await screen.findByText(t("inbox.detail.gone"))).toBeTruthy();
@@ -152,7 +152,7 @@ describe("the detail pane", () => {
       slug: "acme",
       workspace: workspace(),
       projects: [],
-      tickets: [],
+      issues: [],
       plans: [],
       me: ALICE,
       role: "owner",
@@ -168,7 +168,7 @@ describe("the detail pane", () => {
     const a = view(
       item({
         type: "SYNC_ERROR",
-        ticketId: null,
+        issueId: null,
         payload: { repository: "acme/api", error: "Bad credentials" },
       }),
     );
@@ -182,10 +182,10 @@ describe("the detail pane", () => {
     const b = view(
       item({
         type: "FORGED_OPERATION",
-        ticketId: null,
+        issueId: null,
         payload: {
           operationType: "ASSIGN_NUMBER",
-          documentType: "issueyard/ticket",
+          documentType: "issueyard/issue",
         },
       }),
     );
@@ -194,7 +194,7 @@ describe("the detail pane", () => {
     view(
       item({
         type: "SYNC_STUCK",
-        ticketId: null,
+        issueId: null,
         payload: { since: "2026-12-01T00:00:00Z" },
       }),
     );
@@ -206,18 +206,18 @@ describe("the detail pane", () => {
   describe("plans and lost edits", () => {
     const plan = {
       header: { id: "p1" },
-      state: { global: { ticketId: "t1", number: 1 } },
+      state: { global: { issueId: "t1", number: 1 } },
     };
     const view = (i: ReturnType<typeof item>) => {
       const iy = project({ key: "IY" });
-      const held = ticket({ id: "t1", projectId: iy.header.id, number: 1 });
+      const held = issue({ id: "t1", projectId: iy.header.id, number: 1 });
       const ws = workspace();
       const data = {
         driveId: "d",
         slug: "acme",
         workspace: ws,
         projects: [iy],
-        tickets: [held],
+        issues: [held],
         plans: [plan],
         me: ALICE,
         role: "owner",
@@ -225,11 +225,11 @@ describe("the detail pane", () => {
         folders: new Map(),
       } as unknown as WorkspaceData;
       scopeOf.current = (doc) => ({
-        ticket: doc,
+        issue: doc,
         dispatch: () => undefined,
         project: iy,
         projects: [iy],
-        tickets: [held],
+        issues: [held],
         plans: [plan],
         workspace: ws,
         slug: "acme",
@@ -281,7 +281,7 @@ describe("the detail pane", () => {
       expect(await screen.findByTestId("plan")).toBeTruthy();
     });
 
-    it("opens the ticket for a lost description edit with its changes that didn't apply open", async () => {
+    it("opens the issue for a lost description edit with its changes that didn't apply open", async () => {
       journal.record("t1", [
         {
           id: "a1",
@@ -296,7 +296,7 @@ describe("the detail pane", () => {
           payload: { target: "description", error: "StaleRevision" },
         }),
       );
-      expect(await screen.findByText(t("ticket.unapplied.again"))).toBeTruthy();
+      expect(await screen.findByText(t("issue.unapplied.again"))).toBeTruthy();
       expect(screen.queryByTestId("plan")).toBeNull();
     });
   });

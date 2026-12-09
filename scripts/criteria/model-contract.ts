@@ -27,7 +27,7 @@ export type ModelContract = {
 export const LATER: Record<string, Record<string, number>> = {
   Workspace: {},
   Project: {},
-  Ticket: {},
+  Issue: {},
   Account: {},
   View: {},
 };
@@ -225,7 +225,7 @@ function reachable(types: Map<string, Named>, root: string): Named[] {
  */
 export function compareModels(
   domainSpec: string,
-  ticketSpec: string,
+  issueSpec: string,
   models: ModelContract[],
   milestone: number,
   planSpec = "",
@@ -235,7 +235,7 @@ export function compareModels(
   const shared = graphqlBlocks(rawSection(domainSpec, "## Shared types"));
   const rows = [
     ...catalogRows("03-domain-model.md", domainSpec),
-    ...catalogRows("05-tickets.md", ticketSpec),
+    ...catalogRows("05-issues.md", issueSpec),
     ...(planSpec === "" ? [] : catalogRows("07-plans.md", planSpec)),
     ...(planningSpec === "" ? [] : catalogRows("09-planning.md", planningSpec)),
   ];

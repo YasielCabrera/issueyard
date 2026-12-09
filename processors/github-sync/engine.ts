@@ -8,8 +8,8 @@ import { deriveDocumentId } from "@powerhousedao/shared/document-model";
 import { generateId, type Action, type PHDocument } from "document-model";
 import { generateKeyBetween } from "fractional-indexing";
 import { Project } from "../../document-models/project/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { Issue } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import type { Clock } from "../shared/index.js";
 import {
   commentBodyHash,
@@ -59,12 +59,12 @@ import {
   conflictOf,
   membersOf,
   projectOf,
-  ticketOf,
+  issueOf,
   workspaceOf,
   type ProjectView,
   type RepositoryView,
   type StoredDocument,
-  type TicketView,
+  type IssueView,
   type WorkspaceView,
 } from "./views.js";
 
@@ -107,27 +107,27 @@ export type EnginePorts = {
   createInDrive(driveId: string, document: PHDocument): Promise<void>;
   reserveNumbers(
     projectId: string,
-    ticketIds: readonly string[],
+    issueIds: readonly string[],
   ): Promise<unknown>;
-  /** The sort keys of the tickets in one status, for the end of a column. */
+  /** The sort keys of the issues in one status, for the end of a column. */
   sortKeys(projectId: string, statusId: string): Promise<string[]>;
   hostKey(): string | undefined;
   sources: TokenSources;
   attachmentFragments(ids: string[]): Promise<Map<string, string>>;
-  /** The ticket a key such as `IY-42` names in the workspace (08 "References"). */
-  ticketByKey(
+  /** The issue a key such as `IY-42` names in the workspace (08 "References"). */
+  issueByKey(
     workspaceId: string,
     projectKey: string,
     number: number,
   ): Promise<string | undefined>;
-  /** The tickets that carry a link of this kind and key. */
-  ticketsWithLink(kind: string, key: string): Promise<string[]>;
+  /** The issues that carry a link of this kind and key. */
+  issuesWithLink(kind: string, key: string): Promise<string[]>;
   /** The workspace's pull-request links whose snapshot isn't merged. */
   openPullLinks(
     workspaceId: string,
-  ): Promise<{ ticket_id: string; key: string }[]>;
+  ): Promise<{ issue_id: string; key: string }[]>;
   /** Automation's `suppressPr`: github-sync never writes automation's tables. */
-  suppressPr(ticketId: string, key: string): Promise<void>;
+  suppressPr(issueId: string, key: string): Promise<void>;
 };
 
 /** Why a repository didn't run; shown on its row and in `SET_SYNC_STATUS`. */
@@ -334,9 +334,9 @@ export class Engine {
   }
 
   /**
-   * Reads up to ten pages of the import and creates their tickets, oldest
+   * Reads up to ten pages of the import and creates their issues, oldest
    * GitHub issue first. With `importClosedSince` the list is every GitHub issue, keeping
-   * the open ones and those closed on or after the date, so ticket numbers
+   * the open ones and those closed on or after the date, so issue numbers
    * follow creation order across open and closed GitHub issues. True once the
    * last page is done; the progress is kept, so an import resumes after a
    * restart from its last page.
@@ -370,7 +370,7 @@ export class Engine {
               githubIssue.closed_at != null &&
               Date.parse(githubIssue.closed_at) >= closedSince)),
       );
-      await this.createTickets(context, githubIssues);
+      await this.createIssues(context, githubIssues);
       state = {
         ...state,
         page: state.page + 1,
@@ -455,9 +455,9 @@ export class Engine {
             )
           : undefined;
         if (link?.tracking === "TRACKED") {
-          const ticket = ticketOf(await this.ports.read(link.ticketId));
-          if (ticket?.github?.tracking === "TRACKED")
-            await this.applyComment(context, ticket, comment);
+          const issue = issueOf(await this.ports.read(link.issueId));
+          if (issue?.github?.tracking === "TRACKED")
+            await this.applyComment(context, issue, comment);
         }
         if (
           Date.parse(comment.updated_at) >
@@ -497,25 +497,25 @@ export class Engine {
       if (!this.imports(context, githubIssue)) return true;
       const marker = publishMarkerOf(githubIssue.body);
       if (marker?.workspaceId === binding.workspaceId)
-        return this.adopt(context, githubIssue, marker.ticketId);
-      await this.createTickets(context, [githubIssue]);
+        return this.adopt(context, githubIssue, marker.issueId);
+      await this.createIssues(context, [githubIssue]);
       return true;
     }
     if (link.tracking === "STOPPED") return true;
-    let ticket = ticketOf(await this.ports.read(link.ticketId));
-    if (!ticket?.github) {
+    let issue = issueOf(await this.ports.read(link.issueId));
+    if (!issue?.github) {
       // The link row was written and the crash came before the document.
-      await this.createTickets(context, [githubIssue]);
+      await this.createIssues(context, [githubIssue]);
       return true;
     }
-    if (ticket.github.tracking !== "TRACKED") return true;
+    if (issue.github.tracking !== "TRACKED") return true;
     const remote = remoteOf(githubIssue);
     for (let pass = 0; pass < 3; pass++) {
       const project = projectOf(await this.ports.read(binding.projectId))!;
       const merged = merge(
-        mergeTicketOf(ticket),
+        mergeIssueOf(issue),
         remote,
-        await this.mergeContext(context, project, ticket, githubIssue),
+        await this.mergeContext(context, project, issue, githubIssue),
       );
       if (merged.kind === "skip") return true;
       if (merged.kind === "seen") {
@@ -534,7 +534,7 @@ export class Engine {
         const at = ISO(this.ports.clock.now());
         if (merged.setConflict)
           actions.push(
-            Ticket.actions.setConflict({
+            Issue.actions.setConflict({
               fields: merged.setConflict.fields,
               remote: merged.setConflict.remote,
               detectedAt: at,
@@ -545,22 +545,22 @@ export class Engine {
           actions.push(
             await this.applyRemoteAction(
               context,
-              ticket,
+              issue,
               githubIssue,
               merged.applyRemote,
             ),
           );
         if (
           merged.applyRemote?.state === "OPEN" &&
-          ticket.github.state === "CLOSED" &&
-          ticket.archivedAt
+          issue.github.state === "CLOSED" &&
+          issue.archivedAt
         )
-          actions.push(Ticket.actions.restore({ at }));
+          actions.push(Issue.actions.restore({ at }));
         for (const action of actions)
-          await this.ports.execute(ticket.id, [action]);
+          await this.ports.execute(issue.id, [action]);
       }
-      ticket = ticketOf(await this.ports.read(ticket.id));
-      if (!ticket?.github) return true;
+      issue = issueOf(await this.ports.read(issue.id));
+      if (!issue?.github) return true;
     }
     return false;
   }
@@ -574,21 +574,21 @@ export class Engine {
    */
   async mergeResponse(
     context: RepoContext,
-    ticketId: string,
+    issueId: string,
     githubIssue: GitHubIssueJson,
     pushed: Partial<SyncBase>,
   ): Promise<boolean> {
     const { binding } = context;
     for (let pass = 0; pass < 3; pass++) {
-      const ticket = ticketOf(await this.ports.read(ticketId));
-      if (!ticket?.github) return false;
+      const issue = issueOf(await this.ports.read(issueId));
+      if (!issue?.github) return false;
       const project = projectOf(await this.ports.read(binding.projectId))!;
-      const local = mergeTicketOf(ticket);
+      const local = mergeIssueOf(issue);
       local.github.base = { ...local.github.base, ...pushed };
       const merged = merge(
         local,
         remoteOf(githubIssue),
-        await this.mergeContext(context, project, ticket, githubIssue),
+        await this.mergeContext(context, project, issue, githubIssue),
       );
       if (merged.kind === "skip") return true;
       if (merged.kind === "seen") {
@@ -606,8 +606,8 @@ export class Engine {
       }
       const at = ISO(this.ports.clock.now());
       if (merged.setConflict)
-        await this.ports.execute(ticketId, [
-          Ticket.actions.setConflict({
+        await this.ports.execute(issueId, [
+          Issue.actions.setConflict({
             fields: merged.setConflict.fields,
             remote: merged.setConflict.remote,
             detectedAt: at,
@@ -615,15 +615,15 @@ export class Engine {
           }),
         ]);
       if (!merged.applyRemote) return true;
-      await this.ports.execute(ticketId, [
+      await this.ports.execute(issueId, [
         await this.applyRemoteAction(
           context,
-          ticket,
+          issue,
           githubIssue,
           merged.applyRemote,
         ),
       ]);
-      const after = ticketOf(await this.ports.read(ticketId));
+      const after = issueOf(await this.ports.read(issueId));
       return (
         !!after?.github &&
         Date.parse(after.github.remoteUpdatedAt) ===
@@ -635,26 +635,26 @@ export class Engine {
 
   /**
    * "Replace local values with GitHub's" (08 "Sync modes"): reads the GitHub issue
-   * and merges it as if the ticket had not changed since `base`, so every
+   * and merges it as if the issue had not changed since `base`, so every
    * differing field takes GitHub's value and `base` follows.
    */
-  async takeRemote(context: RepoContext, ticket: TicketView): Promise<void> {
+  async takeRemote(context: RepoContext, issue: IssueView): Promise<void> {
     const { repository, client, binding } = context;
     const response = await client.get<GitHubIssueJson>(
-      `/repos/${repository.owner}/${repository.name}/issues/${ticket.github!.number}`,
+      `/repos/${repository.owner}/${repository.name}/issues/${issue.github!.number}`,
       undefined,
       { budget: "interactive" },
     );
     const githubIssue = this.expect(response).body;
     for (let pass = 0; pass < 3; pass++) {
-      const current = ticketOf(await this.ports.read(ticket.id));
+      const current = issueOf(await this.ports.read(issue.id));
       if (!current?.github) return;
       const project = projectOf(await this.ports.read(binding.projectId))!;
       const mergeContext = {
         ...(await this.mergeContext(context, project, current, githubIssue)),
         seenUpdatedAt: null,
       };
-      const local = mergeTicketOf(current);
+      const local = mergeIssueOf(current);
       const members = membersOf(context.workspace);
       local.github.base = {
         title: current.title,
@@ -674,7 +674,7 @@ export class Engine {
         continue;
       }
       if (merged.kind === "dispatch" && merged.applyRemote)
-        await this.ports.execute(ticket.id, [
+        await this.ports.execute(issue.id, [
           await this.applyRemoteAction(
             context,
             current,
@@ -701,7 +701,7 @@ export class Engine {
   private async mergeContext(
     context: RepoContext,
     project: ProjectView,
-    ticket: TicketView,
+    issue: IssueView,
     githubIssue: GitHubIssueJson,
   ): Promise<MergeContext> {
     return {
@@ -712,7 +712,7 @@ export class Engine {
       body: await this.bodyContext(
         context.workspace,
         githubIssue.body,
-        ticket.description,
+        issue.description,
       ),
       seenUpdatedAt: await this.tables.seen(
         context.binding.workspaceId,
@@ -740,14 +740,14 @@ export class Engine {
 
   private async applyRemoteAction(
     context: RepoContext,
-    ticket: TicketView,
+    issue: IssueView,
     githubIssue: GitHubIssueJson,
     apply: ApplyRemote,
   ): Promise<Action> {
     const at = ISO(this.ports.clock.now());
-    const github = ticket.github!;
+    const github = issue.github!;
     const { owner, name } = context.repository;
-    return Ticket.actions.applyRemote({
+    return Issue.actions.applyRemote({
       remoteUpdatedAt: githubIssue.updated_at,
       state: apply.state,
       stateReason: apply.stateReason,
@@ -761,7 +761,7 @@ export class Engine {
             status: {
               ...apply.status,
               sortKey: await this.endOfColumn(
-                ticket.projectId,
+                issue.projectId,
                 apply.status.statusId,
               ),
             },
@@ -801,16 +801,16 @@ export class Engine {
       ]);
   }
 
-  // ---- Creating tickets ----
+  // ---- Creating issues ----
 
   /**
-   * Creates the tickets of GitHub issues the link table doesn't know, in GitHub issue
-   * order (08 "Creating a ticket"). Each ticket's id derives from its
+   * Creates the issues of GitHub issues the link table doesn't know, in GitHub issue
+   * order (08 "Creating an issue"). Each issue's id derives from its
    * GitHub issue, the link row is written first, and an existing document is
    * completed rather than created again, so a crash anywhere in between
    * leaves no duplicate.
    */
-  async createTickets(
+  async createIssues(
     context: RepoContext,
     githubIssues: GitHubIssueJson[],
   ): Promise<void> {
@@ -840,23 +840,23 @@ export class Engine {
         githubIssue.number,
       );
       if (existing && existing.tracking === "STOPPED") continue;
-      const document = this.draftTicket(workspace, binding, githubIssue);
-      const ticketId = existing?.ticketId ?? document.header.id;
+      const document = this.draftIssue(workspace, binding, githubIssue);
+      const issueId = existing?.issueId ?? document.header.id;
       await this.tables.putLink({
         workspaceId: binding.workspaceId,
         githubRepoId: binding.githubRepoId,
         number: githubIssue.number,
-        ticketId,
+        issueId,
         projectId: binding.projectId,
         tracking: "TRACKED",
         stoppedReason: null,
       });
-      const stored = await this.ports.read(ticketId);
-      const ticket = ticketOf(stored);
-      if (ticket?.github) continue;
-      if (ticket) {
-        await this.ports.execute(ticketId, [
-          await this.linkAction(context, project, githubIssue, ticket),
+      const stored = await this.ports.read(issueId);
+      const issue = issueOf(stored);
+      if (issue?.github) continue;
+      if (issue) {
+        await this.ports.execute(issueId, [
+          await this.linkAction(context, project, githubIssue, issue),
         ]);
         continue;
       }
@@ -878,7 +878,7 @@ export class Engine {
       const offset = offsets.get(statusId) ?? 0;
       offsets.set(statusId, offset + 1);
       await this.ports.createInDrive(driveId, document);
-      const ticketId = document.header.id;
+      const issueId = document.header.id;
       const init = await this.initAction(
         context,
         project,
@@ -886,23 +886,23 @@ export class Engine {
         statusId,
         offset,
       );
-      await this.ports.execute(ticketId, [init]);
-      const ticket = ticketOf(await this.ports.read(ticketId));
-      if (!ticket) continue;
-      await this.ports.execute(ticketId, [
-        await this.linkAction(context, project, githubIssue, ticket),
+      await this.ports.execute(issueId, [init]);
+      const issue = issueOf(await this.ports.read(issueId));
+      if (!issue) continue;
+      await this.ports.execute(issueId, [
+        await this.linkAction(context, project, githubIssue, issue),
       ]);
       if (githubIssue.comments > 0)
-        await this.importComments(context, ticketId, githubIssue);
+        await this.importComments(context, issueId, githubIssue);
     }
   }
 
-  private draftTicket(
+  private draftIssue(
     workspace: WorkspaceView,
     binding: Binding,
     githubIssue: GitHubIssueJson,
   ): PHDocument {
-    const document = Ticket.utils.createDocument() as unknown as PHDocument;
+    const document = Issue.utils.createDocument() as unknown as PHDocument;
     const createdAt = new Date(githubIssue.created_at).toISOString();
     const nonce = `github-${binding.workspaceId}-${binding.githubRepoId}-${githubIssue.number}`;
     const header = document.header as PHDocument["header"] & {
@@ -918,7 +918,7 @@ export class Engine {
       nonce,
       protocolVersions: header.protocolVersions ?? {},
     });
-    (document.state as { auth?: unknown }).auth = ticketPolicy(
+    (document.state as { auth?: unknown }).auth = issuePolicy(
       workspace.rosters,
       workspace.switchboard.address ?? "",
     );
@@ -949,7 +949,7 @@ export class Engine {
   ): Promise<Action> {
     const members = membersOf(context.workspace);
     const body = await this.bodyContext(context.workspace, githubIssue.body);
-    return Ticket.actions.initTicket({
+    return Issue.actions.initIssue({
       projectId: project.id,
       title: githubIssue.title.trim() || `#${githubIssue.number}`,
       description: parse(githubIssue.body, body),
@@ -976,11 +976,11 @@ export class Engine {
     context: RepoContext,
     project: ProjectView,
     githubIssue: GitHubIssueJson,
-    ticket: TicketView,
+    issue: IssueView,
   ): Promise<Action> {
     const { binding, repository } = context;
     const body = await this.bodyContext(context.workspace, githubIssue.body);
-    return Ticket.actions.linkGithubIssue({
+    return Issue.actions.linkGithubIssue({
       repositoryId: repository.id,
       githubRepoId: binding.githubRepoId,
       owner: repository.owner,
@@ -1001,34 +1001,30 @@ export class Engine {
       },
       keep: "LOCAL",
       remote: {
-        title: ticket.title,
-        description: ticket.description,
+        title: issue.title,
+        description: issue.description,
         labelIds: labelIdsOf(githubIssue, project),
-        assignees: ticket.assignees,
-        statusId: ticket.statusId,
+        assignees: issue.assignees,
+        statusId: issue.statusId,
       },
       at: ISO(this.ports.clock.now()),
     });
   }
 
-  /** A published ticket's GitHub issue, found by its marker before `LINK_GITHUB_ISSUE` landed (08 "Publishing"). */
+  /** A published issue's GitHub issue, found by its marker before `LINK_GITHUB_ISSUE` landed (08 "Publishing"). */
   private async adopt(
     context: RepoContext,
     githubIssue: GitHubIssueJson,
-    ticketId: string,
+    issueId: string,
   ): Promise<boolean> {
-    const ticket = ticketOf(await this.ports.read(ticketId));
-    if (
-      !ticket ||
-      ticket.projectId !== context.binding.projectId ||
-      ticket.github
-    )
+    const issue = issueOf(await this.ports.read(issueId));
+    if (!issue || issue.projectId !== context.binding.projectId || issue.github)
       return true;
     await this.tables.putLink({
       workspaceId: context.binding.workspaceId,
       githubRepoId: context.binding.githubRepoId,
       number: githubIssue.number,
-      ticketId,
+      issueId,
       projectId: context.binding.projectId,
       tracking: "TRACKED",
       stoppedReason: null,
@@ -1036,8 +1032,8 @@ export class Engine {
     const project = projectOf(
       await this.ports.read(context.binding.projectId),
     )!;
-    await this.ports.execute(ticketId, [
-      await this.linkAction(context, project, githubIssue, ticket),
+    await this.ports.execute(issueId, [
+      await this.linkAction(context, project, githubIssue, issue),
     ]);
     return true;
   }
@@ -1046,14 +1042,14 @@ export class Engine {
 
   private async importComments(
     context: RepoContext,
-    ticketId: string,
+    issueId: string,
     githubIssue: GitHubIssueJson,
   ): Promise<void> {
     const { repository, client } = context;
     const path = `/repos/${repository.owner}/${repository.name}/issues/${githubIssue.number}/comments`;
-    let ticket = ticketOf(await this.ports.read(ticketId));
+    let issue = issueOf(await this.ports.read(issueId));
     let read = 0;
-    for (let page = 1; ticket && read < COMMENT_IMPORT_LIMIT; page++) {
+    for (let page = 1; issue && read < COMMENT_IMPORT_LIMIT; page++) {
       const response = this.expect(
         await client.get<CommentJson[]>(path, { per_page: PER_PAGE, page }),
       );
@@ -1061,40 +1057,40 @@ export class Engine {
         0,
         COMMENT_IMPORT_LIMIT - read,
       )) {
-        await this.applyComment(context, ticket, comment);
+        await this.applyComment(context, issue, comment);
         read += 1;
       }
       if (!response.nextPage) break;
-      ticket = ticketOf(await this.ports.read(ticketId));
+      issue = issueOf(await this.ports.read(issueId));
     }
   }
 
   /** One remote comment (08 "Comments inbound"). */
   async applyComment(
     context: RepoContext,
-    ticket: TicketView,
+    issue: IssueView,
     comment: CommentJson,
   ): Promise<void> {
     const { binding, workspace } = context;
     const body = comment.body ?? "";
     const hash = commentBodyHash(body);
     const at = ISO(this.ports.clock.now());
-    const known = ticket.comments.find(
+    const known = issue.comments.find(
       (item) => item.github?.commentId === comment.id,
     );
     const map = {
       workspaceId: binding.workspaceId,
       githubRepoId: binding.githubRepoId,
       githubCommentId: comment.id,
-      ticketId: ticket.id,
+      issueId: issue.id,
     };
     const parsed = async () =>
       parseComment(body, await this.bodyContext(workspace, body));
     if (known) {
       await this.tables.putComment({ ...map, commentId: known.id });
       if (known.github!.syncedBodyHash === hash || known.deletedAt) return;
-      await this.ports.execute(ticket.id, [
-        Ticket.actions.applyRemoteCommentEdit({
+      await this.ports.execute(issue.id, [
+        Issue.actions.applyRemoteCommentEdit({
           id: known.id,
           body: await parsed(),
           syncedBodyHash: hash,
@@ -1112,14 +1108,14 @@ export class Engine {
     const marker = commentMarkerOf(body);
     const local =
       marker?.workspaceId === binding.workspaceId
-        ? ticket.comments.find(
+        ? issue.comments.find(
             (item) => item.id === marker.commentId && !item.github,
           )
         : undefined;
     if (local) {
-      await this.ports.execute(ticket.id, [
-        Ticket.actions.markPushed({
-          remoteUpdatedAt: ticket.github!.remoteUpdatedAt,
+      await this.ports.execute(issue.id, [
+        Issue.actions.markPushed({
+          remoteUpdatedAt: issue.github!.remoteUpdatedAt,
           comment: { id: local.id, github },
           at,
         }),
@@ -1128,8 +1124,8 @@ export class Engine {
       return;
     }
     const id = remoteCommentId(binding.githubRepoId, comment.id);
-    await this.ports.execute(ticket.id, [
-      Ticket.actions.importRemoteComment({
+    await this.ports.execute(issue.id, [
+      Issue.actions.importRemoteComment({
         id,
         body: await parsed(),
         internal: false,
@@ -1140,24 +1136,24 @@ export class Engine {
     await this.tables.putComment({ ...map, commentId: id });
   }
 
-  // ---- Ticket Refresh ----
+  // ---- Issue Refresh ----
 
   /**
-   * **Refresh** on a ticket: reads the GitHub issue and all its comments now,
+   * **Refresh** on an issue: reads the GitHub issue and all its comments now,
    * which also finds comments deleted on GitHub (08 "Comments inbound").
    */
-  async refreshTicket(context: RepoContext, ticketId: string): Promise<void> {
-    const ticket = ticketOf(await this.ports.read(ticketId));
-    if (!ticket?.github || ticket.github.tracking !== "TRACKED") return;
+  async refreshIssue(context: RepoContext, issueId: string): Promise<void> {
+    const issue = issueOf(await this.ports.read(issueId));
+    if (!issue?.github || issue.github.tracking !== "TRACKED") return;
     const { repository, client } = context;
-    const path = `/repos/${repository.owner}/${repository.name}/issues/${ticket.github.number}`;
+    const path = `/repos/${repository.owner}/${repository.name}/issues/${issue.github.number}`;
     const githubIssue = await client.get<GitHubIssueJson>(path, undefined, {
       budget: "interactive",
     });
     if (githubIssue.status === 200)
       await this.applyGitHubIssue(context, githubIssue.body);
-    else return this.vanished(context, ticket, githubIssue);
-    await this.relistComments(context, ticketId, "interactive");
+    else return this.vanished(context, issue, githubIssue);
+    await this.relistComments(context, issueId, "interactive");
   }
 
   /**
@@ -1173,10 +1169,10 @@ export class Engine {
       binding.githubRepoId,
     )) {
       if (link.tracking !== "TRACKED") continue;
-      const ticket = ticketOf(await this.ports.read(link.ticketId));
+      const issue = issueOf(await this.ports.read(link.issueId));
       if (
-        ticket?.github?.tracking !== "TRACKED" ||
-        ticket.github.state !== "OPEN"
+        issue?.github?.tracking !== "TRACKED" ||
+        issue.github.state !== "OPEN"
       )
         continue;
       if (!first)
@@ -1184,7 +1180,7 @@ export class Engine {
           this.ports.clock.after(COMMENTS_DEEP_GAP_MS, resolve),
         );
       first = false;
-      await this.relistComments(context, ticket.id, "background");
+      await this.relistComments(context, issue.id, "background");
     }
     await this.tables.setRun(
       binding.repositoryId,
@@ -1200,13 +1196,13 @@ export class Engine {
    */
   private async relistComments(
     context: RepoContext,
-    ticketId: string,
+    issueId: string,
     budget: "interactive" | "background",
   ): Promise<void> {
-    const ticket = ticketOf(await this.ports.read(ticketId));
-    if (!ticket?.github) return;
+    const issue = issueOf(await this.ports.read(issueId));
+    if (!issue?.github) return;
     const { repository, client, binding } = context;
-    const path = `/repos/${repository.owner}/${repository.name}/issues/${ticket.github.number}/comments`;
+    const path = `/repos/${repository.owner}/${repository.name}/issues/${issue.github.number}/comments`;
     const seen = new Set<number>();
     for (let page = 1; page <= MAX_PAGES; page++) {
       const query = { per_page: PER_PAGE, page };
@@ -1220,21 +1216,20 @@ export class Engine {
       });
       if (response.notModified) {
         if (page === 1) return;
-        for (const comment of ticketOf(await this.ports.read(ticketId))!
-          .comments)
+        for (const comment of issueOf(await this.ports.read(issueId))!.comments)
           if (comment.github) seen.add(comment.github.commentId);
         break;
       }
       this.expect(response);
       await this.tables.setEtag(binding.repositoryId, url, response.etag);
-      const current = ticketOf(await this.ports.read(ticketId))!;
+      const current = issueOf(await this.ports.read(issueId))!;
       for (const comment of response.body) {
         seen.add(comment.id);
         await this.applyComment(context, current, comment);
       }
       if (!response.nextPage) break;
     }
-    const after = ticketOf(await this.ports.read(ticketId))!;
+    const after = issueOf(await this.ports.read(issueId))!;
     const at = ISO(this.ports.clock.now());
     for (const comment of after.comments)
       if (
@@ -1242,8 +1237,8 @@ export class Engine {
         !comment.deletedAt &&
         !seen.has(comment.github.commentId)
       )
-        await this.ports.execute(ticketId, [
-          Ticket.actions.applyRemoteCommentDelete({ id: comment.id, at }),
+        await this.ports.execute(issueId, [
+          Issue.actions.applyRemoteCommentDelete({ id: comment.id, at }),
         ]);
   }
 
@@ -1251,7 +1246,7 @@ export class Engine {
 
   /**
    * Every 6 h and after **Sync now**: lists the open GitHub issues and reads each
-   * tracked open ticket's GitHub issue that the list lacks, at most 50 per run
+   * tracked open issue's GitHub issue that the list lacks, at most 50 per run
    * (08 "Missing, deleted and transferred GitHub issues").
    */
   private async vanishedStep(context: RepoContext): Promise<void> {
@@ -1302,10 +1297,10 @@ export class Engine {
     )) {
       if (reads >= VANISHED_READS) break;
       if (link.tracking !== "TRACKED" || open.has(link.number)) continue;
-      const ticket = ticketOf(await this.ports.read(link.ticketId));
+      const issue = issueOf(await this.ports.read(link.issueId));
       if (
-        ticket?.github?.tracking !== "TRACKED" ||
-        ticket.github.state !== "OPEN"
+        issue?.github?.tracking !== "TRACKED" ||
+        issue.github.state !== "OPEN"
       )
         continue;
       reads += 1;
@@ -1314,24 +1309,24 @@ export class Engine {
       );
       if (response.status === 200)
         await this.applyGitHubIssue(context, response.body);
-      else await this.vanished(context, ticket, response);
+      else await this.vanished(context, issue, response);
     }
   }
 
   private async vanished(
     context: RepoContext,
-    ticket: TicketView,
+    issue: IssueView,
     response: GitHubResponse<unknown>,
   ): Promise<void> {
     const { binding, repository, client } = context;
     const at = ISO(this.ports.clock.now());
     const stop = async (reason: string, extra: Action[] = []) => {
-      await this.ports.execute(ticket.id, [
-        Ticket.actions.stopTracking({ reason: reason as never, at }),
+      await this.ports.execute(issue.id, [
+        Issue.actions.stopTracking({ reason: reason as never, at }),
         ...extra,
       ]);
       await this.tables.putLink({
-        ...(await this.tables.linkOfTicket(ticket.id))!,
+        ...(await this.tables.linkOfIssue(issue.id))!,
         tracking: "STOPPED",
         stoppedReason: reason,
       });
@@ -1381,21 +1376,21 @@ export class Engine {
     );
     if (targetBinding?.projectId === binding.projectId) {
       // The target's poll may have imported the moved GitHub issue first: the
-      // older ticket stays and the newer stops (08 "Creating a ticket").
+      // older issue stays and the newer stops (08 "Creating an issue").
       const taken = await this.tables.link(
         binding.workspaceId,
         target.body.id,
         githubIssue.body.number,
       );
-      if (taken && taken.ticketId !== ticket.id) {
-        const other = ticketOf(await this.ports.read(taken.ticketId));
+      if (taken && taken.issueId !== issue.id) {
+        const other = issueOf(await this.ports.read(taken.issueId));
         if (other?.github?.tracking === "TRACKED")
-          await this.ports.execute(taken.ticketId, [
-            Ticket.actions.stopTracking({ reason: "DUPLICATE_LINK", at }),
+          await this.ports.execute(taken.issueId, [
+            Issue.actions.stopTracking({ reason: "DUPLICATE_LINK", at }),
           ]);
       }
-      await this.ports.execute(ticket.id, [
-        Ticket.actions.repointGithubIssue({
+      await this.ports.execute(issue.id, [
+        Issue.actions.repointGithubIssue({
           repositoryId: targetBinding.repositoryId,
           githubRepoId: target.body.id,
           owner,
@@ -1410,7 +1405,7 @@ export class Engine {
         workspaceId: binding.workspaceId,
         githubRepoId: target.body.id,
         number: githubIssue.body.number,
-        ticketId: ticket.id,
+        issueId: issue.id,
         projectId: binding.projectId,
         tracking: "TRACKED",
         stoppedReason: null,
@@ -1422,7 +1417,7 @@ export class Engine {
     }
     if (targetBinding) return stop("TRANSFERRED");
     return stop("TRANSFERRED", [
-      Ticket.actions.addLink({
+      Issue.actions.addLink({
         id: generateId(),
         kind: "GITHUB_ISSUE",
         key: `${client.source.host}/${owner}/${name}#${githubIssue.body.number}`,
@@ -1469,15 +1464,15 @@ export function remoteOf(githubIssue: GitHubIssueJson): RemoteGitHubIssue {
   };
 }
 
-export function mergeTicketOf(ticket: TicketView) {
-  const github = ticket.github!;
+export function mergeIssueOf(issue: IssueView) {
+  const github = issue.github!;
   return {
-    title: ticket.title,
-    description: ticket.description,
-    descriptionRevisionId: ticket.descriptionRevisionId,
-    statusId: ticket.statusId,
-    labelIds: ticket.labelIds,
-    assignees: ticket.assignees,
+    title: issue.title,
+    description: issue.description,
+    descriptionRevisionId: issue.descriptionRevisionId,
+    statusId: issue.statusId,
+    labelIds: issue.labelIds,
+    assignees: issue.assignees,
     github: {
       base: github.base,
       conflict: conflictOf(github),

@@ -1,5 +1,5 @@
 // 04 "Restricted projects": a member outside a restricted project reads
-// nothing of it. Its tickets live in a protected drive the member has no
+// nothing of it. Its issues live in a protected drive the member has no
 // permission-table row for, so the index scope drops them from every read
 // (lists, search, `resolveRef`), and a client that syncs the drive is
 // refused until a row exists.
@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -16,7 +16,7 @@ import {
   grantRestricted,
   permissionTables,
   restrictedProject,
-  restrictedTicket,
+  restrictedIssue,
   type RestrictedProject,
 } from "../harness/restricted/index.js";
 import {
@@ -28,18 +28,18 @@ import {
 import { startClientPeer } from "../harness/two-reactors/index.js";
 
 const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listTickets(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id key title }
   }
 }`;
 const SEARCH = `query ($workspaceId: PHID!, $text: String!) {
-  searchTickets(workspaceId: $workspaceId, text: $text, includeArchived: false, first: 10) { row { id } }
+  searchIssues(workspaceId: $workspaceId, text: $text, includeArchived: false, first: 10) { row { id } }
 }`;
 const BY_IDS = `query ($workspaceId: PHID!, $ids: [PHID!]!) {
-  ticketsByIds(workspaceId: $workspaceId, ids: $ids) { id }
+  issuesByIds(workspaceId: $workspaceId, ids: $ids) { id }
 }`;
 const RESOLVE = `query ($workspaceId: PHID!, $ref: String!) {
-  resolveRef(workspaceId: $workspaceId, ref: $ref) { kind ticketId }
+  resolveRef(workspaceId: $workspaceId, ref: $ref) { kind issueId }
 }`;
 
 type Row = { id: string; key: string | null; title: string };
@@ -54,7 +54,7 @@ let hiddenId: string;
 let hiddenKey: string;
 
 const list = (caller: TestIdentity, projectId?: string) =>
-  tracker.call<{ listTickets: { rows: Row[] } }>(
+  tracker.call<{ listIssues: { rows: Row[] } }>(
     LIST,
     { workspaceId: workspace.workspaceId, projectId: projectId ?? null },
     caller,
@@ -66,10 +66,10 @@ beforeAll(async () => {
   bob = await tracker.identity("bob");
   workspace = await tracker.createWorkspace(alice, "scoped");
   const open = await tracker.createProject(alice, workspace, "OPN");
-  openId = await tracker.createTicket(workspace, open, "Fix the login page");
+  openId = await tracker.createIssue(workspace, open, "Fix the login page");
   await tracker.addMember(workspace, bob);
   restricted = await restrictedProject(tracker, workspace);
-  hiddenId = await restrictedTicket(
+  hiddenId = await restrictedIssue(
     tracker,
     workspace,
     restricted,
@@ -78,11 +78,11 @@ beforeAll(async () => {
   const numbered = await until(
     () => list(alice),
     (result) =>
-      (result.data?.listTickets.rows.length ?? 0) === 2 &&
-      result.data!.listTickets.rows.every((row) => row.key !== null),
+      (result.data?.listIssues.rows.length ?? 0) === 2 &&
+      result.data!.listIssues.rows.every((row) => row.key !== null),
     20_000,
   );
-  hiddenKey = numbered.data!.listTickets.rows.find(
+  hiddenKey = numbered.data!.listIssues.rows.find(
     (row) => row.id === hiddenId,
   )!.key!;
   await until(
@@ -98,49 +98,49 @@ afterAll(async () => {
 
 describe("a member outside a restricted project", () => {
   // AC 06-22
-  it("gets none of its tickets from the lists, the search and the id and key lookups", async () => {
+  it("gets none of its issues from the lists, the search and the id and key lookups", async () => {
     const own = await list(bob);
-    expect(own.data?.listTickets.rows.map((row) => row.id)).toEqual([openId]);
+    expect(own.data?.listIssues.rows.map((row) => row.id)).toEqual([openId]);
     const admin = await list(alice);
-    expect(admin.data?.listTickets.rows.map((row) => row.id).sort()).toEqual(
+    expect(admin.data?.listIssues.rows.map((row) => row.id).sort()).toEqual(
       [openId, hiddenId].sort(),
     );
 
     const scoped = await list(bob, restricted.projectId);
-    expect(scoped.data?.listTickets.rows ?? []).toEqual([]);
+    expect(scoped.data?.listIssues.rows ?? []).toEqual([]);
 
     const found = (caller: TestIdentity) =>
-      tracker.call<{ searchTickets: { row: { id: string } }[] }>(
+      tracker.call<{ searchIssues: { row: { id: string } }[] }>(
         SEARCH,
         { workspaceId: workspace.workspaceId, text: "signing" },
         caller,
       );
     const hit = await until(
       () => found(alice),
-      (result) => (result.data?.searchTickets.length ?? 0) > 0,
+      (result) => (result.data?.searchIssues.length ?? 0) > 0,
       10_000,
     );
-    expect(hit.data?.searchTickets.map((entry) => entry.row.id)).toEqual([
+    expect(hit.data?.searchIssues.map((entry) => entry.row.id)).toEqual([
       hiddenId,
     ]);
-    expect((await found(bob)).data?.searchTickets).toEqual([]);
+    expect((await found(bob)).data?.searchIssues).toEqual([]);
 
-    const byIds = await tracker.call<{ ticketsByIds: { id: string }[] }>(
+    const byIds = await tracker.call<{ issuesByIds: { id: string }[] }>(
       BY_IDS,
       { workspaceId: workspace.workspaceId, ids: [hiddenId, openId] },
       bob,
     );
-    expect(byIds.data?.ticketsByIds.map((row) => row.id)).toEqual([openId]);
+    expect(byIds.data?.issuesByIds.map((row) => row.id)).toEqual([openId]);
 
     const resolve = (caller: TestIdentity, ref: string) =>
-      tracker.call<{ resolveRef: { kind: string; ticketId: string | null } }>(
+      tracker.call<{ resolveRef: { kind: string; issueId: string | null } }>(
         RESOLVE,
         { workspaceId: workspace.workspaceId, ref },
         caller,
       );
     expect((await resolve(alice, hiddenKey)).data?.resolveRef).toMatchObject({
-      kind: "TICKET",
-      ticketId: hiddenId,
+      kind: "ISSUE",
+      issueId: hiddenId,
     });
     for (const ref of [hiddenKey, hiddenKey.toLowerCase(), hiddenId])
       expect((await resolve(bob, ref)).data?.resolveRef.kind).toBe("NOT_FOUND");
@@ -166,7 +166,7 @@ describe("a member outside a restricted project", () => {
         group,
         AccountV1,
         ProjectV1,
-        TicketV1,
+        IssueV1,
         ViewV1,
         WorkspaceV1,
       ],

@@ -1,5 +1,5 @@
 // The compose command line of the rehearsal, from the repository root.
-export const project = process.env.REHEARSAL_PROJECT ?? "tl6-l9";
+export const project = process.env.REHEARSAL_PROJECT ?? "iy6-l9";
 
 export const PROFILES = ["s3", "backup", "restore", "monitoring"];
 

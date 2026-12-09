@@ -2,7 +2,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { GraphQLError } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
 import * as reads from "./reads.js";
@@ -16,8 +16,8 @@ afterEach(async () => {
 
 const ALL = () => Promise.resolve({ kind: "all" as const });
 const query = (
-  extra: Partial<reads.TicketQueryInput> = {},
-): reads.TicketQueryInput => ({
+  extra: Partial<reads.IssueQueryInput> = {},
+): reads.IssueQueryInput => ({
   workspaceId: "w1",
   projectId: "p1",
   ordering: { field: "MANUAL", direction: "ASC" },
@@ -28,10 +28,10 @@ const query = (
 
 async function seeded(count = 5) {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
   const docs = documents();
-  const index = new TicketIndex(
-    TicketIndex.getNamespace("d"),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace("d"),
     {},
     store,
     "d",
@@ -44,9 +44,9 @@ async function seeded(count = 5) {
     docs.initProject("p2", "OPS"),
   ];
   for (let n = 1; n <= count; n += 1) {
-    ops.push(docs.initTicket(`t${n}`, "p1", { title: `Ticket number ${n}` }));
+    ops.push(docs.initIssue(`t${n}`, "p1", { title: `Issue number ${n}` }));
     ops.push(
-      docs.ticketOp(`t${n}`, "SET_SORT_KEY", (s) => (s.sortKey = `a${n}`)),
+      docs.issueOp(`t${n}`, "SET_SORT_KEY", (s) => (s.sortKey = `a${n}`)),
     );
     ops.push(docs.assignNumber(`t${n}`, n));
   }
@@ -67,12 +67,12 @@ const code = async (promise: Promise<unknown>) => {
 };
 
 describe("index reads", () => {
-  it("pages a project's tickets by keyset, each ticket once", async () => {
+  it("pages a project's issues by keyset, each issue once", async () => {
     const { store, scope } = await seeded(7);
     const seen: string[] = [];
     let after: string | null = null;
     for (let page = 0; page < 5; page += 1) {
-      const result = await reads.listTickets(store, scope, query(), {
+      const result = await reads.listIssues(store, scope, query(), {
         first: 3,
         after,
       });
@@ -91,7 +91,7 @@ describe("index reads", () => {
     ]);
     expect(
       await code(
-        reads.listTickets(
+        reads.listIssues(
           store,
           scope,
           query({ ordering: { field: "TITLE", direction: "ASC" } }),
@@ -126,10 +126,10 @@ describe("index reads", () => {
   it("groups by status in category order with counts, and pages one group", async () => {
     const { store, docs, index, scope } = await seeded(4);
     await index.onOperations([
-      docs.ticketOp("t2", "SET_STATUS", (s) => (s.statusId = "done")),
-      docs.ticketOp("t3", "SET_STATUS", (s) => (s.statusId = "backlog")),
+      docs.issueOp("t2", "SET_STATUS", (s) => (s.statusId = "done")),
+      docs.issueOp("t3", "SET_STATUS", (s) => (s.statusId = "backlog")),
     ]);
-    const groups = await reads.ticketGroups(
+    const groups = await reads.issueGroups(
       store,
       scope,
       query({ group: "STATUS" }),
@@ -147,12 +147,12 @@ describe("index reads", () => {
   it("applies a filter set and refuses arguments over their limits", async () => {
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
-      docs.ticketOp("t2", "SET_PRIORITY", (s) => (s.priority = "HIGH")),
-      docs.ticketOp("t3", "ADD_ASSIGNEE", (s) =>
+      docs.issueOp("t2", "SET_PRIORITY", (s) => (s.priority = "HIGH")),
+      docs.issueOp("t3", "ADD_ASSIGNEE", (s) =>
         s.assignees.push({ address: ALICE }),
       ),
     ]);
-    const filtered = await reads.listTickets(
+    const filtered = await reads.listIssues(
       store,
       scope,
       query({
@@ -170,7 +170,7 @@ describe("index reads", () => {
       { first: 50 },
     );
     expect(filtered.rows.map((row) => row.key)).toEqual(["IY-2", "IY-3"]);
-    const unassigned = await reads.listTickets(
+    const unassigned = await reads.listIssues(
       store,
       scope,
       query({
@@ -188,11 +188,11 @@ describe("index reads", () => {
     );
     expect(unassigned.rows.map((row) => row.key)).toEqual(["IY-1", "IY-2"]);
     expect(
-      await code(reads.listTickets(store, scope, query(), { first: 501 })),
+      await code(reads.listIssues(store, scope, query(), { first: 501 })),
     ).toBe("LIMIT_EXCEEDED");
     expect(
       await code(
-        reads.ticketsByIds(
+        reads.issuesByIds(
           store,
           scope,
           Array.from({ length: 501 }, (_, i) => `x${i}`),
@@ -201,7 +201,7 @@ describe("index reads", () => {
     ).toBe("LIMIT_EXCEEDED");
     expect(
       await code(
-        reads.searchTickets(store, scope, {
+        reads.searchIssues(store, scope, {
           text: "x".repeat(201),
           includeArchived: false,
           first: 5,
@@ -210,7 +210,7 @@ describe("index reads", () => {
     ).toBe("LIMIT_EXCEEDED");
     expect(
       await code(
-        reads.listTickets(
+        reads.listIssues(
           store,
           scope,
           query({ group: "STATUS", subGroup: "STATUS" }),
@@ -221,27 +221,27 @@ describe("index reads", () => {
   });
 
   // AC 18-17
-  it("resolves current, moved and deleted keys from ticket_keys, and the keeper of a duplicate", async () => {
+  it("resolves current, moved and deleted keys from issue_keys, and the keeper of a duplicate", async () => {
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
-      docs.ticketOp("t2", "MOVE_TO_PROJECT", (s) => {
+      docs.issueOp("t2", "MOVE_TO_PROJECT", (s) => {
         s.formerNumbers.push({ projectId: "p1", number: 2, reason: "MOVED" });
         s.projectId = "p2";
         s.number = null;
       }),
       docs.assignNumber("t2", 1),
-      docs.deleteTicket("t3"),
-      docs.initTicket("dup", "p1"),
+      docs.deleteIssue("t3"),
+      docs.initIssue("dup", "p1"),
       docs.assignNumber("dup", 1),
     ]);
     expect(await reads.resolveRef(store, scope, "iy-1")).toMatchObject({
-      kind: "TICKET",
-      ticketId: "t1",
+      kind: "ISSUE",
+      issueId: "t1",
       key: "IY-1",
     });
     expect(await reads.resolveRef(store, scope, "IY-2")).toMatchObject({
       kind: "MOVED",
-      ticketId: "t2",
+      issueId: "t2",
       key: "OPS-1",
     });
     expect(await reads.resolveRef(store, scope, "IY-3")).toMatchObject({
@@ -251,11 +251,11 @@ describe("index reads", () => {
       kind: "NOT_FOUND",
     });
     expect(await reads.resolveRef(store, scope, "IY-·t1")).toMatchObject({
-      kind: "TICKET",
-      ticketId: "t1",
+      kind: "ISSUE",
+      issueId: "t1",
     });
     expect(await reads.resolveRef(store, scope, "t2")).toMatchObject({
-      kind: "TICKET",
+      kind: "ISSUE",
       key: "OPS-1",
     });
   });
@@ -263,31 +263,31 @@ describe("index reads", () => {
   it("resolves a provisional key whose document id holds - and _, as base64url ids do", async () => {
     const { store, docs, index, scope } = await seeded(1);
     await index.onOperations([
-      docs.initTicket("a_b-cdef", "p1"),
-      docs.initTicket("axb-cdef", "p1"),
+      docs.initIssue("a_b-cdef", "p1"),
+      docs.initIssue("axb-cdef", "p1"),
     ]);
     for (const ref of ["IY-·a_b-", "iy-·A_B-C"])
       expect(await reads.resolveRef(store, scope, ref)).toMatchObject({
-        kind: "TICKET",
-        ticketId: "a_b-cdef",
+        kind: "ISSUE",
+        issueId: "a_b-cdef",
       });
   });
 
   it("searches by prefix with marked titles, and serves children, relations, counts and the first sort key", async () => {
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
-      docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Fix login redirect")),
-      docs.ticketOp("t2", "SET_PARENT", (s) => (s.parentId = "t1")),
-      docs.ticketOp("t3", "ADD_RELATION", (s) =>
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "Fix login redirect")),
+      docs.issueOp("t2", "SET_PARENT", (s) => (s.parentId = "t1")),
+      docs.issueOp("t3", "ADD_RELATION", (s) =>
         s.relations.push({
           id: "r1",
           kind: "BLOCKS",
-          targetTicketId: "t1",
+          targetIssueId: "t1",
           createdAt: "2026-01-01T00:00:00Z",
         }),
       ),
     ]);
-    const hits = await reads.searchTickets(store, scope, {
+    const hits = await reads.searchIssues(store, scope, {
       text: "log",
       includeArchived: false,
       first: 5,
@@ -295,22 +295,22 @@ describe("index reads", () => {
     expect(hits.map((hit) => hit.titleMarked)).toEqual([
       "Fix login redirect",
     ]);
-    const [child] = await reads.ticketChildren(store, scope, ["t1"], false);
+    const [child] = await reads.issueChildren(store, scope, ["t1"], false);
     expect(child).toMatchObject({
       id: "t2",
       parentChain: [{ id: "t1", key: "IY-1" }],
     });
-    const [parent] = await reads.ticketsByIds(store, scope, ["t1"]);
+    const [parent] = await reads.issuesByIds(store, scope, ["t1"]);
     expect(parent).toMatchObject({
       childCount: 1,
       childDoneCount: 0,
       relationCount: 1,
       blocked: true,
     });
-    expect(await reads.ticketRelations(store, scope, ["t1"])).toMatchObject([
+    expect(await reads.issueRelations(store, scope, ["t1"])).toMatchObject([
       { id: "r1", kind: "BLOCKS", source: { id: "t3" }, target: { id: "t1" } },
     ]);
-    expect(await reads.ticketCounts(store, scope, "p1")).toEqual({
+    expect(await reads.issueCounts(store, scope, "p1")).toEqual({
       byStatus: [{ id: "todo", count: 3 }],
       byLabel: [],
     });
@@ -321,25 +321,25 @@ describe("index reads", () => {
     const { store, docs, index, scope } = await seeded(1);
     const start = await reads.newestCursor(store, scope);
     await index.onOperations([
-      docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Renamed")),
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "Renamed")),
     ]);
     const batch = await reads.changesAfter(store, scope, start);
     expect(batch).toMatchObject({
       reset: false,
-      changes: [{ kind: "TICKET", id: "t1", projectId: "p1" }],
+      changes: [{ kind: "ISSUE", id: "t1", projectId: "p1" }],
     });
     await store
       .deleteFrom("index_changes")
       .where("seq", "<=", batch.cursor)
       .execute();
     await index.onOperations([
-      docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Again")),
+      docs.issueOp("t1", "SET_TITLE", (s) => (s.title = "Again")),
     ]);
     expect((await reads.changesAfter(store, scope, "1")).reset).toBe(true);
   });
 
   // AC 18-7
-  it("names the argument and its limit, and rate-limits the 11th listTicketIds in a minute", async () => {
+  it("names the argument and its limit, and rate-limits the 11th listIssueIds in a minute", async () => {
     const { store, scope } = await seeded(1);
     const extensions = async (promise: Promise<unknown>) => {
       try {
@@ -351,7 +351,7 @@ describe("index reads", () => {
     };
     expect(
       await extensions(
-        reads.listTickets(store, scope, query(), { first: 10000 }),
+        reads.listIssues(store, scope, query(), { first: 10000 }),
       ),
     ).toEqual({
       code: "LIMIT_EXCEEDED",
@@ -360,7 +360,7 @@ describe("index reads", () => {
     });
     expect(
       await extensions(
-        reads.ticketsByIds(
+        reads.issuesByIds(
           store,
           scope,
           Array.from({ length: 501 }, (_, i) => `x${i}`),
@@ -372,7 +372,7 @@ describe("index reads", () => {
     });
     expect(
       await extensions(
-        reads.searchTickets(store, scope, {
+        reads.searchIssues(store, scope, {
           text: "x".repeat(201),
           includeArchived: false,
           first: 5,
@@ -384,27 +384,27 @@ describe("index reads", () => {
       viewer: "0x00000000000000000000000000000000000000c1",
     };
     for (let call = 0; call < 10; call += 1)
-      await reads.listTicketIds(store, viewerScope, query(), 10);
+      await reads.listIssueIds(store, viewerScope, query(), 10);
     const limited = await extensions(
-      reads.listTicketIds(store, viewerScope, query(), 10),
+      reads.listIssueIds(store, viewerScope, query(), 10),
     );
     expect(limited).toMatchObject({ code: "RATE_LIMITED" });
     expect((limited as { retryAfter: number }).retryAfter).toBeGreaterThan(0);
   });
 
   // AC 18-8
-  it("pages a group to the end once per ticket that stays in it while others leave and join", async () => {
+  it("pages a group to the end once per issue that stays in it while others leave and join", async () => {
     const { store, docs, index, scope } = await seeded(6);
     const page = (after: string | null) =>
-      reads.listTickets(store, scope, query({ group: "STATUS" }), {
+      reads.listIssues(store, scope, query({ group: "STATUS" }), {
         groupKey: "status:todo",
         first: 2,
         after,
       });
     const first = await page(null);
     await index.onOperations([
-      docs.ticketOp("t3", "SET_STATUS", (s) => (s.statusId = "done")),
-      docs.ticketOp("t1", "SET_STATUS", (s) => (s.statusId = "done")),
+      docs.issueOp("t3", "SET_STATUS", (s) => (s.statusId = "done")),
+      docs.issueOp("t1", "SET_STATUS", (s) => (s.statusId = "done")),
     ]);
     const second = await page(first.endCursor);
     const third = await page(second.endCursor);
@@ -416,10 +416,10 @@ describe("index reads", () => {
   });
 
   // AC 02-9
-  it("opens a ticket moved from A to B and back by each of its three keys", async () => {
+  it("opens an issue moved from A to B and back by each of its three keys", async () => {
     const { store, docs, index, scope } = await seeded(1);
     const move = (to: string, from: string, number: number) =>
-      docs.ticketOp("t1", "MOVE_TO_PROJECT", (s) => {
+      docs.issueOp("t1", "MOVE_TO_PROJECT", (s) => {
         s.formerNumbers.push({ projectId: from, number, reason: "MOVED" });
         s.projectId = to;
         s.number = null;
@@ -431,7 +431,7 @@ describe("index reads", () => {
       docs.assignNumber("t1", 2),
     ]);
     const states = await store
-      .selectFrom("ticket_keys")
+      .selectFrom("issue_keys")
       .select(["number", "state"])
       .orderBy("assigned_at")
       .execute();
@@ -442,23 +442,23 @@ describe("index reads", () => {
     ]);
     for (const ref of ["IY-1", "OPS-1", "IY-2"])
       expect(await reads.resolveRef(store, scope, ref)).toMatchObject({
-        ticketId: "t1",
+        issueId: "t1",
         key: "IY-2",
       });
   });
 
   // AC 06-1
-  it("lists the non-archived tickets of every project in workspace scope", async () => {
+  it("lists the non-archived issues of every project in workspace scope", async () => {
     const { store, docs, index, scope } = await seeded(2);
     await index.onOperations([
-      docs.initTicket("other", "p2"),
-      docs.ticketOp(
+      docs.initIssue("other", "p2"),
+      docs.issueOp(
         "t2",
         "ARCHIVE",
         (s) => (s.archivedAt = "2026-02-01T00:00:00.000Z"),
       ),
     ]);
-    const all = await reads.listTickets(
+    const all = await reads.listIssues(
       store,
       scope,
       query({ projectId: null }),
@@ -468,20 +468,20 @@ describe("index reads", () => {
   });
 
   // AC 06-9
-  it("keeps unassigned tickets in Assignee is not Bob, and matches me or nobody", async () => {
+  it("keeps unassigned issues in Assignee is not Bob, and matches me or nobody", async () => {
     const bob = "0x00000000000000000000000000000000000000b2";
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
-      docs.ticketOp("t1", "ADD_ASSIGNEE", (s) =>
+      docs.issueOp("t1", "ADD_ASSIGNEE", (s) =>
         s.assignees.push({ address: bob }),
       ),
-      docs.ticketOp("t2", "ADD_ASSIGNEE", (s) =>
+      docs.issueOp("t2", "ADD_ASSIGNEE", (s) =>
         s.assignees.push({ address: ALICE }),
       ),
     ]);
     const keys = async (op: "is" | "is_not", values: (string | null)[]) =>
       (
-        await reads.listTickets(
+        await reads.listIssues(
           store,
           scope,
           query({
@@ -504,16 +504,16 @@ describe("index reads", () => {
   it("ranks a title match above a comment-only match and marks the snippet", async () => {
     const { store, docs, index, scope } = await seeded(2);
     await index.onOperations([
-      docs.ticketOp("t1", "ADD_COMMENT", (s) =>
+      docs.issueOp("t1", "ADD_COMMENT", (s) =>
         s.comments.push({
           id: "c1",
           body: "the deploy failed again",
           deletedAt: null,
         }),
       ),
-      docs.ticketOp("t2", "SET_TITLE", (s) => (s.title = "Deploy pipeline")),
+      docs.issueOp("t2", "SET_TITLE", (s) => (s.title = "Deploy pipeline")),
     ]);
-    const hits = await reads.searchTickets(store, scope, {
+    const hits = await reads.searchIssues(store, scope, {
       text: "deploy",
       includeArchived: false,
       first: 5,
@@ -526,25 +526,25 @@ describe("index reads", () => {
   });
 
   // AC 14-17
-  it("refuses listTickets(first: 10000) and the 61st searchTickets in a minute", async () => {
+  it("refuses listIssues(first: 10000) and the 61st searchIssues in a minute", async () => {
     const { store, scope } = await seeded(1);
     expect(
-      await code(reads.listTickets(store, scope, query(), { first: 10000 })),
+      await code(reads.listIssues(store, scope, query(), { first: 10000 })),
     ).toBe("LIMIT_EXCEEDED");
     const searcher = {
       ...scope,
       viewer: "0x00000000000000000000000000000000000000c2",
     };
     for (let call = 0; call < 60; call += 1)
-      await reads.searchTickets(store, searcher, {
-        text: "ticket",
+      await reads.searchIssues(store, searcher, {
+        text: "issue",
         includeArchived: false,
         first: 1,
       });
     expect(
       await code(
-        reads.searchTickets(store, searcher, {
-          text: "ticket",
+        reads.searchIssues(store, searcher, {
+          text: "issue",
           includeArchived: false,
           first: 1,
         }),

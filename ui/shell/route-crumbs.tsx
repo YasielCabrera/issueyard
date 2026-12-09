@@ -10,16 +10,16 @@ import {
 import { paths } from "../lib/links.js";
 import { useWorkspaceViews } from "../lib/workspace-shell.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
-import { findTicket, type ProjectDocument } from "../lib/workspace.js";
+import { findIssue, type ProjectDocument } from "../lib/workspace.js";
 import {
   ACCOUNT_SECTIONS,
   PROJECT_SECTIONS,
   WORKSPACE_SECTIONS,
 } from "../screens/settings/settings-nav.js";
-import { planBySegment, plansOfTicket } from "../screens/plan/documents.js";
+import { planBySegment, plansOfIssue } from "../screens/plan/documents.js";
 import { planPathSegment, planRef } from "../screens/plan/model.js";
-import { keyOf } from "../screens/ticket/scope.js";
-import { ancestorsOf } from "../screens/ticket/tree.js";
+import { keyOf } from "../screens/issue/scope.js";
+import { ancestorsOf } from "../screens/issue/tree.js";
 import { savedViewOf } from "../screens/views/model/view-state.js";
 import { t, type MessageKey } from "../strings/index.js";
 import { Crumbs, type BreadcrumbSource, type Segment } from "./breadcrumb.js";
@@ -80,8 +80,8 @@ export const ProjectViewCrumbs: BreadcrumbSource = ({
   );
 };
 
-/** `All tickets`, and `All tickets › Bugs` on a workspace-scoped saved view. */
-export const AllTicketsCrumbs: BreadcrumbSource = ({
+/** `All issues`, and `All issues › Bugs` on a workspace-scoped saved view. */
+export const AllIssuesCrumbs: BreadcrumbSource = ({
   params,
 }: {
   params: Params;
@@ -91,7 +91,7 @@ export const AllTicketsCrumbs: BreadcrumbSource = ({
   if (!data) return null;
   const all: Segment = {
     id: "all",
-    text: t("screen.allTickets"),
+    text: t("screen.allIssues"),
     href: `/${data.slug}/all`,
   };
   return (
@@ -112,40 +112,40 @@ export const AllTicketsCrumbs: BreadcrumbSource = ({
   );
 };
 
-/** `My tickets`. */
-export const MyTicketsCrumbs: BreadcrumbSource = () => {
+/** `My issues`. */
+export const MyIssuesCrumbs: BreadcrumbSource = () => {
   const data = useOptionalWorkspace();
   if (!data) return null;
   return (
     <Crumbs
       segments={[
-        { id: "my", text: t("screen.myTickets"), href: `/${data.slug}/my` },
+        { id: "my", text: t("screen.myIssues"), href: `/${data.slug}/my` },
       ]}
     />
   );
 };
 
 /**
- * `Project › IY-12 › IY-42` on the ticket page (05 "Sub-tickets"), with the
+ * `Project › IY-12 › IY-42` on the issue page (05 "Sub-issues"), with the
  * ancestors from the same lookup the panel's header uses. A provisional key
  * shows muted with the panel's tooltip, and changes in place when the
- * number arrives, since the workspace holds the ticket document.
+ * number arrives, since the workspace holds the issue document.
  */
-export const TicketCrumbs: BreadcrumbSource = ({
+export const IssueCrumbs: BreadcrumbSource = ({
   params,
 }: {
   params: Params;
 }) => {
   const data = useOptionalWorkspace();
   if (!data) return null;
-  const { tickets, projects, slug } = data;
-  const ticket = findTicket(params.ticketKey, tickets, projects);
-  if (!ticket) return null;
+  const { issues, projects, slug } = data;
+  const issue = findIssue(params.issueKey, issues, projects);
+  if (!issue) return null;
   const project = projects.find(
-    (p) => p.header.id === ticket.state.global.projectId,
+    (p) => p.header.id === issue.state.global.projectId,
   );
-  const key = keyOf({ projects }, ticket);
-  const ancestors = ancestorsOf(ticket.header.id, tickets)
+  const key = keyOf({ projects }, issue);
+  const ancestors = ancestorsOf(issue.header.id, issues)
     .reverse()
     .map((a): Segment => {
       const ancestorKey = keyOf({ projects }, a);
@@ -153,20 +153,20 @@ export const TicketCrumbs: BreadcrumbSource = ({
         id: a.header.id,
         text: ancestorKey,
         label: <span className="tabular-nums">{ancestorKey}</span>,
-        href: paths.ticket(slug, ancestorKey),
+        href: paths.issue(slug, ancestorKey),
       };
     });
-  const provisional = ticket.state.global.number == null;
+  const provisional = issue.state.global.number == null;
   return (
     <Crumbs
       segments={[
         ...(project ? [projectSegment(slug, project)] : []),
         ...ancestors,
         {
-          id: ticket.header.id,
+          id: issue.header.id,
           text: key,
-          label: <CurrentKey ticketKey={key} provisional={provisional} />,
-          href: paths.ticket(slug, key),
+          label: <CurrentKey issueKey={key} provisional={provisional} />,
+          href: paths.issue(slug, key),
         },
       ]}
     />
@@ -181,12 +181,12 @@ export const PlanCrumbs: BreadcrumbSource = ({
 }) => {
   const data = useOptionalWorkspace();
   if (!data) return null;
-  const { tickets, projects, plans, slug } = data;
-  const ticket = findTicket(params.ticketKey, tickets, projects);
-  if (!ticket) return null;
-  const key = keyOf({ projects }, ticket);
+  const { issues, projects, plans, slug } = data;
+  const issue = findIssue(params.issueKey, issues, projects);
+  if (!issue) return null;
+  const key = keyOf({ projects }, issue);
   const plan = planBySegment(
-    plansOfTicket(plans, ticket.header.id),
+    plansOfIssue(plans, issue.header.id),
     params.planNumber,
   );
   const ref = plan
@@ -198,10 +198,10 @@ export const PlanCrumbs: BreadcrumbSource = ({
     <Crumbs
       segments={[
         {
-          id: ticket.header.id,
+          id: issue.header.id,
           text: key,
           label: <span className="tabular-nums">{key}</span>,
-          href: paths.ticket(slug, key),
+          href: paths.issue(slug, key),
         },
         {
           id: plan?.header.id ?? "plan",
@@ -219,17 +219,17 @@ export const PlanCrumbs: BreadcrumbSource = ({
   );
 };
 
-function CurrentKey(props: { ticketKey: string; provisional: boolean }) {
+function CurrentKey(props: { issueKey: string; provisional: boolean }) {
   if (!props.provisional)
-    return <span className="tabular-nums">{props.ticketKey}</span>;
+    return <span className="tabular-nums">{props.issueKey}</span>;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="tabular-nums text-muted-foreground" data-provisional>
-          {props.ticketKey}
+          {props.issueKey}
         </span>
       </TooltipTrigger>
-      <TooltipContent>{t("ticket.key.provisional")}</TooltipContent>
+      <TooltipContent>{t("issue.key.provisional")}</TooltipContent>
     </Tooltip>
   );
 }

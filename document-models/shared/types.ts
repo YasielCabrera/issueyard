@@ -22,7 +22,7 @@ export const Priority = ph.enum("Priority", {
   values: ["URGENT", "HIGH", "MEDIUM", "LOW", "NONE"],
 });
 export const RelationKind = ph.enum("RelationKind", {
-  description: "Stored on the source ticket.",
+  description: "Stored on the source issue.",
   values: ["BLOCKS", "RELATES", "DUPLICATES"],
 });
 export const LinkKind = ph.enum("LinkKind", {
@@ -43,7 +43,7 @@ export const Role = ph.enum("Role", {
 export const ActorKind = ph.enum("ActorKind", {
   values: ["HUMAN", "AGENT", "BOT", "GITHUB"],
 });
-export const TicketSource = ph.enum("TicketSource", {
+export const IssueSource = ph.enum("IssueSource", {
   values: ["NATIVE", "GITHUB"],
 });
 export const Tracking = ph.enum("Tracking", { values: ["TRACKED", "STOPPED"] });
@@ -80,7 +80,7 @@ export const AutomationReason = ph.enum("AutomationReason", {
   ],
 });
 export const AgentAccess = ph.enum("AgentAccess", {
-  values: ["READ_ONLY", "TICKETS"],
+  values: ["READ_ONLY", "ISSUES"],
 });
 export const GitHubAuthKind = ph.enum("GitHubAuthKind", {
   values: ["APP_USER", "APP_INSTALLATION", "PERSONAL_TOKEN", "GH_CLI"],

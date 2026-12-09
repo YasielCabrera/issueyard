@@ -3,15 +3,15 @@ import { InitiativeV1 } from "../../../document-models/index.js";
 import { at } from "../../lib/dispatch.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
-import type { TicketWriter } from "../ticket/writer.js";
+import type { IssueWriter } from "../issue/writer.js";
 
 /**
- * Adds the ticket's project to the initiative a picker chose that doesn't
- * list it (09 "Tickets and projects"), with its toast. Resolves to whether
+ * Adds the issue's project to the initiative a picker chose that doesn't
+ * list it (09 "Issues and projects"), with its toast. Resolves to whether
  * the initiative now lists the project.
  */
 export async function linkProject(input: {
-  writer: Pick<TicketWriter, "execute"> | undefined;
+  writer: Pick<IssueWriter, "execute"> | undefined;
   initiativeId: string;
   projectId: string;
   projectName: string;

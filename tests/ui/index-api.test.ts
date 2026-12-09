@@ -127,10 +127,10 @@ type Fits<A, B> = [A] extends [B] ? true : false;
 
 // The result types hold exactly the fields of the subgraph's descriptors.
 const checks: [
-  Exact<Client.TicketRow, SourceOf<typeof Contract.TicketRow>>,
-  Fits<SourceOf<typeof Contract.TicketRow>, Client.TicketRow>,
-  Exact<Client.TicketGroup, SourceOf<typeof Contract.TicketGroup>>,
-  Exact<Client.TicketPage, SourceOf<typeof Contract.TicketPage>>,
+  Exact<Client.IssueRow, SourceOf<typeof Contract.IssueRow>>,
+  Fits<SourceOf<typeof Contract.IssueRow>, Client.IssueRow>,
+  Exact<Client.IssueGroup, SourceOf<typeof Contract.IssueGroup>>,
+  Exact<Client.IssuePage, SourceOf<typeof Contract.IssuePage>>,
   Exact<Client.SearchHit, SourceOf<typeof Contract.SearchHit>>,
   Fits<SourceOf<typeof Contract.SearchHit>, Client.SearchHit>,
   Exact<Client.RefResult, SourceOf<typeof Contract.RefResult>>,
@@ -138,7 +138,7 @@ const checks: [
   Exact<Client.IndexStatus, SourceOf<typeof Contract.IndexStatus>>,
   Exact<Client.ChangeBatch, SourceOf<typeof Contract.ChangeBatch>>,
   Exact<Client.RelationRow, SourceOf<typeof Contract.RelationRow>>,
-  Exact<Client.TicketQuery, InputOf<typeof Contract.TicketQuery>>,
+  Exact<Client.IssueQuery, InputOf<typeof Contract.IssueQuery>>,
 ] = [true, true, true, true, true, true, true, true, true, true, true, true];
 
 describe("the index API's types", () => {
@@ -256,12 +256,12 @@ describe("the change feed", () => {
       fetch,
     });
     expect(
-      await api.ticketChildren({ workspaceId: "w", parentIds: [] }),
+      await api.issueChildren({ workspaceId: "w", parentIds: [] }),
     ).toEqual([]);
     expect(
-      await api.ticketRelations({ workspaceId: "w", ticketIds: [] }),
+      await api.issueRelations({ workspaceId: "w", issueIds: [] }),
     ).toEqual([]);
-    expect(await api.ticketsByIds({ workspaceId: "w", ids: [] })).toEqual([]);
+    expect(await api.issuesByIds({ workspaceId: "w", ids: [] })).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

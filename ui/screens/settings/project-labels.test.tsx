@@ -47,7 +47,7 @@ describe("Project → Labels", () => {
       <ProjectLabels
         project={store.document}
         workspaceId="ws"
-        tickets={[]}
+        issues={[]}
         role="admin"
         dispatch={store.dispatch}
         api={undefined}
@@ -68,7 +68,7 @@ describe("Project → Labels", () => {
       <ProjectLabels
         project={store.document}
         workspaceId="ws"
-        tickets={[]}
+        issues={[]}
         role="admin"
         dispatch={store.dispatch}
         api={undefined}
@@ -127,13 +127,13 @@ describe("Project → Features", () => {
       />,
     );
     await userEvent.click(
-      screen.getByLabelText(t("settings.project.features.subTickets")),
+      screen.getByLabelText(t("settings.project.features.subIssues")),
     );
     expect(store.document.state.global.features).toEqual({
       cycles: false,
       initiatives: true,
       estimates: false,
-      subTickets: false,
+      subIssues: false,
     });
   });
 });

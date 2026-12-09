@@ -90,7 +90,7 @@ Lanes:
 
 The Repository and CI lane goes first, because the other three build on the edited hosts. The harnesses come before the model spikes. The bootstrap comes after Q33, which decides its design. The Shell lane waits for no spike except Q1, which takes one hour.
 
-The time boxes of [16](specs/16-testing-and-verification.md#spikes) add up to five working days for the ten model spikes and three and a half for the seven of the desktop lane. Run the two lanes in parallel. Q18 and Q17 go first, so a failed one rewrites [05](specs/05-tickets.md) and [02](specs/02-architecture.md#concurrency) while the other spikes still run.
+The time boxes of [16](specs/16-testing-and-verification.md#spikes) add up to five working days for the ten model spikes and three and a half for the seven of the desktop lane. Run the two lanes in parallel. Q18 and Q17 go first, so a failed one rewrites [05](specs/05-issues.md) and [02](specs/02-architecture.md#concurrency) while the other spikes still run.
 
 Entry: nothing from outside the repository. A person with a browser wallet signs in for the spike steps that use the real Renown.
 
@@ -104,42 +104,42 @@ Walk-through: start `ph run desktop`, open the Connect URL in a browser, sign in
 
 ## Chunk 2: core tracker
 
-Closes M1 and M2. It ends with a tracker one person can use every day: workspaces, projects, tickets with everything on them, and every way to list and find them.
+Closes M1 and M2. It ends with a tracker one person can use every day: workspaces, projects, issues with everything on them, and every way to list and find them.
 
-M1 and M2 share one chunk because M2 adds no model except the saved view. It adds tables to the index M1 creates, queries to the subgraph M1 creates, and screens that list the tickets M1 edits. Splitting them means two pull requests that edit the same three folders.
+M1 and M2 share one chunk because M2 adds no model except the saved view. It adds tables to the index M1 creates, queries to the subgraph M1 creates, and screens that list the issues M1 edits. Splitting them means two pull requests that edit the same three folders.
 
-Contracts to commit first: both scalars, the full state of the workspace, project, ticket and account models, which 03 already declares complete for later milestones, the view model, the M1 and M2 tables of [03](specs/03-domain-model.md#index-tables), the fields that 18 tags M1 and M2, the filter schema of [06](specs/06-views-and-navigation.md#filter-schema), and the error entries of 03 and 05.
+Contracts to commit first: both scalars, the full state of the workspace, project, issue and account models, which 03 already declares complete for later milestones, the view model, the M1 and M2 tables of [03](specs/03-domain-model.md#index-tables), the fields that 18 tags M1 and M2, the filter schema of [06](specs/06-views-and-navigation.md#filter-schema), and the error entries of 03 and 05.
 
 Lanes:
 
 | Lane | Owns | Builds |
 |---|---|---|
 | Models | `scalars/`, `document-models/` | `JSONText` and `CalendarDate`, the five models with their reducers, the reducer tests at 95% coverage |
-| Index and API | `processors/`, `subgraphs/`, `packages/filters/`, `packages/activity/` | `ticket-index`, the allocator, automation cleanup, the administrative mutations, `resolveRef`, the list, board, count and search queries, the `indexChanges` subscription, the attachment service |
-| Ticket screens | `ui/screens/`, `editors/` | Onboarding with create workspace, workspace and project settings, the ticket panel and page, the description editor, comments, activity, attachments, relations, archive, delete, move, undo, changes that didn't apply |
+| Index and API | `processors/`, `subgraphs/`, `packages/filters/`, `packages/activity/` | `issue-index`, the allocator, automation cleanup, the administrative mutations, `resolveRef`, the list, board, count and search queries, the `indexChanges` subscription, the attachment service |
+| Issue screens | `ui/screens/`, `editors/` | Onboarding with create workspace, workspace and project settings, the issue panel and page, the description editor, comments, activity, attachments, relations, archive, delete, move, undo, changes that didn't apply |
 | Views | `ui/screens/`, `ui/shell/` | Board, table, filters, display options, saved views, search, the command palette, shortcuts, bulk edit, the context menu |
-| Data and budgets | `scripts/seed/`, `tests/perf/`, `tests/e2e/` | The M1 seed datasets, the second-member harness, the `perf` job on 2,000 and 10,000 tickets, the three reference screenshots |
+| Data and budgets | `scripts/seed/`, `tests/perf/`, `tests/e2e/` | The M1 seed datasets, the second-member harness, the `perf` job on 2,000 and 10,000 issues, the three reference screenshots |
 | Later spikes | `spikes/` | Q16 once the M1 index runs. Q7, Q19, Q34 and Q5 ran on the throwaway model on 2026-12-02 and all passed |
 
-The Models lane goes first and is short. The Ticket screens and the Views lanes both write under `ui/screens/`, so give each its own subfolders when the chunk starts.
+The Models lane goes first and is short. The Issue screens and the Views lanes both write under `ui/screens/`, so give each its own subfolders when the chunk starts.
 
-Two decisions of 2026-12-02 shape this chunk. Ticket numbers follow README D9: the allocator's table and each ticket's own numbers hold the registry, the project document has no entry per ticket, and the Index and API lane builds `ticket_keys`, `RENUMBER` and the rebuild of [02 "Allocator protocol"](specs/02-architecture.md#allocator-protocol). And one document per ticket in one drive per workspace stays, although Q24 measured the first sync of a drive missing its budget from about 500 documents ([02 "Drives"](specs/02-architecture.md#drives)). The Data and budgets lane keeps the budgets of 06 and reports what the platform misses; it doesn't shrink the datasets to pass.
+Two decisions of 2026-12-02 shape this chunk. Issue numbers follow README D9: the allocator's table and each issue's own numbers hold the registry, the project document has no entry per issue, and the Index and API lane builds `issue_keys`, `RENUMBER` and the rebuild of [02 "Allocator protocol"](specs/02-architecture.md#allocator-protocol). And one document per issue in one drive per workspace stays, although Q24 measured the first sync of a drive missing its budget from about 500 documents ([02 "Drives"](specs/02-architecture.md#drives)). The Data and budgets lane keeps the budgets of 06 and reports what the platform misses; it doesn't shrink the datasets to pass.
 
-A third decision of 2026-12-02 sets this chunk's priorities: features first. The chunk builds every M1 and M2 feature with its functional tests, sized for one person working across several projects. Measuring and tuning wait until every feature of the specification exists. So the `perf` suites on 2,000 and 10,000 tickets, the Q16 measurement and any work on platform limits are deferred, and the acceptance criteria whose whole content is a budget are retagged to M10, the [tuning pass](#tuning-pass). A criterion that mixes a budget with behaviour keeps its milestone. Lanes still choose designs that scale in the obvious ways (an index per list query, one query per page), and the Data and budgets lane still builds the seed datasets, the second-member harness and the reference screenshots.
+A third decision of 2026-12-02 sets this chunk's priorities: features first. The chunk builds every M1 and M2 feature with its functional tests, sized for one person working across several projects. Measuring and tuning wait until every feature of the specification exists. So the `perf` suites on 2,000 and 10,000 issues, the Q16 measurement and any work on platform limits are deferred, and the acceptance criteria whose whole content is a budget are retagged to M10, the [tuning pass](#tuning-pass). A criterion that mixes a budget with behaviour keeps its milestone. Lanes still choose designs that scale in the obvious ways (an index per list query, one query per page), and the Data and budgets lane still builds the seed datasets, the second-member harness and the reference screenshots.
 
-The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs a Issueyard model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
+The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs an Issueyard model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
 
 Entry: chunk 1 merged and the spike decisions recorded.
 
-Exit: the reference screenshots of the ticket panel, the General settings page and the board are approved, and `MILESTONE` is 2. The 10-minute budget of `pnpm test` moved to the tuning pass.
+Exit: the reference screenshots of the issue panel, the General settings page and the board are approved, and `MILESTONE` is 2. The 10-minute budget of `pnpm test` moved to the tuning pass.
 
-Walk-through: create a workspace and a project, create and edit tickets with sub-tickets, relations, comments and attachments, undo an edit, then run `pnpm seed --tickets 2000 --projects 1 --seed 7` and use the board, the table, a saved view, search and the command palette. The [budgets of 06](specs/06-views-and-navigation.md#performance-budgets) are measured at the [tuning pass](#tuning-pass).
+Walk-through: create a workspace and a project, create and edit issues with sub-issues, relations, comments and attachments, undo an edit, then run `pnpm seed --issues 2000 --projects 1 --seed 7` and use the board, the table, a saved view, search and the command palette. The [budgets of 06](specs/06-views-and-navigation.md#performance-budgets) are measured at the [tuning pass](#tuning-pass).
 
 ## Chunk 3: GitHub, plans and agents
 
-Closes M3 and M4. It ends with tickets that sync both ways with GitHub issues and with agents that create tickets and write plans through the `issueyard-mcp` bridge.
+Closes M3 and M4. It ends with issues that sync both ways with GitHub issues and with agents that create issues and write plans through the `issueyard-mcp` bridge.
 
-M3 and M4 share one chunk because they meet in one switch. An agent's "may post to GitHub" setting (D14, D23, D29) decides what an agent may do to a synced ticket. Three criteria of [08](specs/08-github-sync.md#acceptance-criteria) are tagged M4, and criteria 7 to 9 of [10](specs/10-agent-api.md#acceptance-criteria) need tracked tickets. In separate pull requests, the second one would reopen the first.
+M3 and M4 share one chunk because they meet in one switch. An agent's "may post to GitHub" setting (D14, D23, D29) decides what an agent may do to a synced issue. Three criteria of [08](specs/08-github-sync.md#acceptance-criteria) are tagged M4, and criteria 7 to 9 of [10](specs/10-agent-api.md#acceptance-criteria) need tracked issues. In separate pull requests, the second one would reopen the first.
 
 Contracts to commit first: the plan model, the github, agent and connection operations that 08 and 10 define on the M1 models, the `plans`, `plan_attachments`, `plan_revisions` and `agents` tables, the fields 18 tags M3 and M4, and the two [M4 entry tasks](specs/10-agent-api.md#m4-entry-tasks): `tools.json` and the plan-anchor sources.
 
@@ -148,11 +148,11 @@ Lanes:
 | Lane | Owns | Builds |
 |---|---|---|
 | GitHub sync | `processors/github-sync/`, its screens under `ui/screens/` | Device-flow sign-in and the token store, repository binding, import, polling with ETags, the push queue, the three-way merge with the conflict flag, publish, label sync, PR linking and PR-driven status moves, the recorded GitHub double, the `nightly` job |
-| Plans | `document-models/plan/`, `packages/plan-anchors/`, `editors/plan/`, its screens | The plan model, revisions and restore, find and replace edits, anchored comments with relocation, the plan page, plans on the ticket |
+| Plans | `document-models/plan/`, `packages/plan-anchors/`, `editors/plan/`, its screens | The plan model, revisions and restore, find and replace edits, anchored comments with relocation, the plan page, plans on the issue |
 | Agents | `processors/agent-gateway/`, `packages/agent-client/`, `packages/mcp-bridge/`, its screens | The MCP route with the `iy_*` tools, pairing, the bridge, agent identities and access levels, rate limits, **Settings → Agents**, the agent field with its status move, the bridge harness |
 | Posting switch | Crosses the first and third lanes | The `github_posting`, `github_closed_line` and `import_read_only` denials, and the rule that an agent-triggered move stays local until a member sends it |
 
-The first three lanes run in parallel. The Posting switch lane starts when the GitHub lane syncs a tracked ticket and the Agents lane serves `iy_ticket_update`.
+The first three lanes run in parallel. The Posting switch lane starts when the GitHub lane syncs a tracked issue and the Agents lane serves `iy_issue_update`.
 
 This chunk builds the user-token paths only. App installation tokens and webhooks are M8 and belong to chunk 6.
 
@@ -164,13 +164,13 @@ Entry:
 
 Exit: the three `[M3][staging]` criteria pass in the `nightly` job against the sandbox organization, their recordings replay in CI without network access, and `MILESTONE` is 4.
 
-Walk-through: bind a sandbox repository, import its GitHub issues, edit a title on each side and see both arrive, publish a native ticket, and merge a pull request that names a ticket and see it move to Done. Then run `issueyard-mcp pair`, approve the agent in Connect, and let an agent create a ticket and a plan. Comment on a line of the plan and mark it Ready.
+Walk-through: bind a sandbox repository, import its GitHub issues, edit a title on each side and see both arrive, publish a native issue, and merge a pull request that names an issue and see it move to Done. Then run `issueyard-mcp pair`, approve the agent in Connect, and let an agent create an issue and a plan. Comment on a line of the plan and mark it Ready.
 
 ## Chunk 4: planning, inbox and dashboards
 
 Closes M5 and M6. It ends with cycles, initiatives, the timeline and calendar views, the notification inbox and dashboards.
 
-Contracts to commit first: the cycle operations on the project, the initiative and dashboard models, the `cycles`, `ticket_cycles`, `initiatives`, `initiative_projects` and `notifications` tables, and the fields 18 tags M5 and M6.
+Contracts to commit first: the cycle operations on the project, the initiative and dashboard models, the `cycles`, `issue_cycles`, `initiatives`, `initiative_projects` and `notifications` tables, and the fields 18 tags M5 and M6.
 
 Lanes:
 
@@ -186,7 +186,7 @@ Entry: Q5 and the browser part of Q13 have results. Q5 passed on 2026-12-02.
 
 Exit: the one `[M6][manual]` criterion, the app icon badge, is ticked in the browsers where `navigator.setAppBadge` works, and `MILESTONE` is 6. The same check in the Tauri shell goes on the release checklist of chunk 5.
 
-Walk-through: start a cycle, add tickets, complete it and transfer the unfinished ones. Create an initiative across two projects and post a status update. Open the timeline and the calendar. Assign a ticket to the second test member, mention them in a comment, and read both notifications in their inbox. Add a burn-up widget to a dashboard.
+Walk-through: start a cycle, add issues, complete it and transfer the unfinished ones. Create an initiative across two projects and post a status update. Open the timeline and the calendar. Assign an issue to the second test member, mention them in a comment, and read both notifications in their inbox. Add a burn-up widget to a dashboard.
 
 ## Chunk 5: desktop release
 
@@ -202,7 +202,7 @@ Entry:
 - The app identifier in `hosts/desktop/app.json` is final. The installed app names its data folder after it, so it can't change after this release.
 - The Windows certificate, the Apple Developer ID with notarization, the Tauri update key pair and the release feed exist. The product owner deferred these until M0 to M6 are implemented.
 
-Exit: a person installs the release on a clean Windows machine and a clean macOS machine, signs in, creates a workspace and a ticket, and connects an agent, with no help. The installers pass the signature check of each operating system. `MILESTONE` is 7.
+Exit: a person installs the release on a clean Windows machine and a clean macOS machine, signs in, creates a workspace and an issue, and connects an agent, with no help. The installers pass the signature check of each operating system. `MILESTONE` is 7.
 
 Status on 2026-12-05: `MILESTONE` is 7 and the three automated criteria pass (03-3, 15-9, 15-14), where 15-14 is proven by a simulation (the test rewrites `version.json` to `0.9.0` over the same build, so no store migration runs) and real cross-build coverage starts after `v1.0.0` exists, as a slow nightly test that builds the last tag. The window parts of Q33 and Q28 and the Tauri part of Q13 ran on Windows ([13](specs/13-open-questions.md#already-checked-on-630-dev17)), and `.github/workflows/desktop.yml` builds unsigned installers on three systems. The chunk is not closed: 14-23 and 15-15 are not ticked on the release checklist, and the installed app can't start its stack until an upstream fix or a product decision ([13](specs/13-open-questions.md#platform-defects-found-on-630-dev17)). The table under "What the product owner provides" lists the rest.
 
@@ -292,7 +292,7 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites), with t
 | Exit of chunk 6 | B10: the OS deep link `issueyard://`, a `tauri-plugin-deep-link` in the desktop shell (an upstream request, or a forked shell) | Open. The in-app `/invite/<token>` route works; the OS half of 12-13 doesn't |
 | Exit of chunk 6 | B11: the chunk 5 items that stop the installed app from starting its stack, for the desktop-side manual checks on an installed build | Open, see the chunk 5 rows |
 | Exit of chunk 6 | Upstream fix: a workspace move to a Postgres-backed cloud applies the workspace's `CREATE_DOCUMENT` twice | Open. Blocks the cross-process half of 02-11 and 04-16 and 15-12 |
-| Exit of chunk 6 | Q22 and Q25, which were not run: several owners in one browser Connect, and the 10,000-ticket first sync | Open. A quiet machine and a day each, or the reference deployment |
+| Exit of chunk 6 | Q22 and Q25, which were not run: several owners in one browser Connect, and the 10,000-issue first sync | Open. A quiet machine and a day each, or the reference deployment |
 
 The two items for chunk 3 are the first ones that can stop work. Create them while chunk 2 is built.
 

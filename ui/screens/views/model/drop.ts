@@ -1,7 +1,7 @@
 // What a drop on the board dispatches (06 "Drag and drop"): a reorder only in
 // manual ordering, a group move in every ordering, and both fields' moves
 // when the lane changes too, as one undo unit.
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import { cellId, type LoadedGroup } from "./compose.js";
 import type { ListDisplay } from "./display.js";
 import {
@@ -22,7 +22,7 @@ export type DropTarget = {
 
 /** Null when the drop changes nothing or isn't allowed (same column in a non-manual ordering). */
 export function planBoardDrop(options: {
-  moving: readonly TicketRow[];
+  moving: readonly IssueRow[];
   target: DropTarget;
   groups: readonly LoadedGroup[];
   display: Pick<ListDisplay, "group" | "subGroup" | "ordering">;

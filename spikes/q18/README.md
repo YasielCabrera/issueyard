@@ -36,12 +36,12 @@ It takes about a minute, prints the report and writes it to [`last-run.json`](la
 - The fields of a Connect history operation are `action`, `error`, `hash`, `id`, `index`, `skip` and `timestampUtcMs`. No field holds the state; `hash` is a hash of it. The view shows the type, a shortened address, the signature check, the time and the error. It shows no app key and no value.
 - Alice's `BOT_STAMP` is stored with `NotBot`: "0xebe8…990e is not the bot.", so a bot-only rule in a reducer works.
 - Connect itself fetched credentials from the double (lookups with a browser user agent), so its check used `connect.renown.url`.
-- The forged operation: the Switchboard refused it on load, logging `Signature refused … code SIGNER_UNAUTHORIZED, path load, enforced true` (visible with `TL_SWITCHBOARD_LOG_LEVEL=warn`). It isn't stored there. Mallory's own reactor stored it without an error, and both sides then report `SYNCED` with no dead letter: the refusal is silent and the two copies diverge.
+- The forged operation: the Switchboard refused it on load, logging `Signature refused … code SIGNER_UNAUTHORIZED, path load, enforced true` (visible with `ISSUEYARD_SWITCHBOARD_LOG_LEVEL=warn`). It isn't stored there. Mallory's own reactor stored it without an error, and both sides then report `SYNCED` with no dead letter: the refusal is silent and the two copies diverge.
 
 ## Decision
 
-- **Signer in reducers: passes.** Reducers copy author fields from `action.context.signer` and compare it for author-only rules, as [02](../../docs/specs/02-architecture.md#rules-every-reducer-follows) assumes. No `actor` inputs; the fallback of [05 "If reducers can't read the signer"](../../docs/specs/05-tickets.md#if-reducers-cant-read-the-signer) is not taken.
-- **Previous value in Connect's history: fails.** [05 "Activity timeline"](../../docs/specs/05-tickets.md#activity-timeline) is rewritten to its fallback: the `activity` index rows are the source, with a local overlay of the viewer's own operations. Processors do get `resultingState`, so the index can store previous values.
+- **Signer in reducers: passes.** Reducers copy author fields from `action.context.signer` and compare it for author-only rules, as [02](../../docs/specs/02-architecture.md#rules-every-reducer-follows) assumes. No `actor` inputs; the fallback of [05 "If reducers can't read the signer"](../../docs/specs/05-issues.md#if-reducers-cant-read-the-signer) is not taken.
+- **Previous value in Connect's history: fails.** [05 "Activity timeline"](../../docs/specs/05-issues.md#activity-timeline) is rewritten to its fallback: the `activity` index rows are the source, with a local overlay of the viewer's own operations. Processors do get `resultingState`, so the index can store previous values.
 - The release-shape decision for Q18 in [13 "Spike outcomes and what ships"](../../docs/specs/13-open-questions.md#spike-outcomes-and-what-ships) is the product owner's.
 
 ## Notes for the next spikes

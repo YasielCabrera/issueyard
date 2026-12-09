@@ -1,6 +1,6 @@
 /**
  * The three-way merge of one GitHub issue version against `SyncBase` (08 "Three-way
- * merge", "Applying a GitHub issue"). Pure: it reads the ticket, the GitHub issue and the
+ * merge", "Applying a GitHub issue"). Pure: it reads the issue, the GitHub issue and the
  * project and answers what to dispatch. The inbound run and the outbound
  * push's pre-read both call it.
  */
@@ -61,7 +61,7 @@ export type RemoteGitHubIssue = {
   updatedAt: string;
 };
 
-export type LocalTicket = {
+export type LocalIssue = {
   title: string;
   description: string;
   descriptionRevisionId: string;
@@ -125,7 +125,7 @@ export function githubIssueStateOf(remote: {
   return remote.state === "closed" ? "CLOSED" : "OPEN";
 }
 
-/** The later of the ticket's `remoteUpdatedAt` and the cursor's `seenUpdatedAt` (08). */
+/** The later of the issue's `remoteUpdatedAt` and the cursor's `seenUpdatedAt` (08). */
 export function knownAt(
   remoteUpdatedAt: string | null,
   seenUpdatedAt: string | null,
@@ -179,7 +179,7 @@ export function stateOfStatus(
   return status && CLOSED.has(status.category) ? "CLOSED" : "OPEN";
 }
 
-/** A GitHub assignee as the ticket stores it: the mapped member, else the login (08). */
+/** A GitHub assignee as the issue stores it: the mapped member, else the login (08). */
 export function assigneeFor(
   login: { login: string; id?: number | null },
   members: MemberLogin[],
@@ -247,17 +247,17 @@ function mergeText(local: string, base: string, remote: string): TextResult {
 }
 
 /**
- * Merges one GitHub issue version into the ticket. The skip rule comes first:
- * an older `updated_at` than the ticket has accounted for is an overlap
+ * Merges one GitHub issue version into the issue. The skip rule comes first:
+ * an older `updated_at` than the issue has accounted for is an overlap
  * read, and an equal one whose values match `base` (and any conflicted
  * field's `conflict.remote`) is our own push or a version already merged.
  */
 export function merge(
-  ticket: LocalTicket,
+  issue: LocalIssue,
   remote: RemoteGitHubIssue,
   context: MergeContext,
 ): MergeOutcome {
-  const { github } = ticket;
+  const { github } = issue;
   const conflict = github.conflict;
   const conflicted = new Set(conflict?.fields ?? []);
   const remoteHash = remoteBodyHash(remote.body, context.body);
@@ -318,19 +318,19 @@ export function merge(
     nextConflict.fields.push("title");
     nextConflict.remote.title = remote.title;
   } else {
-    const result = mergeText(ticket.title, github.base.title, remote.title);
+    const result = mergeText(issue.title, github.base.title, remote.title);
     if (result === "conflict" && !importMode) {
       nextConflict.fields.push("title");
       nextConflict.remote.title = remote.title;
     } else {
       apply.base.title = remote.title;
       if (result === "apply" || result === "conflict")
-        apply.title = { value: remote.title, ifLocal: ticket.title };
+        apply.title = { value: remote.title, ifLocal: issue.title };
     }
   }
 
   // Description, compared through the hash form.
-  const localHash = descriptionHash(ticket.description, context.body);
+  const localHash = descriptionHash(issue.description, context.body);
   const remoteDescription = () => parse(remote.body, context.body);
   if (conflicted.has("description")) {
     nextConflict.fields.push("description");
@@ -350,14 +350,14 @@ export function merge(
       if (result === "apply" || result === "conflict")
         apply.description = {
           value: remoteDescription(),
-          ifRevisionId: ticket.descriptionRevisionId,
+          ifRevisionId: issue.descriptionRevisionId,
           revisionId: generateId(),
         };
     }
   }
 
   // Labels, by name.
-  const localLabels = ticket.labelIds.flatMap((id) => {
+  const localLabels = issue.labelIds.flatMap((id) => {
     const label = context.labels.find((item) => item.id === id);
     return label ? [label.name] : [];
   });
@@ -365,8 +365,8 @@ export function merge(
   const idOf = (name: string) =>
     context.labels.find((label) => lower(label.name) === lower(name))?.id;
   const resultIds = labels.flatMap((name) => idOf(name) ?? []);
-  apply.addLabelIds = resultIds.filter((id) => !ticket.labelIds.includes(id));
-  apply.removeLabelIds = ticket.labelIds.filter(
+  apply.addLabelIds = resultIds.filter((id) => !issue.labelIds.includes(id));
+  apply.removeLabelIds = issue.labelIds.filter(
     (id) =>
       !resultIds.includes(id) &&
       context.labels.some((label) => label.id === id),
@@ -374,11 +374,11 @@ export function merge(
   apply.base.labels = remoteLabels;
 
   // Assignees, by login; local ones without a login stay out of the merge.
-  const localWithLogin = ticket.assignees.flatMap((assignee) => {
+  const localWithLogin = issue.assignees.flatMap((assignee) => {
     const login = loginOfAssignee(assignee, context.members);
     return login ? [{ assignee, login }] : [];
   });
-  const localOnly = ticket.assignees.length - localWithLogin.length;
+  const localOnly = issue.assignees.length - localWithLogin.length;
   const localLogins = localWithLogin.map((item) => item.login);
   let logins = setMerge(github.base.assignees, localLogins, remoteLogins);
   const remoteOnly = remoteLogins.filter(
@@ -407,12 +407,12 @@ export function merge(
     .map((item) => item.assignee);
   apply.base.assignees = remoteLogins;
 
-  // State: apply GitHub's side when the ticket hasn't moved across the line.
-  const localState = stateOfStatus(ticket.statusId, context.statuses);
+  // State: apply GitHub's side when the issue hasn't moved across the line.
+  const localState = stateOfStatus(issue.statusId, context.statuses);
   if (localState === github.base.state && remoteState !== github.base.state) {
-    const statusId = statusForRemote(remote, context.statuses, ticket.statusId);
-    if (statusId && statusId !== ticket.statusId)
-      apply.status = { statusId, ifStatusId: ticket.statusId };
+    const statusId = statusForRemote(remote, context.statuses, issue.statusId);
+    if (statusId && statusId !== issue.statusId)
+      apply.status = { statusId, ifStatusId: issue.statusId };
   }
   apply.base.state = remoteState;
 

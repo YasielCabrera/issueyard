@@ -4,7 +4,7 @@
 // those documents from the list screens' reading of them.
 import { Project } from "document-models/project";
 import { Workspace } from "document-models/workspace";
-import type { TicketRow } from "../../ui/lib/index-api.js";
+import type { IssueRow } from "../../ui/lib/index-api.js";
 import {
   roleOf,
   type ProjectDocument,
@@ -36,7 +36,7 @@ const features = {
   cycles: false,
   initiatives: true,
   estimates: false,
-  subTickets: true,
+  subIssues: true,
 };
 
 export const IY: ProjectInfo = {
@@ -162,7 +162,7 @@ export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
     slug: views.slug,
     workspace: document,
     projects: views.projects.map((p) => projectDocument(p, views.workspaceId)),
-    tickets: [],
+    issues: [],
     plans: [],
     me: views.viewer,
     role: views.role,
@@ -172,15 +172,15 @@ export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
 }
 
 let counter = 0;
-export function row(overrides: Partial<TicketRow> = {}): TicketRow {
+export function row(overrides: Partial<IssueRow> = {}): IssueRow {
   counter += 1;
   const project = overrides.projectId === OPS.id ? "OPS" : "IY";
   return {
-    id: `ticket-${counter}`,
+    id: `issue-${counter}`,
     projectId: IY.id,
     number: counter,
     key: `${project}-${counter}`,
-    title: `Ticket ${counter}`,
+    title: `Issue ${counter}`,
     statusId: "iy-todo",
     statusCategory: "UNSTARTED",
     priority: "NONE",

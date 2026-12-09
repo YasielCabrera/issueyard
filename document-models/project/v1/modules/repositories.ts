@@ -17,7 +17,7 @@ const RepositoryInput = ph.input("RepositoryInput", {
     intakeStatusId: ph.OID({ required: true }),
     importClosedSince: calendarDate(),
     isDefault: ph.Boolean({ required: true }),
-    publishNewTickets: ph.Boolean({ required: true }),
+    publishNewIssues: ph.Boolean({ required: true }),
   },
 });
 
@@ -83,7 +83,7 @@ export const projectRepositories = projectModel.module("repositories", {
           intakeStatusId: repository.intakeStatusId,
           importClosedSince: repository.importClosedSince ?? null,
           isDefault: false,
-          publishNewTickets: repository.publishNewTickets,
+          publishNewIssues: repository.publishNewIssues,
         });
         if (first || repository.isDefault)
           makeDefault(state.repositories, repository.id);
@@ -101,7 +101,7 @@ export const projectRepositories = projectModel.module("repositories", {
           intakeStatusId: ph.OID(),
           importClosedSince: calendarDate(),
           isDefault: ph.Boolean(),
-          publishNewTickets: ph.Boolean(),
+          publishNewIssues: ph.Boolean(),
           at: at(),
         },
       }),
@@ -123,8 +123,8 @@ export const projectRepositories = projectModel.module("repositories", {
         if (input.connectionId != null)
           repository.connectionId = input.connectionId;
         if (input.syncMode != null) repository.syncMode = input.syncMode;
-        if (input.publishNewTickets != null) {
-          repository.publishNewTickets = input.publishNewTickets;
+        if (input.publishNewIssues != null) {
+          repository.publishNewIssues = input.publishNewIssues;
         }
         if (input.importClosedSince !== undefined) {
           repository.importClosedSince = input.importClosedSince;

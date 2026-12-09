@@ -1,43 +1,43 @@
 // What a drop, a context-menu choice or a bulk change dispatches (06 "Drag and
-// drop", "Selection and bulk edit"): one plan per ticket, with the actions
+// drop", "Selection and bulk edit"): one plan per issue, with the actions
 // that undo it. A plan's actions are one undo unit.
 import type { Action } from "document-model";
-import { TicketV1 } from "../../../../document-models/index.js";
-import type { Priority, TicketRow } from "../../../lib/index-api.js";
+import { IssueV1 } from "../../../../document-models/index.js";
+import type { Priority, IssueRow } from "../../../lib/index-api.js";
 import type { GroupBy } from "./display.js";
 import { mergeKey, projectById, type ViewsWorkspace } from "./workspace.js";
 
-export type TicketEdit = {
-  ticketId: string;
-  row: TicketRow;
+export type IssueEdit = {
+  issueId: string;
+  row: IssueRow;
   actions: Action[];
   undo: Action[];
-  /** The ticket fields the plan writes, for the local overlay. */
-  patch: Partial<TicketRow>;
+  /** The issue fields the plan writes, for the local overlay. */
+  patch: Partial<IssueRow>;
 };
-export type Skipped = { row: TicketRow; reason: Refusal };
+export type Skipped = { row: IssueRow; reason: Refusal };
 export type Refusal =
   | { kind: "missingStatus"; project: string; status: string }
   | { kind: "missingLabel"; project: string; label: string }
   | { kind: "otherProjectCycle" }
   | { kind: "notDroppable" };
-export type EditPlan = { edits: TicketEdit[]; skipped: Skipped[] };
+export type EditPlan = { edits: IssueEdit[]; skipped: Skipped[] };
 
-const actions = TicketV1.actions;
+const actions = IssueV1.actions;
 const now = () => new Date().toISOString();
 const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
 
-/** A cycle belongs to one project: a ticket can only join its own project's (09). */
-const inProject = (row: TicketRow, cycleId: string, data: ViewsWorkspace) =>
+/** A cycle belongs to one project: an issue can only join its own project's (09). */
+const inProject = (row: IssueRow, cycleId: string, data: ViewsWorkspace) =>
   !!projectById(data, row.projectId)?.cycles.some((c) => c.id === cycleId);
 
 function edit(
-  row: TicketRow,
+  row: IssueRow,
   forward: Action[],
   undo: Action[],
-  patch: Partial<TicketRow>,
-): TicketEdit {
-  return { ticketId: row.id, row, actions: forward, undo, patch };
+  patch: Partial<IssueRow>,
+): IssueEdit {
+  return { issueId: row.id, row, actions: forward, undo, patch };
 }
 
 const assigneeInput = (value: string) =>
@@ -47,7 +47,7 @@ const assigneeInput = (value: string) =>
 
 /** The status of `row`'s own project behind a group value: an id, or a merge key in workspace scope. */
 function statusFor(
-  row: TicketRow,
+  row: IssueRow,
   value: string,
   workspaceScope: boolean,
   data: ViewsWorkspace,
@@ -64,7 +64,7 @@ function statusFor(
  * key, in manual ordering; otherwise rows keep theirs.
  */
 export function planGroupMove(options: {
-  rows: readonly TicketRow[];
+  rows: readonly IssueRow[];
   field: GroupBy;
   from: string;
   to: string;
@@ -209,7 +209,7 @@ function statusesNamed(value: string, data: ViewsWorkspace) {
 
 /** A reorder within one group (manual ordering): one SET_SORT_KEY per row. */
 export function planReorder(
-  rows: readonly TicketRow[],
+  rows: readonly IssueRow[],
   sortKeys: readonly string[],
 ): EditPlan {
   const at = now();
@@ -226,7 +226,7 @@ export function planReorder(
   };
 }
 
-/** Bulk changes of 06 "Selection and bulk edit", one operation per ticket per change. */
+/** Bulk changes of 06 "Selection and bulk edit", one operation per issue per change. */
 export type BulkChange =
   | { kind: "status"; value: string }
   | { kind: "priority"; value: Priority }
@@ -246,11 +246,11 @@ export type BulkChange =
 
 /**
  * Plans a bulk change. Status and labels are chosen by id in project scope
- * and by merge key or `name:<lowercased name>` in workspace scope; tickets
+ * and by merge key or `name:<lowercased name>` in workspace scope; issues
  * whose project lacks the choice are skipped and listed.
  */
 export function planBulk(
-  rows: readonly TicketRow[],
+  rows: readonly IssueRow[],
   change: BulkChange,
   workspaceScope: boolean,
   data: ViewsWorkspace,
@@ -502,16 +502,16 @@ export function planBulk(
   return plan;
 }
 
-/** Plans over the same tickets as one: each ticket's actions in order, one undo unit (06 "Undo unit"). */
+/** Plans over the same issues as one: each issue's actions in order, one undo unit (06 "Undo unit"). */
 export function mergePlans(plans: readonly EditPlan[]): EditPlan {
-  const byTicket = new Map<string, TicketEdit>();
+  const byIssue = new Map<string, IssueEdit>();
   const skipped: Skipped[] = [];
   for (const plan of plans) {
     skipped.push(...plan.skipped);
     for (const e of plan.edits) {
-      const current = byTicket.get(e.ticketId);
-      byTicket.set(
-        e.ticketId,
+      const current = byIssue.get(e.issueId);
+      byIssue.set(
+        e.issueId,
         current
           ? {
               ...current,
@@ -525,7 +525,7 @@ export function mergePlans(plans: readonly EditPlan[]): EditPlan {
   }
   const skippedIds = new Set(skipped.map((s) => s.row.id));
   return {
-    edits: [...byTicket.values()].filter((e) => !skippedIds.has(e.ticketId)),
+    edits: [...byIssue.values()].filter((e) => !skippedIds.has(e.issueId)),
     skipped: skipped.filter(
       (s, i) => skipped.findIndex((o) => o.row.id === s.row.id) === i,
     ),

@@ -1,18 +1,18 @@
-// The attachment service a ticket uses, on a Switchboard with the hosted
+// The attachment service an issue uses, on a Switchboard with the hosted
 // plugin order: attachment-guard, then Switchboard's attachments plugin.
-// Bytes follow the documented order (05 "Attachments"): the ticket records
+// Bytes follow the documented order (05 "Attachments"): the issue records
 // ADD_ATTACHMENT, then the client reserves and uploads.
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expectRejected } from "../../document-models/shared/testing.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   actions,
   apply,
   created,
   reducer,
-} from "../../document-models/ticket/v1/tests/helpers.js";
+} from "../../document-models/issue/v1/tests/helpers.js";
 import attachmentGuard, {
   BODY_CAP,
   DOWNLOAD_CSP,
@@ -68,10 +68,10 @@ async function reserve(
   });
 }
 
-/** Records the attachment on a new ticket, then uploads its bytes. */
+/** Records the attachment on a new issue, then uploads its bytes. */
 async function attach(bytes: Uint8Array, mimeType: string, name: string) {
-  const ticketId = await tracker.createTicket(workspace, projectId, name, [
-    Ticket.actions.addAttachment({
+  const issueId = await tracker.createIssue(workspace, projectId, name, [
+    Issue.actions.addAttachment({
       id: randomUUID(),
       ref: `attachment://v1:${hashOf(bytes)}`,
       name,
@@ -97,16 +97,16 @@ async function attach(bytes: Uint8Array, mimeType: string, name: string) {
     },
   );
   expect(uploaded.status).toBe(200);
-  return ticketId;
+  return issueId;
 }
 
 async function download(
-  ticketId: string,
+  issueId: string,
   bytes: Uint8Array,
   caller: TestIdentity,
 ) {
   return fetch(
-    `${tracker.switchboard.url}/attachments/${hashOf(bytes)}?documentId=${ticketId}`,
+    `${tracker.switchboard.url}/attachments/${hashOf(bytes)}?documentId=${issueId}`,
     { headers: await authed(caller) },
   );
 }
@@ -196,9 +196,9 @@ describe("attachment service", () => {
 
   // AC 14-11
   it("serves a raster image inline as the type its bytes are", async () => {
-    const ticketId = await attach(PNG, "image/png", "dot.png");
+    const issueId = await attach(PNG, "image/png", "dot.png");
     const response = await until(
-      () => download(ticketId, PNG, alice),
+      () => download(issueId, PNG, alice),
       (r) => r.status === 200,
       5_000,
     );
@@ -217,9 +217,9 @@ describe("attachment service", () => {
       // An SVG uploaded under a raster type is still never shown inline.
       [SVG_AS_PNG, "image/png", "logo.png"],
     ] as const) {
-      const ticketId = await attach(bytes, declared, name);
+      const issueId = await attach(bytes, declared, name);
       const response = await until(
-        () => download(ticketId, bytes, alice),
+        () => download(issueId, bytes, alice),
         (r) => r.status === 200,
         5_000,
       );
@@ -240,44 +240,44 @@ describe("attachment service", () => {
 
   it("gives no bytes to a caller outside the workspace, and keeps them for readers after REMOVE_ATTACHMENT", async () => {
     const bytes = new TextEncoder().encode("quarterly numbers");
-    const ticketId = await attach(bytes, "text/plain", "numbers.txt");
+    const issueId = await attach(bytes, "text/plain", "numbers.txt");
     const readable = await until(
-      () => download(ticketId, bytes, alice),
+      () => download(issueId, bytes, alice),
       (r) => r.status === 200,
       5_000,
     );
     expect(readable.status).toBe(200);
     await readable.arrayBuffer();
 
-    const refused = await download(ticketId, bytes, mallory);
+    const refused = await download(issueId, bytes, mallory);
     expect(refused.status).toBe(404);
     expect(await refused.text()).not.toContain("quarterly");
     const anonymous = await fetch(
-      `${tracker.switchboard.url}/attachments/${hashOf(bytes)}?documentId=${ticketId}`,
+      `${tracker.switchboard.url}/attachments/${hashOf(bytes)}?documentId=${issueId}`,
     );
     expect(anonymous.status).toBe(401);
 
-    const ticket = await tracker.switchboard.client.read.get(ticketId);
+    const issue = await tracker.switchboard.client.read.get(issueId);
     const [entry] = (
-      ticket.state as unknown as { global: { attachments: { id: string }[] } }
+      issue.state as unknown as { global: { attachments: { id: string }[] } }
     ).global.attachments;
     const removed = await tracker.switchboard.client.write.execute(
-      ticketId,
+      issueId,
       "main",
       [
-        Ticket.actions.removeAttachment({
+        Issue.actions.removeAttachment({
           id: entry.id,
           at: new Date().toISOString(),
         }),
       ],
     );
     await removed.readable;
-    const after = await tracker.switchboard.client.read.get(ticketId);
+    const after = await tracker.switchboard.client.read.get(issueId);
     expect(
       (after.state as unknown as { global: { attachments: unknown[] } }).global
         .attachments,
     ).toEqual([]);
-    const history = await download(ticketId, bytes, alice);
+    const history = await download(issueId, bytes, alice);
     expect(history.status).toBe(200);
     expect(await history.text()).toBe("quarterly numbers");
   }, 30_000);

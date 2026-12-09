@@ -162,9 +162,9 @@ describe("the sandbox repository", () => {
     "imports the sandbox's open issues and polls it",
     { timeout: 120_000 },
     async () => {
-      const titles = world.tickets().map((ticket) => ticket.title);
+      const titles = world.issues().map((issue) => issue.title);
       expect(titles).toContain("staging: import fixture");
-      expect(world.ticketOfGitHubIssue(runGitHubIssue)).toBeDefined();
+      expect(world.issueOfGitHubIssue(runGitHubIssue)).toBeDefined();
       expect(world.projectView().labels.map((label) => label.name)).toContain(
         "staging",
       );
@@ -177,25 +177,25 @@ describe("the sandbox repository", () => {
 
   // AC 08-10
   it(
-    "shows a title edited on GitHub on the ticket within 90 s",
+    "shows a title edited on GitHub on the issue within 90 s",
     { timeout: 150_000 },
     async () => {
       const title = `staging: edit renamed ${Date.now()}`;
-      const ticketId = world.ticketOfGitHubIssue(runGitHubIssue)!.id;
+      const issueId = world.issueOfGitHubIssue(runGitHubIssue)!.id;
       const started = Date.now();
       await github(`/repos/${OWNER}/${NAME}/issues/${runGitHubIssue}`, {
         method: "PATCH",
         body: JSON.stringify({ title }),
       });
       while (
-        world.ticket(ticketId).title !== title &&
+        world.issue(issueId).title !== title &&
         Date.now() - started < 90_000
       ) {
         await world.service.scheduler.runNow(repositoryId, false);
         await world.settle();
-        if (world.ticket(ticketId).title !== title) await sleep(5_000);
+        if (world.issue(issueId).title !== title) await sleep(5_000);
       }
-      expect(world.ticket(ticketId).title).toBe(title);
+      expect(world.issue(issueId).title).toBe(title);
       expect(Date.now() - started).toBeLessThanOrEqual(90_000);
       recording.meta = { ...recording.meta, editedTitle: title };
       recordingOn = false;

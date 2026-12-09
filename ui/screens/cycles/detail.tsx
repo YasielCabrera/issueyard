@@ -42,7 +42,7 @@ import {
 import { dayDiff, percent, stateIn, utcDay } from "./model.js";
 import { useCycleChanges } from "./use-cycle-changes.js";
 
-export type CycleTab = "tickets" | "progress";
+export type CycleTab = "issues" | "progress";
 
 /** `?tab=` of the cycle route: the two tabs, and anything else reads as the default. */
 export function parseCycleSearch(search: Record<string, unknown>): {
@@ -50,7 +50,7 @@ export function parseCycleSearch(search: Record<string, unknown>): {
 } {
   return {
     tab:
-      search.tab === "progress" || search.tab === "tickets"
+      search.tab === "progress" || search.tab === "issues"
         ? search.tab
         : undefined,
   };
@@ -74,8 +74,8 @@ export function CycleDetailRoute(props: {
       dispatch={dispatch}
       api={useCyclesApi(workspace.workspace.header.id)}
       {...props}
-      tickets={(id) => (
-        <CycleTickets projectId={project.header.id} cycleId={id} />
+      issues={(id) => (
+        <CycleIssues projectId={project.header.id} cycleId={id} />
       )}
       onDeleted={() =>
         void navigate({
@@ -90,7 +90,7 @@ export function CycleDetailRoute(props: {
   );
 }
 
-/** One cycle: header, a Tickets tab with its locked filter and a Progress tab (09 "Cycle detail"). */
+/** One cycle: header, an Issues tab with its locked filter and a Progress tab (09 "Cycle detail"). */
 export function CycleDetail(props: {
   project: ProjectDocument;
   workspaceId: string;
@@ -107,8 +107,8 @@ export function CycleDetail(props: {
   onTab: (tab: CycleTab) => void;
   onDeleted?: () => void;
   today?: string;
-  /** The Tickets tab; the real route embeds the project work view. */
-  tickets?: (cycleId: string) => React.ReactNode;
+  /** The Issues tab; the real route embeds the project work view. */
+  issues?: (cycleId: string) => React.ReactNode;
 }) {
   const { project, api, cycleId } = props;
   const today = props.today ?? utcDay(new Date());
@@ -223,15 +223,13 @@ export function CycleDetail(props: {
         className="min-h-0 flex-1"
       >
         <TabsList className="mx-4 mt-2">
-          <TabsTrigger value="tickets">
-            {t("cycles.detail.tickets")}
-          </TabsTrigger>
+          <TabsTrigger value="issues">{t("cycles.detail.issues")}</TabsTrigger>
           <TabsTrigger value="progress">
             {t("cycles.detail.progress")}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="tickets" className="min-h-0 flex-1">
-          {props.tickets?.(cycleId)}
+        <TabsContent value="issues" className="min-h-0 flex-1">
+          {props.issues?.(cycleId)}
         </TabsContent>
         <TabsContent value="progress" className="grid gap-6 overflow-auto p-4">
           {estimates ? (
@@ -328,13 +326,13 @@ function ScopeNumbers(props: { detail: Detail; points: boolean }) {
   );
 }
 
-/** The Tickets tab of the real route: the project work view with `cycle = this cycle` locked (09 "Cycle detail"). */
-export function CycleTickets(props: { projectId: string; cycleId: string }) {
+/** The Issues tab of the real route: the project work view with `cycle = this cycle` locked (09 "Cycle detail"). */
+export function CycleIssues(props: { projectId: string; cycleId: string }) {
   const fixed = useMemo<FixedView[]>(
     () => [
       {
         id: `cycle-${props.cycleId}`,
-        label: t("cycles.detail.tickets"),
+        label: t("cycles.detail.issues"),
         base: fixedBase("board"),
         fixedFilters: [cycleFilter(props.cycleId)],
       },

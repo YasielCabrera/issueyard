@@ -1,5 +1,5 @@
 // What an indexChanges subscriber is sent, by what it can read: a member
-// gets a batch for a ticket of the workspace drive and nothing for a ticket
+// gets a batch for an issue of the workspace drive and nothing for an issue
 // of a restricted project, which lives in a drive the member has no row on
 // (02 "Drives"). An address in ADMINS reads that drive, which shows the
 // change was indexed and only withheld.
@@ -25,7 +25,7 @@ const CHANGES = `subscription ($workspaceId: PHID!, $cursor: String) {
 }`;
 
 const LIST = `query ($workspaceId: PHID!) {
-  listTickets(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id }
   }
 }`;
@@ -68,7 +68,7 @@ afterAll(async () => {
 
 describe("indexChanges by what the subscriber reads", () => {
   // AC 18-9
-  it("sends a member a batch for a ticket it reads and none for a ticket of a restricted project", async () => {
+  it("sends a member a batch for an issue it reads and none for an issue of a restricted project", async () => {
     const member = await openSubscriptions(tracker.switchboard.url, bob);
     const admin = await openSubscriptions(tracker.switchboard.url, alice);
     try {
@@ -83,24 +83,24 @@ describe("indexChanges by what the subscriber reads", () => {
       // Both start at the newest change; let the scope check finish first.
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      const hidden = await tracker.createTicket(
+      const hidden = await tracker.createIssue(
         { ...workspace, driveId: restricted.driveId },
         restricted.projectId,
         "Rotate the signing key",
       );
-      // The admin's batch proves the restricted ticket was indexed and fed.
+      // The admin's batch proves the restricted issue was indexed and fed.
       const seen = await admin.next(
         (m) =>
           m.id === "a" &&
           !!batchOf(m)?.changes.some((change) => change.id === hidden),
       );
       expect(batchOf(seen)?.changes).toContainEqual({
-        kind: "TICKET",
+        kind: "ISSUE",
         id: hidden,
         projectId: restricted.projectId,
       });
 
-      const visible = await tracker.createTicket(
+      const visible = await tracker.createIssue(
         workspace,
         open,
         "Fix the login page",
@@ -108,12 +108,12 @@ describe("indexChanges by what the subscriber reads", () => {
       const batch = await member.next((m) => m.id === "m" && m.type === "next");
       expect(batchOf(batch)).toMatchObject({ reset: false });
       expect(batchOf(batch)?.changes).toContainEqual({
-        kind: "TICKET",
+        kind: "ISSUE",
         id: visible,
         projectId: open,
       });
       // No batch, before or with the visible one, names the restricted
-      // ticket or its project.
+      // issue or its project.
       for (const message of [batch, ...member.messages]) {
         const ids = (batchOf(message)?.changes ?? []).flatMap((change) => [
           change.id,

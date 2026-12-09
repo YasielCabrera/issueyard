@@ -3,20 +3,20 @@
 // everywhere, and the later author's edit is stored with StaleRevision
 // carrying their text, so the screen offers Reload / Keep mine instead of
 // overwriting silently. The test runs the screen's own journal match
-// (ui/screens/ticket/journal.ts) over the author's local operations.
+// (ui/screens/issue/journal.ts) over the author's local operations.
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   InitiativeV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import { errorCodeOf } from "../../ui/lib/errors.js";
-import { journal, matchFailures } from "../../ui/screens/ticket/journal.js";
+import { journal, matchFailures } from "../../ui/screens/issue/journal.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -54,7 +54,7 @@ async function machine(name: string, identity: TestIdentity) {
       AccountV1,
       InitiativeV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],

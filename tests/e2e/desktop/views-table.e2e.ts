@@ -10,7 +10,7 @@ test(
   async ({ page, world }) => {
     await openWorkspace(page, world, "/IY");
     await page.keyboard.press("2");
-    await expect(page.getByTestId("ticket-table")).toBeVisible();
+    await expect(page.getByTestId("issue-table")).toBeVisible();
     await expect(row(page, "Sketch the onboarding tour")).toBeVisible();
 
     await page
@@ -34,7 +34,7 @@ test(
       .click();
     // The rows re-sort once the index answers the new query, after the click.
     const high = async () =>
-      (await page.getByTestId("ticket-row").allInnerTexts())
+      (await page.getByTestId("issue-row").allInnerTexts())
         .filter((text) => /Todo item (01|04|07|10|13)/.test(text))
         .map((text) => /Todo item \d+/.exec(text)![0]);
     await expect

@@ -11,7 +11,7 @@ import { Project } from "document-models/project";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectAction, ProjectDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { documentStore, project, ticket } from "../testing/documents.js";
+import { documentStore, project, issue } from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { ProjectStatuses } from "./project-statuses.js";
 
@@ -23,15 +23,15 @@ function setup(role: "admin" | "member" = "admin") {
     project({ key: "IY" }),
   );
   const api = new FakeIndexApi();
-  const tickets = [
-    ticket({ statusId: "iy-in-review" }),
-    ticket({ statusId: "iy-in-review" }),
+  const issues = [
+    issue({ statusId: "iy-in-review" }),
+    issue({ statusId: "iy-in-review" }),
   ];
   const view = () => (
     <ProjectStatuses
       project={store.document}
       workspaceId="ws"
-      tickets={tickets}
+      issues={issues}
       role={role}
       dispatch={store.dispatch}
       api={api}

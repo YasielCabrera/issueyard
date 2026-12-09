@@ -9,7 +9,7 @@ import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { HeaderBreadcrumb } from "./breadcrumb.js";
 import { openPalette } from "./command-palette.js";
 import { ThemeMenu } from "./theme-menu.js";
-import { NewTicketButton } from "../screens/ticket/new-ticket-button.js";
+import { NewIssueButton } from "../screens/issue/new-issue-button.js";
 
 /** The 48 px header (12 §4.2). Empty until drives arrive, so the prerendered
  * loading screen never touches `window`. */
@@ -55,7 +55,7 @@ function HeaderItems() {
           {t("header.searchShortcut", { mod })}
         </kbd>
       </Button>
-      <NewTicketButton />
+      <NewIssueButton />
       <ThemeMenu />
       <AccountMenu
         align="end"

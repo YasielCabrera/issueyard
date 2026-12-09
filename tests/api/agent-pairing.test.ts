@@ -177,12 +177,12 @@ describe("revocation", () => {
       label: "Claude Code on old-laptop",
     });
     agents.push(agent);
-    const created = structured<{ ticket: { id: string; ref: string } }>(
-      await callChecked(agent, "iy_ticket_create", {
+    const created = structured<{ issue: { id: string; ref: string } }>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Before revoke",
         project: "IY",
       }),
-    ).ticket;
+    ).issue;
     const graphql = async (path: string, query: string) =>
       fetch(`${tracker.switchboard.url}${path}`, {
         method: "POST",
@@ -212,8 +212,8 @@ describe("revocation", () => {
     );
     expect(revoked.errors).toEqual([]);
 
-    const next = await agent.client.callTool("iy_ticket_get", {
-      ticket: created.ref,
+    const next = await agent.client.callTool("iy_issue_get", {
+      issue: created.ref,
     });
     expect(errorOf(next)).toMatchObject({
       code: "denied",
@@ -235,7 +235,7 @@ describe("revocation", () => {
     const seen = structured<{
       createdBy: string;
       activity: { summary: string }[];
-    }>(await callChecked(witness, "iy_ticket_get", { ticket: created.ref }));
+    }>(await callChecked(witness, "iy_issue_get", { issue: created.ref }));
     expect(seen.createdBy).toContain("Claude Code on old-laptop");
     expect(seen.createdBy).toContain("revoked");
     expect(seen.activity[0].summary).toContain("Claude Code on old-laptop");

@@ -7,20 +7,20 @@ import type {
   PlanDocument,
   ProjectDocument,
   Role,
-  TicketDocument,
+  IssueDocument,
   WorkspaceDocument,
 } from "../../lib/workspace.js";
 import type { PlanAction } from "../plan/editor.js";
 import { PlanScreen } from "../plan/page.js";
-import { AttachmentServiceProvider } from "../ticket/attachments.js";
-import type { TicketScope } from "../ticket/scope.js";
+import { AttachmentServiceProvider } from "../issue/attachments.js";
+import type { IssueScope } from "../issue/scope.js";
 import { ALICE, AT, signed } from "./documents.js";
 import { renderInRouter } from "./render.js";
-import { noAttachments } from "./ticket-harness.js";
+import { noAttachments } from "./issue-harness.js";
 
-/** A plan of `ticketId` created by `by`, then `actions` applied in order. */
+/** A plan of `issueId` created by `by`, then `actions` applied in order. */
 export function plan(
-  ticketId: string,
+  issueId: string,
   options: {
     title?: string;
     body?: string;
@@ -35,7 +35,7 @@ export function plan(
     document,
     signed(
       Plan.actions.initPlan({
-        ticketId,
+        issueId,
         title: options.title ?? "Ship it",
         body: options.body ?? "",
         revisionId: "rev-1",
@@ -60,7 +60,7 @@ export type PlanHarness = {
 
 export function renderPlan(options: {
   plan: PlanDocument;
-  ticket: TicketDocument;
+  issue: IssueDocument;
   project: ProjectDocument;
   workspace: WorkspaceDocument;
   role?: Role | null;
@@ -85,12 +85,12 @@ export function renderPlan(options: {
     useEffect(() => {
       rerender = () => setTick((n) => n + 1);
     }, []);
-    const scope: TicketScope = {
-      ticket: options.ticket,
+    const scope: IssueScope = {
+      issue: options.issue,
       dispatch: () => undefined,
       project: options.project,
       projects: [options.project],
-      tickets: [options.ticket],
+      issues: [options.issue],
       plans: [document],
       workspace: options.workspace,
       slug: "acme",
@@ -124,7 +124,7 @@ export function renderPlan(options: {
       </AttachmentServiceProvider>
     );
   }
-  renderInRouter(<Host />, "/acme/ticket/IY-42/plans/1");
+  renderInRouter(<Host />, "/acme/issue/IY-42/plans/1");
   return {
     plan: () => document,
     dispatched,

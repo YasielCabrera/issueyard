@@ -1,5 +1,5 @@
 // @ts-check
-// The Origin check of spec 14 §2: a request to the index subgraph, to a
+// The Origin check of spec 14 §2: a request to the index subgraph, to an
 // issueyard route, or a WebSocket upgrade for subscriptions, that
 // carries an `Origin` outside the accepted list is refused with 403. A
 // request without `Origin` comes from a program, not a page, and only its

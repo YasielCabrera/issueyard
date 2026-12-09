@@ -1,8 +1,8 @@
 /** @module-tag slow */
 // 04 "Roles as rosters", the guest class: a guest's own client signs a
 // comment, a reaction and a watch of itself, and the Switchboard stores them;
-// the title, a new ticket's init and an attachment are refused by the policy
-// the ticket carries, while a member's client does the same changes. On a
+// the title, a new issue's init and an attachment are refused by the policy
+// the issue carries, while a member's client does the same changes. On a
 // plan a guest comments, replies and deletes its own comment, and the edit,
 // the review status, a resolve and a reopen are refused.
 import { generateId, type Action } from "document-model";
@@ -11,13 +11,13 @@ import {
   AccountV1,
   PlanV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
 import { Plan } from "../../document-models/plan/index.js";
 import { planPolicy } from "../../document-models/plan/policy.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   callChecked,
   errorOf,
@@ -38,7 +38,7 @@ import {
   type ClientPeer,
 } from "../harness/two-reactors/index.js";
 
-type TicketState = {
+type IssueState = {
   title: string;
   comments: { id: string; body: string; reactions: { address: string }[] }[];
   watchers: { address: string; subscribed: boolean }[];
@@ -50,7 +50,7 @@ let alice: TestIdentity;
 let gina: TestIdentity;
 let bob: TestIdentity;
 let workspace: TrackerWorkspace;
-let ticketId: string;
+let issueId: string;
 const peers: ClientPeer[] = [];
 const agents: PairedAgent[] = [];
 let restoreRenown: () => void;
@@ -58,16 +58,16 @@ const at = () => new Date().toISOString();
 
 const stored = async () =>
   (
-    (await tracker.switchboard.client.read.get(ticketId)).state as unknown as {
-      global: TicketState;
+    (await tracker.switchboard.client.read.get(issueId)).state as unknown as {
+      global: IssueState;
     }
   ).global;
 
-/** A client of `identity` with the drive attached and the ticket pulled. */
+/** A client of `identity` with the drive attached and the issue pulled. */
 async function clientOf(
   identity: TestIdentity,
   name: string,
-  waitFor: string = ticketId,
+  waitFor: string = issueId,
 ) {
   const [group, drive] = await Promise.all(
     ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
@@ -85,7 +85,7 @@ async function clientOf(
       AccountV1,
       PlanV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],
@@ -119,7 +119,7 @@ const landing = <T>(
     30_000,
   );
 
-const run = async (peer: ClientPeer, actions: Action[], id = ticketId) => {
+const run = async (peer: ClientPeer, actions: Action[], id = issueId) => {
   const job = await peer.client.write.execute(id, "main", actions);
   await job.readable;
 };
@@ -132,7 +132,7 @@ beforeAll(async () => {
   bob = await tracker.identity("bob");
   workspace = await tracker.createWorkspace(alice, "guests");
   const projectId = await tracker.createProject(alice, workspace, "GU");
-  ticketId = await tracker.createTicket(workspace, projectId, "Shared ticket");
+  issueId = await tracker.createIssue(workspace, projectId, "Shared issue");
   await tracker.addMember(workspace, gina, "guests");
   await tracker.addMember(workspace, bob, "members");
 }, 240_000);
@@ -151,7 +151,7 @@ describe("a guest's own client", () => {
     const guest = client.peer;
     const address = gina.address.toLowerCase();
     await run(guest, [
-      Ticket.actions.addComment({
+      Issue.actions.addComment({
         id: "c1",
         body: "Looks right to me",
         parentId: null,
@@ -160,8 +160,8 @@ describe("a guest's own client", () => {
       }),
     ]);
     await run(guest, [
-      Ticket.actions.addReaction({ id: "c1", emoji: "👍", at: at() }),
-      Ticket.actions.watch({ address, at: at() }),
+      Issue.actions.addReaction({ id: "c1", emoji: "👍", at: at() }),
+      Issue.actions.watch({ address, at: at() }),
     ]);
     const landed = await landing(
       client,
@@ -176,8 +176,8 @@ describe("a guest's own client", () => {
     );
 
     const denied = {
-      SET_TITLE: Ticket.actions.setTitle({ title: "Renamed", at: at() }),
-      INIT_TICKET: Ticket.actions.initTicket({
+      SET_TITLE: Issue.actions.setTitle({ title: "Renamed", at: at() }),
+      INIT_ISSUE: Issue.actions.initIssue({
         projectId: "p",
         title: "Again",
         description: "",
@@ -188,7 +188,7 @@ describe("a guest's own client", () => {
         source: "NATIVE",
         at: at(),
       } as never),
-      ADD_ATTACHMENT: Ticket.actions.addAttachment({
+      ADD_ATTACHMENT: Issue.actions.addAttachment({
         id: "att-1",
         ref: `attachment://v1:${"a".repeat(64)}` as never,
         name: "notes.txt",
@@ -198,18 +198,18 @@ describe("a guest's own client", () => {
       }),
     };
     for (const [type, action] of Object.entries(denied)) {
-      const job = await guest.client.write.execute(ticketId, "main", [action]);
+      const job = await guest.client.write.execute(issueId, "main", [action]);
       await expect(job.readable, type).rejects.toThrow(/Authorization denied/);
     }
     const after = await stored();
-    expect(after.title).toBe("Shared ticket");
+    expect(after.title).toBe("Shared issue");
     expect(after.attachments).toEqual([]);
   }, 90_000);
 
   it("is let through the same operations that a member's client signs", async () => {
     const client = await clientOf(bob, "bob");
     await run(client.peer, [
-      Ticket.actions.setTitle({ title: "Renamed", at: at() }),
+      Issue.actions.setTitle({ title: "Renamed", at: at() }),
     ]);
     const renamed = await landing(
       client,
@@ -244,7 +244,7 @@ describe("a guest's own client on a plan", () => {
     const planId = added.documentId;
     const init = await bot.write.execute(planId, "main", [
       Plan.actions.initPlan({
-        ticketId,
+        issueId,
         title: "Rollout",
         body: "Rollout body",
         revisionId: generateId(),
@@ -377,12 +377,12 @@ describe("a guest's agent", () => {
     await tracker.addMember(workspace, dora, "guests");
     expect(
       structured<{ id: string }>(
-        await callChecked(agent, "iy_ticket_get", { ticket: ticketId }),
+        await callChecked(agent, "iy_issue_get", { issue: issueId }),
       ).id,
-    ).toBe(ticketId);
+    ).toBe(issueId);
 
     await callChecked(agent, "iy_comment_add", {
-      ticket: ticketId,
+      issue: issueId,
       body: "From a guest's agent",
       internal: true,
     });
@@ -390,10 +390,10 @@ describe("a guest's agent", () => {
     expect(comments).toContain("From a guest's agent");
 
     const refusals = [
-      ["iy_ticket_update", { ticket: ticketId, title: "Renamed by agent" }],
-      ["iy_ticket_create", { title: "New by agent", project: "GU" }],
-      ["iy_ticket_move", { ticket: ticketId, project: "GU" }],
-      ["iy_plan_create", { ticket: ticketId, title: "A plan by agent" }],
+      ["iy_issue_update", { issue: issueId, title: "Renamed by agent" }],
+      ["iy_issue_create", { title: "New by agent", project: "GU" }],
+      ["iy_issue_move", { issue: issueId, project: "GU" }],
+      ["iy_plan_create", { issue: issueId, title: "A plan by agent" }],
     ] as const;
     for (const [tool, args] of refusals)
       expect(

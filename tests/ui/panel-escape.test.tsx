@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Escape in the side panel (05 "Editing", "Ticket detail layout"): in the
+// Escape in the side panel (05 "Editing", "Issue detail layout"): in the
 // title it reverts the edit and leaves the field; the next Escape, with
 // focus out of the field, closes the panel.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -14,19 +14,19 @@ import {
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
-import type { TicketAction, WorkspaceData } from "../../ui/lib/workspace.js";
+import type { IssueAction, WorkspaceData } from "../../ui/lib/workspace.js";
 import {
   ALICE,
   project,
-  ticket,
+  issue,
   workspace,
 } from "../../ui/screens/testing/documents.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { TicketPanelHost } from "../../ui/screens/ticket/ticket-panel.js";
+import { IssuePanelHost } from "../../ui/screens/issue/issue-panel.js";
 import { t } from "../../ui/strings/index.js";
 import { resetReactor } from "../views/reactor-mock.js";
 
-const dispatched: TicketAction[] = [];
+const dispatched: IssueAction[] = [];
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   const base = await (
@@ -36,7 +36,7 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
     ...base,
     useDispatch: (document: unknown) => [
       document,
-      (actions: TicketAction | TicketAction[]) => {
+      (actions: IssueAction | IssueAction[]) => {
         dispatched.push(...(Array.isArray(actions) ? actions : [actions]));
       },
     ],
@@ -63,7 +63,7 @@ afterEach(() => {
 
 function renderPanel() {
   const iy = project({ key: "IY" });
-  const document = ticket({
+  const document = issue({
     projectId: iy.header.id,
     number: 1,
     title: "Fix login redirect",
@@ -74,7 +74,7 @@ function renderPanel() {
     slug: "acme",
     workspace: ws,
     projects: [iy],
-    tickets: [document],
+    issues: [document],
     plans: [],
     me: ALICE,
     role: "owner",
@@ -85,7 +85,7 @@ function renderPanel() {
     <WorkspaceProvider data={data}>
       <IndexApiProvider api={new FakeIndexApi()}>
         <TooltipProvider>
-          <TicketPanelHost />
+          <IssuePanelHost />
         </TooltipProvider>
       </IndexApiProvider>
     </WorkspaceProvider>
@@ -95,20 +95,20 @@ function renderPanel() {
     routeTree: root.addChildren([
       createRoute({ getParentRoute: () => root, path: "$", component: page }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/acme/IY?ticket=IY-1"] }),
+    history: createMemoryHistory({ initialEntries: ["/acme/IY?issue=IY-1"] }),
   });
   render(<RouterProvider router={router} />);
   return router;
 }
 
 const panel = () =>
-  document.querySelector<HTMLElement>("[data-slot=ticket-panel]");
+  document.querySelector<HTMLElement>("[data-slot=issue-panel]");
 
 describe("Escape in the panel's title", () => {
   it("reverts the title and leaves the field, and the next Escape closes the panel", async () => {
     const router = renderPanel();
     const title = await screen.findByLabelText<HTMLTextAreaElement>(
-      t("ticket.title"),
+      t("issue.title"),
     );
     await userEvent.click(title);
     await userEvent.type(title, " now");
@@ -123,14 +123,14 @@ describe("Escape in the panel's title", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(panel()).toBeNull());
     expect(
-      new URLSearchParams(router.state.location.searchStr).get("ticket"),
+      new URLSearchParams(router.state.location.searchStr).get("issue"),
     ).toBeNull();
     expect(dispatched.filter((a) => a.type === "SET_TITLE")).toEqual([]);
   });
 
   it("still commits the title on Enter", async () => {
     renderPanel();
-    const title = await screen.findByLabelText(t("ticket.title"));
+    const title = await screen.findByLabelText(t("issue.title"));
     await userEvent.click(title);
     await userEvent.type(title, " now{Enter}");
     expect(dispatched.filter((a) => a.type === "SET_TITLE")).toMatchObject([

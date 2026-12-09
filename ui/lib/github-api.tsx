@@ -92,8 +92,8 @@ export type Preview = {
   resumable: number;
 };
 
-/** A ticket's push state (08 `GET tickets/<ticketId>`). */
-export type TicketPushState = {
+/** An issue's push state (08 `GET issues/<issueId>`). */
+export type IssuePushState = {
   push: {
     queued: boolean;
     error: string | null;
@@ -174,9 +174,9 @@ export interface GitHubApi {
     connectionId: string | null,
     address?: string,
   ): Promise<boolean>;
-  ticketState(ticketId: string): Promise<TicketPushState>;
-  retry(ticketId: string, commentId?: string): Promise<{ queued: boolean }>;
-  refreshTicket(ticketId: string): Promise<{ queued: boolean }>;
+  issueState(issueId: string): Promise<IssuePushState>;
+  retry(issueId: string, commentId?: string): Promise<{ queued: boolean }>;
+  refreshIssue(issueId: string): Promise<{ queued: boolean }>;
   issues(projectId: string, query: string): Promise<GitHubIssueChoice[]>;
   issue(
     workspaceId: string,
@@ -191,11 +191,11 @@ export interface GitHubApi {
   ): Promise<Record<string, unknown>>;
 }
 
-/** What `GET files/<opaque id>` answers: where the attachment's ticket is. */
+/** What `GET files/<opaque id>` answers: where the attachment's issue is. */
 export type FileTarget = {
   workspaceSlug: string | null;
-  ticketKey: string | null;
-  ticketId: string;
+  issueKey: string | null;
+  issueId: string;
   attachmentId: string | null;
 };
 
@@ -418,17 +418,17 @@ export function httpGitHubApi(options: HttpOptions): GitHubApi {
         connectionId,
         address: address ?? null,
       }),
-    ticketState: (ticketId) =>
-      call("GET", `tickets/${encodeURIComponent(ticketId)}`),
-    retry: (ticketId, commentId) =>
+    issueState: (issueId) =>
+      call("GET", `issues/${encodeURIComponent(issueId)}`),
+    retry: (issueId, commentId) =>
       call(
         "POST",
-        `tickets/${encodeURIComponent(ticketId)}/retry`,
+        `issues/${encodeURIComponent(issueId)}/retry`,
         {},
         commentId ? { commentId } : {},
       ),
-    refreshTicket: (ticketId) =>
-      call("POST", `tickets/${encodeURIComponent(ticketId)}/refresh`),
+    refreshIssue: (issueId) =>
+      call("POST", `issues/${encodeURIComponent(issueId)}/refresh`),
     issues: (projectId, query) => call("GET", "issues", { projectId, query }),
     issue: (workspaceId, repositoryId, number) =>
       call("GET", "issue", {

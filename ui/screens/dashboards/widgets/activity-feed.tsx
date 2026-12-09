@@ -1,5 +1,5 @@
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
-import { useOpenTicket } from "../../../lib/links.js";
+import { useOpenIssue } from "../../../lib/links.js";
 import { formatRelative, t, type MessageKey } from "../../../strings/index.js";
 import { useViewsWorkspace } from "../../views/data/use-workspace.js";
 import { useDashboardsApi, type ActivityRow } from "../api.js";
@@ -10,7 +10,7 @@ import { keyOf, queryOf, type WidgetProps } from "./shared.js";
 export function ActivityFeedWidget(props: WidgetProps) {
   const { values, context } = props;
   const api = useDashboardsApi();
-  const open = useOpenTicket();
+  const open = useOpenIssue();
   const members = useViewsWorkspace()?.members ?? [];
   const filters = values.filters as FilterSet;
   const families = values.types as string[];
@@ -55,13 +55,13 @@ export function ActivityFeedWidget(props: WidgetProps) {
                   type="button"
                   className="flex w-full items-baseline gap-2 rounded-sm px-1 py-1 text-start hover:bg-accent"
                   onClick={() =>
-                    open(context.slug, row.ticketKey ?? row.ticketId)
+                    open(context.slug, row.issueKey ?? row.issueId)
                   }
                 >
                   <span className="min-w-0 flex-1 truncate">
                     {t(`dashboards.activity.${row.family}` as MessageKey, {
                       actor: nameOf(row),
-                      ticket: row.ticketKey ?? row.ticketTitle,
+                      issue: row.issueKey ?? row.issueTitle,
                     })}
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">

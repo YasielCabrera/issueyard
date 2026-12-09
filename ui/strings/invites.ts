@@ -79,6 +79,6 @@ export const invitesStrings = {
   "invites.roles.admin":
     "Manage members, projects, invitations and integrations.",
   "invites.roles.member":
-    "Create and edit tickets, plans, comments, views and dashboards.",
+    "Create and edit issues, plans, comments, views and dashboards.",
   "invites.roles.guest": "Read what they can see, comment and react.",
 } as const;

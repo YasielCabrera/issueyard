@@ -11,8 +11,8 @@ import {
   WorkspaceDirectory,
   workspaceMoving,
 } from "../shared/index.js";
-import { TicketIndex } from "../ticket-index/index.js";
-import type { DB as IndexDB } from "../ticket-index/index.js";
+import { IssueIndex } from "../issue-index/index.js";
+import type { DB as IndexDB } from "../issue-index/index.js";
 import { up } from "./migrations.js";
 import { Allocator } from "./processor.js";
 import { readSnapshot, recoverIfLost, type DeletedKey } from "./recovery.js";
@@ -96,15 +96,10 @@ export async function slugHeld(
 
 export async function reserveNumbers(
   projectId: string,
-  ticketIds: readonly string[],
+  issueIds: readonly string[],
 ): Promise<number[]> {
   const { db } = await allocator();
-  const taken = await store.reserveNumbers(
-    db,
-    projectId,
-    ticketIds,
-    new Date(),
-  );
+  const taken = await store.reserveNumbers(db, projectId, issueIds, new Date());
   return taken.map((entry) => entry.number);
 }
 
@@ -138,23 +133,23 @@ export function allocatorStarted(): boolean {
   return opened !== undefined;
 }
 
-/** This Switchboard's `ticket_keys` rows of deleted tickets, when the index has them. */
+/** This Switchboard's `issue_keys` rows of deleted issues, when the index has them. */
 async function deletedKeys(
   module: IProcessorHostModule,
 ): Promise<DeletedKey[]> {
   try {
     const index = await module.relationalDb.createNamespace<IndexDB>(
-      TicketIndex.getNamespace(""),
+      IssueIndex.getNamespace(""),
     );
     const rows = await index
-      .selectFrom("ticket_keys")
-      .select(["project_id", "number", "ticket_id", "assigned_at"])
+      .selectFrom("issue_keys")
+      .select(["project_id", "number", "issue_id", "assigned_at"])
       .where("state", "=", "DELETED")
       .execute();
     return rows.map((row) => ({
       projectId: row.project_id,
       number: row.number,
-      ticketId: row.ticket_id,
+      issueId: row.issue_id,
       assignedAt: new Date(row.assigned_at as unknown as string),
     }));
   } catch {
@@ -163,12 +158,12 @@ async function deletedKeys(
 }
 
 /**
- * Gives the tickets of this Switchboard's workspaces that waited through a
+ * Gives the issues of this Switchboard's workspaces that waited through a
  * move their numbers: nothing took one while the workspace was frozen. With
  * `rebuild`, the tables are rebuilt from the documents first, as the new
  * owner does at step 7 of the move (02).
  */
-export async function numberWaitingTickets(
+export async function numberWaitingIssues(
   options: { rebuild?: boolean } = {},
 ): Promise<void> {
   const { db, service } = await allocator();
@@ -184,7 +179,7 @@ export async function numberWaitingTickets(
       await store.rebuild(db, snapshot, new Date()),
     );
   await service.numberWaiting(
-    snapshot.tickets.filter((ticket) => ticket.number === null),
+    snapshot.issues.filter((issue) => issue.number === null),
   );
 }
 
@@ -231,7 +226,7 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
       read: documentViewReader(module),
     });
     // Before any operation is handled: a lost table would otherwise give a
-    // new ticket a number another ticket carries (02 "Recovery").
+    // new issue a number another issue carries (02 "Recovery").
     const hostKey = module.host?.key;
     if (hostKey) {
       await up(db);
@@ -252,7 +247,7 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      documentType: ["issueyard/project", "issueyard/ticket", "issueyard/plan"],
+      documentType: ["issueyard/project", "issueyard/issue", "issueyard/plan"],
       scope: ["global", "document"],
     };
     const processor = new Allocator(NAMESPACE, filter, db, driveHeader.id);

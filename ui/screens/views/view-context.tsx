@@ -1,5 +1,5 @@
 // What every part of an open view reads: the workspace, scope, effective
-// display, the loaded list, the selection and the actions on tickets.
+// display, the loaded list, the selection and the actions on issues.
 import {
   createContext,
   useCallback,
@@ -9,8 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
-import type { TicketRow } from "../../lib/index-api.js";
-import type { TicketList } from "./data/use-ticket-list.js";
+import type { IssueRow } from "../../lib/index-api.js";
+import type { IssueList } from "./data/use-issue-list.js";
 import type { Display, Layout, ListLayout } from "./model/display.js";
 import type { FilterSet, MatchContext } from "./model/filters.js";
 import type { BulkChange, EditPlan } from "./model/edits.js";
@@ -30,33 +30,33 @@ export type ViewApi = {
   match: MatchContext;
   display: Display;
   setDisplay(display: Display): void;
-  list: TicketList;
+  list: IssueList;
   groups: LoadedGroup[];
   /** Rows in view order, for range selection and arrow keys. */
-  order: TicketRow[];
+  order: IssueRow[];
   selection: Selection;
-  myTickets: boolean;
+  myIssues: boolean;
   canEdit: boolean;
-  openTicket(row: TicketRow, mode?: "default" | "page" | "tab"): void;
+  openIssue(row: IssueRow, mode?: "default" | "page" | "tab"): void;
   /** The page's fixed set, then the view's effective set. */
   filterSets: readonly FilterSet[];
   /** Runs a plan with overlays, a result toast and one Undo. */
   apply(plan: EditPlan): Promise<void>;
-  bulk(rows: readonly TicketRow[], change: BulkChange): Promise<void>;
-  /** A selected ticket's row: loaded, or fetched by "Select all matching". */
-  rowOf(id: string): TicketRow | undefined;
+  bulk(rows: readonly IssueRow[], change: BulkChange): Promise<void>;
+  /** A selected issue's row: loaded, or fetched by "Select all matching". */
+  rowOf(id: string): IssueRow | undefined;
   /** "Select all N matching"; `count` is null when it isn't known. */
   matching: { count: number | null; busy: boolean; selectAll: () => void };
   /** The view's search text, debounced; titles mark its words. */
   search: string;
-  /** Nested sub-tickets and relation rows of the shown rows. */
+  /** Nested sub-issues and relation rows of the shown rows. */
   tree: Tree;
   /** Opens the Move to project or Delete dialog for `rows`. */
-  ticketDialog(kind: "move" | "delete", rows: TicketRow[]): void;
+  issueDialog(kind: "move" | "delete", rows: IssueRow[]): void;
   /** `groupKey` is a group's key, or `<dateField>:<day>` from a calendar day. */
-  newTicketIn(groupKey: string): void;
-  /** The project a new ticket goes to when neither the scope nor a group names one. */
-  newTicketProject?: string;
+  newIssueIn(groupKey: string): void;
+  /** The project a new issue goes to when neither the scope nor a group names one. */
+  newIssueProject?: string;
 };
 
 const Context = createContext<ViewApi | null>(null);
@@ -74,7 +74,7 @@ export type Selection = {
   setFocused: (id: string | null) => void;
   /** ⌘/Ctrl-click toggles, Shift-click selects the range in view order. */
   click: (
-    row: TicketRow,
+    row: IssueRow,
     event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean },
   ) => boolean;
   set: (ids: Iterable<string>) => void;
@@ -82,7 +82,7 @@ export type Selection = {
   clear: () => void;
 };
 
-export function useSelection(order: readonly TicketRow[]): Selection {
+export function useSelection(order: readonly IssueRow[]): Selection {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
   const [focused, setFocused] = useState<string | null>(null);
   const anchor = useRef<string | null>(null);
@@ -93,7 +93,7 @@ export function useSelection(order: readonly TicketRow[]): Selection {
 
   const click = useCallback(
     (
-      row: TicketRow,
+      row: IssueRow,
       event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean },
     ) => {
       if (event.shiftKey && anchor.current) {

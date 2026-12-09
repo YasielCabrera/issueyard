@@ -1,22 +1,22 @@
 // The allocator and the index across two reactors: the owner's Switchboard
 // with the project package, and Connect-shaped client peers of the owner's
-// account. A ticket created on a device cut off from the owner gets its
-// number when it syncs; a device that receives a ticket only after a move
+// account. An issue created on a device cut off from the owner gets its
+// number when it syncs; a device that receives an issue only after a move
 // opens it from its old key with what it holds.
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { Issue } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import {
   resolveKeyLocally,
-  type LocalTicket,
+  type LocalIssue,
 } from "../../packages/filters/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -37,7 +37,7 @@ let iy: string;
 let ops: string;
 const peers: ClientPeer[] = [];
 
-type TicketState = LocalTicket & { title: string };
+type IssueState = LocalIssue & { title: string };
 
 async function device(name: string) {
   const [group, drive] = await Promise.all(
@@ -55,7 +55,7 @@ async function device(name: string) {
       drive,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],
@@ -69,7 +69,7 @@ async function device(name: string) {
 async function stateOn(peer: ClientPeer, id: string) {
   const document = await peer.client.read.get(id).catch(() => null);
   return document
-    ? ((document.state as unknown as { global: TicketState }).global ?? null)
+    ? ((document.state as unknown as { global: IssueState }).global ?? null)
     : null;
 }
 
@@ -87,9 +87,9 @@ afterAll(async () => {
 });
 
 describe("numbers across devices", () => {
-  let ticketId = "";
+  let issueId = "";
 
-  it("numbers a ticket created on a device offline from the owner once it syncs", async () => {
+  it("numbers an issue created on a device offline from the owner once it syncs", async () => {
     const { peer, pull } = await device("laptop");
     type Statuses = { statuses: { id: string; category: string }[] };
     const statuses = await until(
@@ -107,8 +107,8 @@ describe("numbers across devices", () => {
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
 
     peer.link.online = false;
-    const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-    const draft = await peer.client.read.newDocument("issueyard/ticket", {
+    const policy = issuePolicy(workspace.rosters, workspace.botAddress);
+    const draft = await peer.client.read.newDocument("issueyard/issue", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;
@@ -117,9 +117,9 @@ describe("numbers across devices", () => {
       draft,
     );
     await added.readable;
-    ticketId = added.documentId;
-    const created = await peer.client.write.execute(ticketId, "main", [
-      Ticket.actions.initTicket({
+    issueId = added.documentId;
+    const created = await peer.client.write.execute(issueId, "main", [
+      Issue.actions.initIssue({
         projectId: iy,
         title: "Written on a plane",
         description: "",
@@ -132,16 +132,16 @@ describe("numbers across devices", () => {
       } as never),
     ]);
     await created.readable;
-    expect((await stateOn(peer, ticketId))?.number).toBeNull();
+    expect((await stateOn(peer, issueId))?.number).toBeNull();
     expect(
-      await tracker.switchboard.client.read.get(ticketId).catch(() => null),
+      await tracker.switchboard.client.read.get(issueId).catch(() => null),
     ).toBeNull();
 
     peer.link.online = true;
     const numbered = await until(
       async () => {
         pull();
-        return (await stateOn(peer, ticketId))?.number ?? null;
+        return (await stateOn(peer, issueId))?.number ?? null;
       },
       (number) => number !== null,
       30_000,
@@ -150,17 +150,17 @@ describe("numbers across devices", () => {
   }, 90_000);
 
   // AC 05-33
-  it("opens a moved ticket from its old key on a device that got it only after the move", async () => {
+  it("opens a moved issue from its old key on a device that got it only after the move", async () => {
     const opsTodo = (
       (await tracker.switchboard.client.read.get(ops)).state as unknown as {
         global: { statuses: { id: string; category: string }[] };
       }
     ).global.statuses.find((status) => status.category === "UNSTARTED")!;
     const moved = await tracker.switchboard.client.write.execute(
-      ticketId,
+      issueId,
       "main",
       [
-        Ticket.actions.moveToProject({
+        Issue.actions.moveToProject({
           projectId: ops,
           statusId: opsTodo.id,
           labelIds: [],
@@ -172,8 +172,8 @@ describe("numbers across devices", () => {
     const owner = await until(
       async () =>
         (
-          (await tracker.switchboard.client.read.get(ticketId))
-            .state as unknown as { global: TicketState }
+          (await tracker.switchboard.client.read.get(issueId))
+            .state as unknown as { global: IssueState }
         ).global,
       (state) => state.number !== null,
       15_000,
@@ -187,7 +187,7 @@ describe("numbers across devices", () => {
     const received = await until(
       async () => {
         pull();
-        return stateOn(peer, ticketId);
+        return stateOn(peer, issueId);
       },
       (state) => state?.number === 1 && state.projectId === ops,
       30_000,
@@ -208,17 +208,17 @@ describe("numbers across devices", () => {
         ).global.key,
       })),
     );
-    const tickets = [{ ...received!, id: ticketId }];
-    expect(resolveKeyLocally("IY-1", projects, tickets)).toEqual({
+    const issues = [{ ...received!, id: issueId }];
+    expect(resolveKeyLocally("IY-1", projects, issues)).toEqual({
       kind: "MOVED",
-      ticketId,
+      issueId,
       projectId: ops,
     });
-    expect(resolveKeyLocally("ops-1", projects, tickets)).toEqual({
-      kind: "TICKET",
-      ticketId,
+    expect(resolveKeyLocally("ops-1", projects, issues)).toEqual({
+      kind: "ISSUE",
+      issueId,
     });
-    expect(resolveKeyLocally("IY-2", projects, tickets)).toEqual({
+    expect(resolveKeyLocally("IY-2", projects, issues)).toEqual({
       kind: "NOT_FOUND",
     });
   }, 90_000);

@@ -1,5 +1,5 @@
 /** The GraphQL documents of this screen, validated against the contract by tests/ui/index-api.test.ts. */
-const ITEM = `id type createdAt readAt snoozedUntil projectId projectKey ticketId ticketKey ticketTitle ticketStatusId ticketArchived planId planNumber commentId actor { kind address agentId label } payload excerpt`;
+const ITEM = `id type createdAt readAt snoozedUntil projectId projectKey issueId issueKey issueTitle issueStatusId issueArchived planId planNumber commentId actor { kind address agentId label } payload excerpt`;
 
 export const INBOX_OPERATIONS = {
   inbox: `query Inbox($workspaceId: PHID!, $filter: InboxFilter, $first: Int!, $after: String) { inbox(workspaceId: $workspaceId, filter: $filter, first: $first, after: $after) { rows { ${ITEM} } endCursor hasMore } }`,

@@ -4,7 +4,7 @@ const ID = "varchar(255)";
 
 export const TABLES = [
   "notifications",
-  "notifier_ticket",
+  "notifier_issue",
   "notifier_plan",
   "notifier_mentions",
   "notifier_access",
@@ -21,7 +21,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("drive_id", ID, (col) => col.notNull())
     .addColumn("address", ID, (col) => col.notNull())
     .addColumn("project_id", ID)
-    .addColumn("ticket_id", ID)
+    .addColumn("issue_id", ID)
     .addColumn("plan_id", ID)
     .addColumn("comment_id", ID)
     .addColumn("type", "text", (col) => col.notNull())
@@ -48,15 +48,15 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .ifNotExists()
     .execute();
   await db.schema
-    .createIndex("notifications_ticket")
+    .createIndex("notifications_issue")
     .on("notifications")
-    .column("ticket_id")
+    .column("issue_id")
     .ifNotExists()
     .execute();
 
   await db.schema
-    .createTable("notifier_ticket")
-    .addColumn("ticket_id", ID, (col) => col.primaryKey())
+    .createTable("notifier_issue")
+    .addColumn("issue_id", ID, (col) => col.primaryKey())
     .addColumn("workspace_id", ID, (col) => col.notNull())
     .addColumn("project_id", ID, (col) => col.notNull())
     .addColumn("status_id", ID, (col) => col.notNull())
@@ -69,7 +69,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("notifier_plan")
     .addColumn("plan_id", ID, (col) => col.primaryKey())
-    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("issue_id", ID, (col) => col.notNull())
     .addColumn("review_status", "text", (col) => col.notNull())
     .addColumn("author_address", ID)
     .addColumn("head_index", "integer", (col) => col.notNull())

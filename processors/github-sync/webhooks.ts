@@ -154,7 +154,7 @@ async function act(
     if (link?.tracking !== "TRACKED") return;
     const context = await service.engine.context(binding);
     if (context && typeof context !== "string")
-      await service.engine.refreshTicket(context, link.ticketId);
+      await service.engine.refreshIssue(context, link.issueId);
     return;
   }
   if (

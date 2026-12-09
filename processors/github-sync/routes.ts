@@ -32,7 +32,7 @@ import { remoteBodyHash, parse } from "./body.js";
 import { GitHubError } from "./errors.js";
 import { assigneeFor, githubIssueStateOf, statusForRemote } from "./merge.js";
 import { RANK, type GithubSyncService, type Role } from "./service.js";
-import { bodyContextOf, membersOf, projectOf, ticketOf } from "./views.js";
+import { bodyContextOf, membersOf, projectOf, issueOf } from "./views.js";
 import type { GitHubIssueJson } from "./engine.js";
 
 type Body = Record<string, unknown>;
@@ -49,7 +49,7 @@ type Target =
   | "workspace"
   | "project"
   | "repository"
-  | "ticket"
+  | "issue"
   | "projectQuery"
   | "file"
   | "githubIssue";
@@ -270,29 +270,29 @@ export const ROUTES: RouteSpec[] = [
   },
   {
     method: "GET",
-    path: "github/tickets/:ticketId",
+    path: "github/issues/:issueId",
     role: "GUEST",
-    target: "ticket",
-    handle: (service, call) => service.pushState(call.params.ticketId),
+    target: "issue",
+    handle: (service, call) => service.pushState(call.params.issueId),
   },
   {
     method: "POST",
-    path: "github/tickets/:ticketId/refresh",
+    path: "github/issues/:issueId/refresh",
     role: "MEMBER",
-    target: "ticket",
+    target: "issue",
     handle: async (service, call) => {
-      await service.refreshTicket(call.params.ticketId);
+      await service.refreshIssue(call.params.issueId);
       return { queued: true };
     },
   },
   {
     method: "POST",
-    path: "github/tickets/:ticketId/retry",
+    path: "github/issues/:issueId/retry",
     role: "MEMBER",
-    target: "ticket",
+    target: "issue",
     handle: async (service, call) => {
       await service.push.retry(
-        call.params.ticketId,
+        call.params.issueId,
         text(call.body.commentId) || undefined,
       );
       return { queued: true };
@@ -300,9 +300,9 @@ export const ROUTES: RouteSpec[] = [
   },
   {
     method: "GET",
-    path: "github/tickets/:ticketId/timeline",
+    path: "github/issues/:issueId/timeline",
     role: "GUEST",
-    target: "ticket",
+    target: "issue",
     handle: timeline,
   },
   {
@@ -451,10 +451,10 @@ async function projectOfTarget(
   if (target === "projectQuery") return query.get("projectId") ?? undefined;
   if (target === "repository")
     return (await service.tables.binding(params.repositoryId))?.projectId;
-  if (target === "ticket" || target === "file") {
-    const ticketId =
-      target === "ticket"
-        ? params.ticketId
+  if (target === "issue" || target === "file") {
+    const issueId =
+      target === "issue"
+        ? params.issueId
         : (
             await service.tables.db
               .selectFrom("attachment_links")
@@ -462,8 +462,8 @@ async function projectOfTarget(
               .where("id", "=", params.opaqueId)
               .executeTakeFirst()
           )?.document_id;
-    return ticketId
-      ? ticketOf(await service.ports.read(ticketId))?.projectId
+    return issueId
+      ? issueOf(await service.ports.read(issueId))?.projectId
       : undefined;
   }
   return undefined;
@@ -479,14 +479,14 @@ async function workspaceOf(
   if (target === "project") return service.workspaceOfProject(params.projectId);
   if (target === "repository")
     return service.workspaceOfRepository(params.repositoryId);
-  if (target === "ticket") return service.workspaceOfTicket(params.ticketId);
+  if (target === "issue") return service.workspaceOfIssue(params.issueId);
   if (target === "file") {
     const row = await service.tables.db
       .selectFrom("attachment_links")
       .select("document_id")
       .where("id", "=", params.opaqueId)
       .executeTakeFirst();
-    return row ? service.workspaceOfTicket(row.document_id) : undefined;
+    return row ? service.workspaceOfIssue(row.document_id) : undefined;
   }
   if (target === "projectQuery") {
     const projectId = query.get("projectId");
@@ -920,14 +920,14 @@ const timelineCache = new Map<string, { at: number; value: unknown }>();
 
 /** The GitHub tab: the GitHub issue's timeline and milestone, through the repository connection, cached 60 s. */
 async function timeline(service: GithubSyncService, call: Call) {
-  const ticket = ticketOf(await service.ports.read(call.params.ticketId));
-  if (!ticket?.github)
-    throw new GitHubError("NOT_FOUND", "No GitHub issue for this ticket.");
+  const issue = issueOf(await service.ports.read(call.params.issueId));
+  if (!issue?.github)
+    throw new GitHubError("NOT_FOUND", "No GitHub issue for this issue.");
   const now = service.clock.nowMs();
-  const cached = timelineCache.get(ticket.id);
+  const cached = timelineCache.get(issue.id);
   if (cached && now - cached.at < 60_000) return cached.value;
-  const context = await service.repoContext(ticket.github.repositoryId);
-  const path = `/repos/${context.repository.owner}/${context.repository.name}/issues/${ticket.github.number}`;
+  const context = await service.repoContext(issue.github.repositoryId);
+  const path = `/repos/${context.repository.owner}/${context.repository.name}/issues/${issue.github.number}`;
   const [events, githubIssue] = await Promise.all([
     context.client.get<unknown[]>(
       `${path}/timeline`,
@@ -943,12 +943,12 @@ async function timeline(service: GithubSyncService, call: Call) {
     milestone:
       githubIssue.status === 200 ? (githubIssue.body.milestone ?? null) : null,
   };
-  timelineCache.set(ticket.id, { at: now, value });
+  timelineCache.set(issue.id, { at: now, value });
   return value;
 }
 
 /**
- * `GET files/<opaque id>`: which ticket an attachment stand-in on GitHub
+ * `GET files/<opaque id>`: which issue an attachment stand-in on GitHub
  * belongs to, for a reader who can read it (08 "Body rendering"). It
  * answers where to look and never the file's bytes or hash.
  */
@@ -958,25 +958,25 @@ async function resolveFile(service: GithubSyncService, call: Call) {
     .selectAll()
     .where("id", "=", call.params.opaqueId)
     .executeTakeFirst();
-  const ticket = row && ticketOf(await service.ports.read(row.document_id));
-  if (!row || !ticket)
+  const issue = row && issueOf(await service.ports.read(row.document_id));
+  if (!row || !issue)
     throw new GitHubError("NOT_FOUND", "No attachment with this id.");
-  const project = projectOf(await service.ports.read(ticket.projectId));
+  const project = projectOf(await service.ports.read(issue.projectId));
   const workspace = await service.workspace(call.workspaceId);
   const attachment = (
-    ticket as { attachments?: { id: string; ref: string }[] }
+    issue as { attachments?: { id: string; ref: string }[] }
   ).attachments?.find((item) => item.ref === row.attachment_ref);
-  const number = (ticket as { number?: number | null }).number;
+  const number = (issue as { number?: number | null }).number;
   return {
     workspaceSlug: (workspace as { slug?: string } | undefined)?.slug ?? null,
-    ticketKey:
+    issueKey:
       project?.key && number != null ? `${project.key}-${number}` : null,
-    ticketId: ticket.id,
+    issueId: issue.id,
     attachmentId: attachment?.id ?? null,
   };
 }
 
-/** The picker of **Link GitHub issue**: GitHub issues of the project's repositories that no ticket tracks. */
+/** The picker of **Link GitHub issue**: GitHub issues of the project's repositories that no issue tracks. */
 async function untrackedGitHubIssues(service: GithubSyncService, call: Call) {
   const projectId = call.query.get("projectId")!;
   const query = (call.query.get("query") ?? "").toLowerCase();

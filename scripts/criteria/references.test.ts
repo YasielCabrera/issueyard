@@ -15,7 +15,7 @@ function row(file: string): string[] {
 }
 
 /** The pairs of 12 §8 criterion 1, each in light and dark. */
-const PARITY = ["board", "ticket-panel", "settings-general"].flatMap((name) =>
+const PARITY = ["board", "issue-panel", "settings-general"].flatMap((name) =>
   (["light", "dark"] as const).map((theme) => `${name}-${theme}.png`),
 );
 

@@ -14,7 +14,7 @@ import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
 import { StartTasks } from "./start-tasks.js";
 import { UpdateRequired } from "./update-required.js";
-import { GitHubStatePreference } from "../screens/ticket/github-state.js";
+import { GitHubStatePreference } from "../screens/issue/github-state.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {

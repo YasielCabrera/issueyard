@@ -8,7 +8,7 @@ import {
 } from "react";
 import type { Components } from "react-markdown";
 import { t } from "../../strings/index.js";
-import { Markdown, type MarkdownContext } from "../ticket/markdown.js";
+import { Markdown, type MarkdownContext } from "../issue/markdown.js";
 
 export type BlockKind = "code" | "diagram" | "image";
 
@@ -200,8 +200,8 @@ const BLOCKS: Components = {
 };
 
 /**
- * The plan body rendered with source offsets: the ticket's Markdown (GFM,
- * the sanitizer, ticket chips, attachments of the ticket) plus the stamps.
+ * The plan body rendered with source offsets: the issue's Markdown (GFM,
+ * the sanitizer, issue chips, attachments of the issue) plus the stamps.
  */
 export function PlanMarkdown(props: {
   text: string;

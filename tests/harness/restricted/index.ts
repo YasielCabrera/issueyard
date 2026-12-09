@@ -2,7 +2,7 @@
  * A restricted project on a tracker Switchboard, built as 02 "Drives" says
  * `createProject` builds one: its own protected drive, the project document
  * in it, and no permission-table row for a member. The bot writes every
- * document, so the project and its tickets are indexed and only withheld.
+ * document, so the project and its issues are indexed and only withheld.
  */
 import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { generateId } from "document-model";
@@ -56,7 +56,7 @@ export async function restrictedProject(
         cycles: false,
         initiatives: true,
         estimates: false,
-        subTickets: true,
+        subIssues: true,
       },
       automation: {
         agentStartedStatusId: null,
@@ -73,14 +73,14 @@ export async function restrictedProject(
   return { driveId, projectId };
 }
 
-/** A ticket in the restricted project's drive. */
-export function restrictedTicket(
+/** An issue in the restricted project's drive. */
+export function restrictedIssue(
   tracker: Tracker,
   workspace: TrackerWorkspace,
   restricted: RestrictedProject,
   title: string,
 ): Promise<string> {
-  return tracker.createTicket(
+  return tracker.createIssue(
     { ...workspace, driveId: restricted.driveId },
     restricted.projectId,
     title,

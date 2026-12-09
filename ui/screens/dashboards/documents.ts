@@ -22,7 +22,7 @@ import {
   type WorkspaceState,
 } from "../../lib/workspace.js";
 import { useWorkspaceFiles } from "../../lib/workspace-shell.js";
-import { reactorWriter } from "../ticket/writer.js";
+import { reactorWriter } from "../issue/writer.js";
 import type { Widget } from "./overview.js";
 
 export const DASHBOARD_TYPE = "issueyard/dashboard";

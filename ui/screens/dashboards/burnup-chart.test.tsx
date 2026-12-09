@@ -115,7 +115,7 @@ describe("the burn-up figure", () => {
     expect(document.querySelector('[data-series="projection"]')).toBeNull();
   });
 
-  it("says how many tickets count as 0 points", () => {
+  it("says how many issues count as 0 points", () => {
     render(
       <BurnupFigure
         result={{ ...result, unestimated: 2 }}
@@ -128,7 +128,7 @@ describe("the burn-up figure", () => {
     ).toBeTruthy();
   });
 
-  describe("the day axis of an initiative or all-tickets chart", () => {
+  describe("the day axis of an initiative or all-issues chart", () => {
     const attr = (name: string, key: string) =>
       Number(mark(name).getAttribute(key));
     const RIGHT = 600 - 12;

@@ -9,7 +9,7 @@ import { down, up } from "./migrations.js";
 import { AllocatorService } from "./service.js";
 import * as store from "./store.js";
 import {
-  TICKET,
+  ISSUE,
   World,
   openDb,
 } from "../../tests/harness/operations/allocator-world.js";
@@ -20,8 +20,8 @@ function clockAt(start: number) {
 }
 
 describe("allocator", () => {
-  // AC 02-3 (the reducer's NumberAlreadyAssigned is document-models/ticket/v1/tests/system.test.ts)
-  it("numbers tickets 1 to n once each while every operation reaches three instances twice", async () => {
+  // AC 02-3 (the reducer's NumberAlreadyAssigned is document-models/issue/v1/tests/system.test.ts)
+  it("numbers issues 1 to n once each while every operation reaches three instances twice", async () => {
     const handle = await openDb();
     const world = new World();
     const instances = [0, 1, 2].map(
@@ -36,7 +36,7 @@ describe("allocator", () => {
     }
     await world.drain(...instances, ...instances);
 
-    const numbers = [...world.tickets.values()].map((ticket) => ticket.number);
+    const numbers = [...world.issues.values()].map((issue) => issue.number);
     expect(numbers.sort((a, b) => a! - b!)).toEqual(
       Array.from({ length: 100 }, (_, index) => index + 1),
     );
@@ -44,7 +44,7 @@ describe("allocator", () => {
     expect(world.count("RAISE_NUMBER_FLOOR")).toBe(1);
     const assigned = world.dispatched.filter((d) => d.type === "ASSIGN_NUMBER");
     expect(new Set(assigned.map((d) => d.documentId)).size).toBe(100);
-    // A sweep finds every number stored, so no numbered ticket gets another.
+    // A sweep finds every number stored, so no numbered issue gets another.
     expect(await instances[0].sweep({ graceMs: 0 })).toEqual({
       numbers: 0,
       floors: 0,
@@ -81,7 +81,7 @@ describe("allocator", () => {
     );
     await store.recordStoredNumber(
       handle,
-      { ticketId: "t1", projectId: "p1", number: 1, at: new Date() },
+      { issueId: "t1", projectId: "p1", number: 1, at: new Date() },
       new Date(),
     );
     expect(await store.undispatchedCount(handle, ["p1"])).toBeLessThan(one);
@@ -113,7 +113,7 @@ describe("allocator", () => {
   });
 
   // AC 02-8
-  it("numbers a ticket whose dispatch was lost between the commit and a restart", async () => {
+  it("numbers an issue whose dispatch was lost between the commit and a restart", async () => {
     const handle = await openDb();
     const world = new World();
     const time = clockAt(Date.UTC(2026, 0, 1));
@@ -136,21 +136,21 @@ describe("allocator", () => {
     await restarted.onOperations([lost]);
     // The floor of the project's first number is an intent with no grace.
     expect(await restarted.sweep()).toEqual({ numbers: 0, floors: 1 });
-    expect(world.tickets.get("lost")!.number).toBeNull();
+    expect(world.issues.get("lost")!.number).toBeNull();
 
     time.clock.now += 60_001;
     const swept = await restarted.sweep();
     expect(swept.numbers).toBe(1);
     await world.drain(restarted);
-    expect(world.tickets.get("lost")!.number).toBe(committed.number);
+    expect(world.issues.get("lost")!.number).toBe(committed.number);
 
     await restarted.onOperations([world.create("next", "p1")]);
     await world.drain(restarted);
-    expect(world.tickets.get("next")!.number).toBe(committed.number + 1);
+    expect(world.issues.get("next")!.number).toBe(committed.number + 1);
     expect(await restarted.sweep()).toEqual({ numbers: 0, floors: 0 });
   });
 
-  it("gives a ticket moved from A to B and back three numbers, two of them MOVED_OUT", async () => {
+  it("gives an issue moved from A to B and back three numbers, two of them MOVED_OUT", async () => {
     const handle = await openDb();
     const world = new World();
     const service = new AllocatorService(
@@ -166,9 +166,9 @@ describe("allocator", () => {
     await world.drain(service);
 
     const rows = await handle
-      .selectFrom("ticket_numbers")
+      .selectFrom("issue_numbers")
       .select(["project_id", "number", "state"])
-      .where("ticket_id", "=", "t")
+      .where("issue_id", "=", "t")
       .orderBy("assigned_at")
       .execute();
     expect(rows).toEqual([
@@ -176,7 +176,7 @@ describe("allocator", () => {
       { project_id: "B", number: 1, state: "MOVED_OUT" },
       { project_id: "A", number: 2, state: "ACTIVE" },
     ]);
-    expect(world.tickets.get("t")).toMatchObject({ projectId: "A", number: 2 });
+    expect(world.issues.get("t")).toMatchObject({ projectId: "A", number: 2 });
   });
 
   it("raises the old project's floor when a move supersedes a number before it arrives", async () => {
@@ -195,7 +195,7 @@ describe("allocator", () => {
     await world.drain(service);
     await service.onOperations([moved]);
     await world.drain(service);
-    expect(world.tickets.get("t")).toMatchObject({ projectId: "B", number: 1 });
+    expect(world.issues.get("t")).toMatchObject({ projectId: "B", number: 1 });
     expect(world.floors.get("A")).toBe(2);
   });
 
@@ -210,7 +210,7 @@ describe("allocator", () => {
     );
     await service.onOperations([world.create("a", "p1")]);
     await world.drain(service);
-    world.tickets.set("restored", {
+    world.issues.set("restored", {
       projectId: "p1",
       number: null,
       formerNumbers: [],
@@ -224,7 +224,7 @@ describe("allocator", () => {
     await world.drain(service);
     await service.onOperations([world.create("next", "p1")]);
     await world.drain(service);
-    expect(world.tickets.get("next")!.number).toBe(41);
+    expect(world.issues.get("next")!.number).toBe(41);
   });
 
   // AC 02-13
@@ -239,7 +239,7 @@ describe("allocator", () => {
       await world.drain(...instances);
     }
     // A second owner gave "late" the number 2, which "b" already carries.
-    world.tickets.set("late", {
+    world.issues.set("late", {
       projectId: "p1",
       number: null,
       formerNumbers: [],
@@ -253,13 +253,13 @@ describe("allocator", () => {
     await world.drain(...instances, ...instances);
 
     expect(world.count("RENUMBER")).toBe(1);
-    expect(world.tickets.get("b")!.number).toBe(2);
-    expect(world.tickets.get("late")).toMatchObject({
+    expect(world.issues.get("b")!.number).toBe(2);
+    expect(world.issues.get("late")).toMatchObject({
       number: 4,
       formerNumbers: [{ projectId: "p1", number: 2, reason: "DUPLICATE" }],
     });
     expect(await store.lookupNumber(handle, "p1", 2)).toMatchObject({
-      ticket_id: "b",
+      issue_id: "b",
       state: "ACTIVE",
     });
     expect(await instances[0].sweep({ graceMs: 0 })).toEqual({
@@ -269,7 +269,7 @@ describe("allocator", () => {
   });
 
   // AC 02-14
-  it("gives no number again after a rebuild, the deleted ticket's included", async () => {
+  it("gives no number again after a rebuild, the deleted issue's included", async () => {
     const handle = await openDb();
     const world = new World();
     const service = new AllocatorService(
@@ -281,11 +281,11 @@ describe("allocator", () => {
       await service.onOperations([world.create(id, "p1")]);
       await world.drain(service);
     }
-    world.tickets.delete("c");
+    world.issues.delete("c");
     await service.onOperations([
       fixture({
         documentId: "c",
-        documentType: TICKET,
+        documentType: ISSUE,
         type: "DELETE_DOCUMENT",
         scope: "document",
         input: { documentId: "c" },
@@ -302,12 +302,12 @@ describe("allocator", () => {
       {
         workspaces: [{ id: "w1", slug: "acme" }],
         projects: [{ id: "p1", workspaceId: "w1", key: "IY", numberFloor: 3 }],
-        tickets: [...world.tickets].map(([id, ticket]) => ({
+        issues: [...world.issues].map(([id, issue]) => ({
           id,
-          projectId: ticket.projectId,
-          number: ticket.number,
+          projectId: issue.projectId,
+          number: issue.number,
           numberAssignedAt: new Date(0),
-          formerNumbers: ticket.formerNumbers,
+          formerNumbers: issue.formerNumbers,
         })),
         deletedKeys: [],
       },
@@ -316,7 +316,7 @@ describe("allocator", () => {
     expect(repairs).toEqual([]);
     await service.onOperations([world.create("d", "p1")]);
     await world.drain(service);
-    expect(world.tickets.get("d")!.number).toBe(4);
+    expect(world.issues.get("d")!.number).toBe(4);
     await expect(
       store.reserveKey(handle, "w1", "iy", "p2", new Date()),
     ).rejects.toMatchObject({
@@ -329,9 +329,9 @@ describe("allocator", () => {
     });
   });
 
-  it("renumbers one of two tickets that a rebuild finds with one number", async () => {
+  it("renumbers one of two issues that a rebuild finds with one number", async () => {
     const handle = await openDb();
-    const ticket = (id: string, at: number) => ({
+    const issue = (id: string, at: number) => ({
       id,
       projectId: "p1",
       number: 5,
@@ -343,13 +343,13 @@ describe("allocator", () => {
       {
         workspaces: [],
         projects: [{ id: "p1", workspaceId: "w1", key: "IY", numberFloor: 1 }],
-        tickets: [ticket("late", 2000), ticket("early", 1000)],
+        issues: [issue("late", 2000), issue("early", 1000)],
         deletedKeys: [],
       },
       new Date(),
     );
     expect(repairs).toEqual([
-      { ticketId: "late", projectId: "p1", number: 6, replaces: 5 },
+      { issueId: "late", projectId: "p1", number: 6, replaces: 5 },
     ]);
   });
 
@@ -361,15 +361,15 @@ describe("allocator", () => {
       world.dispatcher,
       world.ownership,
     );
-    world.tickets.set("t", { projectId: "p1", number: 9, formerNumbers: [] });
+    world.issues.set("t", { projectId: "p1", number: 9, formerNumbers: [] });
     await service.onOperations([
       fixture({
         documentId: "t",
-        documentType: TICKET,
+        documentType: ISSUE,
         type: "ASSIGN_NUMBER",
         input: { number: 9, projectId: "p1" },
         signer: { address: ALICE, appKey: ALICE_KEY },
-        state: world.tickets.get("t"),
+        state: world.issues.get("t"),
       }),
     ]);
     expect(await store.lookupNumber(handle, "p1", 9)).toBeUndefined();

@@ -48,7 +48,7 @@ let sites: Site[] = [];
 let endpoint: string;
 
 const LIST = `query ($workspaceId: PHID!) {
-  listTickets(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { title }
   }
 }`;
@@ -83,9 +83,9 @@ async function route<T = { grantId: string; url: string }>(
 
 async function titles(site: Site): Promise<string[]> {
   const result = await tracker.call<{
-    listTickets: { rows: { title: string }[] };
+    listIssues: { rows: { title: string }[] };
   }>(LIST, { workspaceId: site.workspace.workspaceId }, alice);
-  return result.data?.listTickets.rows.map((row) => row.title).sort() ?? [];
+  return result.data?.listIssues.rows.map((row) => row.title).sort() ?? [];
 }
 
 /** POSTs a delivery to the app endpoint; the platform checks it before the handler does. */
@@ -155,7 +155,7 @@ async function site(key: string): Promise<Site> {
           intakeStatusId: backlog.id,
           importClosedSince: null,
           isDefault: true,
-          publishNewTickets: true,
+          publishNewIssues: true,
         },
         at: new Date().toISOString(),
       }),

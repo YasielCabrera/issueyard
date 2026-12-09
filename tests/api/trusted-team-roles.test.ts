@@ -6,11 +6,11 @@
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -94,8 +94,8 @@ const setRole = (caller: TestIdentity, member: TestIdentity, role: string) =>
 const hashOf = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
 
-/** A ticket that records an attachment, with its bytes uploaded by alice. */
-async function ticketWithAttachment(bytes: Uint8Array) {
+/** An issue that records an attachment, with its bytes uploaded by alice. */
+async function issueWithAttachment(bytes: Uint8Array) {
   const project = expectData(
     await call<{ createProject: { projectId: string } }>(
       CREATE_PROJECT,
@@ -104,8 +104,8 @@ async function ticketWithAttachment(bytes: Uint8Array) {
     ),
   ).createProject.projectId;
   const client = switchboard.client;
-  const ticket = await client.read.newDocument("issueyard/ticket");
-  const added = await client.write.drives.addFile(driveId, ticket);
+  const issue = await client.read.newDocument("issueyard/issue");
+  const added = await client.write.drives.addFile(driveId, issue);
   await added.readable;
   const projectState = (await client.read.get(project)).state as unknown as {
     global: { statuses: { id: string; category: string }[] };
@@ -114,7 +114,7 @@ async function ticketWithAttachment(bytes: Uint8Array) {
     (status) => status.category === "UNSTARTED",
   )!;
   const job = await client.write.execute(added.documentId, "main", [
-    Ticket.actions.initTicket({
+    Issue.actions.initIssue({
       projectId: project,
       title: "Numbers",
       description: "",
@@ -125,7 +125,7 @@ async function ticketWithAttachment(bytes: Uint8Array) {
       source: "NATIVE",
       at: new Date().toISOString(),
     } as never),
-    Ticket.actions.addAttachment({
+    Issue.actions.addAttachment({
       id: randomUUID(),
       ref: `attachment://v1:${hashOf(bytes)}`,
       name: "numbers.txt",
@@ -162,9 +162,9 @@ function expectData<T>(result: Result<T>): T {
   return result.data!;
 }
 
-async function download(ticketId: string, bytes: Uint8Array, as: TestIdentity) {
+async function download(issueId: string, bytes: Uint8Array, as: TestIdentity) {
   return fetch(
-    `${switchboard.url}/attachments/${hashOf(bytes)}?documentId=${ticketId}`,
+    `${switchboard.url}/attachments/${hashOf(bytes)}?documentId=${issueId}`,
     { headers: { authorization: `Bearer ${await as.bearerToken()}` } },
   );
 }
@@ -348,7 +348,7 @@ describe("trusted-team build", () => {
           group,
           AccountV1,
           ProjectV1,
-          TicketV1,
+          IssueV1,
           ViewV1,
           WorkspaceV1,
         ],
@@ -443,17 +443,17 @@ describe("trusted-team build", () => {
   it.fails("lets no non-member read an attachment", async () => {
     const outsider = await renown.identity("nobody", "user");
     const bytes = new TextEncoder().encode("quarterly numbers");
-    const ticketId = await ticketWithAttachment(bytes);
+    const issueId = await issueWithAttachment(bytes);
     expect(
       (
         await until(
-          () => download(ticketId, bytes, bob),
+          () => download(issueId, bytes, bob),
           (r) => r.status === 200,
           10_000,
         )
       ).status,
     ).toBe(200);
-    const refusedRead = await download(ticketId, bytes, outsider);
+    const refusedRead = await download(issueId, bytes, outsider);
     expect(refusedRead.status).toBe(404);
     expect(await refusedRead.text()).not.toContain("quarterly");
   }, 60_000);

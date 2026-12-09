@@ -104,7 +104,7 @@ function setup(tab: CycleTab, today?: string, estimates = false) {
       tab={current}
       onTab={onTab}
       today={today}
-      tickets={() => <p>the tickets of this cycle</p>}
+      issues={() => <p>the issues of this cycle</p>}
     />
   );
   const view = (current: CycleTab) => (
@@ -129,7 +129,7 @@ describe("cycle detail", { timeout: 30_000 }, () => {
         return (
           <DashboardsApiProvider api={dashboards}>
             {detail(
-              tab ?? "tickets",
+              tab ?? "issues",
               (next) => void navigate({ search: { tab: next } as never }),
             )}
           </DashboardsApiProvider>
@@ -157,24 +157,24 @@ describe("cycle detail", { timeout: 30_000 }, () => {
 
     const first = mount("/cycles/c1?tab=progress");
     expect(await selected(t("cycles.detail.progress"))).toBe("true");
-    expect(screen.queryByText("the tickets of this cycle")).toBeNull();
+    expect(screen.queryByText("the issues of this cycle")).toBeNull();
     first.view.unmount();
 
     const reloaded = mount("/cycles/c1?tab=progress");
     expect(await selected(t("cycles.detail.progress"))).toBe("true");
     await userEvent.click(
-      screen.getByRole("tab", { name: t("cycles.detail.tickets") }),
+      screen.getByRole("tab", { name: t("cycles.detail.issues") }),
     );
     await waitFor(() =>
       expect(reloaded.router.state.location.search).toEqual({
-        tab: "tickets",
+        tab: "issues",
       }),
     );
-    expect(await screen.findByText("the tickets of this cycle")).toBeTruthy();
+    expect(await screen.findByText("the issues of this cycle")).toBeTruthy();
     reloaded.view.unmount();
 
     mount("/cycles/c1?tab=burnup");
-    expect(await selected(t("cycles.detail.tickets"))).toBe("true");
+    expect(await selected(t("cycles.detail.issues"))).toBe("true");
   });
 
   // AC 09-20
@@ -225,7 +225,7 @@ describe("cycle detail", { timeout: 30_000 }, () => {
 
   // AC 09-5
   it("shows a cycle added a moment ago once the index has caught up", async () => {
-    const { store, api, detail, index } = setup("tickets", "2026-12-10");
+    const { store, api, detail, index } = setup("issues", "2026-12-10");
     store.dispatch(
       Project.actions.addCycle({
         id: "c2",
@@ -238,7 +238,7 @@ describe("cycle detail", { timeout: 30_000 }, () => {
     api.documentChanged();
     renderInRouter(
       <IndexApiProvider api={index}>
-        {detail("tickets", undefined, "c2")}
+        {detail("issues", undefined, "c2")}
       </IndexApiProvider>,
     );
     expect(await screen.findByText("Sprint 2")).toBeTruthy();
@@ -246,23 +246,23 @@ describe("cycle detail", { timeout: 30_000 }, () => {
   });
 
   it("explains that cycles are off instead of opening the cycle", async () => {
-    const { store, detail } = setup("tickets", "2026-12-10");
+    const { store, detail } = setup("issues", "2026-12-10");
     store.dispatch(
       Project.actions.setFeatures({
         features: { ...store.document.state.global.features, cycles: false },
         at: AT,
       }),
     );
-    renderInRouter(detail("tickets"));
+    renderInRouter(detail("issues"));
     expect(await screen.findByText(t("cycles.off.title"))).toBeTruthy();
     expect(screen.queryByTestId("cycle-state")).toBeNull();
   });
 
   // AC 09-20
-  it("reads the tab from the URL: tickets by default, progress when named, and nothing else", () => {
+  it("reads the tab from the URL: issues by default, progress when named, and nothing else", () => {
     const read = (tab: unknown) => parseCycleSearch({ tab });
     expect(read("progress")).toEqual({ tab: "progress" });
-    expect(read("tickets")).toEqual({ tab: "tickets" });
+    expect(read("issues")).toEqual({ tab: "issues" });
     expect(read("burnup")).toEqual({ tab: undefined });
     expect(read(undefined)).toEqual({ tab: undefined });
   });
@@ -271,8 +271,8 @@ describe("cycle detail", { timeout: 30_000 }, () => {
   it("shows a cycle starting today as Active by Connect's UTC date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-10T00:30:00.000Z"));
-    const { view } = setup("tickets");
-    renderInRouter(view("tickets"));
+    const { view } = setup("issues");
+    renderInRouter(view("issues"));
     const badge = await screen.findByTestId("cycle-state");
     expect(badge.textContent).toBe(t("cycles.state.ACTIVE"));
     await waitFor(() =>
@@ -287,8 +287,8 @@ describe("cycle detail", { timeout: 30_000 }, () => {
   it("calls a cycle that hasn't started Upcoming", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-09T23:30:00.000Z"));
-    const { view } = setup("tickets");
-    renderInRouter(view("tickets"));
+    const { view } = setup("issues");
+    renderInRouter(view("issues"));
     expect((await screen.findByTestId("cycle-state")).textContent).toBe(
       t("cycles.state.UPCOMING"),
     );

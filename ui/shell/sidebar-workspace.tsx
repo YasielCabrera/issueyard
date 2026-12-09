@@ -116,7 +116,7 @@ export function WorkspaceNav() {
             <SidebarMenuButton asChild isActive={at(`/${data.slug}/my`)}>
               <Link to="/$workspace/my" params={ws}>
                 <ListTodo />
-                <span>{t("sidebar.nav.myTickets")}</span>
+                <span>{t("sidebar.nav.myIssues")}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -124,7 +124,7 @@ export function WorkspaceNav() {
             <SidebarMenuButton asChild isActive={at(`/${data.slug}/all`)}>
               <Link to="/$workspace/all" params={ws}>
                 <Rows3 />
-                <span>{t("sidebar.nav.allTickets")}</span>
+                <span>{t("sidebar.nav.allIssues")}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

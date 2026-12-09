@@ -8,7 +8,7 @@ import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import type { Action, OperationWithContext } from "document-model";
 import { Plan } from "../../document-models/plan/index.js";
 import { Project } from "../../document-models/project/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   DOCUMENT_TYPES,
   actionType,
@@ -66,7 +66,7 @@ export type Ownership = {
   read?: DocumentReader;
 };
 
-type TicketState = {
+type IssueState = {
   projectId: string;
   number: number | null;
 };
@@ -127,7 +127,7 @@ export class AllocatorService {
       return;
     }
     if (documentType === DOCUMENT_TYPES.plan) return this.onPlan(entry);
-    if (documentType !== DOCUMENT_TYPES.ticket) return;
+    if (documentType !== DOCUMENT_TYPES.issue) return;
 
     const deleted = deletedDocumentId(entry);
     if (deleted !== undefined) {
@@ -143,7 +143,7 @@ export class AllocatorService {
     if (entry.context.scope !== "global") return;
 
     switch (actionType(entry)) {
-      case "INIT_TICKET":
+      case "INIT_ISSUE":
       case "MOVE_TO_PROJECT":
         return this.onCreateOrMove(entry);
       case "ASSIGN_NUMBER":
@@ -156,20 +156,20 @@ export class AllocatorService {
 
   private async onCreateOrMove(entry: OperationWithContext): Promise<void> {
     if (!applied(entry)) return;
-    const state = globalStateOf<TicketState>(entry);
+    const state = globalStateOf<IssueState>(entry);
     if (!state?.projectId) return;
-    const ticketId = entry.context.documentId;
+    const issueId = entry.context.documentId;
     const projectId = state.projectId;
     if (!(await this.owns(projectId))) return;
     // Marking the old rows MOVED_OUT is idempotent, so it needs no claim.
     if (actionType(entry) === "MOVE_TO_PROJECT")
-      await markMovedOut(this.db, ticketId, projectId);
-    // A replay with the latest state of a numbered ticket: its ASSIGN_NUMBER
+      await markMovedOut(this.db, issueId, projectId);
+    // A replay with the latest state of a numbered issue: its ASSIGN_NUMBER
     // replays too and records the number, so nothing is taken here.
     if (state.number !== null) return;
     const taken = await takeNumber(
       this.db,
-      ticketId,
+      issueId,
       projectId,
       this.clock(),
       entry.operation.id,
@@ -186,13 +186,13 @@ export class AllocatorService {
     // nothing (02 "Side effects").
     if (!keys || !signedByBot(signerOf(entry), keys, operationTime(entry)))
       return;
-    const ticketId = entry.context.documentId;
+    const issueId = entry.context.documentId;
     const now = this.clock();
     if (applied(entry)) {
       const repair = await recordStoredNumber(
         this.db,
         {
-          ticketId,
+          issueId,
           projectId: input.projectId,
           number: input.number,
           at: operationTime(entry),
@@ -206,13 +206,13 @@ export class AllocatorService {
     // A refused dispatch: the state says whether the number arrived anyway
     // (NumberAlreadyAssigned for the same number), a move superseded it
     // (ProjectMismatch), or another allocator got there first.
-    const state = globalStateOf<TicketState>(entry);
+    const state = globalStateOf<IssueState>(entry);
     if (!state) return;
     if (state.projectId === input.projectId && state.number === input.number) {
       await recordStoredNumber(
         this.db,
         {
-          ticketId,
+          issueId,
           projectId: input.projectId,
           number: input.number,
           at: operationTime(entry),
@@ -236,21 +236,21 @@ export class AllocatorService {
     const at = this.clock().toISOString();
     const action =
       dispatch.replaces === null
-        ? Ticket.actions.assignNumber({
+        ? Issue.actions.assignNumber({
             number: dispatch.number,
             projectId: dispatch.projectId,
             at,
           })
-        : Ticket.actions.renumber({
+        : Issue.actions.renumber({
             number: dispatch.number,
             projectId: dispatch.projectId,
             replaces: dispatch.replaces,
             at,
           });
     try {
-      await this.dispatcher.execute(dispatch.ticketId, "main", [action]);
+      await this.dispatcher.execute(dispatch.issueId, "main", [action]);
     } catch (error) {
-      await this.fail(dispatch.ticketId, error);
+      await this.fail(dispatch.issueId, error);
     }
   }
 
@@ -268,8 +268,8 @@ export class AllocatorService {
   }
 
   /**
-   * `INIT_PLAN` takes the ticket's next plan number and dispatches it to the
-   * plan and the ticket (07 "Numbering"). A deleted plan unregisters and
+   * `INIT_PLAN` takes the issue's next plan number and dispatches it to the
+   * plan and the issue (07 "Numbering"). A deleted plan unregisters and
    * keeps the number.
    */
   private async onPlan(entry: OperationWithContext): Promise<void> {
@@ -285,16 +285,16 @@ export class AllocatorService {
     const type = actionType(entry);
     if (type === "ASSIGN_PLAN_NUMBER") return this.onPlanNumber(entry);
     if (type !== "INIT_PLAN" || !applied(entry)) return;
-    const state = globalStateOf<{ ticketId?: string; number?: number | null }>(
+    const state = globalStateOf<{ issueId?: string; number?: number | null }>(
       entry,
     );
-    if (!state?.ticketId || state.number != null) return;
-    const projectId = await this.projectOfTicket(state.ticketId);
+    if (!state?.issueId || state.number != null) return;
+    const projectId = await this.projectOfIssue(state.issueId);
     if (!projectId || !(await this.owns(projectId))) return;
     const taken = await takePlanNumber(
       this.db,
       planId,
-      state.ticketId,
+      state.issueId,
       this.clock(),
       entry.operation.id,
     );
@@ -304,11 +304,11 @@ export class AllocatorService {
 
   private async onPlanNumber(entry: OperationWithContext): Promise<void> {
     const input = inputOf<{ number: number }>(entry);
-    const state = globalStateOf<{ ticketId?: string; number?: number | null }>(
+    const state = globalStateOf<{ issueId?: string; number?: number | null }>(
       entry,
     );
-    if (!state?.ticketId) return;
-    const projectId = await this.projectOfTicket(state.ticketId);
+    if (!state?.issueId) return;
+    const projectId = await this.projectOfIssue(state.issueId);
     const keys = projectId
       ? await this.ownership.botKeysOfProject(projectId)
       : undefined;
@@ -320,7 +320,7 @@ export class AllocatorService {
     if (!stored) return;
     await recordPlanNumber(
       this.db,
-      { planId, ticketId: state.ticketId, number: input.number, fresh: false },
+      { planId, issueId: state.issueId, number: input.number, fresh: false },
       this.clock(),
     );
   }
@@ -328,14 +328,14 @@ export class AllocatorService {
   private async onPlanRegistered(entry: OperationWithContext): Promise<void> {
     if (!applied(entry)) return;
     const input = inputOf<{ planId: string; number: number }>(entry);
-    const keys = await this.botKeysOfTicket(entry.context.documentId);
+    const keys = await this.botKeysOfIssue(entry.context.documentId);
     if (!keys || !signedByBot(signerOf(entry), keys, operationTime(entry)))
       return;
     await recordPlanNumber(
       this.db,
       {
         planId: input.planId,
-        ticketId: entry.context.documentId,
+        issueId: entry.context.documentId,
         number: input.number,
         fresh: false,
       },
@@ -343,18 +343,16 @@ export class AllocatorService {
     );
   }
 
-  private async projectOfTicket(ticketId: string): Promise<string | undefined> {
-    const document = await this.ownership.read?.(ticketId);
+  private async projectOfIssue(issueId: string): Promise<string | undefined> {
+    const document = await this.ownership.read?.(issueId);
     const projectId = (
       document?.state.global as { projectId?: string } | undefined
     )?.projectId;
     return projectId || undefined;
   }
 
-  private async botKeysOfTicket(
-    ticketId: string,
-  ): Promise<BotKeys | undefined> {
-    const projectId = await this.projectOfTicket(ticketId);
+  private async botKeysOfIssue(issueId: string): Promise<BotKeys | undefined> {
+    const projectId = await this.projectOfIssue(issueId);
     return projectId ? this.ownership.botKeysOfProject(projectId) : undefined;
   }
 
@@ -374,14 +372,14 @@ export class AllocatorService {
       await run(taken.planId, [
         Plan.actions.assignPlanNumber({ number: taken.number, at }),
       ]);
-    await run(taken.ticketId, [
+    await run(taken.issueId, [
       which.unregister
-        ? Ticket.actions.unregisterPlan({
+        ? Issue.actions.unregisterPlan({
             planId: taken.planId,
             number: taken.number,
             at,
           })
-        : Ticket.actions.registerPlan({
+        : Issue.actions.registerPlan({
             planId: taken.planId,
             number: taken.number,
             at,
@@ -420,7 +418,7 @@ export class AllocatorService {
       }
       if (!options.projectId)
         for (const pending of await pendingPlanNumbers(this.db)) {
-          const projectId = await this.projectOfTicket(pending.ticketId);
+          const projectId = await this.projectOfIssue(pending.issueId);
           if (!projectId || !(await this.owns(projectId))) continue;
           await this.dispatchPlan(pending, {
             register: true,
@@ -435,19 +433,19 @@ export class AllocatorService {
   }
 
   /**
-   * Gives the tickets that waited through a move their numbers: nothing took
+   * Gives the issues that waited through a move their numbers: nothing took
    * one while the previous owner was frozen (02 "Moving a workspace to a
    * cloud home", step 7).
    */
   async numberWaiting(
-    tickets: readonly { id: string; projectId: string }[],
+    issues: readonly { id: string; projectId: string }[],
   ): Promise<void> {
-    for (const ticket of tickets) {
-      if (!(await this.owns(ticket.projectId))) continue;
+    for (const issue of issues) {
+      if (!(await this.owns(issue.projectId))) continue;
       const taken = await takeNumber(
         this.db,
-        ticket.id,
-        ticket.projectId,
+        issue.id,
+        issue.projectId,
         this.clock(),
       );
       if (!taken?.fresh) continue;

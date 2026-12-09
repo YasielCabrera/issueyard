@@ -1,5 +1,5 @@
 /**
- * Workspace, project and ticket states shaped like 03, and the operations
+ * Workspace, project and issue states shaped like 03, and the operations
  * that carry them, for index and subgraph tests that run before the Models
  * lane's reducers exist. Each document is born with its type's template, as
  * 04 "Building and adopting a policy" requires.
@@ -9,7 +9,7 @@ import type { StoredDocument } from "../../../processors/shared/index.js";
 import { planPolicy } from "../../../document-models/plan/policy.js";
 import { projectPolicy } from "../../../document-models/project/policy.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
-import { ticketPolicy } from "../../../document-models/ticket/policy.js";
+import { issuePolicy } from "../../../document-models/issue/policy.js";
 import { workspacePolicy } from "../../../document-models/workspace/policy.js";
 import { ALICE, ALICE_KEY, BOT_ADDRESS, BOT_KEY, fixture } from "./fixtures.js";
 
@@ -51,7 +51,7 @@ type ProjectDraft = {
 };
 
 export type PlanDraft = {
-  ticketId: string;
+  issueId: string;
   number: number | null;
   title: string;
   body: string;
@@ -69,7 +69,7 @@ export type PlanDraft = {
   [field: string]: unknown;
 };
 
-export type TicketDraft = {
+export type IssueDraft = {
   projectId: string;
   number: number | null;
   formerNumbers: { projectId: string; number: number; reason: string }[];
@@ -83,7 +83,7 @@ export type TicketDraft = {
   relations: {
     id: string;
     kind: string;
-    targetTicketId: string;
+    targetIssueId: string;
     createdAt: string;
   }[];
   comments: {
@@ -123,7 +123,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
     settings: { defaultProjectId: null, autoWatch: true },
   };
   const projects = new Map<string, ProjectDraft>();
-  const tickets = new Map<string, TicketDraft>();
+  const issues = new Map<string, IssueDraft>();
   const plans = new Map<string, PlanDraft>();
   const drives = new Map<string, string>([[workspaceId, driveId]]);
 
@@ -136,17 +136,17 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
     driveId,
     workspace,
     projects,
-    tickets,
+    issues,
     plans,
     drives,
     resolver: {
       driveOf: (id: string) => Promise.resolve(drives.get(id) ?? driveId),
-      // Tickets only: a plan's index rows read its ticket's attachments.
+      // Issues only: a plan's index rows read its issue's attachments.
       read: (id: string) =>
         Promise.resolve(
-          tickets.has(id)
+          issues.has(id)
             ? ({
-                state: { global: structuredClone(tickets.get(id)) },
+                state: { global: structuredClone(issues.get(id)) },
               } as unknown as StoredDocument)
             : undefined,
         ),
@@ -178,7 +178,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
           cycles: false,
           initiatives: true,
           estimates: false,
-          subTickets: true,
+          subIssues: true,
         },
         statuses: structuredClone(STATUSES),
         deletedStatuses: [],
@@ -224,7 +224,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       });
     },
 
-    initTicket(
+    initIssue(
       id: string,
       projectId: string,
       options: {
@@ -238,12 +238,12 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       } = {},
     ) {
       const signer = options.signer ?? member;
-      const state: TicketDraft = {
+      const state: IssueDraft = {
         projectId,
         number: null,
         formerNumbers: [],
         source: "NATIVE",
-        title: options.title ?? `Ticket ${id}`,
+        title: options.title ?? `Issue ${id}`,
         description: "",
         descriptionRevision: 0,
         descriptionRevisionId: "r0",
@@ -276,24 +276,24 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
           appKey: signer.appKey,
         },
       };
-      tickets.set(id, state);
+      issues.set(id, state);
       return fixture({
         documentId: id,
-        documentType: "issueyard/ticket",
-        type: "INIT_TICKET",
+        documentType: "issueyard/issue",
+        type: "INIT_ISSUE",
         input: { projectId, title: state.title, ...options.input },
         signer,
         at: options.at,
         state: structuredClone(state),
-        scopes: auth(options.policy ?? ticketPolicy(ROSTERS, BOT_ADDRESS)),
+        scopes: auth(options.policy ?? issuePolicy(ROSTERS, BOT_ADDRESS)),
       });
     },
 
-    /** An operation on a ticket after `change` edits its state. */
-    ticketOp(
+    /** An operation on an issue after `change` edits its state. */
+    issueOp(
       id: string,
       type: string,
-      change: (state: TicketDraft) => void,
+      change: (state: IssueDraft) => void,
       options: {
         input?: unknown;
         signer?: { address: string | null; appKey: string };
@@ -301,11 +301,11 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         at?: string;
       } = {},
     ) {
-      const state = tickets.get(id)!;
+      const state = issues.get(id)!;
       if (!options.error) change(state);
       return fixture({
         documentId: id,
-        documentType: "issueyard/ticket",
+        documentType: "issueyard/issue",
         type,
         input: options.input ?? {},
         signer:
@@ -316,13 +316,13 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         error: options.error,
         at: options.at,
         state: structuredClone(state),
-        scopes: auth(ticketPolicy(ROSTERS, BOT_ADDRESS)),
+        scopes: auth(issuePolicy(ROSTERS, BOT_ADDRESS)),
       });
     },
 
     assignNumber(id: string, number: number) {
-      const projectId = tickets.get(id)!.projectId;
-      return this.ticketOp(
+      const projectId = issues.get(id)!.projectId;
+      return this.issueOp(
         id,
         "ASSIGN_NUMBER",
         (state) => (state.number = number),
@@ -334,7 +334,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
 
     initPlan(
       id: string,
-      ticketId: string,
+      issueId: string,
       options: {
         title?: string;
         body?: string;
@@ -345,7 +345,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
     ) {
       const at = options.at ?? "2026-01-01T00:00:00.000Z";
       const state: PlanDraft = {
-        ticketId,
+        issueId,
         number: null,
         title: options.title ?? `Plan ${id}`,
         body: options.body ?? "",
@@ -362,7 +362,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         documentType: "issueyard/plan",
         type: "INIT_PLAN",
         input: {
-          ticketId,
+          issueId,
           title: state.title,
           body: state.body,
           revisionId: state.revisionId,
@@ -414,11 +414,11 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       });
     },
 
-    deleteTicket(id: string) {
-      tickets.delete(id);
+    deleteIssue(id: string) {
+      issues.delete(id);
       return fixture({
         documentId: id,
-        documentType: "issueyard/ticket",
+        documentType: "issueyard/issue",
         type: "DELETE_DOCUMENT",
         scope: "document",
         input: { documentId: id },

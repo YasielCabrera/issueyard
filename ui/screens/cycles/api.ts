@@ -60,7 +60,7 @@ export type AssigneeProgress = {
   completedPoints: number;
 };
 
-export type TicketCycles = {
+export type IssueCycles = {
   stretches: { cycleId: string; enteredAt: string; leftAt: string | null }[];
   cycleIds: string[];
   carriedOver: number;
@@ -73,14 +73,14 @@ export type CyclesApi = {
     after?: string | null,
   ): Promise<CyclePage>;
   cycle(projectId: string, id: string): Promise<CycleDetail | null>;
-  unfinishedTicketIds(projectId: string, cycleId: string): Promise<string[]>;
-  /** The keys of tickets, by id; a ticket without a key is left out. */
-  ticketKeys(ids: readonly string[]): Promise<Record<string, string>>;
+  unfinishedIssueIds(projectId: string, cycleId: string): Promise<string[]>;
+  /** The keys of issues, by id; an issue without a key is left out. */
+  issueKeys(ids: readonly string[]): Promise<Record<string, string>>;
   cycleAssignees(
     projectId: string,
     cycleId: string,
   ): Promise<AssigneeProgress[]>;
-  ticketCycles(ticketId: string): Promise<TicketCycles>;
+  issueCycles(issueId: string): Promise<IssueCycles>;
 };
 
 /** The index subgraph's cycle fields over the screen's own transport. */
@@ -108,22 +108,22 @@ export function graphqlCyclesApi(
           id,
         })
       ).cycle,
-    unfinishedTicketIds: async (projectId, cycleId) =>
+    unfinishedIssueIds: async (projectId, cycleId) =>
       (
-        await send<{ unfinishedTicketIds: string[] }>(ops.unfinishedTicketIds, {
+        await send<{ unfinishedIssueIds: string[] }>(ops.unfinishedIssueIds, {
           workspaceId,
           projectId,
           cycleId,
         })
-      ).unfinishedTicketIds,
-    ticketKeys: async (ids) =>
+      ).unfinishedIssueIds,
+    issueKeys: async (ids) =>
       Object.fromEntries(
         (
-          await send<{ ticketsByIds: { id: string; key: string | null }[] }>(
-            ops.ticketKeys,
+          await send<{ issuesByIds: { id: string; key: string | null }[] }>(
+            ops.issueKeys,
             { workspaceId, ids },
           )
-        ).ticketsByIds.flatMap((row) => (row.key ? [[row.id, row.key]] : [])),
+        ).issuesByIds.flatMap((row) => (row.key ? [[row.id, row.key]] : [])),
       ),
     cycleAssignees: async (projectId, cycleId) =>
       (
@@ -133,13 +133,13 @@ export function graphqlCyclesApi(
           cycleId,
         })
       ).cycleAssignees,
-    ticketCycles: async (ticketId) =>
+    issueCycles: async (issueId) =>
       (
-        await send<{ ticketCycles: TicketCycles }>(ops.ticketCycles, {
+        await send<{ issueCycles: IssueCycles }>(ops.issueCycles, {
           workspaceId,
-          ticketId,
+          issueId,
         })
-      ).ticketCycles,
+      ).issueCycles,
   };
 }
 

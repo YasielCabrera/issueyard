@@ -1,14 +1,14 @@
 /**
  * The github-sync service: one per Switchboard process. It reacts to the
  * operations that bind, change and remove repositories and that link or
- * stop tickets, runs the schedule, rebuilds its tables from documents, and
+ * stop issues, runs the schedule, rebuilds its tables from documents, and
  * answers the routes and the three mutations of 08 "Routes and mutations".
  */
 import type { Kysely } from "kysely";
 import type { IWebhookEndpoints } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import { Project } from "../../document-models/project/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   actionType,
   applied,
@@ -34,11 +34,11 @@ import { SyncTables } from "./tables.js";
 import {
   bodyContextOf,
   projectOf,
-  ticketOf,
+  issueOf,
   workspaceOf,
   type ConnectionView,
   type StoredDocument,
-  type TicketView,
+  type IssueView,
   type WorkspaceView,
 } from "./views.js";
 
@@ -53,15 +53,15 @@ export const RANK: Record<Role, number> = {
 export type ServicePorts = EnginePorts & {
   /** Every workspace document this Switchboard holds, for secret reference counts. */
   workspaces(): Promise<StoredDocument[]>;
-  /** Every ticket document, for recovery. */
-  tickets(): Promise<StoredDocument[]>;
+  /** Every issue document, for recovery. */
+  issues(): Promise<StoredDocument[]>;
   /** Every project document, for recovery. */
   projects(): Promise<StoredDocument[]>;
 };
 
 type Entry = OperationWithContext;
 
-/** The ticket operations that change a synced field (08 "What pushes"). */
+/** The issue operations that change a synced field (08 "What pushes"). */
 const SYNCED: Record<string, SyncedField> = {
   SET_TITLE: "title",
   SET_DESCRIPTION: "description",
@@ -78,7 +78,7 @@ const COMMENT_OPS: Record<string, "create" | "edit" | "delete"> = {
   DELETE_COMMENT: "delete",
 };
 
-type TicketState = {
+type IssueState = {
   projectId?: string;
   statusId?: string;
   github?: {
@@ -148,7 +148,7 @@ export class GithubSyncService {
           const project = projectOf(stateDocument(entry));
           if (project?.statuses) this.rememberCategories(project);
         }
-      } else if (documentType === "issueyard/ticket") {
+      } else if (documentType === "issueyard/issue") {
         if (
           type === "LINK_GITHUB_ISSUE" ||
           type === "STOP_TRACKING" ||
@@ -156,7 +156,7 @@ export class GithubSyncService {
           type === "REPOINT_GITHUB_ISSUE"
         )
           await this.linkChanged(entry);
-        await this.ticketOperation(entry);
+        await this.issueOperation(entry);
       } else if (documentType === "issueyard/workspace") {
         if (type === "SET_MEMBER_GITHUB" || type === "UPSERT_MEMBER_PROFILE")
           await this.memberLoginChanged(entry);
@@ -170,26 +170,26 @@ export class GithubSyncService {
   }
 
   /**
-   * The push queue's side of a ticket operation (08 "Push queue", "Loop
+   * The push queue's side of an issue operation (08 "Push queue", "Loop
    * prevention"). Operations the bot signed never queue a push: they are
    * GitHub's own values coming in, or bot jobs that call `enqueuePush`.
    */
-  private async ticketOperation(entry: Entry): Promise<void> {
+  private async issueOperation(entry: Entry): Promise<void> {
     const type = actionType(entry);
-    const ticketId = entry.context.documentId;
-    if (type === "STOP_TRACKING") return this.push.drop(ticketId);
+    const issueId = entry.context.documentId;
+    if (type === "STOP_TRACKING") return this.push.drop(issueId);
     if (this.isBot(entry)) return;
-    const state = globalStateOf<TicketState>(entry);
-    await this.push.noteEdit(ticketId);
+    const state = globalStateOf<IssueState>(entry);
+    await this.push.noteEdit(issueId);
     const denied = await this.postingDenied(entry, state);
     if (type === "REQUEST_PUBLISH") {
       if (denied) return;
       return this.push.enqueuePublish(
-        ticketId,
+        issueId,
         new Date(state?.publishRequest?.requestedAt ?? operationTime(entry)),
       );
     }
-    if (type === "CANCEL_PUBLISH") return this.push.drop(ticketId, PUBLISH_ROW);
+    if (type === "CANCEL_PUBLISH") return this.push.drop(issueId, PUBLISH_ROW);
     if (state?.github?.tracking !== "TRACKED") return;
     if (denied) return this.holdForAgent(entry, state);
     const comment = COMMENT_OPS[type];
@@ -197,7 +197,7 @@ export class GithubSyncService {
       const id = (entry.operation.action.input as { id: string }).id;
       const internal = state.comments?.find((c) => c.id === id)?.internal;
       if (internal === false)
-        await this.push.enqueueComment(ticketId, id, comment);
+        await this.push.enqueueComment(issueId, id, comment);
       return;
     }
     const field = SYNCED[type];
@@ -207,7 +207,7 @@ export class GithubSyncService {
         !!state.statusId &&
         !!state.projectId &&
         (await this.crossesLine(state));
-      return this.push.enqueue(ticketId, {
+      return this.push.enqueue(issueId, {
         delayMs: closing ? PUSH_CLOSE_MS : PUSH_DEBOUNCE_MS,
         release: [field],
       });
@@ -217,18 +217,18 @@ export class GithubSyncService {
       type === "LINK_GITHUB_ISSUE" ||
       type === "RESUME_TRACKING"
     )
-      return this.push.enqueue(ticketId, { delayMs: PUSH_CLOSE_MS });
+      return this.push.enqueue(issueId, { delayMs: PUSH_CLOSE_MS });
   }
 
   /**
    * 08 "Agents and GitHub": an operation signed by a registered agent's key
    * counts as a member's only while that agent may post to GitHub, has
-   * `TICKETS` access and isn't revoked. The route checks this first; this
+   * `ISSUES` access and isn't revoked. The route checks this first; this
    * catches an operation the agent's key signed without passing it.
    */
   private async postingDenied(
     entry: Entry,
-    state: TicketState | undefined,
+    state: IssueState | undefined,
   ): Promise<boolean> {
     const appKey = signerOf(entry).appKey;
     if (!appKey || !state?.projectId) return false;
@@ -240,7 +240,7 @@ export class GithubSyncService {
     if (!agent) return false;
     return !(
       agent.mayPostToGitHub &&
-      agent.access === "TICKETS" &&
+      agent.access === "ISSUES" &&
       !agent.revokedAt
     );
   }
@@ -250,7 +250,7 @@ export class GithubSyncService {
    * worker leaves it out until a member changes it or sends it. Comments
    * and the state within open categories send nothing, so they hold nothing.
    */
-  private async holdForAgent(entry: Entry, state: TicketState): Promise<void> {
+  private async holdForAgent(entry: Entry, state: IssueState): Promise<void> {
     const field = SYNCED[actionType(entry)];
     if (!field) return;
     if (
@@ -264,7 +264,7 @@ export class GithubSyncService {
     });
   }
 
-  private async crossesLine(state: TicketState): Promise<boolean> {
+  private async crossesLine(state: IssueState): Promise<boolean> {
     const project = projectOf(await this.ports.read(state.projectId!));
     if (!project) return false;
     return (
@@ -273,8 +273,8 @@ export class GithubSyncService {
     );
   }
 
-  /** Tracked tickets of a workspace's `TWO_WAY` repositories, with their link rows. */
-  private async trackedTickets(
+  /** Tracked issues of a workspace's `TWO_WAY` repositories, with their link rows. */
+  private async trackedIssues(
     filter: (binding: { projectId: string; repositoryId: string }) => boolean,
   ) {
     const out = [];
@@ -290,8 +290,8 @@ export class GithubSyncService {
         binding.githubRepoId,
       )) {
         if (link.tracking !== "TRACKED") continue;
-        const ticket = ticketOf(await this.ports.read(link.ticketId));
-        if (ticket?.github?.tracking === "TRACKED") out.push(ticket);
+        const issue = issueOf(await this.ports.read(link.issueId));
+        if (issue?.github?.tracking === "TRACKED") out.push(issue);
       }
     }
     return out;
@@ -301,10 +301,10 @@ export class GithubSyncService {
   private async labelChanged(entry: Entry): Promise<void> {
     const { id } = entry.operation.action.input as { id: string };
     const projectId = entry.context.documentId;
-    for (const ticket of await this.trackedTickets(
+    for (const issue of await this.trackedIssues(
       (binding) => binding.projectId === projectId,
     ))
-      if (ticket.labelIds.includes(id)) await this.push.enqueue(ticket.id);
+      if (issue.labelIds.includes(id)) await this.push.enqueue(issue.id);
   }
 
   /** A member's GitHub login changes what a push sends for them (08 "Mapping GitHub logins"). */
@@ -318,17 +318,17 @@ export class GithubSyncService {
     const workspaceId = entry.context.documentId;
     const workspace = await this.owner(workspaceId);
     if (!workspace) return;
-    for (const ticket of await this.trackedTickets(() => true))
+    for (const issue of await this.trackedIssues(() => true))
       if (
-        (await this.workspaceOfProject(ticket.projectId)) === workspaceId &&
-        ticket.assignees.some((a) => a.address?.toLowerCase() === address)
+        (await this.workspaceOfProject(issue.projectId)) === workspaceId &&
+        issue.assignees.some((a) => a.address?.toLowerCase() === address)
       )
-        await this.push.enqueue(ticket.id);
+        await this.push.enqueue(issue.id);
   }
 
   /**
    * P16 (08 "Status configuration"): a status whose category moved across
-   * the closed line while tracked tickets use it holds their state until an
+   * the closed line while tracked issues use it holds their state until an
    * admin confirms; moving it back clears the hold. The categories last
    * seen per project tell which side a status was on.
    */
@@ -368,10 +368,10 @@ export class GithubSyncService {
     }
     if (closed(before) === closed(input.category)) return;
     const held = (
-      await this.trackedTickets((binding) => binding.projectId === projectId)
+      await this.trackedIssues((binding) => binding.projectId === projectId)
     )
-      .filter((ticket) => ticket.statusId === input.id)
-      .map((ticket) => ticket.id);
+      .filter((issue) => issue.statusId === input.id)
+      .map((issue) => issue.id);
     if (!held.length) return;
     await db
       .insertInto("repository_status_holds")
@@ -379,7 +379,7 @@ export class GithubSyncService {
         project_id: projectId,
         status_id: input.id,
         previous_category: before,
-        ticket_ids: JSON.stringify(held),
+        issue_ids: JSON.stringify(held),
       })
       .execute();
   }
@@ -394,7 +394,7 @@ export class GithubSyncService {
     );
   }
 
-  /** P16 **Confirm**: clears the hold and queues a push for each held ticket. */
+  /** P16 **Confirm**: clears the hold and queues a push for each held issue. */
   async confirmStatusHold(
     projectId: string,
     statusId: string,
@@ -412,10 +412,10 @@ export class GithubSyncService {
       .where("project_id", "=", projectId)
       .where("status_id", "=", statusId)
       .execute();
-    const tickets = JSON.parse(hold.ticket_ids) as string[];
-    for (const ticketId of tickets)
-      await this.push.enqueue(ticketId, { delayMs: PUSH_DEBOUNCE_MS });
-    return tickets.length;
+    const issues = JSON.parse(hold.issue_ids) as string[];
+    for (const issueId of issues)
+      await this.push.enqueue(issueId, { delayMs: PUSH_DEBOUNCE_MS });
+    return issues.length;
   }
 
   /** The status holds of a project, for the status route. */
@@ -428,7 +428,7 @@ export class GithubSyncService {
     return rows.map((row) => ({
       statusId: row.status_id,
       previousCategory: row.previous_category,
-      tickets: (JSON.parse(row.ticket_ids) as string[]).length,
+      issues: (JSON.parse(row.issue_ids) as string[]).length,
     }));
   }
 
@@ -437,12 +437,12 @@ export class GithubSyncService {
    * reasons other than GitHub call it, because bot operations queue nothing.
    */
   async enqueuePush(
-    ticketId: string,
+    issueId: string,
     options: { hold?: SyncedField[] } = {},
   ): Promise<void> {
-    const ticket = ticketOf(await this.ports.read(ticketId));
-    if (ticket?.github?.tracking !== "TRACKED") return;
-    await this.push.enqueue(ticketId, {
+    const issue = issueOf(await this.ports.read(issueId));
+    if (issue?.github?.tracking !== "TRACKED") return;
+    await this.push.enqueue(issueId, {
       delayMs: PUSH_CLOSE_MS,
       hold: options.hold,
       // Automation holds the state only after an agent's operation (D29).
@@ -524,7 +524,7 @@ export class GithubSyncService {
         binding.workspaceId,
         binding.githubRepoId,
       );
-      await this.push.wake(links.map((link) => link.ticketId));
+      await this.push.wake(links.map((link) => link.issueId));
     }
     if (input.syncMode === "TWO_WAY") {
       await this.modeSwitched(binding.repositoryId);
@@ -535,7 +535,7 @@ export class GithubSyncService {
 
   /**
    * IMPORT or OFF to TWO_WAY (08 "Sync modes"): one inbound pass first,
-   * then the recorded answer: LOCAL queues every ticket that still differs
+   * then the recorded answer: LOCAL queues every issue that still differs
    * from `base`, REMOTE takes GitHub's values and queues nothing. Without
    * an answer nothing pushes, and the repository row shows the question.
    */
@@ -564,20 +564,20 @@ export class GithubSyncService {
       binding.githubRepoId,
     )) {
       if (link.tracking !== "TRACKED") continue;
-      const ticket = ticketOf(await this.ports.read(link.ticketId));
-      if (ticket?.github?.tracking !== "TRACKED") continue;
-      const outgoing = await this.push.outgoing(context, ticket);
+      const issue = issueOf(await this.ports.read(link.issueId));
+      if (issue?.github?.tracking !== "TRACKED") continue;
+      const outgoing = await this.push.outgoing(context, issue);
       if (!Object.keys(outgoing).length) continue;
       if (keep === "LOCAL") {
-        await this.push.enqueue(ticket.id);
+        await this.push.enqueue(issue.id);
         continue;
       }
-      await this.engine.takeRemote(context, ticket);
+      await this.engine.takeRemote(context, issue);
     }
   }
 
   /**
-   * A removed repository stops tracking its tickets with
+   * A removed repository stops tracking its issues with
    * `REPOSITORY_REMOVED` and sends nothing to GitHub (08 "Binding").
    */
   private async repositoryRemoved(entry: Entry): Promise<void> {
@@ -591,10 +591,10 @@ export class GithubSyncService {
     )) {
       if (link.tracking !== "TRACKED" || link.projectId !== binding.projectId)
         continue;
-      const ticket = ticketOf(await this.ports.read(link.ticketId));
-      if (ticket?.github?.tracking === "TRACKED")
-        await this.ports.execute(link.ticketId, [
-          Ticket.actions.stopTracking({ reason: "REPOSITORY_REMOVED", at }),
+      const issue = issueOf(await this.ports.read(link.issueId));
+      if (issue?.github?.tracking === "TRACKED")
+        await this.ports.execute(link.issueId, [
+          Issue.actions.stopTracking({ reason: "REPOSITORY_REMOVED", at }),
         ]);
       await this.tables.putLink({
         ...link,
@@ -605,22 +605,22 @@ export class GithubSyncService {
     await this.tables.unbind(id);
   }
 
-  /** Keeps the GitHub issue link table in step with `Ticket.github`, whoever changed it. */
+  /** Keeps the GitHub issue link table in step with `Issue.github`, whoever changed it. */
   private async linkChanged(entry: Entry): Promise<void> {
-    const ticket =
-      ticketOf(stateDocument(entry)) ??
-      ticketOf(await this.ports.read(entry.context.documentId));
-    if (!ticket?.github) return;
-    const project = projectOf(await this.ports.read(ticket.projectId));
+    const issue =
+      issueOf(stateDocument(entry)) ??
+      issueOf(await this.ports.read(entry.context.documentId));
+    if (!issue?.github) return;
+    const project = projectOf(await this.ports.read(issue.projectId));
     if (!project) return;
     await this.tables.putLink({
       workspaceId: project.workspaceId,
-      githubRepoId: ticket.github.githubRepoId,
-      number: ticket.github.number,
-      ticketId: ticket.id,
-      projectId: ticket.projectId,
-      tracking: ticket.github.tracking,
-      stoppedReason: ticket.github.stoppedReason,
+      githubRepoId: issue.github.githubRepoId,
+      number: issue.github.number,
+      issueId: issue.id,
+      projectId: issue.projectId,
+      tracking: issue.github.tracking,
+      stoppedReason: issue.github.stoppedReason,
     });
   }
 
@@ -629,7 +629,7 @@ export class GithubSyncService {
   /**
    * Rebuilds what documents can rebuild, when the tables lost it: the
    * bindings from `Project.repositories`, the GitHub issue link table from
-   * `Ticket.github` and the comment map from `Comment.github`. Cursors and
+   * `Issue.github` and the comment map from `Comment.github`. Cursors and
    * ETags start again, which costs one full poll.
    */
   async recover(): Promise<{
@@ -662,29 +662,29 @@ export class GithubSyncService {
         if (binding?.repositoryId === repository.id) counts.bindings += 1;
       }
     }
-    for (const document of await this.ports.tickets()) {
-      const ticket = ticketOf(document);
-      const workspaceId = ticket && projects.get(ticket.projectId);
-      if (!ticket?.github || !workspaceId) continue;
-      if (!(await this.tables.linkOfTicket(ticket.id))) {
+    for (const document of await this.ports.issues()) {
+      const issue = issueOf(document);
+      const workspaceId = issue && projects.get(issue.projectId);
+      if (!issue?.github || !workspaceId) continue;
+      if (!(await this.tables.linkOfIssue(issue.id))) {
         await this.tables.putLink({
           workspaceId,
-          githubRepoId: ticket.github.githubRepoId,
-          number: ticket.github.number,
-          ticketId: ticket.id,
-          projectId: ticket.projectId,
-          tracking: ticket.github.tracking,
-          stoppedReason: ticket.github.stoppedReason,
+          githubRepoId: issue.github.githubRepoId,
+          number: issue.github.number,
+          issueId: issue.id,
+          projectId: issue.projectId,
+          tracking: issue.github.tracking,
+          stoppedReason: issue.github.stoppedReason,
         });
         counts.links += 1;
       }
-      for (const comment of ticket.comments ?? []) {
+      for (const comment of issue.comments ?? []) {
         if (!comment.github) continue;
         await this.tables.putComment({
           workspaceId,
-          githubRepoId: ticket.github.githubRepoId,
+          githubRepoId: issue.github.githubRepoId,
           githubCommentId: comment.github.commentId,
-          ticketId: ticket.id,
+          issueId: issue.id,
           commentId: comment.id,
         });
         counts.comments += 1;
@@ -715,7 +715,7 @@ export class GithubSyncService {
   }
 
   /**
-   * Whether the caller reads the project's tickets: a restricted project
+   * Whether the caller reads the project's issues: a restricted project
    * only through its own roster; owners and admins always (04 "Restricted
    * projects").
    */
@@ -750,9 +750,9 @@ export class GithubSyncService {
     return (await this.tables.binding(repositoryId))?.workspaceId;
   }
 
-  async workspaceOfTicket(ticketId: string): Promise<string | undefined> {
-    const ticket = ticketOf(await this.ports.read(ticketId));
-    return ticket ? this.workspaceOfProject(ticket.projectId) : undefined;
+  async workspaceOfIssue(issueId: string): Promise<string | undefined> {
+    const issue = issueOf(await this.ports.read(issueId));
+    return issue ? this.workspaceOfProject(issue.projectId) : undefined;
   }
 
   // ---- Connections and their secrets ----
@@ -872,7 +872,7 @@ export class GithubSyncService {
     return { repositories: out, connections, deviceFlow: !!this.clientId() };
   }
 
-  /** The binding preview: label mapping, open GitHub issues, tickets that can resume (08 "Binding"). */
+  /** The binding preview: label mapping, open GitHub issues, issues that can resume (08 "Binding"). */
   async preview(input: {
     workspaceId: string;
     projectId: string;
@@ -931,7 +931,7 @@ export class GithubSyncService {
   }
 
   /**
-   * **Resume tracking N tickets** (08 "Binding"): for each ticket of this
+   * **Resume tracking N issues** (08 "Binding"): for each issue of this
    * project stopped with `REPOSITORY_REMOVED` whose GitHub issue lives in the new
    * binding's repository, as the bot: `REPOINT_GITHUB_ISSUE` when the owner or
    * name changed, then `RESUME_TRACKING` with the new binding's id.
@@ -957,8 +957,8 @@ export class GithubSyncService {
         link.stoppedReason !== "REPOSITORY_REMOVED"
       )
         continue;
-      const ticket = ticketOf(await this.ports.read(link.ticketId));
-      const github = ticket?.github;
+      const issue = issueOf(await this.ports.read(link.issueId));
+      const github = issue?.github;
       if (
         !github ||
         github.tracking !== "STOPPED" ||
@@ -968,7 +968,7 @@ export class GithubSyncService {
       const actions = [];
       if (github.owner !== repository.owner || github.name !== repository.name)
         actions.push(
-          Ticket.actions.repointGithubIssue({
+          Issue.actions.repointGithubIssue({
             repositoryId,
             githubRepoId: binding.githubRepoId,
             owner: repository.owner,
@@ -982,10 +982,10 @@ export class GithubSyncService {
             at,
           }),
         );
-      actions.push(Ticket.actions.resumeTracking({ repositoryId, at }));
+      actions.push(Issue.actions.resumeTracking({ repositoryId, at }));
       for (const action of actions)
-        await this.ports.execute(link.ticketId, [action]);
-      await this.push.enqueue(link.ticketId, { delayMs: PUSH_CLOSE_MS });
+        await this.ports.execute(link.issueId, [action]);
+      await this.push.enqueue(link.issueId, { delayMs: PUSH_CLOSE_MS });
       await this.tables.putLink({
         ...link,
         tracking: "TRACKED",
@@ -997,7 +997,7 @@ export class GithubSyncService {
     return resumed;
   }
 
-  /** The mode-switch count: tracked tickets whose synced fields differ from `base`. */
+  /** The mode-switch count: tracked issues whose synced fields differ from `base`. */
   async differences(repositoryId: string): Promise<number> {
     const binding = await this.tables.binding(repositoryId);
     if (!binding)
@@ -1011,9 +1011,8 @@ export class GithubSyncService {
       binding.githubRepoId,
     )) {
       if (link.tracking !== "TRACKED") continue;
-      const ticket = ticketOf(await this.ports.read(link.ticketId));
-      if (ticket?.github && differs(ticket, project.labels, body))
-        differing += 1;
+      const issue = issueOf(await this.ports.read(link.issueId));
+      if (issue?.github && differs(issue, project.labels, body)) differing += 1;
     }
     return differing;
   }
@@ -1033,9 +1032,9 @@ export class GithubSyncService {
     }
   }
 
-  /** A ticket's push state, for `GET tickets/<ticketId>` and the ticket's GitHub line. */
-  async pushState(ticketId: string) {
-    const rows = await this.push.rows(ticketId);
+  /** An issue's push state, for `GET issues/<issueId>` and the issue's GitHub line. */
+  async pushState(issueId: string) {
+    const rows = await this.push.rows(issueId);
     const fields = rows.find((row) => row.commentId === "");
     const publish = rows.find((row) => row.commentId === PUBLISH_ROW);
     return {
@@ -1061,13 +1060,13 @@ export class GithubSyncService {
     };
   }
 
-  async refreshTicket(ticketId: string): Promise<void> {
-    const link = await this.tables.linkOfTicket(ticketId);
-    const ticket = ticketOf(await this.ports.read(ticketId));
-    if (!link || !ticket?.github)
-      throw new GitHubError("NOT_FOUND", "No ticket with this id.");
-    const context = await this.repoContext(ticket.github.repositoryId);
-    await this.engine.refreshTicket(context, ticketId);
+  async refreshIssue(issueId: string): Promise<void> {
+    const link = await this.tables.linkOfIssue(issueId);
+    const issue = issueOf(await this.ports.read(issueId));
+    if (!link || !issue?.github)
+      throw new GitHubError("NOT_FOUND", "No issue with this id.");
+    const context = await this.repoContext(issue.github.repositoryId);
+    await this.engine.refreshIssue(context, issueId);
   }
 }
 
@@ -1085,20 +1084,20 @@ function stateDocument(entry: Entry): StoredDocument | undefined {
 }
 
 function differs(
-  ticket: TicketView,
+  issue: IssueView,
   labels: { id: string; name: string }[],
   body: ReturnType<typeof bodyContextOf>,
 ): boolean {
-  const base = ticket.github!.base;
-  const names = ticket.labelIds.flatMap(
+  const base = issue.github!.base;
+  const names = issue.labelIds.flatMap(
     (id) => labels.find((l) => l.id === id)?.name ?? [],
   );
   const same = (a: string[], b: string[]) =>
     a.length === b.length &&
     a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
   return (
-    ticket.title !== base.title ||
-    descriptionHash(ticket.description, body) !== base.bodyHash ||
+    issue.title !== base.title ||
+    descriptionHash(issue.description, body) !== base.bodyHash ||
     !same(names, base.labels)
   );
 }

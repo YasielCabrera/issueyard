@@ -65,7 +65,7 @@ export function ProjectGeneralRoute() {
 }
 
 /**
- * Project → General (12 §5.9): name, key (editable until the first ticket
+ * Project → General (12 §5.9): name, key (editable until the first issue
  * is numbered), description, icon and color, lead, access, and Archive
  * project in the last group.
  */

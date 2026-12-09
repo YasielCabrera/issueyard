@@ -45,7 +45,7 @@ export const PROPERTIES = [
   "dueDate",
   "cycle",
   "initiative",
-  "subTicketProgress",
+  "subIssueProgress",
   "pullRequests",
   "plans",
   "comments",
@@ -57,7 +57,7 @@ export const PROPERTIES = [
 export type Property = (typeof PROPERTIES)[number];
 
 export type Ordering = { field: OrderBy; direction: "asc" | "desc" };
-export type SubTickets = {
+export type SubIssues = {
   separate: boolean;
   nested: boolean;
   collapsed: boolean;
@@ -68,7 +68,7 @@ export type ListDisplay = {
   subGroup: GroupBy;
   ordering: Ordering;
   showEmptyGroups: boolean;
-  subTickets: SubTickets;
+  subIssues: SubIssues;
   showRelations: boolean;
   properties: Property[];
   groupCollapse: Record<string, boolean>;
@@ -99,7 +99,7 @@ export type Display = {
   calendar: CalendarDisplay;
 };
 
-const subTickets = (): SubTickets => ({
+const subIssues = (): SubIssues => ({
   separate: true,
   nested: false,
   collapsed: false,
@@ -118,7 +118,7 @@ export function defaultDisplay(
       subGroup: "none",
       ordering: { field: "manual", direction: "asc" },
       showEmptyGroups: true,
-      subTickets: subTickets(),
+      subIssues: subIssues(),
       showRelations: false,
       properties: [
         "key",
@@ -128,7 +128,7 @@ export function defaultDisplay(
         "dueDate",
         "assignees",
         "agent",
-        "subTicketProgress",
+        "subIssueProgress",
         "pullRequests",
         "statusAge",
       ],
@@ -140,7 +140,7 @@ export function defaultDisplay(
       subGroup: "none",
       ordering: { field: "manual", direction: "asc" },
       showEmptyGroups: false,
-      subTickets: subTickets(),
+      subIssues: subIssues(),
       showRelations: false,
       properties: ["priority", "labels", "assignees", "dueDate", "updated"],
       columnWidths: {},
@@ -151,7 +151,7 @@ export function defaultDisplay(
       subGroup: "none",
       ordering: { field: "startDate", direction: "asc" },
       showEmptyGroups: false,
-      subTickets: subTickets(),
+      subIssues: subIssues(),
       showRelations: false,
       properties: [],
       columnWidths: {},
@@ -212,7 +212,7 @@ function readList(
   let subGroup = oneOf(GROUP_FIELDS, raw.subGroup, fallback.subGroup);
   if (subGroup === boardGroup) subGroup = "none";
   const ordering = isObject(raw.ordering) ? raw.ordering : {};
-  const sub = isObject(raw.subTickets) ? raw.subTickets : {};
+  const sub = isObject(raw.subIssues) ? raw.subIssues : {};
   const properties = Array.isArray(raw.properties)
     ? [
         ...new Set(
@@ -234,10 +234,10 @@ function readList(
       ),
     },
     showEmptyGroups: bool(raw.showEmptyGroups, fallback.showEmptyGroups),
-    subTickets: {
-      separate: bool(sub.separate, fallback.subTickets.separate),
-      nested: bool(sub.nested, fallback.subTickets.nested),
-      collapsed: bool(sub.collapsed, fallback.subTickets.collapsed),
+    subIssues: {
+      separate: bool(sub.separate, fallback.subIssues.separate),
+      nested: bool(sub.nested, fallback.subIssues.nested),
+      collapsed: bool(sub.collapsed, fallback.subIssues.collapsed),
     },
     showRelations: bool(raw.showRelations, fallback.showRelations),
     properties,

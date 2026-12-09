@@ -1,17 +1,17 @@
-// What the command palette's Ticket actions act on (06 "Command palette"):
-// the open view publishes its selection, or the ticket open in its panel.
+// What the command palette's Issue actions act on (06 "Command palette"):
+// the open view publishes its selection, or the issue open in its panel.
 import { useSyncExternalStore } from "react";
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import type { BulkChange } from "../model/edits.js";
 import type { Scope } from "../model/groups.js";
 import type { ViewsWorkspace } from "../model/workspace.js";
 
 export type ActionTarget = {
-  rows: TicketRow[];
+  rows: IssueRow[];
   data: ViewsWorkspace;
   scope: Scope;
-  bulk(rows: readonly TicketRow[], change: BulkChange): Promise<void>;
-  dialog(kind: "move" | "delete", rows: TicketRow[]): void;
+  bulk(rows: readonly IssueRow[], change: BulkChange): Promise<void>;
+  dialog(kind: "move" | "delete", rows: IssueRow[]): void;
 };
 
 let current: ActionTarget | null = null;

@@ -19,7 +19,7 @@ import {
   ReviewStatus,
   Role,
   StatusCategory,
-  TicketSource,
+  IssueSource,
   calendarDate,
 } from "../../document-models/shared/types.js";
 
@@ -34,14 +34,14 @@ export {
   ReviewStatus,
   Role,
   StatusCategory,
-  TicketSource,
+  IssueSource,
 };
 
 const required = { required: true } as const;
 const list = <T extends Parameters<typeof ph.list>[0]>(item: T) =>
   ph.list(item, required);
 
-// ---- Ticket lists (06) ----
+// ---- Issue lists (06) ----
 
 export const GroupField = ph.enum("GroupField", {
   values: [
@@ -73,7 +73,7 @@ export const OrderField = ph.enum("OrderField", {
 export const OrderDirection = ph.enum("OrderDirection", {
   values: ["ASC", "DESC"],
 });
-export const SubTicketRows = ph.enum("SubTicketRows", {
+export const SubIssueRows = ph.enum("SubIssueRows", {
   values: ["ALL", "TOP_LEVEL"],
 });
 export const DateWindowField = ph.enum("DateWindowField", {
@@ -94,7 +94,7 @@ export const DateWindow = ph.input("DateWindow", {
   },
 });
 
-export const TicketQuery = ph.input("TicketQuery", {
+export const IssueQuery = ph.input("IssueQuery", {
   fields: {
     workspaceId: ph.PHID(required),
     projectId: ph.PHID(),
@@ -107,7 +107,7 @@ export const TicketQuery = ph.input("TicketQuery", {
     group: ph.ref(GroupField, { required: true, defaultValue: "NONE" }),
     subGroup: ph.ref(GroupField, { required: true, defaultValue: "NONE" }),
     ordering: ph.ref(Ordering, required),
-    subTickets: ph.ref(SubTicketRows, { required: true, defaultValue: "ALL" }),
+    subIssues: ph.ref(SubIssueRows, { required: true, defaultValue: "ALL" }),
     dateWindow: ph.ref(DateWindow),
     today: calendarDate(required),
     timeZone: ph.String(required),
@@ -117,7 +117,7 @@ export const TicketQuery = ph.input("TicketQuery", {
 export const RowAssignee = ph.object("RowAssignee", {
   fields: { address: ph.EthereumAddress(), githubLogin: ph.String() },
 });
-export const TicketRef = ph.object("TicketRef", {
+export const IssueRef = ph.object("IssueRef", {
   fields: {
     id: ph.PHID(required),
     key: ph.String(),
@@ -125,7 +125,7 @@ export const TicketRef = ph.object("TicketRef", {
   },
 });
 
-export const TicketRow = ph.object("TicketRow", {
+export const IssueRow = ph.object("IssueRow", {
   fields: {
     id: ph.PHID(required),
     projectId: ph.PHID(required),
@@ -145,12 +145,12 @@ export const TicketRow = ph.object("TicketRow", {
     cycleId: ph.OID(),
     initiativeId: ph.PHID(),
     parentId: ph.PHID(),
-    parentChain: list(ph.ref(TicketRef, required)),
+    parentChain: list(ph.ref(IssueRef, required)),
     childCount: ph.Int(required),
     childDoneCount: ph.Int(required),
     relationCount: ph.Int(required),
     blocked: ph.Boolean(required),
-    source: ph.ref(TicketSource, required),
+    source: ph.ref(IssueSource, required),
     githubRepo: ph.String(),
     githubNumber: ph.Int(),
     githubState: ph.ref(GitHubIssueState),
@@ -170,21 +170,21 @@ export const TicketRow = ph.object("TicketRow", {
   },
 });
 
-export const TicketPage = ph.object("TicketPage", {
+export const IssuePage = ph.object("IssuePage", {
   fields: {
-    rows: list(ph.ref(TicketRow, required)),
+    rows: list(ph.ref(IssueRow, required)),
     endCursor: ph.String(),
     hasMore: ph.Boolean(required),
   },
 });
 
-export const TicketGroup = ph.object("TicketGroup", {
+export const IssueGroup = ph.object("IssueGroup", {
   fields: {
     key: ph.String(required),
     subKey: ph.String(),
     count: ph.Int(required),
     estimateSum: ph.Float(),
-    firstPage: ph.ref(TicketPage),
+    firstPage: ph.ref(IssuePage),
   },
 });
 
@@ -193,7 +193,7 @@ export const SnippetSource = ph.enum("SnippetSource", {
 });
 export const SearchHit = ph.object("SearchHit", {
   fields: {
-    row: ph.ref(TicketRow, required),
+    row: ph.ref(IssueRow, required),
     rank: ph.Float(required),
     titleMarked: ph.String(),
     snippet: ph.String(),
@@ -202,12 +202,12 @@ export const SearchHit = ph.object("SearchHit", {
 });
 
 export const RefKind = ph.enum("RefKind", {
-  values: ["TICKET", "PLAN", "MOVED", "DELETED", "NOT_FOUND"],
+  values: ["ISSUE", "PLAN", "MOVED", "DELETED", "NOT_FOUND"],
 });
 export const RefResult = ph.object("RefResult", {
   fields: {
     kind: ph.ref(RefKind, required),
-    ticketId: ph.PHID(),
+    issueId: ph.PHID(),
     planId: ph.PHID(),
     projectId: ph.PHID(),
     key: ph.String(),
@@ -217,7 +217,7 @@ export const RefResult = ph.object("RefResult", {
 export const IdCount = ph.object("IdCount", {
   fields: { id: ph.OID(required), count: ph.Int(required) },
 });
-export const TicketCounts = ph.object("TicketCounts", {
+export const IssueCounts = ph.object("IssueCounts", {
   fields: {
     byStatus: list(ph.ref(IdCount, required)),
     byLabel: list(ph.ref(IdCount, required)),
@@ -237,14 +237,14 @@ export const IndexStatus = ph.object("IndexStatus", {
   },
 });
 
-// ---- One ticket (05) ----
+// ---- One issue (05) ----
 
 export const RelationRow = ph.object("RelationRow", {
   fields: {
     id: ph.OID(required),
     kind: ph.ref(RelationKind, required),
-    source: ph.ref(TicketRef, required),
-    target: ph.ref(TicketRef, required),
+    source: ph.ref(IssueRef, required),
+    target: ph.ref(IssueRef, required),
     sourceStatusCategory: ph.ref(StatusCategory, required),
     targetStatusCategory: ph.ref(StatusCategory, required),
   },
@@ -296,7 +296,7 @@ export const ServerInfo = ph.object("ServerInfo", {
 });
 
 export const ChangeKind = ph.enum("ChangeKind", {
-  values: ["TICKET", "PROJECT", "PLAN", "CYCLE", "INITIATIVE", "MEMBER"],
+  values: ["ISSUE", "PROJECT", "PLAN", "CYCLE", "INITIATIVE", "MEMBER"],
 });
 export const Change = ph.object("Change", {
   fields: {
@@ -346,7 +346,7 @@ export const CreateProjectResult = ph.object("CreateProjectResult", {
 export const PlanRow = ph.object("PlanRow", {
   fields: {
     id: ph.PHID(required),
-    ticketId: ph.PHID(required),
+    issueId: ph.PHID(required),
     number: ph.Int(),
     title: ph.String(required),
     reviewStatus: ph.ref(ReviewStatus, required),
@@ -411,9 +411,9 @@ export const ActivityFamily = ph.enum("ActivityFamily", {
 export const ActivityRow = ph.object("ActivityRow", {
   fields: {
     id: ph.ID(required),
-    ticketId: ph.PHID(required),
-    ticketKey: ph.String(),
-    ticketTitle: ph.String(required),
+    issueId: ph.PHID(required),
+    issueKey: ph.String(),
+    issueTitle: ph.String(required),
     planId: ph.PHID(),
     planNumber: ph.Int(),
     operationId: ph.String(required),
@@ -484,7 +484,7 @@ export const GitHubConnectionInfo = ph.object("GitHubConnectionInfo", {
   },
 });
 
-// ---- Cycles and tickets (09, M5) ----
+// ---- Cycles and issues (09, M5) ----
 
 export const CycleGroup = ph.enum("CycleGroup", {
   description:
@@ -570,7 +570,7 @@ export const CycleStretch = ph.object("CycleStretch", {
     leftAt: ph.DateTime(),
   },
 });
-export const TicketCycles = ph.object("TicketCycles", {
+export const IssueCycles = ph.object("IssueCycles", {
   description: "cycleIds and carriedOver follow 09 Carry-over history.",
   fields: {
     stretches: list(ph.ref(CycleStretch, required)),
@@ -773,11 +773,11 @@ export const InboxItem = ph.object("InboxItem", {
     snoozedUntil: ph.DateTime(),
     projectId: ph.PHID(),
     projectKey: ph.String(),
-    ticketId: ph.PHID(),
-    ticketKey: ph.String(),
-    ticketTitle: ph.String(),
-    ticketStatusId: ph.OID(),
-    ticketArchived: ph.Boolean(required),
+    issueId: ph.PHID(),
+    issueKey: ph.String(),
+    issueTitle: ph.String(),
+    issueStatusId: ph.OID(),
+    issueArchived: ph.Boolean(required),
     planId: ph.PHID(),
     planNumber: ph.Int(),
     commentId: ph.OID(),
@@ -808,7 +808,7 @@ export const NotifierStatus = ph.object("NotifierStatus", {
   },
 });
 export const NotificationBulkKind = ph.enum("NotificationBulkKind", {
-  values: ["READ", "COMPLETED_TICKETS"],
+  values: ["READ", "COMPLETED_ISSUES"],
 });
 
 // ---- Sharing and the hosted release (02, 04, M8) ----

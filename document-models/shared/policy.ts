@@ -8,7 +8,7 @@ import type { PHAuthState } from "document-model";
 
 export type Grant = PHAuthState["grants"][number];
 
-/** The version every grant id starts with (`tl1-guests-read`). */
+/** The version every grant id starts with (`iy1-guests-read`). */
 export const POLICY_VERSION = 1;
 
 /**

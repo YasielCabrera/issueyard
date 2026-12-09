@@ -14,19 +14,19 @@ export const CYCLES_OPERATIONS = {
     cycle { ${ROW} } count { ${SCOPE} } points { ${SCOPE} }
   }
 }`,
-  unfinishedTicketIds: `query UnfinishedTicketIds($workspaceId: PHID!, $projectId: PHID!, $cycleId: OID!) {
-  unfinishedTicketIds(workspaceId: $workspaceId, projectId: $projectId, cycleId: $cycleId)
+  unfinishedIssueIds: `query UnfinishedIssueIds($workspaceId: PHID!, $projectId: PHID!, $cycleId: OID!) {
+  unfinishedIssueIds(workspaceId: $workspaceId, projectId: $projectId, cycleId: $cycleId)
 }`,
-  ticketKeys: `query TicketKeys($workspaceId: PHID!, $ids: [PHID!]!) {
-  ticketsByIds(workspaceId: $workspaceId, ids: $ids) { id key }
+  issueKeys: `query IssueKeys($workspaceId: PHID!, $ids: [PHID!]!) {
+  issuesByIds(workspaceId: $workspaceId, ids: $ids) { id key }
 }`,
   cycleAssignees: `query CycleAssignees($workspaceId: PHID!, $projectId: PHID!, $cycleId: OID!) {
   cycleAssignees(workspaceId: $workspaceId, projectId: $projectId, cycleId: $cycleId) {
     assignee { address githubLogin } total completed points completedPoints
   }
 }`,
-  ticketCycles: `query TicketCycles($workspaceId: PHID!, $ticketId: PHID!) {
-  ticketCycles(workspaceId: $workspaceId, ticketId: $ticketId) {
+  issueCycles: `query IssueCycles($workspaceId: PHID!, $issueId: PHID!) {
+  issueCycles(workspaceId: $workspaceId, issueId: $issueId) {
     stretches { cycleId enteredAt leftAt } cycleIds carriedOver
   }
 }`,

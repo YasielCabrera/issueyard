@@ -280,8 +280,8 @@ export function deleteByIds(
 export function deleteWhere(
   caller: string,
   workspaceId: string,
-  kind: "READ" | "COMPLETED_TICKETS",
-  completedTicketIds: readonly string[],
+  kind: "READ" | "COMPLETED_ISSUES",
+  completedIssueIds: readonly string[],
 ): Promise<number> {
   return count(caller, workspaceId, async () => {
     const now = clockNow();
@@ -291,10 +291,10 @@ export function deleteWhere(
         .set({ deleted_at: now })
         .execute();
     const results = [];
-    for (const ids of chunks(completedTicketIds))
+    for (const ids of chunks(completedIssueIds))
       results.push(
         ...(await own(caller, workspaceId)
-          .where("ticket_id", "in", ids)
+          .where("issue_id", "in", ids)
           .set({ deleted_at: now })
           .execute()),
       );

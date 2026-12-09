@@ -17,7 +17,7 @@ export type Policy = { version: 1; grants: Grant[] };
 export const DRIVE_TYPE = "powerhouse/document-drive";
 
 /**
- * The throwaway model's operations, each standing for a class of ticket
+ * The throwaway model's operations, each standing for a class of issue
  * operation in 04's template.
  */
 export const OPS = {
@@ -84,7 +84,7 @@ const authAdministrator = (address: string) =>
 const driveAdministrator = (address: string) =>
   execute({ address }, "drive-administrator");
 
-/** The policy every ticket-like document is born with (04 "Roles as rosters"). */
+/** The policy every issue-like document is born with (04 "Roles as rosters"). */
 export function documentPolicy(r: Rosters, authAdmin: string): Policy {
   return {
     version: 1,
@@ -294,7 +294,7 @@ export type Workspace = {
   driveId: string;
   rosters: Rosters;
   workspaceDocId: string;
-  ticketId: string;
+  issueId: string;
   steps: { step: string; outcome: string; outsiderReadsDrive?: string }[];
 };
 
@@ -446,18 +446,18 @@ export async function createWorkspace(options: {
     workspaceDoc.outcome,
     driveId,
   );
-  const ticket = await addTo(
+  const issue = await addTo(
     client,
     driveId,
-    await draft(client, Spike.documentModel.global.id, "ticket T1", docPolicy),
+    await draft(client, Spike.documentModel.global.id, "issue T1", docPolicy),
   );
-  await probe("add ticket T1 (created by the bot)", ticket.outcome, driveId);
+  await probe("add issue T1 (created by the bot)", issue.outcome, driveId);
   steps.push({
     step: "adopt the drive, the workspace document and T1 (send their group grants again)",
     outcome: [
       await adopt(client, driveId, drivePolicyNow),
       await adopt(client, workspaceDoc.id, docPolicy),
-      await adopt(client, ticket.id, docPolicy),
+      await adopt(client, issue.id, docPolicy),
     ].join(", "),
   });
 
@@ -473,7 +473,7 @@ export async function createWorkspace(options: {
     driveId,
     rosters,
     workspaceDocId: workspaceDoc.id,
-    ticketId: ticket.id,
+    issueId: issue.id,
     steps,
   };
 }
@@ -536,7 +536,7 @@ export async function createRestrictedProject(options: {
     await draft(
       client,
       Spike.documentModel.global.id,
-      "restricted ticket",
+      "restricted issue",
       docPolicy,
     ),
   );

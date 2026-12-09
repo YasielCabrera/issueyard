@@ -168,7 +168,7 @@ export type OrderField =
   | "CREATED"
   | "UPDATED";
 
-export type TicketQuery = {
+export type IssueQuery = {
   workspaceId: string;
   projectId?: string | null;
   filters: Record<string, unknown>[];
@@ -177,7 +177,7 @@ export type TicketQuery = {
   group: GroupField;
   subGroup: GroupField;
   ordering: { field: OrderField; direction: "ASC" | "DESC" };
-  subTickets: "ALL" | "TOP_LEVEL";
+  subIssues: "ALL" | "TOP_LEVEL";
   dateWindow?: {
     field: "DUE" | "START" | "SPAN";
     from: string;
@@ -191,9 +191,9 @@ export type RowAssignee = {
   address?: string | null;
   githubLogin?: string | null;
 };
-export type TicketRef = { id: string; key?: string | null; title: string };
+export type IssueRef = { id: string; key?: string | null; title: string };
 
-export type TicketRow = {
+export type IssueRow = {
   id: string;
   projectId: string;
   number?: number | null;
@@ -212,7 +212,7 @@ export type TicketRow = {
   cycleId?: string | null;
   initiativeId?: string | null;
   parentId?: string | null;
-  parentChain: readonly TicketRef[];
+  parentChain: readonly IssueRef[];
   childCount: number;
   childDoneCount: number;
   relationCount: number;
@@ -236,20 +236,20 @@ export type TicketRow = {
   headOperationIndex: number;
 };
 
-export type TicketPage = {
-  rows: TicketRow[];
+export type IssuePage = {
+  rows: IssueRow[];
   endCursor?: string | null;
   hasMore: boolean;
 };
-export type TicketGroup = {
+export type IssueGroup = {
   key: string;
   subKey?: string | null;
   count: number;
   estimateSum?: number | null;
-  firstPage?: TicketPage | null;
+  firstPage?: IssuePage | null;
 };
 export type SearchHit = {
-  row: TicketRow;
+  row: IssueRow;
   rank: number;
   titleMarked?: string | null;
   snippet?: string | null;
@@ -263,7 +263,7 @@ export type IndexStatus = {
   error?: string | null;
 };
 export type Change = {
-  kind: "TICKET" | "PROJECT" | "PLAN" | "CYCLE" | "INITIATIVE" | "MEMBER";
+  kind: "ISSUE" | "PROJECT" | "PLAN" | "CYCLE" | "INITIATIVE" | "MEMBER";
   id: string;
   projectId?: string | null;
 };
@@ -272,21 +272,21 @@ export type ChangeBatch = { cursor: string; changes: Change[]; reset: boolean };
 export type RelationRow = {
   id: string;
   kind: RelationKind;
-  source: TicketRef;
-  target: TicketRef;
+  source: IssueRef;
+  target: IssueRef;
   sourceStatusCategory: StatusCategory;
   targetStatusCategory: StatusCategory;
 };
 
 export type RefResult = {
-  kind: "TICKET" | "PLAN" | "MOVED" | "DELETED" | "NOT_FOUND";
-  ticketId?: string | null;
+  kind: "ISSUE" | "PLAN" | "MOVED" | "DELETED" | "NOT_FOUND";
+  issueId?: string | null;
   planId?: string | null;
   projectId?: string | null;
   key?: string | null;
 };
 
-export type TicketCounts = {
+export type IssueCounts = {
   byStatus: { id: string; count: number }[];
   byLabel: { id: string; count: number }[];
 };
@@ -314,7 +314,7 @@ export type PlanRevision = {
 
 export type ActivityRow = {
   id: string;
-  ticketId: string;
+  issueId: string;
   planId: string | null;
   planNumber: number | null;
   operationId: string;
@@ -404,42 +404,39 @@ export interface IndexApi {
     projectId: string;
     statusId: string;
   }): Promise<string | null>;
-  ticketCounts(input: {
+  issueCounts(input: {
     workspaceId: string;
     projectId: string;
-  }): Promise<TicketCounts>;
-  ticketGroups(input: {
-    query: TicketQuery;
+  }): Promise<IssueCounts>;
+  issueGroups(input: {
+    query: IssueQuery;
     /** Rows of each group's first page; 0 for counts only. */
     firstPerGroup?: number;
-  }): Promise<TicketGroup[]>;
-  listTickets(input: {
-    query: TicketQuery;
+  }): Promise<IssueGroup[]>;
+  listIssues(input: {
+    query: IssueQuery;
     groupKey?: string | null;
     subGroupKey?: string | null;
     first?: number;
     after?: string | null;
-  }): Promise<TicketPage>;
-  listTicketIds(input: {
-    query: TicketQuery;
-    limit?: number;
-  }): Promise<string[]>;
-  ticketsByIds(input: {
+  }): Promise<IssuePage>;
+  listIssueIds(input: { query: IssueQuery; limit?: number }): Promise<string[]>;
+  issuesByIds(input: {
     workspaceId: string;
     ids: string[];
-  }): Promise<TicketRow[]>;
+  }): Promise<IssueRow[]>;
   /** At most 100 parents; rows by parent, then sortKey; 100 per parent. */
-  ticketChildren(input: {
+  issueChildren(input: {
     workspaceId: string;
     parentIds: string[];
     includeArchived?: boolean;
-  }): Promise<TicketRow[]>;
+  }): Promise<IssueRow[]>;
   /** At most 500 ids; rows where an id is the source or the target. */
-  ticketRelations(input: {
+  issueRelations(input: {
     workspaceId: string;
-    ticketIds: string[];
+    issueIds: string[];
   }): Promise<RelationRow[]>;
-  searchTickets(input: {
+  searchIssues(input: {
     workspaceId: string;
     text: string;
     projectId?: string | null;
@@ -456,10 +453,10 @@ export interface IndexApi {
     first?: number;
     after?: string | null;
   }): Promise<Page<PlanRevision>>;
-  /** Plan activity of a ticket or of one plan, newest first; `first` at most 100. */
+  /** Plan activity of an issue or of one plan, newest first; `first` at most 100. */
   planActivity(input: {
     workspaceId: string;
-    ticketId?: string | null;
+    issueId?: string | null;
     planId?: string | null;
     first?: number;
     after?: string | null;
@@ -525,19 +522,19 @@ export const INDEX_OPERATIONS = {
   setHandle: `mutation SetHandle($workspaceId: PHID!, $handle: String!) { setHandle(workspaceId: $workspaceId, handle: $handle) }`,
   deleteWorkspaceDocument: `mutation DeleteWorkspaceDocument($workspaceId: PHID!, $documentId: PHID!) { deleteWorkspaceDocument(workspaceId: $workspaceId, documentId: $documentId) }`,
   clearDeadLetter: `mutation ClearDeadLetter($remoteName: String!, $id: String!) { clearDeadLetter(remoteName: $remoteName, id: $id) }`,
-  resolveRef: `query ResolveRef($workspaceId: PHID!, $ref: String!) { resolveRef(workspaceId: $workspaceId, ref: $ref) { kind ticketId planId projectId key } }`,
+  resolveRef: `query ResolveRef($workspaceId: PHID!, $ref: String!) { resolveRef(workspaceId: $workspaceId, ref: $ref) { kind issueId planId projectId key } }`,
   firstSortKey: `query FirstSortKey($workspaceId: PHID!, $projectId: PHID!, $statusId: OID!) { firstSortKey(workspaceId: $workspaceId, projectId: $projectId, statusId: $statusId) }`,
-  ticketCounts: `query TicketCounts($workspaceId: PHID!, $projectId: PHID!) { ticketCounts(workspaceId: $workspaceId, projectId: $projectId) { byStatus { id count } byLabel { id count } } }`,
-  ticketGroups: `query TicketGroups($query: TicketQuery!, $firstPerGroup: Int!) { ticketGroups(query: $query, firstPerGroup: $firstPerGroup) { key subKey count estimateSum firstPage { ${PAGE} } } }`,
-  listTickets: `query ListTickets($query: TicketQuery!, $groupKey: String, $subGroupKey: String, $first: Int!, $after: String) { listTickets(query: $query, groupKey: $groupKey, subGroupKey: $subGroupKey, first: $first, after: $after) { ${PAGE} } }`,
-  listTicketIds: `query ListTicketIds($query: TicketQuery!, $limit: Int!) { listTicketIds(query: $query, limit: $limit) }`,
-  ticketsByIds: `query TicketsByIds($workspaceId: PHID!, $ids: [PHID!]!) { ticketsByIds(workspaceId: $workspaceId, ids: $ids) { ${ROW} } }`,
-  ticketChildren: `query TicketChildren($workspaceId: PHID!, $parentIds: [PHID!]!, $includeArchived: Boolean!) { ticketChildren(workspaceId: $workspaceId, parentIds: $parentIds, includeArchived: $includeArchived) { ${ROW} } }`,
-  ticketRelations: `query TicketRelations($workspaceId: PHID!, $ticketIds: [PHID!]!) { ticketRelations(workspaceId: $workspaceId, ticketIds: $ticketIds) { id kind sourceStatusCategory targetStatusCategory source { ${REF} } target { ${REF} } } }`,
-  searchTickets: `query SearchTickets($workspaceId: PHID!, $text: String!, $projectId: PHID, $includeArchived: Boolean!, $first: Int!) { searchTickets(workspaceId: $workspaceId, text: $text, projectId: $projectId, includeArchived: $includeArchived, first: $first) { row { ${ROW} } rank titleMarked snippet snippetSource } }`,
+  issueCounts: `query IssueCounts($workspaceId: PHID!, $projectId: PHID!) { issueCounts(workspaceId: $workspaceId, projectId: $projectId) { byStatus { id count } byLabel { id count } } }`,
+  issueGroups: `query IssueGroups($query: IssueQuery!, $firstPerGroup: Int!) { issueGroups(query: $query, firstPerGroup: $firstPerGroup) { key subKey count estimateSum firstPage { ${PAGE} } } }`,
+  listIssues: `query ListIssues($query: IssueQuery!, $groupKey: String, $subGroupKey: String, $first: Int!, $after: String) { listIssues(query: $query, groupKey: $groupKey, subGroupKey: $subGroupKey, first: $first, after: $after) { ${PAGE} } }`,
+  listIssueIds: `query ListIssueIds($query: IssueQuery!, $limit: Int!) { listIssueIds(query: $query, limit: $limit) }`,
+  issuesByIds: `query IssuesByIds($workspaceId: PHID!, $ids: [PHID!]!) { issuesByIds(workspaceId: $workspaceId, ids: $ids) { ${ROW} } }`,
+  issueChildren: `query IssueChildren($workspaceId: PHID!, $parentIds: [PHID!]!, $includeArchived: Boolean!) { issueChildren(workspaceId: $workspaceId, parentIds: $parentIds, includeArchived: $includeArchived) { ${ROW} } }`,
+  issueRelations: `query IssueRelations($workspaceId: PHID!, $issueIds: [PHID!]!) { issueRelations(workspaceId: $workspaceId, issueIds: $issueIds) { id kind sourceStatusCategory targetStatusCategory source { ${REF} } target { ${REF} } } }`,
+  searchIssues: `query SearchIssues($workspaceId: PHID!, $text: String!, $projectId: PHID, $includeArchived: Boolean!, $first: Int!) { searchIssues(workspaceId: $workspaceId, text: $text, projectId: $projectId, includeArchived: $includeArchived, first: $first) { row { ${ROW} } rank titleMarked snippet snippetSource } }`,
   indexStatus: `query IndexStatus($workspaceId: PHID!) { indexStatus(workspaceId: $workspaceId) { state indexed total cursor error } }`,
   planRevisions: `query PlanRevisions($workspaceId: PHID!, $planId: PHID!, $revision: Int, $withBody: Boolean!, $first: Int!, $after: String) { planRevisions(workspaceId: $workspaceId, planId: $planId, revision: $revision, withBody: $withBody, first: $first, after: $after) { rows { revision revisionId title body charsAdded charsRemoved ${ACTOR} at operationId restoredFrom } endCursor hasMore } }`,
-  planActivity: `query PlanActivity($workspaceId: PHID!, $ticketId: PHID, $planId: PHID, $first: Int!, $after: String) { planActivity(workspaceId: $workspaceId, ticketId: $ticketId, planId: $planId, first: $first, after: $after) { rows { id ticketId planId planNumber operationId type family ${ACTOR} at summary } endCursor hasMore } }`,
+  planActivity: `query PlanActivity($workspaceId: PHID!, $issueId: PHID, $planId: PHID, $first: Int!, $after: String) { planActivity(workspaceId: $workspaceId, issueId: $issueId, planId: $planId, first: $first, after: $after) { rows { id issueId planId planNumber operationId type family ${ACTOR} at summary } endCursor hasMore } }`,
   indexChanges: `subscription IndexChanges($workspaceId: PHID!, $cursor: String) { indexChanges(workspaceId: $workspaceId, cursor: $cursor) { cursor changes { kind id projectId } reset } }`,
 } as const satisfies Record<OperationName, string>;
 
@@ -678,35 +675,35 @@ export function graphqlIndexApi(options: {
     clearDeadLetter: (input) => call("clearDeadLetter", input),
     resolveRef: (input) => call("resolveRef", input),
     firstSortKey: (input) => call("firstSortKey", input),
-    ticketCounts: (input) => call("ticketCounts", input),
-    ticketGroups: (input) =>
-      call("ticketGroups", {
+    issueCounts: (input) => call("issueCounts", input),
+    issueGroups: (input) =>
+      call("issueGroups", {
         query: input.query,
         firstPerGroup: input.firstPerGroup ?? 0,
       }),
-    listTickets: (input) =>
-      call("listTickets", {
+    listIssues: (input) =>
+      call("listIssues", {
         query: input.query,
         groupKey: input.groupKey ?? null,
         subGroupKey: input.subGroupKey ?? null,
         first: input.first ?? 50,
         after: input.after ?? null,
       }),
-    listTicketIds: (input) =>
-      call("listTicketIds", { query: input.query, limit: input.limit ?? 5000 }),
-    ticketsByIds: async (input) =>
-      input.ids.length === 0 ? [] : call("ticketsByIds", input),
-    ticketChildren: async (input) =>
+    listIssueIds: (input) =>
+      call("listIssueIds", { query: input.query, limit: input.limit ?? 5000 }),
+    issuesByIds: async (input) =>
+      input.ids.length === 0 ? [] : call("issuesByIds", input),
+    issueChildren: async (input) =>
       input.parentIds.length === 0
         ? []
-        : call("ticketChildren", {
+        : call("issueChildren", {
             ...input,
             includeArchived: input.includeArchived ?? false,
           }),
-    ticketRelations: async (input) =>
-      input.ticketIds.length === 0 ? [] : call("ticketRelations", input),
-    searchTickets: (input) =>
-      call("searchTickets", {
+    issueRelations: async (input) =>
+      input.issueIds.length === 0 ? [] : call("issueRelations", input),
+    searchIssues: (input) =>
+      call("searchIssues", {
         workspaceId: input.workspaceId,
         text: input.text,
         projectId: input.projectId ?? null,
@@ -726,7 +723,7 @@ export function graphqlIndexApi(options: {
     planActivity: (input) =>
       call("planActivity", {
         workspaceId: input.workspaceId,
-        ticketId: input.ticketId ?? null,
+        issueId: input.issueId ?? null,
         planId: input.planId ?? null,
         first: input.first ?? 100,
         after: input.after ?? null,

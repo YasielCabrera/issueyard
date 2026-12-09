@@ -1,8 +1,8 @@
 // The strings of GitHub sync: Settings → GitHub, Project settings →
-// Repositories and the ticket's GitHub entries (08 "UI").
+// Repositories and the issue's GitHub entries (08 "UI").
 export const githubStrings = {
-  "ticket.activity.githubChanged": "GitHub: {fields} changed",
-  "ticket.family.github": "GitHub",
+  "issue.activity.githubChanged": "GitHub: {fields} changed",
+  "issue.family.github": "GitHub",
   "github.field.title": "title",
   "github.field.description": "description",
   "github.field.status": "status",
@@ -52,7 +52,7 @@ export const githubStrings = {
   "github.installations.checkAgain": "Check again",
 
   "github.repositories.description":
-    "GitHub repositories whose GitHub issues sync with this project's tickets.",
+    "GitHub repositories whose GitHub issues sync with this project's issues.",
   "github.repositories.add": "Add repository",
   "github.repositories.bound":
     "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}",
@@ -71,7 +71,7 @@ export const githubStrings = {
   "github.repository.intake": "New GitHub issues land in",
   "github.repository.connection": "Connection",
   "github.repository.default": "Default repository",
-  "github.repository.publishNew": "Publish new tickets",
+  "github.repository.publishNew": "Publish new issues",
   "github.needsConnection": "Needs a connection",
   "github.chooseConnection": "Choose connection",
   "github.mode.twoWay": "Two-way",
@@ -79,14 +79,14 @@ export const githubStrings = {
   "github.mode.off": "Off",
   "github.modeSwitch.title": "Turn on two-way sync",
   "github.modeSwitch.body":
-    "{count, plural, =0 {No tracked ticket differs from GitHub.} one {# tracked ticket differs from GitHub.} other {# tracked tickets differ from GitHub.}}",
+    "{count, plural, =0 {No tracked issue differs from GitHub.} one {# tracked issue differs from GitHub.} other {# tracked issues differ from GitHub.}}",
   "github.modeSwitch.local": "Send local changes to GitHub",
   "github.modeSwitch.remote": "Replace local values with GitHub's",
   "github.remove.title": "Remove repository",
   "github.remove.body":
-    "Its tickets stop syncing and keep their content. Nothing changes on GitHub.",
+    "Its issues stop syncing and keep their content. Nothing changes on GitHub.",
   "github.add.description":
-    "Pick a repository the connection can read. Its open GitHub issues become tickets.",
+    "Pick a repository the connection can read. Its open GitHub issues become issues.",
   "github.add.search": "Search repositories",
   "github.add.boundElsewhere": "Bound to {key}",
   "github.add.githubIssuesDisabled": "GitHub issues off",
@@ -95,76 +95,76 @@ export const githubStrings = {
   "github.add.openGitHubIssues":
     "{count, plural, one {# open GitHub issue} other {# open GitHub issues}} to import",
   "github.add.resume":
-    "{count, plural, one {Resume tracking # ticket} other {Resume tracking # tickets}}",
+    "{count, plural, one {Resume tracking # issue} other {Resume tracking # issues}}",
   "github.add.import": "Import",
-  "ticket.github.stateTitle": "Change the issue on GitHub?",
-  "ticket.new.publish": "Publish to {repo}",
-  "ticket.github.state.open": "Open",
-  "ticket.github.state.closed": "Closed · {reason}",
-  "ticket.github.reason.completed": "completed",
-  "ticket.github.reason.notPlanned": "not planned",
-  "ticket.github.reason.duplicate": "duplicate",
-  "ticket.github.synced": "Synced {ago}",
-  "ticket.github.sending": "Sending to GitHub…",
-  "ticket.github.error": "Couldn't send to GitHub: {message}",
-  "ticket.github.held":
+  "issue.github.stateTitle": "Change the issue on GitHub?",
+  "issue.new.publish": "Publish to {repo}",
+  "issue.github.state.open": "Open",
+  "issue.github.state.closed": "Closed · {reason}",
+  "issue.github.reason.completed": "completed",
+  "issue.github.reason.notPlanned": "not planned",
+  "issue.github.reason.duplicate": "duplicate",
+  "issue.github.synced": "Synced {ago}",
+  "issue.github.sending": "Sending to GitHub…",
+  "issue.github.error": "Couldn't send to GitHub: {message}",
+  "issue.github.held":
     "Not sent to GitHub: changed by an agent that may not post",
-  "ticket.github.heldAfterAgent":
+  "issue.github.heldAfterAgent":
     "Not sent to GitHub: closed by automation after an agent's change",
-  "ticket.github.send": "Send to GitHub",
-  "ticket.github.retry": "Retry",
-  "ticket.github.cancel": "Cancel",
-  "ticket.github.off": "Sync off",
-  "ticket.github.import":
+  "issue.github.send": "Send to GitHub",
+  "issue.github.retry": "Retry",
+  "issue.github.cancel": "Cancel",
+  "issue.github.off": "Sync off",
+  "issue.github.import":
     "Imported from GitHub · read-only title and description",
-  "ticket.github.notSyncing": "Not syncing · {reason}",
-  "ticket.github.stopped.USER": "tracking stopped",
-  "ticket.github.stopped.DELETED": "deleted on GitHub",
-  "ticket.github.stopped.TRANSFERRED": "transferred on GitHub",
-  "ticket.github.stopped.MISSING": "can't be found on GitHub",
-  "ticket.github.stopped.REPOSITORY_REMOVED": "repository removed",
-  "ticket.github.stopped.DUPLICATE_LINK":
-    "another ticket tracks the GitHub issue",
-  "ticket.github.resume": "Resume tracking",
-  "ticket.github.publishing": "Publishing to {repo}…",
-  "ticket.github.publishFailed": "Couldn't publish to {repo}: {message}",
-  "ticket.github.conflict.title": "Title changed here and on GitHub.",
-  "ticket.github.conflict.description":
+  "issue.github.notSyncing": "Not syncing · {reason}",
+  "issue.github.stopped.USER": "tracking stopped",
+  "issue.github.stopped.DELETED": "deleted on GitHub",
+  "issue.github.stopped.TRANSFERRED": "transferred on GitHub",
+  "issue.github.stopped.MISSING": "can't be found on GitHub",
+  "issue.github.stopped.REPOSITORY_REMOVED": "repository removed",
+  "issue.github.stopped.DUPLICATE_LINK":
+    "another issue tracks the GitHub issue",
+  "issue.github.resume": "Resume tracking",
+  "issue.github.publishing": "Publishing to {repo}…",
+  "issue.github.publishFailed": "Couldn't publish to {repo}: {message}",
+  "issue.github.conflict.title": "Title changed here and on GitHub.",
+  "issue.github.conflict.description":
     "Description changed here and on GitHub.",
-  "ticket.github.conflict.both":
+  "issue.github.conflict.both":
     "Title and description changed here and on GitHub.",
-  "ticket.github.conflict.here": "Here",
-  "ticket.github.conflict.github": "On GitHub",
-  "ticket.github.conflict.mergedDescription": "Merged description",
-  "ticket.github.keepRemote": "Keep GitHub's",
-  "ticket.github.keepLocal": "Keep mine",
-  "ticket.github.merge": "Merge",
-  "ticket.github.saveMerge": "Save",
-  "ticket.github.refresh": "Refresh from GitHub",
-  "ticket.github.open": "Open on GitHub",
-  "ticket.github.stop": "Stop tracking",
-  "ticket.github.stopBody":
-    "{ref} stays on GitHub. This ticket stops syncing and won't be imported again.",
-  "ticket.github.publish": "Publish to GitHub",
-  "ticket.github.link": "Link GitHub issue",
-  "ticket.github.linkBody":
-    "Pick a GitHub issue of this project's repositories that no ticket tracks.",
-  "ticket.github.linkSearch": "Search GitHub issues",
-  "ticket.github.githubIssueNumber": "#{number}",
-  "ticket.github.keepWhich": "Which title and description to keep?",
-  "ticket.github.keepGitHub": "GitHub's",
-  "ticket.github.keepTicket": "This ticket's",
-  "ticket.github.linkSubmit": "Link",
-  "ticket.github.unposted": "Only in Issueyard · Connect GitHub to post it",
-  "ticket.github.closes": "This closes {ref} on GitHub.",
-  "ticket.github.reopens": "This reopens {ref} on GitHub.",
-  "ticket.github.dontAsk": "Don't ask again",
-  "ticket.github.stateCancel": "Cancel",
-  "ticket.github.stateContinue": "Continue",
+  "issue.github.conflict.here": "Here",
+  "issue.github.conflict.github": "On GitHub",
+  "issue.github.conflict.mergedDescription": "Merged description",
+  "issue.github.keepRemote": "Keep GitHub's",
+  "issue.github.keepLocal": "Keep mine",
+  "issue.github.merge": "Merge",
+  "issue.github.saveMerge": "Save",
+  "issue.github.refresh": "Refresh from GitHub",
+  "issue.github.open": "Open on GitHub",
+  "issue.github.stop": "Stop tracking",
+  "issue.github.stopBody":
+    "{ref} stays on GitHub. This issue stops syncing and won't be imported again.",
+  "issue.github.publish": "Publish to GitHub",
+  "issue.github.link": "Link GitHub issue",
+  "issue.github.linkBody":
+    "Pick a GitHub issue of this project's repositories that no issue tracks.",
+  "issue.github.linkSearch": "Search GitHub issues",
+  "issue.github.githubIssueNumber": "#{number}",
+  "issue.github.keepWhich": "Which title and description to keep?",
+  "issue.github.keepGitHub": "GitHub's",
+  "issue.github.keepIssue": "This issue's",
+  "issue.github.linkSubmit": "Link",
+  "issue.github.unposted": "Only in Issueyard · Connect GitHub to post it",
+  "issue.github.closes": "This closes {ref} on GitHub.",
+  "issue.github.reopens": "This reopens {ref} on GitHub.",
+  "issue.github.dontAsk": "Don't ask again",
+  "issue.github.stateCancel": "Cancel",
+  "issue.github.stateContinue": "Continue",
   "github.add.createLabels": "Create all now",
   "github.add.labelsCreated": "Labels created",
   "github.add.large":
-    "{count, plural, other {# open GitHub issues}} will become tickets. Import all of them?",
+    "{count, plural, other {# open GitHub issues}} will become issues. Import all of them?",
   "github.add.importAnyway": "Import all",
   "github.modeSwitch.pending":
     "Two-way sync is waiting for an answer: send local changes or take GitHub's values.",
@@ -191,10 +191,10 @@ export const githubStrings = {
   "github.webhook.lastDelivery": "Last delivery {time}",
   "github.webhook.noDelivery": "No delivery yet",
 
-  "file.opening": "Opening the ticket",
+  "file.opening": "Opening the issue",
   "file.notFound.title": "Attachment not found",
   "file.notFound.body":
-    "This link is wrong, or you can't read the ticket it belongs to.",
+    "This link is wrong, or you can't read the issue it belongs to.",
   "file.unreachable.title": "Can't reach the Switchboard",
   "file.unreachable.body": "Check your connection and open the link again.",
 } as const;

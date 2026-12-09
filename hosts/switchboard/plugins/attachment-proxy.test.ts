@@ -109,12 +109,12 @@ describe("attachment proxy", () => {
       text(res, 200, "bytes");
     });
     const base = await replica([empty, holder]);
-    const answer = await ask(base, `/attachments/${HASH}?documentId=ticket`);
+    const answer = await ask(base, `/attachments/${HASH}?documentId=issue`);
     expect(answer.status).toBe(200);
     expect(await answer.text()).toBe("bytes");
     expect(seen).toEqual([
       "Bearer alice",
-      `Bearer alice /attachments/${HASH}?documentId=ticket`,
+      `Bearer alice /attachments/${HASH}?documentId=issue`,
     ]);
   });
 

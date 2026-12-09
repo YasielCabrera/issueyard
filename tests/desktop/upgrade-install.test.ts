@@ -13,7 +13,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { seedTracker } from "../../scripts/seed/tracker.js";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import {
@@ -46,7 +46,7 @@ const hash = createHash("sha256").update(BYTES).digest("hex");
 type Seeded = {
   workspaceId: string;
   projectId: string;
-  ticketId: string;
+  issueId: string;
   key: string;
   comment: string;
 };
@@ -147,18 +147,18 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       );
     }
 
-    /** A numbered ticket with a comment and an attachment, as the owner. */
+    /** A numbered issue with a comment and an attachment, as the owner. */
     async function seed(stack: DesktopStack): Promise<Seeded> {
       await claimAndDelegate(stack);
       const { workspaceId, projectIds } = await seedTracker(
         { url: stack.switchboardUrl, owner, renown },
-        { seed: 1514, tickets: 1, projects: 1, members: 0 },
+        { seed: 1514, issues: 1, projects: 1, members: 0 },
       );
       const projectId = projectIds[0];
       const listed = await waitFor(async () => {
-        const rows = await listTickets(stack, workspaceId, projectId);
+        const rows = await listIssues(stack, workspaceId, projectId);
         return rows[0]?.key ? rows[0] : undefined;
-      }, "the numbered ticket");
+      }, "the numbered issue");
       const comment = `a comment that must survive ${randomUUID()}`;
       const at = new Date().toISOString();
       const execute = (action: {
@@ -185,7 +185,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           },
         );
       await execute(
-        Ticket.actions.addComment({
+        Issue.actions.addComment({
           id: randomUUID(),
           body: comment,
           internal: false,
@@ -193,7 +193,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
         }),
       );
       await execute(
-        Ticket.actions.addAttachment({
+        Issue.actions.addAttachment({
           id: randomUUID(),
           ref: `attachment://v1:${hash}`,
           name: "survivor.txt",
@@ -234,13 +234,13 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       return {
         workspaceId,
         projectId,
-        ticketId: listed.id,
+        issueId: listed.id,
         key: listed.key!,
         comment,
       };
     }
 
-    async function listTickets(
+    async function listIssues(
       stack: DesktopStack,
       workspaceId: string,
       projectId: string,
@@ -255,7 +255,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           },
           body: JSON.stringify({
             query: `query ($w: PHID!, $p: PHID) {
-              listTickets(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }, first: 10) {
+              listIssues(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }, first: 10) {
                 rows { id key }
               }
             }`,
@@ -264,22 +264,22 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
         },
       );
       const body = (await response.json()) as {
-        data?: { listTickets: { rows: { id: string; key: string | null }[] } };
+        data?: { listIssues: { rows: { id: string; key: string | null }[] } };
       };
-      return body.data?.listTickets.rows ?? [];
+      return body.data?.listIssues.rows ?? [];
     }
 
-    /** Asserts the ticket, its comment, and the attachment's bytes read back. */
+    /** Asserts the issue, its comment, and the attachment's bytes read back. */
     async function expectDataIntact(stack: DesktopStack, seeded: Seeded) {
       const rows = await waitFor(async () => {
-        const found = await listTickets(
+        const found = await listIssues(
           stack,
           seeded.workspaceId,
           seeded.projectId,
         );
         return found.length > 0 ? found : undefined;
-      }, "the ticket in the read model");
-      expect(rows).toEqual([{ id: seeded.ticketId, key: seeded.key }]);
+      }, "the issue in the read model");
+      expect(rows).toEqual([{ id: seeded.issueId, key: seeded.key }]);
       const { document } = await reactor<{
         document: {
           document: {
@@ -294,7 +294,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       }>(
         stack,
         `query ($id: String!) { document(identifier: $id) { document { state } } }`,
-        { id: seeded.ticketId },
+        { id: seeded.issueId },
       );
       const { comments, attachments } = document.document.state.global;
       expect(comments.map((c) => c.body)).toEqual([seeded.comment]);
@@ -302,7 +302,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
         `attachment://v1:${hash}`,
       ]);
       const download = await fetch(
-        `${stack.switchboardUrl}/attachments/${hash}?documentId=${seeded.ticketId}`,
+        `${stack.switchboardUrl}/attachments/${hash}?documentId=${seeded.issueId}`,
         { headers: { authorization: `Bearer ${await owner.bearerToken()}` } },
       );
       expect(download.status).toBe(200);
@@ -311,7 +311,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
 
     // AC 15-14
     it(
-      "keeps every ticket, comment and attachment, migrates at the first start and keeps a copy until the next successful one",
+      "keeps every issue, comment and attachment, migrates at the first start and keeps a copy until the next successful one",
       async () => {
         let seeded: Seeded;
         let stack = await startDesktopStack(options());

@@ -2,7 +2,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action } from "document-model";
 import { afterEach, describe, expect, it } from "vitest";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import { ROSTERS } from "../../tests/harness/operations/documents.js";
 import {
   ALICE,
@@ -70,13 +70,13 @@ function setup(
           info: () => Promise.resolve(workspace),
         },
         {
-          ticketsInStatus: () => Promise.resolve([]),
-          ticketsWithLabel: () => Promise.resolve([]),
+          issuesInStatus: () => Promise.resolve([]),
+          issuesWithLabel: () => Promise.resolve([]),
           relationsTo: () => Promise.resolve([]),
           childrenOf: () => Promise.resolve([]),
           archiveCandidates: () => Promise.resolve([]),
-          ticketsInCycle: () => Promise.resolve([]),
-          ticketsInInitiative: () => Promise.resolve([]),
+          issuesInCycle: () => Promise.resolve([]),
+          issuesInInitiative: () => Promise.resolve([]),
           ...lookups,
         },
         {
@@ -92,14 +92,14 @@ function setup(
   };
 }
 
-const memberTicket = (
+const memberIssue = (
   policy: { grants: unknown[]; creator?: unknown },
   id = "t1",
 ) =>
   fixture({
     documentId: id,
-    documentType: "issueyard/ticket",
-    type: "INIT_TICKET",
+    documentType: "issueyard/issue",
+    type: "INIT_ISSUE",
     signer: { address: ALICE, appKey: ALICE_KEY },
     state: { projectId: "p1" },
     scopes: { auth: policy, header: { revision: { auth: 0 } } },
@@ -107,11 +107,11 @@ const memberTicket = (
 
 describe("automation", () => {
   // AC 04-17
-  it("adopts a member's ticket born with the template once, before any other auth operation", async () => {
+  it("adopts a member's issue born with the template once, before any other auth operation", async () => {
     const { sent, service } = setup();
     const instances = [await service(), await service(), await service()];
-    const policy = ticketPolicy(ROSTERS, BOT_ADDRESS);
-    const created = memberTicket(policy);
+    const policy = issuePolicy(ROSTERS, BOT_ADDRESS);
+    const created = memberIssue(policy);
     for (const instance of instances) {
       await instance.onOperations([created]);
       await instance.onOperations([created]);
@@ -124,31 +124,31 @@ describe("automation", () => {
     expect(new Set(sent.map((s) => s.documentId))).toEqual(new Set(["t1"]));
   });
 
-  it("leaves an off-template ticket and a workspace it doesn't own unadopted", async () => {
-    const policy = ticketPolicy(ROSTERS, BOT_ADDRESS);
+  it("leaves an off-template issue and a workspace it doesn't own unadopted", async () => {
+    const policy = issuePolicy(ROSTERS, BOT_ADDRESS);
     const owner = setup();
     const automation = await owner.service();
     await automation.onOperations([
-      memberTicket(
+      memberIssue(
         { grants: policy.grants, creator: { address: ALICE } },
         "creator",
       ),
-      memberTicket({ grants: policy.grants.slice(2) }, "fewer"),
+      memberIssue({ grants: policy.grants.slice(2) }, "fewer"),
     ]);
     expect(owner.sent).toEqual([]);
     const replica = setup({}, "did:key:replica");
-    await (await replica.service()).onOperations([memberTicket(policy)]);
+    await (await replica.service()).onOperations([memberIssue(policy)]);
     expect(replica.sent).toEqual([]);
   });
 
-  it("moves a deleted status's tickets to its replacement and removes a deleted label", async () => {
+  it("moves a deleted status's issues to its replacement and removes a deleted label", async () => {
     const { sent, service } = setup({
-      ticketsInStatus: () =>
+      issuesInStatus: () =>
         Promise.resolve([
           { id: "t1", sort_key: "a1" },
           { id: "t2", sort_key: "a2" },
         ]),
-      ticketsWithLabel: () => Promise.resolve([{ id: "t3" }]),
+      issuesWithLabel: () => Promise.resolve([{ id: "t3" }]),
     });
     const automation = await service();
     const deletion = fixture({
@@ -184,15 +184,15 @@ describe("automation", () => {
     ]);
   });
 
-  it("removes relations to a deleted ticket and clears its children's parent", async () => {
+  it("removes relations to a deleted issue and clears its children's parent", async () => {
     const { sent, service } = setup({
       relationsTo: () =>
-        Promise.resolve([{ ticket_id: "t2", id: "r1", project_id: "p1" }]),
+        Promise.resolve([{ issue_id: "t2", id: "r1", project_id: "p1" }]),
       childrenOf: () => Promise.resolve([{ id: "t3", project_id: "p1" }]),
     });
     const deleted = fixture({
       documentId: "t1",
-      documentType: "issueyard/ticket",
+      documentType: "issueyard/issue",
       type: "DELETE_DOCUMENT",
       scope: "document",
       input: { documentId: "t1" },

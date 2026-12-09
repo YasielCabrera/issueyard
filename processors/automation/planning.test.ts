@@ -62,13 +62,13 @@ function setup(lookups: Partial<IndexLookups>, hostKey = BOT_KEY) {
           info: () => Promise.resolve(workspace),
         },
         {
-          ticketsInStatus: () => Promise.resolve([]),
-          ticketsWithLabel: () => Promise.resolve([]),
+          issuesInStatus: () => Promise.resolve([]),
+          issuesWithLabel: () => Promise.resolve([]),
           relationsTo: () => Promise.resolve([]),
           childrenOf: () => Promise.resolve([]),
           archiveCandidates: () => Promise.resolve([]),
-          ticketsInCycle: () => Promise.resolve([]),
-          ticketsInInitiative: () => Promise.resolve([]),
+          issuesInCycle: () => Promise.resolve([]),
+          issuesInInitiative: () => Promise.resolve([]),
           ...lookups,
         },
         {
@@ -108,9 +108,9 @@ const members = (ids: string[]) => ids.map((id) => ({ id, project_id: "p1" }));
 
 describe("planning cleanup", () => {
   // AC 09-8
-  it("clears the cycle of every ticket in it in one run, once per deleting operation", async () => {
+  it("clears the cycle of every issue in it in one run, once per deleting operation", async () => {
     const { sent, service } = setup({
-      ticketsInCycle: (projectId, cycleId) =>
+      issuesInCycle: (projectId, cycleId) =>
         Promise.resolve(
           projectId === "p1" && cycleId === "c1"
             ? members(["t1", "t2", "t3"])
@@ -134,9 +134,9 @@ describe("planning cleanup", () => {
   });
 
   // AC 09-8
-  it("clears the initiative of every ticket when the initiative document is deleted", async () => {
+  it("clears the initiative of every issue when the initiative document is deleted", async () => {
     const { sent, service } = setup({
-      ticketsInInitiative: (id) =>
+      issuesInInitiative: (id) =>
         Promise.resolve(id === "i1" ? members(["t1", "t2"]) : []),
     });
     const automation = await service();
@@ -156,8 +156,8 @@ describe("planning cleanup", () => {
 
   it("does nothing on a Switchboard that doesn't own the workspace, or for a failed delete", async () => {
     const lookups: Partial<IndexLookups> = {
-      ticketsInCycle: () => Promise.resolve(members(["t1"])),
-      ticketsInInitiative: () => Promise.resolve(members(["t1"])),
+      issuesInCycle: () => Promise.resolve(members(["t1"])),
+      issuesInInitiative: () => Promise.resolve(members(["t1"])),
     };
     const replica = setup(lookups, "did:key:replica");
     await (

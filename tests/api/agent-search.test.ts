@@ -1,4 +1,4 @@
-// iy_search over tickets and plans (10 "Discovery", criterion 14). Plans
+// iy_search over issues and plans (10 "Discovery", criterion 14). Plans
 // are found from the index's `plans` rows, by ref or title, never by body.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -17,7 +17,7 @@ import {
 } from "../harness/tracker/index.js";
 
 type Search = {
-  tickets: { ticket: { ref: string; title: string }; snippet?: string }[];
+  issues: { issue: { ref: string; title: string }; snippet?: string }[];
   plans: { ref: string; title: string }[];
 };
 
@@ -46,40 +46,40 @@ afterAll(async () => {
 }, 30_000);
 
 describe("iy_search", () => {
-  it("ranks tickets by full text, with a snippet of the match", async () => {
-    await callChecked(agent, "iy_ticket_create", {
+  it("ranks issues by full text, with a snippet of the match", async () => {
+    await callChecked(agent, "iy_issue_create", {
       title: "Ship the importer",
       project: "IY",
       description: "Move every quokka record across before the freeze.",
     });
     const found = await until(
       () => search({ query: "quokka" }),
-      (value) => value.tickets.length > 0,
+      (value) => value.issues.length > 0,
       10_000,
     );
-    expect(found.tickets[0].ticket.title).toBe("Ship the importer");
-    expect(found.tickets[0].snippet).toContain("**quokka**");
+    expect(found.issues[0].issue.title).toBe("Ship the importer");
+    expect(found.issues[0].snippet).toContain("**quokka**");
   }, 15_000);
 
   // AC 10-14
-  it("lists a ticket's plans for IY-n/, and finds a plan by a title word but not a body word", async () => {
-    const ticket = structured<{ ticket: { ref: string } }>(
-      await callChecked(agent, "iy_ticket_create", {
+  it("lists an issue's plans for IY-n/, and finds a plan by a title word but not a body word", async () => {
+    const issue = structured<{ issue: { ref: string } }>(
+      await callChecked(agent, "iy_issue_create", {
         title: "Planned work",
         project: "IY",
       }),
-    ).ticket;
+    ).issue;
     for (const [title, body] of [
       ["Rollout checklist", "Only the body says zebra."],
       ["Database migration", "Steps."],
     ])
       await callChecked(agent, "iy_plan_create", {
-        ticket: ticket.ref,
+        issue: issue.ref,
         title,
         body,
       });
     const listed = await until(
-      () => search({ query: `${ticket.ref}/`, kinds: ["ticket", "plan"] }),
+      () => search({ query: `${issue.ref}/`, kinds: ["issue", "plan"] }),
       (value) =>
         value.plans.length === 2 &&
         value.plans.every((plan) => !plan.ref.includes("·")),
@@ -90,8 +90,8 @@ describe("iy_search", () => {
       "Rollout checklist",
     ]);
     expect(listed.plans.map((plan) => plan.ref).sort()).toEqual([
-      `${ticket.ref}/P1`,
-      `${ticket.ref}/P2`,
+      `${issue.ref}/P1`,
+      `${issue.ref}/P2`,
     ]);
 
     const byTitle = await until(
@@ -102,9 +102,9 @@ describe("iy_search", () => {
     expect(byTitle.plans.map((plan) => plan.title)).toEqual([
       "Rollout checklist",
     ]);
-    expect(byTitle.tickets).toEqual([]);
+    expect(byTitle.issues).toEqual([]);
     expect(
-      (await search({ query: "zebra", kinds: ["ticket", "plan"] })).plans,
+      (await search({ query: "zebra", kinds: ["issue", "plan"] })).plans,
     ).toEqual([]);
   }, 30_000);
 });

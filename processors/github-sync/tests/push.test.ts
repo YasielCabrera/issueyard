@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Project } from "../../../document-models/project/index.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import type { RepoState } from "../../../tests/harness/github/index.js";
 import {
   ALICE,
@@ -46,9 +46,9 @@ const patches = (number = 1) =>
     path: new RegExp(`/issues/${number}$`),
   });
 
-async function setStatus(ticketId: string, statusId: string) {
-  await world.as(ALICE, ticketId, [
-    Ticket.actions.setStatus({ statusId, sortKey: "a0", at: at() }),
+async function setStatus(issueId: string, statusId: string) {
+  await world.as(ALICE, issueId, [
+    Issue.actions.setStatus({ statusId, sortKey: "a0", at: at() }),
   ]);
 }
 
@@ -56,10 +56,10 @@ describe("field pushes", () => {
   // AC 08-11
   it("pushes a local title edit within 15 s after the last keystroke stops", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     for (const title of ["F", "Fi", "Fix", "Fix login"]) {
-      await world.as(ALICE, ticket.id, [
-        Ticket.actions.setTitle({ title, at: at() }),
+      await world.as(ALICE, issue.id, [
+        Issue.actions.setTitle({ title, at: at() }),
       ]);
       await world.advance(1_000, 1_000);
     }
@@ -70,7 +70,7 @@ describe("field pushes", () => {
     }
     expect(patches()).toHaveLength(1);
     expect(patches()[0].body).toEqual({ title: "Fix login" });
-    const github = world.ticket(ticket.id).github!;
+    const github = world.issue(issue.id).github!;
     expect(github.base.title).toBe("Fix login");
     expect(github.remoteUpdatedAt).toBe(repo.issues[0].updated_at);
   });
@@ -78,14 +78,14 @@ describe("field pushes", () => {
   // AC 08-20
   it("sends nothing to GitHub for moves between Backlog, Todo and In Progress", async () => {
     await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     const from = world.github.log.length;
     for (const status of [
       "status-todo",
       "status-in-progress",
       "status-backlog",
     ])
-      await setStatus(ticket.id, status);
+      await setStatus(issue.id, status);
     await world.advance(30_000, 1_000);
     expect(
       world.github.log
@@ -95,7 +95,7 @@ describe("field pushes", () => {
   });
 
   // AC 08-19
-  it("closes with the reason of the status and moves a ticket reopened on GitHub to the default UNSTARTED status", async () => {
+  it("closes with the reason of the status and moves an issue reopened on GitHub to the default UNSTARTED status", async () => {
     const { repo } = await imported({ count: 3 });
     await world.as(ALICE, world.projectId, [
       Project.actions.addStatus({
@@ -117,13 +117,13 @@ describe("field pushes", () => {
       [3, "status-duplicate", "duplicate"],
     ] as const;
     for (const [number, status] of cases)
-      await setStatus(world.ticketOfGitHubIssue(number)!.id, status);
+      await setStatus(world.issueOfGitHubIssue(number)!.id, status);
     await world.advance(5_000, 1_000);
     for (const [number, , reason] of cases) {
       const githubIssue = repo.issues.find((item) => item.number === number)!;
       expect(githubIssue.state).toBe("closed");
       expect(githubIssue.state_reason).toBe(reason);
-      expect(world.ticketOfGitHubIssue(number)!.github!.base.state).toBe(
+      expect(world.issueOfGitHubIssue(number)!.github!.base.state).toBe(
         "CLOSED",
       );
     }
@@ -131,7 +131,7 @@ describe("field pushes", () => {
     world.clock.advance(60_000);
     world.github.editGitHubIssue(repo, 1, { state: "open" });
     await poll();
-    expect(world.ticketOfGitHubIssue(1)!.statusId).toBe("status-todo");
+    expect(world.issueOfGitHubIssue(1)!.statusId).toBe("status-todo");
     expect(patches(1)).toHaveLength(1);
   });
 
@@ -146,11 +146,11 @@ describe("field pushes", () => {
         at: at(),
       }),
     ]);
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     world.clock.advance(1_000);
     world.github.editGitHubIssue(repo, 1, { labels: ["B"] });
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.addLabel({ labelId: "label-a", at: at() }),
+    await world.as(ALICE, issue.id, [
+      Issue.actions.addLabel({ labelId: "label-a", at: at() }),
     ]);
     await world.advance(15_000, 1_000);
     await poll();
@@ -160,7 +160,7 @@ describe("field pushes", () => {
         (id) =>
           world.projectView().labels.find((label) => label.id === id)!.name,
       );
-    expect(names(world.ticket(ticket.id).labelIds).sort()).toEqual(["A", "B"]);
+    expect(names(world.issue(issue.id).labelIds).sort()).toEqual(["A", "B"]);
     expect(repo.issues[0].labels.map((label) => label.name).sort()).toEqual([
       "A",
       "B",
@@ -168,14 +168,14 @@ describe("field pushes", () => {
     expect(repo.labels.find((label) => label.name === "A")!.color).toBe(
       "123456",
     );
-    expect(world.ticket(ticket.id).github!.conflict).toBeNull();
+    expect(world.issue(issue.id).github!.conflict).toBeNull();
     expect(
       world.github.requests({ method: "POST", path: /\/labels$/ }),
     ).toHaveLength(1);
   });
 
   // AC 08-24
-  it("sends no PATCH for a ticket after an inbound change", async () => {
+  it("sends no PATCH for an issue after an inbound change", async () => {
     const { repo } = await imported();
     world.github.editGitHubIssue(repo, 1, {
       title: "From GitHub",
@@ -184,7 +184,7 @@ describe("field pushes", () => {
       state: "closed",
     });
     await poll();
-    expect(world.ticketOfGitHubIssue(1)!.title).toBe("From GitHub");
+    expect(world.issueOfGitHubIssue(1)!.title).toBe("From GitHub");
     await world.advance(5 * 60_000, 5_000);
     expect(patches(1)).toEqual([]);
     expect(
@@ -198,7 +198,7 @@ describe("field pushes", () => {
   // AC 08-14
   it("merges a description GitHub changed between the pre-read and the PATCH without a second PATCH", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     const githubIssue = repo.issues[0];
     let first = true;
     world.github.on("PATCH", /\/issues\/1$/, (request) => {
@@ -214,21 +214,21 @@ describe("field pushes", () => {
         body: world.github.githubIssueJson(repo, githubIssue),
       };
     });
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.setTitle({ title: "Pushed title", at: at() }),
+    await world.as(ALICE, issue.id, [
+      Issue.actions.setTitle({ title: "Pushed title", at: at() }),
     ]);
-    const before = world.ticket(ticket.id).github!.remoteUpdatedAt;
+    const before = world.issue(issue.id).github!.remoteUpdatedAt;
     await world.advance(15_000, 1_000);
 
     expect(githubIssue.title).toBe("Pushed title");
-    const after = world.ticket(ticket.id);
+    const after = world.issue(issue.id);
     expect(after.description).toBe("Edited on GitHub");
     expect(patches()).toHaveLength(1);
     expect(after.github!.remoteUpdatedAt).toBe(githubIssue.updated_at);
     expect(after.github!.remoteUpdatedAt).not.toBe(before);
 
     const operations = (
-      world.docs.get(ticket.id)!.operations as Record<
+      world.docs.get(issue.id)!.operations as Record<
         string,
         { action: { type: string; input: { remoteUpdatedAt?: string } } }[]
       >
@@ -252,14 +252,14 @@ describe("field pushes", () => {
     world.github.rate.remaining = 900;
     await poll();
     const from = world.github.log.length;
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     world.github.editGitHubIssue(repo, 2, { title: "Unseen while paused" });
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.setTitle({ title: "Pushed while paused", at: at() }),
+    await world.as(ALICE, issue.id, [
+      Issue.actions.setTitle({ title: "Pushed while paused", at: at() }),
     ]);
     await world.advance(60_000, 5_000);
     expect(repo.issues[0].title).toBe("Pushed while paused");
-    expect(world.ticketOfGitHubIssue(2)!.title).toBe("Issue 2");
+    expect(world.issueOfGitHubIssue(2)!.title).toBe("Issue 2");
     expect(
       world.github.log
         .slice(from)
@@ -273,7 +273,7 @@ describe("field pushes", () => {
   // AC 08-32
   it("sends only GET requests in IMPORT mode, whatever changes locally", async () => {
     await imported({ syncMode: "IMPORT" });
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     await world.as(ALICE, world.projectId, [
       Project.actions.createLabel({
         id: "label-a",
@@ -282,14 +282,14 @@ describe("field pushes", () => {
         at: at(),
       }),
     ]);
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.addLabel({ labelId: "label-a", at: at() }),
-      Ticket.actions.setStatus({
+    await world.as(ALICE, issue.id, [
+      Issue.actions.addLabel({ labelId: "label-a", at: at() }),
+      Issue.actions.setStatus({
         statusId: "status-done",
         sortKey: "a0",
         at: at(),
       }),
-      Ticket.actions.addComment({
+      Issue.actions.addComment({
         id: "comment-1",
         body: "Local only",
         internal: false,
@@ -300,7 +300,7 @@ describe("field pushes", () => {
     expect(
       world.github.requests().filter((request) => request.method !== "GET"),
     ).toEqual([]);
-    expect(world.ticket(ticket.id).labelIds).toContain("label-a");
+    expect(world.issue(issue.id).labelIds).toContain("label-a");
   });
 });
 
@@ -308,8 +308,8 @@ describe("guards", () => {
   // AC 08-13
   it("keeps a local title edit that lands between the merge's read and APPLY_REMOTE, and raises the conflict in the same run", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
-    const before = world.ticket(ticket.id).github!;
+    const issue = world.issueOfGitHubIssue(1)!;
+    const before = world.issue(issue.id).github!;
     world.github.editGitHubIssue(repo, 1, {
       title: "GitHub title",
       labels: ["bug"],
@@ -320,12 +320,12 @@ describe("guards", () => {
     ports.execute = async (id, actions) => {
       if (
         !raced &&
-        id === ticket.id &&
+        id === issue.id &&
         actions.some((action) => action.type === "APPLY_REMOTE")
       ) {
         raced = true;
-        await world.as(ALICE, ticket.id, [
-          Ticket.actions.setTitle({ title: "Local title", at: at() }),
+        await world.as(ALICE, issue.id, [
+          Issue.actions.setTitle({ title: "Local title", at: at() }),
         ]);
       }
       return execute(id, actions);
@@ -333,7 +333,7 @@ describe("guards", () => {
     await poll();
     ports.execute = execute;
 
-    const after = world.ticket(ticket.id);
+    const after = world.issue(issue.id);
     expect(raced).toBe(true);
     expect(after.title).toBe("Local title");
     expect(after.github!.base.title).toBe(before.base.title);

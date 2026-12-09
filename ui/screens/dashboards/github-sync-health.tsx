@@ -1,5 +1,5 @@
 // `github_sync_health` (11 "Widget catalog"): per bound repository its mode,
-// last sync, last error, open GitHub issues and tickets with conflicts. Mode and last
+// last sync, last error, open GitHub issues and issues with conflicts. Mode and last
 // error come from the project documents this device holds; the last sync and
 // open GitHub issues from the github-sync status route when the owner answers, else
 // as of the last error change; conflicts from `githubConflictCounts`.

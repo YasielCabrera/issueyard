@@ -44,11 +44,11 @@ export type InboxItem = {
   snoozedUntil: string | null;
   projectId: string | null;
   projectKey: string | null;
-  ticketId: string | null;
-  ticketKey: string | null;
-  ticketTitle: string | null;
-  ticketStatusId: string | null;
-  ticketArchived: boolean;
+  issueId: string | null;
+  issueKey: string | null;
+  issueTitle: string | null;
+  issueStatusId: string | null;
+  issueArchived: boolean;
   planId: string | null;
   planNumber: number | null;
   commentId: string | null;
@@ -105,7 +105,7 @@ export interface InboxApi {
   remove(workspaceId: string, ids: string[]): Promise<number>;
   removeWhere(
     workspaceId: string,
-    kind: "READ" | "COMPLETED_TICKETS",
+    kind: "READ" | "COMPLETED_ISSUES",
   ): Promise<number>;
   setAutoWatch(workspaceId: string, autoWatch: boolean | null): Promise<void>;
   /** Calls `onCount` for each `inboxChanged` push; returns the stop function. */

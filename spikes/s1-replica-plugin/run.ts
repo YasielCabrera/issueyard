@@ -5,7 +5,7 @@
 // Docker; see README.md.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { REPO_ROOT } from "../../tests/harness/switchboard/index.js";
 import { powerhouseVersion } from "../q02/enforced.js";
 import {
@@ -46,7 +46,7 @@ try {
     20_000,
   );
   check(
-    "owner numbered its tickets",
+    "owner numbered its issues",
     ownerRows.filter((row) => row.key).length === 3,
     ownerRows.map((row) => row.key),
   );
@@ -88,8 +88,8 @@ try {
 
   const restartedAt = Date.now();
   await replica.stop();
-  const fourth = await owner.createTicket(workspace, projectId, "ticket 4");
-  ids["ticket-4"] = fourth;
+  const fourth = await owner.createIssue(workspace, projectId, "issue 4");
+  ids["issue-4"] = fourth;
   replica = await startReplica(owner, { dataDir });
   current = replica;
   report.replicaRestartSeconds = seconds(restartedAt);
@@ -112,7 +112,7 @@ try {
     60_000,
   );
   check(
-    "1e the ticket the owner made while the replica was down arrives after the restart",
+    "1e the issue the owner made while the replica was down arrives after the restart",
     caughtUp === true,
     {
       owner: await countsFor(owner.switchboard, ids),
@@ -128,7 +128,7 @@ try {
     60_000,
   );
   check(
-    "2a ticket-index fills on the replica: its list shows the owner's keys",
+    "2a issue-index fills on the replica: its list shows the owner's keys",
     replicaRows.filter((row) => row.key).length === 4,
     {
       owner: (await listRows(owner.switchboard, alice, workspace.workspaceId))
@@ -139,20 +139,20 @@ try {
         .sort((a, b) => a.localeCompare(b)),
     },
   );
-  // A day's work on the owner: new tickets, edits. The replica's allocator
+  // A day's work on the owner: new issues, edits. The replica's allocator
   // and automation must not add an operation of their own.
   for (let n = 5; n <= 7; n += 1) {
-    ids[`ticket-${n}`] = await owner.createTicket(
+    ids[`issue-${n}`] = await owner.createIssue(
       workspace,
       projectId,
-      `ticket ${n}`,
+      `issue ${n}`,
     );
   }
   const edit = await owner.switchboard.client.write.execute(
-    ids["ticket-1"] ?? "",
+    ids["issue-1"] ?? "",
     "main",
     [
-      Ticket.actions.setTitle({
+      Issue.actions.setTitle({
         title: "renamed on the owner",
         at: new Date().toISOString(),
       }),

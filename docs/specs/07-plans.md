@@ -1,12 +1,12 @@
 # Plans
 
-A plan is a Markdown document attached to a ticket that says how to do the work. Agents write plans, people review them, comment on passages and mark them Ready, and agents revise them. The `issueyard/plan` model, its fields and its operations are in [03-domain-model.md](03-domain-model.md#plan-issueyardplan). The agent tools are in [10-agent-api.md](10-agent-api.md#tools).
+A plan is a Markdown document attached to an issue that says how to do the work. Agents write plans, people review them, comment on passages and mark them Ready, and agents revise them. The `issueyard/plan` model, its fields and its operations are in [03-domain-model.md](03-domain-model.md#plan-issueyardplan). The agent tools are in [10-agent-api.md](10-agent-api.md#tools).
 
 The plan rules come from Vetra Code's ticket plans. New in Issueyard: per-person attribution, revision history with restore, and defined behavior for an edit that loses a merge after offline work.
 
 ## Summary
 
-- One Powerhouse document per plan, tied to its ticket by `ticketId`. A ticket has any number of plans, numbered `P1`, `P2`, … within the ticket. `IY-42/P1` names one.
+- One Powerhouse document per plan, tied to its issue by `issueId`. An issue has any number of plans, numbered `P1`, `P2`, … within the issue. `IY-42/P1` names one.
 - `revision` counts content versions. It bumps only when the title or body changes.
 - Content changes are compare-and-set. `UPDATE_PLAN` carries `expectedRevision` and `expectedRevisionId`, and the reducer refuses a content change made against an older revision.
 - Agents edit with find/replace `edits`. People edit in the editor, which autosaves.
@@ -18,7 +18,7 @@ The plan rules come from Vetra Code's ticket plans. New in Issueyard: per-person
 
 | Field | Behavior |
 |---|---|
-| `ticketId` | Set by `INIT_PLAN` and never changes. Moving the ticket keeps its plans; their refs follow the ticket's new key. |
+| `issueId` | Set by `INIT_PLAN` and never changes. Moving the issue keeps its plans; their refs follow the issue's new key. |
 | `number` | `null` until the allocator assigns it ([Numbering](#numbering-and-references)). |
 | `title` | 1–500 characters, trimmed. |
 | `body` | Markdown, at most 100,000 characters. May be empty. |
@@ -39,25 +39,25 @@ The plan rules come from Vetra Code's ticket plans. New in Issueyard: per-person
 
 ## Numbering and references
 
-Plan numbers use the same allocator as ticket numbers ([architecture](02-architecture.md#identifiers-and-the-allocator)):
+Plan numbers use the same allocator as issue numbers ([architecture](02-architecture.md#identifiers-and-the-allocator)):
 
-1. Creating a plan creates a plan document with `INIT_PLAN {ticketId, title, body, revisionId, actorLabel?, at}` and `number: null`.
-2. The allocator on the owning Switchboard sees the new plan, takes the ticket's next plan number from its own table in one transaction (idempotent by plan id), and dispatches `ASSIGN_PLAN_NUMBER` to the plan and `REGISTER_PLAN {planId, number}` to the ticket.
-3. The plan reducer refuses a second `ASSIGN_PLAN_NUMBER`. The ticket reducer refuses a number that `plans` already holds.
-4. Numbers start at 1 per ticket and are never reused, including after a plan is deleted.
+1. Creating a plan creates a plan document with `INIT_PLAN {issueId, title, body, revisionId, actorLabel?, at}` and `number: null`.
+2. The allocator on the owning Switchboard sees the new plan, takes the issue's next plan number from its own table in one transaction (idempotent by plan id), and dispatches `ASSIGN_PLAN_NUMBER` to the plan and `REGISTER_PLAN {planId, number}` to the issue.
+3. The plan reducer refuses a second `ASSIGN_PLAN_NUMBER`. The issue reducer refuses a number that `plans` already holds.
+4. Numbers start at 1 per issue and are never reused, including after a plan is deleted.
 
-Until the number arrives, the UI and the API show a provisional ref built from the plan's document id: `IY-42/P·a1b2`, or `IY-·k3f9/P·a1b2` when the ticket has no number either. A provisional ref is accepted wherever a plan ref is. On the owner the number arrives within a second. A plan created on a device offline from the owner keeps its provisional ref until it reconnects.
+Until the number arrives, the UI and the API show a provisional ref built from the plan's document id: `IY-42/P·a1b2`, or `IY-·k3f9/P·a1b2` when the issue has no number either. A provisional ref is accepted wherever a plan ref is. On the owner the number arrives within a second. A plan created on a device offline from the owner keeps its provisional ref until it reconnects.
 
 A plan can be named by:
 
 | Form | Example | Resolves through |
 |---|---|---|
-| Ticket key and plan number | `IY-42/P1` | The ticket, then `PlanEntry.number`. `P` is case-insensitive. |
-| GitHub issue and plan number | `acme/api#123/P1` | The ticket linked to that GitHub issue |
+| Issue key and plan number | `IY-42/P1` | The issue, then `PlanEntry.number`. `P` is case-insensitive. |
+| GitHub issue and plan number | `acme/api#123/P1` | The issue linked to that GitHub issue |
 | Plan document id | `kM2…` | The document |
 | Provisional ref | `IY-42/P·a1b2` | The document id fragment |
 
-The ref is never stored. It is formatted from the ticket's current key and the plan number, so it changes when the ticket moves to another project. The ticket's old key keeps resolving through its `MOVED_OUT` number, so an old `OLD-7/P2` still finds the plan.
+The ref is never stored. It is formatted from the issue's current key and the plan number, so it changes when the issue moves to another project. The issue's old key keeps resolving through its `MOVED_OUT` number, so an old `OLD-7/P2` still finds the plan.
 
 ## Lifecycle
 
@@ -67,7 +67,7 @@ The ref is never stored. It is formatted from the ticket's current key and the p
 | Edit title or body | `UPDATE_PLAN` | Members, agents | [Revisions](#revisions-and-concurrency). |
 | Archive | `UPDATE_PLAN {status: ARCHIVED}` | Members, agents | Locks title and body. Review status and comments can still change. |
 | Restore | `UPDATE_PLAN {status: ACTIVE}` | Members, agents | The same operation may also change content. |
-| Delete | The `deleteWorkspaceDocument` mutation checks the caller (a member or admin, P18) and deletes the plan document; the allocator then dispatches `UNREGISTER_PLAN` to the ticket ([02](02-architecture.md#allocator-protocol)). | Members and admins | Confirm dialog: "Delete IY-42/P1? Its comments are deleted too. Files it uses stay on the ticket." Agents cannot delete plans. |
+| Delete | The `deleteWorkspaceDocument` mutation checks the caller (a member or admin, P18) and deletes the plan document; the allocator then dispatches `UNREGISTER_PLAN` to the issue ([02](02-architecture.md#allocator-protocol)). | Members and admins | Confirm dialog: "Delete IY-42/P1? Its comments are deleted too. Files it uses stay on the issue." Agents cannot delete plans. |
 
 An archived plan refuses `title`, `body` and `edits` with `PlanArchived` unless the same operation sets `status: ACTIVE`. Comments can be added to an archived plan.
 
@@ -112,8 +112,8 @@ When an operation of yours fails after sync:
 - **Compare** shows a line diff between the failed version and the current body.
 - **Apply mine again** sends `UPDATE_PLAN` with the failed version's title and body against the current revision. Comments the failed operation would have resolved are listed with checkboxes, checked by default.
 - Nothing is lost. The failed operation stays in the history with its input: a `body`, or `edits` that are replayed on the revision they were based on.
-- The ticket activity shows "Bob's edit to P1 didn't apply". The author gets an inbox notification ([11](11-notifications-and-dashboards.md)). An agent sees its own failed writes of the last 24 hours in `iy_plan_get` (`failedWrites`).
-- The activity entry, the notification and `failedWrites` need processors to receive operations stored with an error, which is open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify). Q17 confirmed the ordering this section assumes: of two edits from the same revision, the one with the earlier timestamp applies and the other is stored with `StaleRevision`, whichever synced first ([02](02-architecture.md#concurrency)). An edit a peer can't apply at all goes to a dead letter instead and shows under [changes that didn't apply](05-tickets.md#changes-that-didnt-apply). If they don't, a failed edit shows only to its writer, from the writing client's local list of its own failed writes: the banner in Connect ([tickets](05-tickets.md#changes-that-didnt-apply)), and `failedWrites` from the agent client.
+- The issue activity shows "Bob's edit to P1 didn't apply". The author gets an inbox notification ([11](11-notifications-and-dashboards.md)). An agent sees its own failed writes of the last 24 hours in `iy_plan_get` (`failedWrites`).
+- The activity entry, the notification and `failedWrites` need processors to receive operations stored with an error, which is open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify). Q17 confirmed the ordering this section assumes: of two edits from the same revision, the one with the earlier timestamp applies and the other is stored with `StaleRevision`, whichever synced first ([02](02-architecture.md#concurrency)). An edit a peer can't apply at all goes to a dead letter instead and shows under [changes that didn't apply](05-issues.md#changes-that-didnt-apply). If they don't, a failed edit shows only to its writer, from the writing client's local list of its own failed writes: the banner in Connect ([issues](05-issues.md#changes-that-didnt-apply)), and `failedWrites` from the agent client.
 
 ### Editor autosave
 
@@ -140,7 +140,7 @@ Agents change plans with `edits` so they send less text and don't overwrite conc
 - `DRAFT` → `READY` needs `expectedRevision` (and `expectedRevisionId`) to match the current content exactly. A stale request fails with `StaleRevision` and changes nothing else in the same operation.
 - `READY` → `DRAFT` accepts a stale revision unless the same operation changes content.
 - Title and body edits keep `READY`. Only an explicit change returns the plan to `DRAFT`.
-- `READY` doesn't select the plan, start any work or move the ticket. Agents may implement or revise a plan in either state.
+- `READY` doesn't select the plan, start any work or move the issue. Agents may implement or revise a plan in either state.
 - Review status can change while the plan is archived.
 
 **Mark Ready** in the UI commits a pending title, flushes the body save, checks that the saved revision equals the one shown, then sends `reviewStatus: READY` with that revision. On `StaleRevision` it shows "The plan changed. Review the latest version and mark it Ready again."
@@ -159,7 +159,7 @@ Agents change plans with `edits` so they send less text and don't overwrite conc
 
 Resolving is part of `UPDATE_PLAN` so that an agent's revision and the comments it addresses land in one operation: both apply or neither does. The UI's **Resolve** sends an `UPDATE_PLAN` with only `resolveCommentIds`, which a stale revision doesn't block.
 
-**If reducers can't see the signer** ([Q18](13-open-questions.md#powerhouse-behavior-to-verify)), two things change, as they do for tickets ([05](05-tickets.md)):
+**If reducers can't see the signer** ([Q18](13-open-questions.md#powerhouse-behavior-to-verify)), two things change, as they do for issues ([05](05-issues.md)):
 
 - `createdBy`, `updatedBy`, comment `author` and `resolvedBy` come from an `actor` input on `INIT_PLAN`, `UPDATE_PLAN` and `ADD_PLAN_COMMENT`, and consumers check that input against the operation's signer.
 - `DELETE_PLAN_COMMENT` becomes bot-only. Connect calls the `deletePlanComment` mutation ([18](18-index-api.md#administrative-mutations)), which compares the caller's address with `author.address` and dispatches the operation. A plan comment can then be deleted only while the owner is reachable.
@@ -245,7 +245,7 @@ Rules:
 
 - Offsets come from the Markdown parser's positions on the original string. Nothing may rewrite the text before parsing; attachment URLs are resolved on the rendered tree.
 - Nested blocks need no attributes.
-- Plans render with the same GFM dialect the editor's Markdown mode writes ([tickets](05-tickets.md)).
+- Plans render with the same GFM dialect the editor's Markdown mode writes ([issues](05-issues.md)).
 - A test per block type selects text inside the rendered block and checks that `locatePlanAnchor` reports the resulting anchor as current on the same body.
 
 ## Revision history and restore
@@ -254,23 +254,23 @@ Issueyard lists every revision from the plan's operation history.
 
 - A revision is an `INIT_PLAN` or a successful `UPDATE_PLAN` that changed the title or body. Failed operations are not revisions; they appear in the [lost-edit banner](#edits-that-lose-after-sync).
 - The body at a revision is `INIT_PLAN`'s body, then each content operation's `body`, or its `edits` applied to the previous body.
-- The `ticket-index` processor (registered with `replayState: "exact"`, so a replay carries each operation's own state) stores each revision's title and body in a `plan_revisions` table, so the UI and `iy_plan_history` don't replay operations ([03](03-domain-model.md#index-tables)).
+- The `issue-index` processor (registered with `replayState: "exact"`, so a replay carries each operation's own state) stores each revision's title and body in a `plan_revisions` table, so the UI and `iy_plan_history` don't replay operations ([03](03-domain-model.md#index-tables)).
 - The **History** tab lists revisions newest first: number, author ("Claude Code (for Alice)"), time, title if changed, characters added and removed, and "Restored from revision 3" where it applies.
 - Opening a revision shows it rendered and read-only, with **Compare with current** (a line diff) and **Restore this version**.
 - Restore sends `UPDATE_PLAN {expectedRevision, expectedRevisionId, revisionId, title, body, restoredFromRevision}`, with the current revision and its id as expected and a new `revisionId`, and creates a new revision. Nothing is deleted. Review status doesn't change. An archived plan must be restored before restoring a version.
 
 ## Plan page
 
-The plan opens as a full page at the ticket's route plus `/plans/<number>` ([design system](12-design-system.md)). A row in the ticket's side panel opens a read-only preview with **Open**. The page reads the plan from the local reactor (`useDocumentById`), so agent edits and new comments appear as they sync.
+The plan opens as a full page at the issue's route plus `/plans/<number>` ([design system](12-design-system.md)). A row in the issue's side panel opens a read-only preview with **Open**. The page reads the plan from the local reactor (`useDocumentById`), so agent edits and new comments appear as they sync.
 
 Layout: the document on the left and the comment panel on the right at 1024 px and wider, stacked below otherwise. The panel is resizable (minimum 260 px) and its width is remembered per device, in local storage.
 
 Header:
 
-- Breadcrumb `Project › IY-42 Ticket title › P1` followed by the inline-editable plan title. The title is read-only while archived and for guests.
+- Breadcrumb `Project › IY-42 Issue title › P1` followed by the inline-editable plan title. The title is read-only while archived and for guests.
 - Byline: "Created by Claude Code (for Alice) · Updated 5 min ago by Bob · Revision 7".
 - Review badge (Draft, or green Ready) and the button **Mark Ready** or **Return to Draft**.
-- **Edit** / **Done**. Edit replaces the rendered plan with the editor (Tiptap with Write and Markdown modes, as for ticket descriptions in [05](05-tickets.md)). Done saves and returns to the rendered plan. Comments can't be added while editing.
+- **Edit** / **Done**. Edit replaces the rendered plan with the editor (Tiptap with Write and Markdown modes, as for issue descriptions in [05](05-issues.md)). Done saves and returns to the rendered plan. Comments can't be added while editing.
 - Menu: Copy ref (`IY-42/P1`), Copy link, Copy agent prompt (implement or revise), History, Archive or Restore, Delete.
 - Archived banner: "This plan is archived. Restore it to edit." with **Restore**.
 - The lost-edit banner, when one of the viewer's operations failed.
@@ -290,22 +290,22 @@ Comment panel, with three tabs:
 
 A thread card shows the quote, or the source excerpt for a whole-block or quote-less anchor, the **Outdated** label when it applies, the author, time and Markdown body, then the replies and a reply box. Actions: **Resolve**, **Reopen**, **Delete** (a top-level delete removes the replies, after confirmation), and **Delete** on a reply. Clicking a card scrolls the document to its passage. Only a comment's author can delete it; the reducer enforces this. Admins deleting other people's comments is [Later](#later).
 
-## Plans on the ticket
+## Plans on the issue
 
-The ticket page's Plans section ([05](05-tickets.md)) lists plans by number: `P1`, title, Draft or Ready badge, open comment count and last update. Archived plans sit behind "Show archived (2)". Buttons: **New plan** and **Ask agent to plan**, which copies an agent prompt that asks for a plan of this ticket ([05](05-tickets.md#copy-actions)). Ticket cards and rows show `plan_count` and `open_plan_comment_count` from the index.
+The issue page's Plans section ([05](05-issues.md)) lists plans by number: `P1`, title, Draft or Ready badge, open comment count and last update. Archived plans sit behind "Show archived (2)". Buttons: **New plan** and **Ask agent to plan**, which copies an agent prompt that asks for a plan of this issue ([05](05-issues.md#copy-actions)). Issue cards and rows show `plan_count` and `open_plan_comment_count` from the index.
 
-Creating or editing a plan never changes the ticket's `descriptionRevision`, so an agent saving a plan can't interrupt someone's description autosave.
+Creating or editing a plan never changes the issue's `descriptionRevision`, so an agent saving a plan can't interrupt someone's description autosave.
 
 ## Attachments
 
-- A plan has no attachments of its own. Files a plan uses are ticket attachments (`ADD_ATTACHMENT` on the ticket), referenced from the plan body by their `AttachmentRef` in the same Markdown form as ticket descriptions ([05](05-tickets.md)). The attachment service serves bytes only for a document whose history holds the ref in an `AttachmentRef` field, which the ticket does and a plan body string doesn't.
-- Pasting or dropping a file in the plan editor uploads it, adds it to the ticket and inserts an embed for images and videos or a link for other files.
+- A plan has no attachments of its own. Files a plan uses are issue attachments (`ADD_ATTACHMENT` on the issue), referenced from the plan body by their `AttachmentRef` in the same Markdown form as issue descriptions ([05](05-issues.md)). The attachment service serves bytes only for a document whose history holds the ref in an `AttachmentRef` field, which the issue does and a plan body string doesn't.
+- Pasting or dropping a file in the plan editor uploads it, adds it to the issue and inserts an embed for images and videos or a link for other files.
 - Agents pass `attachments` to `iy_plan_create` and `iy_plan_update`. Images and videos the body doesn't reference are appended as embeds and other files as links; that counts as a content change and needs the current revision.
-- The `plan_attachments` index table ([03](03-domain-model.md#index-tables)) records which plans reference each attachment. The ticket's file list shows "Used by IY-42/P1". Removing a file used by an active or archived plan is refused with that message. Deleting a plan leaves its files on the ticket.
+- The `plan_attachments` index table ([03](03-domain-model.md#index-tables)) records which plans reference each attachment. The issue's file list shows "Used by IY-42/P1". Removing a file used by an active or archived plan is refused with that message. Deleting a plan leaves its files on the issue.
 
-## Activity on the ticket
+## Activity on the issue
 
-The ticket's activity timeline ([05](05-tickets.md)) includes plan events. The `activity` index rows for them carry `plan_id`, and each entry links to the plan.
+The issue's activity timeline ([05](05-issues.md)) includes plan events. The `activity` index rows for them carry `plan_id`, and each entry links to the plan.
 
 | Event | Source operation | Shown as |
 |---|---|---|
@@ -318,7 +318,7 @@ The ticket's activity timeline ([05](05-tickets.md)) includes plan events. The `
 | `plan_edit_failed` | `UPDATE_PLAN` that failed after sync; needs [Q6](13-open-questions.md#powerhouse-behavior-to-verify) ([Edits that lose after sync](#edits-that-lose-after-sync)) | "Bob's edit to P1 didn't apply" |
 | `plan_deleted` | `UNREGISTER_PLAN` | "deleted plan P1" |
 
-New plan comments and replies add no ticket activity; they update the plan's open comment count and create notifications ([11](11-notifications-and-dashboards.md)): a comment on a plan you wrote, a reply in a thread you commented in, a plan marked Ready on a ticket you watch.
+New plan comments and replies add no issue activity; they update the plan's open comment count and create notifications ([11](11-notifications-and-dashboards.md)): a comment on a plan you wrote, a reply in a thread you commented in, a plan marked Ready on an issue you watch.
 
 ## Operation inputs and errors
 
@@ -326,7 +326,7 @@ Every plan operation with its input and the errors its reducer declares, in the 
 
 | Operation | Input | Errors |
 |---|---|---|
-| `INIT_PLAN` | `ticketId, title (1–500), body (≤100,000), revisionId, actorLabel? (≤80)` | `AlreadyInitialized`, `TitleInvalid`, `BodyTooLong` |
+| `INIT_PLAN` | `issueId, title (1–500), body (≤100,000), revisionId, actorLabel? (≤80)` | `AlreadyInitialized`, `TitleInvalid`, `BodyTooLong` |
 | `UPDATE_PLAN` | `expectedRevision, expectedRevisionId, revisionId?, title? (1–500), body? \| edits? (1–50 of {find, replace}), reviewStatus?, status?, resolveCommentIds? (≤100), restoredFromRevision?, actorLabel? (≤80)` | `InvalidInput`, `PlanArchived`, `StaleRevision`, `EditNotFound {index}`, `EditAmbiguous {index}`, `TitleInvalid`, `BodyTooLong`, `CommentNotFound`, `CommentIsReply` |
 | `ADD_PLAN_COMMENT` | `id, body (1–20,000), anchor?: PlanAnchor, parentId?, actorLabel? (≤80)` | `CommentEmpty`, `CommentTooLong`, `AnchorTooLong`, `ReplyCannotAnchor`, `CommentNotFound` (`parentId` names no undeleted comment) |
 | `REOPEN_PLAN_COMMENT` | `id` | `CommentNotFound`, `CommentIsReply` |
@@ -340,9 +340,9 @@ A `PlanAnchor` input mirrors the state type: `{quote?: {text, prefix, suffix}, s
 | Action | Owner, admin | Member | Guest | Agent |
 |---|---|---|---|---|
 | Read plans, comments, history | yes | yes | yes | yes, at any access level |
-| Create, edit, archive, restore, change review status, restore a version | yes | yes | no | `tickets` access |
-| Comment and reply | yes | yes | yes | `tickets` access |
-| Resolve and reopen | yes | yes | no | `tickets` access |
+| Create, edit, archive, restore, change review status, restore a version | yes | yes | no | `issues` access |
+| Comment and reply | yes | yes | yes | `issues` access |
+| Resolve and reopen | yes | yes | no | `issues` access |
 | Delete a comment | own | own | own | no |
 | Delete a plan | yes | yes | no | no |
 
@@ -366,8 +366,8 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 12. [M4] Resolving keeps the first resolver of an already-resolved comment; reopening an open comment succeeds; deleting a top-level comment hides its replies; `DELETE_PLAN_COMMENT` signed by someone other than the author fails with `NotCommentAuthor`.
 13. [M4] The History tab lists every content revision; restoring revision 3 of a revision-7 plan creates revision 8 with revision 3's title and body and leaves the review status unchanged.
 14. [M4] Archived plans refuse title and body changes unless the same update restores them, and accept review status changes and comments.
-15. [M4] A file referenced by a plan can't be removed from the ticket; deleting the plan leaves the file on the ticket.
-16. [M4] Plan events appear on the ticket timeline with the actor shown as a member or as "Agent (for Member)".
+15. [M4] A file referenced by a plan can't be removed from the issue; deleting the plan leaves the file on the issue.
+16. [M4] Plan events appear on the issue timeline with the actor shown as a member or as "Agent (for Member)".
 17. [M4] `INIT_PLAN` has no input for `revision`, `reviewStatus`, `status`, `updatedBy` or `updatedAt` (D25 removed the import overrides): a new plan starts at revision 1, `DRAFT` and `ACTIVE`, whoever signs it, and the model's input schema rejects those fields.
 18. [M4] An `ADD_PLAN_COMMENT` with `actorLabel` stores it as `author.label`, and the thread card shows it as secondary text beside the author.
 19. [M8] A guest can comment, reply and delete their own comment on a plan, and can't edit the plan, change its review status, resolve or reopen.

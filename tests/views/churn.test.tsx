@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 // The account preferences ordinary navigation writes (03 "Account
-// preferences"): an hour of opening tickets and switching projects through
+// preferences"): an hour of opening issues and switching projects through
 // the hooks the screens use.
 import { act, cleanup, renderHook } from "@testing-library/react";
 import {
-  useRecordRecentTicket,
+  useRecordRecentIssue,
   useRememberProject,
 } from "../../ui/lib/account.js";
 import { ALICE } from "./fixture.js";
@@ -31,14 +31,14 @@ describe("a navigation session", () => {
       },
     ];
     const { result } = renderHook(() => ({
-      recent: useRecordRecentTicket("workspace-1"),
+      recent: useRecordRecentIssue("workspace-1"),
       project: useRememberProject("workspace-1"),
     }));
     await act(() => vi.advanceTimersByTimeAsync(10));
-    // A ticket and a project every five seconds for an hour: 720 of each.
+    // An issue and a project every five seconds for an hour: 720 of each.
     for (let step = 0; step < 720; step += 1) {
       act(() => {
-        result.current.recent(`ticket-${step}`);
+        result.current.recent(`issue-${step}`);
         result.current.project(step % 2 ? "project-a" : "project-b");
       });
       await act(() => vi.advanceTimersByTimeAsync(5000));
@@ -55,14 +55,14 @@ describe("a navigation session", () => {
       );
       return times.filter((at) => at < times[0] + 3_600_000).length;
     };
-    for (const key of ["recentTickets", "lastProject"]) {
+    for (const key of ["recentIssues", "lastProject"]) {
       expect(inFirstHour(key)).toBeGreaterThan(30);
       expect(inFirstHour(key)).toBeLessThanOrEqual(60);
     }
     // The minute's pending write carries the latest value of that minute.
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(
-      (writes("recentTickets").at(-1)!.input as { itemId: string }).itemId,
-    ).toBe("ticket-719");
+      (writes("recentIssues").at(-1)!.input as { itemId: string }).itemId,
+    ).toBe("issue-719");
   });
 });

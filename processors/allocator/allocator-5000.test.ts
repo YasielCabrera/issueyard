@@ -6,9 +6,9 @@ import {
   openDb,
 } from "../../tests/harness/operations/allocator-world.js";
 
-describe("allocator at 5,000 tickets", () => {
+describe("allocator at 5,000 issues", () => {
   // AC 02-12
-  it("gives 5,000 tickets of one project the numbers 1 to 5,000 and the project one operation", async () => {
+  it("gives 5,000 issues of one project the numbers 1 to 5,000 and the project one operation", async () => {
     const handle = await openDb();
     const world = new World();
     const service = new AllocatorService(

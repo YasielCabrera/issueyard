@@ -18,7 +18,7 @@ const MODELS = [
   "issueyard/initiative",
   "issueyard/plan",
   "issueyard/project",
-  "issueyard/ticket",
+  "issueyard/issue",
   "issueyard/view",
   "issueyard/workspace",
 ];

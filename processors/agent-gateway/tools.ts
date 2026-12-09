@@ -6,7 +6,7 @@
  */
 import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
 import { generateId, type Action } from "document-model";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import type { Kysely } from "kysely";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { indexLag } from "./lag.js";
@@ -16,11 +16,11 @@ import type { DB } from "./schema.js";
 import {
   connectBase,
   planLine,
-  ticketSummary,
+  issueSummary,
   type PlanLine,
-  type TicketSummary,
+  type IssueSummary,
 } from "./summary.js";
-import { ticketTool, ticketResult } from "./ticket-tools.js";
+import { issueTool, issueResult } from "./issue-tools.js";
 import {
   appliedAndFailed,
   prepareBatch,
@@ -33,24 +33,24 @@ import {
   isToolError,
   loadPlan,
   loadProject,
-  loadTicket,
+  loadIssue,
   projectsOf,
   resolveProject,
-  resolveTicket,
-  ticketRef,
+  resolveIssue,
+  issueRef,
   type AgentRecord,
   type Indexes,
   type ProjectRecord,
   type ProjectRow,
   type ReadApi,
-  type TicketRecord,
+  type IssueRecord,
   type WorkspaceRecord,
 } from "./world.js";
 
 export type Session = {
   agent: AgentRecord;
   workspace: WorkspaceRecord;
-  access: "read-only" | "tickets";
+  access: "read-only" | "issues";
   /** From `_meta["issueyard/context"]`: defaults and labels, never permissions. */
   projectHint?: string;
   label?: string;
@@ -160,7 +160,7 @@ export async function indexBehind(
     Date.now(),
     async (ids) => {
       const heads = await ctx.deps.index
-        .selectFrom("tickets")
+        .selectFrom("issues")
         .select(["id", "head_operation_index"])
         .where("id", "in", ids)
         .execute();
@@ -179,7 +179,7 @@ export async function indexBehind(
   return {
     code: "unavailable",
     message:
-      "The ticket index is catching up with recent changes, so a list could miss some. Call again in a few seconds, or read single tickets with iy_ticket_get.",
+      "The issue index is catching up with recent changes, so a list could miss some. Call again in a few seconds, or read single issues with iy_issue_get.",
     details: { retryAfter: 5 },
   };
 }
@@ -247,36 +247,36 @@ export async function projectRequired(
   });
 }
 
-export type TicketContext = { ticket: TicketRecord; project: ProjectRecord };
+export type IssueContext = { issue: IssueRecord; project: ProjectRecord };
 
-export async function ticketContext(
+export async function issueContext(
   ctx: Ctx,
   ref: string,
-): Promise<TicketContext | ToolError> {
-  const ticket = await resolveTicket(
+): Promise<IssueContext | ToolError> {
+  const issue = await resolveIssue(
     ctx.deps.index,
     ctx.deps.read,
     ctx.session.workspace.id,
     ref,
   );
-  if (isToolError(ticket)) return ticket;
+  if (isToolError(issue)) return issue;
   const rows = await workspaceProjects(ctx);
-  const row = rows.find((item) => item.id === ticket.state.projectId);
-  if (!row) return toolError("NOT_FOUND", { kind: "ticket", ref });
+  const row = rows.find((item) => item.id === issue.state.projectId);
+  if (!row) return toolError("NOT_FOUND", { kind: "issue", ref });
   const project = await readableProject(ctx, row);
   if (isToolError(project))
-    return toolError("NOT_FOUND", { kind: "ticket", ref });
-  return { ticket, project };
+    return toolError("NOT_FOUND", { kind: "issue", ref });
+  return { issue, project };
 }
 
-/** The ticket's plans, by number, for its summary. */
+/** The issue's plans, by number, for its summary. */
 export async function planLines(
   ctx: Ctx,
-  ticket: TicketRecord,
+  issue: IssueRecord,
   ref: string,
 ): Promise<PlanLine[]> {
   const lines: PlanLine[] = [];
-  const entries = [...ticket.state.plans]
+  const entries = [...issue.state.plans]
     .filter((entry) => !entry.deletedAt)
     .sort((left, right) => left.number - right.number);
   for (const entry of entries) {
@@ -288,62 +288,62 @@ export async function planLines(
 
 export async function summarize(
   ctx: Ctx,
-  { ticket, project }: TicketContext,
-): Promise<TicketSummary> {
-  const ref = ticketRef(project.key, ticket.state.number, ticket.id);
+  { issue, project }: IssueContext,
+): Promise<IssueSummary> {
+  const ref = issueRef(project.key, issue.state.number, issue.id);
   let parentRef: string | undefined;
-  if (ticket.state.parentId) {
-    const parent = await loadTicket(ctx.deps.read, ticket.state.parentId);
+  if (issue.state.parentId) {
+    const parent = await loadIssue(ctx.deps.read, issue.state.parentId);
     const parentProject = parent
       ? parent.state.projectId === project.id
         ? project
         : await loadProject(ctx.deps.read, parent.state.projectId)
       : undefined;
     if (parent && parentProject)
-      parentRef = ticketRef(parentProject.key, parent.state.number, parent.id);
+      parentRef = issueRef(parentProject.key, parent.state.number, parent.id);
   }
   const row = await ctx.deps.index
-    .selectFrom("tickets")
+    .selectFrom("issues")
     .select("updated_at")
-    .where("id", "=", ticket.id)
+    .where("id", "=", issue.id)
     .executeTakeFirst();
-  const stored = await ctx.deps.read.get(ticket.id);
+  const stored = await ctx.deps.read.get(issue.id);
   const updatedAt =
     (stored?.header as { lastModifiedAtUtcIso?: string } | undefined)
       ?.lastModifiedAtUtcIso ??
     (row ? new Date(row.updated_at).toISOString() : undefined) ??
-    ticket.state.createdAt;
-  return ticketSummary({
-    ticket,
+    issue.state.createdAt;
+  return issueSummary({
+    issue,
     project,
     workspace: ctx.session.workspace,
     base: base(ctx),
     updatedAt,
     parentRef,
-    plans: await planLines(ctx, ticket, ref),
+    plans: await planLines(ctx, issue, ref),
     ...(await planningOf(
       ctx.deps.index,
       ctx.session.workspace.id,
       project,
-      ticket.state,
+      issue.state,
     )),
   });
 }
 
 /** Refuses a write the archive rules forbid (05 "Archive and restore"). */
 export function archivedDenial(
-  { ticket, project }: TicketContext,
+  { issue, project }: IssueContext,
   commentsAllowed = false,
 ): ToolError | undefined {
   if (project.archivedAt)
     return denied(
       "archived",
-      "This ticket's project is archived. A member can restore the project in Connect.",
+      "This issue's project is archived. A member can restore the project in Connect.",
     );
-  if (ticket.state.archivedAt && !commentsAllowed)
+  if (issue.state.archivedAt && !commentsAllowed)
     return denied(
       "archived",
-      "This ticket is archived. A member can restore it in Connect; you can still comment.",
+      "This issue is archived. A member can restore it in Connect; you can still comment.",
     );
   return undefined;
 }
@@ -383,17 +383,17 @@ const isAttachmentRef = (value: unknown): value is AttachmentRef =>
 /**
  * 10 "Attachments": the bridge uploads each file a write names and sends
  * `{attachmentRef, name, mimeType, sizeBytes}`. Each becomes `ADD_ATTACHMENT`
- * on the ticket, before the write's own operations; a ref the ticket
+ * on the issue, before the write's own operations; a ref the issue
  * already has reuses its entry (05 "Attachments").
  */
 export function attachmentActions(
-  ticket: TicketRecord | undefined,
+  issue: IssueRecord | undefined,
   value: unknown,
   at: string,
 ): Action[] | ToolError {
   const actions: Action[] = [];
   const known = new Set(
-    ticket?.state.attachments.map((attachment) => attachment.ref) ?? [],
+    issue?.state.attachments.map((attachment) => attachment.ref) ?? [],
   );
   for (const [index, item] of (Array.isArray(value) ? value : []).entries()) {
     const file = item as {
@@ -411,7 +411,7 @@ export function attachmentActions(
     if (known.has(file.attachmentRef)) continue;
     known.add(file.attachmentRef);
     actions.push(
-      Ticket.actions.addAttachment({
+      Issue.actions.addAttachment({
         id: generateId(),
         ref: file.attachmentRef,
         name: file.name,
@@ -446,7 +446,7 @@ export async function perform(
 ): Promise<Perform> {
   const ctx: Ctx = { deps, session };
   const result =
-    (await ticketTool(ctx, name, args)) ?? (await planTool(ctx, name, args));
+    (await issueTool(ctx, name, args)) ?? (await planTool(ctx, name, args));
   return result ?? fail(toolError("NOT_FOUND", { kind: "tool", ref: name }));
 }
 
@@ -477,8 +477,7 @@ export async function finish(
       },
     };
   }
-  const value =
-    (await ticketResult(ctx, body)) ?? (await planResult(ctx, body));
+  const value = (await issueResult(ctx, body)) ?? (await planResult(ctx, body));
   if (!value)
     return {
       kind: "error",

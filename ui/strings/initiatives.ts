@@ -4,7 +4,7 @@ export const initiativeStrings = {
   "initiatives.new": "New initiative",
   "initiatives.empty.title": "No initiatives yet",
   "initiatives.empty.body":
-    "An initiative groups tickets from several projects under one goal.",
+    "An initiative groups issues from several projects under one goal.",
   "initiatives.empty.filtered": "No initiatives here",
   "initiatives.loading": "Loading initiatives",
   "initiatives.loadError": "Initiatives couldn't be loaded.",
@@ -75,14 +75,14 @@ export const initiativeStrings = {
   "initiatives.detail.tabs": "Initiative sections",
   "initiatives.detail.overview": "Overview",
   "initiatives.detail.progress": "Progress",
-  "initiatives.detail.tickets": "Tickets",
+  "initiatives.detail.issues": "Issues",
   "initiatives.detail.menu": "Initiative options",
   "initiatives.detail.copyLink": "Copy link",
   "initiatives.detail.linkCopied": "Link copied",
   "initiatives.detail.delete": "Delete",
   "initiatives.detail.deleteTitle": "Delete this initiative?",
   "initiatives.detail.deleteBody":
-    "{count, plural, =0 {No tickets are linked to it.} one {# ticket is linked to it and will show No initiative.} other {# tickets are linked to it and will show No initiative.}}",
+    "{count, plural, =0 {No issues are linked to it.} one {# issue is linked to it and will show No initiative.} other {# issues are linked to it and will show No initiative.}}",
   "initiatives.detail.deleteConfirm": "Delete initiative",
   "initiatives.detail.deleted": "Initiative deleted",
   "initiatives.detail.deleteFailed": "The initiative couldn't be deleted.",
@@ -128,13 +128,13 @@ export const initiativeStrings = {
 
   "initiatives.removeProject.title": "Unlink {name}?",
   "initiatives.removeProject.body":
-    "{count, plural, =0 {No tickets of this project are linked to the initiative.} one {# ticket of this project stays linked to the initiative.} other {# tickets of this project stay linked to the initiative.}}",
+    "{count, plural, =0 {No issues of this project are linked to the initiative.} one {# issue of this project stays linked to the initiative.} other {# issues of this project stay linked to the initiative.}}",
   "initiatives.removeProject.confirm": "Unlink project",
-  "initiatives.removeProject.alsoTickets":
-    "{count, plural, one {Also unlink # ticket} other {Also unlink # tickets}}",
+  "initiatives.removeProject.alsoIssues":
+    "{count, plural, one {Also unlink # issue} other {Also unlink # issues}}",
   "initiatives.removeProject.cancel": "Cancel",
 
-  "initiatives.progress.byCategory": "Tickets by status",
+  "initiatives.progress.byCategory": "Issues by status",
   "initiatives.progress.byProject": "Projects",
   "initiatives.progress.noProjects": "No linked projects.",
   "initiatives.progress.projectRow":
@@ -151,10 +151,10 @@ export const initiativeStrings = {
   "initiatives.progress.activityStatus": "changed the status",
   "initiatives.progress.activityComment": "commented",
   "initiatives.progress.total":
-    "{total, plural, one {# ticket} other {# tickets}}",
+    "{total, plural, one {# issue} other {# issues}}",
 
-  "initiatives.tickets.empty": "No tickets in this initiative yet.",
-  "initiatives.tickets.tab": "Tickets of this initiative",
+  "initiatives.issues.empty": "No issues in this initiative yet.",
+  "initiatives.issues.tab": "Issues of this initiative",
 
   "initiatives.picker.label": "Initiative",
   "initiatives.picker.none": "No initiative",

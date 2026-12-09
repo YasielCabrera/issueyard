@@ -53,10 +53,10 @@ describe("a stored filter with an unknown field", () => {
       await screen.findByText(t("views.filter.unreadable", { count: 1 })),
     ).toBeTruthy();
     await waitFor(() =>
-      expect(index.calls.some((c) => c.method === "ticketGroups")).toBe(true),
+      expect(index.calls.some((c) => c.method === "issueGroups")).toBe(true),
     );
     const query = (
-      index.calls.find((c) => c.method === "ticketGroups")!.input as {
+      index.calls.find((c) => c.method === "issueGroups")!.input as {
         query: { filters: { conditions: { field: string }[] }[] };
       }
     ).query;

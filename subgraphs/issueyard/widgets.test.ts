@@ -2,7 +2,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import {
   ROSTERS,
   documents,
@@ -20,7 +20,7 @@ import * as widgets from "./widgets.js";
 
 let db: IRelationalDb | undefined;
 
-// Each test builds a pglite index and replays its tickets through the projection.
+// Each test builds a pglite index and replays its issues through the projection.
 vi.setConfig({ testTimeout: 30_000 });
 
 afterEach(async () => {
@@ -37,10 +37,10 @@ type World = Awaited<ReturnType<typeof world>>;
 
 async function world() {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
   const docs = documents();
-  const index = new TicketIndex(
-    TicketIndex.getNamespace("d"),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace("d"),
     {},
     store,
     "d",
@@ -52,26 +52,26 @@ async function world() {
     docs.initProject("p1", "IY"),
   ]);
   const scope = await reads.scopeOf(store, "w1", ALICE, ALL);
-  const ticket = (
+  const issue = (
     id: string,
     options: { createdAt?: number; estimate?: number } = {},
   ) => {
-    const op = docs.initTicket(id, "p1", { at: at(options.createdAt ?? 1, 9) });
-    if (options.estimate) docs.tickets.get(id)!.estimate = options.estimate;
+    const op = docs.initIssue(id, "p1", { at: at(options.createdAt ?? 1, 9) });
+    if (options.estimate) docs.issues.get(id)!.estimate = options.estimate;
     return op;
   };
   const status = (id: string, statusId: string, day: number, hour = 10) =>
-    docs.ticketOp(id, "SET_STATUS", (s) => (s.statusId = statusId), {
+    docs.issueOp(id, "SET_STATUS", (s) => (s.statusId = statusId), {
       input: { statusId },
       at: at(day, hour),
     });
   const setCycle = (id: string, cycleId: string | null, day: number) =>
-    docs.ticketOp(id, "SET_CYCLE", (s) => (s.cycleId = cycleId), {
+    docs.issueOp(id, "SET_CYCLE", (s) => (s.cycleId = cycleId), {
       input: { cycleId },
       at: at(day),
     });
   const archive = (id: string, day: number) =>
-    docs.ticketOp(id, "ARCHIVE_TICKET", (s) => (s.archivedAt = at(day)), {
+    docs.issueOp(id, "ARCHIVE_ISSUE", (s) => (s.archivedAt = at(day)), {
       at: at(day),
     });
   const addCycle = (
@@ -95,9 +95,9 @@ async function world() {
     docs,
     index,
     scope,
-    deliver: (...ops: Parameters<TicketIndex["onOperations"]>[0]) =>
+    deliver: (...ops: Parameters<IssueIndex["onOperations"]>[0]) =>
       index.onOperations(ops),
-    ticket,
+    issue,
     status,
     setCycle,
     archive,
@@ -133,14 +133,14 @@ const series = (result: Awaited<ReturnType<typeof widgets.burnup>>) =>
 
 describe("burnup", () => {
   // AC 09-10
-  it("takes scope on a past day from the cycle's tickets at the end of that day, including ones moved out later", async () => {
+  it("takes scope on a past day from the cycle's issues at the end of that day, including ones moved out later", async () => {
     const w = await world();
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
-      w.ticket("t1"),
-      w.ticket("t2"),
-      w.ticket("t3"),
-      w.ticket("t4"),
+      w.issue("t1"),
+      w.issue("t2"),
+      w.issue("t3"),
+      w.issue("t4"),
       w.setCycle("t1", "c1", 2),
       w.setCycle("t2", "c1", 2),
       w.setCycle("t3", "c1", 2),
@@ -164,12 +164,12 @@ describe("burnup", () => {
     expect(result.endDate).toBe(MARCH(15));
   });
 
-  it("drops a ticket archived unfinished from the day it was archived and keeps one archived completed", async () => {
+  it("drops an issue archived unfinished from the day it was archived and keeps one archived completed", async () => {
     const w = await world();
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
-      w.ticket("t1"),
-      w.ticket("t2"),
+      w.issue("t1"),
+      w.issue("t2"),
       w.setCycle("t1", "c1", 2),
       w.setCycle("t2", "c1", 2),
       w.status("t2", "done", 3),
@@ -194,9 +194,9 @@ describe("burnup", () => {
     const w = await world();
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
-      w.ticket("t1"),
-      w.ticket("t2"),
-      w.ticket("t3"),
+      w.issue("t1"),
+      w.issue("t2"),
+      w.issue("t3"),
       w.setCycle("t1", "c1", 2),
       w.setCycle("t2", "c1", 2),
       w.status("t1", "done", 3),
@@ -222,7 +222,7 @@ describe("burnup", () => {
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
       w.addCycle("c0", MARCH(1), MARCH(1), at(1)),
-      w.ticket("t1"),
+      w.issue("t1"),
       w.setCycle("t1", "c1", 2),
     );
     const open = await widgets.burnup(
@@ -246,7 +246,7 @@ describe("burnup", () => {
     const w = await world();
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
-      w.ticket("t1"),
+      w.issue("t1"),
       w.setCycle("t1", "c1", 2),
     );
     const active = await widgets.burnup(
@@ -265,7 +265,7 @@ describe("burnup", () => {
     expect(none.days).toEqual([]);
   });
 
-  it("counts an initiative's current members from the day they were created, and every ticket for ALL", async () => {
+  it("counts an initiative's current members from the day they were created, and every issue for ALL", async () => {
     const w = await world();
     const state = {
       title: "Ship",
@@ -291,9 +291,9 @@ describe("burnup", () => {
           },
         },
       }),
-      w.ticket("t1", { createdAt: 2 }),
-      w.ticket("t2", { createdAt: 3 }),
-      w.docs.ticketOp("t1", "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
+      w.issue("t1", { createdAt: 2 }),
+      w.issue("t2", { createdAt: 3 }),
+      w.docs.issueOp("t1", "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
         input: { initiativeId: "i1" },
         at: at(2),
       }),
@@ -321,12 +321,12 @@ describe("burnup", () => {
     expect(days.find((day) => day.date === MARCH(3))?.scope).toBe(2);
   });
 
-  it("measures points with unestimated tickets counting 0, and falls back to count when estimates are off", async () => {
+  it("measures points with unestimated issues counting 0, and falls back to count when estimates are off", async () => {
     const w = await world();
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
-      w.ticket("t1", { estimate: 5 }),
-      w.ticket("t2"),
+      w.issue("t1", { estimate: 5 }),
+      w.issue("t2"),
       w.setCycle("t1", "c1", 2),
       w.setCycle("t2", "c1", 2),
     );
@@ -352,12 +352,12 @@ describe("burnup", () => {
     const early = Array.from({ length: 12 }, (_, index) => `e${index}`);
     await w.deliver(
       ...early.flatMap((id) => [
-        w.ticket(id, { createdAt: 1 }),
+        w.issue(id, { createdAt: 1 }),
         w.status(id, "done", 1, 11),
       ]),
-      w.ticket("a", { createdAt: 1 }),
-      w.ticket("b", { createdAt: 1 }),
-      w.ticket("open", { createdAt: 1 }),
+      w.issue("a", { createdAt: 1 }),
+      w.issue("b", { createdAt: 1 }),
+      w.issue("open", { createdAt: 1 }),
       w.status("a", "done", 28),
       w.status("b", "done", 30),
     );
@@ -404,8 +404,8 @@ describe("burnup", () => {
         },
       }),
       ...ids.flatMap((id) => [
-        w.ticket(id, { createdAt: 1 }),
-        w.docs.ticketOp(id, "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
+        w.issue(id, { createdAt: 1 }),
+        w.docs.issueOp(id, "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
           input: { initiativeId: "i1" },
           at: at(1),
         }),
@@ -422,17 +422,17 @@ describe("burnup", () => {
     expect(result.forecast!.velocity).toBeCloseTo(2 / 21, 6);
   });
 
-  it("leaves canceled and archived-unfinished tickets out of the unestimated count", async () => {
+  it("leaves canceled and archived-unfinished issues out of the unestimated count", async () => {
     const w = await world();
     await w.deliver(
       w.addCycle("c1", MARCH(2), MARCH(15)),
       w.docs.projectOp("p1", "SET_FEATURES", (p) => {
         (p.features as { estimates: boolean }).estimates = true;
       }),
-      w.ticket("t1", { estimate: 5 }),
-      w.ticket("t2"),
-      w.ticket("t3"),
-      w.ticket("t4"),
+      w.issue("t1", { estimate: 5 }),
+      w.issue("t2"),
+      w.issue("t3"),
+      w.issue("t4"),
       ...["t1", "t2", "t3", "t4"].map((id) => w.setCycle(id, "c1", 2)),
       w.status("t3", "canceled", 3),
       w.archive("t4", 3),
@@ -488,11 +488,11 @@ describe("burnup", () => {
 
 describe("throughput", () => {
   // AC 11-21
-  it("counts a ticket closed, reopened and closed again once, in the week of the last close", async () => {
+  it("counts an issue closed, reopened and closed again once, in the week of the last close", async () => {
     const w = await world();
     await w.deliver(
-      w.ticket("t1", { createdAt: 2 }),
-      w.ticket("t2", { createdAt: 2 }),
+      w.issue("t1", { createdAt: 2 }),
+      w.issue("t2", { createdAt: 2 }),
       w.status("t1", "done", 3),
       w.status("t1", "progress", 5),
       w.status("t1", "done", 10),
@@ -513,10 +513,10 @@ describe("throughput", () => {
     ]);
   });
 
-  it("counts archived tickets and the week of completion, not creation", async () => {
+  it("counts archived issues and the week of completion, not creation", async () => {
     const w = await world();
     await w.deliver(
-      w.ticket("t1", { createdAt: 2 }),
+      w.issue("t1", { createdAt: 2 }),
       w.status("t1", "done", 11),
       w.archive("t1", 12),
     );
@@ -549,28 +549,28 @@ describe("throughput", () => {
   });
 });
 
-describe("ticketCount and ticketBreakdown", () => {
+describe("issueCount and issueBreakdown", () => {
   async function filled() {
     const w = await world();
     await w.deliver(
       w.docs.projectOp("p1", "SET_FEATURES", (p) => {
         (p.features as { estimates: boolean }).estimates = true;
       }),
-      w.ticket("t1", { estimate: 3 }),
-      w.ticket("t2", { estimate: 2 }),
-      w.ticket("t3"),
+      w.issue("t1", { estimate: 3 }),
+      w.issue("t2", { estimate: 2 }),
+      w.issue("t3"),
       w.status("t3", "done", 3),
-      w.docs.ticketOp("t1", "SET_PRIORITY", (s) => (s.priority = "HIGH"), {
+      w.docs.issueOp("t1", "SET_PRIORITY", (s) => (s.priority = "HIGH"), {
         input: { priority: "HIGH" },
         at: at(2),
       }),
-      w.docs.ticketOp(
+      w.docs.issueOp(
         "t1",
         "ADD_ASSIGNEE",
         (s) => s.assignees.push({ address: ALICE }),
         { input: { address: ALICE }, at: at(2) },
       ),
-      w.docs.ticketOp(
+      w.docs.issueOp(
         "t2",
         "ADD_ASSIGNEE",
         (s) => s.assignees.push({ address: ALICE }),
@@ -580,7 +580,7 @@ describe("ticketCount and ticketBreakdown", () => {
     return w;
   }
 
-  it("counts tickets matching the filters, in points when estimates are on", async () => {
+  it("counts issues matching the filters, in points when estimates are on", async () => {
     const w = await filled();
     const open = {
       match: "all",
@@ -592,12 +592,12 @@ describe("ticketCount and ticketBreakdown", () => {
         },
       ],
     };
-    const count = await widgets.ticketCount(w.store, w.scope, {
+    const count = await widgets.issueCount(w.store, w.scope, {
       query: query({ filters: open }),
       measure: "COUNT",
     });
     expect(count).toEqual({ value: 2, measure: "COUNT" });
-    const points = await widgets.ticketCount(w.store, w.scope, {
+    const points = await widgets.issueCount(w.store, w.scope, {
       query: query({ filters: open }),
       measure: "POINTS",
     });
@@ -606,7 +606,7 @@ describe("ticketCount and ticketBreakdown", () => {
 
   it("lists every status of a project in order, empty ones included", async () => {
     const w = await filled();
-    const bars = await widgets.ticketBreakdown(w.store, w.scope, {
+    const bars = await widgets.issueBreakdown(w.store, w.scope, {
       query: query(),
       by: "STATUS",
       measure: "COUNT",
@@ -624,7 +624,7 @@ describe("ticketCount and ticketBreakdown", () => {
   it("groups by category in the workspace and by project, priority and assignee with Unassigned", async () => {
     const w = await filled();
     const workspace = (by: string, overrides = {}) =>
-      widgets.ticketBreakdown(w.store, w.scope, {
+      widgets.issueBreakdown(w.store, w.scope, {
         query: query({ projectId: null, ...overrides }),
         by,
         measure: "COUNT",
@@ -651,7 +651,7 @@ describe("ticketCount and ticketBreakdown", () => {
       ["Unassigned", 1],
     ]);
     await expect(
-      widgets.ticketBreakdown(w.store, w.scope, {
+      widgets.issueBreakdown(w.store, w.scope, {
         query: query(),
         by: "PROJECT",
         measure: "COUNT",
@@ -659,7 +659,7 @@ describe("ticketCount and ticketBreakdown", () => {
     ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
   });
 
-  it("counts a ticket once per label and puts unlabeled ones under No label", async () => {
+  it("counts an issue once per label and puts unlabeled ones under No label", async () => {
     const w = await filled();
     await w.deliver(
       w.docs.projectOp("p1", "ADD_LABEL", (p) =>
@@ -668,16 +668,16 @@ describe("ticketCount and ticketBreakdown", () => {
           { id: "l2", name: "UX", color: "#0f0", groupId: null },
         ),
       ),
-      w.docs.ticketOp("t1", "ADD_LABEL", (s) => s.labelIds.push("l1", "l2"), {
+      w.docs.issueOp("t1", "ADD_LABEL", (s) => s.labelIds.push("l1", "l2"), {
         input: { labelId: "l1" },
         at: at(2),
       }),
-      w.docs.ticketOp("t2", "ADD_LABEL", (s) => s.labelIds.push("l1"), {
+      w.docs.issueOp("t2", "ADD_LABEL", (s) => s.labelIds.push("l1"), {
         input: { labelId: "l1" },
         at: at(2),
       }),
     );
-    const bars = await widgets.ticketBreakdown(w.store, w.scope, {
+    const bars = await widgets.issueBreakdown(w.store, w.scope, {
       query: query(),
       by: "LABEL",
       measure: "COUNT",
@@ -694,8 +694,8 @@ describe("activityFeed and pulse", () => {
   async function busy() {
     const w = await world();
     await w.deliver(
-      w.ticket("t1"),
-      w.docs.ticketOp(
+      w.issue("t1"),
+      w.docs.issueOp(
         "t1",
         "ADD_COMMENT",
         (s) => s.comments.push({ id: "c1", body: "hello", deletedAt: null }),
@@ -723,11 +723,11 @@ describe("activityFeed and pulse", () => {
     expect(comments.rows.every((row) => row.family === "COMMENT")).toBe(true);
   });
 
-  it("files a GitHub edit under GITHUB, in the feed and on the ticket", async () => {
+  it("files a GitHub edit under GITHUB, in the feed and on the issue", async () => {
     const w = await world();
     await w.deliver(
-      w.ticket("t1"),
-      w.docs.ticketOp("t1", "APPLY_REMOTE", (s) => (s.title = "Renamed"), {
+      w.issue("t1"),
+      w.docs.issueOp("t1", "APPLY_REMOTE", (s) => (s.title = "Renamed"), {
         input: { title: "Renamed" },
         signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
         at: at(4, 2),
@@ -744,7 +744,7 @@ describe("activityFeed and pulse", () => {
     expect(await of(["GITHUB"])).toEqual(["apply_remote"]);
     expect(await of(["FIELDS"])).toEqual([]);
     const own = await plans.planActivity(w.store, w.scope, {
-      ticketId: "t1",
+      issueId: "t1",
       first: 20,
     });
     expect(own.rows.filter((row) => row.type === "apply_remote")).toMatchObject(
@@ -755,7 +755,7 @@ describe("activityFeed and pulse", () => {
   it("drops a redacted comment's excerpt from the feed, also when it is indexed after the redaction", async () => {
     const w = await world();
     const add = (id: string, redactedAt: string | null = null) =>
-      w.docs.ticketOp(
+      w.docs.issueOp(
         id === "c1" ? "t1" : "t2",
         "ADD_COMMENT",
         (s) =>
@@ -774,11 +774,11 @@ describe("activityFeed and pulse", () => {
           families: ["COMMENT"],
           first: 20,
         })
-      ).rows.map((row) => [row.ticketId, row.summary.excerpt]);
-    await w.deliver(w.ticket("t1"), w.ticket("t2"), add("c1"));
+      ).rows.map((row) => [row.issueId, row.summary.excerpt]);
+    await w.deliver(w.issue("t1"), w.issue("t2"), add("c1"));
     expect(await excerpts()).toEqual([["t1", "secret words"]]);
     await w.deliver(
-      w.docs.ticketOp(
+      w.docs.issueOp(
         "t1",
         "REDACT_COMMENT",
         (s) => {
@@ -929,15 +929,15 @@ describe("activityFeed and pulse", () => {
 
 describe("statusHistory", () => {
   // AC 11-23
-  it("lists a ticket's stretches oldest first, and hides a ticket the caller can't read", async () => {
+  it("lists an issue's stretches oldest first, and hides an issue the caller can't read", async () => {
     const w: World = await world();
     await w.deliver(
-      w.ticket("t1"),
+      w.issue("t1"),
       w.status("t1", "progress", 2),
       w.status("t1", "done", 4),
     );
     const stretches = await widgets.statusHistory(w.store, w.scope, {
-      ticketId: "t1",
+      issueId: "t1",
     });
     expect(
       stretches.map((s) => [s.statusId, s.category, s.leftAt !== null]),
@@ -948,13 +948,13 @@ describe("statusHistory", () => {
     ]);
     expect(stretches[0].enteredAt).toBe(at(1, 9));
     await expect(
-      widgets.statusHistory(w.store, w.scope, { ticketId: "missing" }),
+      widgets.statusHistory(w.store, w.scope, { issueId: "missing" }),
     ).rejects.toMatchObject({ extensions: { code: "NOT_FOUND" } });
   });
 });
 
 describe("completionMoment", () => {
-  it("is null for a ticket that is not completed now", () => {
+  it("is null for an issue that is not completed now", () => {
     expect(
       widgets.completionMoment([
         { category: "COMPLETED", entered_at: at(1) },
@@ -982,8 +982,8 @@ describe("a viewer outside a restricted project", () => {
     await w.deliver(
       w.docs.initProject("pr", "RS"),
       w.docs.projectOp("pr", "SET_RESTRICTED", (s) => (s.restricted = true)),
-      w.ticket("t1"),
-      w.docs.initTicket("tr", "pr", { at: at(1, 9) }),
+      w.issue("t1"),
+      w.docs.initIssue("tr", "pr", { at: at(1, 9) }),
     );
     const full = await reads.scopeOf(w.store, "w1", ALICE, ALL);
     const limited = await reads.scopeOf(w.store, "w1", ALICE, (driveId) =>
@@ -1000,7 +1000,7 @@ describe("a viewer outside a restricted project", () => {
   it("sees workspace numbers without the project, and no-access for a widget on it", async () => {
     const { w, full, limited } = await withRestricted();
     const count = (scope: reads.Scope, projectId: string | null) =>
-      widgets.ticketCount(w.store, scope, {
+      widgets.issueCount(w.store, scope, {
         query: query({ projectId }),
         measure: "COUNT",
       });
@@ -1013,7 +1013,7 @@ describe("a viewer outside a restricted project", () => {
 
     const projects = async (scope: reads.Scope) =>
       (
-        await widgets.ticketBreakdown(w.store, scope, {
+        await widgets.issueBreakdown(w.store, scope, {
           query: query({ projectId: null }),
           by: "PROJECT",
           measure: "COUNT",

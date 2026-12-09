@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 // Undo by operation id (05 "Undo", 06 "Undo unit"): a gesture is undone only
-// while its operations are the ticket's newest, whoever's values they show.
+// while its operations are the issue's newest, whoever's values they show.
 import { act, cleanup, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Toaster } from "../../ui/components/ui/sonner.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
-import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
+import { useIssueList } from "../../ui/screens/views/data/use-issue-list.js";
 import { planBulk, mergePlans } from "../../ui/screens/views/model/edits.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { unitState } from "../../ui/screens/views/undo/undo-unit.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
-import { TicketV1 } from "../../document-models/index.js";
+import { IssueV1 } from "../../document-models/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { BOB, IY, row, workspace } from "./fixture.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -37,7 +37,7 @@ describe("whether a unit is still the newest", () => {
     expect(unitState(ops, ["a", "b"])).toEqual({ kind: "newest" });
   });
 
-  it("names whoever changed the ticket after the unit", () => {
+  it("names whoever changed the issue after the unit", () => {
     const ops = [op(0, "a"), op(1, "z", BOB)];
     expect(unitState(ops, ["a"])).toEqual({ kind: "changed", by: BOB });
   });
@@ -52,9 +52,9 @@ describe("whether a unit is still the newest", () => {
 
 function setup() {
   const index = new FakeIndexApi();
-  const ticket = row({ priority: "HIGH" });
-  index.rows = [ticket];
-  reactor.seed(ticket);
+  const issue = row({ priority: "HIGH" });
+  index.rows = [issue];
+  reactor.seed(issue);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IndexApiProvider api={index}>
       {children}
@@ -63,7 +63,7 @@ function setup() {
   );
   const hook = renderHook(
     () => {
-      const list = useTicketList(null);
+      const list = useIssueList(null);
       return useViewEdits({
         data: workspace,
         list,
@@ -72,15 +72,15 @@ function setup() {
     },
     { wrapper },
   );
-  return { ticket, hook };
+  return { issue, hook };
 }
 
 describe("undoing a gesture", () => {
   // AC 05-23
   it("restores the previous priority with a new SET_PRIORITY on ⌘Z, and inverts a two-operation gesture in reverse order", async () => {
-    const { ticket, hook } = setup();
+    const { issue, hook } = setup();
     await act(() =>
-      hook.result.current.bulk([ticket], { kind: "priority", value: "LOW" }),
+      hook.result.current.bulk([issue], { kind: "priority", value: "LOW" }),
     );
     await act(async () => hook.result.current.undoLast());
     await vi.waitFor(() => expect(reactor.writes).toHaveLength(2));
@@ -92,13 +92,13 @@ describe("undoing a gesture", () => {
 
     const two = mergePlans([
       planBulk(
-        [ticket],
+        [issue],
         { kind: "addLabel", value: "iy-bug" },
         false,
         workspace,
       ),
       planBulk(
-        [ticket],
+        [issue],
         { kind: "priority", value: "URGENT" },
         false,
         workspace,
@@ -115,14 +115,14 @@ describe("undoing a gesture", () => {
 
   // AC 05-23
   // AC 06-36
-  it("refuses Undo once another member changed the ticket, and says who", async () => {
-    const { ticket, hook } = setup();
+  it("refuses Undo once another member changed the issue, and says who", async () => {
+    const { issue, hook } = setup();
     await act(() =>
-      hook.result.current.bulk([ticket], { kind: "priority", value: "LOW" }),
+      hook.result.current.bulk([issue], { kind: "priority", value: "LOW" }),
     );
     reactor.foreign(
-      ticket.id,
-      TicketV1.actions.setPriority({
+      issue.id,
+      IssueV1.actions.setPriority({
         priority: "LOW",
         at: new Date().toISOString(),
       }),
@@ -135,19 +135,19 @@ describe("undoing a gesture", () => {
     expect(reactor.writes).toHaveLength(1);
   });
 
-  it("undoes the tickets of a bulk change that are still newest and reports the rest", async () => {
-    const { ticket, hook } = setup();
+  it("undoes the issues of a bulk change that are still newest and reports the rest", async () => {
+    const { issue, hook } = setup();
     const other = row();
     reactor.seed(other);
     await act(() =>
-      hook.result.current.bulk([ticket, other], {
+      hook.result.current.bulk([issue, other], {
         kind: "priority",
         value: "URGENT",
       }),
     );
     reactor.foreign(
       other.id,
-      TicketV1.actions.setPriority({
+      IssueV1.actions.setPriority({
         priority: "LOW",
         at: new Date().toISOString(),
       }),
@@ -159,6 +159,6 @@ describe("undoing a gesture", () => {
         t("views.undo.bulk", { done: 1, total: 2, rest: 1 }),
       ),
     ).toBeTruthy();
-    expect(reactor.writes.at(-1)!.documentId).toBe(ticket.id);
+    expect(reactor.writes.at(-1)!.documentId).toBe(issue.id);
   });
 });

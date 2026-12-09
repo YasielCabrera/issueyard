@@ -21,9 +21,9 @@ import {
   t,
   type MessageKey,
 } from "../../strings/index.js";
-import { actorLabel } from "../ticket/activity-view.js";
-import type { MarkdownContext } from "../ticket/markdown.js";
-import type { TicketScope } from "../ticket/scope.js";
+import { actorLabel } from "../issue/activity-view.js";
+import type { MarkdownContext } from "../issue/markdown.js";
+import type { IssueScope } from "../issue/scope.js";
 import { usePlanRead } from "./index-reads.js";
 import { PlanMarkdown } from "./markdown.js";
 import { lineDiff } from "./model.js";
@@ -36,7 +36,7 @@ const EVENTS: Record<string, MessageKey> = {
   plan_comments_resolved: "plan.history.resolved",
 };
 
-export function actorName(scope: TicketScope, actor: ActorRef) {
+export function actorName(scope: IssueScope, actor: ActorRef) {
   const agent = scope.workspace.state.global.agents.find(
     (a) => a.id === actor.agentId,
   );
@@ -81,7 +81,7 @@ function eventText(row: ActivityRow) {
  * and restore").
  */
 export function HistoryTab(props: {
-  scope: TicketScope;
+  scope: IssueScope;
   plan: PlanDocument;
   context: MarkdownContext;
   now: Date;
@@ -191,7 +191,7 @@ export function HistoryTab(props: {
 
 /** One revision, rendered read-only, with Compare with current and Restore. */
 function RevisionDialog(props: {
-  scope: TicketScope;
+  scope: IssueScope;
   plan: PlanDocument;
   context: MarkdownContext;
   revision: PlanRevision;

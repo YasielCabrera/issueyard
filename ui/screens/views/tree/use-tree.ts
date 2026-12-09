@@ -1,8 +1,8 @@
-// Nested sub-tickets and relation rows of the rows a view shows (06 "Sub-
-// ticket rows"): children through `ticketChildren` for the visible parents
-// whose list is open, relations through `ticketRelations` for visible rows.
+// Nested sub-issues and relation rows of the rows a view shows (06 "Sub-
+// issue rows"): children through `issueChildren` for the visible parents
+// whose list is open, relations through `issueRelations` for visible rows.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import type { ListDisplay } from "../model/display.js";
 import type { RelationRow } from "../../../lib/index-api.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
@@ -19,7 +19,7 @@ export type Tree = {
   isOpen(id: string): boolean;
   toggle(id: string): void;
   /** Loaded children of an open parent, by sortKey; undefined while loading. */
-  childrenOf(id: string): TicketRow[] | undefined;
+  childrenOf(id: string): IssueRow[] | undefined;
   relationsOf(id: string): RelationRow[];
 };
 
@@ -35,13 +35,13 @@ async function chunked<T>(
 }
 
 export function useTree(options: {
-  rows: readonly TicketRow[];
-  display: Pick<ListDisplay, "subTickets" | "showRelations">;
+  rows: readonly IssueRow[];
+  display: Pick<ListDisplay, "subIssues" | "showRelations">;
   showArchived: boolean;
   workspaceId: string;
 }): Tree {
   const reads = useIndexApi();
-  const { nested, collapsed } = options.display.subTickets;
+  const { nested, collapsed } = options.display.subIssues;
   const showRelations = options.display.showRelations;
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const isOpen = useCallback(
@@ -65,7 +65,7 @@ export function useTree(options: {
 
   const [children, setChildren] = useState<{
     key: string;
-    byParent: Map<string, TicketRow[]>;
+    byParent: Map<string, IssueRow[]>;
   }>();
   const [relations, setRelations] = useState<{
     key: string;
@@ -78,7 +78,7 @@ export function useTree(options: {
     let live = true;
     const ids = parentsKey.split(",").map((part) => part.split(":")[0]);
     void chunked(ids, PARENTS_PER_CALL, (chunk) =>
-      reads.ticketChildren({
+      reads.issueChildren({
         workspaceId,
         parentIds: chunk,
         includeArchived: showArchived,
@@ -87,7 +87,7 @@ export function useTree(options: {
       .catch(() => [])
       .then((rows) => {
         if (!live) return;
-        const byParent = new Map<string, TicketRow[]>();
+        const byParent = new Map<string, IssueRow[]>();
         for (const row of rows) {
           if (!row.parentId) continue;
           byParent.set(row.parentId, [
@@ -107,7 +107,7 @@ export function useTree(options: {
     let live = true;
     const ids = relationsKey.split(",").map((part) => part.split(":")[0]);
     void chunked(ids, IDS_PER_CALL, (chunk) =>
-      reads.ticketRelations({ workspaceId, ticketIds: chunk }),
+      reads.issueRelations({ workspaceId, issueIds: chunk }),
     )
       .catch(() => [])
       .then((rows) => live && setRelations({ key: relationsKey, rows }));
@@ -116,7 +116,7 @@ export function useTree(options: {
     };
   }, [reads, relationsKey, workspaceId]);
 
-  const byTicket = useMemo(() => {
+  const byIssue = useMemo(() => {
     const map = new Map<string, RelationRow[]>();
     for (const relation of relations?.rows ?? [])
       for (const id of [relation.source.id, relation.target.id])
@@ -138,7 +138,7 @@ export function useTree(options: {
     childrenOf: (id) =>
       children?.byParent.get(id) ??
       (children?.key === parentsKey ? [] : undefined),
-    relationsOf: (id) => (showRelations ? (byTicket.get(id) ?? []) : []),
+    relationsOf: (id) => (showRelations ? (byIssue.get(id) ?? []) : []),
   };
 }
 
@@ -149,12 +149,12 @@ export type RelationLabel =
   | "duplicatedBy"
   | "relatedTo";
 
-/** How a relation reads from one of its tickets (05 "Relations"). */
+/** How a relation reads from one of its issues (05 "Relations"). */
 export function relationFrom(
   relation: RelationRow,
-  ticketId: string,
+  issueId: string,
 ): { label: RelationLabel; other: RelationRow["source"] } {
-  const outgoing = relation.source.id === ticketId;
+  const outgoing = relation.source.id === issueId;
   const other = outgoing ? relation.target : relation.source;
   switch (relation.kind) {
     case "BLOCKS":

@@ -1,7 +1,7 @@
 /**
- * What the dataset steps after the tracker's tickets (cycles, initiatives,
+ * What the dataset steps after the tracker's issues (cycles, initiatives,
  * burn-up fixtures) receive: the index subgraph caller, the reactor of an
- * in-process run, and the numbered tickets.
+ * in-process run, and the numbered issues.
  */
 import type { IReactorClient } from "@powerhousedao/reactor";
 import type { SeedTimeline } from "../../tests/harness/seed/index.js";
@@ -20,7 +20,7 @@ export type SeedContext = {
   workspaceId: string;
   driveId: string;
   projects: string[];
-  ticketIds: { id: string; projectId: string }[];
+  issueIds: { id: string; projectId: string }[];
   rng: Rng;
   /** Stamps ids and times in an in-process run; undefined in a desktop run. */
   timeline: SeedTimeline | undefined;

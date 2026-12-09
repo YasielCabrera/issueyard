@@ -20,7 +20,7 @@ open until those exist (B2-B5).
 ```sh
 # once: the two images (a first build takes 10-90 minutes on a loaded machine)
 printf 'POSTGRES_PASSWORD=x\nHOME_DOMAIN=home.rehearsal.test\nAPP_DOMAIN=app.rehearsal.test\nPUBLIC_URL=https://home.rehearsal.test\n' > deploy/.env
-docker compose -p tl6-l9 --env-file deploy/.env -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect
+docker compose -p iy6-l9 --env-file deploy/.env -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect
 
 deploy/rehearsal/run.sh            # the whole suite
 deploy/rehearsal/run.sh --down     # the stack and its volumes

@@ -55,7 +55,7 @@ export async function expectBoard(page: Page) {
   expect((await measure(column)).width).toBe(348);
   await surface(page, column, "--iy-kanban-column");
   for (const card of await page
-    .getByTestId("ticket-card")
+    .getByTestId("issue-card")
     .locator("article")
     .all()) {
     const box = await measure(card);
@@ -68,7 +68,7 @@ export async function expectBoard(page: Page) {
 /** The panel 720 px on `--card` with the side-panel shadow. */
 export async function expectPanel(page: Page) {
   await expectShell(page);
-  const panel = page.locator("[data-slot=ticket-panel]");
+  const panel = page.locator("[data-slot=issue-panel]");
   const box = await measure(panel);
   expect(Math.round(box.width)).toBe(720);
   await surface(page, panel, "--card");

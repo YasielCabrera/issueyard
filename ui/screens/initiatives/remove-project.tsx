@@ -10,14 +10,14 @@ import {
 import { t } from "../../strings/index.js";
 
 /**
- * Unlinking a project leaves its tickets linked (09 "Tickets and projects"):
- * the dialog says how many stay and offers "Also unlink N tickets".
+ * Unlinking a project leaves its issues linked (09 "Issues and projects"):
+ * the dialog says how many stay and offers "Also unlink N issues".
  */
 export function RemoveProjectDialog(props: {
   projectName: string;
-  linkedTickets: number;
+  linkedIssues: number;
   onCancel: () => void;
-  onConfirm: (alsoUnlinkTickets: boolean) => void;
+  onConfirm: (alsoUnlinkIssues: boolean) => void;
 }) {
   return (
     <Dialog open onOpenChange={(open) => !open && props.onCancel()}>
@@ -28,7 +28,7 @@ export function RemoveProjectDialog(props: {
           </DialogTitle>
           <DialogDescription>
             {t("initiatives.removeProject.body", {
-              count: props.linkedTickets,
+              count: props.linkedIssues,
             })}
           </DialogDescription>
         </DialogHeader>
@@ -39,10 +39,10 @@ export function RemoveProjectDialog(props: {
           <Button variant="outline" onClick={() => props.onConfirm(false)}>
             {t("initiatives.removeProject.confirm")}
           </Button>
-          {props.linkedTickets > 0 && (
+          {props.linkedIssues > 0 && (
             <Button onClick={() => props.onConfirm(true)}>
-              {t("initiatives.removeProject.alsoTickets", {
-                count: props.linkedTickets,
+              {t("initiatives.removeProject.alsoIssues", {
+                count: props.linkedIssues,
               })}
             </Button>
           )}

@@ -4,12 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useDefaultDrivesUrl } from "@powerhousedao/reactor-browser";
 import { Button } from "../../components/ui/button.js";
 import { paths, useGo } from "../../lib/links.js";
-import { useRecentTickets } from "../../lib/recent-tickets.js";
+import { useRecentIssues } from "../../lib/recent-issues.js";
 import { switchboardOrigin } from "../../lib/use-index-api.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { Skeleton } from "../../components/ui/skeleton.js";
 import { t } from "../../strings/index.js";
-import type { ListStatus } from "./data/use-ticket-list.js";
+import type { ListStatus } from "./data/use-issue-list.js";
 
 function Empty(props: {
   icon: ReactNode;
@@ -34,11 +34,11 @@ function Empty(props: {
   );
 }
 
-/** The index is out of reach: the connection message, and the tickets opened recently, which open from the local reactor. */
+/** The index is out of reach: the connection message, and the issues opened recently, which open from the local reactor. */
 function Offline() {
   const data = useOptionalWorkspace();
   const go = useGo();
-  const recent = useRecentTickets(data?.workspace.header.id);
+  const recent = useRecentIssues(data?.workspace.header.id);
   const origin = switchboardOrigin(useDefaultDrivesUrl());
   const host = origin ? new URL(origin).host : t("offline.host.fallback");
   return (
@@ -50,20 +50,20 @@ function Offline() {
       {data && recent.length > 0 && (
         <section
           aria-label={t("offline.recent.title")}
-          data-slot="recent-tickets"
+          data-slot="recent-issues"
           className="mt-3 flex flex-col items-center gap-1 text-sm"
         >
           <h2 className="text-xs font-medium text-muted-foreground">
             {t("offline.recent.title")}
           </h2>
-          {recent.map((ticket) => (
+          {recent.map((issue) => (
             <Button
-              key={ticket.id}
+              key={issue.id}
               size="sm"
               variant="link"
-              onClick={() => go(paths.ticket(data.slug, ticket.key))}
+              onClick={() => go(paths.issue(data.slug, issue.key))}
             >
-              {ticket.key} {ticket.title}
+              {issue.key} {issue.title}
             </Button>
           ))}
         </section>
@@ -100,7 +100,7 @@ export function ListState(props: {
   empty: boolean;
   filtered: boolean;
   search: string;
-  myTicketsEmpty?: "assigned" | "created" | "agent";
+  myIssuesEmpty?: "assigned" | "created" | "agent";
   onClear: () => void;
   onDiscard?: () => void;
   onRetry: () => void;
@@ -141,11 +141,11 @@ export function ListState(props: {
         }
       />
     );
-  if (props.empty && props.myTicketsEmpty)
+  if (props.empty && props.myIssuesEmpty)
     return (
       <Empty
         icon={<SearchX />}
-        title={t(`views.state.my.${props.myTicketsEmpty}`)}
+        title={t(`views.state.my.${props.myIssuesEmpty}`)}
       />
     );
   if (props.empty && props.filtered)

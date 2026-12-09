@@ -3,7 +3,7 @@
  * read-model store, or a cloud Switchboard taking over a workspace) while
  * the documents of workspaces this Switchboard owns still carry numbers,
  * read those documents and rebuild the tables before any operation is
- * handled, so no number a ticket carries, carried or lost to a deletion is
+ * handled, so no number an issue carries, carried or lost to a deletion is
  * given again.
  */
 import type { Kysely } from "kysely";
@@ -22,7 +22,7 @@ type ProjectState = {
   key?: string;
   numberFloor?: number;
 };
-type TicketState = {
+type IssueState = {
   projectId?: string;
   number?: number | null;
   formerNumbers?: { projectId: string; number: number; reason: string }[];
@@ -65,10 +65,10 @@ export async function readSnapshot(
       : [];
   });
   const ownedProjects = new Set(projects.map((p) => p.id));
-  const tickets: store.RecoverySnapshot["tickets"] = [];
+  const issues: store.RecoverySnapshot["issues"] = [];
   const plans: NonNullable<store.RecoverySnapshot["plans"]> = [];
-  for (const doc of await documentsOfType(source, DOCUMENT_TYPES.ticket)) {
-    const state = doc.state.global as TicketState;
+  for (const doc of await documentsOfType(source, DOCUMENT_TYPES.issue)) {
+    const state = doc.state.global as IssueState;
     if (!state.projectId || !ownedProjects.has(state.projectId)) continue;
     const number = state.number ?? null;
     let assignedAt = parseTime(doc.header.createdAtUtcIso) ?? new Date(0);
@@ -82,7 +82,7 @@ export async function readSnapshot(
         )
           assignedAt = parseTime(operation.timestampUtcMs) ?? assignedAt;
       }
-    tickets.push({
+    issues.push({
       id: doc.header.id,
       projectId: state.projectId,
       number,
@@ -93,7 +93,7 @@ export async function readSnapshot(
     });
     for (const plan of state.plans ?? [])
       plans.push({
-        ticketId: doc.header.id,
+        issueId: doc.header.id,
         planId: plan.planId,
         number: plan.number,
       });
@@ -101,7 +101,7 @@ export async function readSnapshot(
   return {
     workspaces,
     projects,
-    tickets,
+    issues,
     plans,
     deletedKeys: (await deletedKeys()).filter((key) =>
       ownedProjects.has(key.projectId),
@@ -123,14 +123,14 @@ export async function tablesLost(
   return (
     snapshot.workspaces.length > 0 ||
     snapshot.projects.some((p) => p.numberFloor > 0) ||
-    snapshot.tickets.some((t) => t.number !== null) ||
+    snapshot.issues.some((t) => t.number !== null) ||
     (snapshot.plans ?? []).length > 0
   );
 }
 
 /**
  * Rebuilds the tables from documents when they were lost; returns the
- * `RENUMBER`s two tickets with one number need, or null when nothing was lost.
+ * `RENUMBER`s two issues with one number need, or null when nothing was lost.
  */
 export async function recoverIfLost(
   db: Kysely<AllocatorDB>,

@@ -13,10 +13,10 @@ export interface ProjectCountersTable {
   shown_floor: number;
 }
 
-export interface TicketNumbersTable {
+export interface IssueNumbersTable {
   project_id: string;
   number: number;
-  ticket_id: string;
+  issue_id: string;
   state: NumberState;
   assigned_at: Date;
   dispatched_at: Date | null;
@@ -25,14 +25,14 @@ export interface TicketNumbersTable {
 }
 
 export interface PlanNumbersTable {
-  ticket_id: string;
+  issue_id: string;
   number: number;
   plan_id: string;
   dispatched_at: Date | null;
 }
 
 export interface PlanCountersTable {
-  ticket_id: string;
+  issue_id: string;
   next_number: number;
 }
 
@@ -63,7 +63,7 @@ export interface AllocatorClaimsTable {
 
 export interface AllocatorDB {
   project_counters: ProjectCountersTable;
-  ticket_numbers: TicketNumbersTable;
+  issue_numbers: IssueNumbersTable;
   plan_numbers: PlanNumbersTable;
   plan_counters: PlanCountersTable;
   key_reservations: KeyReservationsTable;

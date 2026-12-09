@@ -1,6 +1,6 @@
 // 17 "Logging": a recorded run of a Switchboard at LOG_LEVEL info, with the
 // project's package and the attachment plugins, through sign-in, a
-// workspace, a project, a second member, a ticket, an attachment upload
+// workspace, a project, a second member, an issue, an attachment upload
 // and download and an index subscription. Every line the run prints is
 // recorded with the level it was printed at, then checked: no line at info
 // names a token, a JWT or an address, and no line at any level holds an
@@ -8,7 +8,7 @@
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -67,7 +67,7 @@ const secrets: string[] = [];
 const hashes: string[] = [];
 
 beforeAll(async () => {
-  process.env.TL_SWITCHBOARD_LOG_LEVEL = "info";
+  process.env.ISSUEYARD_SWITCHBOARD_LOG_LEVEL = "info";
   record();
   tracker = await startTracker({
     plugins: {
@@ -86,8 +86,8 @@ beforeAll(async () => {
   const bytes = new TextEncoder().encode(`attachment ${randomUUID()}`);
   const hash = createHash("sha256").update(bytes).digest("hex");
   hashes.push(hash);
-  const ticketId = await tracker.createTicket(workspace, projectId, "Logs", [
-    Ticket.actions.addAttachment({
+  const issueId = await tracker.createIssue(workspace, projectId, "Logs", [
+    Issue.actions.addAttachment({
       id: randomUUID(),
       ref: `attachment://v1:${hash}`,
       name: "notes.txt",
@@ -103,7 +103,7 @@ beforeAll(async () => {
       method: "POST",
       headers: { "content-type": "application/json", ...auth },
       body: JSON.stringify({
-        documentId: ticketId,
+        documentId: issueId,
         mimeType: "text/plain",
         fileName: "notes.txt",
         clientHash: hash,
@@ -125,7 +125,7 @@ beforeAll(async () => {
   await until(
     () =>
       fetch(
-        `${tracker.switchboard.url}/attachments/${hash}?documentId=${ticketId}`,
+        `${tracker.switchboard.url}/attachments/${hash}?documentId=${issueId}`,
         { headers: auth },
       ),
     (response) => response.status === 200,
@@ -133,7 +133,7 @@ beforeAll(async () => {
   );
   // A refused download and an unauthenticated call log at warn at most.
   await fetch(
-    `${tracker.switchboard.url}/attachments/${hash}?documentId=${ticketId}`,
+    `${tracker.switchboard.url}/attachments/${hash}?documentId=${issueId}`,
   );
   await tracker.call(`query { account { address } }`);
 
@@ -145,7 +145,7 @@ beforeAll(async () => {
       w: workspace.workspaceId,
     },
   );
-  await tracker.createTicket(workspace, projectId, "Seen live");
+  await tracker.createIssue(workspace, projectId, "Seen live");
   await live.next((m) => m.id === "1").catch(() => undefined);
   live.close();
 }, 180_000);

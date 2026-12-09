@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -28,7 +28,7 @@ let workspace: TrackerWorkspace;
 let tables: DocumentPermissionService;
 
 const LIST = `query ($workspaceId: PHID!) {
-  listTickets(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id title }
   }
 }`;
@@ -43,7 +43,7 @@ beforeAll(async () => {
   carol = await tracker.identity("carol");
   workspace = await tracker.createWorkspace(alice, "team");
   const projectId = await tracker.createProject(alice, workspace, "TM");
-  await tracker.createTicket(workspace, projectId, "Shared ticket");
+  await tracker.createIssue(workspace, projectId, "Shared issue");
   tables = (
     tracker.switchboard.handle as unknown as {
       api: { documentPermissionService: DocumentPermissionService };
@@ -65,16 +65,16 @@ describe("roster sync on a Switchboard", () => {
     );
     const listed = await until(
       () =>
-        tracker.call<{ listTickets: { rows: { title: string }[] } }>(
+        tracker.call<{ listIssues: { rows: { title: string }[] } }>(
           LIST,
           { workspaceId: workspace.workspaceId },
           bob,
         ),
-      (result) => result.data?.listTickets.rows.length === 1,
+      (result) => result.data?.listIssues.rows.length === 1,
       5_000,
     );
-    expect(listed.data?.listTickets.rows).toEqual([
-      expect.objectContaining({ title: "Shared ticket" }),
+    expect(listed.data?.listIssues.rows).toEqual([
+      expect.objectContaining({ title: "Shared issue" }),
     ]);
 
     // Bob's own client, with the enforcement flags off, signs ADD_MEMBER
@@ -91,7 +91,7 @@ describe("roster sync on a Switchboard", () => {
         group,
         AccountV1,
         ProjectV1,
-        TicketV1,
+        IssueV1,
         ViewV1,
         WorkspaceV1,
       ],

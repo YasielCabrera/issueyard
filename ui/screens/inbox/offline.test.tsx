@@ -30,7 +30,7 @@ const shared: WorkspaceData = {
   slug: "acme",
   workspace: workspace({ members: [] }),
   projects: [project({ key: "IY" })],
-  tickets: [],
+  issues: [],
   plans: [],
   me: ALICE,
   role: "owner",
@@ -57,7 +57,7 @@ describe("the inbox when the owner can't be reached", () => {
   it("shows the list it loaded last, read-only under a banner, also after a reload, and works again once reconnected", async () => {
     const api = new FakeInboxApi([
       item({ id: "a" }),
-      item({ id: "b", ticketId: "t2", ticketKey: "IY-2", ticketTitle: "Two" }),
+      item({ id: "b", issueId: "t2", issueKey: "IY-2", issueTitle: "Two" }),
     ]);
     const first = page(api);
     await screen.findByText(/IY-2 Two/);

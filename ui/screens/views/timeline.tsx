@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "../../components/ui/button.js";
 import { addDays } from "../../../packages/planning/src/index.js";
-import type { TicketRow } from "../../lib/index-api.js";
+import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRange, t } from "../../strings/index.js";
 import {
@@ -14,7 +14,7 @@ import {
   type DateField,
   type Dates,
 } from "./model/dates-drag.js";
-import { ticketKey, type ViewsWorkspace } from "./model/workspace.js";
+import { issueKey, type ViewsWorkspace } from "./model/workspace.js";
 
 export type TimelineScale = "week" | "month" | "quarter";
 export const PX_PER_DAY: Record<TimelineScale, number> = {
@@ -29,17 +29,17 @@ type Gesture =
   | { kind: "move" | DateField; id: string; x: number }
   | { kind: "paint"; id: string; x: number };
 
-const datesOf = (row: TicketRow): Dates => ({
+const datesOf = (row: IssueRow): Dates => ({
   startDate: row.startDate ?? null,
   dueDate: row.dueDate ?? null,
 });
 
 export function TimelineLayout(props: {
-  /** The tickets with a date, inside the window. */
-  rows: readonly TicketRow[];
-  /** The tickets with neither date: how many, and the rows once unfolded. */
+  /** The issues with a date, inside the window. */
+  rows: readonly IssueRow[];
+  /** The issues with neither date: how many, and the rows once unfolded. */
   undated: {
-    rows: readonly TicketRow[];
+    rows: readonly IssueRow[];
     count: number;
     hasMore: boolean;
     onUnfold: (open: boolean) => void;
@@ -53,8 +53,8 @@ export function TimelineLayout(props: {
   scale: TimelineScale;
   today: string;
   canEdit: boolean;
-  onDates: (row: TicketRow, dates: Dates) => void;
-  onOpen: (row: TicketRow) => void;
+  onDates: (row: IssueRow, dates: Dates) => void;
+  onOpen: (row: IssueRow) => void;
 }) {
   const px = PX_PER_DAY[props.scale];
   const dated = props.rows;
@@ -84,7 +84,7 @@ export function TimelineLayout(props: {
 
   const begin = (
     event: PointerEvent,
-    row: TicketRow,
+    row: IssueRow,
     kind: "move" | DateField | "paint",
   ) => {
     if (!props.canEdit) return;
@@ -97,7 +97,7 @@ export function TimelineLayout(props: {
     }
     gesture.current = { kind, id: row.id, x: event.clientX };
   };
-  const move = (event: PointerEvent, row: TicketRow) => {
+  const move = (event: PointerEvent, row: IssueRow) => {
     const g = gesture.current;
     if (!g || g.id !== row.id) return;
     if (g.kind === "paint") {
@@ -114,7 +114,7 @@ export function TimelineLayout(props: {
         : dragEdge(datesOf(row), g.kind, days);
     setPreview(next ? { id: row.id, dates: next } : undefined);
   };
-  const end = (row: TicketRow) => {
+  const end = (row: IssueRow) => {
     const g = gesture.current;
     gesture.current = null;
     const shown = preview;
@@ -124,7 +124,7 @@ export function TimelineLayout(props: {
     props.onDates(row, shown.dates);
   };
 
-  const label = (row: TicketRow) => (
+  const label = (row: IssueRow) => (
     <button
       type="button"
       className="flex w-full min-w-0 items-center gap-2 px-2 text-start text-xs hover:bg-accent"
@@ -132,15 +132,15 @@ export function TimelineLayout(props: {
       onClick={() => props.onOpen(row)}
     >
       <span className="shrink-0 text-muted-foreground">
-        {ticketKey(row, props.data)}
+        {issueKey(row, props.data)}
       </span>
       <span className="truncate">{row.title}</span>
     </button>
   );
 
-  const bar = (row: TicketRow, index: number) => {
+  const bar = (row: IssueRow, index: number) => {
     const dates = preview?.id === row.id ? preview.dates : datesOf(row);
-    const key = ticketKey(row, props.data);
+    const key = issueKey(row, props.data);
     const common = {
       "data-testid": `timeline-item-${row.id}`,
       style: { top: index * ROW + 6 },
@@ -208,12 +208,12 @@ export function TimelineLayout(props: {
       return weekday === 0 || weekday === 6;
     },
   );
-  const emptyTrack = (row: TicketRow, index: number) => (
+  const emptyTrack = (row: IssueRow, index: number) => (
     <div
       key={row.id}
       data-testid={`timeline-empty-${row.id}`}
       aria-label={t("views.timeline.track", {
-        key: ticketKey(row, props.data),
+        key: issueKey(row, props.data),
       })}
       className="absolute inset-x-0 touch-none"
       style={{ top: index * ROW, height: ROW }}

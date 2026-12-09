@@ -36,7 +36,7 @@ const widget = (
   box = { x: 0, y: 0, w: 3, h: 3 },
 ) => ({
   id,
-  type: "ticket_count",
+  type: "issue_count",
   title: id,
   ...box,
   config: writeWidgetConfig({}, {}),
@@ -397,7 +397,7 @@ describe("Overview", () => {
 });
 
 describe("Open as view", () => {
-  it("offers Open as view on counts, breakdowns and recent tickets only", async () => {
+  it("offers Open as view on counts, breakdowns and recent issues only", async () => {
     const user = userEvent.setup();
     renderDashboards({
       dashboardId: "overview",
@@ -442,7 +442,7 @@ describe("Widget config on the page", () => {
       ],
       dashboardId: "d1",
     });
-    expect(await screen.findByTestId("ticket-count-value")).toBeTruthy();
+    expect(await screen.findByTestId("issue-count-value")).toBeTruthy();
     await user.click(
       screen.getByRole("button", { name: t("dashboards.edit.start") }),
     );
@@ -498,7 +498,7 @@ describe("Widget config on the page", () => {
       },
     });
     expect(await screen.findByText(t("dashboards.noAccess"))).toBeTruthy();
-    expect(screen.queryByTestId("ticket-count-value")).toBeNull();
+    expect(screen.queryByTestId("issue-count-value")).toBeNull();
   });
 });
 
@@ -516,8 +516,8 @@ describe("Widget freshness", () => {
     await user.click(
       screen.getByRole("button", { name: t("dashboards.retry") }),
     );
-    expect(await screen.findByTestId("ticket-count-value")).toBeTruthy();
-    expect(view.api.callsOf("ticketCount")).toHaveLength(2);
+    expect(await screen.findByTestId("issue-count-value")).toBeTruthy();
+    expect(view.api.callsOf("issueCount")).toHaveLength(2);
   });
 
   it("loads again on Refresh in the widget's menu", async () => {
@@ -526,7 +526,7 @@ describe("Widget freshness", () => {
       documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
       dashboardId: "d1",
     });
-    await screen.findByTestId("ticket-count-value");
+    await screen.findByTestId("issue-count-value");
     await user.click(
       screen.getByRole("button", { name: t("dashboards.widget.menu") }),
     );
@@ -535,9 +535,7 @@ describe("Widget freshness", () => {
         name: t("dashboards.widget.refresh"),
       }),
     );
-    await waitFor(() =>
-      expect(view.api.callsOf("ticketCount")).toHaveLength(2),
-    );
+    await waitFor(() => expect(view.api.callsOf("issueCount")).toHaveLength(2));
   });
 
   it("refreshes after the index's change feed ticks, debounced by 5 seconds", async () => {
@@ -547,24 +545,24 @@ describe("Widget freshness", () => {
         documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
         dashboardId: "d1",
       });
-      await screen.findByTestId("ticket-count-value");
-      const before = view.api.callsOf("ticketCount").length;
+      await screen.findByTestId("issue-count-value");
+      const before = view.api.callsOf("issueCount").length;
       act(() => {
         view.index.push({
           cursor: "1",
-          changes: [{ kind: "TICKET", id: "x", projectId: null }],
+          changes: [{ kind: "ISSUE", id: "x", projectId: null }],
           reset: false,
         });
         view.index.push({
           cursor: "2",
-          changes: [{ kind: "TICKET", id: "y", projectId: null }],
+          changes: [{ kind: "ISSUE", id: "y", projectId: null }],
           reset: false,
         });
       });
       await act(() => vi.advanceTimersByTimeAsync(4_000));
-      expect(view.api.callsOf("ticketCount")).toHaveLength(before);
+      expect(view.api.callsOf("issueCount")).toHaveLength(before);
       await act(() => vi.advanceTimersByTimeAsync(1_500));
-      expect(view.api.callsOf("ticketCount")).toHaveLength(before + 1);
+      expect(view.api.callsOf("issueCount")).toHaveLength(before + 1);
     } finally {
       vi.useRealTimers();
     }

@@ -30,7 +30,7 @@ export function defaultStatus(
 }
 
 /**
- * The status a ticket shows (05 "Statuses"): its own, else the replacement
+ * The status an issue shows (05 "Statuses"): its own, else the replacement
  * the project recorded when the status was deleted, else none.
  */
 export function shownStatus(

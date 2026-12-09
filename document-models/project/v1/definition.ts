@@ -15,7 +15,7 @@ export const ProjectFeatures = ph.object("ProjectFeatures", {
     cycles: ph.Boolean({ required: true }),
     initiatives: ph.Boolean({ required: true }),
     estimates: ph.Boolean({ required: true }),
-    subTickets: ph.Boolean({ required: true }),
+    subIssues: ph.Boolean({ required: true }),
   },
 });
 
@@ -82,7 +82,7 @@ export const Repository = ph.object("Repository", {
     intakeStatusId: ph.OID({ required: true }),
     importClosedSince: calendarDate(),
     isDefault: ph.Boolean({ required: true }),
-    publishNewTickets: ph.Boolean({ required: true }),
+    publishNewIssues: ph.Boolean({ required: true }),
   },
 });
 
@@ -119,7 +119,7 @@ export const ProjectFeaturesInput = ph.input("ProjectFeaturesInput", {
     cycles: ph.Boolean({ required: true }),
     initiatives: ph.Boolean({ required: true }),
     estimates: ph.Boolean({ required: true }),
-    subTickets: ph.Boolean({ required: true }),
+    subIssues: ph.Boolean({ required: true }),
   },
 });
 
@@ -222,7 +222,7 @@ export const projectModel = defineDocumentModel({
           cycles: false,
           initiatives: false,
           estimates: false,
-          subTickets: false,
+          subIssues: false,
         },
         statuses: [],
         deletedStatuses: [],

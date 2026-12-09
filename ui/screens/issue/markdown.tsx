@@ -1,0 +1,307 @@
+import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
+import { FileText, Image, ImageOff } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { StatusIcon } from "../../components/status-icon.js";
+import { AppLink, withIssue } from "../../lib/links.js";
+import { shownStatus } from "../../lib/statuses.js";
+import { cn } from "../../lib/utils.js";
+import {
+  findIssue,
+  type ProjectDocument,
+  type IssueDocument,
+} from "../../lib/workspace.js";
+import { t } from "../../strings/index.js";
+
+const SCHEMES = /^(https?:|mailto:|attachment:|issue:|mention:)/i;
+const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
+
+type Node = {
+  type: string;
+  value?: string;
+  url?: string;
+  children?: Node[];
+  position?: unknown;
+};
+
+/**
+ * A remark plugin for 05 "Issue references" and the sanitizer of 14 §8:
+ * raw HTML becomes text, so it renders as escaped source, and an uppercase
+ * `KEY-n` of this workspace becomes an `issue:` link that renders as a chip.
+ * Tokens in code, links and URLs stay text.
+ */
+function remarkIssues(isKey: (token: string) => boolean) {
+  const visit = (node: Node) => {
+    if (!node.children) return;
+    const next: Node[] = [];
+    for (const child of node.children) {
+      if (child.type === "html") {
+        next.push({
+          type: "text",
+          value: child.value ?? "",
+          position: child.position,
+        });
+        continue;
+      }
+      if (child.type === "text" && child.value) {
+        let last = 0;
+        for (const match of child.value.matchAll(KEY_TOKEN)) {
+          if (!isKey(match[0])) continue;
+          const index = match.index;
+          if (index > last)
+            next.push({ type: "text", value: child.value.slice(last, index) });
+          next.push({
+            type: "link",
+            url: `issue:${match[0]}`,
+            children: [{ type: "text", value: match[0] }],
+          });
+          last = index + match[0].length;
+        }
+        if (last < child.value.length)
+          next.push({ type: "text", value: child.value.slice(last) });
+        continue;
+      }
+      if (
+        child.type !== "link" &&
+        child.type !== "linkReference" &&
+        child.type !== "inlineCode" &&
+        child.type !== "code"
+      ) {
+        visit(child);
+      }
+      next.push(child);
+    }
+    node.children = next;
+  };
+  return () => (tree: Node) => visit(tree);
+}
+
+export type MarkdownContext = {
+  slug: string;
+  issueId: string;
+  projects: ProjectDocument[];
+  issues: IssueDocument[];
+  /** The refs this issue carries; others render "Removed attachment". */
+  attachments: { ref: string; name: string; mimeType: string }[];
+  keyOf: (issue: IssueDocument) => string;
+  /** Members, for mention chips: the chip shows the current name and falls back to the link text. */
+  members?: { address: string; handle: string; displayName?: string | null }[];
+};
+
+/** Rendered Markdown (`.iy-md`) of descriptions and comments, read-only. */
+export function Markdown(props: {
+  text: string;
+  context: MarkdownContext;
+  className?: string;
+  compact?: boolean;
+  /** Plugins after GFM and the issue chips, such as the plan's source offsets. */
+  remarkPlugins?: Options["remarkPlugins"];
+  /** Element renderers that replace the defaults below. */
+  components?: Components;
+}) {
+  const { context } = props;
+  const keys = new Set(
+    context.projects.map((p) => (p.state.global.key ?? "").toUpperCase()),
+  );
+  const isKey = (token: string) => {
+    if (!keys.has(token.slice(0, token.lastIndexOf("-")))) return false;
+    return findIssue(token, context.issues, context.projects) !== undefined;
+  };
+  const components: Components = {
+    a: ({ href, children }) => {
+      if (href?.startsWith("issue:"))
+        return (
+          <IssueChip refText={href.slice("issue:".length)} context={context} />
+        );
+      if (href?.startsWith("mention:"))
+        return (
+          <MentionChip target={href.slice(8)} context={context}>
+            {children}
+          </MentionChip>
+        );
+      if (href?.startsWith("attachment:"))
+        return (
+          <AttachmentLink href={href} context={context}>
+            {children}
+          </AttachmentLink>
+        );
+      // The URL transform empties a disallowed scheme; such a link stays text.
+      if (!href) return <span>{children}</span>;
+      return (
+        <a href={href} target="_blank" rel="noreferrer noopener">
+          {children}
+        </a>
+      );
+    },
+    img: ({ src, alt }) =>
+      typeof src === "string" && src.startsWith("attachment:") ? (
+        <AttachmentImage
+          src={src}
+          alt={alt ?? ""}
+          context={context}
+          compact={props.compact}
+        />
+      ) : typeof src === "string" && /^https?:/i.test(src) ? (
+        <RemoteImage src={src} alt={alt ?? ""} compact={props.compact} />
+      ) : null,
+  };
+  return (
+    <div className={cn("iy-md", props.className)}>
+      <ReactMarkdown
+        remarkPlugins={[
+          remarkGfm,
+          remarkIssues(isKey),
+          ...(props.remarkPlugins ?? []),
+        ]}
+        urlTransform={(url) =>
+          SCHEMES.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : ""
+        }
+        components={{ ...components, ...props.components }}
+      >
+        {props.text}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+/** An issue reference chip: status icon and key, the title on hover; opens the panel. */
+export function IssueChip(props: {
+  refText: string;
+  context: MarkdownContext;
+}) {
+  const issue = findIssue(
+    props.refText,
+    props.context.issues,
+    props.context.projects,
+  );
+  if (!issue) return <>{props.refText}</>;
+  const project = props.context.projects.find(
+    (p) => p.header.id === issue.state.global.projectId,
+  );
+  const status = project
+    ? shownStatus(project.state.global, issue.state.global.statusId)
+    : undefined;
+  const key = props.context.keyOf(issue);
+  return (
+    <AppLink
+      data-issue-chip={key}
+      href={withIssue(`/${props.context.slug}`, key)}
+      title={`${issue.state.global.title}${status ? ` · ${status.name}` : ""}`}
+      className="inline-flex items-center gap-1 rounded-sm bg-muted px-1 align-baseline text-xs no-underline"
+    >
+      {status && <StatusIcon category={status.category} color={status.color} />}
+      {key}
+    </AppLink>
+  );
+}
+
+function AttachmentImage(props: {
+  src: string;
+  alt: string;
+  context: MarkdownContext;
+  compact?: boolean;
+}) {
+  const held = props.context.attachments.some((a) => a.ref === props.src);
+  const { url, loading } = useAttachmentPreview({
+    documentId: props.context.issueId,
+    ref: held ? (props.src as `attachment://v${number}:${string}`) : null,
+  });
+  if (!held) return <Missing text={t("issue.attachment.removed")} />;
+  if (url)
+    return (
+      <img
+        src={url}
+        alt={props.alt}
+        className={
+          props.compact
+            ? "max-h-[500px] max-w-[300px]"
+            : "max-h-[500px] max-w-[500px]"
+        }
+      />
+    );
+  return (
+    <Missing
+      text={
+        loading
+          ? t("issue.attachment.loading")
+          : t("issue.attachment.unavailable")
+      }
+    />
+  );
+}
+
+/**
+ * A remote image waits behind a placeholder until the reader clicks it, so
+ * opening an issue never tells another host who read it (14 §8).
+ */
+function RemoteImage(props: { src: string; alt: string; compact?: boolean }) {
+  const [shown, setShown] = useState(false);
+  if (shown)
+    return (
+      <img
+        src={props.src}
+        alt={props.alt}
+        referrerPolicy="no-referrer"
+        className={
+          props.compact
+            ? "max-h-[500px] max-w-[300px]"
+            : "max-h-[500px] max-w-[500px]"
+        }
+      />
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => setShown(true)}
+      className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+    >
+      <Image aria-hidden className="size-3" />
+      {t("issue.image.remote", { host: new URL(props.src).host })}
+    </button>
+  );
+}
+
+function AttachmentLink(props: {
+  href: string;
+  context: MarkdownContext;
+  children: ReactNode;
+}) {
+  const held = props.context.attachments.find((a) => a.ref === props.href);
+  if (!held) return <Missing text={t("issue.attachment.removed")} />;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <FileText aria-hidden className="size-3.5" />
+      {props.children}
+    </span>
+  );
+}
+
+function Missing(props: { text: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+      <ImageOff aria-hidden className="size-3" />
+      {props.text}
+    </span>
+  );
+}
+
+/** A mention (11 "Mentions"): `@` and the member's current name, else the text the link carries. */
+function MentionChip(props: {
+  target: string;
+  context: MarkdownContext;
+  children: ReactNode;
+}) {
+  const member = props.context.members?.find(
+    (m) => m.address.toLowerCase() === props.target.toLowerCase(),
+  );
+  const name = member ? member.displayName || member.handle : undefined;
+  return (
+    <span
+      data-slot="mention"
+      className="rounded bg-primary/10 px-1 font-medium text-primary"
+    >
+      {name ? `@${name}` : props.children}
+    </span>
+  );
+}

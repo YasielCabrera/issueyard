@@ -6,7 +6,7 @@ import {
   AccountV1,
   PlanV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -14,7 +14,7 @@ import { Plan } from "../../document-models/plan/index.js";
 import { planPolicy } from "../../document-models/plan/policy.js";
 import { planRef } from "../../ui/screens/plan/model.js";
 import { errorCodeOf } from "../../ui/lib/errors.js";
-import { journal, matchFailures } from "../../ui/screens/ticket/journal.js";
+import { journal, matchFailures } from "../../ui/screens/issue/journal.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -59,7 +59,7 @@ async function machine(name: string, identity: TestIdentity) {
       drive,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       PlanV1,
       ViewV1,
       WorkspaceV1,
@@ -77,7 +77,7 @@ async function planOn(client: ClientPeer["client"], id: string) {
     : undefined;
 }
 
-async function ticketNumber(id: string) {
+async function issueNumber(id: string) {
   const document = await tracker.switchboard.client.read.get(id);
   return (document.state as unknown as { global: { number: number | null } })
     .global.number;
@@ -85,7 +85,7 @@ async function ticketNumber(id: string) {
 
 async function makePlan(
   client: ClientPeer["client"],
-  ticketId: string,
+  issueId: string,
   title: string,
 ) {
   const policy = planPolicy(workspace.rosters, workspace.botAddress);
@@ -97,7 +97,7 @@ async function makePlan(
   await added.readable;
   const created = await client.write.execute(added.documentId, "main", [
     Plan.actions.initPlan({
-      ticketId,
+      issueId,
       title,
       body: `${title} body`,
       revisionId: generateId(),
@@ -126,13 +126,9 @@ afterAll(async () => {
 describe("plan numbers", () => {
   // AC 07-1
   it("shows a provisional ref at once, then distinct numbers, and never reuses a deleted one", async () => {
-    const ticketId = await tracker.createTicket(
-      workspace,
-      projectId,
-      "Plan me",
-    );
+    const issueId = await tracker.createIssue(workspace, projectId, "Plan me");
     const number = await until(
-      () => ticketNumber(ticketId),
+      () => issueNumber(issueId),
       (value) => value !== null,
       20_000,
     );
@@ -140,15 +136,15 @@ describe("plan numbers", () => {
     const second = await machine("plans-b", bob);
     for (const { pull, peer } of [first, second])
       await until(
-        async () => (pull(), peer.client.read.get(ticketId).catch(() => null)),
+        async () => (pull(), peer.client.read.get(issueId).catch(() => null)),
         (document) => document !== null,
         30_000,
       );
 
     first.peer.link.online = false;
     second.peer.link.online = false;
-    const left = await makePlan(first.peer.client, ticketId, "Left");
-    const right = await makePlan(second.peer.client, ticketId, "Right");
+    const left = await makePlan(first.peer.client, issueId, "Left");
+    const right = await makePlan(second.peer.client, issueId, "Right");
     expect(planRef(`IY-${number}`, null, left)).toMatch(/IY-\d+\/P·/);
     expect((await planOn(first.peer.client, left))?.number).toBeNull();
     expect((await planOn(second.peer.client, right))?.number).toBeNull();
@@ -172,7 +168,7 @@ describe("plan numbers", () => {
     await tracker.switchboard.client.write.deleteDocument(left);
     const third = await makePlan(
       tracker.switchboard.client,
-      ticketId,
+      issueId,
       "After delete",
     );
     const reused = await until(
@@ -188,14 +184,14 @@ describe("plan numbers", () => {
 describe("a plan edit that loses the merge", () => {
   // AC 07-6
   it("keeps the earlier edit, shows the later one as lost, and Apply mine again writes a new revision", async () => {
-    const ticketId = await tracker.createTicket(
+    const issueId = await tracker.createIssue(
       workspace,
       projectId,
       "Shared plan",
     );
     const planId = await makePlan(
       tracker.switchboard.client,
-      ticketId,
+      issueId,
       "Shared",
     );
     const ready = await until(

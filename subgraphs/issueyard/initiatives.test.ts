@@ -1,7 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { initiativeWorld } from "../../tests/harness/i/initiatives.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
@@ -27,11 +27,11 @@ const list = (ids: string[], extra: object = {}) => ({
 
 async function seeded() {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
   const docs = documents();
   docs.drives.set("pr", "drive-restricted");
-  const index = new TicketIndex(
-    TicketIndex.getNamespace("d"),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace("d"),
     {},
     store,
     "d",
@@ -46,7 +46,7 @@ async function seeded() {
     docs.initProject("pr", "RS"),
     docs.projectOp("pr", "SET_RESTRICTED", (s) => (s.restricted = true)),
   ]);
-  const ticket = (
+  const issue = (
     id: string,
     projectId: string,
     initiativeId: string | null,
@@ -55,8 +55,8 @@ async function seeded() {
   ) => {
     if (projectId === "pr") docs.drives.set(id, "drive-restricted");
     return [
-      docs.initTicket(id, projectId),
-      docs.ticketOp(id, "SET_INITIATIVE", (s) => {
+      docs.initIssue(id, projectId),
+      docs.issueOp(id, "SET_INITIATIVE", (s) => {
         s.initiativeId = initiativeId;
         s.statusId = status;
         s.estimate = extra.estimate ?? null;
@@ -68,7 +68,7 @@ async function seeded() {
     reads.scopeOf(store, "w1", ALICE, (driveId) =>
       readsRestricted || driveId === "drive-w1" ? ALL() : NONE(),
     );
-  return { store, docs, index, world, ticket, scope };
+  return { store, docs, index, world, issue, scope };
 }
 
 type World = Awaited<ReturnType<typeof seeded>>;
@@ -76,7 +76,7 @@ let w: World;
 
 beforeAll(async () => {
   w = await seeded();
-  const { index, world, ticket } = w;
+  const { index, world, issue } = w;
   await index.onOperations([
     world.init("h1", {
       title: "Launch",
@@ -143,19 +143,19 @@ beforeAll(async () => {
     ),
   ]);
   await index.onOperations([
-    ...ticket("t1", "p1", "h1", "done", { estimate: 3 }),
-    ...ticket("t2", "p1", "h1", "todo", { estimate: 2 }),
-    ...ticket("t3", "p2", "h1", "canceled"),
-    ...ticket("t4", "p2", "h1", "progress"),
-    ...ticket("t5", "p2", "h1", "todo", { archivedAt: T0 }),
-    ...ticket("t6", "p1", "n-done", "todo"),
-    ...ticket("t7", "p1", "n-open", "todo"),
-    ...ticket("t8", "p1", "v1", "done"),
-    ...ticket("t9", "pr", "v1", "todo"),
-    ...ticket("t10", "p1", "s-late", "done"),
-    ...ticket("r-a", "p1", "r1", "done"),
-    ...ticket("r-b", "pr", "r1", "todo"),
-    ...ticket("r-c", "pr", "r1", "progress"),
+    ...issue("t1", "p1", "h1", "done", { estimate: 3 }),
+    ...issue("t2", "p1", "h1", "todo", { estimate: 2 }),
+    ...issue("t3", "p2", "h1", "canceled"),
+    ...issue("t4", "p2", "h1", "progress"),
+    ...issue("t5", "p2", "h1", "todo", { archivedAt: T0 }),
+    ...issue("t6", "p1", "n-done", "todo"),
+    ...issue("t7", "p1", "n-open", "todo"),
+    ...issue("t8", "p1", "v1", "done"),
+    ...issue("t9", "pr", "v1", "todo"),
+    ...issue("t10", "p1", "s-late", "done"),
+    ...issue("r-a", "p1", "r1", "done"),
+    ...issue("r-b", "pr", "r1", "todo"),
+    ...issue("r-c", "pr", "r1", "progress"),
   ]);
 }, 60_000);
 
@@ -241,7 +241,7 @@ describe("initiatives", () => {
     });
   });
 
-  it("counts only tickets and projects the caller can read", async () => {
+  it("counts only issues and projects the caller can read", async () => {
     const { store, scope } = w;
     const full = await initiative(
       store,
@@ -263,7 +263,7 @@ describe("initiatives", () => {
   });
 
   // AC 09-12
-  it("computes progress and health without a restricted project's tickets and names no trace of the project", async () => {
+  it("computes progress and health without a restricted project's issues and names no trace of the project", async () => {
     const { store, scope } = w;
     const full = await initiative(
       store,
@@ -441,7 +441,7 @@ describe("initiatives", () => {
   });
 
   it("resumes after the sort tuple when a row changes between pages", async () => {
-    const { store, index, ticket, scope } = w;
+    const { store, index, issue, scope } = w;
     const read = await scope(true);
     const ids = ["m-a", "m-b", "m-c", "m-d"];
     const first = await initiatives(
@@ -451,7 +451,7 @@ describe("initiatives", () => {
       TODAY,
     );
     expect(first.rows.map((row) => row.id)).toEqual(["m-a", "m-b"]);
-    await index.onOperations(ticket("tm", "p1", "m-b", "done"));
+    await index.onOperations(issue("tm", "p1", "m-b", "done"));
     const second = await initiatives(
       store,
       read,
@@ -462,11 +462,11 @@ describe("initiatives", () => {
   });
 });
 
-describe("a ticket whose initiative isn't there", () => {
+describe("an issue whose initiative isn't there", () => {
   // AC 09-19
   it("counts as No initiative in a filter and in the grouping", async () => {
-    const { store, index, ticket, scope } = w;
-    await index.onOperations(ticket("t-gone", "p1", "gone", "todo"));
+    const { store, index, issue, scope } = w;
+    await index.onOperations(issue("t-gone", "p1", "gone", "todo"));
     const read = await scope(true);
     const noInitiative = {
       version: 1,
@@ -480,7 +480,7 @@ describe("a ticket whose initiative isn't there", () => {
       today: "2026-02-25",
       timeZone: "UTC",
     };
-    const groups = await reads.ticketGroups(
+    const groups = await reads.issueGroups(
       store,
       read,
       { ...query, group: "INITIATIVE", filters: [noInitiative] },
@@ -489,7 +489,7 @@ describe("a ticket whose initiative isn't there", () => {
     expect(groups.map((g) => [g.key, g.count])).toStrictEqual([
       ["initiative:none", 1],
     ]);
-    const all = await reads.ticketGroups(
+    const all = await reads.issueGroups(
       store,
       read,
       { ...query, group: "INITIATIVE" },

@@ -1,6 +1,6 @@
 # Design system
 
-This spec says how Issueyard looks: the principles, the tokens, how they are wired into our Connect host, the app shell, the layout of each screen, and the URL map. Behavior (what a control does, what data a list shows) belongs to the feature specs: [05-tickets.md](05-tickets.md), [06-views-and-navigation.md](06-views-and-navigation.md), [07-plans.md](07-plans.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
+This spec says how Issueyard looks: the principles, the tokens, how they are wired into our Connect host, the app shell, the layout of each screen, and the URL map. Behavior (what a control does, what data a list shows) belongs to the feature specs: [05-issues.md](05-issues.md), [06-views-and-navigation.md](06-views-and-navigation.md), [07-plans.md](07-plans.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
 
 The target look is It's a Plan's default palette (decision D7). Values below are taken from It's a Plan `1.13.0` (`DESIGN.md`, `apps/web/src/app/globals.css` and component sizes). It's a Plan is AGPL-3.0: we record token values and describe layouts; we never copy its component code or CSS rules.
 
@@ -47,7 +47,7 @@ Rules:
 - **Shadows are custom properties plus `@utility` classes** (`elevation-overlay { box-shadow: var(--iy-shadow-overlay) }`). Tailwind inlines `--shadow-*` theme values at build time, so a dark override of a theme shadow would never apply.
 - **shadcn tokens map without changes.** The design system's `theme.css` already maps `--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`, `--chart-1..5` and `--sidebar-*` to `--color-*`. Connect core's tokens (`@powerhousedao/connect-core/theme.css`, classes `bg-core-bg`, `text-core-fg` and so on) derive from the same names: `--ph-core-bg`, `--ph-core-fg`, `--ph-core-muted`, `--ph-core-border`, `--ph-core-hover` and `--ph-core-danger` read `--background`, `--foreground`, `--muted-foreground`, `--border`, `--accent` and `--destructive`, so the root, the 404, the auth gate and core modals follow our theme. `--ph-core-link`, `--ph-core-string` and `--ph-core-number` are core's own fixed colors (checked in M0). Only `--radius` is missing; the host file adds it.
 - **Tokens we leave alone:** `--info`, `--success`, `--hover`, `--active`, `--disabled` and `--destructive-foreground` keep the design system's values. Our UI does not use them except `--destructive-foreground` (white label on a destructive button), which is correct as is.
-- **Remove `ph-default-styles`.** The codegen editor template wraps content in it, which restyles headings and inputs. Delete the wrapper from `editors/ticket`, `editors/plan` and `editors/workspace-app`.
+- **Remove `ph-default-styles`.** The codegen editor template wraps content in it, which restyles headings and inputs. Delete the wrapper from `editors/issue`, `editors/plan` and `editors/workspace-app`.
 - **Core modals** (`login`, `createDocument`, confirmations) get our dialog look through `staticData.modalFrame` on the `_app` route, rendered with core's `ModalDialog`. Our own dialogs use shadcn `Dialog`, not `ModalDialog`; do not open Radix popovers from inside a core modal, because a native modal dialog sits in the browser's top layer above them.
 
 ### 2.2 Components and icons
@@ -56,7 +56,7 @@ Rules:
 - After `shadcn add`, review the diff to `style.css`: the CLI may append token blocks. Tokens belong in the host file; delete what it adds.
 - Use the same Radix, `cmdk`, `class-variance-authority`, `tailwind-merge` and `lucide-react` versions as `@powerhousedao/design-system` where they overlap, so the page loads one copy.
 - Icons are `lucide-react`, 16 px in chrome (`size-4`), 14 px in rows and pills (`size-3.5`), 10 px inside meta pills (`size-2.5`), stroke width default. Status and priority icons are our own small SVG components (below), not lucide. The GitHub mark is our own SVG, since lucide's brand icons are deprecated.
-- `@powerhousedao/design-system` is optional; use it only for `RevisionHistory` (plan and ticket history).
+- `@powerhousedao/design-system` is optional; use it only for `RevisionHistory` (plan and issue history).
 
 ### 2.3 Fonts
 
@@ -77,7 +77,7 @@ Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". 
 |---|---|---|---|
 | `--background` | `oklch(0.985 0 0)` | `oklch(0.185 0 0)` | Page |
 | `--foreground` | `oklch(0.18 0 0)` | `oklch(0.965 0 0)` | Body text |
-| `--card` | `oklch(0.998 0 0)` | `oklch(0.225 0 0)` | Ticket side panel, raised surfaces |
+| `--card` | `oklch(0.998 0 0)` | `oklch(0.225 0 0)` | Issue side panel, raised surfaces |
 | `--card-foreground` | `oklch(0.18 0 0)` | `oklch(0.965 0 0)` | |
 | `--popover` | `oklch(0.998 0 0)` | `oklch(0.24 0 0)` | Menus, popovers, toasts, palette |
 | `--popover-foreground` | `oklch(0.18 0 0)` | `oklch(0.965 0 0)` | |
@@ -116,7 +116,7 @@ Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". 
 | `--iy-kanban-column-raised` | `kanban-column-raised` | `oklch(0.958 0 0)` | `oklch(0.19 0 0)` | Pinned column (Later, [06](06-views-and-navigation.md#later)) |
 | `--iy-kanban-card` | `kanban-card` | `oklch(0.972 0 0)` | `oklch(0.215 0 0)` | Card |
 | `--iy-kanban-card-hover` | `kanban-card-hover` | `oklch(0.995 0 0)` | `oklch(0.25 0 0)` | Card hover (background only, never the border) |
-| `--iy-kanban-card-blocked` | `kanban-card-blocked` | `oklch(0.968 0.013 15)` | `oklch(0.215 0.03 10)` | Card of a ticket blocked by an open ticket (rose, same lightness) |
+| `--iy-kanban-card-blocked` | `kanban-card-blocked` | `oklch(0.968 0.013 15)` | `oklch(0.215 0.03 10)` | Card of an issue blocked by an open issue (rose, same lightness) |
 | `--iy-kanban-card-blocked-hover` | `kanban-card-blocked-hover` | `oklch(0.984 0.008 15)` | `oklch(0.25 0.034 10)` | |
 | `--iy-kanban-card-selected` | `kanban-card-selected` | `oklch(0.925 0.04 265)` | `oklch(0.31 0.07 266)` | Multi-selected card or row (blue tint); overrides hover |
 | `--iy-row-blocked` | `row-blocked` | `oklch(0.978 0.01 15)` | `oklch(0.2 0.024 10)` | Blocked table row |
@@ -157,7 +157,7 @@ Defined on `:root` and `:root.dark` in `style.css`, used through `elevation-*` u
 |---|---|---|---|
 | `--iy-shadow-overlay` / `elevation-overlay` | `0 12px 28px -8px rgb(0 0 0 / .18), 0 4px 10px -4px rgb(0 0 0 / .1)` | `0 18px 40px -12px rgb(0 0 0 / .7), 0 6px 16px -6px rgb(0 0 0 / .55)` | Dropdown and context menus, select, popover, combobox, tooltip |
 | `--iy-shadow-modal` / `elevation-modal` | `0 32px 64px -16px rgb(0 0 0 / .28), 0 12px 24px -12px rgb(0 0 0 / .16)` | `0 40px 80px -20px rgb(0 0 0 / .85), 0 16px 32px -16px rgb(0 0 0 / .7)` | Dialogs, sheets, command palette, core modal frame |
-| `--iy-shadow-side-panel` / `elevation-side-panel` | `0 0 28px 6px rgb(0 0 0 / .16)` | `0 0 28px 8px rgb(0 0 0 / .65)` | Ticket side panel, narrow sidebar sheet |
+| `--iy-shadow-side-panel` / `elevation-side-panel` | `0 0 28px 6px rgb(0 0 0 / .16)` | `0 0 28px 8px rgb(0 0 0 / .65)` | Issue side panel, narrow sidebar sheet |
 | `--iy-shadow-pinned-column` / `elevation-pinned-column` | `0 0 18px 2px rgb(0 0 0 / .16)` | `0 0 20px 4px rgb(0 0 0 / .6)` | Pinned board column (Later) |
 | `--iy-shadow-tile` / `elevation-tile` | `0 1px 2px rgb(0 0 0 / .04), 0 6px 16px -10px rgb(0 0 0 / .14)` | `inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 20px -12px rgb(0 0 0 / .6)` | A card on the page: onboarding choices, empty states |
 | `--iy-shadow-tile-hover` / `elevation-tile-hover` | `0 2px 4px rgb(0 0 0 / .05), 0 16px 32px -14px rgb(0 0 0 / .22)` | `inset 0 1px 0 rgb(255 255 255 / .06), 0 18px 36px -14px rgb(0 0 0 / .75)` | Hover of the above |
@@ -174,7 +174,7 @@ Font sizes are Tailwind's; line heights replace Tailwind's defaults (set in `@th
 | `text-xs` | 12 px | 1.5 | — | Identifiers, timestamps, meta pills, table secondary text, section labels |
 | `text-sm` | 14 px | 1.5 | — | Default chrome: nav, menus, buttons, rows, card titles |
 | `text-base` | 16 px | 1.6 | — | Plan body |
-| `text-lg` | 18 px | 1.55 (`leading-snug` on titles) | — | Ticket and plan titles, new-ticket title |
+| `text-lg` | 18 px | 1.55 (`leading-snug` on titles) | — | Issue and plan titles, new-issue title |
 | `text-xl` | 20 px | 1.4 | — | Cycle and initiative detail titles |
 | `text-2xl` | 24 px | 1.25 | -0.01em | Settings and list page titles |
 | `text-3xl` | 30 px | 1.15 | -0.02em | Dashboard numbers (`tabular-nums`) |
@@ -209,15 +209,15 @@ Variants: `default` (primary), `destructive`, `outline`, `secondary`, `ghost`, `
 | Sidebar | 16rem expanded; 3rem icon rail; 18rem as a sheet below 768 px |
 | Header | 48 px (`h-12`), `px-4`, hairline under it |
 | View row (tabs, Filter, Display) | `py-1.5 px-3`, controls `h-8`, hairline under it |
-| Ticket side panel | 720 px, at most 92vw; `px-8 pb-5` |
-| Full-page ticket | Main column at most 48rem (`max-w-3xl`), `px-8 py-6` (`px-12` from 1280 px); properties sidebar 340 px (resizable 260–560) from 1280 px |
+| Issue side panel | 720 px, at most 92vw; `px-8 pb-5` |
+| Full-page issue | Main column at most 48rem (`max-w-3xl`), `px-8 py-6` (`px-12` from 1280 px); properties sidebar 340 px (resizable 260–560) from 1280 px |
 | Board | `p-4`, 12 px between columns; column 348 px wide, `p-2`, `rounded-md`; collapsed column 40 px; card `p-3`, `rounded-md`, 8 px between cards |
 | Table | Row 40 px; title column `minmax(220px, 1fr)`; group header 32 px |
-| Timeline | Label column 256 px (160–640); ticket row 36 px, group 32 px, sub-group 28 px, add row 28 px; day width 32 / 12 / 5 px at week / month / quarter zoom |
+| Timeline | Label column 256 px (160–640); issue row 36 px, group 32 px, sub-group 28 px, add row 28 px; day width 32 / 12 / 5 px at week / month / quarter zoom |
 | Calendar | 7 × 6 month grid; Unscheduled panel 256 px at the start edge |
 | Inbox | List pane at most 384 px (`max-w-sm`) |
 | Dashboard grid | 12 columns, 40 px row unit, 24 px column gap, 16 px row gap; 2 columns below 768 px |
-| Dialogs | Default 440 px; new ticket 640 px; large 860 px; command palette 512 px with a 48 px input row |
+| Dialogs | Default 440 px; new issue 640 px; large 860 px; command palette 512 px with a 48 px input row |
 | Settings | Content at most 48rem, `px-8 py-10`; control column 11rem |
 | Workspace switcher popover | 640 px: workspaces column 200 px, projects list the rest |
 
@@ -228,7 +228,7 @@ Variants: `default` (primary), `destructive`, `outline`, `secondary`, `ghost`, `
 | Content | auto | Pages |
 | Sticky in-scroll | 10 | Table header, group headers, panel header, pinned column (Later) |
 | Floating in page | 30 | Bulk action bar |
-| Side panel | 40 | Ticket side panel |
+| Side panel | 40 | Issue side panel |
 | Overlays | 50 | Dialogs, sheets (including the narrow sidebar), popovers, menus, tooltips, command palette. All are Radix portals; a later portal stacks above an earlier one. |
 | Toasts | sonner's own | Above overlays |
 | Core modals | browser top layer | Connect's `ModalDialog` |
@@ -266,13 +266,13 @@ The burn-up caption ("Projected Dec 18, 5 days after the cycle ends") is `text-x
 │ [▣] Acme        ⌄  │ [◧] │ issueyard › Bugs     [⌕ Search or run a command…  ⌘K] [+] [◐] (A) │ 48px
 │────────────────────│────────────────────────────────────────────────────────────────────│
 │ Inbox            3 │ [!] You're offline. Lists show the last sync.              Retry   │ banner
-│ My tickets         │────────────────────────────────────────────────────────────────────│
-│ All tickets        │ All  Bugs  Mine  +                                 Filter  Display │ view row
+│ My issues         │────────────────────────────────────────────────────────────────────│
+│ All issues        │ All  Bugs  Mine  +                                 Filter  Display │ view row
 │ Dashboards         │────────────────────────────────────────────────────────────────────│
 │ Initiatives        │ ┌Backlog 4───┐ ┌Todo 2──────┐ ┌In Progress 3┐        ┌────────────┐
 │                    │ │ card       │ │ card       │ │ card        │        │ IY-42 ⋯ ⤢ ✕│
 │ Projects         + │ │ card       │ │            │ │ card        │        │ Title      │
-│ ▾ [IY] ticket-land │ │            │ │            │ │             │        │ Description│
+│ ▾ [IY] issue-land │ │            │ │            │ │             │        │ Description│
 │     Board          │ │            │ │            │ │             │        │ Properties │
 │     ★ Bugs         │ │            │ │            │ │             │        │ Activity   │
 │     Cycles         │ └────────────┘ └────────────┘ └─────────────┘        │  720px     │
@@ -290,11 +290,11 @@ The burn-up caption ("Projected Dec 18, 5 days after the cycle ends") is `text-x
 shadcn `Sidebar` on `--sidebar`, 16rem, collapsible to a 3rem icon rail with `Mod+B` or the header trigger. The state persists per device through the component's `sidebar_state` cookie.
 
 - **Header: workspace switcher.** A row with the workspace tile (icon or first letter on the workspace color, 24 px, `rounded-md`), the workspace name (`text-sm font-medium`) and a chevron. It opens a 640 px popover. Left column: the account's workspaces (tile, name, role), then Create workspace and, from M8, Join with an invite link. The list comes from the account registry ([02](02-architecture.md#the-account-registry)). The registry holds no role, so the role is read from the rosters of each workspace this Connect has attached, and a workspace that isn't attached yet shows none. Right column: the projects of the highlighted workspace that the user can read, with a search field, a sort menu (key, name), and groups Starred, Recently opened, All, Hidden. The groups come from `account.preferences`: `starredProjects`, `recentProjects` (the last 10 projects opened, newest first) and `hiddenProjects` ([03](03-domain-model.md#account-preferences)). A project row shows a key tile (28 px, `font-mono` 10 px uppercase on `muted`), the name, the key in `text-xs muted-foreground`, and star and hide toggles on hover. No row shows when a project was last active: the index has no such column, and the switcher lists workspaces whose index this Connect may not reach. Owners and admins see every restricted project, because they are in every project roster; members see only the restricted projects whose roster includes them. At the bottom of the projects panel, an owner or admin of the highlighted workspace gets New project, the same row as Create workspace. It closes the switcher, opens the create-project dialog for that workspace, and then opens the new project. The row needs that workspace's role, which this Connect has for the open workspace and for one it has attached. A workspace that isn't attached shows none. Clicking a workspace closes the switcher and opens `/$workspace` at once. A workspace this Connect has not attached starts that attach in the background, and the content area shows the loading skeleton until the drive opens. A failed attach shows an error and Retry there.
-- **Main group:** Inbox (unread count badge, `tabular-nums`), My tickets, All tickets, Dashboards, Initiatives. Initiatives shows when at least one visible project has `features.initiatives` on.
+- **Main group:** Inbox (unread count badge, `tabular-nums`), My issues, All issues, Dashboards, Initiatives. Initiatives shows when at least one visible project has `features.initiatives` on.
 - **Projects group:** label "Projects". An owner or admin gets a New project action on the label (shadcn `SidebarGroupAction`, `icon-sm`, tooltip and `aria-label` "New project"). It opens the create-project dialog, and the new project opens when creation finishes. When the workspace has no open project, one muted line under the label reads "No projects yet", for every role. The rail shows neither the line nor the action. Under the label, one row per visible, non-archived, non-hidden project, starred first, then by name. A row is a 20 px key tile plus the name; a chevron expands it; a `⋯` button on hover opens Star, Hide, Project settings. Expanded children, indented: Board (the project root), the user's favorite views (one row each, with the view's icon), Dashboards, Cycles when `features.cycles` is on, and Initiatives (the workspace list filtered to the project) when `features.initiatives` is on. Which projects are expanded is per device (localStorage).
 - **Settings** row (workspace settings) after the projects.
 - **Footer**, top to bottom: sync status, account row, version.
-  - Sync status: a 6 px dot and a `text-xs` line. "Synced" (dot `muted-foreground`), "Offline · changes saved on this device" (dot `warning`), "GitHub sync failed in 2 repositories" (dot `destructive`, clickable to the first failing project's Repositories settings), "Connecting…", and "3 changes didn't apply" (dot `warning`, clickable, lists the tickets, [05](05-tickets.md#changes-that-didnt-apply)). Errors come from `project.syncStatus` ([GitHub sync](08-github-sync.md)).
+  - Sync status: a 6 px dot and a `text-xs` line. "Synced" (dot `muted-foreground`), "Offline · changes saved on this device" (dot `warning`), "GitHub sync failed in 2 repositories" (dot `destructive`, clickable to the first failing project's Repositories settings), "Connecting…", and "3 changes didn't apply" (dot `warning`, clickable, lists the issues, [05](05-issues.md#changes-that-didnt-apply)). Errors come from `project.syncStatus` ([GitHub sync](08-github-sync.md)).
   - Account row: 24 px avatar, display name, chevron; opens the account menu: name and short address (`0x12ab…9f3c`) with copy, Renown profile (`openProfile`), Preferences, Desktop notifications, Devices, Sign out.
   - Version: `issueyard 1.0.0` in `text-[11px] text-muted-foreground`.
 - **Rail mode (3rem):** icons only, with tooltips; project rows become key tiles whose children open as a fly-out menu; the footer shows only the sync dot. The Projects group's New project action and its "No projects yet" line are not shown.
@@ -306,7 +306,7 @@ shadcn `Sidebar` on `--sidebar`, 16rem, collapsible to a 3rem icon rail with `Mo
 
 1. Sidebar trigger (`icon-sm` ghost), then a 16 px vertical separator.
 2. Breadcrumb in `text-sm font-medium`, truncating from the start: `Project › View`, `Project › parent keys › IY-42`, `IY-42 › P1 Plan title`, `Project › Cycles › Cycle 12`, `Initiatives › Title`, `Settings › Members`.
-3. At the end: the search button (`h-8`, outline, at most 20rem, `text-sm text-muted-foreground`, search icon, "Search or run a command…", kbd `⌘K` or `Ctrl K`); New ticket (`icon-sm` outline `+`, tooltip "New ticket · N"); theme menu (`icon-sm` ghost, sun, moon or monitor icon; radio items Light, Dark, System); avatar (24 px), which opens the same account menu as the sidebar footer.
+3. At the end: the search button (`h-8`, outline, at most 20rem, `text-sm text-muted-foreground`, search icon, "Search or run a command…", kbd `⌘K` or `Ctrl K`); New issue (`icon-sm` outline `+`, tooltip "New issue · N"); theme menu (`icon-sm` ghost, sun, moon or monitor icon; radio items Light, Dark, System); avatar (24 px), which opens the same account menu as the sidebar footer.
 
 The command palette (cmdk in a shadcn `CommandDialog`) and global shortcuts are mounted in `_app.tsx`; their behavior is in [06-views-and-navigation.md](06-views-and-navigation.md).
 
@@ -315,18 +315,18 @@ Issueyard has no embed mode (D24). The shell doesn't read `useConnectChrome().em
 **The shell by milestone.** Every sidebar item needs a workspace, and the first milestones have none or an empty one:
 
 - **M0.** There is no workspace model yet. After sign-in, `/onboarding` shows a placeholder empty state ("No workspace yet", no button). The shell itself renders on a stub `/$workspace` route and on the not-found page: the switcher shows the product name, the nav items are disabled, and the header's theme menu and account menu work. `/` redirects to `/onboarding`.
-- **M1.** `/$workspace` with no project shows the empty state "Create your first project" with its button. With a project it redirects to `/$workspace/$projectKey`, the plain ticket list. My tickets, the board and the last-project redirect arrive in M2.
+- **M1.** `/$workspace` with no project shows the empty state "Create your first project" with its button. With a project it redirects to `/$workspace/$projectKey`, the plain issue list. My issues, the board and the last-project redirect arrive in M2.
 
-### 4.3 Ticket side panel and full page
+### 4.3 Issue side panel and full page
 
-- **Side panel** (`?ticket=IY-42`): fixed to the end edge, full viewport height (over the header), 720 px, `bg-card`, `elevation-side-panel`, no border and no scrim. Sticky header with `bg-card/85` and `backdrop-blur-md`: breadcrumb (`Project › ancestors › IY-42`, `text-xs muted`), save note ("Saving…", "Saved"), actions bar, Expand (to the full page), Close. Content order: [05](05-tickets.md#ticket-detail-layout). Enters with the side-panel motion.
-- **Full page** (`/$workspace/ticket/$ticketKey`): inside the shell; same content in a main column of at most 48rem. From 1280 px the properties move to a 340 px right sidebar (resizable 260–560 px, width per device); below that they show under the title as a row of pills, as in the panel.
+- **Side panel** (`?issue=IY-42`): fixed to the end edge, full viewport height (over the header), 720 px, `bg-card`, `elevation-side-panel`, no border and no scrim. Sticky header with `bg-card/85` and `backdrop-blur-md`: breadcrumb (`Project › ancestors › IY-42`, `text-xs muted`), save note ("Saving…", "Saved"), actions bar, Expand (to the full page), Close. Content order: [05](05-issues.md#issue-detail-layout). Enters with the side-panel motion.
+- **Full page** (`/$workspace/issue/$issueKey`): inside the shell; same content in a main column of at most 48rem. From 1280 px the properties move to a 340 px right sidebar (resizable 260–560 px, width per device); below that they show under the title as a row of pills, as in the panel.
 
 ### 4.4 Toasts and banners
 
-- **Toasts:** `sonner`, bottom end, on `popover` with a `border` hairline and `elevation-overlay`, at most 3 visible. Used for copy confirmations, undo offers ("Ticket archived · Undo"), and refused operations (`denied`: "Only admins can edit statuses"; see [identity](04-identity-and-access.md#enforcement)).
-- **Banners:** one row between the header and the page, full content width, `h-9`, `px-4`, `bg-muted`, `text-xs`, an icon in the severity color, the message, and at most one action at the end (ghost `sm`). No border. One banner shows at a time, in this priority: Switchboard unreachable ("Lists need a connection; open tickets still work offline"), Renown credential renewal failed ("Sign in again"), offline, changes that did not apply after sync ("3 changes didn't apply · Review"; see [architecture](02-architecture.md#concurrency)).
-- **Inline banners** inside a ticket (description conflict with Reload / Keep mine, GitHub sync conflict, "reverted because your access changed") use the same style inside the content column, with `rounded-md`.
+- **Toasts:** `sonner`, bottom end, on `popover` with a `border` hairline and `elevation-overlay`, at most 3 visible. Used for copy confirmations, undo offers ("Issue archived · Undo"), and refused operations (`denied`: "Only admins can edit statuses"; see [identity](04-identity-and-access.md#enforcement)).
+- **Banners:** one row between the header and the page, full content width, `h-9`, `px-4`, `bg-muted`, `text-xs`, an icon in the severity color, the message, and at most one action at the end (ghost `sm`). No border. One banner shows at a time, in this priority: Switchboard unreachable ("Lists need a connection; open issues still work offline"), Renown credential renewal failed ("Sign in again"), offline, changes that did not apply after sync ("3 changes didn't apply · Review"; see [architecture](02-architecture.md#concurrency)).
+- **Inline banners** inside an issue (description conflict with Reload / Keep mine, GitHub sync conflict, "reverted because your access changed") use the same style inside the content column, with `rounded-md`.
 
 ### 4.5 Loading screen and empty states
 
@@ -334,18 +334,18 @@ The build prerenders the `_app.tsx` layout at `/` in Node and inlines it into `i
 
 ## 5. Screens
 
-### 5.1 Ticket views (project board, My tickets, All tickets, saved views)
+### 5.1 Issue views (project board, My issues, All issues, saved views)
 
-All ticket views share the view row (tabs left: "All" plus saved views and `+`; Filter and Display buttons right) and a filter pill row under it when filters are set. Layout switching (board, table, timeline, calendar), grouping and card properties are in [06-views-and-navigation.md](06-views-and-navigation.md).
+All issue views share the view row (tabs left: "All" plus saved views and `+`; Filter and Display buttons right) and a filter pill row under it when filters are set. Layout switching (board, table, timeline, calendar), grouping and card properties are in [06-views-and-navigation.md](06-views-and-navigation.md).
 
 **Board.** Columns on `kanban-column`, `rounded-md`, `p-2`, scrolling horizontally on the page background.
 
-- Column header (`mb-2 ps-1`): status icon, status name (`text-sm font-medium`), count (`text-xs muted tabular-nums`). On hover or focus: `+` (new ticket in this status) and a `⋯` menu with Collapse, Hide and Select all ([06](06-views-and-navigation.md#board)). A collapsed column is 40 px with its name in vertical text. Later ([06](06-views-and-navigation.md#later)): a pinned column is sticky at the start, on `kanban-column-raised` with `elevation-pinned-column`.
+- Column header (`mb-2 ps-1`): status icon, status name (`text-sm font-medium`), count (`text-xs muted tabular-nums`). On hover or focus: `+` (new issue in this status) and a `⋯` menu with Collapse, Hide and Select all ([06](06-views-and-navigation.md#board)). A collapsed column is 40 px with its name in vertical text. Later ([06](06-views-and-navigation.md#later)): a pinned column is sticky at the start, on `kanban-column-raised` with `elevation-pinned-column`.
 - Card anatomy (`kanban-card`, `p-3`, `rounded-md`, no border, no shadow; hover changes the background in 120 ms):
 
 ```text
 ┌──────────────────────────────────────────┐
-│ [gh] IY-40 › IY-42                [prio] │  source mark (GitHub tickets), key with ancestors, priority icon
+│ [gh] IY-40 › IY-42                [prio] │  source mark (GitHub-linked issues), key with ancestors, priority icon
 │ Fix label sync when the repository is    │  title, text-sm leading-snug, 2-line clamp
 │ archived                                 │
 │ [3d] [Dec 4] [• bug] [P1 Ready] [PR #12] │  meta pills, min-height 22px, wrap
@@ -353,38 +353,38 @@ All ticket views share the view row (tabs left: "All" plus saved views and `+`; 
 └──────────────────────────────────────────┘
 ```
 
-- Meta pills: `h-5`, `px-1.5`, `rounded-sm`, `text-xs`, `bg-muted`, 10 px icon: time in status, start date, due date (`overdue` fill and `destructive-text` when past), labels, estimate, cycle, plan state, linked PR state. A provisional key (`IY-·k3f9`) is `muted-foreground` with the tooltip "Waiting for a number from the workspace server" ([05](05-tickets.md#provisional-key)). A GitHub sync conflict adds a 14 px alert icon in `destructive-text` after the key.
-- Blocked tickets use `kanban-card-blocked`; selected ones `kanban-card-selected`. The drag preview adds a large soft shadow. The bulk action bar floats at the bottom center: `bg-popover`, `rounded-lg`, `elevation-overlay`, count plus actions.
+- Meta pills: `h-5`, `px-1.5`, `rounded-sm`, `text-xs`, `bg-muted`, 10 px icon: time in status, start date, due date (`overdue` fill and `destructive-text` when past), labels, estimate, cycle, plan state, linked PR state. A provisional key (`IY-·k3f9`) is `muted-foreground` with the tooltip "Waiting for a number from the workspace server" ([05](05-issues.md#provisional-key)). A GitHub sync conflict adds a 14 px alert icon in `destructive-text` after the key.
+- Blocked issues use `kanban-card-blocked`; selected ones `kanban-card-selected`. The drag preview adds a large soft shadow. The bulk action bar floats at the bottom center: `bg-popover`, `rounded-lg`, `elevation-overlay`, count plus actions.
 
 **Table.** Sticky header row (`text-xs muted`, `bg-background`). Row 40 px with hover `accent`, selected `kanban-card-selected`, blocked `row-blocked`. Columns: selection checkbox (on hover or when selecting), status icon, key (`text-xs muted tabular-nums`) and title, then the view's `properties` ([06](06-views-and-navigation.md#display-schema); by default priority, labels, assignees, due date, updated). Group headers (32 px, sticky): status icon, name, count. A quick-add row ends each group.
 
 **Timeline.** Label column on `background` with key and title per row; track with day hairlines at 50% `border`, weekends on `muted` at 40%, today as a 1 px `primary` line. Bars are `rounded-sm`, 24 px tall inside the 36 px row, filled with the status color mixed 25% into the page, title inside when the bar is at least 64 px wide.
 
-**Calendar.** Month grid with hairline cells and a weekday header row (`text-xs muted`). Each cell: date number at the top (`text-xs`; today on a `primary` circle), ticket chips (`rounded-sm`, status dot, key, truncated title, `text-xs`, hover `accent`), then "+3 more". Unscheduled tickets list in a 256 px panel at the start.
+**Calendar.** Month grid with hairline cells and a weekday header row (`text-xs muted`). Each cell: date number at the top (`text-xs`; today on a `primary` circle), issue chips (`rounded-sm`, status dot, key, truncated title, `text-xs`, hover `accent`), then "+3 more". Unscheduled issues list in a 256 px panel at the start.
 
-### 5.2 New-ticket dialog
+### 5.2 New-issue dialog
 
-640 px dialog (`elevation-modal`, `rounded-lg`, `p-6`). Header: "New ticket", a project pill (picker), and an origin crumb when relevant ("Sub-ticket of IY-12"). Title input (`text-lg font-semibold`, no border). Description editor (`.iy-md`). Pill row (`mt-4`, wrap, `gap-2`): Status, Priority, Assignees, Labels, Cycle, Initiative, Estimate, Start, Due, Parent; unset pills are `ghost` with a muted label. Footer with a hairline above (`mt-4 pt-3`): Attach (ghost) at the start, "Create ticket" (`primary`) at the end. An Expand control makes it full screen. Dropping a file anywhere shows a full-dialog drop overlay. Fields and defaults: [05-tickets.md](05-tickets.md).
+640 px dialog (`elevation-modal`, `rounded-lg`, `p-6`). Header: "New issue", a project pill (picker), and an origin crumb when relevant ("Sub-issue of IY-12"). Title input (`text-lg font-semibold`, no border). Description editor (`.iy-md`). Pill row (`mt-4`, wrap, `gap-2`): Status, Priority, Assignees, Labels, Cycle, Initiative, Estimate, Start, Due, Parent; unset pills are `ghost` with a muted label. Footer with a hairline above (`mt-4 pt-3`): Attach (ghost) at the start, "Create issue" (`primary`) at the end. An Expand control makes it full screen. Dropping a file anywhere shows a full-dialog drop overlay. Fields and defaults: [05-issues.md](05-issues.md).
 
-With no open project the dialog replaces that form with an empty state (§4.5): "Create your first project", "Every ticket belongs to a project.", and, for an owner or admin, Create project. That button opens the create-project dialog over this one. Once the project exists, the draft returns with that project and its default status, and a title already saved in the draft stays. Any other role sees "Ask a workspace admin to create a project." and no button.
+With no open project the dialog replaces that form with an empty state (§4.5): "Create your first project", "Every issue belongs to a project.", and, for an owner or admin, Create project. That button opens the create-project dialog over this one. Once the project exists, the draft returns with that project and its default status, and a title already saved in the draft stays. Any other role sees "Ask a workspace admin to create a project." and no button.
 
-### 5.3 Ticket detail (panel, full page, inbox)
+### 5.3 Issue detail (panel, full page, inbox)
 
-One content component in three containers. The order of the body and the property groups is in [05](05-tickets.md#ticket-detail-layout); this section gives only the look of each part.
+One content component in three containers. The order of the body and the property groups is in [05](05-issues.md#issue-detail-layout); this section gives only the look of each part.
 
 - **Header:** panel header (§4.3) in the panel, breadcrumb in the page.
 - **Notices:** inline banners (§4.4).
 - **Title:** `text-lg font-semibold leading-snug`, auto-growing.
-- **GitHub line** (linked tickets): mark, `owner/repo#123`, GitHub issue state pill, sync state in `text-xs muted`.
+- **GitHub line** (linked issues): mark, `owner/repo#123`, GitHub issue state pill, sync state in `text-xs muted`.
 - **Description:** `.iy-md`.
 - **Add bar:** ghost `sm` buttons.
 - **Properties:** full page from 1280 px: rows of a `text-xs muted` label (96 px) and a ghost value control. Panel and narrow page: one wrapping row of pills.
-- **Sections:** each a `text-sm font-medium` heading with a count and a `+`, no box. Plan rows show `P1`, title, Draft or Ready pill, open comment count and updated by; sub-tickets show a progress bar; link rows end with a state pill.
-- **GitHub section** (linked tickets): the GitHub issue line again with Refresh and Open on GitHub, then the GitHub tab ([08](08-github-sync.md#ticket-detail)).
-- **Status history:** a section like the others; bar segments and lanes in the status colors ([11](11-notifications-and-dashboards.md#status-history-on-a-ticket)).
+- **Sections:** each a `text-sm font-medium` heading with a count and a `+`, no box. Plan rows show `P1`, title, Draft or Ready pill, open comment count and updated by; sub-issues show a progress bar; link rows end with a state pill.
+- **GitHub section** (linked issues): the GitHub issue line again with Refresh and Open on GitHub, then the GitHub tab ([08](08-github-sync.md#issue-detail)).
+- **Status history:** a section like the others; bar segments and lanes in the status colors ([11](11-notifications-and-dashboards.md#status-history-on-an-issue)).
 - **Activity and comments:** compact activity lines (`text-xs muted`, actor and change); comments with 24 px avatar, author, time, body (`.iy-md`), reactions, one level of replies indented 32 px. Agents get a square avatar with a bot icon and "Claude Code (for Alice)"; GitHub-synced comments show the GitHub mark; internal comments show an "Internal" pill with a lock icon. The composer sits at the end with an Internal toggle.
 
-Actions bar (panel header and page header): `icon-xs` ghost buttons, then a `⋯` menu. Which actions appear, and in what order: [05](05-tickets.md#ticket-detail-layout), [08](08-github-sync.md).
+Actions bar (panel header and page header): `icon-xs` ghost buttons, then a `⋯` menu. Which actions appear, and in what order: [05](05-issues.md#issue-detail-layout), [08](08-github-sync.md).
 
 ### 5.4 Plan page
 
@@ -392,22 +392,22 @@ Full page inside the shell, two columns. Header row: breadcrumb `IY-42 › P1`, 
 
 ### 5.5 Cycles
 
-- **List** (`/$workspace/$projectKey/cycles`): page title, layout tabs Table and Timeline, "New cycle" (`primary`). Table: groups Active, Upcoming, Completed, each a `text-xs muted` heading over table rows (40 px): Name, Dates, Length, Tickets, Progress (thin bar on `muted` plus percent).
-- **List, Timeline layout:** the same groups as rows on a day track, built like the ticket timeline (§5.1).
+- **List** (`/$workspace/$projectKey/cycles`): page title, layout tabs Table and Timeline, "New cycle" (`primary`). Table: groups Active, Upcoming, Completed, each a `text-xs muted` heading over table rows (40 px): Name, Dates, Length, Issues, Progress (thin bar on `muted` plus percent).
+- **List, Timeline layout:** the same groups as rows on a day track, built like the issue timeline (§5.1).
   - Label column 256 px on `background`: cycle name (`text-sm`, truncated). Rows are 40 px, group headings 32 px.
   - Track: 12 px per day, month labels in a sticky header (`text-xs muted`), day hairlines at 50% `border`, weekends on `muted` at 40%, today as a 1 px `primary` line. The track opens centered on today and scrolls horizontally.
   - Bar: `rounded-sm`, 28 px tall, on `muted`, with the progress share filled from the start edge in `foreground` at 20%. Inside, when the bar is at least 96 px wide: the name (`text-sm font-medium`), then the range and `18 / 29` in `text-xs muted-foreground tabular-nums`. A narrower bar shows them in a tooltip.
   - States: the active bar has a 1 px `ring` outline; completed bars are at 60% opacity and don't drag; an upcoming bar shows a grab cursor and 6 px resize zones at both edges, an active bar at its end edge only. A drop that would overlap animates back in 150 ms.
-- **Detail:** header with name (`text-xl font-semibold`), state badge, date range and length, days left, goal (`text-sm muted`), progress (`text-sm`, "62% · 18 of 29 tickets"), and an actions menu (Edit, Transfer N tickets, Finish, Start next, Delete). Tabs: Tickets (the view row and the cycle's tickets on the board or table) and Progress (burn-up chart in the series of §3.8, scope numbers, by-assignee rows). The open tab is in the URL (`?tab=`). Behavior: [09-planning.md](09-planning.md#cycle-detail).
+- **Detail:** header with name (`text-xl font-semibold`), state badge, date range and length, days left, goal (`text-sm muted`), progress (`text-sm`, "62% · 18 of 29 issues"), and an actions menu (Edit, Transfer N issues, Finish, Start next, Delete). Tabs: Issues (the view row and the cycle's issues on the board or table) and Progress (burn-up chart in the series of §3.8, scope numbers, by-assignee rows). The open tab is in the URL (`?tab=`). Behavior: [09-planning.md](09-planning.md#cycle-detail).
 
 ### 5.6 Initiatives
 
 - **List:** status tabs with counts (All, Proposed, Planned, Active, Completed), "New initiative" (`primary`), table rows: Name, Priority, Owner, Target date, Projects (key tiles), Progress, Health badge (On track, At risk, Off track, or "No health" when health is null; dot plus text, no fill; colors in §3.3). Health is computed ([09-planning.md](09-planning.md)), not entered.
-- **Detail:** header pills (status, priority, owner, start and target dates, health), then tabs Overview (description and the update feed with a composer), Progress (charts), Tickets (the work view across its projects). Behavior: [09-planning.md](09-planning.md).
+- **Detail:** header pills (status, priority, owner, start and target dates, health), then tabs Overview (description and the update feed with a composer), Progress (charts), Issues (the work view across its projects). Behavior: [09-planning.md](09-planning.md).
 
 ### 5.7 Inbox
 
-Split view. List pane (at most 384 px, on `rail`, no border): toolbar with unread count, type filter, show read and snoozed toggles, and a bulk `⋯` menu; rows with key and title (`text-sm`), the event line (`text-xs muted` with an icon: "Alice assigned you", "Claude Code marked P1 Ready"), elapsed time at the end, and an 8 px `primary` unread dot; read rows use `muted-foreground` for the title; hover swaps the time for actions (mark read, snooze, delete). Detail pane: the ticket detail content (§5.3), or the plan view with the comment highlighted ([11](11-notifications-and-dashboards.md#inbox)). Below 768 px it shows the list or the detail, not both. Behavior: [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
+Split view. List pane (at most 384 px, on `rail`, no border): toolbar with unread count, type filter, show read and snoozed toggles, and a bulk `⋯` menu; rows with key and title (`text-sm`), the event line (`text-xs muted` with an icon: "Alice assigned you", "Claude Code marked P1 Ready"), elapsed time at the end, and an 8 px `primary` unread dot; read rows use `muted-foreground` for the title; hover swaps the time for actions (mark read, snooze, delete). Detail pane: the issue detail content (§5.3), or the plan view with the comment highlighted ([11](11-notifications-and-dashboards.md#inbox)). Below 768 px it shows the list or the detail, not both. Behavior: [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
 
 ### 5.8 Dashboards
 
@@ -430,22 +430,22 @@ Every settings page uses one layout:
 | | Members | Member rows: avatar, name, address, GitHub login, role select, project access; Add member by address or ENS. On a workspace that a desktop owns, the page says "Move this workspace to a cloud home to invite people" ([04](04-identity-and-access.md#invitations)). In trusted-team mode the page opens with a banner (below). |
 | | Invites & roles | Invite links: role, projects, expiry, created by, revoke; Create invite, on a workspace with a hosted owner (M8); a short table of what each role can do |
 | | Notifications | **Auto-watch** for the signed-in member in this workspace: Workspace default, Always, Never (`setAutoWatch`; disabled without a connection to the owner). For admins, the workspace's auto-watch default. Behavior: [11](11-notifications-and-dashboards.md#watchers-and-auto-watch) |
-| | Agents | Authorized agents: label, on behalf of, access level, may post to GitHub (comments, publishing and edits to the synced fields of tracked tickets; P26, P38), created, last used, expiry with Renew, Revoke; Authorize agent opens a dialog with the pairing code and the `issueyard-mcp pair` command to run ([10](10-agent-api.md#pairing)). After a workspace move each agent shows "Pair again". |
+| | Agents | Authorized agents: label, on behalf of, access level, may post to GitHub (comments, publishing and edits to the synced fields of tracked issues; P26, P38), created, last used, expiry with Renew, Revoke; Authorize agent opens a dialog with the pairing code and the `issueyard-mcp pair` command to run ([10](10-agent-api.md#pairing)). After a workspace move each agent shows "Pair again". |
 | | GitHub | Connections: account, kind, owner, Remove; Connect GitHub opens a dialog that shows the device-flow code and a Copy and open button. After a workspace move each connection shows "Reconnect". |
 | | Projects | All projects the viewer can read, including archived and restricted ones: key tile, name, restricted and archived pills. Owners and admins see every restricted project, because they are in every project roster; members see only those whose roster includes them. New project opens the create-project dialog: name, key, and a Restricted switch (from M8, and never in trusted-team mode). This dialog is the only place restriction is chosen; it can't change afterwards ([04](04-identity-and-access.md#project-restriction)). |
-| Account | Profile and preferences | The handle for this workspace (unique in it, [03](03-domain-model.md#workspace-issueyardworkspace)), and the account-wide preferences (ticket open mode and the other keys in [03](03-domain-model.md#account-preferences)), which live in the account document and follow the account everywhere; the theme is per device, from the header menu |
+| Account | Profile and preferences | The handle for this workspace (unique in it, [03](03-domain-model.md#workspace-issueyardworkspace)), and the account-wide preferences (issue open mode and the other keys in [03](03-domain-model.md#account-preferences)), which live in the account document and follow the account everywhere; the theme is per device, from the header menu |
 | | Desktop notifications | The desktop notifications switch (this device) and the per-type toggles (account-wide). Auto-watch is not here: it is per workspace, under Workspace → Notifications. Behavior: [11](11-notifications-and-dashboards.md#desktop-notifications) |
 | | Home | The account's home Switchboard: its URL, or "This device"; **Change home** with a URL field that is never prefilled. M8. Behavior: [04](04-identity-and-access.md#changing-home) |
 | | Devices | The account's registered devices, from the account document: label, Switchboard key, last seen; Sign out device. Under each device, one line per owner whose `devices` table doesn't match yet, read with `myDevices` on each owner ([18](18-index-api.md#schema)): "Sign-out hasn't reached *host* yet". M8. Behavior: [04](04-identity-and-access.md#devices) |
 | | About | Version, the home's minimum client version, Export diagnostics, on the desktop the path of the user data dir with the line "Back up this folder" ([15](15-deployment-and-operations.md#backup-and-restore)), Open Inspector in the `dev` host. Behavior: [15](15-deployment-and-operations.md#monitoring), [17](17-engineering-conventions.md#telemetry) |
-| Project | General | Name, key (editable until the first ticket is numbered, then read-only), description, icon and color, lead; Access: whether the project is restricted, as text with no control (fixed at creation), and for a restricted project its roster, which always includes owners and admins; Archive project |
+| Project | General | Name, key (editable until the first issue is numbered, then read-only), description, icon and color, lead; Access: whether the project is restricted, as text with no control (fixed at creation), and for a restricted project its roster, which always includes owners and admins; Archive project |
 | | Statuses | Grouped by category; rows: drag handle, status icon in its color, name, default radio, close reason (canceled only), collapsed by default; Add status per category |
-| | Labels | Groups with color; rows: color dot, name, description, ticket count |
+| | Labels | Groups with color; rows: color dot, name, description, issue count |
 | | Repositories | Bound repositories: `owner/name`, sync mode, intake status, default publish target, last synced, error in `destructive-text`; Add repository |
-| | Automation | Agent started, PR opened and PR merged target statuses: status pickers, each with an Off option (null = off; defaults In Progress, In Review, Done, [03](03-domain-model.md#project-issueyardproject)); auto-archive days; parent and sub-ticket rules |
-| | Features | Toggles: cycles, initiatives, estimates, sub-tickets |
+| | Automation | Agent started, PR opened and PR merged target statuses: status pickers, each with an Off option (null = off; defaults In Progress, In Review, Done, [03](03-domain-model.md#project-issueyardproject)); auto-archive days; parent and sub-issue rules |
+| | Features | Toggles: cycles, initiatives, estimates, sub-issues |
 
-Behavior: [04-identity-and-access.md](04-identity-and-access.md), [05-tickets.md](05-tickets.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
+Behavior: [04-identity-and-access.md](04-identity-and-access.md), [05-issues.md](05-issues.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
 
 **Trusted-team mode.** When the owner reports `trustedTeamMode` (`serverInfo`, [18](18-index-api.md#schema); [04](04-identity-and-access.md#trusted-team-mode)), the app says that roles are advisory in the one place where roles are set:
 
@@ -489,12 +489,12 @@ TanStack file routes under `ui/routes/`, the folder the `connect` host selects w
 | `/` | `_app/index.tsx` (override) | Redirect to the last workspace, else `/onboarding`. Must not redirect during the build-time prerender; it renders the pending shell until drives arrive. |
 | `/onboarding` | `onboarding.tsx` | First run: where the account lives, sign in, create or join a workspace (§5.10) |
 | `/invite/$token` | `invite/$token.tsx` | Accept an invite. The desktop app registers the `issueyard://` scheme and opens `issueyard://invite/<token>?owner=<owner URL>` on this route, with the owner URL as `?owner=` ([04](04-identity-and-access.md#invitations)). |
-| `/d/$driveSlug`, `/d/$driveSlug/$nodeSlug` | `_app/d/$driveSlug.tsx` (override, spreading Connect's `options`). Connect's node route stays mounted under it and never renders: the build can't override both (§6.3) | Redirect: a workspace drive to `/$workspace`, a restricted project drive to `/$workspace/$projectKey`, a ticket or plan node (`useDriveRouteData().documentId`) to its page; anything else is not found |
+| `/d/$driveSlug`, `/d/$driveSlug/$nodeSlug` | `_app/d/$driveSlug.tsx` (override, spreading Connect's `options`). Connect's node route stays mounted under it and never renders: the build can't override both (§6.3) | Redirect: a workspace drive to `/$workspace`, a restricted project drive to `/$workspace/$projectKey`, an issue or plan node (`useDriveRouteData().documentId`) to its page; anything else is not found |
 | `/settings`, `/settings/*` | `_app/settings.tsx` (override, `beforeLoad` redirect) | Redirect to `/$workspace/settings/general` of the last workspace, else `/`. Connect's own settings tabs (the generic plugin's) stay available in the `dev` host. |
 | unknown paths | `_app/$.tsx` (override) | Not found, inside the shell |
-| `/$workspace` | `_app/$workspace.tsx` (layout, which also renders the index, §6.3) | Layout resolves the slug (waits for drives, and for an attach of that workspace still in flight, else `notFound()`). A failed attach renders an error with Retry. It validates `?ticket=` and renders the side panel. At its own URL it redirects to the last project board, else My tickets (M2; the M1 behavior is in §4.2) |
-| `/$workspace/my` | `_app/$workspace/my.tsx` | My tickets |
-| `/$workspace/all` | `_app/$workspace/all/index.tsx` | All tickets |
+| `/$workspace` | `_app/$workspace.tsx` (layout, which also renders the index, §6.3) | Layout resolves the slug (waits for drives, and for an attach of that workspace still in flight, else `notFound()`). A failed attach renders an error with Retry. It validates `?issue=` and renders the side panel. At its own URL it redirects to the last project board, else My issues (M2; the M1 behavior is in §4.2) |
+| `/$workspace/my` | `_app/$workspace/my.tsx` | My issues |
+| `/$workspace/all` | `_app/$workspace/all/index.tsx` | All issues |
 | `/$workspace/all/view/$viewId` | `_app/$workspace/all/view/$viewId.tsx` | Saved workspace-scoped view |
 | `/$workspace/inbox` | `_app/$workspace/inbox.tsx` | Inbox (`?item=<notification id>` selects an item, [11](11-notifications-and-dashboards.md#inbox)) |
 | `/$workspace/dashboards` | `_app/$workspace/dashboards/index.tsx` | Redirect to the last or first dashboard, else to `overview` |
@@ -502,34 +502,34 @@ TanStack file routes under `ui/routes/`, the folder the `connect` host selects w
 | `/$workspace/dashboards/$dashboardId` | `_app/$workspace/dashboards/$dashboardId.tsx` | Dashboard |
 | `/$workspace/initiatives` | `_app/$workspace/initiatives/index.tsx` | Initiative list (`?status=`) |
 | `/$workspace/initiatives/$initiativeId` | `_app/$workspace/initiatives/$initiativeId.tsx` | Initiative detail (`?tab=`) |
-| `/file/$fileId` | `_app/file/$fileId.tsx` | Opens the ticket that holds an attachment linked from a GitHub issue: asks the owner for the ticket (`GET files/<opaque id>`, [08](08-github-sync.md#body-rendering)) and redirects to it, or shows not found. Hosted Connect only (M8) |
-| `/$workspace/ticket/$ticketKey` | `_app/$workspace/ticket/$ticketKey/index.tsx` | Full-page ticket |
-| `/$workspace/ticket/$ticketKey/plans/$planNumber` | `_app/$workspace/ticket/$ticketKey/plans/$planNumber.tsx` | Plan page |
+| `/file/$fileId` | `_app/file/$fileId.tsx` | Opens the issue that holds an attachment linked from a GitHub issue: asks the owner for the issue (`GET files/<opaque id>`, [08](08-github-sync.md#body-rendering)) and redirects to it, or shows not found. Hosted Connect only (M8) |
+| `/$workspace/issue/$issueKey` | `_app/$workspace/issue/$issueKey/index.tsx` | Full-page issue |
+| `/$workspace/issue/$issueKey/plans/$planNumber` | `_app/$workspace/issue/$issueKey/plans/$planNumber.tsx` | Plan page |
 | `/$workspace/settings/<section>` | `_app/$workspace/settings.tsx` (layout; its own URL redirects to `general`), `settings/{general,members,invites,notifications,agents,github,projects,preferences,desktop-notifications,home,devices,about}.tsx` | Workspace settings, plus the Account pages (Preferences, Desktop notifications, Home, Devices, About), which read and write the account document on the home |
 | `/$workspace/$projectKey` | `_app/$workspace/$projectKey.tsx` (layout: resolves the key, else `notFound()`; renders the index, §6.3) | Project board ("All" tab) |
 | `/$workspace/$projectKey/view/$viewId` | `_app/$workspace/$projectKey/view/$viewId.tsx` | Saved project view |
 | `/$workspace/$projectKey/cycles` | `_app/$workspace/$projectKey/cycles/index.tsx` | Cycle list |
-| `/$workspace/$projectKey/cycles/$cycleId` | `_app/$workspace/$projectKey/cycles/$cycleId.tsx` | Cycle detail (`?tab=tickets` or `?tab=progress`; default `tickets`) |
+| `/$workspace/$projectKey/cycles/$cycleId` | `_app/$workspace/$projectKey/cycles/$cycleId.tsx` | Cycle detail (`?tab=issues` or `?tab=progress`; default `issues`) |
 | `/$workspace/$projectKey/dashboards`, `/$workspace/$projectKey/dashboards/overview`, `/$workspace/$projectKey/dashboards/$dashboardId` | `_app/$workspace/$projectKey/dashboards/index.tsx`, `dashboards/overview.tsx`, `dashboards/$dashboardId.tsx` | Project dashboards, with the same `overview` rule as the workspace's ([11](11-notifications-and-dashboards.md#dashboards-page)) |
 | `/$workspace/$projectKey/initiatives` | `_app/$workspace/$projectKey/initiatives.tsx` | The initiative list filtered to the project ([09](09-planning.md#initiatives-list)) |
 | `/$workspace/$projectKey/settings/<section>` | `_app/$workspace/$projectKey/settings.tsx` (layout; its own URL redirects to `general`), `settings/{general,statuses,labels,repositories,automation,features}.tsx` | Project settings |
 
 Parameters:
 
-- `$ticketKey` is canonical `KEY-n` (`IY-42`). The route also accepts a document id (provisional tickets) and a moved ticket's old key, and replaces the URL with the canonical key once resolved. `$planNumber` is the plan number (`1`); `P1` redirects to `1`.
-- `?ticket=<key>` opens the side panel on any workspace screen.
-- `?newTicket=1` opens the new-ticket dialog on any workspace screen, with optional `project` (key), `title` and `description` ([05](05-tickets.md#prefill)).
+- `$issueKey` is canonical `KEY-n` (`IY-42`). The route also accepts a document id (provisional issues) and a moved issue's old key, and replaces the URL with the canonical key once resolved. `$planNumber` is the plan number (`1`); `P1` redirects to `1`.
+- `?issue=<key>` opens the side panel on any workspace screen.
+- `?newIssue=1` opens the new-issue dialog on any workspace screen, with optional `project` (key), `title` and `description` ([05](05-issues.md#prefill)).
 - View filters, layout and display are not URL parameters in v1 ([06](06-views-and-navigation.md#later)); a saved view's URL carries only its id.
 - `?item=<id>` on the inbox, `?tab=` on the cycle and initiative details and `?status=` on the initiative list belong to their own route. They are dropped on navigation to another route, and each route types them with `validateSearch`; an unknown value falls back to the default.
 - `overview` is a static segment, so it ranks above `$dashboardId`. Dashboard ids are document ids and never equal it.
-- Connect's global parameters (`theme`, `embed`, `driveUrl`, `LOG_LEVEL`, `reactorWorker`, `FEATURE_*`) pass through; our shell ignores `embed` (§4.2). Connect also owns `?modal=`, `?history`, `?historyPage` and `?devtools`; Issueyard never uses those names. Only the global parameters survive navigation on their own: every `Link` carries `ticket` (and `newTicket`) in its `search` when it must persist ([06](06-views-and-navigation.md#ticket-open-mode)).
+- Connect's global parameters (`theme`, `embed`, `driveUrl`, `LOG_LEVEL`, `reactorWorker`, `FEATURE_*`) pass through; our shell ignores `embed` (§4.2). Connect also owns `?modal=`, `?history`, `?historyPage` and `?devtools`; Issueyard never uses those names. Only the global parameters survive navigation on their own: every `Link` carries `issue` (and `newIssue`) in its `search` when it must persist ([06](06-views-and-navigation.md#issue-open-mode)).
 
 ### 6.1 Reserved names
 
 TanStack ranks static segments above params and matches case-insensitively, so some names cannot be used:
 
 - **Workspace slugs** (pattern `^[a-z][a-z0-9-]{1,39}$`) may not be: `d`, `settings`, `invite`, `onboarding`, `file`, `w`, `api`, `graphql`, `mcp`, `assets`, `static`, `fonts`, `icons`, `health`, `login`, `logout`, `new`, `admin`. This spec owns the list.
-- **Project keys** may not be the second-level static segments that fit the key pattern: `MY`, `ALL`, `INBOX`, `TICKET`, `SETTINGS`, `DASHBOARDS`.
+- **Project keys** may not be the second-level static segments that fit the key pattern: `MY`, `ALL`, `INBOX`, `ISSUE`, `SETTINGS`, `DASHBOARDS`.
 
 ### 6.2 Spike before committing to root-level `$workspace`
 
@@ -561,13 +561,13 @@ If check 1 or 2 fails, every workspace route moves under `_app/w/$workspace/` (U
 - **Semantics:** the sidebar is a `nav`, the header a `banner`, the page `main`. Icon-only buttons have an `aria-label` and a tooltip. Status, priority and health are never shown by color alone: each has an icon shape or text.
 - **Contrast:** token pairs meet the APCA targets in §1 in both themes; any new token pair is added to the contrast test (criterion 3).
 - **Reduced motion:** animations use `motion-safe:`; under `prefers-reduced-motion` the panel, sheets and dialogs appear without sliding or zooming, and the agent "working" indicator does not pulse.
-- **Widths:** v1 targets 1024 px and wider. From 768 to 1023 px the sidebar starts collapsed to the rail and the full-page ticket keeps properties under the title. Below 768 px the sidebar becomes an 18rem sheet (`elevation-side-panel`), the side panel and dialogs take the full width, the inbox shows one pane, and board drag and drop is off below 640 px. A real mobile layout is Later.
+- **Widths:** v1 targets 1024 px and wider. From 768 to 1023 px the sidebar starts collapsed to the rail and the full-page issue keeps properties under the title. Below 768 px the sidebar becomes an 18rem sheet (`elevation-side-panel`), the side panel and dialogs take the full width, the inbox shows one pane, and board drag and drop is off below 640 px. A real mobile layout is Later.
 
 ## 8. Acceptance criteria
 
 Each criterion starts with the milestone that delivers it ([build order](README.md#build-order)); `[manual]` marks one that can't run in CI.
 
-1. [M2] **Visual parity.** At 1440×900, in light and dark, screenshots of the board (3 columns, 6 cards), the ticket side panel and the workspace General settings page differ from the stored reference screenshots by at most 0.5% of pixels ([16](16-testing-and-verification.md#ci-jobs)). Each reference is captured at the exit of the milestone that builds its screen (the panel and the settings page in M1, the board in M2) and approved by the product owner against It's a Plan's work items board, issue panel and project General settings ([16](16-testing-and-verification.md#reference-screenshots)); the panel and settings comparisons run from M1. The test also reads from the DOM: header 48 px; sidebar 256 px on `--sidebar`; column 348 px on `--iy-kanban-column`; card padding 12 px, radius 8 px, no border; panel 720 px on `--card` with the side-panel shadow; settings measure 768 px with an 11rem control column. Differences beyond the threshold are limited to content and the brand, and need a reference the product owner approved again.
+1. [M2] **Visual parity.** At 1440×900, in light and dark, screenshots of the board (3 columns, 6 cards), the issue side panel and the workspace General settings page differ from the stored reference screenshots by at most 0.5% of pixels ([16](16-testing-and-verification.md#ci-jobs)). Each reference is captured at the exit of the milestone that builds its screen (the panel and the settings page in M1, the board in M2) and approved by the product owner against It's a Plan's work items board, issue panel and project General settings ([16](16-testing-and-verification.md#reference-screenshots)); the panel and settings comparisons run from M1. The test also reads from the DOM: header 48 px; sidebar 256 px on `--sidebar`; column 348 px on `--iy-kanban-column`; card padding 12 px, radius 8 px, no border; panel 720 px on `--card` with the side-panel shadow; settings measure 768 px with an 11rem control column. Differences beyond the threshold are limited to content and the brand, and need a reference the product owner approved again.
 2. [M0] **Token coverage.** A test parses `style.css` and `ui/style.css` and fails if any token in §3.1, §3.2 or §3.4 lacks a `:root` value, lacks a `:root.dark` value where its dark value differs, or does not match the table; or if any `ui/` file uses a Tailwind palette color class.
 3. [M0] **Contrast.** A test computes APCA Lc for: `foreground` and `muted-foreground` on `background`, `card`, `popover`, `sidebar`, `kanban-card`; `primary-foreground` on `primary`; `destructive-text` on `background`, `card`, `kanban-card`, `overdue`; `warning` on `background`; `ring` on `background` and `card`; `health-on-track`, `health-at-risk` and `health-off-track` on `background` and `card`, as non-text UI. It fails below the §1 targets.
 4. [M0] **One build.** The built page has one `utilities` layer, and CI fails on an import of a compiled stylesheet.

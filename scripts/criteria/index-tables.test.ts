@@ -5,9 +5,9 @@ import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing
 import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 import { codeSpans, proseLines, tables } from "./markdown.ts";
-import { TABLES } from "../../processors/ticket-index/migrations.ts";
-import { TicketIndex } from "../../processors/ticket-index/processor.ts";
-import type { DB } from "../../processors/ticket-index/schema.ts";
+import { TABLES } from "../../processors/issue-index/migrations.ts";
+import { IssueIndex } from "../../processors/issue-index/processor.ts";
+import type { DB } from "../../processors/issue-index/schema.ts";
 
 let db: IRelationalDb | undefined;
 
@@ -37,12 +37,12 @@ function specColumns(): Map<string, string[]> {
   return result;
 }
 
-describe("TicketIndex tables", () => {
+describe("IssueIndex tables", () => {
   it("creates the M1, M2, M4 and M5 tables of 03 with their columns and drive_id", async () => {
     db = createTestRelationalDb();
-    const namespace = TicketIndex.getNamespace("any-drive");
+    const namespace = IssueIndex.getNamespace("any-drive");
     const store = await db.createNamespace<DB>(namespace);
-    const processor = new TicketIndex(namespace, {}, store, "any-drive");
+    const processor = new IssueIndex(namespace, {}, store, "any-drive");
     await processor.initAndUpgrade();
     await processor.initAndUpgrade();
 
@@ -69,6 +69,6 @@ describe("TicketIndex tables", () => {
   });
 
   it("keeps one namespace for every drive", () => {
-    expect(TicketIndex.getNamespace("a")).toBe(TicketIndex.getNamespace("b"));
+    expect(IssueIndex.getNamespace("a")).toBe(IssueIndex.getNamespace("b"));
   });
 });

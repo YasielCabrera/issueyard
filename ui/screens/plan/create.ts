@@ -7,11 +7,11 @@ import type { WorkspaceState } from "../../lib/workspace.js";
 import { notifyDriveChanged } from "../../lib/workspace.js";
 import { PLAN_TYPE } from "../../lib/workspace.js";
 
-/** Stores a new plan on the ticket and returns its document id. */
+/** Stores a new plan on the issue and returns its document id. */
 export async function createPlan(input: {
   driveId: string;
   workspace: WorkspaceState;
-  ticketId: string;
+  issueId: string;
   title: string;
   body?: string;
 }) {
@@ -29,7 +29,7 @@ export async function createPlan(input: {
   await added.readable;
   const handle = await client.write.execute(added.documentId, "main", [
     Plan.actions.initPlan({
-      ticketId: input.ticketId,
+      issueId: input.issueId,
       title: input.title,
       body: input.body ?? "",
       revisionId: newId(),

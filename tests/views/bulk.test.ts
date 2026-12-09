@@ -3,7 +3,7 @@ import { BOB, OPS, row, workspace } from "./fixture.js";
 
 describe("bulk edit", () => {
   // AC 06-16
-  it("skips tickets whose project lacks the label when adding it in workspace scope, and lists them", () => {
+  it("skips issues whose project lacks the label when adding it in workspace scope, and lists them", () => {
     const iy = row();
     const ops = row({ projectId: OPS.id, statusId: "ops-todo" });
     const plan = planBulk(
@@ -13,7 +13,7 @@ describe("bulk edit", () => {
       workspace,
     );
     expect(
-      plan.edits.map((e) => [e.ticketId, e.actions.map((a) => a.input)]),
+      plan.edits.map((e) => [e.issueId, e.actions.map((a) => a.input)]),
     ).toEqual([[iy.id, [expect.objectContaining({ labelId: "iy-bug" })]]]);
     expect(plan.skipped).toEqual([
       {
@@ -23,7 +23,7 @@ describe("bulk edit", () => {
     ]);
   });
 
-  it("sends one operation per ticket and nothing for tickets already in that state", () => {
+  it("sends one operation per issue and nothing for issues already in that state", () => {
     const a = row({ priority: "HIGH" });
     const b = row();
     const plan = planBulk(
@@ -32,7 +32,7 @@ describe("bulk edit", () => {
       false,
       workspace,
     );
-    expect(plan.edits.map((e) => e.ticketId)).toEqual([b.id]);
+    expect(plan.edits.map((e) => e.issueId)).toEqual([b.id]);
     const assign = planBulk(
       [a, b],
       { kind: "addAssignee", value: BOB },

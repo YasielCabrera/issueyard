@@ -3,14 +3,8 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../strings/index.js";
-import {
-  ALICE,
-  BOB,
-  project,
-  ticket,
-  workspace,
-} from "../testing/documents.js";
-import { renderTicket } from "../testing/ticket-harness.js";
+import { ALICE, BOB, project, issue, workspace } from "../testing/documents.js";
+import { renderIssue } from "../testing/issue-harness.js";
 import { watchAction } from "./watching.js";
 
 afterEach(cleanup);
@@ -22,8 +16,8 @@ const members = [
 
 function open(role: "member" | "admin", me: string) {
   const iy = project({ key: "IY" });
-  const harness = renderTicket({
-    ticket: ticket({ projectId: iy.header.id, number: 1 }),
+  const harness = renderIssue({
+    issue: issue({ projectId: iy.header.id, number: 1 }),
     projects: [iy],
     workspace: workspace({ members }),
     role,
@@ -80,7 +74,7 @@ describe("Manage watchers", () => {
     );
     expect(
       harness
-        .ticket()
+        .issue()
         .state.global.watchers.some(
           (w) => w.address.toLowerCase() === BOB && w.subscribed,
         ),
@@ -101,13 +95,13 @@ describe("Manage watchers", () => {
   it("writes the opposite entry from the Watching toggle", async () => {
     const harness = open("member", BOB);
     await userEvent.click(
-      await screen.findByRole("button", { name: t("ticket.watch.start") }),
+      await screen.findByRole("button", { name: t("issue.watch.start") }),
     );
     await waitFor(() =>
       expect(harness.dispatched.map((d) => d.action.type)).toContain("WATCH"),
     );
     await userEvent.click(
-      await screen.findByRole("button", { name: t("ticket.watch.stop") }),
+      await screen.findByRole("button", { name: t("issue.watch.stop") }),
     );
     await waitFor(() =>
       expect(harness.dispatched.map((d) => d.action.type)).toContain("UNWATCH"),

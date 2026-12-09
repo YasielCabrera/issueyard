@@ -7,14 +7,14 @@
 import type { Page } from "@playwright/test";
 import { generateId } from "document-model";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import { t } from "../../../ui/strings/index.js";
 import { addSecondMember } from "../../harness/second-member/index.js";
 import { expect, test as desktopTest } from "./fixture.js";
 import { seedWorld, type World } from "./world.js";
 
 type Inbox = {
-  rows: { type: string; ticketKey: string | null; payload: unknown }[];
+  rows: { type: string; issueKey: string | null; payload: unknown }[];
 };
 
 const test = desktopTest.extend<
@@ -36,7 +36,7 @@ const test = desktopTest.extend<
           {
             key: "IY",
             name: "Issueyard",
-            tickets: [{ title: "Fix login redirect", status: "Todo" }],
+            issues: [{ title: "Fix login redirect", status: "Todo" }],
           },
         ],
       });
@@ -103,7 +103,7 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
       await call<{ inbox: Inbox }>(
         "issueyard",
         await bob.bearerToken(),
-        `query ($w: PHID!) { inbox(workspaceId: $w, first: 20) { rows { type ticketKey payload } } }`,
+        `query ($w: PHID!) { inbox(workspaceId: $w, first: 20) { rows { type issueKey payload } } }`,
         { w: world.workspaceId },
       )
     ).inbox.rows;
@@ -119,14 +119,14 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
     )
     .toBe(true);
 
-  const ticketId = world.tickets["Fix login redirect"].id;
+  const issueId = world.issues["Fix login redirect"].id;
   const at = new Date().toISOString();
   const actions = [
-    Ticket.actions.addAssignee({
+    Issue.actions.addAssignee({
       address: bob.address.toLowerCase(),
       at,
     }),
-    Ticket.actions.addComment({
+    Issue.actions.addComment({
       id: generateId(),
       body: `Over to you [@Bob](mention:${bob.address.toLowerCase()})`,
       internal: false,
@@ -154,7 +154,7 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
         await client.write.execute(id, "main", actions)
       ).readable;
     },
-    { id: ticketId, actions },
+    { id: issueId, actions },
   );
 
   await expect
@@ -162,8 +162,8 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
       timeout: 90_000,
     })
     .toEqual(["ASSIGNED", "MENTIONED"]);
-  expect((await read())[0].ticketKey).toBe(
-    world.tickets["Fix login redirect"].key,
+  expect((await read())[0].issueKey).toBe(
+    world.issues["Fix login redirect"].key,
   );
 
   await page.goto("/acme/inbox");

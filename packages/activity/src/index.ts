@@ -1,7 +1,7 @@
 /**
- * The mapping of 05 "Activity timeline": which ticket operations make an
+ * The mapping of 05 "Activity timeline": which issue operations make an
  * entry, its family, and the summary that carries the previous value of a
- * changed field. The `ticket-index` processor writes the rows from it, and
+ * changed field. The `issue-index` processor writes the rows from it, and
  * the client's local overlay maps its own operations with the same module.
  */
 
@@ -20,8 +20,8 @@ export type ActivityFamily =
   | "ARCHIVE"
   | "MOVE";
 
-/** The fields of a ticket an entry compares, before and after the operation. */
-export type TicketFields = {
+/** The fields of an issue an entry compares, before and after the operation. */
+export type IssueFields = {
   projectId: string;
   number: number | null;
   title: string;
@@ -42,7 +42,7 @@ export type TicketFields = {
 };
 
 export type ActivityEntry = {
-  /** `activity.type`: the operation in snake case, `ticket_created` for `INIT_TICKET`. */
+  /** `activity.type`: the operation in snake case, `issue_created` for `INIT_ISSUE`. */
   type: string;
   family: ActivityFamily;
   summary: Record<string, unknown>;
@@ -61,7 +61,7 @@ export type ActivityOperation = {
   reason?: string | null;
 };
 
-const FIELD_OPERATIONS: Record<string, (keyof TicketFields)[]> = {
+const FIELD_OPERATIONS: Record<string, (keyof IssueFields)[]> = {
   SET_TITLE: ["title"],
   SET_DESCRIPTION: [],
   SET_PRIORITY: ["priority"],
@@ -106,18 +106,18 @@ function excerptOf(body: unknown): string {
 
 /**
  * The entry an operation adds to the timeline, or null when the timeline
- * hides it. `before` is null for the ticket's first indexed operation.
+ * hides it. `before` is null for the issue's first indexed operation.
  * Operations stored with an error never reach this function.
  */
 export function activityFor(
   operation: ActivityOperation,
-  before: TicketFields | null,
-  after: TicketFields,
+  before: IssueFields | null,
+  after: IssueFields,
 ): ActivityEntry | null {
   const { type, input } = operation;
-  if (type === "INIT_TICKET")
+  if (type === "INIT_ISSUE")
     return {
-      type: "ticket_created",
+      type: "issue_created",
       family: "CREATED",
       summary: { projectId: after.projectId },
     };
@@ -263,7 +263,7 @@ function withReason(
 }
 
 /**
- * The sentence 05 "Sub-tickets" gives an entry for a parent the bot cleared,
+ * The sentence 05 "Sub-issues" gives an entry for a parent the bot cleared,
  * by the operation's `reason`.
  */
 const PARENT_REMOVED: Record<string, string> = {
@@ -274,7 +274,7 @@ const PARENT_REMOVED: Record<string, string> = {
 /**
  * The sentence an entry shows for the bot rule that made it, or null when
  * the entry names no rule this module words. 05 words three: a parent
- * cleared for a loop or for depth ("Sub-tickets"), and the automatic archive
+ * cleared for a loop or for depth ("Sub-issues"), and the automatic archive
  * ("Activity timeline"), which names the days and the status when the
  * summary carries them. The other reasons, such as `STATUS_DELETED`, have no
  * sentence in 05, so their entries read like a member's change.
@@ -292,7 +292,7 @@ export function ruleText(entry: ActivityEntry): string | null {
   return null;
 }
 
-/** Operations whose entry is visible move `tickets.updated_at` (03 "Index tables"). */
+/** Operations whose entry is visible move `issues.updated_at` (03 "Index tables"). */
 export function movesUpdatedAt(entry: ActivityEntry | null): boolean {
   return entry !== null;
 }
@@ -312,9 +312,9 @@ export type PlanActivityOperation = {
 const PLAN_CONTENT_INPUTS = ["title", "body", "edits"] as const;
 
 /**
- * The entries a plan operation adds to its ticket's timeline (07 "Activity
- * on the ticket"), in the order the reducer applies its parts. Comments and
- * replies add none. `plan_deleted` comes from the ticket's `UNREGISTER_PLAN`
+ * The entries a plan operation adds to its issue's timeline (07 "Activity
+ * on the issue"), in the order the reducer applies its parts. Comments and
+ * replies add none. `plan_deleted` comes from the issue's `UNREGISTER_PLAN`
  * through `activityFor`.
  */
 export function planActivityFor(
@@ -362,7 +362,7 @@ export const ACTIVITY_TYPE_FAMILIES: Readonly<Record<string, ActivityFamily>> =
     ...Object.fromEntries(
       Object.entries(FAMILY).map(([type, family]) => [snake(type), family]),
     ),
-    ticket_created: "CREATED",
+    issue_created: "CREATED",
     set_status: "STATUS",
     move_to_project: "MOVE",
     renumber: "MOVE",

@@ -59,7 +59,7 @@ export const planContent = planModel.module("content", {
     initPlan: global({
       input: ph.input({
         fields: {
-          ticketId: ph.PHID({ required: true }),
+          issueId: ph.PHID({ required: true }),
           title: ph.String({ required: true }),
           body: ph.String({ required: true }),
           revisionId: ph.OID({ required: true }),
@@ -73,14 +73,14 @@ export const planContent = planModel.module("content", {
         BodyTooLong,
       },
       reduce(state, input, { errors, action }) {
-        if (state.ticketId !== "") throw new errors.AlreadyInitialized();
+        if (state.issueId !== "") throw new errors.AlreadyInitialized();
         const title = input.title.trim();
         if (title.length < 1 || title.length > TITLE_MAX) {
           throw new errors.TitleInvalid();
         }
         if (input.body.length > BODY_MAX) throw new errors.BodyTooLong();
         const actor = actorOf(action, input.actorLabel);
-        state.ticketId = input.ticketId;
+        state.issueId = input.issueId;
         state.title = title;
         state.body = input.body;
         state.revision = 1;

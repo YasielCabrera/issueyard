@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The ticket side panel from a view (06 "Opening a ticket"): opening sets
-// `?ticket=`, ↑/↓ step through the view's order, and Back closes it.
+// The issue side panel from a view (06 "Opening an issue"): opening sets
+// `?issue=`, ↑/↓ step through the view's order, and Back closes it.
 import {
   act,
   cleanup,
@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { TicketPanelHost } from "../../ui/screens/ticket/ticket-panel.js";
+import { IssuePanelHost } from "../../ui/screens/issue/issue-panel.js";
 import { row } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
@@ -26,11 +26,11 @@ afterEach(() => {
 });
 
 const panel = () =>
-  document.querySelector<HTMLElement>("[data-slot=ticket-panel]");
+  document.querySelector<HTMLElement>("[data-slot=issue-panel]");
 
-describe("the ticket panel in a view", () => {
+describe("the issue panel in a view", () => {
   // AC 06-21
-  it("sets ?ticket= on open, steps with the arrow keys and closes on Back", async () => {
+  it("sets ?issue= on open, steps with the arrow keys and closes on Back", async () => {
     const index = new FakeIndexApi();
     const rows = [
       row({ title: "First", sortKey: "a1" }),
@@ -41,12 +41,12 @@ describe("the ticket panel in a view", () => {
     const around = (view: ReactNode) => (
       <>
         {view}
-        <TicketPanelHost />
+        <IssuePanelHost />
       </>
     );
     const { router } = renderView({ index, around });
     const search = () =>
-      new URLSearchParams(router.state.location.searchStr).get("ticket");
+      new URLSearchParams(router.state.location.searchStr).get("issue");
     // The preference is unset, so the default mode, the panel, applies.
     fireEvent.click(await screen.findByRole("button", { name: /First/ }));
     await waitFor(() => expect(search()).toBe(rows[0].key));
@@ -62,7 +62,7 @@ describe("the ticket panel in a view", () => {
     await waitFor(() =>
       expect(panel()?.getAttribute("aria-label")).toBe(rows[2].key),
     );
-    // Past the last ticket the panel stays where it is.
+    // Past the last issue the panel stays where it is.
     fireEvent.keyDown(document.body, { key: "ArrowDown" });
     expect(search()).toBe(rows[2].key);
     fireEvent.keyDown(document.body, { key: "ArrowUp" });

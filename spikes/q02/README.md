@@ -24,7 +24,7 @@ It takes about two minutes, prints the report and writes it to [`last-run.json`]
 - **Drive gate**: the operator grants each peer `WRITE` in the permission tables (`grantDocumentPermission`) on the drive and on each document, so the in-document grants are what decides.
 - **Documents**, each created by the bot in one drive:
   - The roster: a `powerhouse/reactor-group` with Alice and Carol. Its own policy lets the bot execute and anyone read.
-  - The ticket: the throwaway model of [`spikes/q18/model/`](../q18/model/), with the policy `{ group: <roster> }` execute on `global`, the bot execute on everything, and anyone read.
+  - The issue: the throwaway model of [`spikes/q18/model/`](../q18/model/), with the policy `{ group: <roster> }` execute on `global`, the bot execute on everything, and anyone read.
 - Helpers specific to this spike are in [`enforced.ts`](enforced.ts), which Q6 shares. The observer there keeps each operation's `deniedReason`, which the harness's observer drops.
 
 ## Observed

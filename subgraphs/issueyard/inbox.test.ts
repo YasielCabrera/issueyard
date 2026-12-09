@@ -57,13 +57,13 @@ function subgraphOf(world: InboxWorld, extra: Partial<IssueyardSubgraph> = {}) {
 
 const comment = (
   world: InboxWorld,
-  ticketId: string,
+  issueId: string,
   id: string,
   body: string,
   signer = bob,
 ) =>
-  world.docs.ticketOp(
-    ticketId,
+  world.docs.issueOp(
+    issueId,
     "ADD_COMMENT",
     (s) =>
       (s.comments as unknown[]).push({
@@ -79,12 +79,12 @@ const comment = (
   );
 const assign = (
   world: InboxWorld,
-  ticketId: string,
+  issueId: string,
   address: string,
   signer = bob,
 ) =>
-  world.docs.ticketOp(
-    ticketId,
+  world.docs.issueOp(
+    issueId,
     "ADD_ASSIGNEE",
     (s) => s.assignees.push({ address }),
     {
@@ -99,14 +99,14 @@ async function seeded(options: { autoWatch?: boolean } = {}) {
   await world.deliver(
     world.docs.initWorkspace(),
     world.docs.initProject("p1", "IY"),
-    world.docs.initTicket("t1", "p1"),
+    world.docs.initIssue("t1", "p1"),
     world.docs.assignNumber("t1", 1),
   );
   return world;
 }
 
 describe("the inbox queries", () => {
-  it("lists a caller's own rows newest first, with the ticket's key, title and status", async () => {
+  it("lists a caller's own rows newest first, with the issue's key, title and status", async () => {
     const world = await seeded();
     await world.deliver(assign(world, "t1", ALICE));
     const sub = subgraphOf(world);
@@ -117,10 +117,10 @@ describe("the inbox queries", () => {
     expect(page.rows).toHaveLength(1);
     expect(page.rows[0]).toMatchObject({
       type: "ASSIGNED",
-      ticketKey: "IY-1",
-      ticketTitle: "Ticket t1",
-      ticketStatusId: "todo",
-      ticketArchived: false,
+      issueKey: "IY-1",
+      issueTitle: "Issue t1",
+      issueStatusId: "todo",
+      issueArchived: false,
       projectKey: "IY",
       actor: { kind: "HUMAN", address: BOB },
     });
@@ -157,10 +157,10 @@ describe("the inbox queries", () => {
     expect([first.hasMore, second.hasMore]).toEqual([true, false]);
   });
 
-  it("hides the items of a deleted ticket", async () => {
+  it("hides the items of a deleted issue", async () => {
     const world = await seeded();
     await world.deliver(assign(world, "t1", ALICE));
-    await world.deliver(world.docs.deleteTicket("t1"));
+    await world.deliver(world.docs.deleteIssue("t1"));
     const page = await inbox.inbox(subgraphOf(world), as(ALICE), {
       workspaceId: "w1",
       first: 10,
@@ -180,7 +180,7 @@ describe("the inbox queries", () => {
         s.restricted = true;
         s.rosterId = "r-pr";
       }),
-      world.docs.initTicket("t9", "pr"),
+      world.docs.initIssue("t9", "pr"),
       world.docs.assignNumber("t9", 1),
     );
     await world.deliver(assign(world, "t1", ALICE), assign(world, "t9", ALICE));
@@ -201,7 +201,7 @@ describe("the inbox queries", () => {
       });
     const keys = async (sub: IssueyardSubgraph) =>
       (await inbox.inbox(sub, as(ALICE), { workspaceId: "w1", first: 10 })).rows
-        .map((row) => String(row.ticketKey))
+        .map((row) => String(row.issueKey))
         .sort((a, b) => a.localeCompare(b));
     expect(await keys(reading(true))).toEqual(["IY-1", "RS-1"]);
     expect(await inbox.count(reading(true), as(ALICE), "w1")).toMatchObject({
@@ -212,7 +212,7 @@ describe("the inbox queries", () => {
     expect(await inbox.count(reading(false), as(ALICE), "w1")).toMatchObject({
       unread: 1,
     });
-    const hidden = (await world.rows()).find((row) => row.ticket_id === "t9")!;
+    const hidden = (await world.rows()).find((row) => row.issue_id === "t9")!;
     expect(
       await inbox.inboxItem(reading(false), as(ALICE), {
         workspaceId: "w1",
@@ -249,7 +249,7 @@ describe("the inbox queries", () => {
       ).rows[0];
     expect(await read()).toMatchObject({ excerpt: "Secret words" });
     await world.deliver(
-      world.docs.ticketOp(
+      world.docs.issueOp(
         "t1",
         "REDACT_COMMENT",
         (s) => {
@@ -269,7 +269,7 @@ describe("the inbox queries", () => {
     const world = await seeded();
     const botSigner = { address: BOT_ADDRESS, appKey: BOT_KEY };
     const body = "From GitHub\nmore";
-    const imported = world.docs.ticketOp(
+    const imported = world.docs.issueOp(
       "t1",
       "IMPORT_REMOTE_COMMENT",
       (s) =>
@@ -470,14 +470,14 @@ describe("the inbox mutations", () => {
   });
 
   // AC 11-14
-  it("deletes read and unread items of completed and canceled tickets only, for good", async () => {
+  it("deletes read and unread items of completed and canceled issues only, for good", async () => {
     const world = await seeded();
     await world.deliver(
-      world.docs.initTicket("t2", "p1"),
+      world.docs.initIssue("t2", "p1"),
       world.docs.assignNumber("t2", 2),
-      world.docs.initTicket("t3", "p1"),
+      world.docs.initIssue("t3", "p1"),
       world.docs.assignNumber("t3", 3),
-      world.docs.initTicket("t4", "p1"),
+      world.docs.initIssue("t4", "p1"),
       world.docs.assignNumber("t4", 4),
     );
     const assigns = ["t1", "t2", "t3", "t4"].map((id) =>
@@ -485,26 +485,20 @@ describe("the inbox mutations", () => {
     );
     await world.deliver(...assigns);
     await world.deliver(
-      world.docs.ticketOp("t1", "SET_STATUS", (s) => (s.statusId = "done"), {
+      world.docs.issueOp("t1", "SET_STATUS", (s) => (s.statusId = "done"), {
         signer: bob,
       }),
-      world.docs.ticketOp(
-        "t2",
-        "SET_STATUS",
-        (s) => (s.statusId = "canceled"),
-        { signer: bob },
-      ),
-      world.docs.ticketOp(
-        "t3",
-        "SET_STATUS",
-        (s) => (s.statusId = "progress"),
-        { signer: bob },
-      ),
+      world.docs.issueOp("t2", "SET_STATUS", (s) => (s.statusId = "canceled"), {
+        signer: bob,
+      }),
+      world.docs.issueOp("t3", "SET_STATUS", (s) => (s.statusId = "progress"), {
+        signer: bob,
+      }),
     );
     const sub = subgraphOf(world);
     const before = await world.rows();
     const read = before.find(
-      (r) => r.ticket_id === "t1" && r.type === "assigned",
+      (r) => r.issue_id === "t1" && r.type === "assigned",
     )!;
     await inbox.setNotificationsRead(sub, as(ALICE), {
       workspaceId: "w1",
@@ -513,7 +507,7 @@ describe("the inbox mutations", () => {
     });
     await inbox.deleteNotificationsWhere(sub, as(ALICE), {
       workspaceId: "w1",
-      kind: "COMPLETED_TICKETS",
+      kind: "COMPLETED_ISSUES",
     });
     await world.deliver(...assigns);
     const page = await inbox.inbox(sub, as(ALICE), {
@@ -521,12 +515,12 @@ describe("the inbox mutations", () => {
       first: 50,
     });
     expect(
-      [...new Set(page.rows.map((r) => r.ticketId))].sort((a, b) =>
+      [...new Set(page.rows.map((r) => r.issueId))].sort((a, b) =>
         String(a).localeCompare(String(b)),
       ),
     ).toEqual(["t3", "t4"]);
     const removed = (await world.rows()).filter((r) => r.deleted_at !== null);
-    expect(new Set(removed.map((r) => r.ticket_id))).toEqual(
+    expect(new Set(removed.map((r) => r.issue_id))).toEqual(
       new Set(["t1", "t2"]),
     );
     expect(await world.rows()).toHaveLength(before.length);
@@ -717,7 +711,7 @@ describe("setAutoWatch", () => {
     } as never);
     await world.deliver(comment(world, "t1", "c1", "first"));
     await world.deliver(
-      world.docs.ticketOp(
+      world.docs.issueOp(
         "t1",
         "ADD_COMMENT",
         (s) =>
@@ -749,7 +743,7 @@ describe("setAutoWatch", () => {
     world.clock.advance(60 * 1000);
     await world.deliver(comment(world, "t1", "c3", "again"));
     await world.deliver(
-      world.docs.ticketOp(
+      world.docs.issueOp(
         "t1",
         "ADD_COMMENT",
         (s) =>
@@ -805,7 +799,7 @@ describe("setAutoWatch", () => {
 });
 
 describe("inboxItem", () => {
-  it("returns one of the caller's own items by id, and null for anyone else's, an unknown id or a deleted ticket", async () => {
+  it("returns one of the caller's own items by id, and null for anyone else's, an unknown id or a deleted issue", async () => {
     const world = await seeded();
     await world.deliver(assign(world, "t1", ALICE));
     const sub = subgraphOf(world);
@@ -815,11 +809,11 @@ describe("inboxItem", () => {
     expect(await get(ALICE, id)).toMatchObject({
       id,
       type: "ASSIGNED",
-      ticketKey: "IY-1",
+      issueKey: "IY-1",
     });
     expect(await get(BOB, id)).toBeNull();
     expect(await get(ALICE, "nope")).toBeNull();
-    await world.deliver(world.docs.deleteTicket("t1"));
+    await world.deliver(world.docs.deleteIssue("t1"));
     expect(await get(ALICE, id)).toBeNull();
   });
 });
@@ -897,7 +891,7 @@ describe("the sync watch", () => {
     world.clock.advance(2 * HOUR);
     await world.engine.syncWatch(await stuckDocuments());
     const rows = await world.rows();
-    expect(rows.map((r) => [r.address, r.type, r.ticket_id])).toEqual([
+    expect(rows.map((r) => [r.address, r.type, r.issue_id])).toEqual([
       [ALICE, "sync_stuck", "t1"],
     ]);
   });

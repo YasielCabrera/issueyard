@@ -2,7 +2,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { markHits } from "../../packages/filters/src/index.js";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
 import * as reads from "./reads.js";
@@ -16,10 +16,10 @@ afterEach(async () => {
 
 async function seeded(titles: string[]) {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
   const docs = documents();
-  const index = new TicketIndex(
-    TicketIndex.getNamespace("d"),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace("d"),
     {},
     store,
     "d",
@@ -28,7 +28,7 @@ async function seeded(titles: string[]) {
   await index.initAndUpgrade();
   const ops = [docs.initWorkspace(), docs.initProject("p1", "IY")];
   titles.forEach((title, i) => {
-    ops.push(docs.initTicket(`t${i + 1}`, "p1", { title }));
+    ops.push(docs.initIssue(`t${i + 1}`, "p1", { title }));
     ops.push(docs.assignNumber(`t${i + 1}`, i + 1));
   });
   await index.onOperations(ops);
@@ -36,7 +36,7 @@ async function seeded(titles: string[]) {
     Promise.resolve({ kind: "all" as const }),
   );
   const search = (text: string) =>
-    reads.searchTickets(
+    reads.searchIssues(
       store,
       scope,
       { text, includeArchived: false, first: 10 },
@@ -50,14 +50,14 @@ describe("degraded search", () => {
   it("ranks a title match above a comment-only match, with the hits marked by the client", async () => {
     const { docs, index, search } = await seeded(["Billing", "Billing two"]);
     await index.onOperations([
-      docs.ticketOp("t1", "ADD_COMMENT", (s) =>
+      docs.issueOp("t1", "ADD_COMMENT", (s) =>
         s.comments.push({
           id: "c1",
           body: "the deploy failed again",
           deletedAt: null,
         }),
       ),
-      docs.ticketOp("t2", "SET_TITLE", (s) => (s.title = "Deploy pipeline")),
+      docs.issueOp("t2", "SET_TITLE", (s) => (s.title = "Deploy pipeline")),
     ]);
     const hits = await search("deploy");
     expect(hits.map((hit) => hit.row.key)).toEqual(["IY-2", "IY-1"]);

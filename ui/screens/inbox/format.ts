@@ -45,8 +45,8 @@ export function actorName(item: InboxItem, source: NameSource = NONE) {
 
 export function planRef(item: InboxItem) {
   return item.planNumber != null
-    ? `${item.ticketKey ?? ""}/P${item.planNumber}`
-    : (item.ticketKey ?? "");
+    ? `${item.issueKey ?? ""}/P${item.planNumber}`
+    : (item.issueKey ?? "");
 }
 
 /** The inbox line of `item`, with the excerpt where its type shows one. */
@@ -61,7 +61,7 @@ export function lineOf(item: InboxItem, source: NameSource = NONE): string {
   return inboxLine(item.type.toLowerCase(), item.payload, {
     actor,
     human,
-    ticket: item.ticketKey,
+    issue: item.issueKey,
     plan: planRef(item),
     fromStatus: statusName(item.payload.fromStatusId),
     toStatus: statusName(item.payload.toStatusId),

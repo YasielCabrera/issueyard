@@ -51,19 +51,19 @@ export class FakeDashboardsApi implements DashboardsApi {
     return this.calls.filter((call) => call.method === method);
   }
 
-  ticketCount(
-    query: Parameters<DashboardsApi["ticketCount"]>[0],
+  issueCount(
+    query: Parameters<DashboardsApi["issueCount"]>[0],
     measure: "COUNT" | "POINTS",
   ) {
-    return this.answer("ticketCount", { query, measure }, () => this.count);
+    return this.answer("issueCount", { query, measure }, () => this.count);
   }
-  ticketBreakdown(
-    query: Parameters<DashboardsApi["ticketBreakdown"]>[0],
+  issueBreakdown(
+    query: Parameters<DashboardsApi["issueBreakdown"]>[0],
     by: string,
     measure: "COUNT" | "POINTS",
   ) {
     return this.answer(
-      "ticketBreakdown",
+      "issueBreakdown",
       { query, by, measure },
       () => this.bars,
     );
@@ -95,10 +95,10 @@ export class FakeDashboardsApi implements DashboardsApi {
       hasMore: false,
     }));
   }
-  statusHistory(workspaceId: string, ticketId: string) {
+  statusHistory(workspaceId: string, issueId: string) {
     return this.answer(
       "statusHistory",
-      { workspaceId, ticketId },
+      { workspaceId, issueId },
       () => this.history,
     );
   }

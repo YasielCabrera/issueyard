@@ -14,7 +14,7 @@ import { PlanV1 } from "../../index.js";
 const { actions, reducer, utils } = PlanV1;
 
 const init = {
-  ticketId: "ticket-1",
+  issueId: "issue-1",
   title: "Ship it",
   body: "alpha beta alpha",
   revisionId: "rev-1",
@@ -58,7 +58,7 @@ describe("INIT_PLAN", () => {
     );
     expect(lastOperation(document).error).toBeUndefined();
     expect(document.state.global).toMatchObject({
-      ticketId: "ticket-1",
+      issueId: "issue-1",
       number: null,
       title: "Ship it",
       body: init.body,

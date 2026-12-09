@@ -25,7 +25,7 @@ let github: GitHubDouble;
 let uninstall: () => void;
 let workspace: TrackerWorkspace;
 let projectId: string;
-let ticketId: string;
+let issueId: string;
 let alice: TestIdentity;
 let bob: TestIdentity;
 let carol: TestIdentity;
@@ -115,7 +115,7 @@ beforeAll(async () => {
   await tracker.addMember(workspace, bob, "members");
   await tracker.addMember(workspace, carol, "guests");
   projectId = await tracker.createProject(alice, workspace, "WEB");
-  ticketId = await tracker.createTicket(workspace, projectId, "Native");
+  issueId = await tracker.createIssue(workspace, projectId, "Native");
 }, 60_000);
 
 afterAll(async () => {
@@ -224,7 +224,7 @@ describe("routes", () => {
             intakeStatusId: backlog.id,
             importClosedSince: null,
             isDefault: true,
-            publishNewTickets: true,
+            publishNewIssues: true,
           },
           at: new Date().toISOString(),
         }),
@@ -256,7 +256,7 @@ describe("routes", () => {
       .replace(":repositoryId", repositoryId)
       .replace(":projectId", projectId)
       .replace(":statusId", "status-1")
-      .replace(":ticketId", ticketId);
+      .replace(":issueId", issueId);
     const query =
       spec.target === "workspace" || spec.target === "githubIssue"
         ? `?workspaceId=${workspace.workspaceId}`

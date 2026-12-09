@@ -16,10 +16,10 @@ export const notificationStrings = {
   "inbox.more": "More actions",
   "inbox.markAllRead": "Mark all as read",
   "inbox.deleteRead": "Delete all read",
-  "inbox.deleteCompleted": "Delete all for completed tickets",
+  "inbox.deleteCompleted": "Delete all for completed issues",
   "inbox.empty": "You're all caught up",
   "inbox.empty.body":
-    "New assignments, mentions and comments on tickets you watch land here.",
+    "New assignments, mentions and comments on issues you watch land here.",
   "inbox.select.empty": "Select an item to read it",
   "inbox.loading": "Loading…",
   "inbox.error": "The inbox could not load ({code}).",
@@ -51,7 +51,7 @@ export const notificationStrings = {
   "inbox.detail.forged.body":
     "{operation} on {document}, signed by {signer}. Nothing was applied, so there is nothing to undo.",
   "inbox.detail.forged.open": "Open document",
-  "inbox.detail.stuck": "{ticket} can't sync",
+  "inbox.detail.stuck": "{issue} can't sync",
   "inbox.detail.stuck.since": "Stuck since {time}.",
   "inbox.detail.stuck.admins":
     "The operator of the Switchboard has to clear it.",
@@ -64,7 +64,7 @@ export const notificationStrings = {
     "Who you watch for and how you hear about it, in this workspace.",
   "settings.notifications.autoWatch": "Auto-watch",
   "settings.notifications.autoWatch.description":
-    "Watch tickets you create, are assigned, comment on or are mentioned in.",
+    "Watch issues you create, are assigned, comment on or are mentioned in.",
   "settings.notifications.autoWatch.default": "Workspace default",
   "settings.notifications.autoWatch.always": "Always",
   "settings.notifications.autoWatch.never": "Never",
@@ -105,10 +105,10 @@ export const notificationStrings = {
   "watch.reason.COMMENTED": "Commented",
   "watch.reason.MENTIONED": "Mentioned",
   "watch.reason.ADDED": "Added",
-  "watch.none": "Nobody is watching this ticket.",
+  "watch.none": "Nobody is watching this issue.",
   "watch.add": "Add watcher",
   "watch.remove": "Remove {name}",
-  "watch.elsewhereRefused": "Only admins change who else watches a ticket.",
+  "watch.elsewhereRefused": "Only admins change who else watches an issue.",
   "mention.unreadable": "{name} can't see this project",
   "mention.picker": "Mention a member",
 } as const;

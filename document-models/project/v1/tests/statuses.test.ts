@@ -263,7 +263,7 @@ describe("DELETE_STATUS", () => {
       intakeStatusId: "status-QA",
       importClosedSince: null,
       isDefault: true,
-      publishNewTickets: false,
+      publishNewIssues: false,
     });
     const after = reducer(document, remove("status-QA", "status-In Review"));
     expect(after.state.global.repositories[0].intakeStatusId).toBe(

@@ -21,7 +21,7 @@ const WORKSPACE: FilterContext = {
     cycles: true,
     initiatives: true,
     estimates: true,
-    subTickets: true,
+    subIssues: true,
   },
 };
 const PROJECT: FilterContext = { ...WORKSPACE, scope: "project" };
@@ -227,7 +227,7 @@ const CASES: Case[] = [
     expected: ["t1"],
   },
   {
-    name: "is_not keeps a ticket with no value",
+    name: "is_not keeps an issue with no value",
     set: all(c("agent", "is_not", ["agent-1"])),
     expected: ["t1", "t3", "t4", "t5"],
   },
@@ -371,7 +371,7 @@ const CASES: Case[] = [
     expected: ["t1", "t3", "t4", "t5"],
   },
   {
-    name: "active cycle, resolved in each ticket's own project",
+    name: "active cycle, resolved in each issue's own project",
     set: all(c("cycle", "is", ["status:ACTIVE"])),
     expected: ["t2"],
   },
@@ -381,7 +381,7 @@ const CASES: Case[] = [
     expected: ["t1"],
   },
   {
-    name: "not in an active cycle keeps tickets with no cycle",
+    name: "not in an active cycle keeps issues with no cycle",
     set: all(c("cycle", "is_not", ["status:ACTIVE"])),
     expected: ["t1", "t3", "t4", "t5"],
   },
@@ -465,7 +465,7 @@ beforeAll(async () => {
   db = createTestRelationalDb() as unknown as IRelationalDb<FilterDB>;
   const schema = db.schema;
   await schema
-    .createTable("tickets")
+    .createTable("issues")
     .addColumn("id", "text", (col) => col.primaryKey())
     .addColumn("project_id", "text")
     .addColumn("status_id", "text")
@@ -493,10 +493,10 @@ beforeAll(async () => {
   for (const [table, columns] of [
     ["statuses", ["project_id", "id", "name", "category"]],
     ["labels", ["project_id", "id", "name"]],
-    ["ticket_assignees", ["ticket_id", "address", "github_login"]],
-    ["ticket_labels", ["ticket_id", "label_id"]],
-    ["ticket_links", ["ticket_id", "kind", "state"]],
-    ["ticket_relations", ["ticket_id", "kind", "target_ticket_id"]],
+    ["issue_assignees", ["issue_id", "address", "github_login"]],
+    ["issue_labels", ["issue_id", "label_id"]],
+    ["issue_links", ["issue_id", "kind", "state"]],
+    ["issue_relations", ["issue_id", "kind", "target_issue_id"]],
   ] as const) {
     let create = schema.createTable(table);
     for (const column of columns) create = create.addColumn(column, "text");
@@ -517,7 +517,7 @@ beforeAll(async () => {
     .execute();
   await schema
     .createTable("status_history")
-    .addColumn("ticket_id", "text")
+    .addColumn("issue_id", "text")
     .addColumn("category", "text")
     .addColumn("entered_at", "timestamptz")
     .execute();
@@ -559,7 +559,7 @@ beforeAll(async () => {
   await db.insertInto("labels").values(LABELS).execute();
   for (const row of ROWS) {
     await db
-      .insertInto("tickets")
+      .insertInto("issues")
       .values({
         id: row.id,
         project_id: row.projectId,
@@ -588,42 +588,42 @@ beforeAll(async () => {
       .execute();
     for (const a of row.assignees)
       await db
-        .insertInto("ticket_assignees")
+        .insertInto("issue_assignees")
         .values({
-          ticket_id: row.id,
+          issue_id: row.id,
           address: a.address,
           github_login: a.githubLogin,
         })
         .execute();
     for (const l of row.labels)
       await db
-        .insertInto("ticket_labels")
-        .values({ ticket_id: row.id, label_id: l.id })
+        .insertInto("issue_labels")
+        .values({ issue_id: row.id, label_id: l.id })
         .execute();
     for (const l of row.links)
       await db
-        .insertInto("ticket_links")
-        .values({ ticket_id: row.id, kind: l.kind, state: l.state })
+        .insertInto("issue_links")
+        .values({ issue_id: row.id, kind: l.kind, state: l.state })
         .execute();
   }
   // t3 is open and blocks t2; t4 is done and blocks t1, which leaves t1 unblocked.
   await db
-    .insertInto("ticket_relations")
+    .insertInto("issue_relations")
     .values([
-      { ticket_id: "t3", kind: "BLOCKS", target_ticket_id: "t2" },
-      { ticket_id: "t4", kind: "BLOCKS", target_ticket_id: "t1" },
+      { issue_id: "t3", kind: "BLOCKS", target_issue_id: "t2" },
+      { issue_id: "t4", kind: "BLOCKS", target_issue_id: "t1" },
     ])
     .execute();
   await db
     .insertInto("status_history")
     .values([
       {
-        ticket_id: "t4",
+        issue_id: "t4",
         category: "STARTED",
         entered_at: new Date("2026-11-20T09:00:00Z"),
       },
       {
-        ticket_id: "t4",
+        issue_id: "t4",
         category: "COMPLETED",
         entered_at: new Date("2026-12-01T05:00:00Z"),
       },
@@ -639,15 +639,15 @@ describe("filter parity", () => {
   // AC 06-8
   // AC 09-19
   it.each(CASES)(
-    "$name: SQL and the client matcher select the same tickets",
+    "$name: SQL and the client matcher select the same issues",
     async (entry) => {
       const context = entry.context ?? WORKSPACE;
       const sqlIds = (
         await db
-          .selectFrom("tickets")
-          .select("tickets.id")
+          .selectFrom("issues")
+          .select("issues.id")
           .where((eb) => compileFilterSet(eb, entry.set, context))
-          .orderBy("tickets.id")
+          .orderBy("issues.id")
           .execute()
       ).map((row) => row.id);
       const clientIds = ROWS.filter((row) =>

@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AllTicketsScreen } from "../../../../../screens/views/screens.js";
-import { AllTicketsCrumbs } from "../../../../../shell/route-crumbs.js";
+import { AllIssuesScreen } from "../../../../../screens/views/screens.js";
+import { AllIssuesCrumbs } from "../../../../../shell/route-crumbs.js";
 
 export const Route = createFileRoute("/_app/$workspace/all/view/$viewId")({
-  staticData: { breadcrumb: AllTicketsCrumbs },
+  staticData: { breadcrumb: AllIssuesCrumbs },
   component: SavedWorkspaceView,
 });
 
 function SavedWorkspaceView() {
   const { viewId } = Route.useParams();
-  return <AllTicketsScreen viewId={viewId} />;
+  return <AllIssuesScreen viewId={viewId} />;
 }

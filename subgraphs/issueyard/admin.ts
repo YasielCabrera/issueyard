@@ -22,7 +22,7 @@ import { Account } from "../../document-models/account/index.js";
 import { accountPolicy } from "../../document-models/account/policy.js";
 import { Project } from "../../document-models/project/index.js";
 import { projectPolicy } from "../../document-models/project/policy.js";
-import { ticketOperations } from "../../document-models/ticket/policy.js";
+import { issueOperations } from "../../document-models/issue/policy.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import { workspacePolicy } from "../../document-models/workspace/policy.js";
 import {
@@ -70,7 +70,7 @@ export const RESERVED_KEYS = new Set([
   "MY",
   "ALL",
   "INBOX",
-  "TICKET",
+  "ISSUE",
   "SETTINGS",
   "DASHBOARDS",
 ]);
@@ -744,7 +744,7 @@ async function reserve(workspaceId: string, key: string, projectId: string) {
     if (code === "KEY_FIXED")
       fail(
         "KEY_FIXED",
-        "The project's first ticket has a number, so its key is fixed.",
+        "The project's first issue has a number, so its key is fixed.",
       );
     throw error;
   }
@@ -882,7 +882,7 @@ export async function createProject(
           cycles: false,
           initiatives: true,
           estimates: false,
-          subTickets: true,
+          subIssues: true,
         },
         automation: {
           agentStartedStatusId: byName("In Progress"),
@@ -1018,7 +1018,7 @@ export async function setHandle(
 }
 
 const DELETABLE = new Set([
-  "issueyard/ticket",
+  "issueyard/issue",
   "issueyard/plan",
   "issueyard/initiative",
   "issueyard/dashboard",
@@ -1063,11 +1063,11 @@ export async function deleteWorkspaceDocument(
   const admin = RANK[role] >= RANK.ADMIN;
   if (quarantined) {
     if (!admin) forbidden("ADMIN");
-  } else if (type === "issueyard/ticket") {
+  } else if (type === "issueyard/issue") {
     if (global.github)
       fail(
-        "TICKET_LINKED",
-        "Stop tracking the GitHub issue before deleting the ticket.",
+        "ISSUE_LINKED",
+        "Stop tracking the GitHub issue before deleting the issue.",
       );
     const creator = String(global.createdBy?.address ?? "").toLowerCase();
     if (!admin && !(role === "MEMBER" && creator === context.caller))
@@ -1108,8 +1108,8 @@ export async function removeDocument(
   }
 }
 
-/** The operations a member's ticket may run, for tests that check the template. */
-export const memberTicketOperations = ticketOperations.member;
+/** The operations a member's issue may run, for tests that check the template. */
+export const memberIssueOperations = issueOperations.member;
 
 // ---- Agents (10 "Pairing", "Expiry and revocation") ----
 

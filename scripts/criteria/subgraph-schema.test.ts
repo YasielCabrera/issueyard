@@ -170,7 +170,7 @@ describe("the issueyard subgraph schema", () => {
 
   it("reads the milestones of 18's tables", () => {
     const { fields, args } = milestones();
-    expect(fields.get("listTickets")).toBe(1);
+    expect(fields.get("listIssues")).toBe(1);
     expect(fields.get("indexChanges")).toBe(2);
     expect(fields.get("githubConflictCounts")).toBe(3);
     expect(fields.get("addGitHubConnection")).toBe(3);

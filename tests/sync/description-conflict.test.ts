@@ -2,21 +2,21 @@
 // the same base. After the merge one text is the description everywhere,
 // and on the other author's machine their operation is stored with
 // StaleRevision, carrying their text. That stored operation is what the
-// ticket screen's "changes that didn't apply" finds: the test runs the
-// screen's own journal match (ui/screens/ticket/journal.ts) over the
+// issue screen's "changes that didn't apply" finds: the test runs the
+// screen's own journal match (ui/screens/issue/journal.ts) over the
 // author's local operations.
 import { generateId, type Operation } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { errorCodeOf } from "../../ui/lib/errors.js";
-import { journal, matchFailures } from "../../ui/screens/ticket/journal.js";
+import { journal, matchFailures } from "../../ui/screens/issue/journal.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -57,7 +57,7 @@ async function machine(name: string, identity: TestIdentity) {
       drive,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],
@@ -97,7 +97,7 @@ afterAll(async () => {
 describe("description edits made offline on two machines", () => {
   // AC 05-12
   it("apply one text and keep the other on its author's machine, stored with StaleRevision", async () => {
-    const ticketId = await tracker.createTicket(
+    const issueId = await tracker.createIssue(
       workspace,
       projectId,
       "Write the release notes",
@@ -107,7 +107,7 @@ describe("description edits made offline on two machines", () => {
     let base = "";
     for (const { peer, pull } of [first, second]) {
       const seen = await until(
-        async () => (pull(), descriptionOn(peer.client, ticketId)),
+        async () => (pull(), descriptionOn(peer.client, issueId)),
         (state) => !!state?.descriptionRevisionId,
         30_000,
       );
@@ -117,7 +117,7 @@ describe("description edits made offline on two machines", () => {
     first.peer.link.online = false;
     second.peer.link.online = false;
     const edit = (text: string) =>
-      Ticket.actions.setDescription({
+      Issue.actions.setDescription({
         description: text,
         expectedRevisionId: base,
         revisionId: generateId(),
@@ -125,25 +125,25 @@ describe("description edits made offline on two machines", () => {
       });
     const aliceEdit = edit("Alice's notes: ship on Friday.");
     await (
-      await first.peer.client.write.execute(ticketId, "main", [aliceEdit])
+      await first.peer.client.write.execute(issueId, "main", [aliceEdit])
     ).readable;
     // Bob's edit is the later one, so the merge re-runs it second.
     await new Promise((resolve) => setTimeout(resolve, 20));
     const bobEdit = edit("Bob's notes: ship on Monday.");
     // The screen journals every dispatched operation of its author.
-    journal.record(ticketId, [bobEdit]);
+    journal.record(issueId, [bobEdit]);
     await (
-      await second.peer.client.write.execute(ticketId, "main", [bobEdit])
+      await second.peer.client.write.execute(issueId, "main", [bobEdit])
     ).readable;
     expect(
-      (await descriptionOn(second.peer.client, ticketId))?.description,
+      (await descriptionOn(second.peer.client, issueId))?.description,
     ).toBe("Bob's notes: ship on Monday.");
 
     first.peer.link.online = true;
     await until(
       async () => (
         first.pull(),
-        descriptionOn(tracker.switchboard.client, ticketId)
+        descriptionOn(tracker.switchboard.client, issueId)
       ),
       (state) => state?.description === "Alice's notes: ship on Friday.",
       30_000,
@@ -158,7 +158,7 @@ describe("description edits made offline on two machines", () => {
             tracker.switchboard.client,
             first.peer.client,
             second.peer.client,
-          ].map((client) => descriptionOn(client, ticketId)),
+          ].map((client) => descriptionOn(client, issueId)),
         );
       },
       (states) =>
@@ -177,7 +177,7 @@ describe("description edits made offline on two machines", () => {
     // The merge reorders: his first application is undone by the skip of
     // the operation after Alice's, and the re-run is the one stored with
     // the error. Exactly one record of his edit carries it.
-    const history = await operationsOn(second.peer.client, ticketId);
+    const history = await operationsOn(second.peer.client, issueId);
     const bobs = history.filter(
       (operation) => operation.action.id === bobEdit.id,
     );
@@ -197,7 +197,7 @@ describe("description edits made offline on two machines", () => {
       expectedRevisionId: base,
     });
     expect(
-      matchFailures(await operationsOn(second.peer.client, ticketId)),
+      matchFailures(await operationsOn(second.peer.client, issueId)),
     ).toEqual([{ actionId: bobEdit.id, code: "STALE_REVISION" }]);
     // No dead letter holds it instead: the history is where it is.
     const letters = await second.peer.syncManager
@@ -206,11 +206,11 @@ describe("description edits made offline on two machines", () => {
         undefined,
         100,
       )
-      .then((page) => page.results.filter((l) => l.documentId === ticketId));
+      .then((page) => page.results.filter((l) => l.documentId === issueId));
     expect(letters).toEqual([]);
     // Alice's machine has nothing to offer back to her.
     expect(
-      (await operationsOn(first.peer.client, ticketId)).filter(
+      (await operationsOn(first.peer.client, issueId)).filter(
         (operation) => operation.action.id === aliceEdit.id && operation.error,
       ),
     ).toEqual([]);

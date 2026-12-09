@@ -1,4 +1,4 @@
-/** The ticket counts and points behind cycle and initiative `Progress` (18; 09 "Progress and health"). */
+/** The issue counts and points behind cycle and initiative `Progress` (18; 09 "Progress and health"). */
 export type Progress = {
   total: number;
   completed: number;
@@ -11,7 +11,7 @@ export type Progress = {
   unestimated: number;
 };
 
-export type ProgressTicket = {
+export type ProgressIssue = {
   status_category: string;
   estimate: number | null;
   archived_at: Date | string | null;
@@ -29,15 +29,15 @@ export const emptyProgress = (): Progress => ({
   unestimated: 0,
 });
 
-/** Archived tickets that are neither completed nor canceled don't count. */
-export function addToProgress(progress: Progress, ticket: ProgressTicket) {
-  const category = ticket.status_category;
+/** Archived issues that are neither completed nor canceled don't count. */
+export function addToProgress(progress: Progress, issue: ProgressIssue) {
+  const category = issue.status_category;
   const finished = category === "COMPLETED" || category === "CANCELED";
-  if (ticket.archived_at != null && !finished) return;
-  const points = ticket.estimate ?? 0;
+  if (issue.archived_at != null && !finished) return;
+  const points = issue.estimate ?? 0;
   progress.total += 1;
   progress.totalPoints += points;
-  if (ticket.estimate == null) progress.unestimated += 1;
+  if (issue.estimate == null) progress.unestimated += 1;
   if (category === "CANCELED") {
     progress.canceled += 1;
     progress.canceledPoints += points;
@@ -52,8 +52,8 @@ export function addToProgress(progress: Progress, ticket: ProgressTicket) {
   }
 }
 
-export function progressOf(tickets: readonly ProgressTicket[]): Progress {
+export function progressOf(issues: readonly ProgressIssue[]): Progress {
   const progress = emptyProgress();
-  for (const ticket of tickets) addToProgress(progress, ticket);
+  for (const issue of issues) addToProgress(progress, issue);
   return progress;
 }

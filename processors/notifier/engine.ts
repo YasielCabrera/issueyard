@@ -20,7 +20,7 @@ import {
 } from "../../packages/notify/src/index.js";
 import { planOperations } from "../../document-models/plan/policy.js";
 import { projectOperations } from "../../document-models/project/policy.js";
-import { ticketOperations } from "../../document-models/ticket/policy.js";
+import { issueOperations } from "../../document-models/issue/policy.js";
 import { workspaceOperations } from "../../document-models/workspace/policy.js";
 import {
   DOCUMENT_TYPES,
@@ -56,7 +56,7 @@ const SYNC_ERROR_MS = DAY_MS;
 const STUCK_AFTER_MS = 60 * 60 * 1000;
 
 const BOT_ONLY: Record<string, readonly string[]> = {
-  [DOCUMENT_TYPES.ticket]: ticketOperations.bot,
+  [DOCUMENT_TYPES.issue]: issueOperations.bot,
   [DOCUMENT_TYPES.plan]: planOperations.bot,
   [DOCUMENT_TYPES.project]: projectOperations.bot,
   [DOCUMENT_TYPES.workspace]: workspaceOperations.bot,
@@ -89,7 +89,7 @@ function assignedBy(type: string, input: Record<string, unknown>): string[] {
       ? [input]
       : type === "APPLY_REMOTE"
         ? input.addAssignees
-        : type === "INIT_TICKET"
+        : type === "INIT_ISSUE"
           ? input.assignees
           : undefined;
   if (!Array.isArray(values)) return [];
@@ -113,7 +113,7 @@ type CommentState = {
   github?: { authorLogin?: string } | null;
 };
 
-type TicketState = {
+type IssueState = {
   projectId: string;
   statusId: string;
   description: string;
@@ -126,7 +126,7 @@ type TicketState = {
 };
 
 type PlanState = {
-  ticketId: string;
+  issueId: string;
   body: string;
   revision: number;
   reviewStatus: string;
@@ -148,7 +148,7 @@ type ActorRow = {
 };
 
 type Detail = {
-  ticket_id?: string | null;
+  issue_id?: string | null;
   plan_id?: string | null;
   comment_id?: string | null;
   payload: Json;
@@ -181,11 +181,11 @@ type Draft = {
 type Listener = (workspaceId: string, addresses: readonly string[]) => void;
 
 /**
- * Edits carry no old text, so for a ticket the notifier hasn't seen yet the
+ * Edits carry no old text, so for an issue the notifier hasn't seen yet the
  * first one only records its mentions: what an edited text already mentions
  * isn't news (11 "never replays old history").
  */
-const TICKET_TEXT_EDITS: ReadonlySet<string> = new Set([
+const ISSUE_TEXT_EDITS: ReadonlySet<string> = new Set([
   "EDIT_COMMENT",
   "APPLY_REMOTE_COMMENT_EDIT",
   "SET_DESCRIPTION",
@@ -283,7 +283,7 @@ export class NotifierEngine {
       const state = globalStateOf<{
         workspaceId?: string;
         projectId?: string;
-        ticketId?: string;
+        issueId?: string;
       }>(entry);
       if (documentType === DOCUMENT_TYPES.workspace) return documentId;
       if (documentType === DOCUMENT_TYPES.project && state?.workspaceId)
@@ -291,9 +291,9 @@ export class NotifierEngine {
       if (documentType === ROSTER_TYPE)
         return (await this.access.rosterWorkspace(documentId)) ?? null;
       let projectId = state?.projectId;
-      if (documentType === DOCUMENT_TYPES.plan && state?.ticketId)
+      if (documentType === DOCUMENT_TYPES.plan && state?.issueId)
         projectId = (
-          (await this.docs.read(state.ticketId))?.state.global as
+          (await this.docs.read(state.issueId))?.state.global as
             | { projectId?: string }
             | undefined
         )?.projectId;
@@ -305,23 +305,23 @@ export class NotifierEngine {
       // Fall through to the snapshots.
     }
     try {
-      let ticketId: string | undefined;
-      if (documentType === DOCUMENT_TYPES.ticket) ticketId = documentId;
+      let issueId: string | undefined;
+      if (documentType === DOCUMENT_TYPES.issue) issueId = documentId;
       if (documentType === DOCUMENT_TYPES.plan)
-        ticketId = (
+        issueId = (
           await this.db
             .selectFrom("notifier_plan")
-            .select("ticket_id")
+            .select("issue_id")
             .where("plan_id", "=", documentId)
             .executeTakeFirst()
-        )?.ticket_id;
-      if (!ticketId) return null;
+        )?.issue_id;
+      if (!issueId) return null;
       return (
         (
           await this.db
-            .selectFrom("notifier_ticket")
+            .selectFrom("notifier_issue")
             .select("workspace_id")
-            .where("ticket_id", "=", ticketId)
+            .where("issue_id", "=", issueId)
             .executeTakeFirst()
         )?.workspace_id ?? null
       );
@@ -370,8 +370,7 @@ export class NotifierEngine {
     if (entry.context.scope !== "global") return;
     if (documentType === DOCUMENT_TYPES.workspace) return this.workspace(entry);
     if (documentType === DOCUMENT_TYPES.project) return this.project(entry);
-    if (documentType === DOCUMENT_TYPES.ticket)
-      return this.ticket(entry, replay);
+    if (documentType === DOCUMENT_TYPES.issue) return this.issue(entry, replay);
     if (documentType === DOCUMENT_TYPES.plan) return this.plan(entry, replay);
   }
 
@@ -406,28 +405,28 @@ export class NotifierEngine {
     await this.access.refreshRoster(rosterId, [...members]);
   }
 
-  /** A deleted ticket or plan hides its items (11 "Inbox"); a redelivery can't bring them back. */
+  /** A deleted issue or plan hides its items (11 "Inbox"); a redelivery can't bring them back. */
   private async deleted(documentId: string, documentType: string) {
     const now = this.clock.now();
-    const ticket = documentType === DOCUMENT_TYPES.ticket;
-    if (!ticket && documentType !== DOCUMENT_TYPES.plan) return;
+    const issue = documentType === DOCUMENT_TYPES.issue;
+    if (!issue && documentType !== DOCUMENT_TYPES.plan) return;
     const affected = await this.db
       .selectFrom("notifications")
       .select(["workspace_id", "address"])
       .distinct()
-      .where(ticket ? "ticket_id" : "plan_id", "=", documentId)
+      .where(issue ? "issue_id" : "plan_id", "=", documentId)
       .where("deleted_at", "is", null)
       .execute();
     await this.db
       .updateTable("notifications")
       .set({ deleted_at: now })
-      .where(ticket ? "ticket_id" : "plan_id", "=", documentId)
+      .where(issue ? "issue_id" : "plan_id", "=", documentId)
       .where("deleted_at", "is", null)
       .execute();
-    if (ticket)
+    if (issue)
       await this.db
-        .deleteFrom("notifier_ticket")
-        .where("ticket_id", "=", documentId)
+        .deleteFrom("notifier_issue")
+        .where("issue_id", "=", documentId)
         .execute();
     else
       await this.db
@@ -557,7 +556,7 @@ export class NotifierEngine {
           drive_id: draft.driveId,
           address,
           project_id: draft.project?.id ?? null,
-          ticket_id: detail.ticket_id ?? null,
+          issue_id: detail.issue_id ?? null,
           plan_id: detail.plan_id ?? null,
           comment_id: detail.comment_id ?? null,
           type,
@@ -609,7 +608,7 @@ export class NotifierEngine {
   }
 
   private watchers(
-    state: TicketState,
+    state: IssueState,
     workspace: WorkspaceAccess,
     readers: Set<string>,
   ): string[] {
@@ -745,7 +744,7 @@ export class NotifierEngine {
     entry: OperationWithContext,
     workspace: WorkspaceAccess,
     project: ProjectAccess | undefined,
-    ids: { ticket_id?: string; plan_id?: string },
+    ids: { issue_id?: string; plan_id?: string },
   ) {
     const signer = signerOf(entry);
     const draft = await this.draft(entry, workspace, project);
@@ -776,7 +775,7 @@ export class NotifierEngine {
   private async editNotApplied(
     draft: Draft,
     readers: Set<string>,
-    ids: { ticket_id: string; plan_id?: string },
+    ids: { issue_id: string; plan_id?: string },
     target: "description" | "plan",
   ) {
     if (!draft.human) return;
@@ -789,12 +788,12 @@ export class NotifierEngine {
     await this.tell(draft, readers, undefined, undefined, true);
   }
 
-  // ---- Tickets ----
+  // ---- Issues ----
 
-  private async ticket(entry: OperationWithContext, replay: boolean) {
-    const state = globalStateOf<TicketState>(entry);
+  private async issue(entry: OperationWithContext, replay: boolean) {
+    const state = globalStateOf<IssueState>(entry);
     if (!state?.projectId) return;
-    const ticketId = entry.context.documentId;
+    const issueId = entry.context.documentId;
     const project = await this.access.project(state.projectId);
     const workspace = await this.owned(project?.workspaceId);
     if (!project || !workspace) return;
@@ -807,18 +806,18 @@ export class NotifierEngine {
         await this.editNotApplied(
           draft,
           readers,
-          { ticket_id: ticketId },
+          { issue_id: issueId },
           "description",
         );
       return;
     }
     if (this.forgedBy(entry, draft.bot))
-      return this.forged(entry, workspace, project, { ticket_id: ticketId });
+      return this.forged(entry, workspace, project, { issue_id: issueId });
 
     const before = await this.db
-      .selectFrom("notifier_ticket")
+      .selectFrom("notifier_issue")
       .selectAll()
-      .where("ticket_id", "=", ticketId)
+      .where("issue_id", "=", issueId)
       .executeTakeFirst();
     // An operation older than the snapshot is a redelivery, or a Retry: it may tell, never rewind.
     const behind =
@@ -839,21 +838,21 @@ export class NotifierEngine {
     ];
     const watchers = () => this.watchers(state, workspace, readers);
     const comment = state.comments.find((c) => c.id === input.id);
-    // Tickets the bot creates (GitHub import) notify nobody; other bot writes only the listed ones.
+    // Issues the bot creates (GitHub import) notify nobody; other bot writes only the listed ones.
     const silent =
       (draft.bot && !BOT_NOTIFIES.has(type)) ||
-      (draft.bot && type === "INIT_TICKET");
+      (draft.bot && type === "INIT_ISSUE");
     const github =
       type === "IMPORT_REMOTE_COMMENT" || type === "APPLY_REMOTE_COMMENT_EDIT";
 
     if (!silent) {
       if (
-        ["INIT_TICKET", "ADD_ASSIGNEE", "APPLY_REMOTE"].includes(type) &&
+        ["INIT_ISSUE", "ADD_ASSIGNEE", "APPLY_REMOTE"].includes(type) &&
         added.length > 0
       ) {
         for (const address of added)
           draft.candidates.push({ address, type: "assigned" });
-        draft.details.assigned = { ticket_id: ticketId, payload: {} };
+        draft.details.assigned = { issue_id: issueId, payload: {} };
       }
       if (
         (type === "SET_STATUS" || type === "APPLY_REMOTE") &&
@@ -862,7 +861,7 @@ export class NotifierEngine {
         for (const address of watchers())
           draft.candidates.push({ address, type: "status_changed" });
         draft.details.status_changed = {
-          ticket_id: ticketId,
+          issue_id: issueId,
           payload: {
             fromStatusId: before?.status_id ?? null,
             toStatusId: state.statusId,
@@ -877,7 +876,7 @@ export class NotifierEngine {
         for (const address of [...watchers(), ...assignees])
           draft.candidates.push({ address, type: "agent_started" });
         draft.details.agent_started = {
-          ticket_id: ticketId,
+          issue_id: issueId,
           payload: { agentId: state.agent.agentId },
         };
       }
@@ -888,7 +887,7 @@ export class NotifierEngine {
           : await this.access.admins(workspace))
           draft.candidates.push({ address, type: "github_conflict" });
         draft.details.github_conflict = {
-          ticket_id: ticketId,
+          issue_id: issueId,
           payload: { fields: state.github.conflict.fields },
         };
       }
@@ -922,7 +921,7 @@ export class NotifierEngine {
         for (const address of watchers())
           draft.candidates.push({ address, type: "commented" });
         draft.details.commented = {
-          ticket_id: ticketId,
+          issue_id: issueId,
           comment_id: comment.id,
           payload: { reply: !!comment.parentId, internal: !!comment.internal },
         };
@@ -936,9 +935,9 @@ export class NotifierEngine {
         ? undefined
         : async (trx) => {
             await trx
-              .insertInto("notifier_ticket")
+              .insertInto("notifier_issue")
               .values({
-                ticket_id: ticketId,
+                issue_id: issueId,
                 workspace_id: workspace.id,
                 project_id: state.projectId,
                 status_id: state.statusId,
@@ -948,7 +947,7 @@ export class NotifierEngine {
                 head_index: entry.operation.index,
               })
               .onConflict((oc) =>
-                oc.column("ticket_id").doUpdateSet({
+                oc.column("issue_id").doUpdateSet({
                   project_id: state.projectId,
                   status_id: state.statusId,
                   assignees: assignees as never,
@@ -963,7 +962,7 @@ export class NotifierEngine {
           await this.reaction(
             trx,
             draft,
-            ticketId,
+            issueId,
             comment,
             typeof input.emoji === "string" ? input.emoji : "",
             workspace,
@@ -978,17 +977,17 @@ export class NotifierEngine {
           own.add(textKey);
           const mentioned = await this.newMentions(
             trx,
-            ticketId,
+            issueId,
             textKey,
             text,
             workspace,
           );
-          if (silent || (!before && TICKET_TEXT_EDITS.has(type))) return;
+          if (silent || (!before && ISSUE_TEXT_EDITS.has(type))) return;
           for (const address of mentioned)
             draft.candidates.push({ address, type: "mentioned" });
           if (mentioned.length > 0)
             draft.details.mentioned = {
-              ticket_id: ticketId,
+              issue_id: issueId,
               comment_id: place === "description" ? null : comment?.id,
               payload: { in: place },
             };
@@ -1003,9 +1002,9 @@ export class NotifierEngine {
           ].includes(type)
         )
           await mention(`comment:${comment.id}`, comment.body, "comment");
-        if (["INIT_TICKET", "SET_DESCRIPTION", "APPLY_REMOTE"].includes(type))
+        if (["INIT_ISSUE", "SET_DESCRIPTION", "APPLY_REMOTE"].includes(type))
           await mention("description", state.description, "description");
-        // A ticket the notifier hasn't seen yet: what it already mentions isn't news.
+        // An issue the notifier hasn't seen yet: what it already mentions isn't news.
         if (!before) {
           const texts = [
             ["description", state.description],
@@ -1015,7 +1014,7 @@ export class NotifierEngine {
           ] as const;
           for (const [textKey, text] of texts)
             if (!own.has(textKey))
-              await this.newMentions(trx, ticketId, textKey, text, workspace);
+              await this.newMentions(trx, issueId, textKey, text, workspace);
         }
       },
     );
@@ -1025,7 +1024,7 @@ export class NotifierEngine {
   private async reaction(
     trx: Kysely<DB>,
     draft: Draft,
-    ticketId: string,
+    issueId: string,
     comment: CommentState,
     emoji: string,
     workspace: WorkspaceAccess,
@@ -1047,7 +1046,7 @@ export class NotifierEngine {
     if (taken) return;
     draft.candidates.push({ address: author, type: "reacted" });
     draft.details.reacted = {
-      ticket_id: ticketId,
+      issue_id: issueId,
       comment_id: comment.id,
       payload: { emoji },
     };
@@ -1057,19 +1056,19 @@ export class NotifierEngine {
 
   private async plan(entry: OperationWithContext, replay: boolean) {
     const state = globalStateOf<PlanState>(entry);
-    if (!state?.ticketId) return;
+    if (!state?.issueId) return;
     const planId = entry.context.documentId;
-    const ticket = (await this.docs.read(state.ticketId))?.state.global as
-      | TicketState
+    const issue = (await this.docs.read(state.issueId))?.state.global as
+      | IssueState
       | undefined;
-    if (!ticket?.projectId) return;
-    const project = await this.access.project(ticket.projectId);
+    if (!issue?.projectId) return;
+    const project = await this.access.project(issue.projectId);
     const workspace = await this.owned(project?.workspaceId);
     if (!project || !workspace) return;
     const draft = await this.draft(entry, workspace, project);
     const type = actionType(entry);
     const readers = await this.access.readers(workspace, project);
-    const ids = { ticket_id: state.ticketId, plan_id: planId };
+    const ids = { issue_id: state.issueId, plan_id: planId };
 
     if (!applied(entry)) {
       if (type === "UPDATE_PLAN" && STALE.test(errorOf(entry) ?? ""))
@@ -1097,11 +1096,11 @@ export class NotifierEngine {
         input.reviewStatus === "READY" &&
         before?.review_status !== "READY"
       ) {
-        const assignees = ticket.assignees.flatMap((a) =>
+        const assignees = issue.assignees.flatMap((a) =>
           a.address ? [a.address.toLowerCase()] : [],
         );
         const people = [
-          ...this.watchers(ticket, workspace, readers),
+          ...this.watchers(issue, workspace, readers),
           ...assignees,
           ...(draft.human ? [draft.human] : []),
         ];
@@ -1143,14 +1142,14 @@ export class NotifierEngine {
               .insertInto("notifier_plan")
               .values({
                 plan_id: planId,
-                ticket_id: state.ticketId,
+                issue_id: state.issueId,
                 review_status: state.reviewStatus,
                 author_address: author,
                 head_index: entry.operation.index,
               })
               .onConflict((oc) =>
                 oc.column("plan_id").doUpdateSet({
-                  ticket_id: state.ticketId,
+                  issue_id: state.issueId,
                   review_status: state.reviewStatus,
                   author_address: author,
                   head_index: entry.operation.index,
@@ -1250,14 +1249,14 @@ export class NotifierEngine {
   private async stuck(documentId: string, since: Date, now: Date) {
     const document = await this.docs.read(documentId);
     const type = document?.header.documentType;
-    if (type !== DOCUMENT_TYPES.ticket && type !== DOCUMENT_TYPES.plan) return;
+    if (type !== DOCUMENT_TYPES.issue && type !== DOCUMENT_TYPES.plan) return;
     const state = document?.state.global as
-      | { projectId?: string; ticketId?: string }
+      | { projectId?: string; issueId?: string }
       | undefined;
     let projectId = state?.projectId;
-    if (type === DOCUMENT_TYPES.plan && state?.ticketId)
+    if (type === DOCUMENT_TYPES.plan && state?.issueId)
       projectId = (
-        (await this.docs.read(state.ticketId))?.state.global as
+        (await this.docs.read(state.issueId))?.state.global as
           | { projectId?: string }
           | undefined
       )?.projectId;
@@ -1269,9 +1268,9 @@ export class NotifierEngine {
     const readers = await this.access.readers(workspace, project);
     const admins = await this.access.admins(workspace);
     const ids =
-      type === DOCUMENT_TYPES.ticket
-        ? { ticket_id: documentId }
-        : { ticket_id: state?.ticketId, plan_id: documentId };
+      type === DOCUMENT_TYPES.issue
+        ? { issue_id: documentId }
+        : { issue_id: state?.issueId, plan_id: documentId };
     const draft: Draft = {
       workspace,
       project,

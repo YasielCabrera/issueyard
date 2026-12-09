@@ -89,7 +89,7 @@ export const planModel = defineDocumentModel({
   id: "issueyard/plan",
   name: "Plan",
   description:
-    "One per plan, tied to its ticket: Markdown body, review status, comments and a compare-and-set revision.",
+    "One per plan, tied to its issue: Markdown body, review status, comments and a compare-and-set revision.",
   extension: ".plan",
   version: 1,
   author: {
@@ -100,7 +100,7 @@ export const planModel = defineDocumentModel({
     global: {
       schema: ph.object("PlanState", {
         fields: {
-          ticketId: ph.PHID({ required: true }),
+          issueId: ph.PHID({ required: true }),
           number: ph.Int(),
           title: ph.String({ required: true }),
           body: ph.String({ required: true }),
@@ -117,7 +117,7 @@ export const planModel = defineDocumentModel({
         },
       }),
       initialValue: {
-        ticketId: "",
+        issueId: "",
         number: null,
         title: "",
         body: "",

@@ -36,7 +36,7 @@ export function orderedCycles(
   });
 }
 
-/** Cycles a ticket can be put in: active and upcoming (09 "Cycles on tickets and in views"). */
+/** Cycles an issue can be put in: active and upcoming (09 "Cycles on issues and in views"). */
 export const offeredCycles = (cycles: readonly ProjectCycle[], today: string) =>
   orderedCycles(cycles, today).filter(
     (cycle) => stateIn(cycle, today) !== "COMPLETED",

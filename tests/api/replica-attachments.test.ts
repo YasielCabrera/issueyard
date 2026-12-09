@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -75,14 +75,14 @@ async function upload(base: string, reservationId: string, bytes: Uint8Array) {
   });
 }
 
-const read = async (base: string, ticketId: string, bytes: Uint8Array) =>
-  fetch(`${base}/attachments/${hashOf(bytes)}?documentId=${ticketId}`, {
+const read = async (base: string, issueId: string, bytes: Uint8Array) =>
+  fetch(`${base}/attachments/${hashOf(bytes)}?documentId=${issueId}`, {
     headers: await authed(),
   });
 
-const attachTicket = (name: string, bytes: Uint8Array) =>
-  owner.createTicket(workspace, projectId, name, [
-    Ticket.actions.addAttachment({
+const attachIssue = (name: string, bytes: Uint8Array) =>
+  owner.createIssue(workspace, projectId, name, [
+    Issue.actions.addAttachment({
       id: randomUUID(),
       ref: `attachment://v1:${hashOf(bytes)}`,
       name,
@@ -143,7 +143,7 @@ afterAll(async () => {
 describe("attachments on a replica", () => {
   it("stores the bytes on the owner when they are attached on the desktop, and reads them back on both", async () => {
     expect((await setReplica(owner.switchboard.url)).errors).toBeUndefined();
-    const ticketId = await attachTicket("through the replica", BYTES);
+    const issueId = await attachIssue("through the replica", BYTES);
 
     const reserved = await reserve(desktop.url, BYTES);
     expect(reserved.status).toBe(201);
@@ -153,7 +153,7 @@ describe("attachments on a replica", () => {
     expect((await upload(desktop.url, reservationId, BYTES)).status).toBe(200);
 
     for (const base of [owner.switchboard.url, desktop.url]) {
-      const answer = await read(base, ticketId, BYTES);
+      const answer = await read(base, issueId, BYTES);
       expect(answer.status).toBe(200);
       expect(new Uint8Array(await answer.arrayBuffer())).toEqual(BYTES);
     }

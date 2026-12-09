@@ -140,7 +140,7 @@ export async function startTestSwitchboard(
     logLevel:
       options.logLevel ??
       (process.env
-        .TL_SWITCHBOARD_LOG_LEVEL as TestSwitchboardOptions["logLevel"]) ??
+        .ISSUEYARD_SWITCHBOARD_LOG_LEVEL as TestSwitchboardOptions["logLevel"]) ??
       "error",
     configFile,
     server: { port: 0, host: "127.0.0.1" },

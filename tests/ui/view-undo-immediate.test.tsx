@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "../../ui/components/ui/sonner.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
+import { useIssueList } from "../../ui/screens/views/data/use-issue-list.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
@@ -25,9 +25,9 @@ afterEach(() => {
 
 function setup() {
   const index = new FakeIndexApi();
-  const ticket = row({ priority: "HIGH" });
-  index.rows = [ticket];
-  reactor.seed(ticket);
+  const issue = row({ priority: "HIGH" });
+  index.rows = [issue];
+  reactor.seed(issue);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IndexApiProvider api={index}>
       {children}
@@ -38,12 +38,12 @@ function setup() {
     () =>
       useViewEdits({
         data: workspace,
-        list: useTicketList(null),
+        list: useIssueList(null),
         scope: { kind: "project", projectId: IY.id },
       }),
     { wrapper },
   );
-  return { ticket, hook };
+  return { issue, hook };
 }
 
 /** Holds the reactor's writes until `release`, as a slow local write would. */
@@ -62,11 +62,11 @@ function holdWrites() {
 
 describe("⌘Z right after a change in a view", () => {
   it("undoes the change once its write lands", async () => {
-    const { ticket, hook } = setup();
+    const { issue, hook } = setup();
     const release = holdWrites();
     let change!: Promise<void>;
     act(() => {
-      change = hook.result.current.bulk([ticket], {
+      change = hook.result.current.bulk([issue], {
         kind: "priority",
         value: "LOW",
       });
@@ -85,10 +85,10 @@ describe("⌘Z right after a change in a view", () => {
   });
 
   it("says there is nothing to undo when the write failed", async () => {
-    const { ticket, hook } = setup();
+    const { issue, hook } = setup();
     reactor.failWith = "offline";
     await act(() =>
-      hook.result.current.bulk([ticket], { kind: "priority", value: "LOW" }),
+      hook.result.current.bulk([issue], { kind: "priority", value: "LOW" }),
     );
     act(() => hook.result.current.undoLast());
     expect(await screen.findByText(t("views.undo.nothing"))).toBeTruthy();

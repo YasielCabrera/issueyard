@@ -41,7 +41,7 @@ function lanes() {
 
 describe("the board", () => {
   // AC 06-12
-  it("shows every column from one ticketGroups call and pages a column when it scrolls near its end", async () => {
+  it("shows every column from one issueGroups call and pages a column when it scrolls near its end", async () => {
     const index = new FakeIndexApi();
     index.rows = [
       ...Array.from({ length: 60 }, (_, i) =>
@@ -52,15 +52,15 @@ describe("the board", () => {
     renderView({ index });
     const todo = await screen.findByRole("region", { name: "Todo" });
     expect(screen.getByRole("region", { name: "Done" })).toBeTruthy();
-    expect(index.calls.filter((c) => c.method === "ticketGroups")).toHaveLength(
+    expect(index.calls.filter((c) => c.method === "issueGroups")).toHaveLength(
       1,
     );
-    expect(index.calls.some((c) => c.method === "listTickets")).toBe(false);
+    expect(index.calls.some((c) => c.method === "listIssues")).toBe(false);
     const list = todo.querySelector(".overflow-y-auto")!;
     fireEvent.scroll(list, { target: { scrollTop: 4000 } });
     await waitFor(() =>
       expect(index.calls.at(-1)).toMatchObject({
-        method: "listTickets",
+        method: "listIssues",
         input: { groupKey: "status:iy-todo", after: "50" },
       }),
     );

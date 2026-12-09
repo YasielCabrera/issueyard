@@ -6,7 +6,7 @@ export const moveStrings = {
   "move.open": "Move workspace",
   "move.dialog.title": "Move {name} to {home}?",
   "move.dialog.carries":
-    "The tickets, plans, comments and attachments move with the workspace. Ticket numbers stay as they are.",
+    "The issues, plans, comments and attachments move with the workspace. Issue numbers stay as they are.",
   "move.dialog.reconnect":
     "GitHub connections must be connected again, and agents must be paired again. Tokens never leave the server they were given to.",
   "move.dialog.start": "Start the move",

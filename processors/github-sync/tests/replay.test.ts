@@ -38,20 +38,20 @@ describe("the sandbox recording", () => {
       id: meta.githubRepoId,
     });
     await world.settle();
-    expect(world.tickets().map((ticket) => ticket.title)).toContain(
+    expect(world.issues().map((issue) => issue.title)).toContain(
       "staging: import fixture",
     );
-    const ticketId = world.ticketOfGitHubIssue(meta.runGitHubIssue)!.id;
+    const issueId = world.issueOfGitHubIssue(meta.runGitHubIssue)!.id;
     for (
       let run = 0;
-      run < 30 && world.ticket(ticketId).title !== meta.editedTitle;
+      run < 30 && world.issue(issueId).title !== meta.editedTitle;
       run++
     ) {
       clock.advance(5_000);
       await world.service.scheduler.runNow(repositoryId, false);
       await world.settle();
     }
-    expect(world.ticket(ticketId).title).toBe(meta.editedTitle);
+    expect(world.issue(issueId).title).toBe(meta.editedTitle);
     expect(github.misses).toEqual([]);
     expect(github.log.every((entry) => entry.host === "api.github.com")).toBe(
       true,

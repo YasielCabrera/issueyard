@@ -19,7 +19,7 @@ import { until } from "../../tests/harness/tracker/index.js";
 import { seedTracker } from "./tracker.js";
 
 const SCOPES = ["document", "auth", "global", "local"] as const;
-const OPTIONS = { seed: 11, tickets: 4, projects: 2, members: 1 };
+const OPTIONS = { seed: 11, issues: 4, projects: 2, members: 1 };
 
 async function operationsOf(client: IReactorClient, id: string) {
   const all: Record<string, unknown>[] = [];
@@ -99,24 +99,24 @@ async function seededRun() {
       },
       OPTIONS,
     );
-    expect(result.numbered).toBe(OPTIONS.tickets);
+    expect(result.numbered).toBe(OPTIONS.issues);
     const client = tracker.switchboard.client;
     const home = await client.read.get(
       `account-${owner.address.toLowerCase().slice(2, 10)}`,
     );
     const drives = [home.header.id, result.driveId];
-    // The processors answer after the seed returns: wait until every ticket
+    // The processors answer after the seed returns: wait until every issue
     // is numbered and adopted and the history stops changing.
     let previous = "";
     const settled = await until(
       () => history(client, drives),
       (documents: History) => {
-        const tickets = documents.filter(
-          (d) => d.documentType === "issueyard/ticket",
+        const issues = documents.filter(
+          (d) => d.documentType === "issueyard/issue",
         );
         const done =
-          tickets.length === OPTIONS.tickets &&
-          tickets.every(
+          issues.length === OPTIONS.issues &&
+          issues.every(
             (t) =>
               t.operations.some((o) => o.type === "ASSIGN_NUMBER") &&
               t.operations.some((o) => o.scope === "auth"),
@@ -141,9 +141,9 @@ describe("the seed generator", () => {
 
     const documents = first.history;
     // The whole dataset is there: home drive and account, workspace drive,
-    // five rosters, the workspace, the projects and the tickets.
+    // five rosters, the workspace, the projects and the issues.
     expect(documents).toHaveLength(
-      2 + 1 + 5 + 1 + OPTIONS.projects + OPTIONS.tickets,
+      2 + 1 + 5 + 1 + OPTIONS.projects + OPTIONS.issues,
     );
     expect(second.result.workspaceId).toBe(first.result.workspaceId);
     expect(second.result.projectIds).toEqual(first.result.projectIds);

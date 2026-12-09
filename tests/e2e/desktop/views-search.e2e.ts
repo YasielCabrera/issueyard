@@ -1,10 +1,10 @@
 // Search and the command palette of 06: the view's search field, ⌘K with a
-// key, and opening a ticket from the palette.
+// key, and opening an issue from the palette.
 import { t } from "../../../ui/strings/index.js";
 import { card, expect, openWorkspace, test } from "./views-world.js";
 
 test(
-  "narrows the view by search and finds a ticket by key in the palette",
+  "narrows the view by search and finds an issue by key in the palette",
   { tag: "@slow" },
   async ({ page, world }) => {
     await openWorkspace(page, world, "/IY");
@@ -16,10 +16,10 @@ test(
     await expect(card(page, "Polish the board cards")).toBeVisible();
 
     const key = (await card(page, "Fix label sync").getAttribute(
-      "data-ticket",
+      "data-issue",
     ))!;
     await expect
-      .poll(() => card(page, "Fix label sync").getAttribute("data-ticket"))
+      .poll(() => card(page, "Fix label sync").getAttribute("data-issue"))
       .toMatch(/^IY-\d+$/);
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: t("palette.title") });
@@ -27,10 +27,10 @@ test(
     const first = palette.getByRole("option").first();
     await expect(first).toContainText("Fix label sync");
     await first.click();
-    await expect(page).toHaveURL(new RegExp(`[?&]ticket=${key}`));
+    await expect(page).toHaveURL(new RegExp(`[?&]issue=${key}`));
     await expect(palette).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+k");
     await palette.getByRole("option", { name: t("palette.cmd.table") }).click();
-    await expect(page.getByTestId("ticket-table")).toBeVisible();
+    await expect(page.getByTestId("issue-table")).toBeVisible();
   },
 );

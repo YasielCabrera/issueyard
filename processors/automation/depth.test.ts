@@ -1,4 +1,4 @@
-// 05 "Sub-tickets": the parent cleanup. The depth half runs in both orders
+// 05 "Sub-issues": the parent cleanup. The depth half runs in both orders
 // the two offline SET_PARENT operations can reach the owner. The chains are
 // R1 > R2 > R3 > R4 and S1 > S2 > S3 > S4; one device sets S1 under R4, the
 // other, later, sets X under S4: 9 levels together. The index knows no
@@ -39,7 +39,7 @@ async function setup() {
     ["x", null],
   ]);
   // Every chain was built at 09:00; the offline edits come at 10:00 and 10:05.
-  // Each ticket's latest SET_PARENT in its operations.
+  // Each issue's latest SET_PARENT in its operations.
   const changes = new Map<
     string,
     { id: string; timestampUtcMs: string; parentId: string | null }
@@ -78,13 +78,13 @@ async function setup() {
         }),
     },
     {
-      ticketsInStatus: () => Promise.resolve([]),
-      ticketsWithLabel: () => Promise.resolve([]),
+      issuesInStatus: () => Promise.resolve([]),
+      issuesWithLabel: () => Promise.resolve([]),
       relationsTo: () => Promise.resolve([]),
       childrenOf: () => Promise.resolve([]),
       archiveCandidates: () => Promise.resolve([]),
-      ticketsInCycle: () => Promise.resolve([]),
-      ticketsInInitiative: () => Promise.resolve([]),
+      issuesInCycle: () => Promise.resolve([]),
+      issuesInInitiative: () => Promise.resolve([]),
     },
     {
       project: () => Promise.resolve(undefined),
@@ -99,7 +99,7 @@ async function setup() {
     changes.set(id, { id: `${id}@${at}`, timestampUtcMs: at, parentId });
     return fixture({
       documentId: id,
-      documentType: "issueyard/ticket",
+      documentType: "issueyard/issue",
       type: "SET_PARENT",
       input: { parentId },
       at,

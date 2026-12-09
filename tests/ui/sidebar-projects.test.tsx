@@ -75,7 +75,7 @@ function setup(
     slug: "acme",
     workspace: ws,
     projects: [api, iy, web, ops],
-    tickets: [],
+    issues: [],
     plans: [],
     me: ALICE,
     role: options.role ?? "owner",

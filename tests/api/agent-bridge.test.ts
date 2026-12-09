@@ -140,39 +140,39 @@ describe("issueyard-mcp serve", () => {
   // AC 10-2
   // AC 10-4
   it("creates in the --project project, and labels the session's comments", async () => {
-    const created = (await session.call("iy_ticket_create", {
+    const created = (await session.call("iy_issue_create", {
       title: "Made by the bridge",
     })) as ToolAnswer;
     expect(created.isError).toBeFalsy();
     expect(created._meta).toBeUndefined();
     expect(JSON.stringify(created)).not.toContain("issueyard/sign");
-    const ticket = created.structuredContent.ticket as {
+    const issue = created.structuredContent.issue as {
       id: string;
       ref: string;
       project: { key: string };
     };
-    expect(ticket.project.key).toBe("IY");
+    expect(issue.project.key).toBe("IY");
     const commented = (await session.call("iy_comment_add", {
-      ticket: ticket.ref,
+      issue: issue.ref,
       body: "Looking",
     })) as ToolAnswer;
     expect(commented.isError).toBeFalsy();
-    const state = (await tracker.switchboard.client.read.get(ticket.id))
+    const state = (await tracker.switchboard.client.read.get(issue.id))
       .state as unknown as {
       global: {
         comments: { author: { label: string | null; appKey: string | null } }[];
       };
     };
     expect(state.global.comments[0].author.label).toBe("fix-login session");
-    const got = (await session.call("iy_ticket_get", {
-      ticket: ticket.ref,
+    const got = (await session.call("iy_issue_get", {
+      issue: issue.ref,
     })) as ToolAnswer;
     const activity = got.structuredContent.activity as {
       type: string;
       summary: string;
     }[];
     const createdEntry = activity.find(
-      (entry) => entry.type === "ticket_created",
+      (entry) => entry.type === "issue_created",
     );
     expect(createdEntry?.summary).toContain(LABEL);
     expect(createdEntry?.summary).toMatch(/\(for [^)]+\)/);
@@ -180,7 +180,7 @@ describe("issueyard-mcp serve", () => {
 
   // AC 10-22
   it("refuses an attachment path outside the working and temp directories and uploads nothing", async () => {
-    const result = (await session.call("iy_ticket_create", {
+    const result = (await session.call("iy_issue_create", {
       title: "With a file",
       attachments: [{ path: "/etc/hosts" }],
     })) as ToolAnswer;
@@ -189,12 +189,12 @@ describe("issueyard-mcp serve", () => {
       code: "invalid_input",
       details: { field: "attachments", index: 0 },
     });
-    const listed = (await session.call("iy_ticket_list", {
+    const listed = (await session.call("iy_issue_list", {
       project: "IY",
     })) as ToolAnswer;
-    const titles = (
-      listed.structuredContent.tickets as { title: string }[]
-    ).map((ticket) => ticket.title);
+    const titles = (listed.structuredContent.issues as { title: string }[]).map(
+      (issue) => issue.title,
+    );
     expect(titles).not.toContain("With a file");
   });
 

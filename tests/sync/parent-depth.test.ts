@@ -1,7 +1,7 @@
-// 05 "Sub-tickets": two devices, each offline, set parents that together
+// 05 "Sub-issues": two devices, each offline, set parents that together
 // make a chain of 9 levels, while each device sees a chain within the limit
 // of 8. When both sync, the owner's automation clears the parent of the
-// ticket whose SET_PARENT is the later one, with reason DEPTH, and the
+// issue whose SET_PARENT is the later one, with reason DEPTH, and the
 // index's activity names why. The index is read from its store after the
 // Switchboard stops, since no API field serves activity before M5.
 import { PGlite } from "@electric-sql/pglite";
@@ -12,11 +12,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { ruleText } from "../../packages/activity/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import { freshDataDir } from "../harness/switchboard/index.js";
@@ -55,7 +55,7 @@ async function device(name: string) {
       drive,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],
@@ -99,7 +99,7 @@ describe("a chain made too deep offline", () => {
     ) =>
       (
         await client.write.execute(id, "main", [
-          Ticket.actions.setParent({
+          Issue.actions.setParent({
             parentId,
             at: new Date().toISOString(),
           }),
@@ -109,7 +109,7 @@ describe("a chain made too deep offline", () => {
     const chain = async (name: string) => {
       const ids: string[] = [];
       for (let level = 1; level <= 4; level += 1) {
-        const id = await tracker!.createTicket(
+        const id = await tracker!.createIssue(
           workspace,
           projectId,
           `${name}${level}`,
@@ -121,7 +121,7 @@ describe("a chain made too deep offline", () => {
     };
     const r = await chain("R");
     const s = await chain("S");
-    const x = await tracker!.createTicket(workspace, projectId, "X");
+    const x = await tracker!.createIssue(workspace, projectId, "X");
     const expected = new Map<string, string | null>([
       [r[0], null],
       [r[1], r[0]],
@@ -236,8 +236,8 @@ describe("a chain made too deep offline", () => {
   }, 240_000);
 });
 
-/** The `activity` rows of a ticket, read from the stopped Switchboard's read-model store. */
-async function activityOf(ticketId: string) {
+/** The `activity` rows of an issue, read from the stopped Switchboard's read-model store. */
+async function activityOf(issueId: string) {
   const ph = join(dataDir, ".ph");
   const dir = readdirSync(ph)
     .filter((name) => /read/i.test(name))
@@ -256,8 +256,8 @@ async function activityOf(ticketId: string) {
         actor_kind: string;
         summary: unknown;
       }>(
-        `select type, actor_kind, summary from "${table_schema}".activity where ticket_id = $1 order by at`,
-        [ticketId],
+        `select type, actor_kind, summary from "${table_schema}".activity where issue_id = $1 order by at`,
+        [issueId],
       );
       rows.push(...found.rows);
     }

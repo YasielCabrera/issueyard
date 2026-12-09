@@ -1,4 +1,4 @@
-// A cycle client over a project document and a ticket list, for component
+// A cycle client over a project document and an issue list, for component
 // tests. Like the real index it lags: cycle rows show the document as of the
 // last `settle()`, which then announces itself on the change feed. A test
 // calls `documentChanged()` after a dispatch, as the processor would.
@@ -11,10 +11,10 @@ import type {
   CycleRow,
   CyclesApi,
   Progress,
-  TicketCycles,
+  IssueCycles,
 } from "../api.js";
 
-export type FakeCycleTicket = {
+export type FakeCycleIssue = {
   id: string;
   key?: string;
   cycleId: string | null;
@@ -35,7 +35,7 @@ const UNFINISHED = ["BACKLOG", "UNSTARTED", "STARTED"];
 
 export class FakeCyclesApi implements CyclesApi {
   calls: string[] = [];
-  history = new Map<string, TicketCycles>();
+  history = new Map<string, IssueCycles>();
   assignees: AssigneeProgress[] = [];
   failWith: Error | null = null;
   /** Where `settle()` announces a change; a test wires it to its FakeIndexApi. */
@@ -48,7 +48,7 @@ export class FakeCyclesApi implements CyclesApi {
       projectId: string;
       cycles: readonly CycleDoc[];
     },
-    public tickets: FakeCycleTicket[],
+    public issues: FakeCycleIssue[],
     private readonly today: () => string = () => utcDay(new Date()),
   ) {
     this.indexed = this.snapshot();
@@ -74,7 +74,7 @@ export class FakeCyclesApi implements CyclesApi {
   }
 
   private progress(cycleId: string): Progress {
-    const mine = this.tickets.filter(
+    const mine = this.issues.filter(
       (t) =>
         t.cycleId === cycleId &&
         !(t.archived && UNFINISHED.includes(t.category)),
@@ -112,7 +112,7 @@ export class FakeCyclesApi implements CyclesApi {
         this.today(),
       ),
       progress: this.progress(cycle.id),
-      unfinished: this.tickets.filter(
+      unfinished: this.issues.filter(
         (t) =>
           t.cycleId === cycle.id &&
           UNFINISHED.includes(t.category) &&
@@ -161,9 +161,9 @@ export class FakeCyclesApi implements CyclesApi {
     return { cycle: row, count: numbers(0), points: numbers(0) };
   }
 
-  async unfinishedTicketIds(_projectId: string, cycleId: string) {
+  async unfinishedIssueIds(_projectId: string, cycleId: string) {
     this.calls.push(`unfinished:${cycleId}`);
-    return this.tickets
+    return this.issues
       .filter(
         (t) =>
           t.cycleId === cycleId &&
@@ -173,9 +173,9 @@ export class FakeCyclesApi implements CyclesApi {
       .map((t) => t.id);
   }
 
-  async ticketKeys(ids: readonly string[]) {
+  async issueKeys(ids: readonly string[]) {
     return Object.fromEntries(
-      this.tickets.flatMap((t) =>
+      this.issues.flatMap((t) =>
         t.key && ids.includes(t.id) ? [[t.id, t.key]] : [],
       ),
     );
@@ -185,9 +185,9 @@ export class FakeCyclesApi implements CyclesApi {
     return this.assignees;
   }
 
-  async ticketCycles(ticketId: string) {
+  async issueCycles(issueId: string) {
     return (
-      this.history.get(ticketId) ?? {
+      this.history.get(issueId) ?? {
         stretches: [],
         cycleIds: [],
         carriedOver: 0,

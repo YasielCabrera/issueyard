@@ -13,11 +13,11 @@ import {
 import { AppLink, paths, useGo } from "../../lib/links.js";
 import { atLeast, type PlanDocument } from "../../lib/workspace.js";
 import { formatRelative, t } from "../../strings/index.js";
-import { actorLabel } from "../ticket/activity-view.js";
-import type { MarkdownContext } from "../ticket/markdown.js";
-import { keyOf, type TicketScope } from "../ticket/scope.js";
+import { actorLabel } from "../issue/activity-view.js";
+import type { MarkdownContext } from "../issue/markdown.js";
+import { keyOf, type IssueScope } from "../issue/scope.js";
 import { createPlan } from "./create.js";
-import { plansOfTicket } from "./documents.js";
+import { plansOfIssue } from "./documents.js";
 import { PlanMarkdown } from "./markdown.js";
 import { planPathSegment, planRef } from "./model.js";
 
@@ -28,7 +28,7 @@ export function openComments(plan: PlanDocument) {
   ).length;
 }
 
-/** Undeleted plans of the ticket whose body uses this attachment ref (07 "Attachments"). */
+/** Undeleted plans of the issue whose body uses this attachment ref (07 "Attachments"). */
 export function plansUsing(
   plans: readonly PlanDocument[],
   ref: string,
@@ -37,47 +37,47 @@ export function plansUsing(
 }
 
 /** Creates "Untitled plan" and opens it (07 "Lifecycle"). */
-export function useNewPlan(scope: TicketScope) {
+export function useNewPlan(scope: IssueScope) {
   const go = useGo();
-  const ticketKey = keyOf(scope, scope.ticket);
+  const issueKey = keyOf(scope, scope.issue);
   return () =>
     void createPlan({
       driveId: scope.driveId,
       workspace: scope.workspace.state.global,
-      ticketId: scope.ticket.header.id,
+      issueId: scope.issue.header.id,
       title: t("plan.untitled"),
     }).then(
       (id) =>
         go(
-          `${paths.plan(scope.slug, ticketKey, planPathSegment(null, id))}?edit=1`,
+          `${paths.plan(scope.slug, issueKey, planPathSegment(null, id))}?edit=1`,
         ),
       () => toast.error(t("plan.create.failed")),
     );
 }
 
-/** Copies the prompt that asks an agent for a plan of this ticket. */
-export function askAgentToPlan(ticketKey: string) {
+/** Copies the prompt that asks an agent for a plan of this issue. */
+export function askAgentToPlan(issueKey: string) {
   void navigator.clipboard
-    .writeText(t("plan.prompt.ask", { key: ticketKey }))
-    .then(() => toast(t("ticket.copied")));
+    .writeText(t("plan.prompt.ask", { key: issueKey }))
+    .then(() => toast(t("issue.copied")));
 }
 
 /**
- * The ticket's Plans section (07 "Plans on the ticket"): rows by number,
+ * The issue's Plans section (07 "Plans on the issue"): rows by number,
  * archived plans behind "Show archived". In the side panel a row opens a
- * read-only preview with Open; on the ticket page it opens the plan.
+ * read-only preview with Open; on the issue page it opens the plan.
  */
 export function PlansSection(props: {
-  scope: TicketScope;
+  scope: IssueScope;
   context: MarkdownContext;
   container: "panel" | "page";
 }) {
   const { scope } = props;
-  const plans = plansOfTicket(scope.plans, scope.ticket.header.id);
+  const plans = plansOfIssue(scope.plans, scope.issue.header.id);
   const [archived, setArchived] = useState(false);
   const [preview, setPreview] = useState<PlanDocument | null>(null);
   const newPlan = useNewPlan(scope);
-  const ticketKey = keyOf(scope, scope.ticket);
+  const issueKey = keyOf(scope, scope.issue);
   if (plans.length === 0) return null;
   const active = plans.filter((p) => p.state.global.status === "ACTIVE");
   const hidden = plans.length - active.length;
@@ -85,7 +85,7 @@ export function PlansSection(props: {
   const href = (plan: PlanDocument) =>
     paths.plan(
       scope.slug,
-      ticketKey,
+      issueKey,
       planPathSegment(plan.state.global.number, plan.header.id),
     );
   return (
@@ -111,7 +111,7 @@ export function PlansSection(props: {
           variant="ghost"
           size="sm"
           className="h-6 text-xs"
-          onClick={() => askAgentToPlan(ticketKey)}
+          onClick={() => askAgentToPlan(issueKey)}
         >
           {t("plan.askAgent")}
         </Button>
@@ -119,7 +119,7 @@ export function PlansSection(props: {
       <ul className="flex flex-col">
         {shown.map((plan) => {
           const state = plan.state.global;
-          const ref = planRef(ticketKey, state.number, plan.header.id);
+          const ref = planRef(issueKey, state.number, plan.header.id);
           const count = openComments(plan);
           return (
             <li key={plan.header.id} data-plan-row={ref}>
@@ -133,7 +133,7 @@ export function PlansSection(props: {
                 }}
               >
                 <span className="w-10 shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {ref.slice(ticketKey.length + 1)}
+                  {ref.slice(issueKey.length + 1)}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{state.title}</span>
                 <Badge
@@ -189,7 +189,7 @@ export function PlansSection(props: {
               <DialogHeader>
                 <DialogTitle>
                   {planRef(
-                    ticketKey,
+                    issueKey,
                     preview.state.global.number,
                     preview.header.id,
                   )}{" "}

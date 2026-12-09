@@ -16,7 +16,7 @@ import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { journal } from "../ticket/journal.js";
+import { journal } from "../issue/journal.js";
 
 export const AUTOSAVE_MS = 800;
 export const BODY_MAX = 100_000;
@@ -46,7 +46,7 @@ export function PlanBodyEditor(props: {
   clock?: Clock;
   handle?: Ref<PlanEditorHandle>;
   onDirty?: (dirty: boolean) => void;
-  /** Turns files into Markdown to insert, after adding them to the ticket. */
+  /** Turns files into Markdown to insert, after adding them to the issue. */
   onFiles?: (files: File[]) => Promise<string[]>;
 }) {
   const clock = props.clock ?? systemClock;

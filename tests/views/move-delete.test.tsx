@@ -37,7 +37,7 @@ describe("planning a move", () => {
       statusId: "iy-todo",
     });
     const plan = planMove([parent], [child], OPS, workspace);
-    expect(plan.tickets.map((r) => r.id)).toEqual([parent.id, child.id]);
+    expect(plan.issues.map((r) => r.id)).toEqual([parent.id, child.id]);
     expect(
       plan.statuses.map((m) => [m.from?.name, m.to.name, m.byDefault]),
     ).toEqual([
@@ -48,7 +48,7 @@ describe("planning a move", () => {
     expect(plan.linked).toEqual([]);
   });
 
-  it("refuses a subtree with a GitHub-linked ticket and lets only creators and admins delete", () => {
+  it("refuses a subtree with a GitHub-linked issue and lets only creators and admins delete", () => {
     const linked = row({ source: "GITHUB", githubNumber: 7 });
     expect(planMove([linked], [], OPS, workspace).linked).toEqual([linked]);
     expect(canDelete(row(), workspace)).toBe(true);
@@ -63,7 +63,7 @@ describe("planning a move", () => {
 async function selectCards(
   index: FakeIndexApi,
   keys: string[],
-  folders?: Map<string, { root?: string; tickets?: string }>,
+  folders?: Map<string, { root?: string; issues?: string }>,
 ) {
   renderView({ index, folders });
   for (const key of keys) {
@@ -73,8 +73,8 @@ async function selectCards(
   return screen.findByTestId("bulk-bar");
 }
 
-describe("moving tickets to another project", () => {
-  it("moves the selection and its sub-tickets with one MOVE_TO_PROJECT each, into the target's tickets folder", async () => {
+describe("moving issues to another project", () => {
+  it("moves the selection and its sub-issues with one MOVE_TO_PROJECT each, into the target's issues folder", async () => {
     const index = new FakeIndexApi();
     const a = row({ title: "Alpha", childCount: 1 });
     const b = row({ title: "Beta" });
@@ -88,7 +88,7 @@ describe("moving tickets to another project", () => {
     const bar = await selectCards(
       index,
       ["Alpha", "Beta"],
-      new Map([[OPS.id, { root: "f-ops", tickets: "f-ops-t" }]]),
+      new Map([[OPS.id, { root: "f-ops", issues: "f-ops-t" }]]),
     );
     fireEvent.click(within(bar).getByText(t("views.move.menu")));
     const dialog = await screen.findByRole("dialog");
@@ -112,19 +112,19 @@ describe("moving tickets to another project", () => {
   });
 });
 
-describe("deleting tickets", () => {
-  it("deletes only the deletable tickets of a mixed selection, through the index", async () => {
+describe("deleting issues", () => {
+  it("deletes only the deletable issues of a mixed selection, through the index", async () => {
     const index = new FakeIndexApi();
     const mine = row({ title: "Mine" });
     const linked = row({ title: "Linked", source: "GITHUB", githubNumber: 4 });
     index.rows = [mine, linked];
     const bar = await selectCards(index, ["Mine", "Linked"]);
-    fireEvent.click(within(bar).getByText(t("views.deleteTickets.menu")));
+    fireEvent.click(within(bar).getByText(t("views.deleteIssues.menu")));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("delete-mixed").textContent).toBe(
-      `${t("views.deleteTickets.some", { count: 1, total: 2 })} ${t("views.deleteTickets.linked", { count: 1 })}`,
+      `${t("views.deleteIssues.some", { count: 1, total: 2 })} ${t("views.deleteIssues.linked", { count: 1 })}`,
     );
-    fireEvent.click(within(dialog).getByText(t("views.deleteTickets.confirm")));
+    fireEvent.click(within(dialog).getByText(t("views.deleteIssues.confirm")));
     await waitFor(() =>
       expect(
         index.calls.filter((c) => c.method === "deleteWorkspaceDocument"),
@@ -138,16 +138,16 @@ describe("deleting tickets", () => {
   });
 
   // AC 06-17
-  it("offers Move and Delete in the context menu, acting on every selected ticket", async () => {
+  it("offers Move and Delete in the context menu, acting on every selected issue", async () => {
     const index = new FakeIndexApi();
     index.rows = [row({ title: "One" }), row({ title: "Two" })];
     await selectCards(index, ["One", "Two"]);
     fireEvent.contextMenu(screen.getByRole("button", { name: /One/ }));
     const menu = await screen.findByRole("menu");
-    fireEvent.click(within(menu).getByText(t("views.deleteTickets.menu")));
+    fireEvent.click(within(menu).getByText(t("views.deleteIssues.menu")));
     const dialog = await screen.findByRole("dialog");
     expect(
-      within(dialog).getByText(t("views.deleteTickets.many", { count: 2 })),
+      within(dialog).getByText(t("views.deleteIssues.many", { count: 2 })),
     ).toBeTruthy();
   });
 });

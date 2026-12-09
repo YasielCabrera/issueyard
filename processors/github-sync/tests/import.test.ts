@@ -9,7 +9,7 @@ afterEach(async () => {
 
 describe("initial import", () => {
   // AC 08-6
-  it("creates a ticket per open GitHub issue and per GitHub issue closed since the date, none for PRs, numbered in creation order", async () => {
+  it("creates an issue per open GitHub issue and per GitHub issue closed since the date, none for PRs, numbered in creation order", async () => {
     world = await World.start();
     await world.workspace();
     await world.project();
@@ -65,29 +65,29 @@ describe("initial import", () => {
     await world.bind(repo, { importClosedSince: "2026-02-01" });
     await world.settle();
 
-    const tickets = world.tickets();
-    expect(tickets).toHaveLength(40);
+    const issues = world.issues();
+    expect(issues).toHaveLength(40);
     expect(
-      tickets.map((t) => t.title).filter((title) => title.startsWith("PR")),
+      issues.map((t) => t.title).filter((title) => title.startsWith("PR")),
     ).toEqual([]);
-    for (const ticket of tickets) {
+    for (const issue of issues) {
       const githubIssue = repo.issues.find(
-        (item) => item.number === ticket.github!.number,
+        (item) => item.number === issue.github!.number,
       )!;
       if (githubIssue.state === "open")
-        expect(ticket.statusId).toBe("status-backlog");
+        expect(issue.statusId).toBe("status-backlog");
       else if (githubIssue.state_reason === "not_planned")
-        expect(ticket.statusId).toBe("status-canceled");
-      else expect(ticket.statusId).toBe("status-done");
+        expect(issue.statusId).toBe("status-canceled");
+      else expect(issue.statusId).toBe("status-done");
     }
-    const numbered = world.numbers.map((id) => world.ticket(id).github!.number);
+    const numbered = world.numbers.map((id) => world.issue(id).github!.number);
     expect(numbered).toEqual(expected);
     expect(world.projectView().labels.map((label) => label.name)).toContain(
       "bug",
     );
   });
 
-  it("resumes after a crash without a duplicate ticket", async () => {
+  it("resumes after a crash without a duplicate issue", async () => {
     world = await World.start();
     await world.workspace();
     await world.project();
@@ -101,7 +101,7 @@ describe("initial import", () => {
     await world.settle();
     world.crashOn = null;
     await world.advance(5 * 60_000);
-    expect(world.tickets()).toHaveLength(5);
-    expect(new Set(world.tickets().map((t) => t.github!.number)).size).toBe(5);
+    expect(world.issues()).toHaveLength(5);
+    expect(new Set(world.issues().map((t) => t.github!.number)).size).toBe(5);
   });
 });

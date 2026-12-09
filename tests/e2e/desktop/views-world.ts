@@ -1,4 +1,4 @@
-// The list half of the chunk 2 walk-through needs a workspace with tickets
+// The list half of the chunk 2 walk-through needs a workspace with issues
 // in two projects. It is seeded once per worker through the Switchboard's
 // subgraphs (./world.ts), and Connect gets it the way the product delivers
 // a workspace. The tests share the page that opened it, whose Connect
@@ -6,14 +6,14 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, test as desktopTest } from "./fixture.js";
-import { seedWorld, type TicketSeed, type World } from "./world.js";
+import { seedWorld, type IssueSeed, type World } from "./world.js";
 
 export const SLUG = "acme";
 
 export type ViewsWorld = World & { context: BrowserContext; page: Page };
 
-/** Ticket titles per project and status, in board order. */
-export const TICKETS = {
+/** Issue titles per project and status, in board order. */
+export const ISSUES = {
   IY: {
     Backlog: [
       "Sketch the onboarding tour",
@@ -39,9 +39,9 @@ export const TICKETS = {
   },
 } as const;
 
-/** Every third ticket of a status is High. */
-function specs(key: "IY" | "OPS"): TicketSeed[] {
-  const byStatus = TICKETS[key] as Record<string, readonly string[]>;
+/** Every third issue of a status is High. */
+function specs(key: "IY" | "OPS"): IssueSeed[] {
+  const byStatus = ISSUES[key] as Record<string, readonly string[]>;
   return Object.entries(byStatus).flatMap(([status, titles]) =>
     titles.map((title, i) => ({
       title,
@@ -64,12 +64,12 @@ export const test = desktopTest.extend<{ page: Page }, { world: ViewsWorld }>({
         name: "Acme",
         slug: SLUG,
         projects: [
-          { key: "IY", name: "Issueyard", tickets: specs("IY") },
-          // OPS has no In Review, for All tickets' merged column (06).
+          { key: "IY", name: "Issueyard", issues: specs("IY") },
+          // OPS has no In Review, for All issues' merged column (06).
           {
             key: "OPS",
             name: "Operations",
-            tickets: specs("OPS"),
+            issues: specs("OPS"),
             without: ["In Review"],
           },
         ],
@@ -104,9 +104,9 @@ export const column = (page: Page, name: string) =>
     .getByTestId("board-column")
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
 export const card = (page: Page, title: string) =>
-  page.getByTestId("ticket-card").filter({ hasText: title });
+  page.getByTestId("issue-card").filter({ hasText: title });
 export const row = (page: Page, title: string) =>
-  page.getByTestId("ticket-row").filter({ hasText: title });
+  page.getByTestId("issue-row").filter({ hasText: title });
 
 /** Drags with the pointer past the 6 px activation distance (06 "Drag and drop"). */
 export async function drag(

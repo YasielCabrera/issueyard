@@ -66,10 +66,10 @@ function DatedControls() {
           onChange={(ordering) => set({ ordering })}
         />
         <Toggle
-          label={t("views.display.subTicketsSeparate")}
-          checked={timeline.subTickets.separate}
+          label={t("views.display.subIssuesSeparate")}
+          checked={timeline.subIssues.separate}
           onChange={(separate) =>
-            set({ subTickets: { ...timeline.subTickets, separate } })
+            set({ subIssues: { ...timeline.subIssues, separate } })
           }
         />
       </>
@@ -321,25 +321,25 @@ export function DisplayPanel(props: { onReset: () => void }) {
                 onChange={(v) => set({ showEmptyGroups: v })}
               />
               <Toggle
-                label={t("views.display.subTicketsSeparate")}
-                checked={list.subTickets.separate}
+                label={t("views.display.subIssuesSeparate")}
+                checked={list.subIssues.separate}
                 onChange={(v) =>
-                  set({ subTickets: { ...list.subTickets, separate: v } })
+                  set({ subIssues: { ...list.subIssues, separate: v } })
                 }
               />
               <Toggle
-                label={t("views.display.subTicketsNested")}
-                checked={list.subTickets.nested}
+                label={t("views.display.subIssuesNested")}
+                checked={list.subIssues.nested}
                 onChange={(v) =>
-                  set({ subTickets: { ...list.subTickets, nested: v } })
+                  set({ subIssues: { ...list.subIssues, nested: v } })
                 }
               />
-              {list.subTickets.nested && (
+              {list.subIssues.nested && (
                 <Toggle
-                  label={t("views.display.subTicketsCollapsed")}
-                  checked={list.subTickets.collapsed}
+                  label={t("views.display.subIssuesCollapsed")}
+                  checked={list.subIssues.collapsed}
                   onChange={(v) =>
-                    set({ subTickets: { ...list.subTickets, collapsed: v } })
+                    set({ subIssues: { ...list.subIssues, collapsed: v } })
                   }
                 />
               )}

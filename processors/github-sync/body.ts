@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 
 const WRAPPER =
   /<!-- issueyard:(md|file)=([A-Za-z0-9_-]+) -->([\s\S]*?)<!-- \/issueyard -->/g;
-const PUBLISH_MARKER = /\n*<!-- issueyard:ticket=([^/\s]+)\/([^\s]+) -->\s*$/;
+const PUBLISH_MARKER = /\n*<!-- issueyard:issue=([^/\s]+)\/([^\s]+) -->\s*$/;
 const COMMENT_MARKER = /\n*<!-- issueyard:comment=([^/\s]+)\/([^\s]+) -->\s*$/;
 const MENTION = /\[@([^\]\n]*)\]\(mention:(agent:)?([^)\s]+)\)/g;
 const ATTACHMENT = /!?\[([^\]\n]*)\]\(attachment:\/\/[^)\s]+\)/g;
@@ -205,15 +205,15 @@ export function commentBodyHash(body: string): string {
   return sha256(normalizeNewlines(body));
 }
 
-export function publishMarker(workspaceId: string, ticketId: string): string {
-  return `<!-- issueyard:ticket=${workspaceId}/${ticketId} -->`;
+export function publishMarker(workspaceId: string, issueId: string): string {
+  return `<!-- issueyard:issue=${workspaceId}/${issueId} -->`;
 }
 
 export function publishMarkerOf(
   body: string | null | undefined,
-): { workspaceId: string; ticketId: string } | null {
+): { workspaceId: string; issueId: string } | null {
   const match = PUBLISH_MARKER.exec(normalizeNewlines(body ?? ""));
-  return match ? { workspaceId: match[1], ticketId: match[2] } : null;
+  return match ? { workspaceId: match[1], issueId: match[2] } : null;
 }
 
 export function commentMarker(workspaceId: string, commentId: string): string {

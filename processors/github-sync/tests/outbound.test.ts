@@ -1,7 +1,7 @@
 import { generateId } from "document-model";
 import { afterEach, describe, expect, it } from "vitest";
 import { Project } from "../../../document-models/project/index.js";
-import { Ticket } from "../../../document-models/ticket/index.js";
+import { Issue } from "../../../document-models/issue/index.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
 import type { RepoState } from "../../../tests/harness/github/index.js";
 import {
@@ -48,7 +48,7 @@ const at = () => world.clock.iso();
 const writes = () =>
   world.github.requests().filter((request) => request.method !== "GET");
 const remoteOf = (id: string) =>
-  JSON.parse(world.ticket(id).github!.conflict!.remote) as {
+  JSON.parse(world.issue(id).github!.conflict!.remote) as {
     title?: string;
     description?: string;
   };
@@ -60,20 +60,20 @@ describe("conflicts", () => {
     const mention = `[@Alice](mention:${ALICE})`;
     const wrapped = `<!-- issueyard:md=${encodeWrapped(mention)} -->Alice<!-- /issueyard --> please look`;
     for (const number of [1, 2, 3]) {
-      const ticket = world.ticketOfGitHubIssue(number)!;
-      await world.as(ALICE, ticket.id, [
-        Ticket.actions.setTitle({ title: `Local ${number}`, at: at() }),
+      const issue = world.issueOfGitHubIssue(number)!;
+      await world.as(ALICE, issue.id, [
+        Issue.actions.setTitle({ title: `Local ${number}`, at: at() }),
       ]);
       world.github.editGitHubIssue(repo, number, {
         title: `GitHub ${number}`,
         ...(number === 1 ? { body: wrapped } : {}),
       });
     }
-    await world.as(ALICE, world.ticketOfGitHubIssue(1)!.id, [
-      Ticket.actions.setDescription({
+    await world.as(ALICE, world.issueOfGitHubIssue(1)!.id, [
+      Issue.actions.setDescription({
         description: "Local body",
         revisionId: generateId(),
-        expectedRevisionId: world.ticketOfGitHubIssue(1)!.descriptionRevisionId,
+        expectedRevisionId: world.issueOfGitHubIssue(1)!.descriptionRevisionId,
         at: at(),
       }),
     ]);
@@ -81,19 +81,19 @@ describe("conflicts", () => {
     await world.advance(30_000, 5_000);
 
     for (const number of [1, 2, 3]) {
-      const ticket = world.ticketOfGitHubIssue(number)!;
-      expect(ticket.title).toBe(`Local ${number}`);
+      const issue = world.issueOfGitHubIssue(number)!;
+      expect(issue.title).toBe(`Local ${number}`);
       expect(repo.issues[number - 1].title).toBe(`GitHub ${number}`);
-      expect(ticket.github!.conflict!.fields).toContain("title");
+      expect(issue.github!.conflict!.fields).toContain("title");
     }
-    const first = world.ticketOfGitHubIssue(1)!;
+    const first = world.issueOfGitHubIssue(1)!;
     expect(first.github!.conflict!.fields).toEqual(["title", "description"]);
     expect(remoteOf(first.id).description).toBe(`${mention} please look`);
     expect(remoteOf(first.id).description).not.toContain("<!--");
 
     const resolve = (number: number, input: object) =>
-      world.as(ALICE, world.ticketOfGitHubIssue(number)!.id, [
-        Ticket.actions.resolveConflict({
+      world.as(ALICE, world.issueOfGitHubIssue(number)!.id, [
+        Issue.actions.resolveConflict({
           revisionId: generateId(),
           at: at(),
           ...input,
@@ -107,13 +107,13 @@ describe("conflicts", () => {
 
     const expected = ["GitHub 1", "Local 2", "Merged 3"];
     for (const [index, title] of expected.entries()) {
-      const ticket = world.ticketOfGitHubIssue(index + 1)!;
-      expect(ticket.title).toBe(title);
+      const issue = world.issueOfGitHubIssue(index + 1)!;
+      expect(issue.title).toBe(title);
       expect(repo.issues[index].title).toBe(title);
-      expect(ticket.github!.conflict).toBeNull();
-      expect(ticket.github!.base.title).toBe(title);
+      expect(issue.github!.conflict).toBeNull();
+      expect(issue.github!.base.title).toBe(title);
     }
-    expect(world.ticketOfGitHubIssue(1)!.description).toBe(
+    expect(world.issueOfGitHubIssue(1)!.description).toBe(
       `${mention} please look`,
     );
   });
@@ -124,12 +124,12 @@ describe("comments", () => {
   // AC 05-14
   it("posts a connected member's comment with the marker, propagates edit and delete, keeps internal and unconnected comments local", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     const comment = (id: string, body: string, internal = false) =>
-      Ticket.actions.addComment({ id, body, internal, at: at() });
-    await world.as(ALICE, ticket.id, [comment("c-public", "Public note")]);
-    await world.as(ALICE, ticket.id, [comment("c-internal", "Secret", true)]);
-    await world.as(BOB, ticket.id, [comment("c-bob", "From Bob")]);
+      Issue.actions.addComment({ id, body, internal, at: at() });
+    await world.as(ALICE, issue.id, [comment("c-public", "Public note")]);
+    await world.as(ALICE, issue.id, [comment("c-internal", "Secret", true)]);
+    await world.as(BOB, issue.id, [comment("c-bob", "From Bob")]);
     await world.advance(5_000, 1_000);
 
     expect(repo.comments).toHaveLength(1);
@@ -138,28 +138,28 @@ describe("comments", () => {
     expect(posted.body).toBe(
       `Public note\n\n<!-- issueyard:comment=${WORKSPACE_ID}/c-public -->`,
     );
-    const local = world.ticket(ticket.id).comments;
+    const local = world.issue(issue.id).comments;
     expect(local.find((c) => c.id === "c-public")!.github!.commentId).toBe(
       posted.id,
     );
     expect(local.find((c) => c.id === "c-internal")!.github).toBeNull();
     expect(local.find((c) => c.id === "c-bob")!.github).toBeNull();
-    const state = (await world.route("GET", "github/tickets/:ticketId", ALICE, {
-      params: { ticketId: ticket.id },
+    const state = (await world.route("GET", "github/issues/:issueId", ALICE, {
+      params: { issueId: issue.id },
     })) as { body: { comments: { commentId: string; unposted: boolean }[] } };
     expect(state.body.comments).toEqual([
       expect.objectContaining({ commentId: "c-bob", unposted: true }),
     ]);
 
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.editComment({ id: "c-public", body: "Edited", at: at() }),
+    await world.as(ALICE, issue.id, [
+      Issue.actions.editComment({ id: "c-public", body: "Edited", at: at() }),
     ]);
     await world.advance(15_000, 1_000);
     expect(posted.body).toBe(
       `Edited\n\n<!-- issueyard:comment=${WORKSPACE_ID}/c-public -->`,
     );
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.deleteComment({ id: "c-public", at: at() }),
+    await world.as(ALICE, issue.id, [
+      Issue.actions.deleteComment({ id: "c-public", at: at() }),
     ]);
     await world.advance(5_000, 1_000);
     expect(posted.deleted).toBe(true);
@@ -173,16 +173,16 @@ describe("comments", () => {
   // AC 05-14
   it("applies a GitHub edit and delete of a synced comment as bot-signed operations", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     const remote = world.github.addComment(repo, 1, { body: "From GitHub" });
     await poll();
     world.clock.advance(1_000);
     world.github.editComment(repo, remote.id, "Edited on GitHub");
     await poll();
     world.github.deleteComment(repo, remote.id);
-    await world.service.refreshTicket(ticket.id);
+    await world.service.refreshIssue(issue.id);
     const operations = (
-      world.docs.get(ticket.id)!.operations as Record<
+      world.docs.get(issue.id)!.operations as Record<
         string,
         {
           action: {
@@ -203,7 +203,7 @@ describe("comments", () => {
   // AC 08-22
   it("adopts a comment whose POST landed and whose answer was lost, and reads a remote edit back without its decorations", async () => {
     const { repo } = await imported();
-    const ticket = world.ticketOfGitHubIssue(1)!;
+    const issue = world.issueOfGitHubIssue(1)!;
     world.github.on("POST", /\/issues\/1\/comments$/, (request) => {
       world.github.addComment(repo, 1, {
         body: (request.body as { body: string }).body,
@@ -211,14 +211,14 @@ describe("comments", () => {
       });
       return { status: 502, body: { message: "Bad gateway" } };
     });
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.addComment({
+    await world.as(ALICE, issue.id, [
+      Issue.actions.addComment({
         id: "c-parent",
         body: "First line\nmore",
         internal: true,
         at: at(),
       }),
-      Ticket.actions.addComment({
+      Issue.actions.addComment({
         id: "c-reply",
         parentId: "c-parent",
         body: "My reply",
@@ -228,14 +228,14 @@ describe("comments", () => {
     ]);
     await world.advance(5_000, 1_000);
     expect(repo.comments).toHaveLength(1);
-    expect(world.ticket(ticket.id).comments[1].github).toBeNull();
+    expect(world.issue(issue.id).comments[1].github).toBeNull();
 
     await world.advance(60_000, 5_000);
     expect(repo.comments).toHaveLength(1);
     expect(
       world.github.requests({ method: "POST", path: /\/comments$/ }),
     ).toHaveLength(1);
-    const reply = world.ticket(ticket.id).comments[1];
+    const reply = world.issue(issue.id).comments[1];
     expect(reply.github!.commentId).toBe(repo.comments[0].id);
     expect(repo.comments[0].body).toBe(
       `> Replying to @alice: First line\n\nMy reply\n\n<!-- issueyard:comment=${WORKSPACE_ID}/c-reply -->`,
@@ -243,7 +243,7 @@ describe("comments", () => {
 
     const count = () =>
       world
-        .operations(ticket.id)
+        .operations(issue.id)
         .filter((op) => op.type === "APPLY_REMOTE_COMMENT_EDIT").length;
     await poll();
     await poll();
@@ -257,7 +257,7 @@ describe("comments", () => {
     );
     await poll();
     expect(count()).toBe(1);
-    expect(world.ticket(ticket.id).comments[1].body).toBe("Edited on GitHub");
+    expect(world.issue(issue.id).comments[1].body).toBe("Edited on GitHub");
     expect(
       parseComment(
         `**Alice Smith** wrote:\n\nHello\n\n*Posted by Claude Code for Alice*\n\n<!-- issueyard:comment=w/c -->`,
@@ -279,21 +279,21 @@ describe("requeues", () => {
         at: at(),
       }),
     ]);
-    const ticket = world.ticketOfGitHubIssue(1)!;
-    await world.as(ALICE, ticket.id, [
-      Ticket.actions.addLabel({ labelId: "label-a", at: at() }),
-      Ticket.actions.addAssignee({ address: BOB, at: at() }),
-      Ticket.actions.setDescription({
+    const issue = world.issueOfGitHubIssue(1)!;
+    await world.as(ALICE, issue.id, [
+      Issue.actions.addLabel({ labelId: "label-a", at: at() }),
+      Issue.actions.addAssignee({ address: BOB, at: at() }),
+      Issue.actions.setDescription({
         description: `Ask [@Bob](mention:${BOB})`,
         revisionId: generateId(),
-        expectedRevisionId: ticket.descriptionRevisionId,
+        expectedRevisionId: issue.descriptionRevisionId,
         at: at(),
       }),
     ]);
     await world.advance(15_000, 1_000);
     expect(repo.issues[0].labels.map((l) => l.name)).toEqual(["Old name"]);
     expect(repo.issues[0].assignees).toEqual([]);
-    const hash = world.ticket(ticket.id).github!.base.bodyHash;
+    const hash = world.issue(issue.id).github!.base.bodyHash;
     const from = world.github.log.length;
 
     await world.as(ALICE, world.projectId, [
@@ -328,7 +328,7 @@ describe("requeues", () => {
     });
     expect(repo.issues[0].labels.map((l) => l.name)).toEqual(["New name"]);
     expect(repo.labels.map((l) => l.name)).toContain("Old name");
-    expect(world.ticket(ticket.id).github!.base.bodyHash).toBe(hash);
+    expect(world.issue(issue.id).github!.base.bodyHash).toBe(hash);
   });
 
   // AC 08-26
@@ -339,8 +339,8 @@ describe("requeues", () => {
         syncMode: "IMPORT",
       });
       for (const number of [1, 2])
-        await world.as(ALICE, world.ticketOfGitHubIssue(number)!.id, [
-          Ticket.actions.setTitle({ title: `Local ${number}`, at: at() }),
+        await world.as(ALICE, world.issueOfGitHubIssue(number)!.id, [
+          Issue.actions.setTitle({ title: `Local ${number}`, at: at() }),
         ]);
       if (keep)
         expect(
@@ -365,7 +365,7 @@ describe("requeues", () => {
       const result = {
         patches: world.github.requests({ method: "PATCH" }).length,
         titles: repo.issues.map((githubIssue) => githubIssue.title),
-        local: [1, 2].map((n) => world.ticketOfGitHubIssue(n)!.title),
+        local: [1, 2].map((n) => world.issueOfGitHubIssue(n)!.title),
         status: (await world.service.status(WORKSPACE_ID)).repositories[0]
           .modeSwitch,
       };
@@ -395,7 +395,7 @@ describe("requeues", () => {
 
 describe("publishing", () => {
   // AC 08-27
-  it("publishes a native ticket once, even when the Switchboard dies between the POST and LINK_GITHUB_ISSUE", async () => {
+  it("publishes a native issue once, even when the Switchboard dies between the POST and LINK_GITHUB_ISSUE", async () => {
     const { repo, repositoryId } = await imported({ count: 0 });
     await world.as(ALICE, world.projectId, [
       Project.actions.createLabel({
@@ -418,20 +418,20 @@ describe("publishing", () => {
       BOT,
       BOT_KEY,
     );
-    const ticketId = await world.nativeTicket({
+    const issueId = await world.nativeIssue({
       title: "Publish me",
       description: `Hello [@Alice](mention:${ALICE})`,
       labelIds: ["label-bug"],
       assignees: [{ address: ALICE }, { address: BOB }],
     });
-    await world.as(ALICE, ticketId, [
-      Ticket.actions.requestPublish({ repositoryId, at: at() }),
+    await world.as(ALICE, issueId, [
+      Issue.actions.requestPublish({ repositoryId, at: at() }),
     ]);
-    world.crashOn = (step, id) => step === "execute" && id === ticketId;
+    world.crashOn = (step, id) => step === "execute" && id === issueId;
     await world.advance(35_000, 5_000);
     world.crashOn = null;
     expect(repo.issues).toHaveLength(1);
-    expect(world.ticket(ticketId).github).toBeNull();
+    expect(world.issue(issueId).github).toBeNull();
 
     // The restarted process takes the timer lock once the old one's lapses.
     await world.open();
@@ -443,14 +443,14 @@ describe("publishing", () => {
     const githubIssue = repo.issues[0];
     expect(githubIssue.title).toBe("Publish me");
     expect(githubIssue.body).toBe(
-      `Hello <!-- issueyard:md=${encodeWrapped(`[@Alice](mention:${ALICE})`)} -->@alice-gh<!-- /issueyard -->\n\n<!-- issueyard:ticket=${WORKSPACE_ID}/${ticketId} -->`,
+      `Hello <!-- issueyard:md=${encodeWrapped(`[@Alice](mention:${ALICE})`)} -->@alice-gh<!-- /issueyard -->\n\n<!-- issueyard:issue=${WORKSPACE_ID}/${issueId} -->`,
     );
     expect(githubIssue.labels.map((l) => l.name)).toEqual(["bug"]);
     expect(githubIssue.assignees.map((a) => a.login)).toEqual(["alice-gh"]);
-    const github = world.ticket(ticketId).github!;
+    const github = world.issue(issueId).github!;
     expect(github.number).toBe(githubIssue.number);
-    expect(world.ticket(ticketId).publishRequest).toBeNull();
-    expect(world.ticket(ticketId).description).toBe(
+    expect(world.issue(issueId).publishRequest).toBeNull();
+    expect(world.issue(issueId).description).toBe(
       `Hello [@Alice](mention:${ALICE})`,
     );
     await world.advance(60_000, 5_000);
@@ -465,7 +465,7 @@ describe("publishing", () => {
       body: "From GitHub",
       labels: [{ name: "needs-design", color: "aa00ff" }],
     });
-    const ticketId = await world.nativeTicket({ title: "Mine" });
+    const issueId = await world.nativeIssue({ title: "Mine" });
     const prepared = await world.route("POST", "github/issue/prepare", BOB, {
       body: { workspaceId: WORKSPACE_ID, repositoryId, number: 1 },
     });
@@ -491,18 +491,18 @@ describe("publishing", () => {
         op.action.input.name === "needs-design",
     )!;
     expect(creator.action.context?.signer?.app?.key).toBe(BOT_KEY);
-    await world.as(BOB, ticketId, [
-      Ticket.actions.linkGithubIssue({
+    await world.as(BOB, issueId, [
+      Issue.actions.linkGithubIssue({
         ...(prepared.body as object),
         keep: "REMOTE",
         revisionId: generateId(),
         at: at(),
       } as never),
     ]);
-    const ticket = world.ticket(ticketId);
-    expect(ticket.labelIds).toContain(label.id);
-    expect(ticket.title).toBe("Existing issue");
-    expect(ticket.github!.tracking).toBe("TRACKED");
+    const issue = world.issue(issueId);
+    expect(issue.labelIds).toContain(label.id);
+    expect(issue.title).toBe("Existing issue");
+    expect(issue.github!.tracking).toBe("TRACKED");
   });
 });
 
@@ -515,9 +515,9 @@ describe("attachments", () => {
   it("pushes an attachment as a stand-in with an opaque id and round-trips its ref through a GitHub edit", async () => {
     const { repo, repositoryId } = await imported({ count: 0 });
     const description = `See ![design.png](${ref}) for the layout.`;
-    const ticketId = await world.nativeTicket({ description });
-    await world.as(ALICE, ticketId, [
-      Ticket.actions.requestPublish({ repositoryId, at: at() }),
+    const issueId = await world.nativeIssue({ description });
+    await world.as(ALICE, issueId, [
+      Issue.actions.requestPublish({ repositoryId, at: at() }),
     ]);
     await world.advance(35_000, 5_000);
     const body = repo.issues[0].body!;
@@ -532,7 +532,7 @@ describe("attachments", () => {
     world.clock.advance(1_000);
     world.github.editGitHubIssue(repo, 1, { body: `Intro.\n\n${body}` });
     await poll();
-    expect(world.ticket(ticketId).description).toBe(`Intro.\n\n${description}`);
+    expect(world.issue(issueId).description).toBe(`Intro.\n\n${description}`);
 
     const anonymous = await world.route("GET", "github/files/:opaqueId", null, {
       params: { opaqueId: id },
@@ -546,7 +546,7 @@ describe("attachments", () => {
   });
 
   // AC 08-47
-  it("answers 404 to a member who can't read the ticket's restricted project, and 200 once its roster holds them", async () => {
+  it("answers 404 to a member who can't read the issue's restricted project, and 200 once its roster holds them", async () => {
     world = await World.start();
     await world.workspace();
     await world.project("WEB", { readers: [] });
@@ -554,11 +554,11 @@ describe("attachments", () => {
     const repo = world.github.addRepo({ owner: "acme", name: "api" });
     const repositoryId = await world.bind(repo);
     await world.settle();
-    const ticketId = await world.nativeTicket({
+    const issueId = await world.nativeIssue({
       description: `[spec.pdf](${ref})`,
     });
-    await world.as(ALICE, ticketId, [
-      Ticket.actions.requestPublish({ repositoryId, at: at() }),
+    await world.as(ALICE, issueId, [
+      Issue.actions.requestPublish({ repositoryId, at: at() }),
     ]);
     await world.advance(35_000, 5_000);
     const id = /issueyard:file=([A-Za-z0-9_-]+)/.exec(repo.issues[0].body!)![1];
@@ -567,8 +567,8 @@ describe("attachments", () => {
         params: { opaqueId: id },
       });
     const state = (caller: string) =>
-      world.route("GET", "github/tickets/:ticketId", caller, {
-        params: { ticketId },
+      world.route("GET", "github/issues/:issueId", caller, {
+        params: { issueId },
       });
 
     expect((await file(ALICE)).status).toBe(200);
@@ -582,7 +582,7 @@ describe("attachments", () => {
     ).members.push(BOB);
     const opened = await file(BOB);
     expect(opened.status).toBe(200);
-    expect(opened.body).toMatchObject({ ticketId, workspaceSlug: "acme" });
+    expect(opened.body).toMatchObject({ issueId, workspaceSlug: "acme" });
     expect((await state(BOB)).status).toBe(200);
   });
 
@@ -591,11 +591,11 @@ describe("attachments", () => {
   it("links a stand-in to the hosted Connect by opaque id when the origin is set", async () => {
     process.env.ISSUEYARD_CONNECT_URL = "https://iy.acme.dev";
     const { repo, repositoryId } = await imported({ count: 0 });
-    const ticketId = await world.nativeTicket({
+    const issueId = await world.nativeIssue({
       description: `[spec.pdf](${ref})`,
     });
-    await world.as(ALICE, ticketId, [
-      Ticket.actions.requestPublish({ repositoryId, at: at() }),
+    await world.as(ALICE, issueId, [
+      Issue.actions.requestPublish({ repositoryId, at: at() }),
     ]);
     await world.advance(35_000, 5_000);
     const body = repo.issues[0].body!;

@@ -1,13 +1,13 @@
-/** Pure plan helpers the page, the ticket section and the tests share (07). */
-import type { Operation } from "../ticket/activity.js";
+/** Pure plan helpers the page, the issue section and the tests share (07). */
+import type { Operation } from "../issue/activity.js";
 
 /** `IY-42/P1`, or the provisional `IY-42/P·a1b2` until the number arrives. */
 export function planRef(
-  ticketKey: string,
+  issueKey: string,
   number: number | null | undefined,
   planId: string,
 ) {
-  return `${ticketKey}/${planSegment(number, planId, "P")}`;
+  return `${issueKey}/${planSegment(number, planId, "P")}`;
 }
 
 /** The route segment of a plan: `1`, or `·a1b2` while it has no number. */

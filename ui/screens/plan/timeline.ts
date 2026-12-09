@@ -1,9 +1,9 @@
-// Plan events on the ticket timeline (07 "Activity on the ticket"). 05 takes
+// Plan events on the issue timeline (07 "Activity on the issue"). 05 takes
 // them from the index's `activity` rows, not from the plans' operations, so
 // on a browser-only Connect offline they may be missing.
 import type { ActivityRow } from "../../lib/index-api.js";
 import type { WorkspaceDocument } from "../../lib/workspace.js";
-import type { Entry } from "../ticket/activity.js";
+import type { Entry } from "../issue/activity.js";
 import { planRef } from "./model.js";
 
 const VERB: Record<string, string> = {
@@ -23,7 +23,7 @@ const text = (value: unknown) =>
 /** Timeline entries of the index's plan rows, oldest first. */
 export function planTimelineEntries(
   rows: readonly ActivityRow[],
-  ticketKey: string,
+  issueKey: string,
   workspace: WorkspaceDocument,
 ): Entry[] {
   const agents = workspace.state.global.agents;
@@ -52,7 +52,7 @@ export function planTimelineEntries(
         },
         verb,
         values: {
-          ref: planRef(ticketKey, number, row.planId!),
+          ref: planRef(issueKey, number, row.planId!),
           title: text(row.summary.title),
           revision: text(row.summary.revision),
           count: text(row.summary.count),

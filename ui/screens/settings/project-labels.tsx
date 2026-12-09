@@ -28,7 +28,7 @@ import {
   type ProjectAction,
   type ProjectDocument,
   type Role,
-  type TicketDocument,
+  type IssueDocument,
 } from "../../lib/workspace.js";
 import { useProject, useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
@@ -39,13 +39,13 @@ const NEW_COLOR = "#6b7280";
 
 export function ProjectLabelsRoute() {
   const project = useProject();
-  const { workspace, role, tickets } = useWorkspace();
+  const { workspace, role, issues } = useWorkspace();
   const [, dispatch] = useDispatch(project);
   return (
     <ProjectLabels
       project={project}
       workspaceId={workspace.header.id}
-      tickets={tickets}
+      issues={issues}
       role={role}
       dispatch={dispatch}
       api={useIndexApi()}
@@ -53,19 +53,19 @@ export function ProjectLabelsRoute() {
   );
 }
 
-/** Ticket counts per label: the index's when it answers, else this device's tickets. */
+/** Issue counts per label: the index's when it answers, else this device's issues. */
 function useLabelCounts(props: {
   api: IndexApi | undefined;
   workspaceId: string;
   project: ProjectDocument;
-  tickets: TicketDocument[];
+  issues: IssueDocument[];
 }) {
   const projectId = props.project.header.id;
   const [indexed, setIndexed] = useState<Map<string, number>>();
   const { api, workspaceId } = props;
   useEffect(() => {
     let current = true;
-    api?.ticketCounts({ workspaceId, projectId }).then(
+    api?.issueCounts({ workspaceId, projectId }).then(
       (counts) =>
         current &&
         setIndexed(new Map(counts.byLabel.map((c) => [c.id, c.count]))),
@@ -77,7 +77,7 @@ function useLabelCounts(props: {
   }, [api, workspaceId, projectId]);
   return (labelId: string) =>
     indexed?.get(labelId) ??
-    props.tickets.filter(
+    props.issues.filter(
       (t) =>
         t.state.global.projectId === projectId &&
         t.state.global.labelIds.includes(labelId),
@@ -92,7 +92,7 @@ function useLabelCounts(props: {
 export function ProjectLabels(props: {
   project: ProjectDocument;
   workspaceId: string;
-  tickets: TicketDocument[];
+  issues: IssueDocument[];
   role: Role | null;
   dispatch: Dispatch<ProjectAction>;
   api: IndexApi | undefined;

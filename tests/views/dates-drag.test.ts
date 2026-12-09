@@ -57,7 +57,7 @@ describe("dragging dates", () => {
   });
 
   // AC 06-24
-  it("keeps the duration when a calendar drop moves a ticket by its due date", () => {
+  it("keeps the duration when a calendar drop moves an issue by its due date", () => {
     expect(dropOnDay(both, "dueDate", "2026-12-20")).toEqual({
       startDate: "2026-12-16",
       dueDate: "2026-12-20",
@@ -70,7 +70,7 @@ describe("dragging dates", () => {
   });
 
   // AC 06-24
-  it("sets the date of an unscheduled ticket and clears only dateField on Unscheduled", () => {
+  it("sets the date of an unscheduled issue and clears only dateField on Unscheduled", () => {
     expect(
       dropOnDay(
         { startDate: "2026-12-07", dueDate: null },

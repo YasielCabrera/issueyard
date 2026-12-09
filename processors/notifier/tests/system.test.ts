@@ -45,12 +45,12 @@ const syncStatus = (w: World, lastError: string | null) =>
 
 describe("plans", () => {
   // AC 11-8
-  it("tells an agent's human and the ticket's watchers when the agent marks a plan Ready", async () => {
+  it("tells an agent's human and the issue's watchers when the agent marks a plan Ready", async () => {
     w = await world();
     await w.create(BOB);
     await w.plan(
       w.actions.plan.initPlan({
-        ticketId: w.ticketId,
+        issueId: w.issueId,
         title: "P",
         body: "b",
         revisionId: "r1",
@@ -82,7 +82,7 @@ describe("plans", () => {
     await w.create(ALICE);
     await w.plan(
       w.actions.plan.initPlan({
-        ticketId: w.ticketId,
+        issueId: w.issueId,
         title: "P",
         body: "b",
         revisionId: "r1",
@@ -120,7 +120,7 @@ describe("plans", () => {
     await w.create(ALICE);
     await w.plan(
       w.actions.plan.initPlan({
-        ticketId: w.ticketId,
+        issueId: w.issueId,
         title: "P",
         body: "b",
         revisionId: "r1",
@@ -152,12 +152,12 @@ describe("plans", () => {
   });
 });
 
-describe("tickets", () => {
+describe("issues", () => {
   it("tells a description edit's author when it lost the merge", async () => {
     w = await world();
     await w.create(ALICE);
-    await w.ticket(
-      w.actions.ticket.setDescription({
+    await w.issue(
+      w.actions.issue.setDescription({
         description: "x",
         expectedRevisionId: "stale",
         revisionId: "r2",
@@ -176,12 +176,12 @@ describe("tickets", () => {
     await w.create(ALICE);
     const entry = (assignees: { address: string }[]) =>
       fixture({
-        documentId: w!.ticketId,
-        documentType: "issueyard/ticket",
+        documentId: w!.issueId,
+        documentType: "issueyard/issue",
         type: "SET_CONFLICT",
         input: { fields: ["title"] },
         state: {
-          ...w!.ticketState(),
+          ...w!.issueState(),
           assignees,
           github: { conflict: { fields: ["title", "labels"] } },
         },
@@ -204,8 +204,8 @@ describe("forged operations", () => {
     w = await world();
     w.setRoster("admins", [BOB]);
     await w.create(ALICE);
-    await w.ticket(
-      w.actions.ticket.assignNumber({
+    await w.issue(
+      w.actions.issue.assignNumber({
         number: 1,
         projectId: PROJECT,
         at: AT,
@@ -216,7 +216,7 @@ describe("forged operations", () => {
     expect(rows.map((r) => r.address).sort()).toEqual([ALICE, BOB].sort());
     expect(rows.every((r) => r.type === "forged_operation")).toBe(true);
     expect(rows[0].payload).toMatchObject({
-      documentType: "issueyard/ticket",
+      documentType: "issueyard/issue",
       operationType: "ASSIGN_NUMBER",
     });
   });
@@ -291,10 +291,7 @@ describe("failed jobs", () => {
     await w.create(ALICE);
     w.clock.advance(10 * 60 * 1000);
     w.unreadable(true);
-    await w.ticket(
-      w.actions.ticket.addAssignee({ address: BOB, at: AT }),
-      ALICE,
-    );
+    await w.issue(w.actions.issue.addAssignee({ address: BOB, at: AT }), ALICE);
     expect(await w.rows()).toEqual([]);
     const status = await notifierStatus("ws-1", ALICE);
     expect(status).toMatchObject({
@@ -329,10 +326,7 @@ describe("failed jobs", () => {
     await w.create(ALICE);
     w.clock.advance(10 * 60 * 1000);
     w.unreadable(true);
-    await w.ticket(
-      w.actions.ticket.addAssignee({ address: BOB, at: AT }),
-      ALICE,
-    );
+    await w.issue(w.actions.issue.addAssignee({ address: BOB, at: AT }), ALICE);
     w.unreadable(false);
     const [own] = await w.db
       .selectFrom("notifier_errors")
@@ -368,8 +362,8 @@ describe("failed jobs", () => {
     await w.create(ALICE);
     w.clock.advance(10 * 60 * 1000);
     w.unreadable(true);
-    await w.ticket(
-      w.actions.ticket.setStatus({
+    await w.issue(
+      w.actions.issue.setStatus({
         statusId: "progress",
         sortKey: "a1",
         at: AT,
@@ -377,14 +371,14 @@ describe("failed jobs", () => {
       ALICE,
     );
     w.unreadable(false);
-    const later = await w.ticket(
-      w.actions.ticket.setStatus({ statusId: "done", sortKey: "a2", at: AT }),
+    const later = await w.issue(
+      w.actions.issue.setStatus({ statusId: "done", sortKey: "a2", at: AT }),
       ALICE,
     );
     await retryNotifier("ws-1", ALICE);
     expect(
       await w.db
-        .selectFrom("notifier_ticket")
+        .selectFrom("notifier_issue")
         .select(["status_id", "head_index"])
         .executeTakeFirstOrThrow(),
     ).toEqual({ status_id: "done", head_index: later.operation.index });
@@ -445,7 +439,7 @@ describe("the sync watch", () => {
     w = await world();
     w.setRoster("admins", [BOB]);
     await w.create(ALICE);
-    const stuck = [{ documentId: w.ticketId }];
+    const stuck = [{ documentId: w.issueId }];
     setStuckDocumentLister(async () => stuck);
     const stop = startSyncWatch(w.engine, w.clock);
     await w.engine.syncWatch(stuck);
@@ -456,10 +450,10 @@ describe("the sync watch", () => {
     expect(rows.map((r) => r.address).sort()).toEqual([ALICE, BOB].sort());
     expect(rows[0]).toMatchObject({
       type: "sync_stuck",
-      ticket_id: w.ticketId,
+      issue_id: w.issueId,
     });
     expect(rows[0].source_operation_id).toBe(
-      `sync_stuck:${w.ticketId}:2026-12-01`,
+      `sync_stuck:${w.issueId}:2026-12-01`,
     );
     w.clock.advance(HOUR);
     await vi_flush();
@@ -475,10 +469,10 @@ describe("the sync watch", () => {
   it("forgets a document that left ERROR", async () => {
     w = await world();
     await w.create(ALICE);
-    await w.engine.syncWatch([{ documentId: w.ticketId }]);
+    await w.engine.syncWatch([{ documentId: w.issueId }]);
     await w.engine.syncWatch([]);
     w.clock.advance(3 * HOUR);
-    await w.engine.syncWatch([{ documentId: w.ticketId }]);
+    await w.engine.syncWatch([{ documentId: w.issueId }]);
     expect(await w.rows()).toEqual([]);
   });
 });

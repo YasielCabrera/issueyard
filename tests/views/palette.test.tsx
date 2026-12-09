@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The palette's Ticket actions and Recent sections (06 "Command palette").
+// The palette's Issue actions and Recent sections (06 "Command palette").
 import {
   cleanup,
   fireEvent,
@@ -46,7 +46,7 @@ function openPalette() {
   return screen.findByRole("dialog");
 }
 
-describe("ticket actions in the palette", () => {
+describe("issue actions in the palette", () => {
   it("act on the selection, with a second list for a value and Backspace back", async () => {
     const index = new FakeIndexApi();
     const a = row({ title: "Alpha" });
@@ -60,7 +60,7 @@ describe("ticket actions in the palette", () => {
     const palette = await openPalette();
     expect(
       within(palette).getByText(
-        t("palette.ticketActions", {
+        t("palette.issueActions", {
           target: t("views.bulk.count", { count: 2 }),
         }),
       ),
@@ -81,20 +81,20 @@ describe("ticket actions in the palette", () => {
     );
   });
 
-  it("act on the ticket open in the panel and list it under Recent", async () => {
+  it("act on the issue open in the panel and list it under Recent", async () => {
     const index = new FakeIndexApi();
     const open = row({ title: "Opened" });
     index.rows = [open, row({ title: "Other" })];
     renderView({
       index,
       around: withPalette,
-      path: `/acme/IY?ticket=${open.key}`,
+      path: `/acme/IY?issue=${open.key}`,
     });
     await screen.findByRole("button", { name: /Other/ });
     const palette = await openPalette();
     expect(
       await within(palette).findByText(
-        t("palette.ticketActions", { target: open.key! }),
+        t("palette.issueActions", { target: open.key! }),
       ),
     ).toBeTruthy();
     const recent = await within(palette).findByText(t("palette.recent"));
@@ -108,7 +108,7 @@ describe("ticket actions in the palette", () => {
           {
             type: "SET_PREFERENCE",
             input: {
-              key: "recentTickets",
+              key: "recentIssues",
               scope: "workspace-1",
               itemId: open.id,
             },
@@ -119,16 +119,16 @@ describe("ticket actions in the palette", () => {
   });
 });
 
-describe("finding a ticket by key", () => {
+describe("finding an issue by key", () => {
   // AC 06-18
-  it("shows the ticket first for IY-42, iy-42 and a moved key", async () => {
+  it("shows the issue first for IY-42, iy-42 and a moved key", async () => {
     const index = new FakeIndexApi();
-    const wanted = row({ title: "Wanted ticket", key: "IY-42" });
+    const wanted = row({ title: "Wanted issue", key: "IY-42" });
     const other = row({ title: "Mentions IY-42" });
     index.rows = [other, wanted];
     index.hits = [{ row: other, rank: 1, titleMarked: null }];
     renderView({ index, around: withPalette });
-    await screen.findByRole("button", { name: /Wanted ticket/ });
+    await screen.findByRole("button", { name: /Wanted issue/ });
     for (const typed of ["IY-42", "iy-42"]) {
       const palette = await openPalette();
       fireEvent.change(within(palette).getByRole("combobox"), {
@@ -136,16 +136,16 @@ describe("finding a ticket by key", () => {
       });
       await waitFor(() =>
         expect(within(palette).getAllByRole("option")[0].textContent).toContain(
-          "Wanted ticket",
+          "Wanted issue",
         ),
       );
       fireEvent.keyDown(window, { key: "k", ctrlKey: true, metaKey: true });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
-    // A key the ticket had before a move still resolves to it (18 "resolveRef").
+    // A key the issue had before a move still resolves to it (18 "resolveRef").
     index.refs.set("OPS-7", {
       kind: "MOVED",
-      ticketId: wanted.id,
+      issueId: wanted.id,
       projectId: wanted.projectId,
       key: "IY-42",
     });
@@ -155,7 +155,7 @@ describe("finding a ticket by key", () => {
     });
     await waitFor(() =>
       expect(within(palette).getAllByRole("option")[0].textContent).toContain(
-        "Wanted ticket",
+        "Wanted issue",
       ),
     );
   });

@@ -1,5 +1,5 @@
 /**
- * The parts of the workspace, project and ticket documents github-sync
+ * The parts of the workspace, project and issue documents github-sync
  * reads, typed, and the body context a workspace gives `parse()` and the
  * hash form.
  */
@@ -47,7 +47,7 @@ export type WorkspaceView = {
     id: string;
     label: string;
     appKey: string;
-    access: "READ_ONLY" | "TICKETS";
+    access: "READ_ONLY" | "ISSUES";
     mayPostToGitHub: boolean;
     revokedAt?: string | null;
   }[];
@@ -65,7 +65,7 @@ export type RepositoryView = {
   intakeStatusId: string;
   importClosedSince: string | null;
   isDefault: boolean;
-  publishNewTickets: boolean;
+  publishNewIssues: boolean;
 };
 
 export type ProjectView = {
@@ -85,7 +85,7 @@ export type ProjectView = {
   syncStatus: { repositoryId: string; lastError: string | null }[];
 };
 
-export type TicketComment = {
+export type IssueComment = {
   id: string;
   body: string;
   parentId: string | null;
@@ -106,7 +106,7 @@ export type TicketComment = {
   } | null;
 };
 
-export type TicketGitHub = {
+export type IssueGitHub = {
   repositoryId: string;
   githubRepoId: number;
   owner: string;
@@ -123,7 +123,7 @@ export type TicketGitHub = {
   conflict: { fields: string[]; remote: string; detectedAt: string } | null;
 };
 
-export type TicketView = {
+export type IssueView = {
   id: string;
   projectId: string;
   title: string;
@@ -134,14 +134,14 @@ export type TicketView = {
   labelIds: string[];
   assignees: Assignee[];
   archivedAt: string | null;
-  comments: TicketComment[];
-  github: TicketGitHub | null;
+  comments: IssueComment[];
+  github: IssueGitHub | null;
   publishRequest: { repositoryId: string; requestedAt: string } | null;
-  links: TicketLink[];
+  links: IssueLink[];
   linkTombstones: { kind: string; key: string }[];
 };
 
-export type TicketLink = {
+export type IssueLink = {
   id: string;
   kind: string;
   key: string;
@@ -164,16 +164,16 @@ export const workspaceOf = (document: StoredDocument | undefined) =>
 export const projectOf = (document: StoredDocument | undefined) =>
   global<ProjectView>(document, "issueyard/project");
 
-export function ticketOf(
+export function issueOf(
   document: StoredDocument | undefined,
-): TicketView | undefined {
-  const ticket = global<TicketView>(document, "issueyard/ticket");
-  return ticket?.projectId ? ticket : undefined;
+): IssueView | undefined {
+  const issue = global<IssueView>(document, "issueyard/issue");
+  return issue?.projectId ? issue : undefined;
 }
 
 /** `conflict.remote` is stored as JSON text (03 `JSONText`). */
 export function conflictOf(
-  github: TicketGitHub,
+  github: IssueGitHub,
 ): { fields: string[]; remote: ConflictRemote } | null {
   if (!github.conflict) return null;
   let remote: ConflictRemote = {};

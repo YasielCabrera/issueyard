@@ -7,7 +7,7 @@ import * as codeFirstSource1 from "./dashboard/index.js";
 import * as codeFirstSource2 from "./initiative/index.js";
 import * as codeFirstSource3 from "./plan/index.js";
 import * as codeFirstSource4 from "./project/index.js";
-import * as codeFirstSource5 from "./ticket/index.js";
+import * as codeFirstSource5 from "./issue/index.js";
 import * as codeFirstSource6 from "./view/index.js";
 import * as codeFirstSource7 from "./workspace/index.js";
 
@@ -19,7 +19,7 @@ export const DashboardV1 = codeFirstSource1.Dashboard;
 export const InitiativeV1 = codeFirstSource2.Initiative;
 export const PlanV1 = codeFirstSource3.Plan;
 export const ProjectV1 = codeFirstSource4.Project;
-export const TicketV1 = codeFirstSource5.Ticket;
+export const IssueV1 = codeFirstSource5.Issue;
 export const ViewV1 = codeFirstSource6.View;
 export const WorkspaceV1 = codeFirstSource7.Workspace;
 

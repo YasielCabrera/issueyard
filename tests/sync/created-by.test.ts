@@ -1,7 +1,7 @@
-// 03 "Ticket": `createdBy` and `createdAt` on INIT_TICKET are overrides for
+// 03 "Issue": `createdBy` and `createdAt` on INIT_ISSUE are overrides for
 // the bot's imports. A member who sends them gets neither: the index and
 // the activity show the signer as the creator and the operation's time as
-// the creation time. The member creates the ticket on their own device and
+// the creation time. The member creates the issue on their own device and
 // it syncs to the owner; the activity is read from the index's store after
 // the Switchboard stops, since no API field serves it before M5.
 import { PGlite } from "@electric-sql/pglite";
@@ -12,12 +12,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { Issue } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import { testWallet, type TestIdentity } from "../harness/renown/index.js";
 import { freshDataDir } from "../harness/switchboard/index.js";
 import {
@@ -41,7 +41,7 @@ let projectId: string;
 let peer: ClientPeer | undefined;
 
 const LIST = `query ($w: PHID!, $p: PHID) {
-  listTickets(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id createdBy createdByKind createdAt }
   }
 }`;
@@ -68,7 +68,7 @@ afterAll(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-describe("a member's INIT_TICKET with creator overrides", () => {
+describe("a member's INIT_ISSUE with creator overrides", () => {
   // AC 03-7
   it("shows the signer and the operation time in the index and the activity", async () => {
     const owner = tracker!.switchboard.client;
@@ -87,7 +87,7 @@ describe("a member's INIT_TICKET with creator overrides", () => {
         drive,
         AccountV1,
         ProjectV1,
-        TicketV1,
+        IssueV1,
         ViewV1,
         WorkspaceV1,
       ],
@@ -110,8 +110,8 @@ describe("a member's INIT_TICKET with creator overrides", () => {
     );
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
 
-    const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-    const draft = await peer.client.read.newDocument("issueyard/ticket", {
+    const policy = issuePolicy(workspace.rosters, workspace.botAddress);
+    const draft = await peer.client.read.newDocument("issueyard/issue", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;
@@ -120,11 +120,11 @@ describe("a member's INIT_TICKET with creator overrides", () => {
       draft,
     );
     await added.readable;
-    const ticketId = added.documentId;
+    const issueId = added.documentId;
     const someoneElse = testWallet("carol").address.toLowerCase();
     await (
-      await peer.client.write.execute(ticketId, "main", [
-        Ticket.actions.initTicket({
+      await peer.client.write.execute(issueId, "main", [
+        Issue.actions.initIssue({
           projectId,
           title: "Claimed as someone else's",
           description: "",
@@ -143,18 +143,18 @@ describe("a member's INIT_TICKET with creator overrides", () => {
     const row = await until(
       async () => {
         peer!.syncManager.triggerPull(remote);
-        const listed = await tracker!.call<{ listTickets: { rows: Row[] } }>(
+        const listed = await tracker!.call<{ listIssues: { rows: Row[] } }>(
           LIST,
           { w: workspace.workspaceId, p: projectId },
           alice,
         );
-        return listed.data?.listTickets.rows.find((r) => r.id === ticketId);
+        return listed.data?.listIssues.rows.find((r) => r.id === issueId);
       },
       Boolean,
       30_000,
     );
-    const init = (await readOperations(owner, ticketId)).find(
-      (operation) => operation.type === "INIT_TICKET",
+    const init = (await readOperations(owner, issueId)).find(
+      (operation) => operation.type === "INIT_ISSUE",
     )!;
     const signer = bob.address.toLowerCase();
     expect(init.signerAddress).toBe(signer);
@@ -170,8 +170,8 @@ describe("a member's INIT_TICKET with creator overrides", () => {
     peer = undefined;
     await tracker!.stop();
     tracker = undefined;
-    const created = (await activityOf(ticketId)).find(
-      (entry) => entry.type === "ticket_created",
+    const created = (await activityOf(issueId)).find(
+      (entry) => entry.type === "issue_created",
     );
     expect(created).toMatchObject({
       actor_address: signer,
@@ -181,8 +181,8 @@ describe("a member's INIT_TICKET with creator overrides", () => {
   }, 180_000);
 });
 
-/** The `activity` rows of a ticket, from the stopped Switchboard's read-model store. */
-async function activityOf(ticketId: string) {
+/** The `activity` rows of an issue, from the stopped Switchboard's read-model store. */
+async function activityOf(issueId: string) {
   const ph = join(dataDir, ".ph");
   const dir = readdirSync(ph)
     .filter((name) => /read/i.test(name))
@@ -202,8 +202,8 @@ async function activityOf(ticketId: string) {
     }[] = [];
     for (const { table_schema } of schemas) {
       const found = await db.query<(typeof rows)[number]>(
-        `select type, actor_address, actor_kind, at from "${table_schema}".activity where ticket_id = $1 order by at`,
-        [ticketId],
+        `select type, actor_address, actor_kind, at from "${table_schema}".activity where issue_id = $1 order by at`,
+        [issueId],
       );
       rows.push(...found.rows);
     }

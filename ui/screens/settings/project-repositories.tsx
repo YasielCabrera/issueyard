@@ -328,10 +328,10 @@ export function ProjectRepositories(props: {
                     </label>
                     <label className="flex items-center gap-2 text-xs">
                       <Switch
-                        checked={repository.publishNewTickets}
+                        checked={repository.publishNewIssues}
                         disabled={!canEdit}
                         onCheckedChange={(checked) =>
-                          update(repository.id, { publishNewTickets: checked })
+                          update(repository.id, { publishNewIssues: checked })
                         }
                       />
                       {t("github.repository.publishNew")}
@@ -438,7 +438,7 @@ function Field(props: { label: string; children: React.ReactNode }) {
  * Add repository (08 "UI"): a connection, a repository its token reads,
  * the mode, the intake status and the closed-since date, then the label
  * preview and Import. A repository bound before offers to resume its
- * stopped tickets.
+ * stopped issues.
  */
 function AddRepositoryDialog(props: {
   api: GitHubApi;
@@ -528,7 +528,7 @@ function AddRepositoryDialog(props: {
           intakeStatusId: intakeId,
           importClosedSince: closedSince || null,
           isDefault: p.repositories.length === 0,
-          publishNewTickets: true,
+          publishNewIssues: true,
         },
         at: at(),
       }),

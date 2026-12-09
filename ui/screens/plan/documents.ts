@@ -1,12 +1,12 @@
 import type { PlanDocument } from "../../lib/workspace.js";
 
-/** A ticket's plans by number; plans still waiting for one last, by id. */
-export function plansOfTicket(
+/** An issue's plans by number; plans still waiting for one last, by id. */
+export function plansOfIssue(
   plans: readonly PlanDocument[],
-  ticketId: string,
+  issueId: string,
 ): PlanDocument[] {
   return plans
-    .filter((plan) => plan.state.global.ticketId === ticketId)
+    .filter((plan) => plan.state.global.issueId === issueId)
     .sort(
       (a, b) =>
         (a.state.global.number ?? Number.MAX_SAFE_INTEGER) -

@@ -1,5 +1,5 @@
 // Steps through the product's own screens that more than one desktop test
-// takes: onboarding, projects, picking a property and the new-ticket dialog.
+// takes: onboarding, projects, picking a property and the new-issue dialog.
 // A test that only needs data to exist seeds it (./world.ts).
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
@@ -34,20 +34,20 @@ export async function createProject(page: Page, name: string, key: string) {
 }
 
 /**
- * Opens the new-ticket dialog from the header's New ticket. The name is
- * matched exactly: a board column's "New ticket here" shares its start.
+ * Opens the new-issue dialog from the header's New issue. The name is
+ * matched exactly: a board column's "New issue here" shares its start.
  */
-export async function openNewTicket(page: Page) {
+export async function openNewIssue(page: Page) {
   await page
-    .getByRole("button", { name: t("header.newTicket"), exact: true })
+    .getByRole("button", { name: t("header.newIssue"), exact: true })
     .click();
 }
 
-/** Types `title` into the open new-ticket dialog and creates it with Enter. */
-export async function newTicket(page: Page, title: string) {
-  const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
-  await dialog.getByLabel(t("ticket.title"), { exact: true }).fill(title);
-  await dialog.getByLabel(t("ticket.title"), { exact: true }).press("Enter");
+/** Types `title` into the open new-issue dialog and creates it with Enter. */
+export async function newIssue(page: Page, title: string) {
+  const dialog = page.getByRole("dialog", { name: t("issue.new.title") });
+  await dialog.getByLabel(t("issue.title"), { exact: true }).fill(title);
+  await dialog.getByLabel(t("issue.title"), { exact: true }).press("Enter");
   await expect(dialog).toHaveCount(0);
 }
 
@@ -82,7 +82,7 @@ export async function anotherProject(
   await expect(page.getByText(name)).toBeVisible();
 }
 
-export type TicketSpec = {
+export type IssueSpec = {
   title: string;
   /** The status's name, as the picker lists it. */
   status: string;
@@ -90,29 +90,29 @@ export type TicketSpec = {
 };
 
 /**
- * Creates each ticket from the header's New ticket on the project's page,
+ * Creates each issue from the header's New issue on the project's page,
  * picking its status and priority in the dialog, and waits for its key.
  */
-export async function createTickets(
+export async function createIssues(
   page: Page,
   slug: string,
   key: string,
-  tickets: TicketSpec[],
+  issues: IssueSpec[],
 ) {
   await page.goto(`/${slug}/${key}`);
-  for (const ticket of tickets) {
+  for (const issue of issues) {
     await page
-      .getByRole("button", { name: t("header.newTicket"), exact: true })
+      .getByRole("button", { name: t("header.newIssue"), exact: true })
       .click();
-    const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
-    await pick(page, dialog, t("ticket.property.status"), ticket.status);
-    if (ticket.high)
+    const dialog = page.getByRole("dialog", { name: t("issue.new.title") });
+    await pick(page, dialog, t("issue.property.status"), issue.status);
+    if (issue.high)
       await pick(
         page,
         dialog,
-        t("ticket.property.priority"),
+        t("issue.property.priority"),
         t("priority.high"),
       );
-    await newTicket(page, ticket.title);
+    await newIssue(page, issue.title);
   }
 }

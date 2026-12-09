@@ -1,7 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import {
   ALICE,
@@ -23,10 +23,10 @@ const REF = "attachment://v1:abc123";
 
 async function seeded() {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
   const docs = documents();
-  const index = new TicketIndex(
-    TicketIndex.getNamespace("d"),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace("d"),
     {},
     store,
     "d",
@@ -36,9 +36,9 @@ async function seeded() {
   await index.onOperations([
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),
-    docs.initTicket("t1", "p1"),
+    docs.initIssue("t1", "p1"),
     docs.assignNumber("t1", 42),
-    docs.ticketOp("t1", "ADD_ATTACHMENT", (s) =>
+    docs.issueOp("t1", "ADD_ATTACHMENT", (s) =>
       (s.attachments as unknown[]).push({ id: "a1", ref: REF, name: "x.png" }),
     ),
   ]);
@@ -100,8 +100,8 @@ describe("plan index rows and reads", () => {
       ),
     ]);
 
-    const [row] = await plans.ticketPlans(store, scope, {
-      ticketId: "t1",
+    const [row] = await plans.issuePlans(store, scope, {
+      issueId: "t1",
       includeArchived: false,
     });
     expect(row).toMatchObject({
@@ -111,12 +111,12 @@ describe("plan index rows and reads", () => {
       openCommentCount: 1,
       attachmentIds: [],
     });
-    const ticket = await store
-      .selectFrom("tickets")
+    const issue = await store
+      .selectFrom("issues")
       .select(["open_plan_comment_count"])
       .where("id", "=", "t1")
       .executeTakeFirstOrThrow();
-    expect(ticket.open_plan_comment_count).toBe(1);
+    expect(issue.open_plan_comment_count).toBe(1);
 
     const revisions = await plans.planRevisions(store, scope, {
       planId: "p-1",
@@ -154,22 +154,22 @@ describe("plan index rows and reads", () => {
     await index.onOperations([
       docs.initPlan("p-1", "t1", { body: `See ![shot](${REF})` }),
     ]);
-    const [row] = await plans.ticketPlans(store, scope, {
-      ticketId: "t1",
+    const [row] = await plans.issuePlans(store, scope, {
+      issueId: "t1",
       includeArchived: true,
     });
     expect(row.attachmentIds).toEqual(["a1"]);
 
     await index.onOperations([
       docs.deletePlan("p-1"),
-      docs.ticketOp("t1", "UNREGISTER_PLAN", () => undefined, {
+      docs.issueOp("t1", "UNREGISTER_PLAN", () => undefined, {
         input: { planId: "p-1", number: 1 },
         signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
       }),
     ]);
     expect(
-      await plans.ticketPlans(store, scope, {
-        ticketId: "t1",
+      await plans.issuePlans(store, scope, {
+        issueId: "t1",
         includeArchived: true,
       }),
     ).toEqual([]);
@@ -179,7 +179,7 @@ describe("plan index rows and reads", () => {
       .execute();
     expect(left).toEqual([]);
     const activity = await plans.planActivity(store, scope, {
-      ticketId: "t1",
+      issueId: "t1",
       first: 50,
     });
     expect(
@@ -189,7 +189,7 @@ describe("plan index rows and reads", () => {
     ).toEqual([["plan_deleted", "p-1"]]);
   });
 
-  it("resolves plan refs through the ticket's current, moved and provisional keys", async () => {
+  it("resolves plan refs through the issue's current, moved and provisional keys", async () => {
     const { store, docs, index, scope } = await seeded();
     await index.onOperations([
       docs.initPlan("plan-abc", "t1"),
@@ -198,7 +198,7 @@ describe("plan index rows and reads", () => {
         signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
       }),
     ]);
-    const plan = { kind: "PLAN", ticketId: "t1", planId: "plan-abc" };
+    const plan = { kind: "PLAN", issueId: "t1", planId: "plan-abc" };
     for (const ref of ["IY-42/P2", "iy-42/p2", "IY-42/P·plan", "plan-abc"])
       expect(await reads.resolveRef(store, scope, ref), ref).toMatchObject(
         plan,

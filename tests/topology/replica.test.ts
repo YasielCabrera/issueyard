@@ -19,7 +19,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
     async () => {
       const { topologyWorld, eventually } = await import("./world.ts");
       const steps = await import("./replica-steps.ts");
-      const { Ticket } = await import("../../document-models/ticket/index.ts");
+      const { Issue } = await import("../../document-models/issue/index.ts");
       const world = await topologyWorld();
       const { a } = world.desktops;
       const alice = a.owner;
@@ -31,24 +31,24 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         hosted.driveId,
       );
       try {
-        const write = await steps.ticketWriter(owner, hosted);
-        const tickets: string[] = [];
-        for (let n = 1; n <= 4; n += 1) tickets.push(await write(`seed ${n}`));
+        const write = await steps.issueWriter(owner, hosted);
+        const issues: string[] = [];
+        for (let n = 1; n <= 4; n += 1) issues.push(await write(`seed ${n}`));
 
         await steps.attach(a, world.homeUrl, hosted.driveId);
         const numbered = (rows: Row[], count: number) =>
           rows.filter((row) => row.key).length === count ? rows : undefined;
-        await eventually("the seeded tickets in desktop A's index", async () =>
+        await eventually("the seeded issues in desktop A's index", async () =>
           numbered(await steps.rowsAt(a.url, alice, hosted.workspaceId), 4),
         );
 
-        // A day on the owner: new tickets and a run of edits.
-        for (let n = 5; n <= 14; n += 1) tickets.push(await write(`day ${n}`));
+        // A day on the owner: new issues and a run of edits.
+        for (let n = 5; n <= 14; n += 1) issues.push(await write(`day ${n}`));
         for (let round = 0; round < 8; round += 1) {
-          for (const id of tickets.slice(0, 6)) {
+          for (const id of issues.slice(0, 6)) {
             await (
               await owner.peer.client.write.execute(id, "main", [
-                Ticket.actions.setTitle({
+                Issue.actions.setTitle({
                   title: `edit ${round} of ${id.slice(0, 4)}`,
                   at: new Date().toISOString(),
                 }),
@@ -75,7 +75,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           hosted.workspaceId,
           hosted.projectId,
           ...Object.values(workspace!.rosters),
-          ...tickets,
+          ...issues,
         ];
         owner.pull();
         await new Promise((resolve) => setTimeout(resolve, 5_000));
@@ -93,13 +93,13 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
 
   // AC 05-34
   it(
-    "shows a ticket made on a desktop cut off from its owner without a number, opens current and moved keys, and shows the owner's number after reconnecting",
+    "shows an issue made on a desktop cut off from its owner without a number, opens current and moved keys, and shows the owner's number after reconnecting",
     { tags: ["slow"], timeout: 900_000 },
     async () => {
       const { topologyWorld, eventually } = await import("./world.ts");
       const steps = await import("./replica-steps.ts");
       const { startGateway } = await import("./replica-gateway.ts");
-      const { Ticket } = await import("../../document-models/ticket/index.ts");
+      const { Issue } = await import("../../document-models/issue/index.ts");
       const world = await topologyWorld();
       const { a } = world.desktops;
       const alice = a.owner;
@@ -117,7 +117,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
       );
       let desktopA: Awaited<ReturnType<typeof steps.connect>> | undefined;
       try {
-        const write = await steps.ticketWriter(owner, hosted);
+        const write = await steps.issueWriter(owner, hosted);
         const moved = await write("will move");
         const kept = await write("stays");
         const keyOf = async (id: string) =>
@@ -135,7 +135,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
         }>(owner, other);
         await (
           await owner.peer.client.write.execute(moved, "main", [
-            Ticket.actions.moveToProject({
+            Issue.actions.moveToProject({
               projectId: other,
               statusId: target!.statuses.find(
                 (status) => status.category === "UNSTARTED",
@@ -146,7 +146,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           ])
         ).readable;
         const currentKey = await eventually(
-          "the moved ticket's new number",
+          "the moved issue's new number",
           async () => {
             const key = (
               await steps.rowsAt(world.homeUrl, alice, hosted.workspaceId)
@@ -157,7 +157,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
 
         await steps.attach(a, gateway.url, hosted.driveId);
         await eventually(
-          "both tickets numbered in desktop A's index",
+          "both issues numbered in desktop A's index",
           async () => {
             const found = await steps.rowsAt(a.url, alice, hosted.workspaceId);
             return found.filter((row) => row.key).length === 2 &&
@@ -174,9 +174,9 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           `${a.url}/graphql`,
           hosted.driveId,
         );
-        const writeOnA = await steps.ticketWriter(desktopA, hosted);
+        const writeOnA = await steps.issueWriter(desktopA, hosted);
         const created = await writeOnA("made while offline");
-        await eventually("the ticket in desktop A's index", async () =>
+        await eventually("the issue in desktop A's index", async () =>
           (await steps.rowsAt(a.url, alice, hosted.workspaceId)).find(
             (row) => row.id === created,
           ),
@@ -196,21 +196,21 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           hosted.workspaceId,
           currentKey,
         );
-        expect(current).toMatchObject({ kind: "TICKET", ticketId: moved });
+        expect(current).toMatchObject({ kind: "ISSUE", issueId: moved });
         const former = await steps.resolveAt(
           a.url,
           alice,
           hosted.workspaceId,
           formerKey,
         );
-        expect(former).toMatchObject({ kind: "MOVED", ticketId: moved });
+        expect(former).toMatchObject({ kind: "MOVED", issueId: moved });
         const stays = await steps.resolveAt(
           a.url,
           alice,
           hosted.workspaceId,
           keptKey,
         );
-        expect(stays).toMatchObject({ kind: "TICKET", ticketId: kept });
+        expect(stays).toMatchObject({ kind: "ISSUE", issueId: kept });
         const provisional = await steps.resolveAt(
           a.url,
           alice,
@@ -218,8 +218,8 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           `OF-·${created.slice(0, 4)}`,
         );
         expect(provisional).toMatchObject({
-          kind: "TICKET",
-          ticketId: created,
+          kind: "ISSUE",
+          issueId: created,
         });
 
         gateway.resume();
@@ -266,7 +266,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
           body: JSON.stringify({
             workspaceId: hosted.workspaceId,
             label: "Claude Code",
-            access: "tickets",
+            access: "issues",
             mayPostToGitHub: false,
             defaultProjectId: null,
           }),

@@ -4,7 +4,7 @@ export const onboardingStrings = {
   "onboarding.account.failed.title": "Your account couldn't be set up",
   "onboarding.workspace.title": "Create your workspace",
   "onboarding.workspace.body":
-    "A workspace holds your projects and their tickets.",
+    "A workspace holds your projects and their issues.",
   "onboarding.workspace.name": "Workspace name",
   "onboarding.workspace.namePlaceholder": "Acme",
   "onboarding.workspace.slug": "Slug",

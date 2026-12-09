@@ -1,6 +1,6 @@
 import { deletedDocumentId } from "@powerhousedao/shared/processors";
 import type { Action, OperationWithContext } from "document-model";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   DOCUMENT_TYPES,
   actionType,
@@ -26,7 +26,7 @@ export type PlanningHost = {
 
 /**
  * 09 PL4: after a cycle or an initiative is deleted, `SET_CYCLE` and
- * `SET_INITIATIVE` with null go to each of its tickets. One run per deleting
+ * `SET_INITIATIVE` with null go to each of its issues. One run per deleting
  * operation, on the Switchboard that owns the workspace.
  */
 export async function planningCleanup(
@@ -48,22 +48,22 @@ export async function planningCleanup(
       !(await host.claim(entry.operation.id))
     )
       return;
-    for (const ticket of await host.index.ticketsInCycle(documentId, id))
-      await host.send(ticket.id, [
-        Ticket.actions.setCycle({ cycleId: null, at }),
+    for (const issue of await host.index.issuesInCycle(documentId, id))
+      await host.send(issue.id, [
+        Issue.actions.setCycle({ cycleId: null, at }),
       ]);
   } else if (documentType === DOCUMENT_TYPES.initiative) {
     if (deletedDocumentId(entry) === undefined) return;
-    const tickets = await host.index.ticketsInInitiative(documentId);
+    const issues = await host.index.issuesInInitiative(documentId);
     if (
-      tickets.length === 0 ||
-      !(await host.owned(tickets[0].project_id)) ||
+      issues.length === 0 ||
+      !(await host.owned(issues[0].project_id)) ||
       !(await host.claim(entry.operation.id))
     )
       return;
-    for (const ticket of tickets)
-      await host.send(ticket.id, [
-        Ticket.actions.setInitiative({ initiativeId: null, at }),
+    for (const issue of issues)
+      await host.send(issue.id, [
+        Issue.actions.setInitiative({ initiativeId: null, at }),
       ]);
   }
 }

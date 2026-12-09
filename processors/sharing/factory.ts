@@ -44,7 +44,7 @@ export const sharingFactoryBuilder: ProcessorFactoryBuilder = (
   })();
   opened.catch(() => undefined);
   // No processor is registered: nothing here reacts to an operation, and a
-  // registered one stalls `ticket-index` on a replica's reactor (S1 re-run on
+  // registered one stalls `issue-index` on a replica's reactor (S1 re-run on
   // cf47908: the replica's index stops following the owner). The factory
   // only opens the tables.
   return async () => {

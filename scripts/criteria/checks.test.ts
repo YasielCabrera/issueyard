@@ -25,7 +25,7 @@ describe("JSX literals", () => {
         "export const A = () => (",
         '  <div title={open ? "Close" : "Open"}>',
         "    Board",
-        '    {"Tickets"}',
+        '    {"Issues"}',
         '    <input placeholder="Search" alt="x" aria-label={`Find`} className="flex" />',
         "  </div>",
         ");",
@@ -38,7 +38,7 @@ describe("JSX literals", () => {
       expect.stringMatching(/^ui\/screens\/board\.tsx:2: title="Open"/),
       expect.stringMatching(/^ui\/screens\/board\.tsx:3: JSX text "Board"/),
       expect.stringMatching(
-        /^ui\/screens\/board\.tsx:4: JSX string literal "Tickets"/,
+        /^ui\/screens\/board\.tsx:4: JSX string literal "Issues"/,
       ),
       expect.stringMatching(/^ui\/screens\/board\.tsx:5: placeholder="Search"/),
       expect.stringMatching(/^ui\/screens\/board\.tsx:5: aria-label="Find"/),
@@ -106,7 +106,7 @@ describe("import boundaries", () => {
   // AC 17-9
   it("fails on document-models/ importing ui/, processors/ or subgraphs/, and on packages/ importing the root", () => {
     const root = repo({
-      "document-models/ticket/v1/reducer.ts": [
+      "document-models/issue/v1/reducer.ts": [
         'import { a } from "../../../ui/strings/en.ts";',
         'import { b } from "processors/allocator";',
         'export { c } from "../../../subgraphs/issueyard/schema.ts";',
@@ -115,7 +115,7 @@ describe("import boundaries", () => {
         'import { f } from "document-model";',
       ].join("\n"),
       "packages/filters/src/index.ts": [
-        'import { g } from "../../../document-models/ticket/index.ts";',
+        'import { g } from "../../../document-models/issue/index.ts";',
         'import { h } from "issueyard/document-models";',
         'import { i } from "@issueyard/activity";',
         'import { j } from "../../activity/src/index.ts";',
@@ -123,13 +123,13 @@ describe("import boundaries", () => {
     });
     expect(checkImportBoundaries(root).failures).toEqual([
       expect.stringMatching(
-        /^document-models\/ticket\/v1\/reducer\.ts:1: imports "..\/..\/..\/ui\/strings\/en.ts"/,
+        /^document-models\/issue\/v1\/reducer\.ts:1: imports "..\/..\/..\/ui\/strings\/en.ts"/,
       ),
       expect.stringMatching(
-        /^document-models\/ticket\/v1\/reducer\.ts:2: imports "processors\/allocator"/,
+        /^document-models\/issue\/v1\/reducer\.ts:2: imports "processors\/allocator"/,
       ),
       expect.stringMatching(
-        /^document-models\/ticket\/v1\/reducer\.ts:3: imports "..\/..\/..\/subgraphs/,
+        /^document-models\/issue\/v1\/reducer\.ts:3: imports "..\/..\/..\/subgraphs/,
       ),
       expect.stringMatching(
         /^packages\/filters\/src\/index\.ts:1: imports .*never import the root/,
@@ -150,9 +150,8 @@ describe("import boundaries", () => {
       "ui/screens/board.tsx":
         'import { x } from "../../processors/allocator/index.ts";',
       "editors/workspace-app/editor.tsx":
-        'import { y } from "document-models/ticket";',
-      "editors/ticket/editor.tsx":
-        'import { y } from "document-models/ticket";',
+        'import { y } from "document-models/issue";',
+      "editors/issue/editor.tsx": 'import { y } from "document-models/issue";',
       "tests/sync/spike.test.ts":
         'import { z } from "../../spikes/q18/model.ts";',
       "scripts/seed/spike.ts": 'import { z } from "../../spikes/q18/model.ts";',
@@ -190,7 +189,7 @@ describe("import boundaries", () => {
 
 describe("error catalog", () => {
   const specs = {
-    "docs/specs/05-tickets.md": [
+    "docs/specs/05-issues.md": [
       "## Operation inputs and errors",
       "",
       "| Operation | Input | Errors |",

@@ -16,7 +16,7 @@ import { resetAccountSession } from "../../ui/lib/account.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
-import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
+import { useIssueList } from "../../ui/screens/views/data/use-issue-list.js";
 import { matchContext } from "../../ui/screens/views/model/filters.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
@@ -60,7 +60,7 @@ describe("GitHub in the views", () => {
     }) {
       const value = useViewEdits({
         data: workspace,
-        list: useTicketList(null),
+        list: useIssueList(null),
         scope: { kind: "project", projectId: IY.id },
       });
       useEffect(() => {
@@ -85,11 +85,11 @@ describe("GitHub in the views", () => {
     const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getAllByText(
-        t("ticket.github.closes", { ref: "acme/api#12" }),
+        t("issue.github.closes", { ref: "acme/api#12" }),
       ),
     ).toHaveLength(1);
     expect(reactor.writes).toHaveLength(0);
-    fireEvent.click(within(dialog).getByText(t("ticket.github.stateContinue")));
+    fireEvent.click(within(dialog).getByText(t("issue.github.stateContinue")));
     await act(() => done);
     await waitFor(() => expect(reactor.writes).toHaveLength(3));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -117,10 +117,10 @@ describe("GitHub in the views", () => {
   });
 
   // AC 06-27
-  it("shows the linked ticket first for acme/api#12 and its GitHub URL in the palette", async () => {
+  it("shows the linked issue first for acme/api#12 and its GitHub URL in the palette", async () => {
     const index = new FakeIndexApi();
     const wanted = row({
-      title: "Linked ticket",
+      title: "Linked issue",
       githubRepo: "acme/api",
       githubNumber: 12,
     });
@@ -136,7 +136,7 @@ describe("GitHub in the views", () => {
         </>
       ),
     });
-    await screen.findByRole("button", { name: /Linked ticket/ });
+    await screen.findByRole("button", { name: /Linked issue/ });
     for (const typed of [
       "acme/api#12",
       "https://github.com/acme/api/issues/12",
@@ -148,7 +148,7 @@ describe("GitHub in the views", () => {
       });
       await waitFor(() =>
         expect(within(palette).getAllByRole("option")[0].textContent).toContain(
-          "Linked ticket",
+          "Linked issue",
         ),
       );
       fireEvent.keyDown(window, { key: "k", ctrlKey: true, metaKey: true });

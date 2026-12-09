@@ -43,12 +43,12 @@ import { errorCodeOf } from "../../lib/errors.js";
 import { paths, useGo } from "../../lib/links.js";
 import { atLeast, type PlanDocument } from "../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
-import { actorLabel, useFailureMatching } from "../ticket/activity-view.js";
-import type { Operation } from "../ticket/activity.js";
-import { attachFiles, useAttachmentService } from "../ticket/attachments.js";
-import { journal } from "../ticket/journal.js";
-import type { MarkdownContext } from "../ticket/markdown.js";
-import { keyOf, type TicketScope } from "../ticket/scope.js";
+import { actorLabel, useFailureMatching } from "../issue/activity-view.js";
+import type { Operation } from "../issue/activity.js";
+import { attachFiles, useAttachmentService } from "../issue/attachments.js";
+import { journal } from "../issue/journal.js";
+import type { MarkdownContext } from "../issue/markdown.js";
+import { keyOf, type IssueScope } from "../issue/scope.js";
 import { draftAnchor, passageRange, selectionDraft } from "./anchors.js";
 import {
   PlanBodyEditor,
@@ -82,7 +82,7 @@ function storedWidth() {
 
 /** The plan page (07 "Plan page"; 12 §5.4). */
 export function PlanScreen(props: {
-  scope: TicketScope;
+  scope: IssueScope;
   plan: PlanDocument;
   dispatch: Dispatch<PlanAction>;
   operations: Operation[];
@@ -100,8 +100,8 @@ export function PlanScreen(props: {
   const now = props.now ?? new Date();
   const state = plan.state.global;
   const planId = plan.header.id;
-  const ticketKey = keyOf(scope, scope.ticket);
-  const ref = planRef(ticketKey, state.number, planId);
+  const issueKey = keyOf(scope, scope.issue);
+  const ref = planRef(issueKey, state.number, planId);
   const member = atLeast(scope.role, "member");
   const archived = state.status === "ARCHIVED";
   const canEdit = member && !archived;
@@ -138,17 +138,17 @@ export function PlanScreen(props: {
   const segment = planPathSegment(state.number, planId);
   useEffect(() => {
     if (state.number == null || props.embedded) return;
-    const here = paths.plan(scope.slug, ticketKey, segment);
+    const here = paths.plan(scope.slug, issueKey, segment);
     if (decodeURIComponent(window.location.pathname) !== here)
       go(here, { replace: true });
-  }, [go, props.embedded, scope.slug, segment, state.number, ticketKey]);
+  }, [go, props.embedded, scope.slug, segment, state.number, issueKey]);
 
   const context: MarkdownContext = {
     slug: scope.slug,
-    ticketId: scope.ticket.header.id,
+    issueId: scope.issue.header.id,
     projects: scope.projects,
-    tickets: scope.tickets,
-    attachments: scope.ticket.state.global.attachments,
+    issues: scope.issues,
+    attachments: scope.issue.state.global.attachments,
     keyOf: (x) => keyOf(scope, x),
     members: scope.workspace.state.global.members,
   };
@@ -338,8 +338,8 @@ export function PlanScreen(props: {
   const copy = (text: string) =>
     void navigator.clipboard
       .writeText(text)
-      .then(() => toast(t("ticket.copied")));
-  const link = `${window.location.origin}${paths.plan(scope.slug, ticketKey, segment)}`;
+      .then(() => toast(t("issue.copied")));
+  const link = `${window.location.origin}${paths.plan(scope.slug, issueKey, segment)}`;
 
   const deletePlan = async () => {
     setDeleting(false);
@@ -349,7 +349,7 @@ export function PlanScreen(props: {
         workspaceId: scope.workspace.header.id,
         documentId: planId,
       });
-      go(paths.ticket(scope.slug, ticketKey));
+      go(paths.issue(scope.slug, issueKey));
     } catch {
       toast.error(t("plan.delete.failed"));
     }
@@ -357,7 +357,7 @@ export function PlanScreen(props: {
 
   const onFiles = (files: File[]) =>
     attachFiles(files, {
-      documentId: scope.ticket.header.id,
+      documentId: scope.issue.header.id,
       service,
       dispatch: (action) => dispatchAsync(scope.dispatch, action),
     });
@@ -798,7 +798,7 @@ type Content = { title: string; body: string };
  * resolved, checked by default.
  */
 function LostEdit(props: {
-  scope: TicketScope;
+  scope: IssueScope;
   plan: PlanDocument;
   operations: Operation[];
   entry: NonNullable<ReturnType<typeof journal.stalePlan>>;

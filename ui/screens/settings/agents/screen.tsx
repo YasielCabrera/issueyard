@@ -371,7 +371,7 @@ export function AgentsSettings(props: AgentsSettingsProps) {
                         }),
                         agent.access === "READ_ONLY"
                           ? t("settings.agents.access.readOnly")
-                          : t("settings.agents.access.tickets"),
+                          : t("settings.agents.access.issues"),
                         lastUsed
                           ? t("settings.agents.lastUsed", {
                               when: formatRelative(new Date(lastUsed), now()),
@@ -425,7 +425,7 @@ function PairingForm(props: {
   onSubmit: (input: NewPairing) => void;
 }) {
   const [label, setLabel] = useState("");
-  const [access, setAccess] = useState<NewPairing["access"]>("tickets");
+  const [access, setAccess] = useState<NewPairing["access"]>("issues");
   const [project, setProject] = useState(NO_PROJECT);
   const [github, setGithub] = useState(false);
   return (
@@ -465,8 +465,8 @@ function PairingForm(props: {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="tickets">
-              {t("settings.agents.access.tickets")}
+            <SelectItem value="issues">
+              {t("settings.agents.access.issues")}
             </SelectItem>
             <SelectItem value="read-only">
               {t("settings.agents.access.readOnly")}

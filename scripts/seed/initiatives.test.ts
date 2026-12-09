@@ -1,7 +1,7 @@
 /** @module-tag slow */
 // 16 "Shared harnesses": `--initiatives` adds two initiatives over the seeded
-// projects, with target dates and linked tickets, through the product's own
-// paths: the index lists them with the tickets that were linked.
+// projects, with target dates and linked issues, through the product's own
+// paths: the index lists them with the issues that were linked.
 import { expect, it } from "vitest";
 import { startSeededTracker } from "../../tests/harness/seed/index.js";
 import { until } from "../../tests/harness/tracker/index.js";
@@ -17,7 +17,7 @@ type Listed = {
   }[];
 };
 
-it("seeds two initiatives that the index lists with their linked tickets", async () => {
+it("seeds two initiatives that the index lists with their linked issues", async () => {
   const tracker = await startSeededTracker(11);
   try {
     const owner = await tracker.identity("alice");
@@ -31,7 +31,7 @@ it("seeds two initiatives that the index lists with their linked tickets", async
           timeline: tracker.timeline,
         },
       },
-      { seed: 11, tickets: 4, projects: 2, members: 0, initiatives: true },
+      { seed: 11, issues: 4, projects: 2, members: 0, initiatives: true },
     );
     const list = async () => {
       const response = await fetch(

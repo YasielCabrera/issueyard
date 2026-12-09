@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { activityFor, ruleText, type TicketFields } from "./index.js";
+import { activityFor, ruleText, type IssueFields } from "./index.js";
 
-const ticket = (parentId: string | null): TicketFields => ({
+const issue = (parentId: string | null): IssueFields => ({
   projectId: "p1",
   number: 1,
   title: "A",
@@ -23,8 +23,8 @@ const cleared = (reason: string | null) =>
       signerAddress: "0xbot",
       reason,
     },
-    ticket("t2"),
-    ticket(null),
+    issue("t2"),
+    issue(null),
   );
 
 describe("the activity of a parent the bot cleared", () => {
@@ -46,7 +46,7 @@ describe("the activity of a parent the bot cleared", () => {
   });
 });
 
-describe("the activity of a ticket the bot archived", () => {
+describe("the activity of an issue the bot archived", () => {
   const archived = (reason: string | null) =>
     activityFor(
       {
@@ -55,8 +55,8 @@ describe("the activity of a ticket the bot archived", () => {
         signerAddress: "0xbot",
         reason,
       },
-      ticket(null),
-      ticket(null),
+      issue(null),
+      issue(null),
     )!;
 
   it("says it was automatic, with the days and the status when they are known", () => {
@@ -92,8 +92,8 @@ describe("the excerpt of a comment", () => {
   const comment = (type: string, input: Record<string, unknown>) =>
     activityFor(
       { type, input, signerAddress: "0xalice", reason: null },
-      ticket(null),
-      ticket(null),
+      issue(null),
+      issue(null),
     )!;
 
   it("keeps the first line of an added comment, cut at 140 characters", () => {

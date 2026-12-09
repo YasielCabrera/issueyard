@@ -1,8 +1,8 @@
 /**
- * The tracker dataset: a workspace with projects and numbered tickets,
+ * The tracker dataset: a workspace with projects and numbered issues,
  * built through the product's own paths. The owner's account and every
- * workspace and project come from the index mutations. Each ticket is born
- * with the ticket template and gets INIT_TICKET through the reactor
+ * workspace and project come from the index mutations. Each issue is born
+ * with the issue template and gets INIT_ISSUE through the reactor
  * subgraph, sent by the owner (in ADMINS on a desktop) and signed by the
  * Switchboard; the allocator numbers it. Extra members are written into the
  * members roster as the bot, and roster sync admits them.
@@ -15,8 +15,8 @@ import {
   CLIENT_VERSION_HEADER,
 } from "../../packages/agent-client/src/version.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
-import { Ticket } from "../../document-models/ticket/index.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { Issue } from "../../document-models/issue/index.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import type {
   RenownDouble,
   TestIdentity,
@@ -31,11 +31,11 @@ import { createRng } from "./rng.js";
 
 export type TrackerSeed = {
   seed: number;
-  tickets: number;
+  issues: number;
   projects: number;
   /** Extra members written into the members roster. */
   members: number;
-  /** Dataset steps that run after the tickets are numbered; each is off by default. */
+  /** Dataset steps that run after the issues are numbered; each is off by default. */
   cycles?: boolean;
   initiatives?: boolean;
   burnup?: boolean;
@@ -63,7 +63,7 @@ const VERBS = ["Fix", "Add", "Polish", "Speed up", "Remove", "Document"];
 const PRIORITIES = ["URGENT", "HIGH", "MEDIUM", "LOW", "NONE"] as const;
 
 const LIST = `query ($w: PHID!, $p: PHID, $after: String) {
-  listTickets(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }, first: 500, after: $after) {
+  listIssues(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }, first: 500, after: $after) {
     rows { id key } hasMore endCursor
   }
 }`;
@@ -96,42 +96,42 @@ async function must<T>(
   return data;
 }
 
-/** Every listed ticket of a project, by its keys. */
+/** Every listed issue of a project, by its keys. */
 async function listed(call: Call, workspaceId: string, projectId: string) {
   const keys: (string | null)[] = [];
   let after: string | null = null;
   for (;;) {
     const page: {
-      listTickets: {
+      listIssues: {
         rows: { key: string | null }[];
         hasMore: boolean;
         endCursor: string | null;
       };
     } = await must(
-      "listTickets",
+      "listIssues",
       call(LIST, { w: workspaceId, p: projectId, after }),
     );
-    keys.push(...page.listTickets.rows.map((row) => row.key));
-    if (!page.listTickets.hasMore) return keys;
-    after = page.listTickets.endCursor;
+    keys.push(...page.listIssues.rows.map((row) => row.key));
+    if (!page.listIssues.hasMore) return keys;
+    after = page.listIssues.endCursor;
   }
 }
 
 /**
- * A seeded run in this process (tests/harness/seed/): tickets are created
+ * A seeded run in this process (tests/harness/seed/): issues are created
  * through the Switchboard's own client from actions the timeline stamps,
  * as the reactor subgraph would create them with ids of its own.
  */
 export type InProcess = { client: IReactorClient; timeline: SeedTimeline };
 
-async function createStampedTicket(
+async function createStampedIssue(
   inProcess: InProcess,
   driveId: string,
   policy: unknown,
   init: (at: string, revisionId: string) => Action,
 ): Promise<string> {
   const { client, timeline } = inProcess;
-  const draft = await client.read.newDocument("issueyard/ticket", {
+  const draft = await client.read.newDocument("issueyard/issue", {
     name: "",
   });
   (draft.state as { auth?: unknown }).auth = policy;
@@ -258,14 +258,14 @@ export async function seedTracker(
       project.statuses.find((s) => s.category === "UNSTARTED")!.id,
     );
   }
-  const policy = ticketPolicy(workspace.rosters, workspace.switchboard.address);
-  const ticketIds: { id: string; projectId: string }[] = [];
-  for (let n = 0; n < options.tickets; n += 1) {
+  const policy = issuePolicy(workspace.rosters, workspace.switchboard.address);
+  const issueIds: { id: string; projectId: string }[] = [];
+  for (let n = 0; n < options.issues; n += 1) {
     const projectId = projectIds[n % projectIds.length];
     const title = `${rng.pick(VERBS)} ${rng.pick(WORDS)} ${rng.pick(WORDS)}`;
     const priority = rng.pick(PRIORITIES);
     const init = (at: string, revisionId: string) =>
-      Ticket.actions.initTicket({
+      Issue.actions.initIssue({
         projectId,
         title,
         description: "",
@@ -277,8 +277,8 @@ export async function seedTracker(
         at,
       } as never);
     if (target.inProcess) {
-      ticketIds.push({
-        id: await createStampedTicket(
+      issueIds.push({
+        id: await createStampedIssue(
           target.inProcess,
           createWorkspace.driveId,
           policy,
@@ -287,8 +287,8 @@ export async function seedTracker(
         projectId,
       });
     } else {
-      // Born with the ticket template, as every client creates a ticket (04).
-      const draft = Ticket.utils.createDocument();
+      // Born with the issue template, as every client creates an issue (04).
+      const draft = Issue.utils.createDocument();
       (draft.state as { auth?: unknown }).auth = policy;
       const { createDocument } = await reactor<{
         createDocument: { id: string };
@@ -296,7 +296,7 @@ export async function seedTracker(
         `mutation ($document: JSONObject!, $parent: String) { createDocument(document: $document, parentIdOrSlug: $parent) { id } }`,
         { document: draft, parent: createWorkspace.driveId },
       );
-      ticketIds.push({ id: createDocument.id, projectId });
+      issueIds.push({ id: createDocument.id, projectId });
       const action = init(new Date().toISOString(), generateId());
       await reactor(
         `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
@@ -314,7 +314,7 @@ export async function seedTracker(
         },
       );
     }
-    if ((n + 1) % 50 === 0) log(`created ${n + 1}/${options.tickets}`);
+    if ((n + 1) % 50 === 0) log(`created ${n + 1}/${options.issues}`);
   }
 
   const members: string[] = [];
@@ -331,7 +331,7 @@ export async function seedTracker(
     members.push(member.address.toLowerCase());
   }
 
-  // Wait for the owner to number every ticket.
+  // Wait for the owner to number every issue.
   const deadline = Date.now() + 120_000;
   let numbered = 0;
   let total = 0;
@@ -343,7 +343,7 @@ export async function seedTracker(
       total += keys.length;
       numbered += keys.filter((key) => key !== null).length;
     }
-    if (numbered === options.tickets || Date.now() > deadline) break;
+    if (numbered === options.issues || Date.now() > deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
   const context: SeedContext = {
@@ -352,7 +352,7 @@ export async function seedTracker(
     workspaceId: createWorkspace.workspaceId,
     driveId: createWorkspace.driveId,
     projects: projectIds,
-    ticketIds,
+    issueIds,
     rng,
     timeline: target.inProcess?.timeline,
     reactor,

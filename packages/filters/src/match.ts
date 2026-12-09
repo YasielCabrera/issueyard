@@ -1,13 +1,13 @@
 /**
  * The client-side matcher of 06 "Live refresh": the same filter set the
- * SQL builder compiles, evaluated over one ticket row the client holds, so
+ * SQL builder compiles, evaluated over one issue row the client holds, so
  * an overlay row leaves a column the moment it stops matching. The parity
  * tests run one table of cases through both.
  */
 import { effective, resolveDay, type FilterContext } from "./sql.js";
 import type { FilterCondition, FilterSet } from "./schema.js";
 
-/** What the client knows of one ticket, from its documents or its last index row. */
+/** What the client knows of one issue, from its documents or its last index row. */
 export type MatchRow = {
   id: string;
   projectId: string;
@@ -26,14 +26,14 @@ export type MatchRow = {
   createdByKind: string;
   labels: readonly { id: string; name: string }[];
   cycleId: string | null;
-  /** False when the ticket's project no longer lists `cycleId`; the ticket then counts as "No cycle" (09). Defaults to true. */
+  /** False when the issue's project no longer lists `cycleId`; the issue then counts as "No cycle" (09). Defaults to true. */
   cycleKnown?: boolean;
-  /** The ticket's cycle `ACTIVE` or `UPCOMING` on Connect's UTC date; null with no cycle or an unknown one. */
+  /** The issue's cycle `ACTIVE` or `UPCOMING` on Connect's UTC date; null with no cycle or an unknown one. */
   cycleState?: string | null;
   initiativeId: string | null;
-  /** False when the viewer can't read `initiativeId`'s initiative; the ticket then counts as "No initiative" (09). Defaults to true. */
+  /** False when the viewer can't read `initiativeId`'s initiative; the issue then counts as "No initiative" (09). Defaults to true. */
   initiativeKnown?: boolean;
-  /** The ticket's initiative's status, when Connect knows it. */
+  /** The issue's initiative's status, when Connect knows it. */
   initiativeStatus?: string | null;
   parentId: string | null;
   source: string;
@@ -42,7 +42,7 @@ export type MatchRow = {
   hasConflict: boolean;
   links: readonly { kind: string; state: string | null }[];
   planCount: number;
-  /** From the last index row: another open, unarchived ticket blocks it. */
+  /** From the last index row: another open, unarchived issue blocks it. */
   blocked: boolean;
   estimate: number | null;
   startDate: string | null;

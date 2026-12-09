@@ -8,7 +8,7 @@
         "INIT_VIEW",
         "INIT_DASHBOARD",
         "INIT_ACCOUNT",
-        "INIT_TICKET",
+        "INIT_ISSUE",
         "INIT_PLAN",
         "INIT_INITIATIVE"
       ],
@@ -177,7 +177,7 @@
       "code": "DESCRIPTION_TOO_LONG",
       "raisedBy": [
         "SET_PROJECT_DETAILS",
-        "INIT_TICKET",
+        "INIT_ISSUE",
         "SET_DESCRIPTION",
         "INIT_INITIATIVE",
         "SET_INITIATIVE_DESCRIPTION"
@@ -229,7 +229,7 @@
       "code": "KEY_FIXED",
       "raisedBy": ["SET_PROJECT_KEY", "setProjectKey"],
       "sentence": {
-        "en": "The key can't change after the first ticket got its number."
+        "en": "The key can't change after the first issue got its number."
       }
     },
     {
@@ -278,7 +278,7 @@
       "code": "REASSIGN_CATEGORY_MISMATCH",
       "raisedBy": ["DELETE_STATUS"],
       "sentence": {
-        "en": "Move the tickets to a status of the same category."
+        "en": "Move the issues to a status of the same category."
       }
     },
     {
@@ -340,7 +340,7 @@
       "code": "INTAKE_STATUS_INVALID",
       "raisedBy": ["ADD_REPOSITORY", "UPDATE_REPOSITORY"],
       "sentence": {
-        "en": "New issues must land in a backlog, unstarted or started status."
+        "en": "New GitHub issues must land in a backlog, unstarted or started status."
       }
     },
     {
@@ -354,7 +354,7 @@
       "code": "ALREADY_LINKED",
       "raisedBy": ["LINK_GITHUB_ISSUE", "REQUEST_PUBLISH"],
       "sentence": {
-        "en": "This ticket is already linked to a GitHub issue."
+        "en": "This issue is already linked to a GitHub issue."
       }
     },
     {
@@ -362,7 +362,7 @@
       "raisedBy": [
         "LINK_GITHUB_ISSUE",
         "RESOLVE_CONFLICT",
-        "INIT_TICKET",
+        "INIT_ISSUE",
         "MOVE_TO_PROJECT",
         "ADD_COMMENT",
         "ADD_REACTION",
@@ -386,14 +386,14 @@
       "code": "PUBLISH_PENDING",
       "raisedBy": ["REQUEST_PUBLISH"],
       "sentence": {
-        "en": "This ticket is already waiting to be published."
+        "en": "This issue is already waiting to be published."
       }
     },
     {
       "code": "NO_PUBLISH_PENDING",
       "raisedBy": ["CANCEL_PUBLISH"],
       "sentence": {
-        "en": "This ticket isn't waiting to be published."
+        "en": "This issue isn't waiting to be published."
       }
     },
     {
@@ -406,7 +406,7 @@
         "REPOINT_GITHUB_ISSUE"
       ],
       "sentence": {
-        "en": "This ticket isn't linked to a GitHub issue."
+        "en": "This issue isn't linked to a GitHub issue."
       }
     },
     {
@@ -449,14 +449,14 @@
       "code": "ALREADY_STOPPED",
       "raisedBy": ["STOP_TRACKING"],
       "sentence": {
-        "en": "Tracking is already stopped for this ticket."
+        "en": "Tracking is already stopped for this issue."
       }
     },
     {
       "code": "NOT_STOPPED",
       "raisedBy": ["RESUME_TRACKING"],
       "sentence": {
-        "en": "This ticket is still tracked."
+        "en": "This issue is still tracked."
       }
     },
     {
@@ -470,21 +470,21 @@
       "code": "PROJECT_MISMATCH",
       "raisedBy": ["ASSIGN_NUMBER", "RENUMBER"],
       "sentence": {
-        "en": "The ticket moved to another project before its number arrived."
+        "en": "The issue moved to another project before its number arrived."
       }
     },
     {
       "code": "NUMBER_MISMATCH",
       "raisedBy": ["RENUMBER"],
       "sentence": {
-        "en": "The ticket's number changed before the repair arrived."
+        "en": "The issue's number changed before the repair arrived."
       }
     },
     {
       "code": "DUPLICATE_PLAN_NUMBER",
       "raisedBy": ["REGISTER_PLAN"],
       "sentence": {
-        "en": "This ticket already has a plan with this number."
+        "en": "This issue already has a plan with this number."
       }
     },
     {
@@ -623,7 +623,7 @@
     {
       "code": "TITLE_INVALID",
       "raisedBy": [
-        "INIT_TICKET",
+        "INIT_ISSUE",
         "SET_TITLE",
         "INIT_PLAN",
         "UPDATE_PLAN",
@@ -639,9 +639,9 @@
     },
     {
       "code": "SORT_KEY_INVALID",
-      "raisedBy": ["INIT_TICKET", "SET_STATUS", "SET_SORT_KEY"],
+      "raisedBy": ["INIT_ISSUE", "SET_STATUS", "SET_SORT_KEY"],
       "sentence": {
-        "en": "The ticket couldn't be placed there. Try another position."
+        "en": "The issue couldn't be placed there. Try another position."
       },
       "mcp": {
         "code": "invalid_input"
@@ -649,7 +649,7 @@
     },
     {
       "code": "ASSIGNEE_INVALID",
-      "raisedBy": ["INIT_TICKET", "ADD_ASSIGNEE", "REMOVE_ASSIGNEE"],
+      "raisedBy": ["INIT_ISSUE", "ADD_ASSIGNEE", "REMOVE_ASSIGNEE"],
       "sentence": {
         "en": "Pick a member or a GitHub user."
       },
@@ -659,9 +659,9 @@
     },
     {
       "code": "ASSIGNEE_LIMIT",
-      "raisedBy": ["INIT_TICKET", "ADD_ASSIGNEE"],
+      "raisedBy": ["INIT_ISSUE", "ADD_ASSIGNEE"],
       "sentence": {
-        "en": "A ticket has at most 10 assignees."
+        "en": "An issue has at most 10 assignees."
       },
       "mcp": {
         "code": "invalid_input"
@@ -669,9 +669,9 @@
     },
     {
       "code": "LABEL_LIMIT",
-      "raisedBy": ["INIT_TICKET", "ADD_LABEL", "MOVE_TO_PROJECT"],
+      "raisedBy": ["INIT_ISSUE", "ADD_LABEL", "MOVE_TO_PROJECT"],
       "sentence": {
-        "en": "A ticket has at most 50 labels."
+        "en": "An issue has at most 50 labels."
       },
       "mcp": {
         "code": "invalid_input"
@@ -679,7 +679,7 @@
     },
     {
       "code": "ESTIMATE_INVALID",
-      "raisedBy": ["INIT_TICKET", "SET_ESTIMATE"],
+      "raisedBy": ["INIT_ISSUE", "SET_ESTIMATE"],
       "sentence": {
         "en": "Enter an estimate from 0 to 1,000 with at most 2 decimals."
       },
@@ -689,7 +689,7 @@
     },
     {
       "code": "DATES_OUT_OF_ORDER",
-      "raisedBy": ["INIT_TICKET", "SET_DATES"],
+      "raisedBy": ["INIT_ISSUE", "SET_DATES"],
       "sentence": {
         "en": "The start date must be on or before the due date."
       },
@@ -769,7 +769,7 @@
       "code": "ATTACHMENT_LIMIT",
       "raisedBy": ["ADD_ATTACHMENT"],
       "sentence": {
-        "en": "A ticket holds at most 100 attachments."
+        "en": "An issue holds at most 100 attachments."
       },
       "mcp": {
         "code": "invalid_input"
@@ -1046,10 +1046,10 @@
       }
     },
     {
-      "code": "TICKET_LINKED",
+      "code": "ISSUE_LINKED",
       "raisedBy": ["deleteWorkspaceDocument"],
       "sentence": {
-        "en": "Stop tracking the GitHub issue before you delete this ticket."
+        "en": "Stop tracking the GitHub issue before you delete this issue."
       }
     },
     {

@@ -22,12 +22,12 @@ export function renderInitiatives(options: {
   index?: FakeIndexApi;
   dashboards?: FakeDashboardsApi;
   data?: ViewsWorkspace;
-  tickets?: WorkspaceData["tickets"];
+  issues?: WorkspaceData["issues"];
   path?: string;
 }) {
   const data = {
     ...workspaceDataOf(options.data ?? workspace),
-    ...(options.tickets && { tickets: options.tickets }),
+    ...(options.issues && { issues: options.issues }),
   };
   const dashboards = options.dashboards ?? new FakeDashboardsApi();
   const body = (

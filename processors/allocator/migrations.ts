@@ -3,7 +3,7 @@ import { sql } from "kysely";
 
 export const ALLOCATOR_TABLES = [
   "project_counters",
-  "ticket_numbers",
+  "issue_numbers",
   "plan_numbers",
   "plan_counters",
   "key_reservations",
@@ -25,47 +25,47 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable("ticket_numbers")
+    .createTable("issue_numbers")
     .addColumn("project_id", ID, (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
-    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("issue_id", ID, (col) => col.notNull())
     .addColumn("state", "text", (col) => col.notNull())
     .addColumn("assigned_at", "timestamptz", (col) => col.notNull())
     .addColumn("dispatched_at", "timestamptz")
     .addColumn("replaces", "integer")
-    .addPrimaryKeyConstraint("ticket_numbers_pk", ["project_id", "number"])
+    .addPrimaryKeyConstraint("issue_numbers_pk", ["project_id", "number"])
     .ifNotExists()
     .execute();
-  // At most one ACTIVE row per (ticket, project): the idempotency key of
+  // At most one ACTIVE row per (issue, project): the idempotency key of
   // "Taking a number".
   await db.schema
-    .createIndex("ticket_numbers_active_idx")
-    .on("ticket_numbers")
+    .createIndex("issue_numbers_active_idx")
+    .on("issue_numbers")
     .unique()
-    .columns(["ticket_id", "project_id"])
+    .columns(["issue_id", "project_id"])
     .where(sql.ref("state"), "=", sql.lit("ACTIVE"))
     .ifNotExists()
     .execute();
   await db.schema
-    .createIndex("ticket_numbers_pending_idx")
-    .on("ticket_numbers")
+    .createIndex("issue_numbers_pending_idx")
+    .on("issue_numbers")
     .columns(["dispatched_at", "assigned_at"])
     .ifNotExists()
     .execute();
 
   await db.schema
     .createTable("plan_numbers")
-    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("issue_id", ID, (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
     .addColumn("plan_id", ID, (col) => col.notNull().unique())
     .addColumn("dispatched_at", "timestamptz")
-    .addPrimaryKeyConstraint("plan_numbers_pk", ["ticket_id", "number"])
+    .addPrimaryKeyConstraint("plan_numbers_pk", ["issue_id", "number"])
     .ifNotExists()
     .execute();
 
   await db.schema
     .createTable("plan_counters")
-    .addColumn("ticket_id", ID, (col) => col.primaryKey())
+    .addColumn("issue_id", ID, (col) => col.primaryKey())
     .addColumn("next_number", "integer", (col) => col.notNull())
     .ifNotExists()
     .execute();

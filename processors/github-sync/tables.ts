@@ -11,7 +11,7 @@ export type LinkRow = {
   workspaceId: string;
   githubRepoId: number;
   number: number;
-  ticketId: string;
+  issueId: string;
   projectId: string;
   tracking: "TRACKED" | "STOPPED";
   stoppedReason: string | null;
@@ -77,11 +77,11 @@ export class SyncTables {
     return row && linkOf(row);
   }
 
-  async linkOfTicket(ticketId: string): Promise<LinkRow | undefined> {
+  async linkOfIssue(issueId: string): Promise<LinkRow | undefined> {
     const row = await this.db
       .selectFrom("github_issue_links")
       .selectAll()
-      .where("ticket_id", "=", ticketId)
+      .where("issue_id", "=", issueId)
       .executeTakeFirst();
     return row && linkOf(row);
   }
@@ -99,11 +99,11 @@ export class SyncTables {
     return rows.map(linkOf);
   }
 
-  /** Writes or moves the row of a ticket: one row per ticket, one ticket per GitHub issue. */
+  /** Writes or moves the row of an issue: one row per issue, one issue per GitHub issue. */
   async putLink(link: LinkRow): Promise<void> {
     await this.db
       .deleteFrom("github_issue_links")
-      .where("ticket_id", "=", link.ticketId)
+      .where("issue_id", "=", link.issueId)
       .where((eb) =>
         eb.or([
           eb("workspace_id", "!=", link.workspaceId),
@@ -116,7 +116,7 @@ export class SyncTables {
       workspace_id: link.workspaceId,
       github_repo_id: link.githubRepoId,
       number: link.number,
-      ticket_id: link.ticketId,
+      issue_id: link.issueId,
       project_id: link.projectId,
       tracking: link.tracking,
       stopped_reason: link.stoppedReason,
@@ -128,7 +128,7 @@ export class SyncTables {
         conflict
           .columns(["workspace_id", "github_repo_id", "number"])
           .doUpdateSet({
-            ticket_id: values.ticket_id,
+            issue_id: values.issue_id,
             project_id: values.project_id,
             tracking: values.tracking,
             stopped_reason: values.stopped_reason,
@@ -137,10 +137,10 @@ export class SyncTables {
       .execute();
   }
 
-  async dropLinkOfTicket(ticketId: string): Promise<void> {
+  async dropLinkOfIssue(issueId: string): Promise<void> {
     await this.db
       .deleteFrom("github_issue_links")
-      .where("ticket_id", "=", ticketId)
+      .where("issue_id", "=", issueId)
       .execute();
   }
 
@@ -332,7 +332,7 @@ export class SyncTables {
   ) {
     return this.db
       .selectFrom("comment_map")
-      .select(["ticket_id", "comment_id"])
+      .select(["issue_id", "comment_id"])
       .where("workspace_id", "=", workspaceId)
       .where("github_repo_id", "=", githubRepoId)
       .where("github_comment_id", "=", githubCommentId)
@@ -343,7 +343,7 @@ export class SyncTables {
     workspaceId: string;
     githubRepoId: number;
     githubCommentId: number;
-    ticketId: string;
+    issueId: string;
     commentId: string;
   }): Promise<void> {
     await this.db
@@ -352,13 +352,13 @@ export class SyncTables {
         workspace_id: row.workspaceId,
         github_repo_id: row.githubRepoId,
         github_comment_id: row.githubCommentId,
-        ticket_id: row.ticketId,
+        issue_id: row.issueId,
         comment_id: row.commentId,
       })
       .onConflict((conflict) =>
         conflict
           .columns(["workspace_id", "github_repo_id", "github_comment_id"])
-          .doUpdateSet({ ticket_id: row.ticketId, comment_id: row.commentId }),
+          .doUpdateSet({ issue_id: row.issueId, comment_id: row.commentId }),
       )
       .execute();
   }
@@ -496,7 +496,7 @@ function linkOf(row: GithubSyncDB["github_issue_links"]): LinkRow {
     workspaceId: row.workspace_id,
     githubRepoId: Number(row.github_repo_id),
     number: Number(row.number),
-    ticketId: row.ticket_id,
+    issueId: row.issue_id,
     projectId: row.project_id,
     tracking: row.tracking as LinkRow["tracking"],
     stoppedReason: row.stopped_reason,

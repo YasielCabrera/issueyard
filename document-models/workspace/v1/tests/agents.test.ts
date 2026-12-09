@@ -15,7 +15,7 @@ const entry = {
   label: "Claude Code on alice-laptop",
   appKey: "did:key:agent",
   onBehalfOf: ALICE,
-  access: "TICKETS" as const,
+  access: "ISSUES" as const,
   mayPostToGitHub: false,
   client: "issueyard-mcp",
   createdAt: AT,
@@ -93,7 +93,7 @@ describe("agent operations", () => {
     );
     expect(labeled.state.global.agents[0]).toMatchObject({
       label: "Renamed",
-      access: "TICKETS",
+      access: "ISSUES",
       mayPostToGitHub: false,
     });
     const changed = reducer(

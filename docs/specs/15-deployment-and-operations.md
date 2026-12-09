@@ -145,7 +145,7 @@ A workspace names its bot's key, so a Switchboard that comes back with another k
 1. The operator signs the new key in ([Signing in a hosted bot](#signing-in-a-hosted-bot)) and announces the rotation to the workspace owners, with the new key's last 8 characters.
 2. Connect compares `workspace.switchboard.appKey` with `serverInfo.appKey` of the owner URL. When they differ, an owner sees the banner "This workspace's Switchboard has a new key", with both fingerprints and **Confirm new key**.
 3. The owner confirms. Connect dispatches `SET_SWITCHBOARD {switchboard}` on the workspace document, signed by the owner, naming the new app key, address and URL, and in the same step adds the new address to the bots roster and to each roster's own policy ([04](04-identity-and-access.md#roles-as-rosters)). The old key moves to `formerSwitchboards`, so what it signed before still counts as the bot's ([03](03-domain-model.md#shared-types)).
-4. The Switchboard's jobs pick the workspace up at the operation. Tickets created in between get their numbers then.
+4. The Switchboard's jobs pick the workspace up at the operation. Issues created in between get their numbers then.
 
 As built, an owner can't add a new bot address to the bots roster: the roster policies grant only the bot itself that right, so the rotation works only for a new keypair on the same wallet. Connect has no **Confirm new key** banner yet (a finding of the chunk 6 rehearsal).
 
@@ -239,7 +239,7 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | `ISSUEYARD_GITHUB_HOSTS` | Unset (`github.com`) | Unset, or the allowlisted Enterprise hosts | [14 §7](14-security.md#7-github-integration-hardening) |
 | `OTEL_*`, `PYROSCOPE_*` | Unset | Optional, set in the shell and not in `.env` | [Monitoring](#monitoring) |
 | `SENTRY_*` | Unset | Unset by default. An operator who sets `SENTRY_DSN` sends their own Switchboard's errors to their own Sentry; nothing goes to us, so D27 holds | [Monitoring](#monitoring) |
-| `ISSUEYARD_CONNECT_URL` | Unset | The public origin of the hosted Connect | Links from GitHub to an attachment's ticket ([08](08-github-sync.md#body-rendering)); unset means no link |
+| `ISSUEYARD_CONNECT_URL` | Unset | The public origin of the hosted Connect | Links from GitHub to an attachment's issue ([08](08-github-sync.md#body-rendering)); unset means no link |
 | `ISSUEYARD_HOME_URL` (Connect image) | No Connect image | The Switchboard's public origin | [The hosted images](#the-hosted-images) |
 | `PH_CONNECT_CONFIG_JSON` (Connect image) | No Connect image | `connect.renown` and other per-deployment Connect values | A whole `powerhouse.config.json`, with the `connect` wrapper |
 | `TAURI_SIGNING_PRIVATE_KEY` | CI only, for the build | None | [14 §12](14-security.md#12-supply-chain-and-release) |
@@ -274,7 +274,7 @@ The restore drill runs before each hosted release, from M9, and includes the key
 | Signal | Source | Alert |
 |---|---|---|
 | Liveness and readiness | `/health`, `/ready` | Ready not `200` for 2 minutes |
-| Processor state | The inspection API; each processor's last error in its own table | Any processor errored, or `ticket-index` more than 60 s behind the newest operation |
+| Processor state | The inspection API; each processor's last error in its own table | Any processor errored, or `issue-index` more than 60 s behind the newest operation |
 | Sync | Dead letters per remote; documents in `ERROR` | A dead letter older than 1 hour ([14 §10](14-security.md#10-sync-safety)) |
 | GitHub | `project.syncStatus`, rate-limit pauses, token refresh failures | A repository in error for 30 minutes; any `Reconnect needed` |
 | Agents | `agent_calls` rate and error rate per key | Denied rate above 20% for a key |
@@ -284,7 +284,7 @@ The restore drill runs before each hosted release, from M9, and includes the key
 | Sync volume | Operations each signer syncs, per workspace ([14 §10](14-security.md#10-sync-safety)) | A signer over 600 a minute or 20,000 a day |
 | Resources | Database size, attachment storage, request latency p95 | Index query p95 above the [06](06-views-and-navigation.md#performance-budgets) budget for 10 minutes |
 
-As built, `deploy/monitoring/check.sh` evaluates these rules every 30 s and posts each alert to `ALERT_WEBHOOK_URL` ([`deploy/monitoring/README.md`](../../deploy/monitoring/README.md)). The "processor behind" alert covers every processor, not only `ticket-index`. The device alert approximates a device's age by its registration time. The product keeps no per-signer sync counter, so the script derives the sync volume itself.
+As built, `deploy/monitoring/check.sh` evaluates these rules every 30 s and posts each alert to `ALERT_WEBHOOK_URL` ([`deploy/monitoring/README.md`](../../deploy/monitoring/README.md)). The "processor behind" alert covers every processor, not only `issue-index`. The device alert approximates a device's age by its registration time. The product keeps no per-signer sync counter, so the script derives the sync volume itself.
 
 Logs are structured JSON with the fields in [17](17-engineering-conventions.md#logging); they never contain tokens, operation inputs or Markdown. The desktop writes logs under `${userData}/.ph/logs/`, 7 days, and Settings → About has "Export diagnostics", which strips identifiers.
 
@@ -317,7 +317,7 @@ During the move, which the owner starts from the desktop:
 7. Connect calls `moveWorkspace` with phase `FREEZE` on the **desktop**. The desktop's bot stops its authoritative jobs for the workspace.
 8. The drives replicate to the cloud, the move job copies the attachment bytes and the tables that can't be rebuilt, and the operator sees the progress in the logs (`component: move`) and in `MoveStatus.pendingOperations`. A Switchboard's own sync remotes send no bearer token, so the owner's Connect carries the drives: before this step the operator admits the owner's address with WRITE on each drive's id in the cloud's permission tables and protects those ids. The desktop's bind address never changes.
 9. The owner signs `SET_SWITCHBOARD` on the workspace document, naming the cloud Switchboard, and the desktop's bot adds the cloud's address to the bots roster and to each roster's own policy. No other document changes.
-10. Connect calls `moveWorkspace` with phase `FINALIZE` on the **cloud home**. The cloud Switchboard rebuilds its private tables from the documents and takes ownership. The operator checks that the document and operation counts in the log equal the desktop's, and that the next ticket gets the next number.
+10. Connect calls `moveWorkspace` with phase `FINALIZE` on the **cloud home**. The cloud Switchboard rebuilds its private tables from the documents and takes ownership. The operator checks that the document and operation counts in the log equal the desktop's, and that the next issue gets the next number.
 
 After the move:
 
@@ -340,10 +340,10 @@ If something fails before step 9, the owner cancels in the dialog, or the operat
 9. [M7] A request without the version header, or with a version below `ISSUEYARD_MIN_CLIENT_VERSION`, gets `CLIENT_TOO_OLD` on every mutation and on the GitHub and pairing routes. A Connect below `minimumClientVersion` shows "Update required" and makes no writes.
 10. [M9] A model upgrade applied to a workspace while one registered device reports an old `client_version` in the owner's `devices` table is refused with the device named; after the device starts on the new version, it applies.
 11. [M9][staging] Each alert in the Monitoring table fires in a staging run that provokes its condition.
-12. [M8][staging] The operator procedure of [Move a workspace to a cloud home](#move-a-workspace-to-a-cloud-home) moves a seeded workspace: counts match, the next ticket is numbered by the cloud, and `CANCEL` before `SET_SWITCHBOARD` leaves the desktop as owner with every job running.
+12. [M8][staging] The operator procedure of [Move a workspace to a cloud home](#move-a-workspace-to-a-cloud-home) moves a seeded workspace: counts match, the next issue is numbered by the cloud, and `CANCEL` before `SET_SWITCHBOARD` leaves the desktop as owner with every job running.
 13. [M9][manual] A person who follows [Run your own home](#run-your-own-home) from a clean machine, with no help, reaches a workspace they can open from a second device.
-14. [M7] Installing a release over the previous one, on a desktop that holds a seeded workspace, keeps every ticket, comment and attachment, migrates the stores at the first start, and keeps a copy of the previous stores until the next successful start.
-15. [M7][manual] A person installs the release on a clean Windows machine and on a clean macOS machine, signs in with a wallet, creates a workspace and a ticket, and connects an agent through `issueyard-mcp`, with no help and no hosted Switchboard.
+14. [M7] Installing a release over the previous one, on a desktop that holds a seeded workspace, keeps every issue, comment and attachment, migrates the stores at the first start, and keeps a copy of the previous stores until the next successful start.
+15. [M7][manual] A person installs the release on a clean Windows machine and on a clean macOS machine, signs in with a wallet, creates a workspace and an issue, and connects an agent through `issueyard-mcp`, with no help and no hosted Switchboard.
 16. [M0] After the first sign-in and the claim, the desktop Switchboard's key is delegated to the signed-in address from the first-run page, with no terminal step and no restart. A document the Switchboard then writes as the bot reaches the signed-in Connect, signed by that address and the Switchboard's key. A document Connect creates reaches the Switchboard. A later first run with a valid credential starts no approval, and the delegation survives a restart.
 
 ## Later

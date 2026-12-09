@@ -1,30 +1,30 @@
 // Runs a view's edit plans (06 "Drag and drop", "Selection and bulk edit")
 // with overlays, a result toast and one Undo, and undoes a gesture only
-// where its operations are still the newest on the ticket (05 "Undo").
+// where its operations are still the newest on the issue (05 "Undo").
 import {
   crossesClosedLine,
   useGitHubStateConfirm,
   type StateChange,
-} from "../../ticket/github-state.js";
+} from "../../issue/github-state.js";
 import { useReactorClient } from "../../../lib/reactor.js";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import type { TicketRow } from "../../../lib/index-api.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
-import { useLinkInitiativeProject } from "../../initiatives/new-ticket-pill.js";
+import { useLinkInitiativeProject } from "../../initiatives/new-issue-pill.js";
 import { useRunEdits } from "../data/dispatch.js";
-import type { TicketList } from "../data/use-ticket-list.js";
+import type { IssueList } from "../data/use-issue-list.js";
 import {
   planBulk,
   type BulkChange,
   type EditPlan,
-  type TicketEdit,
+  type IssueEdit,
 } from "../model/edits.js";
 import type { Scope } from "../model/groups.js";
 import {
   memberName,
   projectById,
-  ticketKey,
+  issueKey,
   type ViewsWorkspace,
 } from "../model/workspace.js";
 import {
@@ -46,7 +46,7 @@ type OperationReader = {
   };
 };
 
-/** The ticket's global operations from `since` on, from the local reactor. */
+/** The issue's global operations from `since` on, from the local reactor. */
 export async function readOperations(
   client: OperationReader,
   documentId: string,
@@ -67,14 +67,14 @@ export async function readOperations(
   }
 }
 
-/** Each edit's state: whether its operations are still the ticket's newest. */
+/** Each edit's state: whether its operations are still the issue's newest. */
 export async function undoStates(
   client: OperationReader,
-  edits: readonly TicketEdit[],
+  edits: readonly IssueEdit[],
 ): Promise<UnitState[]> {
   return Promise.all(
     edits.map((edit) =>
-      readOperations(client, edit.ticketId, edit.row.headOperationIndex)
+      readOperations(client, edit.issueId, edit.row.headOperationIndex)
         .then((ops) =>
           unitState(
             ops,
@@ -88,7 +88,7 @@ export async function undoStates(
 
 export function useViewEdits(options: {
   data: ViewsWorkspace;
-  list: TicketList;
+  list: IssueList;
   scope: Scope;
 }) {
   const { data, list, scope } = options;
@@ -102,7 +102,7 @@ export function useViewEdits(options: {
   } | null>(null);
 
   const undo = useCallback(
-    async (edits: readonly TicketEdit[]) => {
+    async (edits: readonly IssueEdit[]) => {
       forgetGesture(edits);
       if (!client) return;
       const states = await undoStates(client, edits);
@@ -113,7 +113,7 @@ export function useViewEdits(options: {
         );
         const result = await runEdits(undoable, "undo");
         if (result.failed.length)
-          list.dropOverlay(result.failed.map((f) => f.edit.ticketId));
+          list.dropOverlay(result.failed.map((f) => f.edit.issueId));
       }
       if (undoable.length === edits.length) return;
       if (edits.length === 1) {
@@ -156,12 +156,12 @@ export function useViewEdits(options: {
               })
             : skipped.reason.kind === "missingLabel"
               ? t("views.bulk.missingLabel", {
-                  key: ticketKey(skipped.row, data),
+                  key: issueKey(skipped.row, data),
                   label: skipped.reason.label,
                 })
               : skipped.reason.kind === "otherProjectCycle"
                 ? t("views.drop.otherProjectCycle", {
-                    key: ticketKey(skipped.row, data),
+                    key: issueKey(skipped.row, data),
                   })
                 : t("views.drop.notDroppable"),
         );
@@ -184,7 +184,7 @@ export function useViewEdits(options: {
       // Without a question the gesture is recorded at once, so ⌘Z right after
       // the change finds it.
       if (changes.length && !(await confirm(changes))) return;
-      // Every initiative write first links the ticket's project (09 "Tickets and projects").
+      // Every initiative write first links the issue's project (09 "Issues and projects").
       const linked = new Map<string, Promise<boolean>>();
       for (const { patch, row } of plan.edits)
         if (
@@ -217,10 +217,10 @@ export function useViewEdits(options: {
         })),
       );
       setProgress({ done: 0, total: edits.length });
-      let settle: (done: TicketEdit[]) => void = () => undefined;
+      let settle: (done: IssueEdit[]) => void = () => undefined;
       const gesture = pushGesture(
         edits,
-        new Promise<TicketEdit[]>((resolve) => (settle = resolve)),
+        new Promise<IssueEdit[]>((resolve) => (settle = resolve)),
       );
       const result = await runEdits(edits, "actions", (done) =>
         setProgress({ done, total: edits.length }),
@@ -229,7 +229,7 @@ export function useViewEdits(options: {
       settle(result.done);
       setProgress(null);
       if (result.failed.length) {
-        list.dropOverlay(result.failed.map((f) => f.edit.ticketId));
+        list.dropOverlay(result.failed.map((f) => f.edit.issueId));
         toast.error(t("views.bulk.failed", { count: result.failed.length }), {
           description: [...new Set(result.failed.map((f) => f.reason))].join(
             "; ",
@@ -254,7 +254,7 @@ export function useViewEdits(options: {
             .find((p) => p.id === first.row.projectId)
             ?.statuses.find((s) => s.id === first.patch.statusId);
           return t("views.drop.moved", {
-            key: ticketKey(first.row, data),
+            key: issueKey(first.row, data),
             target: status?.name ?? "",
           });
         }
@@ -264,7 +264,7 @@ export function useViewEdits(options: {
   );
 
   const bulk = useCallback(
-    (rows: readonly TicketRow[], change: BulkChange) =>
+    (rows: readonly IssueRow[], change: BulkChange) =>
       runPlan(
         planBulk(rows, change, scope.kind === "workspace", data),
         (done, total) => t("views.bulk.updated", { done, total }),

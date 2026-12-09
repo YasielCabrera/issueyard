@@ -25,40 +25,40 @@ import {
   revisionIdOf,
   str,
   strings,
-  ticketContext,
+  issueContext,
   type Args,
   type Ctx,
   type Perform,
-  type TicketContext,
+  type IssueContext,
 } from "./tools.js";
 import type { BatchBody } from "./writes.js";
-import { isToolError, loadPlan, ticketRef, type PlanRecord } from "./world.js";
+import { isToolError, loadPlan, issueRef, type PlanRecord } from "./world.js";
 
 const NUMBER_WAIT_MS = 2_000;
 const FAILED_WRITES_MS = 24 * 60 * 60 * 1000;
 const STALE_PLAN =
   "The plan changed since you read it. Read it again with iy_plan_get and reapply your change.";
 
-type FoundPlan = TicketContext & { plan: PlanRecord; number: number | null };
+type FoundPlan = IssueContext & { plan: PlanRecord; number: number | null };
 
-const refOf = ({ ticket, project }: TicketContext) =>
-  ticketRef(project.key, ticket.state.number, ticket.id);
+const refOf = ({ issue, project }: IssueContext) =>
+  issueRef(project.key, issue.state.number, issue.id);
 
 function summaryOf(ctx: Ctx, found: FoundPlan): PlanSummary {
   return planSummary({
     plan: found.plan,
-    ticket: { id: found.ticket.id, ref: refOf(found) },
+    issue: { id: found.issue.id, ref: refOf(found) },
     number: found.number,
     workspace: ctx.session.workspace,
     base: base(ctx),
   });
 }
 
-/** The number a plan shows: its own, or its ticket's entry while the plan document catches up. */
-function numberOf(context: TicketContext, plan: PlanRecord): number | null {
+/** The number a plan shows: its own, or its issue's entry while the plan document catches up. */
+function numberOf(context: IssueContext, plan: PlanRecord): number | null {
   return (
     plan.state.number ??
-    context.ticket.state.plans.find((entry) => entry.planId === plan.id)
+    context.issue.state.plans.find((entry) => entry.planId === plan.id)
       ?.number ??
     null
   );
@@ -82,15 +82,15 @@ async function resolvePlan(
   if (!parts) {
     const plan = await loadPlan(ctx.deps.read, text);
     if (!plan) return missing();
-    const context = await ticketContext(ctx, plan.state.ticketId);
+    const context = await issueContext(ctx, plan.state.issueId);
     if (isToolError(context)) return missing();
     return { ...context, plan, number: numberOf(context, plan) };
   }
-  const context = await ticketContext(ctx, parts[1]);
+  const context = await issueContext(ctx, parts[1]);
   if (isToolError(context)) return context;
   if (parts[2]) {
     const number = Number(parts[2]);
-    const entry = context.ticket.state.plans.find(
+    const entry = context.issue.state.plans.find(
       (item) => item.number === number && !item.deletedAt,
     );
     const id =
@@ -99,7 +99,7 @@ async function resolvePlan(
         await ctx.deps.index
           .selectFrom("plans")
           .select("id")
-          .where("ticket_id", "=", context.ticket.id)
+          .where("issue_id", "=", context.issue.id)
           .where("number", "=", number)
           .executeTakeFirst()
       )?.id;
@@ -109,7 +109,7 @@ async function resolvePlan(
   const rows = await ctx.deps.index
     .selectFrom("plans")
     .select(["id", "title", "number"])
-    .where("ticket_id", "=", context.ticket.id)
+    .where("issue_id", "=", context.issue.id)
     .where("id", "like", `${parts[3]}%`)
     .limit(11)
     .execute();
@@ -126,39 +126,39 @@ async function resolvePlan(
     : missing(true);
 }
 
-/** The ticket's plans by number, archived ones included, then the ones without a number yet. */
-async function plansOf(ctx: Ctx, context: TicketContext): Promise<FoundPlan[]> {
+/** The issue's plans by number, archived ones included, then the ones without a number yet. */
+async function plansOf(ctx: Ctx, context: IssueContext): Promise<FoundPlan[]> {
   const ids = new Map<string, number | null>();
-  for (const entry of [...context.ticket.state.plans].sort(
+  for (const entry of [...context.issue.state.plans].sort(
     (a, b) => a.number - b.number,
   ))
     if (!entry.deletedAt) ids.set(entry.planId, entry.number);
   const rows = await ctx.deps.index
     .selectFrom("plans")
     .select(["id", "number"])
-    .where("ticket_id", "=", context.ticket.id)
+    .where("issue_id", "=", context.issue.id)
     .orderBy("number")
     .execute();
   for (const row of rows) if (!ids.has(row.id)) ids.set(row.id, row.number);
   const found: FoundPlan[] = [];
   for (const [id, number] of ids) {
     const plan = await loadPlan(ctx.deps.read, id);
-    if (plan && plan.state.ticketId === context.ticket.id)
+    if (plan && plan.state.issueId === context.issue.id)
       found.push({ ...context, plan, number: plan.state.number ?? number });
   }
   return found;
 }
 
 async function planList(ctx: Ctx, args: Args): Promise<Perform> {
-  const context = await ticketContext(ctx, str(args.ticket)!);
+  const context = await issueContext(ctx, str(args.issue)!);
   if (isToolError(context)) return fail(context);
   const plans = await plansOf(ctx, context);
   return ok({ plans: plans.map((found) => summaryOf(ctx, found)) });
 }
 
-/** Ticket attachments the body references by `attachment://` ref. */
+/** Issue attachments the body references by `attachment://` ref. */
 function attachmentsOf(found: FoundPlan) {
-  return found.ticket.state.attachments
+  return found.issue.state.attachments
     .filter((attachment) => found.plan.state.body.includes(attachment.ref))
     .map((attachment) => ({ id: attachment.id, name: attachment.name }));
 }
@@ -312,7 +312,7 @@ async function planHistory(ctx: Ctx, args: Args): Promise<Perform> {
 }
 
 async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
-  const context = await ticketContext(ctx, str(args.ticket)!);
+  const context = await issueContext(ctx, str(args.issue)!);
   if (isToolError(context)) return fail(context);
   const archived = archivedDenial(context);
   if (archived) return fail(archived);
@@ -323,10 +323,10 @@ async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
     planPolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
   const at = now();
-  const files = attachmentActions(context.ticket, args.attachments, at);
+  const files = attachmentActions(context.issue, args.attachments, at);
   if (isToolError(files)) return fail(files);
   const action = Plan.actions.initPlan({
-    ticketId: context.ticket.id,
+    issueId: context.issue.id,
     title: str(args.title)!.trim(),
     body: str(args.body) ?? "",
     revisionId: revisionIdOf(ctx, generateId),
@@ -338,7 +338,7 @@ async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
     "iy_plan_create",
     args,
     [
-      ...onDocument(context.ticket.id, files),
+      ...onDocument(context.issue.id, files),
       ...onDocument(draft.document.header.id, [action]),
     ],
     {
@@ -446,14 +446,14 @@ async function planUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     actorLabel: ctx.session.label ?? null,
     at: now(),
   });
-  const files = attachmentActions(found.ticket, args.attachments, now());
+  const files = attachmentActions(found.issue, args.attachments, now());
   if (isToolError(files)) return fail(files);
   return prepare(
     ctx,
     "iy_plan_update",
     args,
     [
-      ...onDocument(found.ticket.id, files),
+      ...onDocument(found.issue.id, files),
       ...onDocument(found.plan.id, [action]),
     ],
     {
@@ -581,21 +581,21 @@ export async function planTool(
   }
 }
 
-const TICKET_PLANS = /^(.+)\/$/;
+const ISSUE_PLANS = /^(.+)\/$/;
 
 /**
  * `iy_search` over plans: a plan's ref or a word of its title, from the
  * index's `plans` rows; bodies and comments aren't searched (10 "Later").
- * `IY-42/` lists that ticket's plans.
+ * `IY-42/` lists that issue's plans.
  */
 export async function planSearch(
   ctx: Ctx,
   query: string,
   options: { projectId?: string; limit: number },
 ): Promise<PlanSummary[]> {
-  const listing = TICKET_PLANS.exec(query);
+  const listing = ISSUE_PLANS.exec(query);
   if (listing) {
-    const context = await ticketContext(ctx, listing[1]);
+    const context = await issueContext(ctx, listing[1]);
     if (
       isToolError(context) ||
       (options.projectId && context.project.id !== options.projectId)
@@ -618,9 +618,9 @@ export async function planSearch(
   if (words.length === 0) return results;
   let rows = ctx.deps.index
     .selectFrom("plans")
-    .innerJoin("tickets", "tickets.id", "plans.ticket_id")
-    .innerJoin("projects", "projects.id", "tickets.project_id")
-    .select(["plans.id", "plans.ticket_id"])
+    .innerJoin("issues", "issues.id", "plans.issue_id")
+    .innerJoin("projects", "projects.id", "issues.project_id")
+    .select(["plans.id", "plans.issue_id"])
     .where("projects.workspace_id", "=", ctx.session.workspace.id)
     .where(
       "projects.id",
@@ -641,7 +641,7 @@ export async function planSearch(
     .execute();
   for (const hit of hits) {
     if (seen.has(hit.id) || results.length >= options.limit) continue;
-    const context = await ticketContext(ctx, hit.ticket_id);
+    const context = await issueContext(ctx, hit.issue_id);
     const plan = await loadPlan(ctx.deps.read, hit.id);
     if (isToolError(context) || !plan) continue;
     seen.add(hit.id);

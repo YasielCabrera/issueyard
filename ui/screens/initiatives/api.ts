@@ -74,9 +74,9 @@ export type InitiativeDetailData = {
 
 export type FeedRow = {
   id: string;
-  ticketId: string;
-  ticketKey: string | null;
-  ticketTitle: string;
+  issueId: string;
+  issueKey: string | null;
+  issueTitle: string;
   type: string;
   family: string;
   actor: {
@@ -108,7 +108,7 @@ export interface InitiativesApi {
     initiativeId: string,
     first: number,
   ): Promise<FeedRow[]>;
-  /** Calls `onChange` when tickets or initiatives of the workspace change; returns the stop function. */
+  /** Calls `onChange` when issues or initiatives of the workspace change; returns the stop function. */
   watch(workspaceId: string, onChange: () => void): () => void;
 }
 
@@ -192,7 +192,7 @@ export function useInitiativesApi(): InitiativesApi | undefined {
                   if (
                     batch.reset ||
                     batch.changes.some(
-                      (c) => c.kind === "INITIATIVE" || c.kind === "TICKET",
+                      (c) => c.kind === "INITIATIVE" || c.kind === "ISSUE",
                     )
                   )
                     onChange();

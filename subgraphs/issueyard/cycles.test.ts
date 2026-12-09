@@ -1,7 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
+import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { serverToday } from "../../processors/shared/index.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
@@ -29,10 +29,10 @@ type Draft = {
 
 async function seeded() {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
   const docs = documents();
-  const index = new TicketIndex(
-    TicketIndex.getNamespace("d"),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace("d"),
     {},
     store,
     "d",
@@ -69,12 +69,12 @@ async function seeded() {
         ),
       ]);
     },
-    ticket: async (id: string, at: string, project = "p1") => {
-      await index.onOperations([docs.initTicket(id, project, { at })]);
+    issue: async (id: string, at: string, project = "p1") => {
+      await index.onOperations([docs.initIssue(id, project, { at })]);
     },
     setCycle: async (id: string, cycleId: string | null, at: string) => {
       await index.onOperations([
-        docs.ticketOp(id, "SET_CYCLE", (s) => (s.cycleId = cycleId), {
+        docs.issueOp(id, "SET_CYCLE", (s) => (s.cycleId = cycleId), {
           input: { cycleId },
           at,
         }),
@@ -82,7 +82,7 @@ async function seeded() {
     },
     setStatus: async (id: string, statusId: string, at: string) => {
       await index.onOperations([
-        docs.ticketOp(id, "SET_STATUS", (s) => (s.statusId = statusId), {
+        docs.issueOp(id, "SET_STATUS", (s) => (s.statusId = statusId), {
           input: { statusId },
           at,
         }),
@@ -97,7 +97,7 @@ const progressArgs = { projectId: "p1", group: "PLANNED" as const, first: 20 };
 describe("cycles reads", () => {
   // AC 09-3
   it("shows a cycle that starts today as ACTIVE everywhere, with no operation that day", async () => {
-    const { cycles: add, store, scope, ticket, setCycle } = await seeded();
+    const { cycles: add, store, scope, issue, setCycle } = await seeded();
     const today = serverToday();
     await add(
       { id: "c1", name: "Sprint 1", start: today, end: addDays(today, 13) },
@@ -108,8 +108,8 @@ describe("cycles reads", () => {
         end: addDays(today, 27),
       },
     );
-    await ticket("t1", day(addDays(today, -3)));
-    await ticket("t2", day(addDays(today, -3)));
+    await issue("t1", day(addDays(today, -3)));
+    await issue("t2", day(addDays(today, -3)));
     await setCycle("t1", "c1", day(addDays(today, -1)));
     await setCycle("t2", "c2", day(addDays(today, -1)));
 
@@ -127,7 +127,7 @@ describe("cycles reads", () => {
     expect(detail?.cycle.state).toBe("ACTIVE");
     expect(detail?.cycle.progress.total).toBe(1);
 
-    const filtered = await reads.listTickets(
+    const filtered = await reads.listIssues(
       store,
       scope,
       {
@@ -153,7 +153,7 @@ describe("cycles reads", () => {
 
   // AC 09-19
   it("filters by the server's active cycle whatever date the query carries", async () => {
-    const { cycles: add, store, scope, ticket, setCycle } = await seeded();
+    const { cycles: add, store, scope, issue, setCycle } = await seeded();
     const today = serverToday();
     await add(
       {
@@ -169,13 +169,13 @@ describe("cycles reads", () => {
         end: addDays(today, 25),
       },
     );
-    await ticket("a", day(addDays(today, -5)));
-    await ticket("b", day(addDays(today, -5)));
+    await issue("a", day(addDays(today, -5)));
+    await issue("b", day(addDays(today, -5)));
     await setCycle("a", "now", day(addDays(today, -1)));
     await setCycle("b", "next", day(addDays(today, -1)));
     const idsFor = async (queryToday: string, value: string) =>
       (
-        await reads.listTickets(
+        await reads.listIssues(
           store,
           scope,
           {
@@ -205,15 +205,15 @@ describe("cycles reads", () => {
   });
 
   // AC 09-9
-  it("counts a ticket carried over twice, in three cycles, and leaves a planned-out stretch out", async () => {
-    const { cycles: add, store, scope, ticket, setCycle } = await seeded();
+  it("counts an issue carried over twice, in three cycles, and leaves a planned-out stretch out", async () => {
+    const { cycles: add, store, scope, issue, setCycle } = await seeded();
     await add(
       { id: "c1", name: "S1", start: "2026-12-01", end: "2026-12-07" },
       { id: "c2", name: "S2", start: "2026-12-08", end: "2026-12-14" },
       { id: "c3", name: "S3", start: "2026-12-15", end: "2026-12-21" },
     );
-    await ticket("carried", day("2026-11-30"));
-    await ticket("planned-out", day("2026-11-30"));
+    await issue("carried", day("2026-11-30"));
+    await issue("planned-out", day("2026-11-30"));
     await setCycle("carried", "c1", day("2026-12-02"));
     await setCycle("carried", "c2", day("2026-12-08", "00:05"));
     await setCycle("carried", "c3", day("2026-12-15", "00:05"));
@@ -221,8 +221,8 @@ describe("cycles reads", () => {
     await setCycle("planned-out", null, day("2026-12-04"));
     await setCycle("planned-out", "c2", day("2026-12-09"));
 
-    const carried = await cycles.ticketCycles(store, scope, {
-      ticketId: "carried",
+    const carried = await cycles.issueCycles(store, scope, {
+      issueId: "carried",
     });
     expect(carried.cycleIds).toStrictEqual(["c1", "c2", "c3"]);
     expect(carried.carriedOver).toBe(2);
@@ -231,8 +231,8 @@ describe("cycles reads", () => {
       "c2",
       "c3",
     ]);
-    const out = await cycles.ticketCycles(store, scope, {
-      ticketId: "planned-out",
+    const out = await cycles.issueCycles(store, scope, {
+      issueId: "planned-out",
     });
     expect(out.stretches).toHaveLength(2);
     expect(out.cycleIds).toStrictEqual(["c2"]);
@@ -240,12 +240,12 @@ describe("cycles reads", () => {
   });
 
   // AC 09-18
-  it("reports tickets left unfinished after a transfer, and a ticket taken out the day before the end as removed only", async () => {
+  it("reports issues left unfinished after a transfer, and an issue taken out the day before the end as removed only", async () => {
     const {
       cycles: add,
       store,
       scope,
-      ticket,
+      issue,
       setCycle,
       setStatus,
     } = await seeded();
@@ -261,7 +261,7 @@ describe("cycles reads", () => {
       { id: "c2", name: "S2", start: "2026-12-10", end: "2026-12-24" },
     );
     for (const id of ["a", "b", "d", "done", "out"])
-      await ticket(id, day("2026-11-30"));
+      await issue(id, day("2026-11-30"));
     for (const id of ["a", "b", "done", "out"])
       await setCycle(id, "c1", day("2026-12-01", "09:00"));
     await setCycle("d", "c1", day("2026-12-05"));
@@ -292,25 +292,25 @@ describe("cycles reads", () => {
   });
 
   // AC 09-16
-  it("clears the cycle but keeps the initiative when a ticket moves to another project", async () => {
+  it("clears the cycle but keeps the initiative when an issue moves to another project", async () => {
     const {
       cycles: add,
       docs,
       index,
       store,
       scope,
-      ticket,
+      issue,
       setCycle,
     } = await seeded();
     await add({ id: "c1", name: "S1", start: "2026-12-01", end: "2026-12-14" });
-    await ticket("t1", day("2026-11-30"));
+    await issue("t1", day("2026-11-30"));
     await setCycle("t1", "c1", day("2026-12-02"));
     await index.onOperations([
-      docs.ticketOp("t1", "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
+      docs.issueOp("t1", "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
         input: { initiativeId: "i1" },
         at: day("2026-12-02", "11:00"),
       }),
-      docs.ticketOp(
+      docs.issueOp(
         "t1",
         "MOVE_TO_PROJECT",
         (s) => {
@@ -321,7 +321,7 @@ describe("cycles reads", () => {
       ),
     ]);
     const row = await store
-      .selectFrom("tickets")
+      .selectFrom("issues")
       .select(["project_id", "cycle_id", "initiative_id"])
       .where("id", "=", "t1")
       .executeTakeFirstOrThrow();
@@ -330,7 +330,7 @@ describe("cycles reads", () => {
       cycle_id: null,
       initiative_id: "i1",
     });
-    const history = await cycles.ticketCycles(store, scope, { ticketId: "t1" });
+    const history = await cycles.issueCycles(store, scope, { issueId: "t1" });
     expect(history.stretches).toStrictEqual([
       {
         cycleId: "c1",
@@ -342,23 +342,23 @@ describe("cycles reads", () => {
   });
 
   // AC 09-18
-  it("counts a ticket that moved to another project as removed from the cycle it left", async () => {
+  it("counts an issue that moved to another project as removed from the cycle it left", async () => {
     const {
       cycles: add,
       docs,
       index,
       store,
       scope,
-      ticket,
+      issue,
       setCycle,
     } = await seeded();
     await add({ id: "c1", name: "S1", start: "2026-12-01", end: "2026-12-14" });
-    await ticket("t1", day("2026-11-30"));
-    await ticket("t2", day("2026-11-30"));
+    await issue("t1", day("2026-11-30"));
+    await issue("t2", day("2026-11-30"));
     await setCycle("t1", "c1", day("2026-12-02"));
     await setCycle("t2", "c1", day("2026-12-02"));
     await index.onOperations([
-      docs.ticketOp(
+      docs.issueOp(
         "t1",
         "MOVE_TO_PROJECT",
         (s) => {
@@ -379,13 +379,13 @@ describe("cycles reads", () => {
   });
 
   // AC 09-15
-  it("groups a ticket whose cycle was deleted under No cycle", async () => {
-    const { cycles: add, store, scope, ticket, setCycle } = await seeded();
+  it("groups an issue whose cycle was deleted under No cycle", async () => {
+    const { cycles: add, store, scope, issue, setCycle } = await seeded();
     await add({ id: "c1", name: "S1", start: "2026-12-01", end: "2026-12-14" });
-    for (const id of ["t1", "t2", "t3"]) await ticket(id, day("2026-11-30"));
+    for (const id of ["t1", "t2", "t3"]) await issue(id, day("2026-11-30"));
     await setCycle("t1", "c1", day("2026-12-02"));
     await setCycle("t2", "gone", day("2026-12-02"));
-    const groups = await reads.ticketGroups(
+    const groups = await reads.issueGroups(
       store,
       scope,
       {
@@ -449,42 +449,42 @@ describe("cycles reads", () => {
     ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
   });
 
-  it("computes progress without archived unfinished tickets, the unfinished ids and the by-assignee rows", async () => {
+  it("computes progress without archived unfinished issues, the unfinished ids and the by-assignee rows", async () => {
     const {
       cycles: add,
       docs,
       index,
       store,
       scope,
-      ticket,
+      issue,
       setCycle,
       setStatus,
     } = await seeded();
     await add({ id: "c1", name: "S1", start: "2026-12-01", end: "2026-12-14" });
     for (const id of ["a", "b", "c", "d", "e"]) {
-      await ticket(id, day("2026-11-30"));
+      await issue(id, day("2026-11-30"));
       await setCycle(id, "c1", day("2026-12-01"));
     }
     await setStatus("b", "done", day("2026-12-03"));
     await setStatus("c", "canceled", day("2026-12-03"));
     await setStatus("d", "progress", day("2026-12-03"));
     await index.onOperations([
-      docs.ticketOp("e", "ARCHIVE", (s) => (s.archivedAt = day("2026-12-04")), {
+      docs.issueOp("e", "ARCHIVE", (s) => (s.archivedAt = day("2026-12-04")), {
         at: day("2026-12-04"),
       }),
-      docs.ticketOp(
+      docs.issueOp(
         "a",
         "SET_ASSIGNEES",
         (s) => (s.assignees = [{ address: ALICE }]),
         { at: day("2026-12-02") },
       ),
-      docs.ticketOp(
+      docs.issueOp(
         "b",
         "SET_ASSIGNEES",
         (s) => (s.assignees = [{ address: ALICE }, { githubLogin: "bob" }]),
         { at: day("2026-12-02") },
       ),
-      docs.ticketOp("b", "SET_ESTIMATE", (s) => (s.estimate = 3), {
+      docs.issueOp("b", "SET_ESTIMATE", (s) => (s.estimate = 3), {
         at: day("2026-12-02"),
       }),
     ]);
@@ -505,7 +505,7 @@ describe("cycles reads", () => {
     });
     expect(detail?.cycle.unfinished).toBe(2);
     expect(
-      await cycles.unfinishedTicketIds(store, scope, {
+      await cycles.unfinishedIssueIds(store, scope, {
         projectId: "p1",
         cycleId: "c1",
       }),

@@ -1,5 +1,5 @@
 /**
- * `ticketPlans`, `planRevisions` and `planActivity` (18, M4).
+ * `issuePlans`, `planRevisions` and `planActivity` (18, M4).
  */
 import { familyOfType } from "../../packages/activity/src/index.js";
 import { invalid, limit, notFound } from "./errors.js";
@@ -31,22 +31,22 @@ async function readablePlan(db: IndexReader, scope: Scope, planId: string) {
     .executeTakeFirst();
 }
 
-export async function ticketPlans(
+export async function issuePlans(
   db: IndexReader,
   scope: Scope,
-  args: { ticketId: string; includeArchived: boolean },
+  args: { issueId: string; includeArchived: boolean },
 ) {
-  const ticket = await db
-    .selectFrom("tickets")
+  const issue = await db
+    .selectFrom("issues")
     .select("id")
-    .where("id", "=", args.ticketId)
-    .where(readable(scope, "tickets", "id"))
+    .where("id", "=", args.issueId)
+    .where(readable(scope, "issues", "id"))
     .executeTakeFirst();
-  if (!ticket) return notFound("ticket");
+  if (!issue) return notFound("issue");
   let query = db
     .selectFrom("plans")
     .selectAll()
-    .where("ticket_id", "=", args.ticketId)
+    .where("issue_id", "=", args.issueId)
     .where(readable(scope, "plans", "id"))
     .orderBy("number");
   if (!args.includeArchived) query = query.where("status", "=", "ACTIVE");
@@ -64,7 +64,7 @@ export async function ticketPlans(
     : [];
   return plans.map((plan) => ({
     id: plan.id,
-    ticketId: plan.ticket_id,
+    issueId: plan.issue_id,
     number: plan.number,
     title: plan.title,
     reviewStatus: plan.review_status,
@@ -146,33 +146,33 @@ export async function planActivity(
   db: IndexReader,
   scope: Scope,
   args: {
-    ticketId?: string | null;
+    issueId?: string | null;
     planId?: string | null;
     first: number;
     after?: string | null;
   },
 ) {
   limit("first", args.first, 100);
-  if (!args.ticketId && !args.planId)
-    return invalid("ticketId", "Name a ticket or a plan.");
+  if (!args.issueId && !args.planId)
+    return invalid("issueId", "Name an issue or a plan.");
   if (args.planId && !(await readablePlan(db, scope, args.planId)))
     return notFound("plan");
-  if (args.ticketId) {
-    const ticket = await db
-      .selectFrom("tickets")
+  if (args.issueId) {
+    const issue = await db
+      .selectFrom("issues")
       .select("id")
-      .where("id", "=", args.ticketId)
-      .where(readable(scope, "tickets", "id"))
+      .where("id", "=", args.issueId)
+      .where(readable(scope, "issues", "id"))
       .executeTakeFirst();
-    if (!ticket) return notFound("ticket");
+    if (!issue) return notFound("issue");
   }
   let query = db
     .selectFrom("activity")
-    .innerJoin("tickets", "tickets.id", "activity.ticket_id")
+    .innerJoin("issues", "issues.id", "activity.issue_id")
     .leftJoin("plans", "plans.id", "activity.plan_id")
     .select([
       "activity.id",
-      "activity.ticket_id",
+      "activity.issue_id",
       "activity.plan_id",
       "activity.operation_id",
       "activity.type",
@@ -182,15 +182,14 @@ export async function planActivity(
       "activity.actor_label",
       "activity.at",
       "activity.summary",
-      "tickets.key as ticket_key",
-      "tickets.title as ticket_title",
+      "issues.key as issue_key",
+      "issues.title as issue_title",
       "plans.number as plan_number",
     ])
-    .where(readable(scope, "tickets", "id"))
+    .where(readable(scope, "issues", "id"))
     .orderBy("activity.at", "desc")
     .orderBy("activity.id", "desc");
-  if (args.ticketId)
-    query = query.where("activity.ticket_id", "=", args.ticketId);
+  if (args.issueId) query = query.where("activity.issue_id", "=", args.issueId);
   if (args.planId) query = query.where("activity.plan_id", "=", args.planId);
   if (args.after) {
     const [at, id] = args.after.split("|");
@@ -210,9 +209,9 @@ export async function planActivity(
   return {
     rows: page.map((row) => ({
       id: row.id,
-      ticketId: row.ticket_id,
-      ticketKey: row.ticket_key,
-      ticketTitle: row.ticket_title,
+      issueId: row.issue_id,
+      issueKey: row.issue_key,
+      issueTitle: row.issue_title,
       planId: row.plan_id,
       planNumber: row.plan_number,
       operationId: row.operation_id,

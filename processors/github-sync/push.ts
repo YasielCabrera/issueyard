@@ -1,10 +1,10 @@
 /**
  * Outbound sync (08 "Push queue", "Comments outbound", "Publishing native
- * tickets"). One `push_queue` row per ticket's fields, per comment and per
+ * issues"). One `push_queue` row per issue's fields, per comment and per
  * publish request. Pushes are computed from state against `SyncBase`, never
  * replayed from operations, so a repeated or late row sends nothing twice.
  */
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import {
   commentBodyHash,
   commentMarker,
@@ -57,14 +57,14 @@ import {
   conflictOf,
   membersOf,
   projectOf,
-  ticketOf,
+  issueOf,
   type ProjectView,
-  type TicketComment,
-  type TicketView,
+  type IssueComment,
+  type IssueView,
   type WorkspaceView,
 } from "./views.js";
 
-/** The `comment_id` of a ticket's publish row. */
+/** The `comment_id` of an issue's publish row. */
 export const PUBLISH_ROW = "#publish";
 /** A row that waits for a person: a local change or **Retry** wakes it. */
 const PARKED = new Date("9999-12-31T00:00:00.000Z");
@@ -86,12 +86,12 @@ export type Rejected = {
 
 /**
  * Why a field is held (08 "Agents and GitHub"): an agent that may not post
- * changed it, or automation closed the ticket after an agent's change.
+ * changed it, or automation closed the issue after an agent's change.
  */
 export type HoldReason = "AGENT" | "AGENT_AUTOMATION";
 
 export type QueueRow = {
-  ticketId: string;
+  issueId: string;
   commentId: string;
   dueAt: Date;
   queuedAt: Date;
@@ -135,7 +135,7 @@ export function stateRequest(
 
 export class PushQueue {
   private running: Promise<void> | undefined;
-  /** The last edit per ticket, for the publish worker's 30 s of quiet. */
+  /** The last edit per issue, for the publish worker's 30 s of quiet. */
   private readonly lastEdit = new Map<string, number>();
   private readonly labelCache = new Map<
     string,
@@ -163,12 +163,12 @@ export class PushQueue {
   // ---- Queueing ----
 
   /**
-   * Queues a ticket's fields: due `delayMs` after now, never later than
+   * Queues an issue's fields: due `delayMs` after now, never later than
    * 60 s after the row was first queued. A row that was waiting for a
    * person (an error, a rejected value) starts again.
    */
   async enqueue(
-    ticketId: string,
+    issueId: string,
     options: {
       delayMs?: number;
       hold?: SyncedField[];
@@ -177,7 +177,7 @@ export class PushQueue {
     } = {},
   ): Promise<void> {
     const now = this.now();
-    const row = await this.row(ticketId, "");
+    const row = await this.row(issueId, "");
     const delay = options.delayMs ?? PUSH_DEBOUNCE_MS;
     const fresh = !row || row.dueAt.getTime() === PARKED.getTime();
     const queuedAt = fresh ? now : row.queuedAt;
@@ -199,7 +199,7 @@ export class PushQueue {
       (item) => !released.has(item.field),
     );
     await this.put({
-      ticketId,
+      issueId,
       commentId: "",
       dueAt: options.hold?.length && !released.size && row ? row.dueAt : due,
       queuedAt,
@@ -218,15 +218,15 @@ export class PushQueue {
 
   /** A comment operation: due 2 s later; edits within 10 s coalesce. */
   async enqueueComment(
-    ticketId: string,
+    issueId: string,
     commentId: string,
     kind: "create" | "edit" | "delete",
   ): Promise<void> {
     const now = this.now();
-    const row = await this.row(ticketId, commentId);
+    const row = await this.row(issueId, commentId);
     const delay = kind === "edit" ? COMMENT_EDIT_MS : COMMENT_DELAY_MS;
     await this.put({
-      ticketId,
+      issueId,
       commentId,
       dueAt: new Date(now.getTime() + delay),
       queuedAt: row?.queuedAt ?? now,
@@ -240,12 +240,12 @@ export class PushQueue {
   }
 
   /** `REQUEST_PUBLISH`: due after 30 s without edits, at most 2 min after the request. */
-  async enqueuePublish(ticketId: string, requestedAt: Date): Promise<void> {
-    const row = await this.row(ticketId, PUBLISH_ROW);
+  async enqueuePublish(issueId: string, requestedAt: Date): Promise<void> {
+    const row = await this.row(issueId, PUBLISH_ROW);
     await this.put({
-      ticketId,
+      issueId,
       commentId: PUBLISH_ROW,
-      dueAt: this.publishDue(ticketId, requestedAt),
+      dueAt: this.publishDue(issueId, requestedAt),
       queuedAt: requestedAt,
       heldFields: [],
       holdReason: null,
@@ -256,8 +256,8 @@ export class PushQueue {
     });
   }
 
-  private publishDue(ticketId: string, requestedAt: Date): Date {
-    const edit = this.lastEdit.get(ticketId);
+  private publishDue(issueId: string, requestedAt: Date): Date {
+    const edit = this.lastEdit.get(issueId);
     const quiet =
       edit == null || this.now().getTime() - edit >= PUBLISH_QUIET_MS
         ? this.now().getTime()
@@ -267,24 +267,24 @@ export class PushQueue {
     );
   }
 
-  /** A person edited the ticket: a waiting publish waits 30 s more. */
-  async noteEdit(ticketId: string): Promise<void> {
-    this.lastEdit.set(ticketId, this.now().getTime());
-    const row = await this.row(ticketId, PUBLISH_ROW);
+  /** A person edited the issue: a waiting publish waits 30 s more. */
+  async noteEdit(issueId: string): Promise<void> {
+    this.lastEdit.set(issueId, this.now().getTime());
+    const row = await this.row(issueId, PUBLISH_ROW);
     if (!row || row.error) return;
     await this.db
       .updateTable("push_queue")
-      .set({ due_at: this.publishDue(ticketId, row.queuedAt) })
-      .where("ticket_id", "=", ticketId)
+      .set({ due_at: this.publishDue(issueId, row.queuedAt) })
+      .where("issue_id", "=", issueId)
       .where("comment_id", "=", PUBLISH_ROW)
       .execute();
   }
 
   /** Stop tracking drops pending pushes; `CANCEL_PUBLISH` drops the publish. */
-  async drop(ticketId: string, commentId?: string): Promise<void> {
+  async drop(issueId: string, commentId?: string): Promise<void> {
     let query = this.db
       .deleteFrom("push_queue")
-      .where("ticket_id", "=", ticketId);
+      .where("issue_id", "=", issueId);
     if (commentId !== undefined)
       query = query.where("comment_id", "=", commentId);
     await query.execute();
@@ -292,9 +292,9 @@ export class PushQueue {
 
   /**
    * **Retry** and **Send to GitHub**: clears the error, the rejected
-   * values and the holds of the ticket or of one comment, and queues it.
+   * values and the holds of the issue or of one comment, and queues it.
    */
-  async retry(ticketId: string, commentId?: string): Promise<void> {
+  async retry(issueId: string, commentId?: string): Promise<void> {
     const now = this.now();
     let query = this.db
       .updateTable("push_queue")
@@ -306,41 +306,41 @@ export class PushQueue {
         due_at: now,
         attempts: 0,
       })
-      .where("ticket_id", "=", ticketId);
+      .where("issue_id", "=", issueId);
     if (commentId) query = query.where("comment_id", "=", commentId);
     await query.execute();
-    if (!commentId && !(await this.row(ticketId, "")))
-      await this.enqueue(ticketId, { delayMs: 0 });
+    if (!commentId && !(await this.row(issueId, "")))
+      await this.enqueue(issueId, { delayMs: 0 });
   }
 
-  /** Wakes the rows of these tickets that wait on an error, for a changed connection. */
-  async wake(ticketIds: string[]): Promise<void> {
-    if (!ticketIds.length) return;
+  /** Wakes the rows of these issues that wait on an error, for a changed connection. */
+  async wake(issueIds: string[]): Promise<void> {
+    if (!issueIds.length) return;
     await this.db
       .updateTable("push_queue")
       .set({ due_at: new Date(this.now().getTime() + PUSH_DEBOUNCE_MS) })
-      .where("ticket_id", "in", ticketIds)
+      .where("issue_id", "in", issueIds)
       .where("error", "is not", null)
       .execute();
   }
 
-  async rows(ticketId: string): Promise<QueueRow[]> {
+  async rows(issueId: string): Promise<QueueRow[]> {
     const rows = await this.db
       .selectFrom("push_queue")
       .selectAll()
-      .where("ticket_id", "=", ticketId)
+      .where("issue_id", "=", issueId)
       .execute();
     return rows.map(rowOf);
   }
 
   private async row(
-    ticketId: string,
+    issueId: string,
     commentId: string,
   ): Promise<QueueRow | undefined> {
     const row = await this.db
       .selectFrom("push_queue")
       .selectAll()
-      .where("ticket_id", "=", ticketId)
+      .where("issue_id", "=", issueId)
       .where("comment_id", "=", commentId)
       .executeTakeFirst();
     return row && rowOf(row);
@@ -359,22 +359,22 @@ export class PushQueue {
     };
     await this.db
       .insertInto("push_queue")
-      .values({ ticket_id: row.ticketId, comment_id: row.commentId, ...values })
+      .values({ issue_id: row.issueId, comment_id: row.commentId, ...values })
       .onConflict((conflict) =>
-        conflict.columns(["ticket_id", "comment_id"]).doUpdateSet(values),
+        conflict.columns(["issue_id", "comment_id"]).doUpdateSet(values),
       )
       .execute();
   }
 
   private async update(
     row: QueueRow,
-    patch: Partial<Omit<QueueRow, "ticketId" | "commentId">>,
+    patch: Partial<Omit<QueueRow, "issueId" | "commentId">>,
   ): Promise<void> {
     await this.put({ ...row, ...patch });
   }
 
   private async remove(row: QueueRow): Promise<void> {
-    await this.drop(row.ticketId, row.commentId);
+    await this.drop(row.issueId, row.commentId);
   }
 
   // ---- The worker ----
@@ -396,7 +396,7 @@ export class PushQueue {
         .orderBy("due_at")
         .execute()
     ).map(rowOf);
-    // A ticket's publish goes before its fields and comments.
+    // An issue's publish goes before its fields and comments.
     rows.sort(
       (a, b) =>
         Number(b.commentId === PUBLISH_ROW) -
@@ -404,11 +404,11 @@ export class PushQueue {
         a.dueAt.getTime() - b.dueAt.getTime(),
     );
     for (const row of rows) {
-      const current = await this.row(row.ticketId, row.commentId);
+      const current = await this.row(row.issueId, row.commentId);
       if (!current || current.dueAt > this.now()) continue;
       try {
         if (row.commentId === PUBLISH_ROW) await this.publish(current);
-        else if (row.commentId === "") await this.pushTicket(current);
+        else if (row.commentId === "") await this.pushIssue(current);
         else await this.pushComment(current);
       } catch (error) {
         await this.failed(current, error);
@@ -416,9 +416,9 @@ export class PushQueue {
     }
   }
 
-  /** The repository context of a tracked ticket, or why it can't push now. */
+  /** The repository context of a tracked issue, or why it can't push now. */
   private async contextOf(
-    ticket: TicketView,
+    issue: IssueView,
     repositoryId: string,
   ): Promise<RepoContext | "drop" | "wait" | "park"> {
     const binding = await this.tables.binding(repositoryId);
@@ -428,7 +428,7 @@ export class PushQueue {
     if (typeof context === "string") return "wait";
     if (context.repository.syncMode !== "TWO_WAY") return "drop";
     if (binding.modeSwitchKeep === "PENDING") return "park";
-    if (ticket.projectId !== binding.projectId) return "drop";
+    if (issue.projectId !== binding.projectId) return "drop";
     return context;
   }
 
@@ -444,19 +444,19 @@ export class PushQueue {
 
   // ---- Fields ----
 
-  private async pushTicket(row: QueueRow): Promise<void> {
-    let ticket = ticketOf(await this.ports.read(row.ticketId));
-    if (!ticket?.github || ticket.github.tracking !== "TRACKED")
+  private async pushIssue(row: QueueRow): Promise<void> {
+    let issue = issueOf(await this.ports.read(row.issueId));
+    if (!issue?.github || issue.github.tracking !== "TRACKED")
       return this.remove(row);
-    const context = await this.contextOf(ticket, ticket.github.repositoryId);
+    const context = await this.contextOf(issue, issue.github.repositoryId);
     if (context === "drop") return this.remove(row);
     if (context === "wait" || context === "park")
       return this.hold(row, context);
-    let outgoing = await this.outgoing(context, ticket, row);
+    let outgoing = await this.outgoing(context, issue, row);
     if (!Object.keys(outgoing).length) return this.settled(row);
 
     const { repository, client, binding } = context;
-    const path = `/repos/${repository.owner}/${repository.name}/issues/${ticket.github.number}`;
+    const path = `/repos/${repository.owner}/${repository.name}/issues/${issue.github.number}`;
     const etagKey = urlKey(path, {});
     const before = await client.get<GitHubIssueJson>(path, undefined, {
       etag: await this.tables.etag(binding.repositoryId, etagKey),
@@ -466,10 +466,10 @@ export class PushQueue {
       const githubIssue = this.expect(before, context).body;
       await this.tables.setEtag(binding.repositoryId, etagKey, before.etag);
       await this.engine.applyGitHubIssue(context, githubIssue);
-      ticket = ticketOf(await this.ports.read(row.ticketId));
-      if (!ticket?.github || ticket.github.tracking !== "TRACKED")
+      issue = issueOf(await this.ports.read(row.issueId));
+      if (!issue?.github || issue.github.tracking !== "TRACKED")
         return this.remove(row);
-      outgoing = await this.outgoing(context, ticket, row);
+      outgoing = await this.outgoing(context, issue, row);
       if (!Object.keys(outgoing).length) return this.settled(row);
     }
 
@@ -495,7 +495,7 @@ export class PushQueue {
             outgoing.description,
             await this.renderContext(
               context.workspace,
-              ticket.id,
+              issue.id,
               outgoing.description,
             ),
           );
@@ -551,14 +551,14 @@ export class PushQueue {
 
     const clean = await this.engine.mergeResponse(
       context,
-      row.ticketId,
+      row.issueId,
       githubIssue,
       pushed,
     );
-    const current = ticketOf(await this.ports.read(row.ticketId));
+    const current = issueOf(await this.ports.read(row.issueId));
     if (!current?.github) return this.remove(row);
-    await this.ports.execute(row.ticketId, [
-      Ticket.actions.markPushed({
+    await this.ports.execute(row.issueId, [
+      Issue.actions.markPushed({
         remoteUpdatedAt: clean
           ? githubIssue.updated_at
           : current.github.remoteUpdatedAt,
@@ -574,13 +574,13 @@ export class PushQueue {
 
   /**
    * After a push: a row with nothing to wait for goes; one with rejected
-   * values, holds or an error stays, parked, for the ticket's push state.
+   * values, holds or an error stays, parked, for the issue's push state.
    */
   private async settled(
     row: QueueRow,
     error: string | null = null,
   ): Promise<void> {
-    const latest = await this.row(row.ticketId, row.commentId);
+    const latest = await this.row(row.issueId, row.commentId);
     if (latest && latest.dueAt.getTime() !== row.dueAt.getTime()) {
       // Changed again while this push ran: keep its new due time.
       await this.update(latest, {
@@ -604,32 +604,32 @@ export class PushQueue {
    */
   async outgoing(
     context: RepoContext,
-    ticket: TicketView,
+    issue: IssueView,
     row: Pick<QueueRow, "heldFields" | "rejected"> = {
       heldFields: [],
       rejected: [],
     },
   ): Promise<Outgoing> {
-    const github = ticket.github!;
+    const github = issue.github!;
     const base = github.base;
-    const project = projectOf(await this.ports.read(ticket.projectId))!;
+    const project = projectOf(await this.ports.read(issue.projectId))!;
     const conflicted = new Set(conflictOf(github)?.fields ?? []);
     const held = new Set<string>(row.heldFields);
-    if (await this.statusHeld(ticket)) held.add("state");
+    if (await this.statusHeld(issue)) held.add("state");
     const skip = (field: SyncedField) =>
       conflicted.has(field) || held.has(field);
     const out: Outgoing = {};
-    if (!skip("title") && ticket.title !== base.title) out.title = ticket.title;
+    if (!skip("title") && issue.title !== base.title) out.title = issue.title;
     if (!skip("description")) {
       const body = await this.engine.bodyContext(context.workspace);
-      if (descriptionHash(ticket.description, body) !== base.bodyHash)
-        out.description = ticket.description;
+      if (descriptionHash(issue.description, body) !== base.bodyHash)
+        out.description = issue.description;
     }
     const rejectedOf = (field: Rejected["field"]) =>
       row.rejected.filter((r) => r.field === field).map((r) => lower(r.value));
     if (!skip("labels")) {
       const refused = rejectedOf("labels");
-      const names = ticket.labelIds
+      const names = issue.labelIds
         .flatMap((id) => project.labels.find((l) => l.id === id)?.name ?? [])
         .filter((name) => !refused.includes(lower(name)));
       if (
@@ -644,7 +644,7 @@ export class PushQueue {
       const refused = rejectedOf("assignees");
       const members = membersOf(context.workspace);
       const logins: string[] = [];
-      for (const assignee of ticket.assignees) {
+      for (const assignee of issue.assignees) {
         const login = loginOfAssignee(assignee, members);
         if (
           login &&
@@ -664,25 +664,25 @@ export class PushQueue {
     }
     if (!skip("state")) {
       const local: GitHubIssueState = stateOfStatus(
-        ticket.statusId,
+        issue.statusId,
         project.statuses,
       );
       if (local !== base.state)
-        out.state = stateRequest(ticket.statusId, project.statuses);
+        out.state = stateRequest(issue.statusId, project.statuses);
     }
     return out;
   }
 
-  /** P16: a status whose category changed across the line holds the state of its tickets. */
-  private async statusHeld(ticket: TicketView): Promise<boolean> {
+  /** P16: a status whose category changed across the line holds the state of its issues. */
+  private async statusHeld(issue: IssueView): Promise<boolean> {
     const hold = await this.db
       .selectFrom("repository_status_holds")
-      .select("ticket_ids")
-      .where("project_id", "=", ticket.projectId)
-      .where("status_id", "=", ticket.statusId)
+      .select("issue_ids")
+      .where("project_id", "=", issue.projectId)
+      .where("status_id", "=", issue.statusId)
       .executeTakeFirst();
     return (
-      !!hold && (JSON.parse(hold.ticket_ids) as string[]).includes(ticket.id)
+      !!hold && (JSON.parse(hold.issue_ids) as string[]).includes(issue.id)
     );
   }
 
@@ -763,13 +763,13 @@ export class PushQueue {
   // ---- Comments ----
 
   private async pushComment(row: QueueRow): Promise<void> {
-    const ticket = ticketOf(await this.ports.read(row.ticketId));
-    const comment = ticket?.comments.find((item) => item.id === row.commentId);
-    if (!ticket?.github || ticket.github.tracking !== "TRACKED" || !comment)
+    const issue = issueOf(await this.ports.read(row.issueId));
+    const comment = issue?.comments.find((item) => item.id === row.commentId);
+    if (!issue?.github || issue.github.tracking !== "TRACKED" || !comment)
       return this.remove(row);
     if (comment.internal) return this.remove(row);
-    if (await this.row(row.ticketId, PUBLISH_ROW)) return;
-    const context = await this.contextOf(ticket, ticket.github.repositoryId);
+    if (await this.row(row.issueId, PUBLISH_ROW)) return;
+    const context = await this.contextOf(issue, issue.github.repositoryId);
     if (context === "drop") return this.remove(row);
     if (context === "wait" || context === "park")
       return this.hold(row, context);
@@ -787,7 +787,7 @@ export class PushQueue {
           this.expect(response, context, "comment");
         return this.remove(row);
       }
-      const body = await this.decorated(context, ticket, comment, poster);
+      const body = await this.decorated(context, issue, comment, poster);
       if (commentBodyHash(body) === comment.github.syncedBodyHash)
         return this.remove(row);
       const response = await client.patch<CommentJson>(
@@ -795,7 +795,7 @@ export class PushQueue {
         { body },
       );
       const remote = this.expect(response, context, "comment").body;
-      await this.linkComment(context, ticket, comment, remote);
+      await this.linkComment(context, issue, comment, remote);
       return this.remove(row);
     }
 
@@ -803,20 +803,20 @@ export class PushQueue {
     const poster = await this.posterOf(context, comment);
     if (!poster) return this.park(row, "NOT_CONNECTED");
     if (row.attemptAt) {
-      const found = await this.findPosted(context, ticket, comment, row);
+      const found = await this.findPosted(context, issue, comment, row);
       if (found) {
-        await this.linkComment(context, ticket, comment, found);
+        await this.linkComment(context, issue, comment, found);
         return this.remove(row);
       }
     }
-    const body = await this.decorated(context, ticket, comment, poster);
+    const body = await this.decorated(context, issue, comment, poster);
     await this.update(row, { attemptAt: this.now() });
     const response = await poster.client.post<CommentJson>(
-      `${base}/${ticket.github.number}/comments`,
+      `${base}/${issue.github.number}/comments`,
       { body },
     );
     const remote = this.expect(response, context, "comment").body;
-    await this.linkComment(context, ticket, comment, remote);
+    await this.linkComment(context, issue, comment, remote);
     await this.remove(row);
   }
 
@@ -828,7 +828,7 @@ export class PushQueue {
    */
   private async posterOf(
     context: RepoContext,
-    comment: TicketComment,
+    comment: IssueComment,
   ): Promise<{ client: GitHubClient; asApp: boolean } | null> {
     if (comment.author.label) return null;
     const address = comment.author.address?.toLowerCase();
@@ -861,8 +861,8 @@ export class PushQueue {
    */
   private async decorated(
     context: RepoContext,
-    ticket: TicketView,
-    comment: TicketComment,
+    issue: IssueView,
+    comment: IssueComment,
     poster: { asApp: boolean } | null,
   ): Promise<string> {
     const workspace = context.workspace;
@@ -875,7 +875,7 @@ export class PushQueue {
         `**${member?.displayName ?? member?.handle ?? "Someone"}** wrote:`,
       );
     if (comment.parentId) {
-      const parent = ticket.comments.find((c) => c.id === comment.parentId);
+      const parent = issue.comments.find((c) => c.id === comment.parentId);
       if (parent) {
         const parentMember = workspace.members.find(
           (m) =>
@@ -894,7 +894,7 @@ export class PushQueue {
     parts.push(
       await render(
         comment.body,
-        await this.renderContext(workspace, ticket.id, comment.body),
+        await this.renderContext(workspace, issue.id, comment.body),
       ),
     );
     return `${parts.join("\n\n")}\n\n${commentMarker(workspace.id, comment.id)}`;
@@ -903,13 +903,13 @@ export class PushQueue {
   /** A comment whose `POST` may have landed: looks for its marker since the attempt. */
   private async findPosted(
     context: RepoContext,
-    ticket: TicketView,
-    comment: TicketComment,
+    issue: IssueView,
+    comment: IssueComment,
     row: QueueRow,
   ): Promise<CommentJson | null> {
     const { repository, client } = context;
     const since = new Date(row.attemptAt!.getTime() - 60_000);
-    const path = `/repos/${repository.owner}/${repository.name}/issues/${ticket.github!.number}/comments`;
+    const path = `/repos/${repository.owner}/${repository.name}/issues/${issue.github!.number}/comments`;
     for (let page = 1; page <= 10; page++) {
       const response = await client.get<CommentJson[]>(
         path,
@@ -931,13 +931,13 @@ export class PushQueue {
 
   private async linkComment(
     context: RepoContext,
-    ticket: TicketView,
-    comment: TicketComment,
+    issue: IssueView,
+    comment: IssueComment,
     remote: CommentJson,
   ): Promise<void> {
-    await this.ports.execute(ticket.id, [
-      Ticket.actions.markPushed({
-        remoteUpdatedAt: ticket.github!.remoteUpdatedAt,
+    await this.ports.execute(issue.id, [
+      Issue.actions.markPushed({
+        remoteUpdatedAt: issue.github!.remoteUpdatedAt,
         comment: {
           id: comment.id,
           github: {
@@ -954,7 +954,7 @@ export class PushQueue {
       workspaceId: context.binding.workspaceId,
       githubRepoId: context.binding.githubRepoId,
       githubCommentId: remote.id,
-      ticketId: ticket.id,
+      issueId: issue.id,
       commentId: comment.id,
     });
   }
@@ -962,10 +962,10 @@ export class PushQueue {
   // ---- Publishing ----
 
   private async publish(row: QueueRow): Promise<void> {
-    const ticket = ticketOf(await this.ports.read(row.ticketId));
-    if (!ticket || ticket.github || !ticket.publishRequest)
+    const issue = issueOf(await this.ports.read(row.issueId));
+    if (!issue || issue.github || !issue.publishRequest)
       return this.remove(row);
-    const repositoryId = ticket.publishRequest.repositoryId;
+    const repositoryId = issue.publishRequest.repositoryId;
     const binding = await this.tables.binding(repositoryId);
     if (!binding) return this.park(row, "The repository isn't bound any more.");
     const context = await this.engine.context(binding);
@@ -977,22 +977,22 @@ export class PushQueue {
         row,
         `${repository.owner}/${repository.name} doesn't sync both ways.`,
       );
-    const project = projectOf(await this.ports.read(ticket.projectId))!;
+    const project = projectOf(await this.ports.read(issue.projectId))!;
     const path = `/repos/${repository.owner}/${repository.name}/issues`;
 
     let githubIssue: GitHubIssueJson | null = null;
     if (row.attemptAt)
-      githubIssue = await this.findPublished(context, ticket, row);
+      githubIssue = await this.findPublished(context, issue, row);
     let sent: { labels: string[]; assignees: string[] } | null = null;
     if (!githubIssue) {
-      const labels = ticket.labelIds.flatMap(
+      const labels = issue.labelIds.flatMap(
         (id) => project.labels.find((l) => l.id === id)?.name ?? [],
       );
       const refused = await this.ensureLabels(context, labels);
       const members = membersOf(workspace);
       const assignees = [
         ...new Set(
-          ticket.assignees.flatMap(
+          issue.assignees.flatMap(
             (assignee) => loginOfAssignee(assignee, members) ?? [],
           ),
         ),
@@ -1002,12 +1002,12 @@ export class PushQueue {
         assignees,
       };
       const body = `${await render(
-        ticket.description,
-        await this.renderContext(workspace, ticket.id, ticket.description),
-      )}\n\n${publishMarker(workspace.id, ticket.id)}`;
+        issue.description,
+        await this.renderContext(workspace, issue.id, issue.description),
+      )}\n\n${publishMarker(workspace.id, issue.id)}`;
       await this.update(row, { attemptAt: this.now() });
       const response = await client.post<GitHubIssueJson>(path, {
-        title: ticket.title,
+        title: issue.title,
         body,
         labels: sent.labels,
         assignees: sent.assignees,
@@ -1017,22 +1017,22 @@ export class PushQueue {
       githubIssue = this.expect(response, context).body;
     }
     if (
-      stateOfStatus(ticket.statusId, project.statuses) === "CLOSED" &&
+      stateOfStatus(issue.statusId, project.statuses) === "CLOSED" &&
       githubIssue.state !== "closed"
     ) {
       const response = await client.patch<GitHubIssueJson>(
         `${path}/${githubIssue.number}`,
-        stateRequest(ticket.statusId, project.statuses),
+        stateRequest(issue.statusId, project.statuses),
       );
       githubIssue = this.expect(response, context).body;
     }
-    const current = ticketOf(await this.ports.read(row.ticketId));
+    const current = issueOf(await this.ports.read(row.issueId));
     if (!current || current.github) return this.remove(row);
     await this.tables.putLink({
       workspaceId: binding.workspaceId,
       githubRepoId: binding.githubRepoId,
       number: githubIssue.number,
-      ticketId: current.id,
+      issueId: current.id,
       projectId: current.projectId,
       tracking: "TRACKED",
       stoppedReason: null,
@@ -1056,7 +1056,7 @@ export class PushQueue {
           });
       if (rejected.length)
         await this.put({
-          ticketId: current.id,
+          issueId: current.id,
           commentId: "",
           dueAt: PARKED,
           queuedAt: this.now(),
@@ -1070,10 +1070,10 @@ export class PushQueue {
     }
   }
 
-  /** An earlier attempt that may have created the issue: its marker names this ticket. */
+  /** An earlier attempt that may have created the issue: its marker names this issue. */
   private async findPublished(
     context: RepoContext,
-    ticket: TicketView,
+    issue: IssueView,
     row: QueueRow,
   ): Promise<GitHubIssueJson | null> {
     const { repository, client } = context;
@@ -1096,7 +1096,7 @@ export class PushQueue {
         const marker = publishMarkerOf(githubIssue.body);
         if (
           marker?.workspaceId === context.workspace.id &&
-          marker.ticketId === ticket.id
+          marker.issueId === issue.id
         )
           return githubIssue;
       }
@@ -1126,7 +1126,7 @@ export class PushQueue {
 
   // ---- Failures ----
 
-  /** A 2xx answer, or a typed error with the message the ticket shows. */
+  /** A 2xx answer, or a typed error with the message the issue shows. */
   private expect<T>(
     response: GitHubResponse<T>,
     context: RepoContext,
@@ -1162,7 +1162,7 @@ export class PushQueue {
    * retries after 30 s, 2 min, 8 min, 30 min, then hourly for 24 h.
    */
   private async failed(row: QueueRow, error: unknown): Promise<void> {
-    const latest = (await this.row(row.ticketId, row.commentId)) ?? row;
+    const latest = (await this.row(row.issueId, row.commentId)) ?? row;
     if (error instanceof RateLimited)
       return this.update(latest, { dueAt: error.until });
     if (error instanceof PushRefused) return this.park(latest, error.message);
@@ -1210,7 +1210,7 @@ function patchBody(outgoing: Outgoing, body?: string): Record<string, unknown> {
 }
 
 function rowOf(row: {
-  ticket_id: string;
+  issue_id: string;
   comment_id: string;
   due_at: Date | string;
   queued_at: Date | string;
@@ -1222,7 +1222,7 @@ function rowOf(row: {
   attempts: number | null;
 }): QueueRow {
   return {
-    ticketId: row.ticket_id,
+    issueId: row.issue_id,
     commentId: row.comment_id,
     dueAt: new Date(row.due_at),
     queuedAt: new Date(row.queued_at),

@@ -43,7 +43,7 @@ afterAll(async () => {
 
 describe("indexChanges", () => {
   // AC 02-7
-  it("delivers a ticket change made on the owner to a subscriber within 2 seconds", async () => {
+  it("delivers an issue change made on the owner to a subscriber within 2 seconds", async () => {
     const connection = await openSubscriptions(tracker.switchboard.url, alice);
     try {
       connection.subscribe("1", CHANGES, {
@@ -53,7 +53,7 @@ describe("indexChanges", () => {
       // The subscription starts at the newest change; give it a moment to.
       await new Promise((resolve) => setTimeout(resolve, 300));
       const started = Date.now();
-      const ticketId = await tracker.createTicket(
+      const issueId = await tracker.createIssue(
         workspace,
         projectId,
         "Seen live",
@@ -62,14 +62,14 @@ describe("indexChanges", () => {
         (m) =>
           m.id === "1" &&
           m.type === "next" &&
-          !!batchOf(m)?.changes.some((c) => c.id === ticketId),
+          !!batchOf(m)?.changes.some((c) => c.id === issueId),
         2_000,
       );
       expect(Date.now() - started).toBeLessThanOrEqual(2_000);
       expect(batchOf(event)).toMatchObject({
         reset: false,
         changes: expect.arrayContaining([
-          { kind: "TICKET", id: ticketId, projectId },
+          { kind: "ISSUE", id: issueId, projectId },
         ]) as unknown,
       });
     } finally {
@@ -112,7 +112,7 @@ describe("indexChanges", () => {
 });
 
 describe("indexStatus", () => {
-  it("counts the ticket file nodes of the workspace's drives as its total", async () => {
+  it("counts the issue file nodes of the workspace's drives as its total", async () => {
     const status = await tracker.call<{
       indexStatus: { total: number; indexed: number; state: string };
     }>(
@@ -121,15 +121,15 @@ describe("indexStatus", () => {
       alice,
     );
     expect(status.errors).toEqual([]);
-    const tickets = (
+    const issues = (
       await tracker.switchboard.client.read.drives.listNodes(workspace.driveId)
     ).results.filter(
       (node) =>
-        (node as { documentType?: string }).documentType === "issueyard/ticket",
+        (node as { documentType?: string }).documentType === "issueyard/issue",
     ).length;
-    expect(tickets).toBeGreaterThan(0);
-    expect(status.data!.indexStatus.total).toBe(tickets);
-    expect(status.data!.indexStatus.indexed).toBe(tickets);
+    expect(issues).toBeGreaterThan(0);
+    expect(status.data!.indexStatus.total).toBe(issues);
+    expect(status.data!.indexStatus.indexed).toBe(issues);
   }, 30_000);
 
   it("frees the connection as soon as a client completes its subscription", async () => {

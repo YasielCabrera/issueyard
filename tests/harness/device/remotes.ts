@@ -6,7 +6,7 @@ import {
 } from "@powerhousedao/reactor-api";
 import { ph } from "document-model";
 import { GraphQLError } from "graphql";
-import { TicketIndex } from "../../../processors/ticket-index/index.ts";
+import { IssueIndex } from "../../../processors/issue-index/index.ts";
 import { sharing } from "../../../processors/sharing/index.ts";
 import {
   UpgradeBlockedError,
@@ -58,7 +58,7 @@ export class DeviceHarnessSubgraph extends Subgraph {
               {
                 botRead: subgraph.readClient,
                 write: subgraph.clientsOf(request).write,
-                index: TicketIndex.query("index", subgraph.relationalDb),
+                index: IssueIndex.query("index", subgraph.relationalDb),
                 db: await sharing(),
               },
               args.workspaceId,

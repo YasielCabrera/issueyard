@@ -83,16 +83,16 @@ export function AccountPreferences(props: {
           />
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup title={t("settings.account.tickets")}>
+      <SettingsGroup title={t("settings.account.issues")}>
         <SettingsRow
           label={t("settings.account.openMode")}
           description={t("settings.account.openMode.description")}
         >
           <Select
             disabled={!props.preferencesReady}
-            value={props.preferences["ticket.openMode"] ?? "panel"}
+            value={props.preferences["issue.openMode"] ?? "panel"}
             onValueChange={(value) =>
-              void save(() => props.setPreference("ticket.openMode", value))
+              void save(() => props.setPreference("issue.openMode", value))
             }
           >
             <SelectTrigger
@@ -118,11 +118,9 @@ export function AccountPreferences(props: {
         >
           <Select
             disabled={!props.preferencesReady}
-            value={props.preferences["ticket.activityOrder"] ?? "oldest"}
+            value={props.preferences["issue.activityOrder"] ?? "oldest"}
             onValueChange={(value) =>
-              void save(() =>
-                props.setPreference("ticket.activityOrder", value),
-              )
+              void save(() => props.setPreference("issue.activityOrder", value))
             }
           >
             <SelectTrigger

@@ -17,8 +17,8 @@ import { systemClock, type Clock } from "../../lib/clock.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
-import { journal, matchFailures } from "../ticket/journal.js";
-import { Markdown, type MarkdownContext } from "../ticket/markdown.js";
+import { journal, matchFailures } from "../issue/journal.js";
+import { Markdown, type MarkdownContext } from "../issue/markdown.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 
 export const AUTOSAVE_MS = 800;
@@ -197,10 +197,10 @@ export function InitiativeDescription(props: {
     });
     block(false);
     setNote("saved");
-    toast(t("ticket.description.discarded"), {
+    toast(t("issue.description.discarded"), {
       duration: 30_000,
       action: {
-        label: t("ticket.description.copyMine"),
+        label: t("issue.description.copyMine"),
         onClick: () => void navigator.clipboard.writeText(mine),
       },
     });
@@ -222,7 +222,7 @@ export function InitiativeDescription(props: {
       <Markdown text={remote.description} context={props.context} />
     ) : (
       <p className="text-sm text-muted-foreground">
-        {t("ticket.description.empty")}
+        {t("issue.description.empty")}
       </p>
     );
   }
@@ -234,12 +234,12 @@ export function InitiativeDescription(props: {
           className="flex h-9 items-center gap-2 rounded-md bg-muted px-4 text-xs"
         >
           <TriangleAlert aria-hidden className="size-3.5 text-warning" />
-          <span className="flex-1">{t("ticket.description.conflict")}</span>
+          <span className="flex-1">{t("issue.description.conflict")}</span>
           <Button size="sm" variant="ghost" onClick={reload}>
-            {t("ticket.description.reload")}
+            {t("issue.description.reload")}
           </Button>
           <Button size="sm" variant="ghost" onClick={keepMine}>
-            {t("ticket.description.keepMine")}
+            {t("issue.description.keepMine")}
           </Button>
         </div>
       )}
@@ -251,8 +251,8 @@ export function InitiativeDescription(props: {
           className="absolute end-0 top-0 size-7"
           aria-label={
             preview
-              ? t("ticket.description.write")
-              : t("ticket.description.preview")
+              ? t("issue.description.write")
+              : t("issue.description.preview")
           }
           aria-pressed={preview}
           onClick={() => setPreview((p) => !p)}
@@ -267,8 +267,8 @@ export function InitiativeDescription(props: {
           />
         ) : (
           <textarea
-            aria-label={t("ticket.description.label")}
-            placeholder={t("ticket.description.placeholder")}
+            aria-label={t("issue.description.label")}
+            placeholder={t("issue.description.placeholder")}
             value={text}
             maxLength={DESCRIPTION_MAX}
             spellCheck

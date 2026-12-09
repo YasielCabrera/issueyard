@@ -9,7 +9,7 @@ import { Button } from "../../components/ui/button.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { formatRelative, t } from "../../strings/index.js";
-import { Markdown, type MarkdownContext } from "../ticket/markdown.js";
+import { Markdown, type MarkdownContext } from "../issue/markdown.js";
 import type { ViewsWorkspace } from "../views/model/workspace.js";
 import { memberName } from "../views/model/workspace.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";

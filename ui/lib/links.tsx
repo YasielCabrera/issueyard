@@ -9,20 +9,20 @@ const segment = encodeURIComponent;
 export const paths = {
   workspace: (slug: string) => `/${slug}`,
   project: (slug: string, key: string) => `/${slug}/${segment(key)}`,
-  ticket: (slug: string, key: string) => `/${slug}/ticket/${segment(key)}`,
+  issue: (slug: string, key: string) => `/${slug}/issue/${segment(key)}`,
   plan: (slug: string, key: string, planNumber: string) =>
-    `/${slug}/ticket/${segment(key)}/plans/${segment(planNumber)}`,
+    `/${slug}/issue/${segment(key)}/plans/${segment(planNumber)}`,
   workspaceSettings: (slug: string, section = "general") =>
     `/${slug}/settings/${section}`,
   projectSettings: (slug: string, key: string, section = "general") =>
     `/${slug}/${segment(key)}/settings/${section}`,
 };
 
-/** `href` with `?ticket=<key>`, which opens the side panel over it (06 "Ticket open mode"). */
-export function withTicket(href: string, key: string | undefined) {
+/** `href` with `?issue=<key>`, which opens the side panel over it (06 "Issue open mode"). */
+export function withIssue(href: string, key: string | undefined) {
   const url = new URL(href, "http://x");
-  if (key) url.searchParams.set("ticket", key);
-  else url.searchParams.delete("ticket");
+  if (key) url.searchParams.set("issue", key);
+  else url.searchParams.delete("issue");
   return `${url.pathname}${url.search}`;
 }
 
@@ -37,21 +37,21 @@ export function useGo() {
 }
 
 /**
- * Opens a ticket the way the account prefers (06 "Ticket open mode"): the
+ * Opens an issue the way the account prefers (06 "Issue open mode"): the
  * side panel over the current page, or the full page. `mode` forces one.
  */
-export function useOpenTicket() {
+export function useOpenIssue() {
   const go = useGo();
   const location = useRouterState({ select: (s) => s.location });
   const { preferences } = useAccountPreferences();
   const here = `${location.pathname}${location.searchStr}`;
-  const page = preferences["ticket.openMode"] === "page";
+  const page = preferences["issue.openMode"] === "page";
   return useCallback(
     // `from` is the location the panel opens over, when it isn't this one.
     (slug: string, key: string, mode?: "panel" | "page", from = here) => {
       if ((mode ?? (page ? "page" : "panel")) === "page")
-        go(paths.ticket(slug, key));
-      else go(withTicket(from, key));
+        go(paths.issue(slug, key));
+      else go(withIssue(from, key));
     },
     [go, here, page],
   );

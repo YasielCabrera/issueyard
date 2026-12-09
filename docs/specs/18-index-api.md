@@ -5,7 +5,7 @@ This spec is the contract between the UI and a Switchboard: the GraphQL schema o
 ## Summary
 
 - One subgraph, `issueyard`, served at `/graphql/issueyard` on every Switchboard that runs the package: a desktop's local Switchboard, a home and an owner.
-- **Queries** read the `ticket-index` tables. The few fields that read anything else are listed under [Reads outside the index tables](#reads-outside-the-index-tables). **Subscriptions** push change cursors. **Mutations** are the only fields with the write client, and each one checks the caller before it dispatches.
+- **Queries** read the `issue-index` tables. The few fields that read anything else are listed under [Reads outside the index tables](#reads-outside-the-index-tables). **Subscriptions** push change cursors. **Mutations** are the only fields with the write client, and each one checks the caller before it dispatches.
 - Every result is limited to what the caller can read. The caller is the verified request identity, never an argument.
 - Errors carry `extensions.code` from the error catalog. Limits are enforced on the server and reported as typed errors.
 - The [endpoint routing](#endpoint-routing) table says which Switchboard serves each field group and what the UI does offline.
@@ -42,25 +42,25 @@ enum RelationKind { BLOCKS RELATES DUPLICATES }
 enum GitHubIssueState { OPEN CLOSED }
 enum Role { OWNER ADMIN MEMBER GUEST }
 enum ActorKind { HUMAN AGENT BOT GITHUB }
-enum TicketSource { NATIVE GITHUB }
-enum AgentAccess { READ_ONLY TICKETS }
+enum IssueSource { NATIVE GITHUB }
+enum AgentAccess { READ_ONLY ISSUES }
 enum GitHubAuthKind { APP_USER APP_INSTALLATION PERSONAL_TOKEN GH_CLI }
 enum ReviewStatus { DRAFT READY }
 enum PlanStatus { ACTIVE ARCHIVED }
 enum InitiativeStatus { PROPOSED PLANNED ACTIVE COMPLETED CANCELED }
 
-# ---- Ticket lists (06) ----
+# ---- Issue lists (06) ----
 
 enum GroupField { NONE STATUS PROJECT ASSIGNEE AGENT PRIORITY CYCLE INITIATIVE }
 enum OrderField { MANUAL KEY TITLE STATUS PRIORITY ASSIGNEE ESTIMATE START_DATE DUE_DATE CREATED UPDATED }
 enum OrderDirection { ASC DESC }
-enum SubTicketRows { ALL TOP_LEVEL }        # TOP_LEVEL leaves out tickets that have a parent
+enum SubIssueRows { ALL TOP_LEVEL }        # TOP_LEVEL leaves out issues that have a parent
 enum DateWindowField { DUE START SPAN }     # SPAN: the start..due range overlaps the window
 
 input Ordering { field: OrderField! direction: OrderDirection! }
 input DateWindow { field: DateWindowField! from: CalendarDate! to: CalendarDate! }   # both inclusive, at most 1,100 days (three screens of the timeline at quarter scale)
 
-input TicketQuery {
+input IssueQuery {
   workspaceId: PHID!
   projectId: PHID                       # null = workspace scope
   filters: [JSONObject!]! = []          # filter sets of 06, AND-ed: the page's fixed or locked set, then the view's set; at most 3
@@ -69,34 +69,34 @@ input TicketQuery {
   group: GroupField! = NONE
   subGroup: GroupField! = NONE          # never equal to group, except NONE
   ordering: Ordering!
-  subTickets: SubTicketRows! = ALL
+  subIssues: SubIssueRows! = ALL
   dateWindow: DateWindow
   today: CalendarDate!                  # the viewer's local date, for relative date filters
   timeZone: String!                     # IANA name, for the created, updated and completed date fields
 }
 
-type TicketGroup {
+type IssueGroup {
   key: String!                          # group key of 06; "all" when group is NONE
   subKey: String                        # null when subGroup is NONE
   count: Int!
   estimateSum: Float                    # null when no project in scope has estimates on
-  firstPage: TicketPage                 # set when firstPerGroup > 0, until the response holds 2,000 rows; later groups carry counts only
+  firstPage: IssuePage                 # set when firstPerGroup > 0, until the response holds 2,000 rows; later groups carry counts only
 }
-type TicketPage { rows: [TicketRow!]! endCursor: String hasMore: Boolean! }
+type IssuePage { rows: [IssueRow!]! endCursor: String hasMore: Boolean! }
 
-type TicketRow {
+type IssueRow {
   id: PHID! projectId: PHID!
   number: Int key: String               # both null until the allocator assigns the number
   title: String! statusId: OID! statusCategory: StatusCategory! priority: Priority! sortKey: String!
-  assignees: [RowAssignee!]!            # in ticket_assignees.position order
+  assignees: [RowAssignee!]!            # in issue_assignees.position order
   agentId: OID labelIds: [OID!]!
   estimate: Float startDate: CalendarDate dueDate: CalendarDate
   cycleId: OID initiativeId: PHID
-  parentId: PHID parentChain: [TicketRef!]!   # ancestors, root first; empty for a top-level ticket; at most 8
+  parentId: PHID parentChain: [IssueRef!]!   # ancestors, root first; empty for a top-level issue; at most 8
   childCount: Int! childDoneCount: Int!       # canceled children are in neither number
   relationCount: Int!                   # both directions
-  blocked: Boolean!                     # an unfinished, unarchived ticket BLOCKS this one
-  source: TicketSource! githubRepo: String githubNumber: Int githubState: GitHubIssueState hasConflict: Boolean!
+  blocked: Boolean!                     # an unfinished, unarchived issue BLOCKS this one
+  source: IssueSource! githubRepo: String githubNumber: Int githubState: GitHubIssueState hasConflict: Boolean!
   prStates: [String!]!                  # state of each linked pull request: open, draft, merged, closed
   planCount: Int! readyPlanCount: Int! openPlanCommentCount: Int! commentCount: Int!
   createdAt: DateTime! createdBy: EthereumAddress createdByKind: ActorKind!
@@ -104,10 +104,10 @@ type TicketRow {
   headOperationIndex: Int!
 }
 type RowAssignee { address: EthereumAddress githubLogin: String }   # exactly one is set
-type TicketRef { id: PHID! key: String title: String! }
+type IssueRef { id: PHID! key: String title: String! }
 
 type SearchHit {
-  row: TicketRow!
+  row: IssueRow!
   rank: Float!
   titleMarked: String                   # title with each hit between U+E000 and U+E001; null in degraded search (06)
   snippet: String                       # description or comment excerpt, marked the same way
@@ -115,28 +115,28 @@ type SearchHit {
 }
 enum SnippetSource { DESCRIPTION COMMENT }
 
-enum RefKind { TICKET PLAN MOVED DELETED NOT_FOUND }
-type RefResult { kind: RefKind! ticketId: PHID planId: PHID projectId: PHID key: String }   # key is the current key
+enum RefKind { ISSUE PLAN MOVED DELETED NOT_FOUND }
+type RefResult { kind: RefKind! issueId: PHID planId: PHID projectId: PHID key: String }   # key is the current key
 
-type TicketCounts { byStatus: [IdCount!]! byLabel: [IdCount!]! }      # archived tickets included
+type IssueCounts { byStatus: [IdCount!]! byLabel: [IdCount!]! }      # archived issues included
 type IdCount { id: OID! count: Int! }
 
 enum IndexState { BUILDING READY ERROR }
 type IndexStatus {
   state: IndexState!
-  indexed: Int! total: Int!             # ticket documents indexed, and ticket file nodes in the workspace's drives
+  indexed: Int! total: Int!             # issue documents indexed, and issue file nodes in the workspace's drives
   cursor: String!                       # the newest change cursor
   error: String
 }
 
-# ---- One ticket (05, 07, 09, 11) ----
+# ---- One issue (05, 07, 09, 11) ----
 
-type RelationRow { id: OID! kind: RelationKind! source: TicketRef! target: TicketRef! sourceStatusCategory: StatusCategory! targetStatusCategory: StatusCategory! }
-type TicketCycles { stretches: [CycleStretch!]! cycleIds: [OID!]! carriedOver: Int! }   # cycleIds and carriedOver follow 09 Carry-over history
+type RelationRow { id: OID! kind: RelationKind! source: IssueRef! target: IssueRef! sourceStatusCategory: StatusCategory! targetStatusCategory: StatusCategory! }
+type IssueCycles { stretches: [CycleStretch!]! cycleIds: [OID!]! carriedOver: Int! }   # cycleIds and carriedOver follow 09 Carry-over history
 type CycleStretch { cycleId: OID! enteredAt: DateTime! leftAt: DateTime }
 type StatusStretch { statusId: OID! category: StatusCategory! enteredAt: DateTime! leftAt: DateTime }
 type PlanRow {
-  id: PHID! ticketId: PHID! number: Int title: String! reviewStatus: ReviewStatus! status: PlanStatus!
+  id: PHID! issueId: PHID! number: Int title: String! reviewStatus: ReviewStatus! status: PlanStatus!
   revision: Int! openCommentCount: Int! updatedAt: DateTime! attachmentIds: [OID!]!
 }
 type PlanRevision {
@@ -149,7 +149,7 @@ type PlanRevisionPage { rows: [PlanRevision!]! endCursor: String hasMore: Boolea
 type ActorRef { kind: ActorKind! address: EthereumAddress agentId: OID label: String }   # names and avatars come from the workspace document
 enum ActivityFamily { CREATED COMMENT STATUS FIELDS PEOPLE LABELS RELATIONS LINKS ATTACHMENTS GITHUB PLAN ARCHIVE MOVE }
 type ActivityRow {
-  id: ID! ticketId: PHID! ticketKey: String ticketTitle: String! planId: PHID planNumber: Int
+  id: ID! issueId: PHID! issueKey: String issueTitle: String! planId: PHID planNumber: Int
   operationId: String! type: String! family: ActivityFamily!       # type is activity.type, for example plan_created
   actor: ActorRef! agentCallId: ID at: DateTime! summary: JSONObject!
 }
@@ -214,7 +214,7 @@ input InboxFilter { types: [NotificationType!] projectIds: [PHID!] includeRead: 
 type InboxItem {
   id: ID! type: NotificationType! createdAt: DateTime! readAt: DateTime snoozedUntil: DateTime
   projectId: PHID projectKey: String
-  ticketId: PHID ticketKey: String ticketTitle: String ticketStatusId: OID ticketArchived: Boolean!
+  issueId: PHID issueKey: String issueTitle: String issueStatusId: OID issueArchived: Boolean!
   planId: PHID planNumber: Int commentId: OID
   actor: ActorRef! payload: JSONObject!
   excerpt: String                       # from activity.summary, joined on the operation id
@@ -273,30 +273,30 @@ type ServerInfo {
 }
 
 type Query {
-  # Lists and search. M1 serves listTickets for one project with empty filters, no search and no grouping.
-  ticketGroups(query: TicketQuery!, firstPerGroup: Int! = 0): [TicketGroup!]!               # firstPerGroup ≤ 100; at most 500 groups
-  listTickets(query: TicketQuery!, groupKey: String, subGroupKey: String, first: Int! = 50, after: String): TicketPage!   # first ≤ 500
-  listTicketIds(query: TicketQuery!, limit: Int! = 5000): [PHID!]!                            # limit ≤ 5,000; in list order
-  ticketsByIds(workspaceId: PHID!, ids: [PHID!]!): [TicketRow!]!                              # ≤ 500 ids; unreadable ids are left out
-  searchTickets(workspaceId: PHID!, text: String!, projectId: PHID, includeArchived: Boolean! = false, first: Int! = 20): [SearchHit!]!   # text ≤ 200 characters, first ≤ 50
+  # Lists and search. M1 serves listIssues for one project with empty filters, no search and no grouping.
+  issueGroups(query: IssueQuery!, firstPerGroup: Int! = 0): [IssueGroup!]!               # firstPerGroup ≤ 100; at most 500 groups
+  listIssues(query: IssueQuery!, groupKey: String, subGroupKey: String, first: Int! = 50, after: String): IssuePage!   # first ≤ 500
+  listIssueIds(query: IssueQuery!, limit: Int! = 5000): [PHID!]!                            # limit ≤ 5,000; in list order
+  issuesByIds(workspaceId: PHID!, ids: [PHID!]!): [IssueRow!]!                              # ≤ 500 ids; unreadable ids are left out
+  searchIssues(workspaceId: PHID!, text: String!, projectId: PHID, includeArchived: Boolean! = false, first: Int! = 20): [SearchHit!]!   # text ≤ 200 characters, first ≤ 50
   resolveRef(workspaceId: PHID!, ref: String!): RefResult!                                    # ref ≤ 500 characters
-  firstSortKey(workspaceId: PHID!, projectId: PHID!, statusId: OID!): String                  # smallest sort key of the status's unarchived tickets; null when it has none
-  ticketCounts(workspaceId: PHID!, projectId: PHID!): TicketCounts!
+  firstSortKey(workspaceId: PHID!, projectId: PHID!, statusId: OID!): String                  # smallest sort key of the status's unarchived issues; null when it has none
+  issueCounts(workspaceId: PHID!, projectId: PHID!): IssueCounts!
   indexStatus(workspaceId: PHID!): IndexStatus!
 
-  # One ticket
-  ticketChildren(workspaceId: PHID!, parentIds: [PHID!]!, includeArchived: Boolean! = false): [TicketRow!]!   # ≤ 100 parents; by parent, then sortKey; 100 rows per parent
-  ticketRelations(workspaceId: PHID!, ticketIds: [PHID!]!): [RelationRow!]!                   # ≤ 500 ids; rows where an id is the source or the target
-  ticketCycles(workspaceId: PHID!, ticketId: PHID!): TicketCycles!
-  statusHistory(workspaceId: PHID!, ticketId: PHID!): [StatusStretch!]!                       # oldest first
-  ticketPlans(workspaceId: PHID!, ticketId: PHID!, includeArchived: Boolean! = false): [PlanRow!]!
+  # One issue
+  issueChildren(workspaceId: PHID!, parentIds: [PHID!]!, includeArchived: Boolean! = false): [IssueRow!]!   # ≤ 100 parents; by parent, then sortKey; 100 rows per parent
+  issueRelations(workspaceId: PHID!, issueIds: [PHID!]!): [RelationRow!]!                   # ≤ 500 ids; rows where an id is the source or the target
+  issueCycles(workspaceId: PHID!, issueId: PHID!): IssueCycles!
+  statusHistory(workspaceId: PHID!, issueId: PHID!): [StatusStretch!]!                       # oldest first
+  issuePlans(workspaceId: PHID!, issueId: PHID!, includeArchived: Boolean! = false): [PlanRow!]!
   planRevisions(workspaceId: PHID!, planId: PHID!, revision: Int, withBody: Boolean! = false, first: Int! = 50, after: String): PlanRevisionPage!   # newest first; first ≤ 50
-  planActivity(workspaceId: PHID!, ticketId: PHID, planId: PHID, first: Int! = 50, after: String): ActivityPage!   # one of ticketId, planId; newest first; first ≤ 100
+  planActivity(workspaceId: PHID!, issueId: PHID, planId: PHID, first: Int! = 50, after: String): ActivityPage!   # one of issueId, planId; newest first; first ≤ 100
 
   # Planning
   cycles(workspaceId: PHID!, projectId: PHID!, group: CycleGroup!, first: Int! = 20, after: String): CyclePage!   # first ≤ 100
   cycle(workspaceId: PHID!, projectId: PHID!, id: OID!): CycleDetail
-  unfinishedTicketIds(workspaceId: PHID!, projectId: PHID!, cycleId: OID!): [PHID!]!          # ≤ 5,000
+  unfinishedIssueIds(workspaceId: PHID!, projectId: PHID!, cycleId: OID!): [PHID!]!          # ≤ 5,000
   cycleAssignees(workspaceId: PHID!, projectId: PHID!, cycleId: OID!): [AssigneeProgress!]!
   burnup(query: WidgetQuery!, source: BurnupSource!, measure: Measure! = COUNT, days: Int! = 90, forecastWeeks: Int! = 4): Burnup!   # days 30–365, used by ALL; forecastWeeks 1–8
   initiatives(workspaceId: PHID!, projectId: PHID, status: [InitiativeStatus!], ids: [PHID!], sort: InitiativeSort! = PRIORITY, direction: OrderDirection! = ASC, first: Int! = 50, after: String): InitiativePage!   # first ≤ 100
@@ -307,11 +307,11 @@ type Query {
   inboxItem(workspaceId: PHID!, id: ID!): InboxItem                  # one of the caller's own items, wherever it sits in the list; null when it isn't theirs or is deleted
   inboxCount(workspaceId: PHID!): InboxCount!
   notifierStatus(workspaceId: PHID!): NotifierStatus                 # null unless the caller is an owner or admin
-  ticketCount(query: WidgetQuery!, measure: Measure! = COUNT): MeasuredValue!
-  ticketBreakdown(query: WidgetQuery!, by: BreakdownBy!, measure: Measure! = COUNT): [BreakdownBar!]!   # at most 100 bars, largest first, the rest summed under key "other"
+  issueCount(query: WidgetQuery!, measure: Measure! = COUNT): MeasuredValue!
+  issueBreakdown(query: WidgetQuery!, by: BreakdownBy!, measure: Measure! = COUNT): [BreakdownBar!]!   # at most 100 bars, largest first, the rest summed under key "other"
   throughput(query: WidgetQuery!, weeks: Int! = 12): [ThroughputWeek!]!                       # weeks 4–52
   pulse(query: WidgetQuery!, unit: PulseUnit!, columns: Int!, who: PulseWho! = EVERYONE): [PulseColumn!]!   # columns 1–60
-  activityFeed(query: WidgetQuery!, ticketId: PHID, actor: EthereumAddress, families: [ActivityFamily!], first: Int! = 20, after: String): ActivityPage!   # first ≤ 100
+  activityFeed(query: WidgetQuery!, issueId: PHID, actor: EthereumAddress, families: [ActivityFamily!], first: Int! = 20, after: String): ActivityPage!   # first ≤ 100
   githubConflictCounts(workspaceId: PHID!, projectIds: [PHID!]): [RepoConflictCount!]!
 
   # Accounts, members and the server
@@ -325,7 +325,7 @@ type Query {
   serverInfo: ServerInfo!                                       # no sign-in needed
 }
 
-enum ChangeKind { TICKET PROJECT PLAN CYCLE INITIATIVE MEMBER }
+enum ChangeKind { ISSUE PROJECT PLAN CYCLE INITIATIVE MEMBER }
 type Change { kind: ChangeKind! id: String! projectId: PHID }
 type ChangeBatch {
   cursor: String!
@@ -341,14 +341,14 @@ type Subscription {
 
 Rules the SDL can't say:
 
-- **Pages.** `first` and `after` page every list. Cursors are opaque keyset cursors, valid for the same arguments only. For ticket lists the key is (group order, sub-group order, ordering value, key number, ticket id), so pages stay stable while rows change. The ticket id closes the order: a provisional ticket has no number, and numbers repeat across projects in a workspace list. A null number sorts last. A cursor from other arguments returns `INVALID_INPUT`.
-- **Computed fields.** `blocked`, the child counts, `relationCount`, `parentChain` and `prStates` are computed at query time from `ticket_relations`, `tickets.parent_id` and `ticket_links`. `statusEnteredAt` is the open `status_history` stretch. Cycle state, progress, scope numbers, burn-up, initiative progress and health are computed at query time over the rows the caller can read ([09](09-planning.md), [11](11-notifications-and-dashboards.md#widget-catalog)).
+- **Pages.** `first` and `after` page every list. Cursors are opaque keyset cursors, valid for the same arguments only. For issue lists the key is (group order, sub-group order, ordering value, key number, issue id), so pages stay stable while rows change. The issue id closes the order: a provisional issue has no number, and numbers repeat across projects in a workspace list. A null number sorts last. A cursor from other arguments returns `INVALID_INPUT`.
+- **Computed fields.** `blocked`, the child counts, `relationCount`, `parentChain` and `prStates` are computed at query time from `issue_relations`, `issues.parent_id` and `issue_links`. `statusEnteredAt` is the open `status_history` stretch. Cycle state, progress, scope numbers, burn-up, initiative progress and health are computed at query time over the rows the caller can read ([09](09-planning.md), [11](11-notifications-and-dashboards.md#widget-catalog)).
 - **`resolveRef`** accepts keys (case-insensitive, including `MOVED_OUT` numbers), provisional keys, plan keys, document ids, `owner/repo#n`, and GitHub issue and pull request URLs. A key `KEY-n` resolves in this order:
   1. The project whose key is `KEY`, ignoring case, among the workspace's `projects` rows.
-  2. The `ticket_keys` rows for (project, `n`) of tickets the caller can read. An `ACTIVE` row returns `TICKET`. Two `ACTIVE` rows, a duplicate not yet repaired, return the keeper: the earlier `assigned_at`, then the smaller ticket id ([02](02-architecture.md#duplicate-numbers)). With no `ACTIVE` row, the newest `MOVED_OUT` row returns `MOVED` with the ticket's current key. With only a `DELETED` row, it returns `DELETED`.
+  2. The `issue_keys` rows for (project, `n`) of issues the caller can read. An `ACTIVE` row returns `ISSUE`. Two `ACTIVE` rows, a duplicate not yet repaired, return the keeper: the earlier `assigned_at`, then the smaller issue id ([02](02-architecture.md#duplicate-numbers)). With no `ACTIVE` row, the newest `MOVED_OUT` row returns `MOVED` with the issue's current key. With only a `DELETED` row, it returns `DELETED`.
   3. With no row, the owner asks the allocator's `lookupNumber` (below) and returns what its row says; any other Switchboard returns `NOT_FOUND`.
 
-  The rows come from the tickets' own `number` and `formerNumbers`, so a desktop resolves every key of every ticket it holds offline, moved keys included. A device that never received a ticket, or never saw its deletion, returns `NOT_FOUND` for its key. A browser-only Connect asks the owner ([Endpoint routing](#endpoint-routing)). No project document is read. A provisional key (`IY-·k3f9`) matches the tickets of that project whose document id starts with the fragment, numbered or not; none, or more than one, returns `NOT_FOUND`. A ticket the caller can't read returns `NOT_FOUND` ([03](03-domain-model.md#identifiers-and-references)).
+  The rows come from the issues' own `number` and `formerNumbers`, so a desktop resolves every key of every issue it holds offline, moved keys included. A device that never received an issue, or never saw its deletion, returns `NOT_FOUND` for its key. A browser-only Connect asks the owner ([Endpoint routing](#endpoint-routing)). No project document is read. A provisional key (`IY-·k3f9`) matches the issues of that project whose document id starts with the fragment, numbered or not; none, or more than one, returns `NOT_FOUND`. An issue the caller can't read returns `NOT_FOUND` ([03](03-domain-model.md#identifiers-and-references)).
 - **`indexChanges`** reads the `index_changes` table. Each event carries the changes after the subscriber's cursor that the caller can read. `NOTIFICATION` rows never appear in it; they drive `inboxChanged`, which pushes only when the caller's own rows change. One of each subscription per connection.
 - **`indexStatus.cursor`** lets a client that has no working subscription detect change by polling: a cursor different from the last one seen means "refetch what is shown" ([06](06-views-and-navigation.md#live-refresh)).
 - **`agents.lastUsedAt`** comes from `agent_calls`, a Switchboard-private table that the subgraph reads through a function of the agent-gateway module, like every private table ([03](03-domain-model.md#index-tables), Q30). The rest of an agent's settings (the GitHub switch, expiry, default project) are in the workspace document, which Connect already holds.
@@ -362,8 +362,8 @@ Every other field reads only the tables of [03](03-domain-model.md#index-tables)
 | Field | Also reads | How |
 |---|---|---|
 | `agents` (`lastUsedAt`) | `agent_calls`, the MCP server's table | A function of the agent-gateway module. Null on a replica, which has no such table. |
-| `resolveRef` | On the owner only, the allocator's `ticket_numbers` row for a key that `ticket_keys` doesn't hold: a number superseded by a move before it arrived, or a deletion this index never saw | `lookupNumber` of the allocator module ([02](02-architecture.md#functions-other-code-calls)), only when `ticket_keys` has no row |
-| `indexStatus` | The `ticket-index` processor's error rows and its progress against the documents it has claimed for `state` and `error`; no lock gates `onOperations` ([02](02-architecture.md#processor-instances), Q31); the ticket file nodes of the workspace's drives for `total` | The processor module's status function; `request.clients.read` |
+| `resolveRef` | On the owner only, the allocator's `issue_numbers` row for a key that `issue_keys` doesn't hold: a number superseded by a move before it arrived, or a deletion this index never saw | `lookupNumber` of the allocator module ([02](02-architecture.md#functions-other-code-calls)), only when `issue_keys` has no row |
+| `indexStatus` | The `issue-index` processor's error rows and its progress against the documents it has claimed for `state` and `error`; no lock gates `onOperations` ([02](02-architecture.md#processor-instances), Q31); the issue file nodes of the workspace's drives for `total` | The processor module's status function; `request.clients.read` |
 | `account` | The caller's account document | `request.clients.read` |
 | `myMemberships`, `membershipStatus` | Workspace documents and rosters; for `DELETED`, the slug reservation | `request.clients.read`; the allocator module |
 | `myDevices` | The owner's `devices` table | The devices module |
@@ -378,15 +378,15 @@ A module's read function runs in the same process as the subgraph, like the writ
 
 | From | Fields |
 |---|---|
-| M1 | `listTickets` (one project, no filters, search or grouping), `resolveRef`, `firstSortKey`, `ticketChildren`, `ticketRelations`, `ticketCounts`, `indexStatus`, `account`, `serverInfo` |
-| M2 | `ticketGroups`, the full `listTickets`, `listTicketIds`, `ticketsByIds`, `searchTickets`, `indexChanges` |
+| M1 | `listIssues` (one project, no filters, search or grouping), `resolveRef`, `firstSortKey`, `issueChildren`, `issueRelations`, `issueCounts`, `indexStatus`, `account`, `serverInfo` |
+| M2 | `issueGroups`, the full `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `indexChanges` |
 | M3 | `githubConflictCounts` |
-| M4 | `ticketPlans`, `planRevisions`, `planActivity`, `agents` |
-| M5 | `cycles`, `cycle`, `unfinishedTicketIds`, `cycleAssignees`, `ticketCycles`, `burnup`, `initiatives`, `initiative`, `activityFeed` (the initiative Progress tab reads it, [09](09-planning.md)) |
-| M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`, `statusHistory` |
+| M4 | `issuePlans`, `planRevisions`, `planActivity`, `agents` |
+| M5 | `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `issueCycles`, `burnup`, `initiatives`, `initiative`, `activityFeed` (the initiative Progress tab reads it, [09](09-planning.md)) |
+| M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `issueCount`, `issueBreakdown`, `throughput`, `pulse`, `statusHistory` |
 | M8 | `myMemberships`, `membershipStatus`, `myDevices`, `invites`, `invite` |
 
-Until M2 builds `ticket_links`, `status_history` and `index_changes`, the M1 fields that read them answer with fixed values: `TicketRow.prStates` is `[]`, `statusEnteredAt` is null, and `indexStatus.cursor` is the sum of every `head_operation_index` as a string (`"0"` for an empty index), which changes whenever the index applies an operation. The M1 list refetches when the reactor subscription reports a change to a document it shows and when that cursor changes.
+Until M2 builds `issue_links`, `status_history` and `index_changes`, the M1 fields that read them answer with fixed values: `IssueRow.prStates` is `[]`, `statusEnteredAt` is null, and `indexStatus.cursor` is the sum of every `head_operation_index` as a string (`"0"` for an empty index), which changes whenever the index applies an operation. The M1 list refetches when the reactor subscription reports a change to a document it shows and when that cursor changes.
 
 ## Administrative mutations
 
@@ -406,7 +406,7 @@ input CreateInviteInput { workspaceId: PHID! role: Role! projectIds: [PHID!] exp
 input ApproveAgentInput { workspaceId: PHID! pairingId: ID! fingerprint: String! }
 input AddGitHubConnectionInput { workspaceId: PHID! id: OID! grantId: ID! }       # grantId: a token grant the caller completed through the GitHub routes of 08
 type GitHubConnectionInfo { id: OID! host: String! kind: GitHubAuthKind! accountLogin: String! ownerAddress: EthereumAddress! createdAt: DateTime! }
-enum NotificationBulkKind { READ COMPLETED_TICKETS }
+enum NotificationBulkKind { READ COMPLETED_ISSUES }
 
 type Mutation {
   # Account registry (home)
@@ -459,8 +459,8 @@ type Mutation {
   retryNotifier(workspaceId: PHID!): Int!                            # owners and admins; the number of failed jobs that went through
 
   # Only if Q18 fails (05, 07)
-  editComment(workspaceId: PHID!, ticketId: PHID!, id: OID!, body: String!): Boolean!
-  deleteComment(workspaceId: PHID!, ticketId: PHID!, id: OID!): Boolean!
+  editComment(workspaceId: PHID!, issueId: PHID!, id: OID!, body: String!): Boolean!
+  deleteComment(workspaceId: PHID!, issueId: PHID!, id: OID!): Boolean!
   deletePlanComment(workspaceId: PHID!, planId: PHID!, id: OID!): Boolean!
 }
 ```
@@ -483,7 +483,7 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `moveWorkspace` | Phase, the other Switchboard's URL | Owner of the workspace; on the cloud home the address must pass the allowlist | One step of the move in [02](02-architecture.md) (D20). `PREPARE` on the cloud home starts replication and returns the identity to put in `SET_SWITCHBOARD`. `FREEZE` on the desktop stops its authoritative jobs. `FINALIZE` on the cloud home, after `SET_SWITCHBOARD` has replicated, rebuilds the private tables and takes ownership. `CANCEL` undoes `PREPARE` and `FREEZE`. | `ACCOUNT_NOT_ALLOWED`, `SLUG_TAKEN`, `MOVE_NOT_READY` (pending sync, or the switchboard change missing), `MOVE_FINAL` (a cancel after the switchboard change) | M8 |
 | `createProject` | Key, name, restricted | Admin | The steps of [02](02-architecture.md#creating-workspaces-and-projects). | `KEY_INVALID`, `DUPLICATE_KEY`, `NAME_INVALID`, `RESTRICTED_UNAVAILABLE` (before M8, and in trusted-team mode) | M1 |
 | `setProjectKey` | Key | Admin | Reserves the key, dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`. Returns the key. | `KEY_INVALID`, `DUPLICATE_KEY`, `KEY_FIXED` | M1 |
-| `deleteWorkspaceDocument` | Document id | By kind (P18): a ticket's creator or an admin; members for plans, initiatives, dashboards and shared views; the owner of a private view | Deletes the document and removes its file node. Refuses a ticket whose `github` is set: a linked ticket stops tracking first ([05](05-tickets.md#delete)). | `DOCUMENT_KIND_UNSUPPORTED` (any other type), `TICKET_LINKED` (from M3) | M1 |
+| `deleteWorkspaceDocument` | Document id | By kind (P18): an issue's creator or an admin; members for plans, initiatives, dashboards and shared views; the owner of a private view | Deletes the document and removes its file node. Refuses an issue whose `github` is set: a linked issue stops tracking first ([05](05-issues.md#delete)). | `DOCUMENT_KIND_UNSUPPORTED` (any other type), `ISSUE_LINKED` (from M3) | M1 |
 | `setHandle` | Handle | Any member, for their own profile | `UPSERT_MEMBER_PROFILE`. Returns the handle. | `HANDLE_INVALID`, `DUPLICATE_HANDLE` | M1 |
 | `setAutoWatch` | `true`, `false` or `null` | Any member, for their own profile | `UPSERT_MEMBER_PROFILE` with `autoWatch` (D22). Returns the stored value. | — | M6 |
 | `setMemberGitHub` | A connection id, or `null` to clear | A member with their own connection; an admin may only clear another member's mapping | `SET_MEMBER_GITHUB` with the login and user id GitHub reports for that connection. They never come from arguments. | `CONNECTION_NOT_FOUND`, `MEMBER_NOT_FOUND` | M3 |
@@ -497,15 +497,15 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `revokeAgent` | Agent id | The agent's member, or an admin | `REVOKE_AGENT`, `invalidateCredential`, drops prepared batches. | `AGENT_NOT_FOUND` | M4 |
 | `addGitHubConnection` | Connection id, grant id | Any member, for a grant they completed; an admin for an app installation | `ADD_GITHUB_CONNECTION` with host, kind, login and `secretRef` taken from the grant ([08](08-github-sync.md#authentication)). No token travels in GraphQL. | `GRANT_NOT_FOUND`, `DUPLICATE_CONNECTION` | M3 |
 | `removeGitHubConnection` | Connection id | The connection's owner, or an admin | `REMOVE_GITHUB_CONNECTION`; drops the token when no other connection uses it. Repositories bound through it pause ([08](08-github-sync.md#authentication)). | `CONNECTION_NOT_FOUND` | M3 |
-| `clearDeadLetter` | Remote name, dead letter id | An address in `ADMINS` | `this.syncManager.clearDeadLetter` ([14 §10](14-security.md#10-sync-safety)). | `DEAD_LETTER_NOT_FOUND` | M1: Q17 found the dead-letter model, which [05](05-tickets.md#changes-that-didnt-apply) needs |
+| `clearDeadLetter` | Remote name, dead letter id | An address in `ADMINS` | `this.syncManager.clearDeadLetter` ([14 §10](14-security.md#10-sync-safety)). | `DEAD_LETTER_NOT_FOUND` | M1: Q17 found the dead-letter model, which [05](05-issues.md#changes-that-didnt-apply) needs |
 | `setNotificationsRead`, `markAllNotificationsRead`, `snoozeNotifications`, `deleteNotifications`, `deleteNotificationsWhere` | See the SDL | Any member; they touch only the caller's rows, and ids of other people's rows are skipped | [11](11-notifications-and-dashboards.md#inbox). Delete is soft. Return the number of rows changed. | `LIMIT_EXCEEDED`, `INVALID_INPUT` (`until` in the past) | M6 |
 | `retryNotifier` | — | An owner or an admin | Reprocesses the failed operations of the notifier for the workspace ([11](11-notifications-and-dashboards.md#how-the-notifier-works)) and returns how many went through. It never rewinds a snapshot. | `FORBIDDEN` (`requiredRole: ADMIN`) | M6 |
-| `editComment`, `deleteComment` | Ticket, comment id, body | The comment's author. Only if [Q18](13-open-questions.md#powerhouse-behavior-to-verify) fails. | Bot-signed `EDIT_COMMENT` or `DELETE_COMMENT` after the author check ([05](05-tickets.md#comments)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR`, `COMMENT_EMPTY`, `COMMENT_TOO_LONG` | Not built: Q18's failing part doesn't touch them ([13](13-open-questions.md#spike-outcomes-and-what-ships)) |
+| `editComment`, `deleteComment` | Issue, comment id, body | The comment's author. Only if [Q18](13-open-questions.md#powerhouse-behavior-to-verify) fails. | Bot-signed `EDIT_COMMENT` or `DELETE_COMMENT` after the author check ([05](05-issues.md#comments)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR`, `COMMENT_EMPTY`, `COMMENT_TOO_LONG` | Not built: Q18's failing part doesn't touch them ([13](13-open-questions.md#spike-outcomes-and-what-ships)) |
 | `deletePlanComment` | Plan, comment id | The comment's author. Only if Q18 fails. | Bot-signed `DELETE_PLAN_COMMENT` ([07](07-plans.md)). | `COMMENT_NOT_FOUND`, `NOT_COMMENT_AUTHOR` | Not built, as `editComment` |
 
 A mutation that dispatches waits for `write.readable`, so a document read sent after it returns sees the change. Processor tables are eventually consistent and `readable` doesn't wait for them (docs, How the reactor stores documents), so the mutation then waits for the index too: it polls `head_operation_index` on the main row of each document it created or changed, for at most 2 seconds, and returns either way. A query sent after the mutation returns therefore finds the new project or workspace in the index in the normal case, and `indexStatus` brings a list up to date in the rare case that the wait ran out. Operations a client dispatches itself carry no such wait; lists pick them up through the refresh rules of [06](06-views-and-navigation.md#live-refresh). When a reducer refuses the operation, the mutation fails with the reducer error's own code.
 
-Creating a pairing code, the GitHub device flow, pasting a token and uploading files are HTTP routes, not fields of this subgraph ([10](10-agent-api.md#pairing), [08](08-github-sync.md#authentication), [05](05-tickets.md#attachments)).
+Creating a pairing code, the GitHub device flow, pasting a token and uploading files are HTTP routes, not fields of this subgraph ([10](10-agent-api.md#pairing), [08](08-github-sync.md#authentication), [05](05-issues.md#attachments)).
 
 ## Errors
 
@@ -513,7 +513,7 @@ One convention for every field:
 
 - A failed field returns a GraphQL error whose `extensions.code` is a `SCREAMING_SNAKE_CASE` code from `errors.json` ([17](17-engineering-conventions.md#error-catalog)). `message` is English for logs; the UI shows the catalog sentence for the code.
 - A reducer error that surfaces through a mutation keeps its code (`DuplicateHandle` → `DUPLICATE_HANDLE`).
-- Nothing reveals what the caller can't read. A workspace, project, ticket or plan outside the caller's access gives `NOT_FOUND`, or is left out of a list, never `FORBIDDEN`.
+- Nothing reveals what the caller can't read. A workspace, project, issue or plan outside the caller's access gives `NOT_FOUND`, or is left out of a list, never `FORBIDDEN`.
 - A partial result is never returned for one field: a field either resolves or fails.
 
 | Code | When | Extensions |
@@ -541,9 +541,9 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 
 | Field group | Endpoint | Offline from that endpoint | UI message |
 |---|---|---|---|
-| Lists, counts and search: `ticketGroups`, `listTickets`, `listTicketIds`, `ticketsByIds`, `searchTickets`, `resolveRef`, `firstSortKey`, `ticketCounts`, `indexStatus`, `indexChanges` | Local Switchboard (the owned or replicated index). Browser-only: the owner. | Desktop: never offline. Browser-only: unavailable; open tickets still work. | "Lists need a connection to *host*. Open tickets still work offline." |
-| Ticket side data: `ticketChildren`, `ticketRelations`, `ticketCycles`, `statusHistory`, `ticketPlans`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-tickets need a connection" and the same form per section |
-| Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedTicketIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `ticketCount`, `ticketBreakdown`, `throughput`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
+| Lists, counts and search: `issueGroups`, `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `resolveRef`, `firstSortKey`, `issueCounts`, `indexStatus`, `indexChanges` | Local Switchboard (the owned or replicated index). Browser-only: the owner. | Desktop: never offline. Browser-only: unavailable; open issues still work. | "Lists need a connection to *host*. Open issues still work offline." |
+| Issue side data: `issueChildren`, `issueRelations`, `issueCycles`, `statusHistory`, `issuePlans`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-issues need a connection" and the same form per section |
+| Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `issueCount`, `issueBreakdown`, `throughput`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
 | Inbox: `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, the notification mutations and `retryNotifier` | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |
 | Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
@@ -557,7 +557,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 | Attachment bytes (not GraphQL) | Owner's attachment service; a replica proxies to it (Q35) | Attaching is disabled; cached images still show | "Attachments need a connection to *host*." |
 
 - A field sent to the wrong Switchboard fails with `NOT_OWNER` or `NOT_HOME`; Connect uses `ownerUrl` from the error to correct a stale registry entry.
-- Writes to tickets, plans and every other document are operations through the browser reactor, not calls to this API, so they work offline everywhere ([02](02-architecture.md#write-path)).
+- Writes to issues, plans and every other document are operations through the browser reactor, not calls to this API, so they work offline everywhere ([02](02-architecture.md#write-path)).
 - Whether a browser-only Connect can talk to several owners at once is [Q22](13-open-questions.md#powerhouse-behavior-to-verify); the fallback is one owner at a time, and this table doesn't change.
 
 ## Acceptance criteria
@@ -566,11 +566,11 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 2. [M1] Through `subgraph.relationalDb`, every resolver reads only tables listed in [03](03-domain-model.md#index-tables), plus `agent_calls` for `agents.lastUsedAt`; a query against any other table fails the api tests. The other reads are the ones listed under [Reads outside the index tables](#reads-outside-the-index-tables).
 3. [M1] `createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteWorkspaceDocument` and `setHandle` refuse an unauthenticated caller with `UNAUTHENTICATED` and a caller below the role in the table with `FORBIDDEN`, and each error in their rows has an api test.
 4. [M1] `createWorkspace` called twice with the same slug returns `SLUG_TAKEN` the second time; `createProject` with a key that differs only in case returns `DUPLICATE_KEY`.
-5. [M1] `resolveRef` for a ticket in a workspace the caller can't read returns `NOT_FOUND`, and `listTickets` for that workspace returns `NOT_FOUND`, never `FORBIDDEN`.
-6. [M1] A mutation resolves after its change is readable and indexed: `listTickets` for the new project, sent right after `createProject` returns, answers an empty list and not `NOT_FOUND`. A ticket created with `INIT_TICKET` from Connect appears in `listTickets` within 2 seconds on the reference machine.
-7. [M2] `listTickets(first: 10000)`, `ticketsByIds` with 501 ids and `searchTickets` with 201 characters return `LIMIT_EXCEEDED` naming the argument and the limit; the 11th `listTicketIds` in a minute returns `RATE_LIMITED` with `retryAfter`.
-8. [M2] Paging `listTickets` to the end while another client moves tickets between groups returns every ticket that stayed in the group once.
-9. [M2] An `indexChanges` subscriber gets a batch for a ticket change it can read and none for a change in a restricted project it can't read; a cursor older than 24 hours gets `reset: true`; a second `indexChanges` on one connection is refused.
+5. [M1] `resolveRef` for an issue in a workspace the caller can't read returns `NOT_FOUND`, and `listIssues` for that workspace returns `NOT_FOUND`, never `FORBIDDEN`.
+6. [M1] A mutation resolves after its change is readable and indexed: `listIssues` for the new project, sent right after `createProject` returns, answers an empty list and not `NOT_FOUND`. An issue created with `INIT_ISSUE` from Connect appears in `listIssues` within 2 seconds on the reference machine.
+7. [M2] `listIssues(first: 10000)`, `issuesByIds` with 501 ids and `searchIssues` with 201 characters return `LIMIT_EXCEEDED` naming the argument and the limit; the 11th `listIssueIds` in a minute returns `RATE_LIMITED` with `retryAfter`.
+8. [M2] Paging `listIssues` to the end while another client moves issues between groups returns every issue that stayed in the group once.
+9. [M2] An `indexChanges` subscriber gets a batch for an issue change it can read and none for a change in a restricted project it can't read; a cursor older than 24 hours gets `reset: true`; a second `indexChanges` on one connection is refused.
 10. [M2] With subscriptions blocked, polling `indexStatus` shows a new `cursor` within the polling interval of [06](06-views-and-navigation.md#live-refresh) after a change.
 11. [M6] The notification mutations change only the caller's rows: ids of another member's notifications are skipped and the count excludes them.
 12. [M8] On a replica, `createProject` returns `NOT_OWNER` with the owner's URL; on a Switchboard that holds the caller's account document and whose home is another Switchboard, `addMembership` returns `NOT_HOME`; where there is no account document it returns `ACCOUNT_NOT_FOUND`.
@@ -578,7 +578,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 14. [M8] `acceptInvite` with an expired, spent or revoked token returns the matching code and adds nobody; called twice by the same account it spends one use.
 15. [M8] `membershipStatus` returns `REMOVED` for a removed member, `DELETED` for a deleted workspace within 30 days, and `UNKNOWN` for an id this Switchboard never owned.
 16. [M8] A client whose version header is below the minimum gets `CLIENT_TOO_OLD` on every mutation and still receives query results.
-17. [M1] `resolveRef` returns `TICKET` for a current key, `MOVED` with the current key for a key the ticket had before a move, and `DELETED` for a deleted ticket's key, from the `ticket_keys` rows, without reading a project document; for two tickets with one number it returns the one with the earlier `assigned_at`.
+17. [M1] `resolveRef` returns `ISSUE` for a current key, `MOVED` with the current key for a key the issue had before a move, and `DELETED` for a deleted issue's key, from the `issue_keys` rows, without reading a project document; for two issues with one number it returns the one with the earlier `assigned_at`.
 
 ## Later
 

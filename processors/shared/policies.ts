@@ -15,7 +15,7 @@ import {
   type Policy,
   type RosterIds,
 } from "../../document-models/shared/policy.js";
-import { ticketPolicy } from "../../document-models/ticket/policy.js";
+import { issuePolicy } from "../../document-models/issue/policy.js";
 import { viewPolicy } from "../../document-models/view/policy.js";
 import { workspacePolicy } from "../../document-models/workspace/policy.js";
 import { DOCUMENT_TYPES } from "./operations.js";
@@ -28,7 +28,7 @@ export type TemplateBuilder = (
 ) => Policy;
 
 const TEMPLATES: Record<string, TemplateBuilder> = {
-  [DOCUMENT_TYPES.ticket]: ticketPolicy,
+  [DOCUMENT_TYPES.issue]: issuePolicy,
   [DOCUMENT_TYPES.plan]: planPolicy,
   [DOCUMENT_TYPES.project]: projectPolicy,
   [DOCUMENT_TYPES.workspace]: workspacePolicy,
@@ -110,7 +110,7 @@ export function rosterPolicy(botAddresses: readonly string[]): Policy {
  * Every template version this release knows, by version and document type.
  * When a release changes a template, the previous version stays here, so a
  * document born with it still counts as on-template and adoption brings it
- * to the current version. Grant ids start with their version (`tl1-`), so
+ * to the current version. Grant ids start with their version (`iy1-`), so
  * two versions never share a grant id.
  */
 export type TemplateVersions = ReadonlyMap<

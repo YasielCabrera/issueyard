@@ -169,7 +169,7 @@ function setup(options: { role?: Role } = {}) {
     slug: "acme",
     workspace: ws,
     projects: all,
-    tickets: [],
+    issues: [],
     plans: [],
     me: ALICE,
     role,

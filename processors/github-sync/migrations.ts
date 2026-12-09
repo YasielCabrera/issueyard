@@ -27,7 +27,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("workspace_id", ID, (col) => col.notNull())
     .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("number", "integer", (col) => col.notNull())
-    .addColumn("ticket_id", ID, (col) => col.notNull().unique())
+    .addColumn("issue_id", ID, (col) => col.notNull().unique())
     .addColumn("project_id", ID, (col) => col.notNull())
     .addColumn("tracking", "text", (col) => col.notNull())
     .addColumn("stopped_reason", "text")
@@ -60,7 +60,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("project_id", ID, (col) => col.notNull())
     .addColumn("status_id", ID, (col) => col.notNull())
     .addColumn("previous_category", "text", (col) => col.notNull())
-    .addColumn("ticket_ids", "text", (col) => col.notNull())
+    .addColumn("issue_ids", "text", (col) => col.notNull())
     .addPrimaryKeyConstraint("repository_status_holds_pk", [
       "project_id",
       "status_id",
@@ -119,7 +119,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
 
   await db.schema
     .createTable("push_queue")
-    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("issue_id", ID, (col) => col.notNull())
     .addColumn("comment_id", "text", (col) => col.notNull())
     .addColumn("due_at", "timestamptz", (col) => col.notNull())
     .addColumn("queued_at", "timestamptz", (col) => col.notNull())
@@ -129,7 +129,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("error", "text")
     .addColumn("attempt_at", "timestamptz")
     .addColumn("attempts", "integer", (col) => col.notNull().defaultTo(0))
-    .addPrimaryKeyConstraint("push_queue_pk", ["ticket_id", "comment_id"])
+    .addPrimaryKeyConstraint("push_queue_pk", ["issue_id", "comment_id"])
     .ifNotExists()
     .execute();
 
@@ -138,7 +138,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("workspace_id", ID, (col) => col.notNull())
     .addColumn("github_repo_id", "bigint", (col) => col.notNull())
     .addColumn("github_comment_id", "bigint", (col) => col.notNull())
-    .addColumn("ticket_id", ID, (col) => col.notNull())
+    .addColumn("issue_id", ID, (col) => col.notNull())
     .addColumn("comment_id", ID, (col) => col.notNull())
     .addPrimaryKeyConstraint("comment_map_pk", [
       "workspace_id",

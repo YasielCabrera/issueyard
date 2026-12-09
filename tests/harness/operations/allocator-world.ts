@@ -1,5 +1,5 @@
 /**
- * A stand-in for the ticket and project documents in allocator tests, until
+ * A stand-in for the issue and project documents in allocator tests, until
  * the Models lane's reducers join.
  */
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
@@ -17,7 +17,7 @@ import type {
 
 type DispatchedInput = { number: number; projectId: string; replaces?: number };
 
-export const TICKET = "issueyard/ticket";
+export const ISSUE = "issueyard/issue";
 export const PROJECT = "issueyard/project";
 
 // One database per test file, booted once: a PGlite boot costs about a
@@ -46,7 +46,7 @@ export async function openDb() {
   return handle;
 }
 
-type TicketDoc = {
+type IssueDoc = {
   projectId: string;
   number: number | null;
   formerNumbers: { projectId: string; number: number; reason: string }[];
@@ -58,7 +58,7 @@ type TicketDoc = {
  * and come back as stored operations.
  */
 export class World {
-  tickets = new Map<string, TicketDoc>();
+  issues = new Map<string, IssueDoc>();
   floors = new Map<string, number>();
   dispatched: { documentId: string; type: string; input: DispatchedInput }[] =
     [];
@@ -94,62 +94,62 @@ export class World {
         state: { numberFloor: floor },
       });
     }
-    const ticket = this.tickets.get(documentId)!;
+    const issue = this.issues.get(documentId)!;
     let error: string | undefined;
-    if (input.projectId !== ticket.projectId) error = "ProjectMismatch";
+    if (input.projectId !== issue.projectId) error = "ProjectMismatch";
     else if (action.type === "ASSIGN_NUMBER") {
-      if (ticket.number !== null) error = "NumberAlreadyAssigned";
-      else ticket.number = input.number;
+      if (issue.number !== null) error = "NumberAlreadyAssigned";
+      else issue.number = input.number;
     } else if (action.type === "RENUMBER") {
-      if (ticket.number !== input.replaces) error = "NumberMismatch";
+      if (issue.number !== input.replaces) error = "NumberMismatch";
       else {
-        ticket.formerNumbers.push({
-          projectId: ticket.projectId,
+        issue.formerNumbers.push({
+          projectId: issue.projectId,
           number: input.replaces,
           reason: "DUPLICATE",
         });
-        ticket.number = input.number;
+        issue.number = input.number;
       }
     }
     return fixture({
       documentId,
-      documentType: TICKET,
+      documentType: ISSUE,
       type: action.type,
       input,
       error,
-      state: structuredClone(ticket),
+      state: structuredClone(issue),
     });
   }
 
   create(id: string, projectId: string): OperationWithContext {
-    this.tickets.set(id, { projectId, number: null, formerNumbers: [] });
+    this.issues.set(id, { projectId, number: null, formerNumbers: [] });
     return fixture({
       documentId: id,
-      documentType: TICKET,
-      type: "INIT_TICKET",
+      documentType: ISSUE,
+      type: "INIT_ISSUE",
       input: { projectId },
       signer: { address: ALICE, appKey: ALICE_KEY },
-      state: structuredClone(this.tickets.get(id)),
+      state: structuredClone(this.issues.get(id)),
     });
   }
 
   move(id: string, projectId: string): OperationWithContext {
-    const ticket = this.tickets.get(id)!;
-    if (ticket.number !== null)
-      ticket.formerNumbers.push({
-        projectId: ticket.projectId,
-        number: ticket.number,
+    const issue = this.issues.get(id)!;
+    if (issue.number !== null)
+      issue.formerNumbers.push({
+        projectId: issue.projectId,
+        number: issue.number,
         reason: "MOVED",
       });
-    ticket.projectId = projectId;
-    ticket.number = null;
+    issue.projectId = projectId;
+    issue.number = null;
     return fixture({
       documentId: id,
-      documentType: TICKET,
+      documentType: ISSUE,
       type: "MOVE_TO_PROJECT",
       input: { projectId },
       signer: { address: ALICE, appKey: ALICE_KEY },
-      state: structuredClone(ticket),
+      state: structuredClone(issue),
     });
   }
 

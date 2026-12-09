@@ -71,6 +71,6 @@ Per instance, claim alone:
 
 ## Decision
 
-- **The lock is dropped from `onOperations`. The claim table alone decides, as the fallback in [02 "Processor instances"](../../docs/specs/02-architecture.md#processor-instances) says.** 02 is rewritten to it. `ticket-index` keeps `head_operation_index`, which is a claim of the same kind.
+- **The lock is dropped from `onOperations`. The claim table alone decides, as the fallback in [02 "Processor instances"](../../docs/specs/02-architecture.md#processor-instances) says.** 02 is rewritten to it. `issue-index` keeps `head_operation_index`, which is a claim of the same kind.
 - **The lock row stays only as a guard for timers that a factory starts** (GitHub poller, sweeps), where a missed tick is caught up by the next one. That use is Q19's to check. [03 "Switchboard-private tables"](../../docs/specs/03-domain-model.md#switchboard-private-tables) is changed to match.
 - **A processor can resolve document → drive** through the `document-indexer` read model. Step 2 of "From a document to its workspace" stands, and initiatives, views and dashboards don't need a `workspaceId` field. The conditional item in [03 "Schema evolution"](../../docs/specs/03-domain-model.md#schema-evolution-and-document-growth) doesn't apply and is left as written.

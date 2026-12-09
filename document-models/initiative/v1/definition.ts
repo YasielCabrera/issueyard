@@ -32,7 +32,7 @@ export const initiativeModel = defineDocumentModel({
   id: "issueyard/initiative",
   name: "Initiative",
   description:
-    "A workspace-level goal with a time frame that groups tickets across projects, with status updates.",
+    "A workspace-level goal with a time frame that groups issues across projects, with status updates.",
   extension: ".initiative",
   version: 1,
   author: {

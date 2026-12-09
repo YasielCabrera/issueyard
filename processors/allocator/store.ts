@@ -4,7 +4,7 @@
  * between two steps ends in the same rows.
  */
 import type { Kysely, Transaction } from "kysely";
-import type { AllocatorDB, TicketNumbersTable } from "./schema.js";
+import type { AllocatorDB, IssueNumbersTable } from "./schema.js";
 
 export type AllocatorDb = Kysely<AllocatorDB>;
 type Trx = Transaction<AllocatorDB>;
@@ -23,9 +23,9 @@ export class AllocatorRefusal extends Error {
   }
 }
 
-/** A dispatch the allocator owes a ticket: `ASSIGN_NUMBER`, or `RENUMBER` when `replaces` is set. */
+/** A dispatch the allocator owes an issue: `ASSIGN_NUMBER`, or `RENUMBER` when `replaces` is set. */
 export type NumberDispatch = {
-  ticketId: string;
+  issueId: string;
   projectId: string;
   number: number;
   replaces: number | null;
@@ -71,13 +71,13 @@ async function claimIn(trx: Trx, operationId: string, now: Date) {
 
 async function activeRow(
   trx: Trx,
-  ticketId: string,
+  issueId: string,
   projectId: string,
-): Promise<TicketNumbersTable | undefined> {
+): Promise<IssueNumbersTable | undefined> {
   return trx
-    .selectFrom("ticket_numbers")
+    .selectFrom("issue_numbers")
     .selectAll()
-    .where("ticket_id", "=", ticketId)
+    .where("issue_id", "=", issueId)
     .where("project_id", "=", projectId)
     .where("state", "=", "ACTIVE")
     .executeTakeFirst();
@@ -85,15 +85,15 @@ async function activeRow(
 
 async function takeIn(
   trx: Trx,
-  ticketId: string,
+  issueId: string,
   projectId: string,
   now: Date,
   replaces: number | null,
 ): Promise<Taken> {
-  const existing = await activeRow(trx, ticketId, projectId);
+  const existing = await activeRow(trx, issueId, projectId);
   if (existing)
     return {
-      ticketId,
+      issueId,
       projectId,
       number: existing.number,
       replaces: existing.replaces,
@@ -102,7 +102,7 @@ async function takeIn(
     };
   // Creates, locks and increments the counter row in one statement. The
   // partial unique index refuses a second ACTIVE row should two takers of
-  // one ticket race past the check above.
+  // one issue race past the check above.
   const counter = await trx
     .insertInto("project_counters")
     .values({ project_id: projectId, next_number: 2, floor: 1, shown_floor: 0 })
@@ -119,11 +119,11 @@ async function takeIn(
   // can't exist, because a floor of n keeps the counter above n.
   const first = number === 1;
   await trx
-    .insertInto("ticket_numbers")
+    .insertInto("issue_numbers")
     .values({
       project_id: projectId,
       number,
-      ticket_id: ticketId,
+      issue_id: issueId,
       state: "ACTIVE",
       assigned_at: now,
       dispatched_at: null,
@@ -131,7 +131,7 @@ async function takeIn(
     })
     .execute();
   return {
-    ticketId,
+    issueId,
     projectId,
     number,
     replaces,
@@ -141,14 +141,14 @@ async function takeIn(
 }
 
 /**
- * Step 1 of "Taking a number": the `ACTIVE` row for (ticket, project) is the
+ * Step 1 of "Taking a number": the `ACTIVE` row for (issue, project) is the
  * idempotency key, and the counter row's lock orders concurrent takers. With
  * `claimId`, the trigger's claim commits with the number, and null means
  * another instance or delivery answered it.
  */
 export function takeNumber(
   db: AllocatorDb,
-  ticketId: string,
+  issueId: string,
   projectId: string,
   now: Date,
   claimId?: string,
@@ -156,21 +156,21 @@ export function takeNumber(
   return db.transaction().execute(async (trx) => {
     if (claimId !== undefined && !(await claimIn(trx, claimId, now)))
       return null;
-    return takeIn(trx, ticketId, projectId, now, null);
+    return takeIn(trx, issueId, projectId, now, null);
   });
 }
 
-/** One number per ticket id, in the order given, in one transaction (github-sync's import). */
+/** One number per issue id, in the order given, in one transaction (github-sync's import). */
 export function reserveNumbers(
   db: AllocatorDb,
   projectId: string,
-  ticketIds: readonly string[],
+  issueIds: readonly string[],
   now: Date,
 ): Promise<Taken[]> {
   return db.transaction().execute(async (trx) => {
     const taken: Taken[] = [];
-    for (const ticketId of ticketIds)
-      taken.push(await takeIn(trx, ticketId, projectId, now, null));
+    for (const issueId of issueIds)
+      taken.push(await takeIn(trx, issueId, projectId, now, null));
     return taken;
   });
 }
@@ -179,9 +179,9 @@ export function lookupNumber(
   db: AllocatorDb,
   projectId: string,
   number: number,
-): Promise<TicketNumbersTable | undefined> {
+): Promise<IssueNumbersTable | undefined> {
   return db
-    .selectFrom("ticket_numbers")
+    .selectFrom("issue_numbers")
     .selectAll()
     .where("project_id", "=", projectId)
     .where("number", "=", number)
@@ -225,7 +225,7 @@ export function reserveKey(
       if (counter.next_number > 1 || counter.floor > 0)
         throw new AllocatorRefusal(
           "KEY_FIXED",
-          "The project's first ticket has a number, so its key is fixed.",
+          "The project's first issue has a number, so its key is fixed.",
         );
       await trx
         .deleteFrom("key_reservations")
@@ -342,16 +342,16 @@ export async function slugHeld(
  * that gave the number, then the smaller document id.
  */
 export function keeperOf(
-  a: { ticketId: string; at: Date },
-  b: { ticketId: string; at: Date },
+  a: { issueId: string; at: Date },
+  b: { issueId: string; at: Date },
 ): string {
   const diff = a.at.getTime() - b.at.getTime();
-  if (diff !== 0) return diff < 0 ? a.ticketId : b.ticketId;
-  return a.ticketId < b.ticketId ? a.ticketId : b.ticketId;
+  if (diff !== 0) return diff < 0 ? a.issueId : b.issueId;
+  return a.issueId < b.issueId ? a.issueId : b.issueId;
 }
 
 export type StoredNumber = {
-  ticketId: string;
+  issueId: string;
   projectId: string;
   number: number;
   /** The timestamp of the `ASSIGN_NUMBER` or `RENUMBER` that gave the number. */
@@ -360,7 +360,7 @@ export type StoredNumber = {
 
 /**
  * An `ASSIGN_NUMBER` or `RENUMBER` stored with no error, from any dispatch:
- * raises the counter above the number, inserts or confirms the ticket's row,
+ * raises the counter above the number, inserts or confirms the issue's row,
  * and answers a duplicate with the `RENUMBER` the loser needs.
  */
 export async function recordStoredNumber(
@@ -368,14 +368,14 @@ export async function recordStoredNumber(
   stored: StoredNumber,
   now: Date,
 ): Promise<NumberDispatch | null> {
-  const { ticketId, projectId, number, at } = stored;
+  const { issueId, projectId, number, at } = stored;
   // The common case: this allocator's own dispatch came back.
   const confirmed = await db
-    .updateTable("ticket_numbers")
+    .updateTable("issue_numbers")
     .set({ dispatched_at: now, assigned_at: at })
     .where("project_id", "=", projectId)
     .where("number", "=", number)
-    .where("ticket_id", "=", ticketId)
+    .where("issue_id", "=", issueId)
     .where("dispatched_at", "is", null)
     .returning("number")
     .executeTakeFirst();
@@ -389,16 +389,16 @@ export async function recordStoredNumber(
         .where("project_id", "=", projectId)
         .execute();
     const row = await trx
-      .selectFrom("ticket_numbers")
+      .selectFrom("issue_numbers")
       .selectAll()
       .where("project_id", "=", projectId)
       .where("number", "=", number)
       .executeTakeFirst();
 
-    if (row?.ticket_id === ticketId) {
+    if (row?.issue_id === issueId) {
       if (row.dispatched_at === null)
         await trx
-          .updateTable("ticket_numbers")
+          .updateTable("issue_numbers")
           .set({ dispatched_at: now, assigned_at: at })
           .where("project_id", "=", projectId)
           .where("number", "=", number)
@@ -406,25 +406,25 @@ export async function recordStoredNumber(
       return null;
     }
 
-    // The ticket carries this number now, so no other number of it in this
+    // The issue carries this number now, so no other number of it in this
     // project is its active one.
-    const retireOthers = (ticket: string) =>
+    const retireOthers = (issue: string) =>
       trx
-        .updateTable("ticket_numbers")
+        .updateTable("issue_numbers")
         .set({ state: "MOVED_OUT", dispatched_at: now })
-        .where("ticket_id", "=", ticket)
+        .where("issue_id", "=", issue)
         .where("project_id", "=", projectId)
         .where("state", "=", "ACTIVE")
         .execute();
 
     if (!row) {
-      await retireOthers(ticketId);
+      await retireOthers(issueId);
       await trx
-        .insertInto("ticket_numbers")
+        .insertInto("issue_numbers")
         .values({
           project_id: projectId,
           number,
-          ticket_id: ticketId,
+          issue_id: issueId,
           state: "ACTIVE",
           assigned_at: at,
           dispatched_at: now,
@@ -435,24 +435,24 @@ export async function recordStoredNumber(
     }
 
     const keeper = keeperOf(
-      { ticketId: row.ticket_id, at: new Date(row.assigned_at) },
-      { ticketId, at },
+      { issueId: row.issue_id, at: new Date(row.assigned_at) },
+      { issueId, at },
     );
-    const loser = keeper === ticketId ? row.ticket_id : ticketId;
+    const loser = keeper === issueId ? row.issue_id : issueId;
     const repairing = await trx
-      .selectFrom("ticket_numbers")
+      .selectFrom("issue_numbers")
       .selectAll()
-      .where("ticket_id", "=", loser)
+      .where("issue_id", "=", loser)
       .where("project_id", "=", projectId)
       .where("replaces", "=", number)
       .executeTakeFirst();
     if (repairing) return null;
-    if (keeper === ticketId) {
-      await retireOthers(ticketId);
+    if (keeper === issueId) {
+      await retireOthers(issueId);
       await trx
-        .updateTable("ticket_numbers")
+        .updateTable("issue_numbers")
         .set({
-          ticket_id: ticketId,
+          issue_id: issueId,
           state: "ACTIVE",
           assigned_at: at,
           dispatched_at: now,
@@ -465,7 +465,7 @@ export async function recordStoredNumber(
     const taken = await takeIn(trx, loser, projectId, now, number);
     return taken.fresh
       ? {
-          ticketId: loser,
+          issueId: loser,
           projectId,
           number: taken.number,
           replaces: number,
@@ -475,7 +475,7 @@ export async function recordStoredNumber(
 }
 
 /**
- * A dispatch the ticket refused because it was superseded: the number is
+ * A dispatch the issue refused because it was superseded: the number is
  * never shown, so it is kept out of use and the dispatch is done.
  */
 export async function markSuperseded(
@@ -485,7 +485,7 @@ export async function markSuperseded(
   now: Date,
 ): Promise<void> {
   await db
-    .updateTable("ticket_numbers")
+    .updateTable("issue_numbers")
     .set({ state: "DELETED", dispatched_at: now })
     .where("project_id", "=", projectId)
     .where("number", "=", number)
@@ -493,16 +493,16 @@ export async function markSuperseded(
     .execute();
 }
 
-/** `MOVE_TO_PROJECT`: the ticket's numbers in other projects become `MOVED_OUT`. */
+/** `MOVE_TO_PROJECT`: the issue's numbers in other projects become `MOVED_OUT`. */
 export async function markMovedOut(
   db: AllocatorDb,
-  ticketId: string,
+  issueId: string,
   targetProjectId: string,
 ): Promise<void> {
   await db
-    .updateTable("ticket_numbers")
+    .updateTable("issue_numbers")
     .set({ state: "MOVED_OUT" })
-    .where("ticket_id", "=", ticketId)
+    .where("issue_id", "=", issueId)
     .where("project_id", "!=", targetProjectId)
     .where("state", "=", "ACTIVE")
     .execute();
@@ -525,21 +525,21 @@ async function raiseFloorIn(
 }
 
 /**
- * A ticket deleted or purged: its rows become `DELETED`, and each project
+ * An issue deleted or purged: its rows become `DELETED`, and each project
  * whose floor is below a deleted number gets `RAISE_NUMBER_FLOOR {next - 1}`.
  */
 export function markDeleted(
   db: AllocatorDb,
-  ticketId: string,
+  issueId: string,
   claimId: string,
   now: Date,
 ): Promise<FloorDispatch[]> {
   return db.transaction().execute(async (trx) => {
     if (!(await claimIn(trx, claimId, now))) return [];
     const rows = await trx
-      .updateTable("ticket_numbers")
+      .updateTable("issue_numbers")
       .set({ state: "DELETED" })
-      .where("ticket_id", "=", ticketId)
+      .where("issue_id", "=", issueId)
       .returning(["project_id", "number"])
       .execute();
     const highest = new Map<string, number>();
@@ -599,15 +599,15 @@ export async function pendingNumbers(
   projectId?: string,
 ): Promise<NumberDispatch[]> {
   let query = db
-    .selectFrom("ticket_numbers")
-    .select(["ticket_id", "project_id", "number", "replaces"])
+    .selectFrom("issue_numbers")
+    .select(["issue_id", "project_id", "number", "replaces"])
     .where("dispatched_at", "is", null)
     .where("state", "=", "ACTIVE")
     .where("assigned_at", "<", before);
   if (projectId) query = query.where("project_id", "=", projectId);
   const rows = await query.orderBy("number").execute();
   return rows.map((row) => ({
-    ticketId: row.ticket_id,
+    issueId: row.issue_id,
     projectId: row.project_id,
     number: row.number,
     replaces: row.replaces,
@@ -635,7 +635,7 @@ export async function undispatchedCount(
 ): Promise<number> {
   if (projectIds.length === 0) return 0;
   const numbers = await db
-    .selectFrom("ticket_numbers")
+    .selectFrom("issue_numbers")
     .select((eb) => eb.fn.countAll<string>().as("n"))
     .where("project_id", "in", projectIds)
     .where("dispatched_at", "is", null)
@@ -659,7 +659,7 @@ export async function forgetWorkspace(
 ): Promise<void> {
   if (projectIds.length > 0) {
     await db
-      .deleteFrom("ticket_numbers")
+      .deleteFrom("issue_numbers")
       .where("project_id", "in", projectIds)
       .execute();
     await db
@@ -695,35 +695,35 @@ export type RecoverySnapshot = {
     key: string;
     numberFloor: number;
   }[];
-  tickets: {
+  issues: {
     id: string;
     projectId: string;
     number: number | null;
-    /** When the number was given; the ticket's creation time when unknown. */
+    /** When the number was given; the issue's creation time when unknown. */
     numberAssignedAt: Date;
     formerNumbers: { projectId: string; number: number; reason: string }[];
   }[];
   /**
-   * Plan numbers the tickets already carry (02 "Recovery"). Absent in a
+   * Plan numbers the issues already carry (02 "Recovery"). Absent in a
    * snapshot that predates plans; a rebuild then leaves the plan tables empty.
    */
   plans?: {
-    ticketId: string;
+    issueId: string;
     planId: string;
     number: number;
   }[];
-  /** This Switchboard's `ticket_keys` rows in state `DELETED`. */
+  /** This Switchboard's `issue_keys` rows in state `DELETED`. */
   deletedKeys: {
     projectId: string;
     number: number;
-    ticketId: string;
+    issueId: string;
     assignedAt: Date;
   }[];
 };
 
 /**
  * 02 "Recovery": rebuilds the counters, the number rows and the reservations
- * from documents. Returns the `RENUMBER`s two tickets with one number need.
+ * from documents. Returns the `RENUMBER`s two issues with one number need.
  */
 export function rebuild(
   db: AllocatorDb,
@@ -733,7 +733,7 @@ export function rebuild(
   return db.transaction().execute(async (trx) => {
     for (const table of [
       "project_counters",
-      "ticket_numbers",
+      "issue_numbers",
       "plan_numbers",
       "plan_counters",
       "key_reservations",
@@ -749,9 +749,9 @@ export function rebuild(
       floors.set(project.id, project.numberFloor);
       raise(project.id, project.numberFloor);
     }
-    for (const ticket of snapshot.tickets) {
-      if (ticket.number !== null) raise(ticket.projectId, ticket.number);
-      for (const former of ticket.formerNumbers)
+    for (const issue of snapshot.issues) {
+      if (issue.number !== null) raise(issue.projectId, issue.number);
+      for (const former of issue.formerNumbers)
         raise(former.projectId, former.number);
     }
     for (const key of snapshot.deletedKeys) raise(key.projectId, key.number);
@@ -770,34 +770,33 @@ export function rebuild(
 
     const holders = new Map<
       string,
-      { ticketId: string; projectId: string; number: number; at: Date }[]
+      { issueId: string; projectId: string; number: number; at: Date }[]
     >();
-    for (const ticket of snapshot.tickets) {
-      if (ticket.number === null) continue;
-      const slot = `${ticket.projectId}\u0000${ticket.number}`;
+    for (const issue of snapshot.issues) {
+      if (issue.number === null) continue;
+      const slot = `${issue.projectId}\u0000${issue.number}`;
       holders.set(slot, [
         ...(holders.get(slot) ?? []),
         {
-          ticketId: ticket.id,
-          projectId: ticket.projectId,
-          number: ticket.number,
-          at: ticket.numberAssignedAt,
+          issueId: issue.id,
+          projectId: issue.projectId,
+          number: issue.number,
+          at: issue.numberAssignedAt,
         },
       ]);
     }
     const repairs: NumberDispatch[] = [];
-    const losers: { ticketId: string; projectId: string; number: number }[] =
-      [];
+    const losers: { issueId: string; projectId: string; number: number }[] = [];
     for (const claimants of holders.values()) {
       const keeper = claimants.reduce((a, b) =>
-        keeperOf(a, b) === a.ticketId ? a : b,
+        keeperOf(a, b) === a.issueId ? a : b,
       );
       await trx
-        .insertInto("ticket_numbers")
+        .insertInto("issue_numbers")
         .values({
           project_id: keeper.projectId,
           number: keeper.number,
-          ticket_id: keeper.ticketId,
+          issue_id: keeper.issueId,
           state: "ACTIVE",
           assigned_at: keeper.at,
           dispatched_at: keeper.at,
@@ -807,40 +806,40 @@ export function rebuild(
       for (const other of claimants) if (other !== keeper) losers.push(other);
     }
     const insertIfFree = async (
-      row: Omit<TicketNumbersTable, "replaces" | "dispatched_at">,
+      row: Omit<IssueNumbersTable, "replaces" | "dispatched_at">,
     ) =>
       trx
-        .insertInto("ticket_numbers")
+        .insertInto("issue_numbers")
         .values({ ...row, dispatched_at: row.assigned_at, replaces: null })
         .onConflict((oc) => oc.columns(["project_id", "number"]).doNothing())
         .execute();
-    for (const ticket of snapshot.tickets)
-      for (const former of ticket.formerNumbers)
+    for (const issue of snapshot.issues)
+      for (const former of issue.formerNumbers)
         await insertIfFree({
           project_id: former.projectId,
           number: former.number,
-          ticket_id: ticket.id,
+          issue_id: issue.id,
           state: "MOVED_OUT",
-          assigned_at: ticket.numberAssignedAt,
+          assigned_at: issue.numberAssignedAt,
         });
     for (const key of snapshot.deletedKeys)
       await insertIfFree({
         project_id: key.projectId,
         number: key.number,
-        ticket_id: key.ticketId,
+        issue_id: key.issueId,
         state: "DELETED",
         assigned_at: key.assignedAt,
       });
     for (const loser of losers) {
       const taken = await takeIn(
         trx,
-        loser.ticketId,
+        loser.issueId,
         loser.projectId,
         now,
         loser.number,
       );
       repairs.push({
-        ticketId: loser.ticketId,
+        issueId: loser.issueId,
         projectId: loser.projectId,
         number: taken.number,
         replaces: loser.number,
@@ -871,24 +870,24 @@ export function rebuild(
     const nextPlan = new Map<string, number>();
     for (const plan of snapshot.plans ?? []) {
       nextPlan.set(
-        plan.ticketId,
-        Math.max(nextPlan.get(plan.ticketId) ?? 0, plan.number),
+        plan.issueId,
+        Math.max(nextPlan.get(plan.issueId) ?? 0, plan.number),
       );
       await trx
         .insertInto("plan_numbers")
         .values({
-          ticket_id: plan.ticketId,
+          issue_id: plan.issueId,
           number: plan.number,
           plan_id: plan.planId,
           dispatched_at: now,
         })
-        .onConflict((oc) => oc.columns(["ticket_id", "number"]).doNothing())
+        .onConflict((oc) => oc.columns(["issue_id", "number"]).doNothing())
         .execute();
     }
-    for (const [ticketId, number] of nextPlan)
+    for (const [issueId, number] of nextPlan)
       await trx
         .insertInto("plan_counters")
-        .values({ ticket_id: ticketId, next_number: number + 1 })
+        .values({ issue_id: issueId, next_number: number + 1 })
         .execute();
     return repairs;
   });
@@ -897,14 +896,14 @@ export function rebuild(
 /** A plan number the allocator owes: `ASSIGN_PLAN_NUMBER` and `REGISTER_PLAN`. */
 export type PlanTaken = {
   planId: string;
-  ticketId: string;
+  issueId: string;
   number: number;
   /** The row was inserted now; false when an earlier call took the number. */
   fresh: boolean;
 };
 
 /**
- * The next plan number of a ticket (07 "Numbering"). The plan id is the
+ * The next plan number of an issue (07 "Numbering"). The plan id is the
  * idempotency key, and the counter never goes backwards, so a deleted plan's
  * number is not given again. With `claimId`, null means another instance
  * answered this trigger.
@@ -912,7 +911,7 @@ export type PlanTaken = {
 export function takePlanNumber(
   db: AllocatorDb,
   planId: string,
-  ticketId: string,
+  issueId: string,
   now: Date,
   claimId?: string,
 ): Promise<PlanTaken | null> {
@@ -927,15 +926,15 @@ export function takePlanNumber(
     if (existing)
       return {
         planId,
-        ticketId: existing.ticket_id,
+        issueId: existing.issue_id,
         number: existing.number,
         fresh: false,
       };
     const counter = await trx
       .insertInto("plan_counters")
-      .values({ ticket_id: ticketId, next_number: 2 })
+      .values({ issue_id: issueId, next_number: 2 })
       .onConflict((oc) =>
-        oc.column("ticket_id").doUpdateSet((eb) => ({
+        oc.column("issue_id").doUpdateSet((eb) => ({
           next_number: eb("plan_counters.next_number", "+", 1),
         })),
       )
@@ -945,13 +944,13 @@ export function takePlanNumber(
     await trx
       .insertInto("plan_numbers")
       .values({
-        ticket_id: ticketId,
+        issue_id: issueId,
         number,
         plan_id: planId,
         dispatched_at: null,
       })
       .execute();
-    return { planId, ticketId, number, fresh: true };
+    return { planId, issueId, number, fresh: true };
   });
 }
 
@@ -962,14 +961,14 @@ export function planNumberOf(
 ): Promise<PlanTaken | undefined> {
   return db
     .selectFrom("plan_numbers")
-    .select(["plan_id", "ticket_id", "number", "dispatched_at"])
+    .select(["plan_id", "issue_id", "number", "dispatched_at"])
     .where("plan_id", "=", planId)
     .executeTakeFirst()
     .then((row) =>
       row
         ? {
             planId: row.plan_id,
-            ticketId: row.ticket_id,
+            issueId: row.issue_id,
             number: row.number,
             fresh: row.dispatched_at === null,
           }
@@ -986,9 +985,9 @@ export async function recordPlanNumber(
   await db.transaction().execute(async (trx) => {
     await trx
       .insertInto("plan_counters")
-      .values({ ticket_id: taken.ticketId, next_number: taken.number + 1 })
+      .values({ issue_id: taken.issueId, next_number: taken.number + 1 })
       .onConflict((oc) =>
-        oc.column("ticket_id").doUpdateSet((eb) => ({
+        oc.column("issue_id").doUpdateSet((eb) => ({
           next_number: eb.fn("greatest", [
             eb.ref("plan_counters.next_number"),
             eb.lit(taken.number + 1),
@@ -999,13 +998,13 @@ export async function recordPlanNumber(
     await trx
       .insertInto("plan_numbers")
       .values({
-        ticket_id: taken.ticketId,
+        issue_id: taken.issueId,
         number: taken.number,
         plan_id: taken.planId,
         dispatched_at: now,
       })
       .onConflict((oc) =>
-        oc.columns(["ticket_id", "number"]).doUpdateSet({
+        oc.columns(["issue_id", "number"]).doUpdateSet({
           plan_id: taken.planId,
           dispatched_at: now,
         }),
@@ -1020,13 +1019,13 @@ export async function pendingPlanNumbers(
 ): Promise<PlanTaken[]> {
   const rows = await db
     .selectFrom("plan_numbers")
-    .select(["plan_id", "ticket_id", "number"])
+    .select(["plan_id", "issue_id", "number"])
     .where("dispatched_at", "is", null)
     .orderBy("number")
     .execute();
   return rows.map((row) => ({
     planId: row.plan_id,
-    ticketId: row.ticket_id,
+    issueId: row.issue_id,
     number: row.number,
     fresh: false,
   }));

@@ -13,7 +13,7 @@ import { InitiativeV1 } from "../../../document-models/index.js";
 import type { Dispatch } from "../../lib/dispatch.js";
 import { t } from "../../strings/index.js";
 import { ALICE, BOB, signed } from "../testing/documents.js";
-import { journal } from "../ticket/journal.js";
+import { journal } from "../issue/journal.js";
 import { InitiativeDescription } from "./description.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 
@@ -25,9 +25,9 @@ afterEach(cleanup);
 
 const context = {
   slug: "acme",
-  ticketId: "",
+  issueId: "",
   projects: [],
-  tickets: [],
+  issues: [],
   attachments: [],
   keyOf: () => "",
 };
@@ -104,7 +104,7 @@ function mount(
 }
 
 const textarea = () =>
-  screen.getByLabelText<HTMLTextAreaElement>(t("ticket.description.label"));
+  screen.getByLabelText<HTMLTextAreaElement>(t("issue.description.label"));
 
 describe("the initiative description", () => {
   it("saves on blur against the revision the text started from", async () => {
@@ -130,13 +130,13 @@ describe("the initiative description", () => {
     fireEvent.blur(textarea());
     const banner = await screen.findByRole("alert");
     expect(h.sent).toHaveLength(1);
-    expect(banner.textContent).toContain(t("ticket.description.conflict"));
+    expect(banner.textContent).toContain(t("issue.description.conflict"));
     expect(textarea().value).toBe("Alice's text.");
     expect(
-      screen.getByRole("button", { name: t("ticket.description.reload") }),
+      screen.getByRole("button", { name: t("issue.description.reload") }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: t("ticket.description.keepMine") }),
+      screen.getByRole("button", { name: t("issue.description.keepMine") }),
     ).toBeTruthy();
   });
 
@@ -146,7 +146,7 @@ describe("the initiative description", () => {
     fireEvent.change(textarea(), { target: { value: "Alice's text." } });
     h.change(reducer(base, signed(edit("Bob's text.", "rev-bob"), BOB)));
     expect((await screen.findByRole("alert")).textContent).toContain(
-      t("ticket.description.conflict"),
+      t("issue.description.conflict"),
     );
     expect(textarea().value).toBe("Alice's text.");
   });
@@ -174,10 +174,10 @@ describe("the initiative description", () => {
     journal.record(merged.header.id, [mine]);
     const h = mount(merged);
     const banner = await screen.findByRole("alert");
-    expect(banner.textContent).toContain(t("ticket.description.conflict"));
+    expect(banner.textContent).toContain(t("issue.description.conflict"));
     expect(textarea().value).toBe("Bob's notes.");
     await userEvent.click(
-      screen.getByRole("button", { name: t("ticket.description.keepMine") }),
+      screen.getByRole("button", { name: t("issue.description.keepMine") }),
     );
     expect(textarea().value).toBe("Alice's notes.");
     await screen.findByText(t("initiatives.description.saved"));
@@ -217,7 +217,7 @@ describe("the initiative description", () => {
     });
     await userEvent.click(
       await screen.findByRole("button", {
-        name: t("ticket.description.reload"),
+        name: t("issue.description.reload"),
       }),
     );
     expect(textarea().value).toBe("Bob's notes.");

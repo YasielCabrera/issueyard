@@ -10,11 +10,11 @@ import {
   BOB,
   apply,
   project,
-  ticket,
+  issue,
   workspace,
 } from "../testing/documents.js";
 import { plan, renderPlan } from "../testing/plan-harness.js";
-import { journal } from "../ticket/journal.js";
+import { journal } from "../issue/journal.js";
 
 afterEach(() => {
   cleanup();
@@ -29,7 +29,7 @@ function world() {
     ],
   });
   const iy = project({ key: "IY" });
-  const tk = ticket({ projectId: iy.header.id, number: 42 });
+  const tk = issue({ projectId: iy.header.id, number: 42 });
   let doc = plan(tk.header.id, {
     number: 1,
     body: "Intro.",
@@ -75,7 +75,7 @@ describe("a guest on a plan", () => {
     const { ws, iy, tk, doc } = world();
     const h = renderPlan({
       plan: doc,
-      ticket: tk,
+      issue: tk,
       project: iy,
       workspace: ws,
       role: "guest",
@@ -152,7 +152,7 @@ describe("a guest on a plan", () => {
     const { ws, iy, tk, doc } = world();
     renderPlan({
       plan: doc,
-      ticket: tk,
+      issue: tk,
       project: iy,
       workspace: ws,
       role: "member",

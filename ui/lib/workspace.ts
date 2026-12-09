@@ -1,5 +1,5 @@
 // A workspace as Connect holds it: one drive with the workspace document, a
-// project document per project and the ticket documents, all at the drive's
+// project document per project and the issue documents, all at the drive's
 // root (02 "createProject"), plus the five rosters that give the caller a
 // role (04 "Roles as rosters").
 import {
@@ -15,26 +15,26 @@ import {
 import type { ActionOf, DocumentOf, PHDocument } from "document-model";
 import type { Plan } from "document-models/plan";
 import type { Project } from "document-models/project";
-import type { Ticket } from "document-models/ticket";
+import type { Issue } from "document-models/issue";
 import type { Workspace } from "document-models/workspace";
 import { useEffect, useMemo, useState } from "react";
 
 export const WORKSPACE_TYPE = "issueyard/workspace";
 export const PROJECT_TYPE = "issueyard/project";
-export const TICKET_TYPE = "issueyard/ticket";
+export const ISSUE_TYPE = "issueyard/issue";
 export const PLAN_TYPE = "issueyard/plan";
 export const ROSTER_TYPE = "powerhouse/reactor-group";
 
 export type WorkspaceDocument = DocumentOf<typeof Workspace>;
 export type ProjectDocument = DocumentOf<typeof Project>;
-export type TicketDocument = DocumentOf<typeof Ticket>;
+export type IssueDocument = DocumentOf<typeof Issue>;
 export type PlanDocument = DocumentOf<typeof Plan>;
 export type WorkspaceAction = ActionOf<typeof Workspace>;
 export type ProjectAction = ActionOf<typeof Project>;
-export type TicketAction = ActionOf<typeof Ticket>;
+export type IssueAction = ActionOf<typeof Issue>;
 export type WorkspaceState = WorkspaceDocument["state"]["global"];
 export type ProjectState = ProjectDocument["state"]["global"];
-export type TicketState = TicketDocument["state"]["global"];
+export type IssueState = IssueDocument["state"]["global"];
 export type Status = ProjectState["statuses"][number];
 export type Label = ProjectState["labels"][number];
 export type MemberProfile = WorkspaceState["members"][number];
@@ -67,10 +67,10 @@ export function roleOf(
 }
 
 /**
- * A ticket's key (05 "Provisional key"): `IY-42` once numbered, else
+ * An issue's key (05 "Provisional key"): `IY-42` once numbered, else
  * `IY-·k3f9` from the first four characters of its document id.
  */
-export function ticketKey(
+export function issueKey(
   projectKey: string | null | undefined,
   number: number | null | undefined,
   documentId: string,
@@ -96,23 +96,23 @@ export function filesOfType(nodes: readonly FileNode[], type: string) {
   );
 }
 
-/** The project a ticket document lives in, from its state. */
+/** The project an issue document lives in, from its state. */
 export const projectOf = (
-  ticket: TicketDocument,
+  issue: IssueDocument,
   projects: readonly ProjectDocument[],
-) => projects.find((p) => p.header.id === ticket.state.global.projectId);
+) => projects.find((p) => p.header.id === issue.state.global.projectId);
 
 /**
- * Looks `ref` up among the tickets this device holds (06 "Ticket open
- * mode"): a current key, a moved ticket's former key, a provisional key or a
+ * Looks `ref` up among the issues this device holds (06 "Issue open
+ * mode"): a current key, a moved issue's former key, a provisional key or a
  * document id. Keys compare without case. Undefined when nothing matches.
  */
-export function findTicket(
+export function findIssue(
   ref: string,
-  tickets: readonly TicketDocument[],
+  issues: readonly IssueDocument[],
   projects: readonly ProjectDocument[],
-): TicketDocument | undefined {
-  const byId = tickets.find((t) => t.header.id === ref);
+): IssueDocument | undefined {
+  const byId = issues.find((t) => t.header.id === ref);
   if (byId) return byId;
   const upper = ref.toUpperCase();
   const keyOfProject = new Map(
@@ -124,14 +124,14 @@ export function findTicket(
   const provisional = /^([A-Z][A-Z0-9]{0,9})-·(.{4})$/.exec(ref.toUpperCase());
   if (provisional) {
     // A provisional key names the document (05 "Provisional key"), so it
-    // keeps working once the number arrives, as in a `?ticket=` taken while
-    // the ticket waited for it, and after a move, which changes its prefix.
-    const named = tickets.filter(
+    // keeps working once the number arrives, as in a `?issue=` taken while
+    // the issue waited for it, and after a move, which changes its prefix.
+    const named = issues.filter(
       (t) => t.header.id.slice(0, 4).toUpperCase() === provisional[2],
     );
-    const inProject = (t: TicketDocument) =>
+    const inProject = (t: IssueDocument) =>
       keyOfProject.get(t.state.global.projectId) === provisional[1];
-    const pending = (t: TicketDocument) => t.state.global.number == null;
+    const pending = (t: IssueDocument) => t.state.global.number == null;
     return (
       named.find((t) => pending(t) && inProject(t)) ??
       named.find(pending) ??
@@ -143,13 +143,13 @@ export function findTicket(
   if (!match) return undefined;
   const [, key, digits] = match;
   const number = Number(digits);
-  const current = tickets.find(
+  const current = issues.find(
     (t) =>
       t.state.global.number === number &&
       keyOfProject.get(t.state.global.projectId) === key,
   );
   if (current) return current;
-  return tickets.find((t) =>
+  return issues.find((t) =>
     t.state.global.formerNumbers.some(
       (former) =>
         former.number === number && keyOfProject.get(former.projectId) === key,
@@ -163,8 +163,8 @@ export type WorkspaceData = {
   slug: string;
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
-  tickets: TicketDocument[];
-  /** The plans of every ticket of the drive (07). */
+  issues: IssueDocument[];
+  /** The plans of every issue of the drive (07). */
   plans: PlanDocument[];
   /** The signed-in address, lowercase. */
   me: string | undefined;
@@ -173,10 +173,10 @@ export type WorkspaceData = {
   roleFor: (address: string) => Role | null;
   /**
    * The project folder ids by project id. Always empty: a workspace drive
-   * keeps its documents at the root (02 "createProject"), so new tickets go
+   * keeps its documents at the root (02 "createProject"), so new issues go
    * there too.
    */
-  folders: Map<string, { root?: string; tickets?: string }>;
+  folders: Map<string, { root?: string; issues?: string }>;
 };
 
 /**
@@ -191,7 +191,7 @@ const NO_DOCUMENTS: PHDocument[] = [];
  * The documents `ids` name. useDocumentsByIds returns a new empty array on
  * every render when there are none, which would make every memo and effect
  * that depends on the list run on every render (a new workspace has no
- * tickets), so an empty list is always this one.
+ * issues), so an empty list is always this one.
  */
 export function useDocuments(ids: string[] | null): PHDocument[] {
   const found = useDocumentsByIds(ids);
@@ -207,7 +207,7 @@ export function useWorkspaceData(
   const [workspaceDocument] = useDocumentById(workspaceId);
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
   const projects = useDocuments(ids(PROJECT_TYPE)) as ProjectDocument[];
-  const tickets = useDocuments(ids(TICKET_TYPE)) as TicketDocument[];
+  const issues = useDocuments(ids(ISSUE_TYPE)) as IssueDocument[];
   const plans = useDocuments(ids(PLAN_TYPE)) as PlanDocument[];
   const rosterMembers = useRosterMembers(
     workspace?.state.global.rosters,
@@ -224,7 +224,7 @@ export function useWorkspaceData(
       driveId,
       workspace,
       projects,
-      tickets,
+      issues,
       plans,
       me,
       role: me ? roleFor(me) : null,
@@ -237,7 +237,7 @@ export function useWorkspaceData(
     workspaceId,
     workspace,
     projects,
-    tickets,
+    issues,
     plans,
     rosterMembers,
     me,
@@ -253,7 +253,7 @@ export type WorkspaceSummary = {
 
 /**
  * A workspace drive's own document, projects and the caller's role, without
- * its tickets: for the switcher's rows of workspaces other than the open
+ * its issues: for the switcher's rows of workspaces other than the open
  * one. Undefined while they load, null for a drive with no workspace.
  */
 export function useWorkspaceSummary(

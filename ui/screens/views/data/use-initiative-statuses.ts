@@ -1,5 +1,5 @@
-// The status of every initiative of the workspace, for the overlay matcher: a
-// ticket row carries an initiative id, and `initiative is status:…` filters
+// The status of every initiative of the workspace, for the overlay matcher: an
+// issue row carries an initiative id, and `initiative is status:…` filters
 // (06 "Live refresh") need that initiative's status.
 import { useEffect, useState } from "react";
 import { useInitiativesApi } from "../../initiatives/api.js";

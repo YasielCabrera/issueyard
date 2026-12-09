@@ -65,7 +65,7 @@ const run = (memberships: AccountMembership[], extra = {}) =>
     nextOrigin: NEW,
     next,
     old,
-    preferences: { "ticket.openMode": "page" },
+    preferences: { "issue.openMode": "page" },
     memberships,
     apiFor: (url) => fakes.get(new URL(url).origin)!,
     local,
@@ -82,7 +82,7 @@ describe("changing home", () => {
       method: "createAccount",
       input: {
         import: {
-          preferences: { "ticket.openMode": "page" },
+          preferences: { "issue.openMode": "page" },
           memberships: [
             {
               workspaceId: "ws-1",

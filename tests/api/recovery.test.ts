@@ -15,12 +15,12 @@ import {
 } from "../harness/tracker/index.js";
 
 const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listTickets(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id key title }
   }
 }`;
 
-type Rows = { listTickets: { rows: { id: string; key: string | null }[] } };
+type Rows = { listIssues: { rows: { id: string; key: string | null }[] } };
 
 const dataDir = freshDataDir("recovery");
 let tracker: Tracker | undefined;
@@ -45,7 +45,7 @@ async function dropTables(): Promise<string[]> {
     // Namespaces are hashed into schema names; find them by their tables.
     const { rows } = await db.query<{ table_schema: string }>(
       `select distinct table_schema from information_schema.tables
-       where table_name in ('project_counters', 'ticket_keys')`,
+       where table_name in ('project_counters', 'issue_keys')`,
     );
     const lost = rows.map((row) => row.table_schema);
     for (const schema of lost) await db.exec(`drop schema "${schema}" cascade`);
@@ -57,7 +57,7 @@ async function dropTables(): Promise<string[]> {
 
 describe("recovery from documents", () => {
   // AC 02-14
-  it("rebuilds the allocator and the index after their tables are lost, and numbers the next ticket above the deleted one", async () => {
+  it("rebuilds the allocator and the index after their tables are lost, and numbers the next issue above the deleted one", async () => {
     tracker = await startTracker({ dataDir, keepData: true });
     const alice = await tracker.identity("alice");
     const workspace: TrackerWorkspace = await tracker.createWorkspace(
@@ -67,7 +67,7 @@ describe("recovery from documents", () => {
     const projectId = await tracker.createProject(alice, workspace, "RS");
     const ids: string[] = [];
     for (const title of ["one", "two", "three"])
-      ids.push(await tracker.createTicket(workspace, projectId, title));
+      ids.push(await tracker.createIssue(workspace, projectId, title));
     const list = () =>
       tracker!.call<Rows>(
         LIST,
@@ -76,12 +76,12 @@ describe("recovery from documents", () => {
       );
     const numbered = await until(
       list,
-      (r) => r.data?.listTickets.rows.filter((row) => row.key).length === 3,
+      (r) => r.data?.listIssues.rows.filter((row) => row.key).length === 3,
       10_000,
     );
     expect(
       numbered
-        .data!.listTickets.rows.map((row) => row.key ?? "")
+        .data!.listIssues.rows.map((row) => row.key ?? "")
         .sort((a, b) => a.localeCompare(b)),
     ).toEqual(["RS-1", "RS-2", "RS-3"]);
     const deleted = await tracker.call(
@@ -112,16 +112,16 @@ describe("recovery from documents", () => {
           { workspaceId: workspace.workspaceId, projectId },
           again,
         ),
-      (r) => r.data?.listTickets.rows.length === 2,
+      (r) => r.data?.listIssues.rows.length === 2,
       10_000,
     );
     expect(
       rebuilt
-        .data!.listTickets.rows.map((row) => row.key ?? "")
+        .data!.listIssues.rows.map((row) => row.key ?? "")
         .sort((a, b) => a.localeCompare(b)),
     ).toEqual(["RS-1", "RS-2"]);
 
-    const next = await tracker.createTicket(workspace, projectId, "four");
+    const next = await tracker.createIssue(workspace, projectId, "four");
     const after = await until(
       () =>
         tracker!.call<Rows>(
@@ -130,12 +130,12 @@ describe("recovery from documents", () => {
           again,
         ),
       (r) =>
-        r.data?.listTickets.rows.some((row) => row.id === next && row.key) ??
+        r.data?.listIssues.rows.some((row) => row.id === next && row.key) ??
         false,
       10_000,
     );
     expect(
-      after.data!.listTickets.rows.find((row) => row.id === next)?.key,
+      after.data!.listIssues.rows.find((row) => row.id === next)?.key,
     ).toBe("RS-4");
   }, 180_000);
 });

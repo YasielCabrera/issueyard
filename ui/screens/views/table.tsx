@@ -30,12 +30,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import type { TicketRow } from "../../lib/index-api.js";
+import type { IssueRow } from "../../lib/index-api.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { GroupGlyph } from "./board.js";
-import { useCreateTicket } from "./data/create-ticket.js";
+import { useCreateIssue } from "./data/create-issue.js";
 import { cellId, type LoadedGroup } from "./model/compose.js";
 import type { OrderBy, Property, TableDisplay } from "./model/display.js";
 import {
@@ -44,17 +44,17 @@ import {
   isCollapsed,
 } from "./model/groups.js";
 import { viewerClock } from "./model/query.js";
-import { projectById, ticketKey } from "./model/workspace.js";
+import { projectById, issueKey } from "./model/workspace.js";
 import {
   Avatars,
   DuePill,
   LabelPills,
   Pill,
   PriorityMark,
-  SubTicketProgress,
-  TicketStatusIcon,
-} from "./ticket-bits.js";
-import { TicketMenuItems } from "./ticket-menu.js";
+  SubIssueProgress,
+  IssueStatusIcon,
+} from "./issue-bits.js";
+import { IssueMenuItems } from "./issue-menu.js";
 import { Hits } from "./search/hits.js";
 import { NestToggle } from "./tree/nested.js";
 import type { RelationRow } from "../../lib/index-api.js";
@@ -96,12 +96,12 @@ const WIDTH: Partial<Record<Property, number>> = {
 
 type Item =
   | { kind: "header"; group: LoadedGroup; id: string }
-  | { kind: "row"; row: TicketRow; group: LoadedGroup }
-  | { kind: "child"; row: TicketRow; group: LoadedGroup }
+  | { kind: "row"; row: IssueRow; group: LoadedGroup }
+  | { kind: "child"; row: IssueRow; group: LoadedGroup }
   | {
       kind: "relation";
       relation: RelationRow;
-      of: TicketRow;
+      of: IssueRow;
       group: LoadedGroup;
     }
   | { kind: "more"; group: LoadedGroup }
@@ -137,7 +137,7 @@ export function Table() {
             display.group,
             view.data,
             view.scope,
-            view.myTickets,
+            view.myIssues,
           ),
         );
       if (!flat) list.push({ kind: "header", group, id });
@@ -162,7 +162,7 @@ export function Table() {
     view.groups,
     view.data,
     view.scope,
-    view.myTickets,
+    view.myIssues,
     view.canEdit,
     view.tree,
     display,
@@ -197,7 +197,7 @@ export function Table() {
     <div
       ref={parent}
       onScroll={onScroll}
-      data-testid="ticket-table"
+      data-testid="issue-table"
       role="grid"
       aria-rowcount={items.length}
       className="relative h-full overflow-auto"
@@ -384,7 +384,7 @@ function GroupHeader(props: { group: LoadedGroup; template: string }) {
       display.group,
       view.data,
       view.scope,
-      view.myTickets,
+      view.myIssues,
     ),
   );
   const estimates = view.data.projects.some((p) => p.features.estimates);
@@ -427,7 +427,7 @@ function GroupHeader(props: { group: LoadedGroup; template: string }) {
 
 function RelationRowLine(props: {
   relation: RelationRow;
-  of: TicketRow;
+  of: IssueRow;
   template: string;
 }) {
   const { label, other } = relationFrom(props.relation, props.of.id);
@@ -450,7 +450,7 @@ function RelationRowLine(props: {
   );
 }
 
-function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
+function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
   const view = useView();
   const { row } = props;
   const selected = view.selection.ids.has(row.id);
@@ -505,7 +505,7 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
       case "status":
         return (
           <PickerCell row={row}>
-            <TicketStatusIcon row={row} data={view.data} />
+            <IssueStatusIcon row={row} data={view.data} />
             <span className="truncate">{status?.name}</span>
           </PickerCell>
         );
@@ -524,11 +524,11 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
       case "key":
         return (
           <span className="text-xs text-muted-foreground tabular-nums">
-            {ticketKey(row, view.data)}
+            {issueKey(row, view.data)}
           </span>
         );
-      case "subTicketProgress":
-        return <SubTicketProgress row={row} />;
+      case "subIssueProgress":
+        return <SubIssueProgress row={row} />;
       case "comments":
         return row.commentCount ? (
           <span className="text-xs tabular-nums">{row.commentCount}</span>
@@ -538,7 +538,7 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter") view.openTicket(row);
+    if (event.key === "Enter") view.openIssue(row);
   };
   return (
     <ContextMenu>
@@ -546,14 +546,14 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
         <div
           role="row"
           tabIndex={0}
-          data-testid={props.nested ? "nested-row" : "ticket-row"}
-          data-ticket={row.key ?? row.id}
+          data-testid={props.nested ? "nested-row" : "issue-row"}
+          data-issue={row.key ?? row.id}
           aria-selected={selected}
           onFocus={() => view.selection.setFocused(row.id)}
           onKeyDown={onKeyDown}
           onClick={(event) => {
             view.selection.setFocused(row.id);
-            if (!view.selection.click(row, event)) view.openTicket(row);
+            if (!view.selection.click(row, event)) view.openIssue(row);
           }}
           className={cn(
             "group/row grid h-10 min-w-fit cursor-default items-center border-b border-border/60 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -572,7 +572,7 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
           >
             <Checkbox
               aria-label={t("views.table.select", {
-                key: ticketKey(row, view.data),
+                key: issueKey(row, view.data),
               })}
               checked={selected}
               onCheckedChange={() => view.selection.toggle(row.id)}
@@ -592,9 +592,9 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
             {!props.nested && view.tree.nested && row.childCount > 0 && (
               <NestToggle row={row} className="-ms-1" />
             )}
-            <TicketStatusIcon row={row} data={view.data} />
+            <IssueStatusIcon row={row} data={view.data} />
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {ticketKey(row, view.data)}
+              {issueKey(row, view.data)}
             </span>
             <Hits text={row.title} query={view.search} className="truncate" />
           </span>
@@ -609,14 +609,14 @@ function Row(props: { row: TicketRow; template: string; nested?: boolean }) {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-56">
-        <TicketMenuItems row={row} kind="context" />
+        <IssueMenuItems row={row} kind="context" />
       </ContextMenuContent>
     </ContextMenu>
   );
 }
 
-/** A cell that opens the same pickers as the ticket menu (06: cells edit inline). */
-function PickerCell(props: { row: TicketRow; children: React.ReactNode }) {
+/** A cell that opens the same pickers as the issue menu (06: cells edit inline). */
+function PickerCell(props: { row: IssueRow; children: React.ReactNode }) {
   const view = useView();
   if (!view.canEdit) return <>{props.children}</>;
   return (
@@ -632,14 +632,14 @@ function PickerCell(props: { row: TicketRow; children: React.ReactNode }) {
         className="w-56"
         onClick={(event) => event.stopPropagation()}
       >
-        <TicketMenuItems row={props.row} kind="dropdown" />
+        <IssueMenuItems row={props.row} kind="dropdown" />
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
 function QuickAdd(props: { group: LoadedGroup }) {
-  const create = useCreateTicket();
+  const create = useCreateIssue();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   return (

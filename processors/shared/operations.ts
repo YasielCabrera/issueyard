@@ -9,7 +9,7 @@ import type { OperationWithContext } from "document-model";
 export const DOCUMENT_TYPES = {
   workspace: "issueyard/workspace",
   project: "issueyard/project",
-  ticket: "issueyard/ticket",
+  issue: "issueyard/issue",
   account: "issueyard/account",
   view: "issueyard/view",
   plan: "issueyard/plan",

@@ -36,7 +36,7 @@ export const settingsStrings = {
   "settings.workspace.color": "Workspace color",
   "settings.workspace.defaultProject": "Default project",
   "settings.workspace.defaultProject.description":
-    "Where new tickets go from workspace views, and the project the workspace opens.",
+    "Where new issues go from workspace views, and the project the workspace opens.",
   "settings.workspace.defaultProject.none": "None",
   "settings.workspace.members.description":
     "Everyone who can open this workspace, and their role.",
@@ -56,15 +56,15 @@ export const settingsStrings = {
   "settings.account.handle": "Handle",
   "settings.account.handle.description":
     "Unique in this workspace. Mentions and branch names use it.",
-  "settings.account.tickets": "Tickets",
-  "settings.account.openMode": "Open tickets in",
+  "settings.account.issues": "Issues",
+  "settings.account.openMode": "Open issues in",
   "settings.account.openMode.description":
     "A side panel over the list, or a page of their own.",
   "settings.account.openMode.panel": "Side panel",
   "settings.account.openMode.page": "Full page",
   "settings.account.activityOrder": "Activity order",
   "settings.account.activityOrder.description":
-    "Where the newest activity on a ticket shows.",
+    "Where the newest activity on an issue shows.",
   "settings.account.activityOrder.oldest": "Oldest first",
   "settings.account.activityOrder.newest": "Newest first",
   "settings.account.about.description":
@@ -84,28 +84,28 @@ export const settingsStrings = {
   "settings.project.name": "Name",
   "settings.project.key": "Key",
   "settings.project.key.description":
-    "Starts every ticket key. It can change until the first ticket gets its number.",
+    "Starts every issue key. It can change until the first issue gets its number.",
   "settings.project.key.fixed":
-    "Fixed: tickets of this project already have numbers.",
+    "Fixed: issues of this project already have numbers.",
   "settings.project.description": "Description",
   "settings.project.appearance": "Icon and color",
   "settings.project.color": "Project color",
   "settings.project.lead": "Lead",
   "settings.project.access": "Access",
   "settings.project.access.open":
-    "Every member of the workspace can read and edit this project's tickets.",
+    "Every member of the workspace can read and edit this project's issues.",
   "settings.project.archive": "Archive project",
   "settings.project.archive.description":
     "An archived project is read-only and hidden from the sidebar and workspace views. Its keys still resolve.",
   "settings.project.archive.confirmTitle": "Archive {name}?",
   "settings.project.archive.confirmBody":
-    "Its tickets become read-only and leave All tickets, My tickets and search. You can restore it later.",
+    "Its issues become read-only and leave All issues, My issues and search. You can restore it later.",
   "settings.project.restore": "Restore project",
   "settings.project.restore.description":
     "This project is archived. Restoring it makes it editable again.",
 
   "settings.project.statuses.description":
-    "The workflow of this project's tickets, in category order.",
+    "The workflow of this project's issues, in category order.",
   "settings.project.statuses.add": "Add a status to {category}",
   "settings.project.statuses.name": "Status name",
   "settings.project.statuses.newName": "New status",
@@ -122,12 +122,12 @@ export const settingsStrings = {
   "settings.project.statuses.changeCategory": "Change category",
   "settings.project.statuses.delete.title": "Delete {name}?",
   "settings.project.statuses.delete.body":
-    "{count, plural, =0 {No ticket uses it.} one {# ticket uses it.} other {# tickets use it.}} Choose the status they move to.",
-  "settings.project.statuses.delete.replacement": "Move its tickets to…",
+    "{count, plural, =0 {No issue uses it.} one {# issue uses it.} other {# issues use it.}} Choose the status they move to.",
+  "settings.project.statuses.delete.replacement": "Move its issues to…",
   "settings.project.statuses.delete.confirm": "Delete status",
 
   "settings.project.labels.description":
-    "Labels of this project's tickets, in their groups.",
+    "Labels of this project's issues, in their groups.",
   "settings.project.labels.newLabel": "New label",
   "settings.project.labels.newLabelName": "New label",
   "settings.project.labels.newGroup": "New group",
@@ -144,20 +144,20 @@ export const settingsStrings = {
   "settings.project.labels.group": "Group of {name}",
   "settings.project.labels.noGroup": "No group",
   "settings.project.labels.count":
-    "{count, plural, one {# ticket} other {# tickets}}",
+    "{count, plural, one {# issue} other {# issues}}",
   "settings.project.labels.delete": "Delete {name}",
   "settings.project.labels.deleteTitle": "Delete {name}?",
   "settings.project.labels.deleteBody":
-    "{count, plural, =0 {No ticket carries it.} one {It is removed from # ticket.} other {It is removed from # tickets.}}",
+    "{count, plural, =0 {No issue carries it.} one {It is removed from # issue.} other {It is removed from # issues.}}",
 
   "settings.project.features.description":
-    "Turning a feature off hides its controls. Tickets keep their values.",
-  "settings.project.features.subTickets": "Sub-tickets",
-  "settings.project.features.subTickets.description":
-    "Tickets can have a parent and children.",
+    "Turning a feature off hides its controls. Issues keep their values.",
+  "settings.project.features.subIssues": "Sub-issues",
+  "settings.project.features.subIssues.description":
+    "Issues can have a parent and children.",
   "settings.project.features.estimates": "Estimates",
   "settings.project.features.estimates.description":
-    "Points on tickets, summed in group headers.",
+    "Points on issues, summed in group headers.",
   "settings.project.features.cycles": "Cycles",
   "settings.project.features.cycles.description":
     "Time-boxed iterations of this project.",
@@ -170,32 +170,32 @@ export const settingsStrings = {
   "settings.project.automation.statuses": "Statuses",
   "settings.project.automation.agentStarted": "When an agent starts",
   "settings.project.automation.agentStarted.description":
-    "A backlog or unstarted ticket moves here.",
+    "A backlog or unstarted issue moves here.",
   "settings.project.automation.prOpened": "When a pull request opens",
   "settings.project.automation.prOpened.description":
-    "A linked ticket moves here.",
+    "A linked issue moves here.",
   "settings.project.automation.prMerged": "When a pull request merges",
   "settings.project.automation.prMerged.description":
-    "A ticket the pull request closes moves here.",
+    "An issue the pull request closes moves here.",
   "settings.project.automation.archive": "Auto-archive",
   "settings.project.automation.archive.description":
-    "Days in a closed status before a ticket is archived. 0 turns it off.",
-  "settings.project.automation.completedDays": "Completed tickets",
-  "settings.project.automation.canceledDays": "Canceled tickets",
-  "settings.project.automation.subTickets": "Parents and sub-tickets",
+    "Days in a closed status before an issue is archived. 0 turns it off.",
+  "settings.project.automation.completedDays": "Completed issues",
+  "settings.project.automation.canceledDays": "Canceled issues",
+  "settings.project.automation.subIssues": "Parents and sub-issues",
   "settings.project.automation.completeParent":
-    "Complete the parent when its sub-tickets are done",
+    "Complete the parent when its sub-issues are done",
   "settings.project.automation.completeParent.description":
-    "Once every sub-ticket is completed or canceled, and one is completed.",
+    "Once every sub-issue is completed or canceled, and one is completed.",
   "settings.project.automation.closeChildren":
-    "Close sub-tickets when the parent closes",
+    "Close sub-issues when the parent closes",
   "settings.project.automation.closeChildren.description":
-    "Open sub-tickets move to the default status of the parent's category.",
+    "Open sub-issues move to the default status of the parent's category.",
 
   "project.archived": "Archived",
   "project.create.open": "New project",
   "project.create.title": "New project",
-  "project.create.description": "Its key starts every ticket key, like IY-42.",
+  "project.create.description": "Its key starts every issue key, like IY-42.",
   "project.create.name": "Name",
   "project.create.key": "Key",
   "project.create.keyHint":
@@ -205,6 +205,6 @@ export const settingsStrings = {
   "project.create.submit": "Create project",
   "project.create.creating": "Creating…",
   "project.first.title": "Create your first project",
-  "project.first.body": "Projects hold tickets, statuses and labels.",
+  "project.first.body": "Projects hold issues, statuses and labels.",
   "project.first.action": "Create project",
 } as const;

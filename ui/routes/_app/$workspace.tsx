@@ -4,8 +4,8 @@ import { NotFound } from "../../shell/not-found.js";
 import { WorkspaceRouteBody } from "../../shell/workspace-route.js";
 
 type WorkspaceSearch = {
-  ticket?: string;
-  newTicket?: string;
+  issue?: string;
+  newIssue?: string;
   project?: string;
   title?: string;
   description?: string;
@@ -17,14 +17,14 @@ type WorkspaceSearch = {
 // (ui/lib/workspace-attach.ts): the layout keeps the loading skeleton until
 // that drive is open, and shows an error with Retry when the attach fails.
 // The shell reads the drive's documents (ui/lib/workspace-shell.tsx) so the
-// sidebar and palette share them. `?ticket=` opens the side panel over any
-// workspace screen (06 "Ticket open mode"), and `?newTicket=1` the new-ticket
+// sidebar and palette share them. `?issue=` opens the side panel over any
+// workspace screen (06 "Issue open mode"), and `?newIssue=1` the new-issue
 // dialog (05 "Prefill").
 export const Route = createFileRoute("/_app/$workspace")({
   validateSearch: (search: Record<string, unknown>): WorkspaceSearch => ({
-    ticket: typeof search.ticket === "string" ? search.ticket : undefined,
-    newTicket:
-      search.newTicket === "1" || search.newTicket === 1 ? "1" : undefined,
+    issue: typeof search.issue === "string" ? search.issue : undefined,
+    newIssue:
+      search.newIssue === "1" || search.newIssue === 1 ? "1" : undefined,
   }),
   loader: ({ context, params, abortController }) =>
     loadWorkspaceRoute({

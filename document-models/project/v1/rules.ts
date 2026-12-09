@@ -19,7 +19,7 @@ const RESERVED_KEYS = new Set([
   "MY",
   "ALL",
   "INBOX",
-  "TICKET",
+  "ISSUE",
   "SETTINGS",
   "DASHBOARDS",
 ]);

@@ -55,7 +55,7 @@ export function settingsLocation(pathname: string): SettingsLocation | null {
   if (
     parts.length >= 3 &&
     parts[2]?.toLowerCase() === "settings" &&
-    parts[1] !== "ticket"
+    parts[1] !== "issue"
   ) {
     return {
       scope: "project",

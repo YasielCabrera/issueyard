@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Cycles and initiatives in the ticket views (09 "Cycles on tickets and in
-// views", "Tickets and projects", "Features"): Connect's UTC date decides the
+// Cycles and initiatives in the issue views (09 "Cycles on issues and in
+// views", "Issues and projects", "Features"): Connect's UTC date decides the
 // cycle states, a deleted cycle is "No cycle", a cycle stays in its project,
 // every initiative write links the project, and a feature that is off hides
 // its grouping and column.
@@ -26,11 +26,11 @@ import {
 } from "../../ui/screens/initiatives/testing/fake-initiatives-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import {
-  TicketWriterProvider,
-  type TicketWriter,
-} from "../../ui/screens/ticket/writer.js";
+  IssueWriterProvider,
+  type IssueWriter,
+} from "../../ui/screens/issue/writer.js";
 import { useInitiativeStatuses } from "../../ui/screens/views/data/use-initiative-statuses.js";
-import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
+import { useIssueList } from "../../ui/screens/views/data/use-issue-list.js";
 import { composeGroups } from "../../ui/screens/views/model/compose.js";
 import {
   defaultDisplay,
@@ -273,7 +273,7 @@ describe("a cycle belongs to one project", () => {
     });
     const rowOf = (title: string) =>
       screen
-        .getAllByTestId("ticket-row")
+        .getAllByTestId("issue-row")
         .find((r) => r.textContent?.includes(title))!;
     await screen.findByText("Alpha");
     const alpha = rowOf("Alpha");
@@ -318,7 +318,7 @@ describe("the cycles a bulk choice offers", () => {
         ],
       });
       await screen.findByText("Alpha");
-      fireEvent.click(screen.getByTestId("ticket-row"), { ctrlKey: true });
+      fireEvent.click(screen.getByTestId("issue-row"), { ctrlKey: true });
       const bar = await screen.findByTestId("bulk-bar");
       await userEvent.click(within(bar).getByText(t("views.menu.cycle")));
       const menu = await screen.findByRole("menu");
@@ -418,7 +418,7 @@ describe("a feature that is off", () => {
   });
 });
 
-describe("a ticket's initiative", () => {
+describe("an issue's initiative", () => {
   function setup(options: { initiatives?: boolean } = {}) {
     const api = new FakeInitiativesApi();
     api.rows = [
@@ -428,8 +428,8 @@ describe("a ticket's initiative", () => {
     const executed: { documentId: string; types: string[]; input: unknown }[] =
       [];
     const writer = {
-      newTicketId: () => Promise.resolve("new-1"),
-      createTicket: () => Promise.resolve(),
+      newIssueId: () => Promise.resolve("new-1"),
+      createIssue: () => Promise.resolve(),
       execute: (
         documentId: string,
         actions: { type: string; input: unknown }[],
@@ -442,7 +442,7 @@ describe("a ticket's initiative", () => {
         return Promise.resolve();
       },
       moveNode: () => Promise.resolve(),
-    } as unknown as TicketWriter;
+    } as unknown as IssueWriter;
     const data = {
       ...workspace,
       projects: workspace.projects.map((p) => ({
@@ -453,19 +453,19 @@ describe("a ticket's initiative", () => {
     const index = new FakeIndexApi();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <WorkspaceProvider data={workspaceDataOf(data)}>
-        <TicketWriterProvider writer={writer}>
+        <IssueWriterProvider writer={writer}>
           <InitiativesApiProvider api={api}>
             <IndexApiProvider api={index}>
               {children}
               <Toaster />
             </IndexApiProvider>
           </InitiativesApiProvider>
-        </TicketWriterProvider>
+        </IssueWriterProvider>
       </WorkspaceProvider>
     );
     const hook = renderHook(
       () => {
-        const list = useTicketList(null);
+        const list = useIssueList(null);
         return useViewEdits({
           data,
           list,
@@ -495,12 +495,12 @@ describe("a ticket's initiative", () => {
   // AC 09-13
   it("links the project when a drop into an initiative group sets it", async () => {
     const h = setup();
-    const ticket = row();
-    reactor.seed(ticket);
+    const issue = row();
+    reactor.seed(issue);
     await act(() =>
-      h.hook.result.current.apply(dropInto("other", [ticket], h.data as never)),
+      h.hook.result.current.apply(dropInto("other", [issue], h.data as never)),
     );
-    expect(reactor.typesFor(ticket.id)).toEqual(["SET_INITIATIVE"]);
+    expect(reactor.typesFor(issue.id)).toEqual(["SET_INITIATIVE"]);
     await waitFor(() => expect(h.executed).toHaveLength(1));
     expect(h.executed[0]).toMatchObject({
       documentId: "other",
@@ -510,12 +510,12 @@ describe("a ticket's initiative", () => {
   });
 
   // AC 09-13
-  it("links once for a bulk choice over several tickets of one project, and not when the initiative lists it", async () => {
+  it("links once for a bulk choice over several issues of one project, and not when the initiative lists it", async () => {
     const h = setup();
-    const tickets = [row(), row()];
-    for (const ticket of tickets) reactor.seed(ticket);
+    const issues = [row(), row()];
+    for (const issue of issues) reactor.seed(issue);
     await act(() =>
-      h.hook.result.current.bulk(tickets, {
+      h.hook.result.current.bulk(issues, {
         kind: "initiative",
         value: "other",
       }),
@@ -536,18 +536,18 @@ describe("a ticket's initiative", () => {
   // AC 09-15
   it("links nothing for a project whose Initiatives feature is off", async () => {
     const h = setup({ initiatives: false });
-    const ticket = row();
-    reactor.seed(ticket);
+    const issue = row();
+    reactor.seed(issue);
     await act(() =>
-      h.hook.result.current.apply(dropInto("other", [ticket], h.data as never)),
+      h.hook.result.current.apply(dropInto("other", [issue], h.data as never)),
     );
-    expect(reactor.typesFor(ticket.id)).toEqual(["SET_INITIATIVE"]);
+    expect(reactor.typesFor(issue.id)).toEqual(["SET_INITIATIVE"]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(h.executed).toEqual([]);
   });
 
   // AC 09-13
-  it("links the project when the table's quick-add creates a ticket in an initiative group", async () => {
+  it("links the project when the table's quick-add creates an issue in an initiative group", async () => {
     const index = new FakeIndexApi();
     index.rows = [row({ title: "Member", initiativeId: "other" })];
     const api = new FakeInitiativesApi();

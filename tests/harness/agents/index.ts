@@ -54,7 +54,7 @@ export async function memberFetch(
 
 export type PairingOptions = {
   label?: string;
-  access?: "read-only" | "tickets";
+  access?: "read-only" | "issues";
   mayPostToGitHub?: boolean;
   defaultProjectId?: string;
 };
@@ -70,7 +70,7 @@ export async function openPairing(
     body: {
       workspaceId: workspace.workspaceId,
       label: options.label ?? "Claude Code on test-laptop",
-      access: options.access ?? "tickets",
+      access: options.access ?? "issues",
       mayPostToGitHub: options.mayPostToGitHub ?? false,
       defaultProjectId: options.defaultProjectId ?? null,
     },

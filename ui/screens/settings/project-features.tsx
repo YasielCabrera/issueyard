@@ -17,13 +17,13 @@ import {
   useSaveState,
 } from "./layout.js";
 
-type Feature = "cycles" | "initiatives" | "estimates" | "subTickets";
+type Feature = "cycles" | "initiatives" | "estimates" | "subIssues";
 
 const FEATURES: [Feature, MessageKey, MessageKey][] = [
   [
-    "subTickets",
-    "settings.project.features.subTickets",
-    "settings.project.features.subTickets.description",
+    "subIssues",
+    "settings.project.features.subIssues",
+    "settings.project.features.subIssues.description",
   ],
   [
     "estimates",
@@ -88,7 +88,7 @@ export function ProjectFeatures(props: {
                         cycles: features.cycles,
                         initiatives: features.initiatives,
                         estimates: features.estimates,
-                        subTickets: features.subTickets,
+                        subIssues: features.subIssues,
                         [feature]: on,
                       },
                       at: at(),

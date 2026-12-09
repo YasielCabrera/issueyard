@@ -47,13 +47,13 @@ test("check 4: a cold deep link waits for drives instead of showing not found", 
     });
   }, notFound);
   await openShell(page, `${WORKSPACE}/my`);
-  await expect(main(page).getByText(t("screen.myTickets"))).toBeVisible();
+  await expect(main(page).getByText(t("screen.myIssues"))).toBeVisible();
   expect(await page.evaluate(() => "sawNotFound" in window)).toBe(false);
 });
 
 test("check 5: static segments match case-insensitively", async ({ page }) => {
   await openShell(page, `${WORKSPACE}/MY`);
-  await expect(main(page).getByText(t("screen.myTickets"))).toBeVisible();
+  await expect(main(page).getByText(t("screen.myIssues"))).toBeVisible();
   expect((await matchedRoutes(page)).at(-1)).toBe(
     "/_app/$workspace/my:success",
   );

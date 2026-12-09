@@ -7,18 +7,18 @@ import { BreakdownWidget } from "./breakdown.js";
 import { BurnupWidget } from "./burnup.js";
 import { InitiativeProgressWidget } from "./initiative-progress.js";
 import { PulseWidget } from "./pulse.js";
-import { RecentTicketsWidget } from "./recent-tickets.js";
+import { RecentIssuesWidget } from "./recent-issues.js";
 import type { WidgetContext, WidgetProps } from "./shared.js";
 import { ThroughputWidget } from "./throughput.js";
-import { TicketCountWidget } from "./ticket-count.js";
+import { IssueCountWidget } from "./issue-count.js";
 
 const BODIES: Record<string, (props: WidgetProps) => React.ReactNode> = {
-  ticket_count: TicketCountWidget,
+  issue_count: IssueCountWidget,
   breakdown: BreakdownWidget,
   throughput: ThroughputWidget,
   burnup: BurnupWidget,
   pulse: PulseWidget,
-  recent_tickets: RecentTicketsWidget,
+  recent_issues: RecentIssuesWidget,
   activity_feed: ActivityFeedWidget,
   initiative_progress: InitiativeProgressWidget,
   github_sync_health: GitHubSyncHealthWidget,

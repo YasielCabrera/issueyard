@@ -15,8 +15,8 @@ import {
   fullTextAvailable,
   indexErrors,
   onIndexChanged,
-  TicketIndex,
-} from "../../processors/ticket-index/index.js";
+  IssueIndex,
+} from "../../processors/issue-index/index.js";
 import {
   assertMinimumClientVersion,
   minimumClientVersion,
@@ -65,11 +65,11 @@ import {
   RepoConflictCount,
   SearchHit,
   ServerInfo,
-  TicketCounts,
-  TicketGroup,
-  TicketPage,
-  TicketQuery,
-  TicketRow,
+  IssueCounts,
+  IssueGroup,
+  IssuePage,
+  IssueQuery,
+  IssueRow,
 } from "./schema.js";
 
 export { RenownReadModelSubgraph } from "./renown-read-model.js";
@@ -146,62 +146,62 @@ export class IssueyardSubgraph extends Subgraph {
     const schema = withClientGate(builder);
     const workspaceId = ph.PHID(required);
     return [
-      schema.query("ticketGroups", {
+      schema.query("issueGroups", {
         args: {
-          query: ph.ref(TicketQuery, required),
+          query: ph.ref(IssueQuery, required),
           firstPerGroup: ph.Int({ required: true, defaultValue: 0 }),
         },
-        type: ph.list(ph.ref(TicketGroup, required), required),
+        type: ph.list(ph.ref(IssueGroup, required), required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.ticketGroups(
+          reads.issueGroups(
             subgraph.index(),
             await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.TicketQueryInput,
+            args.query as reads.IssueQueryInput,
             args.firstPerGroup,
           ) as never,
       }),
-      schema.query("listTickets", {
+      schema.query("listIssues", {
         args: {
-          query: ph.ref(TicketQuery, required),
+          query: ph.ref(IssueQuery, required),
           groupKey: ph.String(),
           subGroupKey: ph.String(),
           first: ph.Int({ required: true, defaultValue: 50 }),
           after: ph.String(),
         },
-        type: ph.ref(TicketPage, required),
+        type: ph.ref(IssuePage, required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.listTickets(
+          reads.listIssues(
             subgraph.index(),
             await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.TicketQueryInput,
+            args.query as reads.IssueQueryInput,
             args,
           ) as never,
       }),
-      schema.query("listTicketIds", {
+      schema.query("listIssueIds", {
         args: {
-          query: ph.ref(TicketQuery, required),
+          query: ph.ref(IssueQuery, required),
           limit: ph.Int({ required: true, defaultValue: 5000 }),
         },
         type: ph.list(ph.PHID(required), required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.listTicketIds(
+          reads.listIssueIds(
             subgraph.index(),
             await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.TicketQueryInput,
+            args.query as reads.IssueQueryInput,
             args.limit,
           ) as never,
       }),
-      schema.query("ticketsByIds", {
+      schema.query("issuesByIds", {
         args: { workspaceId, ids: ph.list(ph.PHID(required), required) },
-        type: ph.list(ph.ref(TicketRow, required), required),
+        type: ph.list(ph.ref(IssueRow, required), required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.ticketsByIds(
+          reads.issuesByIds(
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args.ids,
           ) as never,
       }),
-      schema.query("searchTickets", {
+      schema.query("searchIssues", {
         args: {
           workspaceId,
           text: ph.String(required),
@@ -211,7 +211,7 @@ export class IssueyardSubgraph extends Subgraph {
         },
         type: ph.list(ph.ref(SearchHit, required), required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.searchTickets(
+          reads.searchIssues(
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args,
@@ -244,11 +244,11 @@ export class IssueyardSubgraph extends Subgraph {
             args.statusId,
           ) as never,
       }),
-      schema.query("ticketCounts", {
+      schema.query("issueCounts", {
         args: { workspaceId, projectId: ph.PHID(required) },
-        type: ph.ref(TicketCounts, required),
+        type: ph.ref(IssueCounts, required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.ticketCounts(
+          reads.issueCounts(
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args.projectId,
@@ -263,34 +263,34 @@ export class IssueyardSubgraph extends Subgraph {
           return (await reads.indexStatus(
             subgraph.index(),
             scope,
-            await subgraph.ticketNodes(request, scope),
+            await subgraph.issueNodes(request, scope),
             error,
           )) as never;
         },
       }),
-      schema.query("ticketChildren", {
+      schema.query("issueChildren", {
         args: {
           workspaceId,
           parentIds: ph.list(ph.PHID(required), required),
           includeArchived: ph.Boolean({ required: true, defaultValue: false }),
         },
-        type: ph.list(ph.ref(TicketRow, required), required),
+        type: ph.list(ph.ref(IssueRow, required), required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.ticketChildren(
+          reads.issueChildren(
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args.parentIds,
             args.includeArchived,
           ) as never,
       }),
-      schema.query("ticketRelations", {
-        args: { workspaceId, ticketIds: ph.list(ph.PHID(required), required) },
+      schema.query("issueRelations", {
+        args: { workspaceId, issueIds: ph.list(ph.PHID(required), required) },
         type: ph.list(ph.ref(RelationRow, required), required),
         resolve: async ({ args, request, subgraph }) =>
-          reads.ticketRelations(
+          reads.issueRelations(
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
-            args.ticketIds,
+            args.issueIds,
           ) as never,
       }),
       schema.query("account", {
@@ -440,15 +440,15 @@ export class IssueyardSubgraph extends Subgraph {
           return true;
         },
       }),
-      schema.query("ticketPlans", {
+      schema.query("issuePlans", {
         args: {
           workspaceId,
-          ticketId: ph.PHID(required),
+          issueId: ph.PHID(required),
           includeArchived: ph.Boolean({ required: true, defaultValue: false }),
         },
         type: ph.list(ph.ref(PlanRow, required), required),
         resolve: async ({ args, request, subgraph }) =>
-          plans.ticketPlans(
+          plans.issuePlans(
             subgraph.index(),
             await subgraph.scope(request, args.workspaceId),
             args,
@@ -474,7 +474,7 @@ export class IssueyardSubgraph extends Subgraph {
       schema.query("planActivity", {
         args: {
           workspaceId,
-          ticketId: ph.PHID(),
+          issueId: ph.PHID(),
           planId: ph.PHID(),
           first: ph.Int({ required: true, defaultValue: 50 }),
           after: ph.String(),
@@ -544,9 +544,9 @@ export class IssueyardSubgraph extends Subgraph {
     ];
   }
 
-  /** The `ticket-index` tables, read-only. */
+  /** The `issue-index` tables, read-only. */
   index(): reads.IndexReader {
-    return TicketIndex.query("index", this.relationalDb);
+    return IssueIndex.query("index", this.relationalDb);
   }
 
   /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
@@ -569,11 +569,11 @@ export class IssueyardSubgraph extends Subgraph {
   }
 
   /**
-   * `indexStatus.total`: the ticket file nodes of the scope's drives, read
+   * `indexStatus.total`: the issue file nodes of the scope's drives, read
    * as the caller (18 "Where each field reads"). Undefined when a drive
    * can't be listed, and the status then counts only indexed rows.
    */
-  async ticketNodes(
+  async issueNodes(
     request: unknown,
     scope: reads.Scope,
   ): Promise<number | undefined> {
@@ -591,7 +591,7 @@ export class IssueyardSubgraph extends Subgraph {
             (node) =>
               node.kind === "file" &&
               (node as { documentType?: string }).documentType ===
-                "issueyard/ticket",
+                "issueyard/issue",
           ).length;
           if (!page.nextCursor) break;
           cursor = page.nextCursor;

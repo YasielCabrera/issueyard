@@ -16,8 +16,8 @@
       "name": "Project"
     },
     {
-      "id": "issueyard/ticket",
-      "name": "Ticket"
+      "id": "issueyard/issue",
+      "name": "Issue"
     },
     {
       "id": "issueyard/account",
@@ -44,8 +44,8 @@
   "editors": [],
   "processors": [
     {
-      "name": "Ticket Index",
-      "id": "ticket-index"
+      "name": "Issue Index",
+      "id": "issue-index"
     },
     {
       "name": "Allocator",

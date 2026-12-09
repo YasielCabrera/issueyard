@@ -3,7 +3,7 @@
 import type { MessageKey } from "../../strings/index.js";
 import type { WidgetType } from "./config.js";
 
-export type WidgetGroup = "TICKETS" | "PLANNING" | "GITHUB";
+export type WidgetGroup = "ISSUES" | "PLANNING" | "GITHUB";
 export type DashboardScope = "WORKSPACE" | "PROJECT";
 
 export type CatalogEntry = {
@@ -22,19 +22,19 @@ const both: readonly DashboardScope[] = ["WORKSPACE", "PROJECT"];
 
 export const CATALOG: readonly CatalogEntry[] = [
   {
-    type: "ticket_count",
-    group: "TICKETS",
+    type: "issue_count",
+    group: "ISSUES",
     w: 3,
     h: 3,
     minH: 2,
     scopes: both,
     openAsView: true,
-    name: "dashboards.type.ticket_count",
-    description: "dashboards.type.ticket_count.description",
+    name: "dashboards.type.issue_count",
+    description: "dashboards.type.issue_count.description",
   },
   {
     type: "breakdown",
-    group: "TICKETS",
+    group: "ISSUES",
     w: 6,
     h: 6,
     minH: 4,
@@ -45,7 +45,7 @@ export const CATALOG: readonly CatalogEntry[] = [
   },
   {
     type: "throughput",
-    group: "TICKETS",
+    group: "ISSUES",
     w: 6,
     h: 6,
     minH: 4,
@@ -56,7 +56,7 @@ export const CATALOG: readonly CatalogEntry[] = [
   },
   {
     type: "pulse",
-    group: "TICKETS",
+    group: "ISSUES",
     w: 12,
     h: 5,
     minH: 4,
@@ -66,19 +66,19 @@ export const CATALOG: readonly CatalogEntry[] = [
     description: "dashboards.type.pulse.description",
   },
   {
-    type: "recent_tickets",
-    group: "TICKETS",
+    type: "recent_issues",
+    group: "ISSUES",
     w: 6,
     h: 7,
     minH: 4,
     scopes: both,
     openAsView: true,
-    name: "dashboards.type.recent_tickets",
-    description: "dashboards.type.recent_tickets.description",
+    name: "dashboards.type.recent_issues",
+    description: "dashboards.type.recent_issues.description",
   },
   {
     type: "activity_feed",
-    group: "TICKETS",
+    group: "ISSUES",
     w: 6,
     h: 7,
     minH: 4,
@@ -125,4 +125,4 @@ export const CATALOG: readonly CatalogEntry[] = [
 export const catalogEntry = (type: string) =>
   CATALOG.find((entry) => entry.type === type);
 
-export const GROUPS: readonly WidgetGroup[] = ["TICKETS", "PLANNING", "GITHUB"];
+export const GROUPS: readonly WidgetGroup[] = ["ISSUES", "PLANNING", "GITHUB"];

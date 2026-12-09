@@ -51,7 +51,7 @@ describe("the client matcher for overlay rows", () => {
   const bobs = row({ assignees: [{ address: BOB }] });
   const mine = row({ assignees: [{ address: ALICE }] });
 
-  it("keeps unassigned tickets for 'Assignee is not Bob' and matches 'me or nobody'", () => {
+  it("keeps unassigned issues for 'Assignee is not Bob' and matches 'me or nobody'", () => {
     const notBob = set([
       { id: "a", field: "assignee", op: "is_not", values: [BOB] },
     ]);

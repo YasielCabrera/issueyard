@@ -191,7 +191,7 @@ async function recipe() {
     members: ws.rosters.members,
     bots: ws.rosters.bots,
     workspace: ws.workspaceDocId,
-    T1: ws.ticketId,
+    T1: ws.issueId,
   };
   const authHistory: Record<string, unknown> = {};
   for (const [label, id] of Object.entries(docs)) {
@@ -276,14 +276,14 @@ async function recipe() {
         gus: gusPeer.client,
       },
       {
-        T1: ws.ticketId,
+        T1: ws.issueId,
         workspace: ws.workspaceDocId,
         members: ws.rosters.members,
       },
     ),
     outsiderGraphqlReads: {
       drive: await readOver(sb, otto, ws.driveId),
-      T1: await readOver(sb, otto, ws.ticketId),
+      T1: await readOver(sb, otto, ws.issueId),
     },
   };
 
@@ -570,7 +570,7 @@ async function recipe() {
   };
 
   // 3. Roles on T1.
-  const T1 = ws.ticketId;
+  const T1 = ws.issueId;
   await run(sb.client, T1, [Spike.actions.setBotAddress({ address: bot })]);
   const roles: Record<string, string> = {
     "member field edit (INCREMENT 1)": await run(miaPeer.client, T1, [
@@ -926,18 +926,18 @@ async function alternative() {
     outsider: otto,
     protectExplicitly: false,
   });
-  await run(sb.client, ws.ticketId, [Spike.actions.increment({ by: 3 })]);
+  await run(sb.client, ws.issueId, [Spike.actions.increment({ by: 3 })]);
   const miaPeer = await peerOf(sb, mia, "mia-b");
   const gusPeer = await peerOf(sb, gus, "gus-b");
   await attach(miaPeer, ws.driveId);
   await attach(gusPeer, ws.driveId);
-  await settle(sb, [miaPeer, gusPeer], [ws.driveId, ws.ticketId], 60_000);
+  await settle(sb, [miaPeer, gusPeer], [ws.driveId, ws.issueId], 60_000);
   const out: Record<string, unknown> = {
     settings: { ...auth, admins: ["the operator"] },
     creationSteps: ws.steps.map((step) => `${step.step}: ${step.outcome}`),
     contentReachesMembers: await compare(
       { switchboard: sb.client, mia: miaPeer.client, gus: gusPeer.client },
-      { T1: ws.ticketId, members: ws.rosters.members },
+      { T1: ws.issueId, members: ws.rosters.members },
     ),
   };
   const fromConnect = await addTo(
@@ -975,10 +975,10 @@ async function alternative() {
   const edit = await run(miaPeer.client, createdId, [
     Spike.actions.increment({ by: 6 }),
   ]);
-  const editOnT1 = await run(miaPeer.client, ws.ticketId, [
+  const editOnT1 = await run(miaPeer.client, ws.issueId, [
     Spike.actions.increment({ by: 2 }),
   ]);
-  await settle(sb, [miaPeer, gusPeer], [createdId, ws.ticketId], 30_000);
+  await settle(sb, [miaPeer, gusPeer], [createdId, ws.issueId], 30_000);
   let offlineCall: string;
   try {
     await miaPeer.link.fetch(`${sb.graphqlUrl}`, { method: "POST" });
@@ -1000,11 +1000,11 @@ async function alternative() {
     memberEditsT1: editOnT1,
     holdings: await compare(
       { switchboard: sb.client, mia: miaPeer.client, gus: gusPeer.client },
-      { created: createdId, T1: ws.ticketId },
+      { created: createdId, T1: ws.issueId },
     ),
     miaSync: {
       created: await syncView(miaPeer, createdId),
-      T1: await syncView(miaPeer, ws.ticketId),
+      T1: await syncView(miaPeer, ws.issueId),
       refusedDocument: await syncView(miaPeer, fromConnect.id),
     },
     guestCallsMutation: await graphql(
@@ -1019,11 +1019,11 @@ async function alternative() {
   };
   out.rawGraphqlExecute = {
     "guest executes RENAME_ITEM over /graphql/r execute":
-      await executeOverGraphql(sb, gus, ws.ticketId, OPS.adminOnly, {
+      await executeOverGraphql(sb, gus, ws.issueId, OPS.adminOnly, {
         id: "none",
         label: "x",
       }),
-    signers: await signersOf(sb.client, ws.ticketId, OPS.adminOnly),
+    signers: await signersOf(sb.client, ws.issueId, OPS.adminOnly),
   };
   return out;
 }
@@ -1062,7 +1062,7 @@ async function soloThenShared() {
   const groupActions = groupActionsOf(await groupModule(desktop));
   const soloPeer = await peerOf(desktop, solo, "solo");
   await attach(soloPeer, ws.driveId);
-  await settle(desktop, [soloPeer], [ws.driveId, ws.ticketId], 60_000);
+  await settle(desktop, [soloPeer], [ws.driveId, ws.issueId], 60_000);
   const s1 = await addTo(
     soloPeer.client,
     ws.driveId,
@@ -1122,12 +1122,12 @@ async function soloThenShared() {
   await settle(
     desktop,
     [soloPeer, friendOnDesktop],
-    [ws.driveId, s1.id, ws.ticketId],
+    [ws.driveId, s1.id, ws.issueId],
     60_000,
   );
   shareOnDesktop.friendHolds = await compare(
     { friend: friendOnDesktop.client },
-    { S1: s1.id, T1: ws.ticketId, C1: c1.id },
+    { S1: s1.id, T1: ws.issueId, C1: c1.id },
   );
   shareOnDesktop.friendEdits = await run(friendOnDesktop.client, s1.id, [
     Spike.actions.increment({ by: 10 }),
@@ -1215,14 +1215,14 @@ async function soloThenShared() {
   } catch (error) {
     bridge = `refused: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`;
   }
-  await settle(hosted, [soloPeer], [ws.driveId, s1.id, ws.ticketId], 60_000);
+  await settle(hosted, [soloPeer], [ws.driveId, s1.id, ws.issueId], 60_000);
   move.bridge = bridge;
   move.hostedHolds = await compare(
     { hosted: hosted.client, desktop: desktop.client },
     {
       drive: ws.driveId,
       S1: s1.id,
-      T1: ws.ticketId,
+      T1: ws.issueId,
       members: ws.rosters.members,
       C1: c1.id,
     },
@@ -1261,7 +1261,7 @@ async function soloThenShared() {
   await settle(
     hosted,
     [soloPeer, friendPeer],
-    [ws.driveId, s1.id, ws.ticketId],
+    [ws.driveId, s1.id, ws.issueId],
     60_000,
   );
   move.friendEdits = await run(friendPeer.client, s1.id, [

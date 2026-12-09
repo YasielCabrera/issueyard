@@ -3,7 +3,7 @@
 import type {
   Priority,
   StatusCategory,
-  TicketRow,
+  IssueRow,
 } from "../../../lib/index-api.js";
 import { cycleState, utcDay } from "../../../../packages/planning/src/index.js";
 import { t } from "../../../strings/index.js";
@@ -70,7 +70,7 @@ export function statusesInScope(data: ViewsWorkspace, scope: Scope) {
 
 /** The group keys a row sits in; several for several assignees (06 "Grouping"). */
 export function groupKeysOf(
-  row: TicketRow,
+  row: IssueRow,
   field: GroupBy,
   data: ViewsWorkspace,
   scope: Scope,
@@ -116,8 +116,8 @@ export function groupKeysOf(
 const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
 
 /**
- * The key a group is shown under: the index keys a deleted cycle's tickets by
- * its id, and the client shows them as "No cycle" (09 "Cycles on tickets").
+ * The key a group is shown under: the index keys a deleted cycle's issues by
+ * its id, and the client shows them as "No cycle" (09 "Cycles on issues").
  */
 export function canonicalKey(
   key: string,
@@ -286,14 +286,14 @@ export function groupOrder(field: GroupBy, data: ViewsWorkspace, scope: Scope) {
 /**
  * Whether a group starts collapsed when `groupCollapse` has no entry for it:
  * a status with `collapsedByDefault`, and the `COMPLETED` and `CANCELED`
- * groups of My tickets (06 "Display schema").
+ * groups of My issues (06 "Display schema").
  */
 export function collapsedByDefault(
   key: string,
   field: GroupBy,
   data: ViewsWorkspace,
   scope: Scope,
-  myTickets: boolean,
+  myIssues: boolean,
 ): boolean {
   if (field !== "status") return false;
   const found = statusesInScope(data, scope).find(
@@ -301,7 +301,7 @@ export function collapsedByDefault(
   );
   if (!found) return false;
   if (
-    myTickets &&
+    myIssues &&
     (found.status.category === "COMPLETED" ||
       found.status.category === "CANCELED")
   )

@@ -16,7 +16,7 @@ export const dashboardStrings = {
     "No projection yet: nothing has been completed.",
   "dashboards.burnup.nothingLeft": "Nothing is left to complete.",
   "dashboards.burnup.unestimated":
-    "{count, plural, one {# ticket has} other {# tickets have}} no estimate and count as 0 points.",
+    "{count, plural, one {# issue has} other {# issues have}} no estimate and count as 0 points.",
 
   "dashboards.new": "New dashboard",
   "dashboards.name": "Name",
@@ -74,26 +74,25 @@ export const dashboardStrings = {
   "dashboards.stale.reload": "Reload",
   "dashboards.stale.overwrite": "Overwrite",
 
-  "dashboards.group.TICKETS": "Tickets",
+  "dashboards.group.ISSUES": "Issues",
   "dashboards.group.PLANNING": "Planning",
   "dashboards.group.GITHUB": "GitHub",
-  "dashboards.type.ticket_count": "Ticket count",
-  "dashboards.type.ticket_count.description":
-    "One number: the tickets that match a filter.",
+  "dashboards.type.issue_count": "Issue count",
+  "dashboards.type.issue_count.description":
+    "One number: the issues that match a filter.",
   "dashboards.type.breakdown": "Breakdown",
   "dashboards.type.breakdown.description":
     "Bars per status, priority, assignee, label or project.",
   "dashboards.type.throughput": "Throughput",
   "dashboards.type.throughput.description":
-    "Tickets created and completed per week.",
+    "Issues created and completed per week.",
   "dashboards.type.pulse": "Pulse",
   "dashboards.type.pulse.description": "A heatmap of activity.",
-  "dashboards.type.recent_tickets": "Recent tickets",
-  "dashboards.type.recent_tickets.description":
-    "The latest tickets created or updated.",
+  "dashboards.type.recent_issues": "Recent issues",
+  "dashboards.type.recent_issues.description":
+    "The latest issues created or updated.",
   "dashboards.type.activity_feed": "Activity feed",
-  "dashboards.type.activity_feed.description":
-    "The latest activity on tickets.",
+  "dashboards.type.activity_feed.description": "The latest activity on issues.",
   "dashboards.type.burnup": "Burn-up",
   "dashboards.type.burnup.description":
     "Scope, started and completed per day, with the projected completion.",
@@ -128,20 +127,20 @@ export const dashboardStrings = {
   "dashboards.throughput.title": "{created} created, {completed} completed",
 
   "dashboards.activity.someone": "Someone",
-  "dashboards.activity.CREATED": "{actor} created {ticket}",
-  "dashboards.activity.COMMENT": "{actor} commented on {ticket}",
-  "dashboards.activity.STATUS": "{actor} changed the status of {ticket}",
-  "dashboards.activity.FIELDS": "{actor} edited {ticket}",
-  "dashboards.activity.PEOPLE": "{actor} changed the people on {ticket}",
-  "dashboards.activity.LABELS": "{actor} changed the labels of {ticket}",
-  "dashboards.activity.RELATIONS": "{actor} changed the relations of {ticket}",
-  "dashboards.activity.LINKS": "{actor} changed the links of {ticket}",
+  "dashboards.activity.CREATED": "{actor} created {issue}",
+  "dashboards.activity.COMMENT": "{actor} commented on {issue}",
+  "dashboards.activity.STATUS": "{actor} changed the status of {issue}",
+  "dashboards.activity.FIELDS": "{actor} edited {issue}",
+  "dashboards.activity.PEOPLE": "{actor} changed the people on {issue}",
+  "dashboards.activity.LABELS": "{actor} changed the labels of {issue}",
+  "dashboards.activity.RELATIONS": "{actor} changed the relations of {issue}",
+  "dashboards.activity.LINKS": "{actor} changed the links of {issue}",
   "dashboards.activity.ATTACHMENTS":
-    "{actor} changed the attachments of {ticket}",
-  "dashboards.activity.GITHUB": "GitHub synced {ticket}",
-  "dashboards.activity.PLAN": "{actor} updated a plan on {ticket}",
-  "dashboards.activity.ARCHIVE": "{actor} archived or restored {ticket}",
-  "dashboards.activity.MOVE": "{actor} moved {ticket}",
+    "{actor} changed the attachments of {issue}",
+  "dashboards.activity.GITHUB": "GitHub synced {issue}",
+  "dashboards.activity.PLAN": "{actor} updated a plan on {issue}",
+  "dashboards.activity.ARCHIVE": "{actor} archived or restored {issue}",
+  "dashboards.activity.MOVE": "{actor} moved {issue}",
 
   "dashboards.health.ON_TRACK": "On track",
   "dashboards.health.AT_RISK": "At risk",

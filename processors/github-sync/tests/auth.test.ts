@@ -135,14 +135,14 @@ describe("token refresh", () => {
         lastError: "Reconnect needed",
       }),
     ]);
-    expect(world.ticketOfGitHubIssue(1, web.id)?.title).toBe("On web");
-    expect(world.ticketOfGitHubIssue(1, api.id)).toBeUndefined();
+    expect(world.issueOfGitHubIssue(1, web.id)?.title).toBe("On web");
+    expect(world.issueOfGitHubIssue(1, api.id)).toBeUndefined();
 
     world.github.editGitHubIssue(web, 1, { title: "Web keeps syncing" });
     const from = world.github.log.length;
     world.service.scheduler.noteActivity(WORKSPACE_ID);
     await world.advance(60_000);
-    expect(world.ticketOfGitHubIssue(1, web.id)!.title).toBe(
+    expect(world.issueOfGitHubIssue(1, web.id)!.title).toBe(
       "Web keeps syncing",
     );
     expect(
@@ -164,11 +164,11 @@ describe("connections", () => {
     world.github.addGitHubIssue(repo, { title: "One" });
     const repositoryId = await world.bind(repo);
     await world.settle();
-    const ticketId = world.ticketOfGitHubIssue(1)!.id;
+    const issueId = world.issueOfGitHubIssue(1)!.id;
     await world.service.tables.db
       .insertInto("push_queue")
       .values({
-        ticket_id: ticketId,
+        issue_id: issueId,
         comment_id: "",
         due_at: world.clock.now(),
         queued_at: world.clock.now(),
@@ -214,10 +214,10 @@ describe("connections", () => {
     expect(
       await world.service.tables.db
         .selectFrom("push_queue")
-        .select("ticket_id")
+        .select("issue_id")
         .execute(),
-    ).toEqual([{ ticket_id: ticketId }]);
-    expect(world.ticket(ticketId).title).toBe("One");
+    ).toEqual([{ issue_id: issueId }]);
+    expect(world.issue(issueId).title).toBe("One");
 
     await world.connectGhCli("bob-gh", "connection-2");
     await world.as(ALICE, world.projectId, [
@@ -228,7 +228,7 @@ describe("connections", () => {
       }),
     ]);
     await world.settle();
-    expect(world.ticket(ticketId).title).toBe("Changed while paused");
+    expect(world.issue(issueId).title).toBe("Changed while paused");
     expect(world.projectView().syncStatus[0].lastError).toBeNull();
   });
 
@@ -325,10 +325,10 @@ describe("recovery", () => {
     }
     await world.bind(repo);
     await world.settle();
-    const ticketId = world.ticketOfGitHubIssue(2)!.id;
-    const { Ticket } = await import("../../../document-models/ticket/index.js");
-    await world.as(ALICE, ticketId, [
-      Ticket.actions.stopTracking({ reason: "USER", at: world.clock.iso() }),
+    const issueId = world.issueOfGitHubIssue(2)!.id;
+    const { Issue } = await import("../../../document-models/issue/index.js");
+    await world.as(ALICE, issueId, [
+      Issue.actions.stopTracking({ reason: "USER", at: world.clock.iso() }),
     ]);
 
     const db = world.service.tables.db;

@@ -9,19 +9,19 @@
   "issueyard/initiative": {
     "1": "758fe833c00b0894426fd539e73af803f7f73d0b29b0bd657e5ca06d1a0edb01"
   },
+  "issueyard/issue": {
+    "1": "423488f1a0c6c316315ed4ac3f40366084e8a3757d094c8f9434d24b8df4e995"
+  },
   "issueyard/plan": {
-    "1": "fffd9e03511c0b3baf72b3d4ad5acbe6f938318e2970312e801ec9e59bdfe5dd"
+    "1": "278e1b35be5907120b43375c5e0c6e4b6cd94653893e1e380510d984ba983370"
   },
   "issueyard/project": {
-    "1": "5f434254d787bcdd734121c63d25f3d6bbb46f0c7c298fbd9496701e56b6d6b1"
-  },
-  "issueyard/ticket": {
-    "1": "239be0a42b231cae48b702bef42ee82d6ba9c88613d324132ed7f2e1abf33c58"
+    "1": "66bc839240998cfba657eac1050fe1e9bc243f3ffaf7a7cf36a4ae0809b1f6ce"
   },
   "issueyard/view": {
     "1": "02eddac3f690b038cc3aff0565ffd8be3d1ae3aa3bd78ccdb0e1d192c8e01b04"
   },
   "issueyard/workspace": {
-    "1": "b1f3e726be960210e59b4e5d85016fb86257ca7c7c15f847a2384dae08ab3d50"
+    "1": "66bd5fb57d86bf2e70125c56161e5847db0e8e038d0efd1d1ec044006306b101"
   }
 }

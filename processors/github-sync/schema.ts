@@ -7,7 +7,7 @@ export interface GitHubIssueLinksTable {
   workspace_id: string;
   github_repo_id: number;
   number: number;
-  ticket_id: string;
+  issue_id: string;
   project_id: string;
   tracking: string;
   stopped_reason: string | null;
@@ -29,7 +29,7 @@ export interface RepositoryStatusHoldsTable {
   project_id: string;
   status_id: string;
   previous_category: string;
-  ticket_ids: string;
+  issue_ids: string;
 }
 
 export interface RepositoryCursorsTable {
@@ -65,13 +65,13 @@ export interface PrPassBufferTable {
 }
 
 /**
- * One row per ticket (`comment_id` empty), per comment, or per publish
+ * One row per issue (`comment_id` empty), per comment, or per publish
  * request (`comment_id` `#publish`). `queued_at` is the first queue time,
  * which the 60 s cap is measured from. `attempts` counts the failed tries
  * that the retry steps count from.
  */
 export interface PushQueueTable {
-  ticket_id: string;
+  issue_id: string;
   comment_id: string;
   due_at: Date;
   queued_at: Date;
@@ -88,7 +88,7 @@ export interface CommentMapTable {
   workspace_id: string;
   github_repo_id: number;
   github_comment_id: number;
-  ticket_id: string;
+  issue_id: string;
   comment_id: string;
 }
 

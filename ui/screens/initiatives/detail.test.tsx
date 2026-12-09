@@ -14,7 +14,7 @@ import { workspace } from "../../../tests/views/fixture.js";
 import { reactor, resetReactor } from "../../../tests/views/reactor-mock.js";
 import type { Dispatch } from "../../lib/dispatch.js";
 import { t } from "../../strings/index.js";
-import { ALICE, BOB, signed, ticket } from "../testing/documents.js";
+import { ALICE, BOB, signed, issue } from "../testing/documents.js";
 import { FakeDashboardsApi } from "../dashboards/testing/fake-dashboards-api.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { InitiativeDetail } from "./detail.js";
@@ -68,7 +68,7 @@ function setup(
   options: {
     document?: InitiativeDocument;
     path?: string;
-    tickets?: Parameters<typeof renderInitiatives>[0]["tickets"];
+    issues?: Parameters<typeof renderInitiatives>[0]["issues"];
     role?: "member" | "guest";
     feed?: FakeInitiativesApi["feed"];
   } = {},
@@ -129,7 +129,7 @@ function setup(
     api,
     index,
     dashboards,
-    tickets: options.tickets,
+    issues: options.issues,
     path: options.path ?? "/acme/initiatives/i1",
     data: options.role ? { ...workspace, role: options.role } : undefined,
   });
@@ -207,7 +207,7 @@ describe("the initiative detail", () => {
 
   it("opens on Overview and puts the tab in the URL", async () => {
     const h = setup();
-    await screen.findByLabelText(t("ticket.description.label"));
+    await screen.findByLabelText(t("issue.description.label"));
     expect(
       screen
         .getByRole("tab", { name: t("initiatives.detail.overview") })
@@ -230,16 +230,16 @@ describe("the initiative detail", () => {
         .getByRole("tab", { name: t("initiatives.detail.progress") })
         .getAttribute("aria-selected"),
     ).toBe("true");
-    expect(screen.queryByLabelText(t("ticket.description.label"))).toBeNull();
+    expect(screen.queryByLabelText(t("issue.description.label"))).toBeNull();
   });
 
   describe("Progress", () => {
     it("shows the status bar, a row per linked project, the time frame meter and the burn-up", async () => {
       const feed = Array.from({ length: 25 }, (_, i) => ({
         id: `f${i}`,
-        ticketId: `t${i}`,
-        ticketKey: `IY-${i}`,
-        ticketTitle: `Ticket ${i}`,
+        issueId: `t${i}`,
+        issueKey: `IY-${i}`,
+        issueTitle: `Issue ${i}`,
         type: "status_changed",
         family: "STATUS",
         actor: { kind: "HUMAN", address: ALICE, agentId: null, label: null },
@@ -247,7 +247,7 @@ describe("the initiative detail", () => {
         summary: {},
       }));
       const view = setup({ path: "/acme/initiatives/i1?tab=progress", feed });
-      await screen.findByText("IY-0 Ticket 0");
+      await screen.findByText("IY-0 Issue 0");
       expect(
         screen.getByRole("img", {
           name: t("initiatives.progress.total", { total: 4 }),
@@ -364,14 +364,14 @@ describe("the initiative detail", () => {
       projectId: string,
       initiativeId: string | null,
     ) => {
-      const doc = ticket({ id, projectId });
+      const doc = issue({ id, projectId });
       doc.state.global.initiativeId = initiativeId;
       return doc;
     };
 
-    it("says how many tickets stay linked and unlinks the project only", async () => {
+    it("says how many issues stay linked and unlinks the project only", async () => {
       const h = setup({
-        tickets: [
+        issues: [
           linked("t1", "project-ops", "i1"),
           linked("t2", "project-ops", "i1"),
           linked("t3", "project-ops", null),
@@ -404,9 +404,9 @@ describe("the initiative detail", () => {
       expect(reactor.writes).toHaveLength(0);
     });
 
-    it("also unlinks the project's tickets on request", async () => {
+    it("also unlinks the project's issues on request", async () => {
       const h = setup({
-        tickets: [
+        issues: [
           linked("t1", "project-ops", "i1"),
           linked("t2", "project-ops", "i1"),
           linked("t4", "project-iy", "i1"),
@@ -424,7 +424,7 @@ describe("the initiative detail", () => {
       );
       await userEvent.click(
         await screen.findByRole("button", {
-          name: t("initiatives.removeProject.alsoTickets", { count: 2 }),
+          name: t("initiatives.removeProject.alsoIssues", { count: 2 }),
         }),
       );
       await waitFor(() => expect(reactor.writes).toHaveLength(2));

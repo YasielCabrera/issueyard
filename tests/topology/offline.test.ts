@@ -26,13 +26,13 @@ describe.skipIf(!topologyEnabled)("a desktop offline from its owner", () => {
         hosted.driveId,
       );
       try {
-        const write = await steps.ticketWriter(owner, hosted);
+        const write = await steps.issueWriter(owner, hosted);
         const titles = ["first", "second", "third"];
         for (const title of titles) await write(title);
 
         await steps.attach(a, gateway.url, hosted.driveId);
         const held = await eventually(
-          "the tickets in desktop A's index",
+          "the issues in desktop A's index",
           async () => {
             const rows = await steps.rowsAt(a.url, alice, hosted.workspaceId);
             return rows.filter((row) => row.key).length === titles.length
@@ -62,8 +62,8 @@ describe.skipIf(!topologyEnabled)("a desktop offline from its owner", () => {
           held[0].key!,
         );
         expect(resolved).toMatchObject({
-          kind: "TICKET",
-          ticketId: held[0].id,
+          kind: "ISSUE",
+          issueId: held[0].id,
         });
       } finally {
         await owner.peer.stop();

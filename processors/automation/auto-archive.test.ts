@@ -1,4 +1,4 @@
-// 05 "Archive": the daily timer of the automation job archives a ticket
+// 05 "Archive": the daily timer of the automation job archives an issue
 // that has been in a closed status for its project's days, counted from the
 // later of entering the status and its last RESTORE. The index and the
 // automation service share one store, as they do in a Switchboard, and the
@@ -18,9 +18,9 @@ import {
 } from "../../tests/harness/operations/fixtures.js";
 import {
   archiveCandidates,
-  TicketIndex,
+  IssueIndex,
   type DB,
-} from "../ticket-index/index.js";
+} from "../issue-index/index.js";
 import { up } from "./processor.js";
 import {
   AutomationService,
@@ -44,10 +44,10 @@ afterEach(async () => {
 
 async function world() {
   db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(TicketIndex.getNamespace(""));
+  const store = await db.createNamespace<DB>(IssueIndex.getNamespace(""));
   const docs = documents();
-  const index = new TicketIndex(
-    TicketIndex.getNamespace(""),
+  const index = new IssueIndex(
+    IssueIndex.getNamespace(""),
     {},
     store,
     "drive-w1",
@@ -57,12 +57,12 @@ async function world() {
   const automationStore = await db.createNamespace<AutomationDB>("Automation");
   await up(automationStore);
   const clock = new TestClock(START);
-  const sent: { ticketId: string; action: Action }[] = [];
+  const sent: { issueId: string; action: Action }[] = [];
   const service = new AutomationService(
     automationStore,
     {
-      execute: (ticketId: string, _branch: string, actions: Action[]) => {
-        for (const action of actions) sent.push({ ticketId, action });
+      execute: (issueId: string, _branch: string, actions: Action[]) => {
+        for (const action of actions) sent.push({ issueId, action });
         return Promise.resolve();
       },
     },
@@ -78,13 +78,13 @@ async function world() {
         }),
     },
     {
-      ticketsInStatus: () => Promise.resolve([]),
-      ticketsWithLabel: () => Promise.resolve([]),
+      issuesInStatus: () => Promise.resolve([]),
+      issuesWithLabel: () => Promise.resolve([]),
       relationsTo: () => Promise.resolve([]),
       childrenOf: () => Promise.resolve([]),
       archiveCandidates: () => archiveCandidates(store),
-      ticketsInCycle: () => Promise.resolve([]),
-      ticketsInInitiative: () => Promise.resolve([]),
+      issuesInCycle: () => Promise.resolve([]),
+      issuesInInitiative: () => Promise.resolve([]),
     },
     {
       // The project's defaults (03 "Project"): 28 days done, 7 canceled.
@@ -103,27 +103,22 @@ async function world() {
   await index.onOperations([
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),
-    docs.initTicket("t1", "p1", { at: day(-3) }),
-    docs.initTicket("t2", "p1", { at: day(-3) }),
+    docs.initIssue("t1", "p1", { at: day(-3) }),
+    docs.initIssue("t2", "p1", { at: day(-3) }),
   ]);
   /** The bot's ARCHIVE reaching the index, as its delivery would. */
   const deliverArchives = async () => {
-    for (const { ticketId, action } of sent.splice(0)) {
+    for (const { issueId, action } of sent.splice(0)) {
       expect(action).toMatchObject({
         type: "ARCHIVE",
         input: { reason: "AUTO_ARCHIVE" },
       });
       await index.onOperations([
-        docs.ticketOp(
-          ticketId,
-          "ARCHIVE",
-          (s) => (s.archivedAt = clock.iso()),
-          {
-            input: action.input,
-            signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
-            at: clock.iso(),
-          },
-        ),
+        docs.issueOp(issueId, "ARCHIVE", (s) => (s.archivedAt = clock.iso()), {
+          input: action.input,
+          signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
+          at: clock.iso(),
+        }),
       ]);
     }
   };
@@ -134,7 +129,7 @@ async function world() {
       clock.advance(DAY);
       // The timer's run is async; let it finish before the next morning.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      archived.push(...sent.map((s) => s.ticketId));
+      archived.push(...sent.map((s) => s.issueId));
       await deliverArchives();
     }
     return archived;
@@ -144,10 +139,10 @@ async function world() {
 
 describe("auto-archive", () => {
   // AC 05-18
-  it("archives a ticket 28 days into Done, and a restored one only 28 days after the restore", async () => {
+  it("archives an issue 28 days into Done, and a restored one only 28 days after the restore", async () => {
     const { docs, index, service, clock, passDays } = await world();
     await index.onOperations([
-      docs.ticketOp("t1", "SET_STATUS", (s) => (s.statusId = "done"), {
+      docs.issueOp("t1", "SET_STATUS", (s) => (s.statusId = "done"), {
         at: day(0),
       }),
     ]);
@@ -165,7 +160,7 @@ describe("auto-archive", () => {
     // on day 58 counted from Done, but 28 days after the restore.
     const restoredAt = clock.iso();
     await index.onOperations([
-      docs.ticketOp("t1", "RESTORE", (s) => (s.archivedAt = null), {
+      docs.issueOp("t1", "RESTORE", (s) => (s.archivedAt = null), {
         at: restoredAt,
       }),
     ]);
@@ -174,10 +169,10 @@ describe("auto-archive", () => {
   });
 
   // AC 05-18
-  it("archives a canceled ticket after 7 days and never an open one", async () => {
+  it("archives a canceled issue after 7 days and never an open one", async () => {
     const { docs, index, service, clock } = await world();
     await index.onOperations([
-      docs.ticketOp("t1", "SET_STATUS", (s) => (s.statusId = "canceled"), {
+      docs.issueOp("t1", "SET_STATUS", (s) => (s.statusId = "canceled"), {
         at: day(0),
       }),
     ]);

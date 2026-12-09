@@ -1,12 +1,12 @@
 /**
  * Burn-up fixtures (11 "Widget catalog", burnup; 16 "Shared harnesses"): named
  * per-day series with hand-computed expected dates, and a seed step that
- * materializes one of them as tickets with pinned action timestamps.
+ * materializes one of them as issues with pinned action timestamps.
  */
 import type { BurnupDayInput } from "../../packages/planning/src/forecast.js";
 import { generateId } from "document-model/core";
 import { Project } from "../../document-models/project/index.js";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import type { SeedContext } from "./context.js";
 
 export type BurnupFixture = {
@@ -177,11 +177,11 @@ const ACTIVE_FIXTURE = "cycle on its third day";
 
 /**
  * Materializes the "cycle on its third day" series in the first project: a
- * cycle running from the fixture's start, and one ticket per unit of the
+ * cycle running from the fixture's start, and one issue per unit of the
  * largest scope, each carrying the timestamps of the day it joined the
  * cycle and the day it was completed. The index stamps a stretch with the
  * operation's `timestampUtcMs`, so each action carries its fixture day there.
- * The tickets must already exist before the fixture's start, as an in-process
+ * The issues must already exist before the fixture's start, as an in-process
  * seed's do. Needs a project with cycles on.
  */
 export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
@@ -232,15 +232,13 @@ export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
     while (joined.length < row.scope) joined.push(row.day);
     while (done.length < row.completed) done.push(row.day);
   }
-  const owners = ctx.ticketIds.filter(
-    (ticket) => ticket.projectId === projectId,
-  );
+  const owners = ctx.issueIds.filter((issue) => issue.projectId === projectId);
   for (const [index, day] of joined.entries()) {
-    const ticket = owners[index];
-    if (ticket === undefined) break;
+    const issue = owners[index];
+    if (issue === undefined) break;
     const actions = [
       action(
-        Ticket.actions.setCycle({ cycleId, at: stamp(day, 1) }),
+        Issue.actions.setCycle({ cycleId, at: stamp(day, 1) }),
         stamp(day, 1),
       ),
     ];
@@ -248,7 +246,7 @@ export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
     if (completedOn !== undefined)
       actions.push(
         action(
-          Ticket.actions.setStatus({
+          Issue.actions.setStatus({
             statusId: completedStatus.id,
             sortKey: `z${index.toString(36).padStart(4, "0")}`,
             at: stamp(completedOn, 2),
@@ -256,6 +254,6 @@ export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
           stamp(completedOn, 2),
         ),
       );
-    await execute(ticket.id, actions);
+    await execute(issue.id, actions);
   }
 }

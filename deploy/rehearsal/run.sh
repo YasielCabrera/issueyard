@@ -5,7 +5,7 @@
 #   deploy/rehearsal/run.sh [--keep] [vitest filter ...]   # builds nothing; see below
 #   deploy/rehearsal/run.sh --down                   # removes the stack and its volumes
 #
-# The images must exist: `docker compose -p tl6-l9 --env-file deploy/.env
+# The images must exist: `docker compose -p iy6-l9 --env-file deploy/.env
 # -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect`
 # (the first run of the suite writes deploy/.env; for the build alone, a file
 # with POSTGRES_PASSWORD, HOME_DOMAIN, APP_DOMAIN and PUBLIC_URL does).
@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
-project=${REHEARSAL_PROJECT:-tl6-l9}
+project=${REHEARSAL_PROJECT:-iy6-l9}
 
 down() {
   docker compose -p "$project" --env-file deploy/.env -f deploy/compose.yaml \

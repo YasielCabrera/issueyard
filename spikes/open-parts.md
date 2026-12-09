@@ -17,6 +17,6 @@ The rows that name the wallet checklist don't gate a milestone. The product owne
 The table above holds only spikes that AC 16-6 requires. Two spikes of M8 never ran, so they have no result to hold a row for. Each README says why and how to run it.
 
 - [Q22](q22/README.md): several owners in one browser Connect. Not run on 2026-12-06. Needs a second hosted Switchboard in the topology compose and a Connect build behind Caddy.
-- [Q25](q25/README.md): the 10,000-ticket first sync into a fresh browser. Not run on 2026-12-06. Needs the topology layer on a quiet machine.
+- [Q25](q25/README.md): the 10,000-issue first sync into a fresh browser. Not run on 2026-12-06. Needs the topology layer on a quiet machine.
 
 Recorded results of chunk 6: [S1](s1-replica-plugin/README.md) passed, [Q36](q36/README.md) passed and [Q35](q35/README.md) failed, with its fallback built.

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
   ProjectV1,
-  TicketV1,
+  IssueV1,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -31,7 +31,7 @@ const CREATE_RESTRICTED = `mutation ($workspaceId: PHID!) {
   createProject(input: { workspaceId: $workspaceId, key: "VAULT", name: "Vault", restricted: true }) { projectId driveId }
 }`;
 const LIST = `query ($workspaceId: PHID!) {
-  listTickets(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
+  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id title }
   }
 }`;
@@ -74,12 +74,12 @@ const row = (member: TestIdentity) =>
 
 const titles = async (caller: TestIdentity) =>
   (
-    await tracker.call<{ listTickets: { rows: { title: string }[] } }>(
+    await tracker.call<{ listIssues: { rows: { title: string }[] } }>(
       LIST,
       { workspaceId: workspace.workspaceId },
       caller,
     )
-  ).data?.listTickets.rows.map((entry) => entry.title);
+  ).data?.listIssues.rows.map((entry) => entry.title);
 
 async function peerOf(identity: TestIdentity) {
   const [group, drive] = await Promise.all(
@@ -97,7 +97,7 @@ async function peerOf(identity: TestIdentity) {
       drive,
       AccountV1,
       ProjectV1,
-      TicketV1,
+      IssueV1,
       ViewV1,
       WorkspaceV1,
     ],
@@ -135,7 +135,7 @@ beforeAll(async () => {
   ).createProject);
   expectOk(await setRole(bob, "MEMBER", [projectId]));
   expectOk(await setRole(gina, "GUEST", [projectId]));
-  hiddenId = await tracker.createTicket(
+  hiddenId = await tracker.createIssue(
     { ...workspace, driveId },
     projectId,
     "Rotate the signing key",
@@ -179,8 +179,8 @@ describe("a restricted project made by createProject", () => {
     const adding = async (identity: TestIdentity) => {
       const peer = await peerOf(identity);
       await attached(peer);
-      const ticket = await peer.client.read.newDocument("issueyard/ticket");
-      const job = await peer.client.write.drives.addFile(driveId, ticket);
+      const issue = await peer.client.read.newDocument("issueyard/issue");
+      const job = await peer.client.write.drives.addFile(driveId, issue);
       await job.readable;
     };
     await expect(adding(gina)).rejects.toThrow(/Authorization denied/);

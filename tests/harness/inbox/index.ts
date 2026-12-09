@@ -1,5 +1,5 @@
 /**
- * A notifier beside a `ticket-index` on one test database, fed the same
+ * A notifier beside an `issue-index` on one test database, fed the same
  * operations as `tests/harness/operations` builds, for the inbox's api tests.
  */
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
@@ -13,8 +13,8 @@ import {
 } from "../../../processors/notifier/api.js";
 import type { DB as NotifierDB } from "../../../processors/notifier/schema.js";
 import type { StoredDocument } from "../../../processors/shared/index.js";
-import { TicketIndex } from "../../../processors/ticket-index/processor.js";
-import type { DB as IndexDB } from "../../../processors/ticket-index/schema.js";
+import { IssueIndex } from "../../../processors/issue-index/processor.js";
+import type { DB as IndexDB } from "../../../processors/issue-index/schema.js";
 import { TestClock } from "../clock/index.js";
 import { ROSTERS, documents, type Docs } from "../operations/documents.js";
 import { ALICE, BOT_KEY } from "../operations/fixtures.js";
@@ -51,9 +51,9 @@ export async function inboxWorld(
     [ROSTERS.guests]: [],
     [ROSTERS.bots]: [],
   };
-  const indexStore = await db.createNamespace<IndexDB>("TicketIndex");
-  const index = new TicketIndex(
-    "TicketIndex",
+  const indexStore = await db.createNamespace<IndexDB>("IssueIndex");
+  const index = new IssueIndex(
+    "IssueIndex",
     {},
     indexStore,
     "d",
@@ -79,11 +79,11 @@ export async function inboxWorld(
         header: { id, documentType: "powerhouse/reactor-group" },
         state: { global: { members: rosterMembers[id] } },
       };
-    const ticket = docs.tickets.get(id);
-    if (ticket)
+    const issue = docs.issues.get(id);
+    if (issue)
       return {
-        header: { id, documentType: "issueyard/ticket" },
-        state: { global: structuredClone(ticket) },
+        header: { id, documentType: "issueyard/issue" },
+        state: { global: structuredClone(issue) },
       };
     return undefined;
   };

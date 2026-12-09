@@ -13,7 +13,7 @@ import {
   type DocumentReader,
   type DocumentSource,
 } from "../shared/index.js";
-import { indexLookups } from "../ticket-index/index.js";
+import { indexLookups } from "../issue-index/index.js";
 import { Automation } from "./processor.js";
 import {
   AutomationService,
@@ -77,17 +77,17 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
           state.automation?.closeChildrenWhenParentCloses ?? false,
       };
     },
-    async statusOf(ticketId) {
-      return (await global<{ statusId?: string }>(ticketId))?.statusId;
+    async statusOf(issueId) {
+      return (await global<{ statusId?: string }>(issueId))?.statusId;
     },
-    async parentOf(ticketId) {
-      return (await global<{ parentId?: string | null }>(ticketId))?.parentId;
+    async parentOf(issueId) {
+      return (await global<{ parentId?: string | null }>(issueId))?.parentId;
     },
-    async projectIdOfTicket(ticketId) {
-      return (await global<{ projectId?: string }>(ticketId))?.projectId;
+    async projectIdOfIssue(issueId) {
+      return (await global<{ projectId?: string }>(issueId))?.projectId;
     },
-    async agentWasSet(ticketId, index) {
-      const operations = await globalOperations(source, ticketId).catch(
+    async agentWasSet(issueId, index) {
+      const operations = await globalOperations(source, issueId).catch(
         () => [],
       );
       const last = operations
@@ -101,8 +101,8 @@ function documentsOf(read: DocumentReader, source: DocumentSource): Documents {
         .at(-1);
       return last?.action.type === "SET_AGENT";
     },
-    async lastParentChange(ticketId) {
-      const operations = await globalOperations(source, ticketId).catch(
+    async lastParentChange(issueId) {
+      const operations = await globalOperations(source, issueId).catch(
         () => [],
       );
       const last = operations
@@ -153,8 +153,8 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
     );
     stopDailyJobs?.();
     stopDailyJobs = service.startDailyJobs();
-    service.pushQueue = (ticketId, options) =>
-      pushQueue?.(ticketId, options) ?? Promise.resolve();
+    service.pushQueue = (issueId, options) =>
+      pushQueue?.(issueId, options) ?? Promise.resolve();
     return { db, service };
   })();
   opened.catch(() => undefined);
@@ -167,7 +167,7 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
       // Rosters feed the roster sync job of the index subgraph.
       documentType: [
         "issueyard/project",
-        "issueyard/ticket",
+        "issueyard/issue",
         "issueyard/plan",
         "issueyard/initiative",
         "issueyard/dashboard",
@@ -199,11 +199,11 @@ export function setGitHubPushQueue(hook: PushQueueHook | undefined): void {
 }
 
 /**
- * `suppressPr(ticketId, key)` (03, 08 "Automation"): github-sync records a
+ * `suppressPr(issueId, key)` (03, 08 "Automation"): github-sync records a
  * skip word through this, and never writes automation's tables itself.
  */
-export async function suppressPr(ticketId: string, key: string): Promise<void> {
+export async function suppressPr(issueId: string, key: string): Promise<void> {
   if (!opened) return;
   const { service } = await opened;
-  await service.suppressPr(ticketId, key);
+  await service.suppressPr(issueId, key);
 }

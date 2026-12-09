@@ -85,7 +85,7 @@ const RULES: Record<string, PreferenceRule> = {
     recent: true,
     value: recentItem,
   },
-  recentTickets: {
+  recentIssues: {
     scoped: true,
     merge: "item",
     max: 10,
@@ -93,12 +93,12 @@ const RULES: Record<string, PreferenceRule> = {
     value: recentItem,
   },
   lastProject: { scoped: true, merge: "whole", value: isString },
-  "ticket.openMode": {
+  "issue.openMode": {
     scoped: false,
     merge: "whole",
     value: oneOf("panel", "page"),
   },
-  "ticket.statusHistory": {
+  "issue.statusHistory": {
     scoped: false,
     merge: "whole",
     value: objectOf({
@@ -106,7 +106,7 @@ const RULES: Record<string, PreferenceRule> = {
       view: oneOf("compact", "timeline"),
     }),
   },
-  "ticket.activityOrder": {
+  "issue.activityOrder": {
     scoped: false,
     merge: "whole",
     value: oneOf("oldest", "newest"),

@@ -1,12 +1,12 @@
 // Initiatives on the desktop stack (09; roadmap "Chunk 4" walk-through): one
-// initiative over a project, a status update, and a ticket of another
+// initiative over a project, a status update, and an issue of another
 // project linked to it, which adds that project to the initiative.
 import { t } from "../../../ui/strings/index.js";
 import { expect, openWorkspace, test } from "./views-world.js";
 
 // AC 09-13 (the link). The list's last tab is AC 09-20.
 test(
-  "creates an initiative, posts an update and links a ticket from another project",
+  "creates an initiative, posts an update and links an issue from another project",
   { tag: "@slow" },
   async ({ page, world }) => {
     await openWorkspace(page, world, "/initiatives");
@@ -32,21 +32,21 @@ test(
     // A status update.
     await page
       .getByLabel(t("initiatives.updates.composer"))
-      .fill("Kicked off with the first tickets");
+      .fill("Kicked off with the first issues");
     await page
       .getByRole("button", { name: t("initiatives.updates.post") })
       .click();
     await expect(
-      page.getByText("Kicked off with the first tickets"),
+      page.getByText("Kicked off with the first issues"),
     ).toBeVisible();
 
-    // A ticket of Operations joins it from the ticket's property; the
+    // An issue of Operations joins it from the issue's property; the
     // initiative then lists Operations too.
     await openWorkspace(page, world, "/OPS");
     await page.goto(
-      `/acme/OPS?ticket=${world.tickets["Rotate the bot key"].key}`,
+      `/acme/OPS?issue=${world.issues["Rotate the bot key"].key}`,
     );
-    const panel = page.locator("[data-slot=ticket-panel]");
+    const panel = page.locator("[data-slot=issue-panel]");
     await panel
       .getByRole("button", { name: t("initiatives.picker.label"), exact: true })
       .click();

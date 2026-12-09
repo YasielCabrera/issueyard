@@ -2,8 +2,8 @@
  * The M1 and M2 jobs of the automation processor (02 "Side effects"):
  * adopting the documents of the workspaces this Switchboard owns (04
  * "Building and adopting a policy"), the cleanup after a status, a label or
- * a ticket is deleted (03 "Project"), clearing a parent that closes a loop
- * or makes a chain deeper than 8 levels (05 "Sub-tickets"), and the daily
+ * an issue is deleted (03 "Project"), clearing a parent that closes a loop
+ * or makes a chain deeper than 8 levels (05 "Sub-issues"), and the daily
  * auto-archive (05 "Archive"). Each trigger is claimed by operation id, and
  * each adoption by document id and template version, so a redelivery and a
  * second drive's instance do nothing. Nothing escapes `onOperations`.
@@ -17,7 +17,7 @@ import {
   type OperationWithContext,
 } from "document-model";
 import type { Kysely } from "kysely";
-import { Ticket } from "../../document-models/ticket/index.js";
+import { Issue } from "../../document-models/issue/index.js";
 import { purgeNotifications } from "../notifier/index.js";
 import { planningCleanup, type PlanningHost } from "./planning.js";
 import {
@@ -53,10 +53,10 @@ export const FIRST_ARCHIVE_DELAY_MS = 60_000;
 export interface AutomationDB {
   automation_claims: { claim: string; claimed_at: Date };
   /**
-   * Each owned ticket's parent as the bot last saw it, so the depth check
-   * finds the children of a ticket before the index has them.
+   * Each owned issue's parent as the bot last saw it, so the depth check
+   * finds the children of an issue before the index has them.
    */
-  automation_parents: { ticket_id: string; parent_id: string | null };
+  automation_parents: { issue_id: string; parent_id: string | null };
   /** The template version the bot last brought each document to. */
   automation_adoptions: {
     document_id: string;
@@ -64,32 +64,32 @@ export interface AutomationDB {
     adopted_at: Date;
   };
   automation_errors: { document_id: string; error: string; at: Date };
-  /** Fired PR events (03, 08 "Automation"): once per ticket, PR key and event. */
+  /** Fired PR events (03, 08 "Automation"): once per issue, PR key and event. */
   automation_pr_events: PrEventsTable;
 }
 
 export type IndexLookups = {
-  ticketsInStatus(
+  issuesInStatus(
     projectId: string,
     statusId: string,
   ): Promise<{ id: string; sort_key: string }[]>;
-  ticketsWithLabel(
+  issuesWithLabel(
     projectId: string,
     labelId: string,
   ): Promise<{ id: string }[]>;
   relationsTo(
-    ticketId: string,
-  ): Promise<{ ticket_id: string; id: string; project_id: string }[]>;
-  childrenOf(ticketId: string): Promise<{ id: string; project_id: string }[]>;
+    issueId: string,
+  ): Promise<{ issue_id: string; id: string; project_id: string }[]>;
+  childrenOf(issueId: string): Promise<{ id: string; project_id: string }[]>;
   /**
-   * Unarchived tickets in a COMPLETED or CANCELED status, with the later of
+   * Unarchived issues in a COMPLETED or CANCELED status, with the later of
    * entering that status and their last RESTORE.
    */
-  ticketsInCycle(
+  issuesInCycle(
     projectId: string,
     cycleId: string,
   ): Promise<{ id: string; project_id: string }[]>;
-  ticketsInInitiative(
+  issuesInInitiative(
     initiativeId: string,
   ): Promise<{ id: string; project_id: string }[]>;
   archiveCandidates(): Promise<
@@ -112,18 +112,18 @@ export type ProjectSettings = {
  */
 export type Documents = {
   project(projectId: string): Promise<ProjectSettings | undefined>;
-  parentOf(ticketId: string): Promise<string | null | undefined>;
+  parentOf(issueId: string): Promise<string | null | undefined>;
   /** The statuses and PR targets the PR moves read (08 "Automation"). */
   prProject?(projectId: string): Promise<PrProject | undefined>;
-  /** The project a plan's ticket belongs to. Optional so older fakes still type-check. */
-  projectIdOfTicket?(ticketId: string): Promise<string | undefined>;
-  /** A ticket's status, from its document. */
-  statusOf?(ticketId: string): Promise<string | undefined>;
+  /** The project a plan's issue belongs to. Optional so older fakes still type-check. */
+  projectIdOfIssue?(issueId: string): Promise<string | undefined>;
+  /** An issue's status, from its document. */
+  statusOf?(issueId: string): Promise<string | undefined>;
   /** Whether the agent field held an agent just before the operation at `index`. */
-  agentWasSet(ticketId: string, index: number): Promise<boolean>;
-  /** The ticket's latest applied SET_PARENT, from its operations. */
+  agentWasSet(issueId: string, index: number): Promise<boolean>;
+  /** The issue's latest applied SET_PARENT, from its operations. */
   lastParentChange(
-    ticketId: string,
+    issueId: string,
   ): Promise<
     { id: string; timestampUtcMs: string; parentId: string | null } | undefined
   >;
@@ -143,26 +143,22 @@ export type Dispatcher = {
   ): Promise<unknown>;
 };
 
-/** Documents the bot adopts: a ticket names its project, a project its workspace. */
+/** Documents the bot adopts: an issue names its project, a project its workspace. */
 const ADOPTED = new Set<string>([
-  DOCUMENT_TYPES.ticket,
+  DOCUMENT_TYPES.issue,
   DOCUMENT_TYPES.plan,
   DOCUMENT_TYPES.project,
   DOCUMENT_TYPES.initiative,
   DOCUMENT_TYPES.dashboard,
 ]);
 
-/** The operations that can leave a ticket in a status its project deleted. */
-const STATUS_SETTERS = new Set([
-  "INIT_TICKET",
-  "SET_STATUS",
-  "MOVE_TO_PROJECT",
-]);
+/** The operations that can leave an issue in a status its project deleted. */
+const STATUS_SETTERS = new Set(["INIT_ISSUE", "SET_STATUS", "MOVE_TO_PROJECT"]);
 
 /** A walk longer than any tree 05 allows (8 levels) is a loop or a bad chain. */
 const MAX_WALK = 64;
 
-/** 05 "Sub-tickets": a chain from a root to its deepest descendant. */
+/** 05 "Sub-issues": a chain from a root to its deepest descendant. */
 export const MAX_LEVELS = 8;
 
 /** The link operations the PR moves react to. */
@@ -170,16 +166,12 @@ const LINK_OPS = new Set(["ADD_LINK", "UPDATE_LINK_SNAPSHOT", "REMOVE_LINK"]);
 
 /** github-sync's `enqueuePush`, set by its factory in this process. */
 export type PushQueueHook = (
-  ticketId: string,
+  issueId: string,
   options: { hold?: string[] },
 ) => Promise<void>;
 
-/** The operations that can set a ticket's parent. */
-const PARENT_SETTERS = new Set([
-  "INIT_TICKET",
-  "SET_PARENT",
-  "MOVE_TO_PROJECT",
-]);
+/** The operations that can set an issue's parent. */
+const PARENT_SETTERS = new Set(["INIT_ISSUE", "SET_PARENT", "MOVE_TO_PROJECT"]);
 
 function timeOf(timestampUtcMs: string): number {
   return /^\d+$/.test(timestampUtcMs)
@@ -222,17 +214,16 @@ export class AutomationService {
       clock,
       project: async (projectId) => this.documents.prProject?.(projectId),
       endOfColumn: async (projectId, statusId) => {
-        const keys = (await this.index.ticketsInStatus(projectId, statusId))
+        const keys = (await this.index.issuesInStatus(projectId, statusId))
           .map((row) => row.sort_key)
           .sort();
         return generateKeyBetween(keys.at(-1) ?? null, null);
       },
-      send: (ticketId, actions) => this.send(ticketId, actions),
-      enqueuePush: async (ticketId, options) =>
-        this.pushQueue?.(ticketId, options),
+      send: (issueId, actions) => this.send(issueId, actions),
+      enqueuePush: async (issueId, options) =>
+        this.pushQueue?.(issueId, options),
       signedByAgent: (entry) => this.signedByAgent(entry),
-      noteHeldMove: (ticketId, statusId) =>
-        this.noteHeldMove(ticketId, statusId),
+      noteHeldMove: (issueId, statusId) => this.noteHeldMove(issueId, statusId),
     });
     this.planning = {
       dispatcher,
@@ -253,27 +244,27 @@ export class AutomationService {
     return !!(await this.owned(projectId))?.agentKeys.includes(appKey);
   }
 
-  private heldMoveKey(ticketId: string, statusId: string): string {
-    return `held-move:${ticketId}:${statusId}`;
+  private heldMoveKey(issueId: string, statusId: string): string {
+    return `held-move:${issueId}:${statusId}`;
   }
 
-  /** Remembers that the bot's next move of the ticket to the status holds its state. */
-  private async noteHeldMove(ticketId: string, statusId: string) {
-    await this.claim(this.heldMoveKey(ticketId, statusId));
+  /** Remembers that the bot's next move of the issue to the status holds its state. */
+  private async noteHeldMove(issueId: string, statusId: string) {
+    await this.claim(this.heldMoveKey(issueId, statusId));
   }
 
-  /** Whether the bot's move of the ticket to the status was a held one; forgets it. */
-  private async tookHeldMove(ticketId: string, statusId: string) {
+  /** Whether the bot's move of the issue to the status was a held one; forgets it. */
+  private async tookHeldMove(issueId: string, statusId: string) {
     const result = await this.db
       .deleteFrom("automation_claims")
-      .where("claim", "=", this.heldMoveKey(ticketId, statusId))
+      .where("claim", "=", this.heldMoveKey(issueId, statusId))
       .executeTakeFirst();
     return result.numDeletedRows > 0n;
   }
 
-  /** `suppressPr(ticketId, key)`: github-sync found a skip word (08 "Automation"). */
-  suppressPr(ticketId: string, key: string): Promise<void> {
-    return this.pulls.suppress(ticketId, key);
+  /** `suppressPr(issueId, key)`: github-sync found a skip word (08 "Automation"). */
+  suppressPr(issueId: string, key: string): Promise<void> {
+    return this.pulls.suppress(issueId, key);
   }
 
   async onOperations(entries: readonly OperationWithContext[]): Promise<void> {
@@ -337,14 +328,14 @@ export class AutomationService {
     await planningCleanup(this.planning, entry);
     const deleted = deletedDocumentId(entry);
     if (deleted !== undefined) {
-      if (documentType === DOCUMENT_TYPES.ticket)
-        await this.ticketDeleted(entry, deleted);
+      if (documentType === DOCUMENT_TYPES.issue)
+        await this.issueDeleted(entry, deleted);
       return;
     }
     if (entry.context.scope !== "global" || !applied(entry)) return;
     if (ADOPTED.has(documentType)) await this.adopt(entry);
-    if (documentType === DOCUMENT_TYPES.ticket) {
-      await this.ticketChanged(entry);
+    if (documentType === DOCUMENT_TYPES.issue) {
+      await this.issueChanged(entry);
       return;
     }
     if (documentType !== DOCUMENT_TYPES.project) return;
@@ -357,14 +348,11 @@ export class AutomationService {
         !(await this.claim(entry.operation.id))
       )
         return;
-      for (const ticket of await this.index.ticketsInStatus(
-        documentId,
-        input.id,
-      ))
-        await this.send(ticket.id, [
-          Ticket.actions.setStatus({
+      for (const issue of await this.index.issuesInStatus(documentId, input.id))
+        await this.send(issue.id, [
+          Issue.actions.setStatus({
             statusId: input.reassignTo,
-            sortKey: ticket.sort_key,
+            sortKey: issue.sort_key,
             reason: "STATUS_DELETED",
             at,
           } as never),
@@ -376,26 +364,26 @@ export class AutomationService {
         !(await this.claim(entry.operation.id))
       )
         return;
-      for (const ticket of await this.index.ticketsWithLabel(
+      for (const issue of await this.index.issuesWithLabel(
         documentId,
         input.id,
       )) {
-        await this.send(ticket.id, [
-          Ticket.actions.removeLabel({ labelId: input.id, at }),
+        await this.send(issue.id, [
+          Issue.actions.removeLabel({ labelId: input.id, at }),
         ]);
         // Label removals push (08 "Labels"); bot operations queue nothing.
-        await this.pushQueue?.(ticket.id, {});
+        await this.pushQueue?.(issue.id, {});
       }
     }
   }
 
   /**
-   * A ticket operation the jobs answer: a status the project deleted, which
-   * a ticket can still get from an offline change made before the delete
+   * An issue operation the jobs answer: a status the project deleted, which
+   * an issue can still get from an offline change made before the delete
    * arrived (05 "Status settings"), and a parent that closes a loop or
    * makes a chain deeper than 8 levels.
    */
-  private async ticketChanged(entry: OperationWithContext) {
+  private async issueChanged(entry: OperationWithContext) {
     const type = actionType(entry);
     if (LINK_OPS.has(type)) {
       const projectId = globalStateOf<{ projectId?: string }>(entry)?.projectId;
@@ -420,7 +408,7 @@ export class AutomationService {
       parentId?: string | null;
     }>(entry);
     if (!state?.projectId || !(await this.owned(state.projectId))) return;
-    const ticketId = entry.context.documentId;
+    const issueId = entry.context.documentId;
     if (STATUS_SETTERS.has(type) && state.statusId)
       await this.reassignDeletedStatus(entry, state.projectId, {
         statusId: state.statusId,
@@ -429,16 +417,16 @@ export class AutomationService {
     if (type === "SET_STATUS" && state.statusId)
       await this.closeChildren(entry, state.projectId, state.statusId);
     if (PARENT_SETTERS.has(type) && state.parentId !== undefined)
-      await this.recordParent(ticketId, state.parentId);
+      await this.recordParent(issueId, state.parentId);
     if (type === "SET_AGENT") await this.agentStarted(entry, state);
     if (type === "SET_PARENT" && state.parentId) {
-      await this.breakLoop(ticketId, state.parentId);
-      await this.limitDepth(ticketId, state.parentId);
+      await this.breakLoop(issueId, state.parentId);
+      await this.limitDepth(issueId, state.parentId);
     }
   }
 
   /**
-   * `closeChildrenWhenParentCloses` (05 "Sub-tickets"): a parent entering a
+   * `closeChildrenWhenParentCloses` (05 "Sub-issues"): a parent entering a
    * closed category moves each open child to that category's default
    * status, one level per step. When an agent's operation set the close
    * off, directly or through a held move, each child's state is held too
@@ -449,10 +437,10 @@ export class AutomationService {
     projectId: string,
     statusId: string,
   ) {
-    const ticketId = entry.context.documentId;
+    const issueId = entry.context.documentId;
     const heldMove =
       signerOf(entry).appKey === this.workspaces.hostKey &&
-      (await this.tookHeldMove(ticketId, statusId));
+      (await this.tookHeldMove(issueId, statusId));
     const project = await this.documents.prProject?.(projectId);
     const closed = (category: string | undefined) =>
       category === "COMPLETED" || category === "CANCELED";
@@ -469,18 +457,18 @@ export class AutomationService {
       project.statuses.find(
         (item) => item.category === status.category && item.isDefault,
       ) ?? status;
-    for (const child of await this.index.childrenOf(ticketId)) {
+    for (const child of await this.index.childrenOf(issueId)) {
       const current = await this.documents.statusOf?.(child.id);
       const category = project.statuses.find(
         (item) => item.id === current,
       )?.category;
       if (!current || closed(category)) continue;
-      const keys = (await this.index.ticketsInStatus(projectId, target.id))
+      const keys = (await this.index.issuesInStatus(projectId, target.id))
         .map((row) => row.sort_key)
         .sort();
       if (held) await this.noteHeldMove(child.id, target.id);
       await this.send(child.id, [
-        Ticket.actions.setStatus({
+        Issue.actions.setStatus({
           statusId: target.id,
           sortKey: generateKeyBetween(keys.at(-1) ?? null, null),
           reason: "PARENT_CLOSED",
@@ -492,7 +480,7 @@ export class AutomationService {
   }
 
   /**
-   * Filling an empty agent field moves a BACKLOG or UNSTARTED ticket to the
+   * Filling an empty agent field moves a BACKLOG or UNSTARTED issue to the
    * project's agent-started status (05 "Agent field", P20): forward only,
    * once per agent start, claimed by the `SET_AGENT` operation.
    */
@@ -501,8 +489,8 @@ export class AutomationService {
     state: { projectId?: string; statusId?: string },
   ) {
     if (!applied(entry) || !state.projectId || !state.statusId) return;
-    const ticketId = entry.context.documentId;
-    if (await this.documents.agentWasSet(ticketId, entry.operation.index))
+    const issueId = entry.context.documentId;
+    if (await this.documents.agentWasSet(issueId, entry.operation.index))
       return;
     const project = await this.documents.project(state.projectId);
     const target = project?.agentStartedStatusId;
@@ -513,11 +501,11 @@ export class AutomationService {
     if (category !== "BACKLOG" && category !== "UNSTARTED") return;
     if (!project.statuses.some((status) => status.id === target)) return;
     if (!(await this.claim(`agent-started:${entry.operation.id}`))) return;
-    const first = (await this.index.ticketsInStatus(state.projectId, target))
+    const first = (await this.index.issuesInStatus(state.projectId, target))
       .map((row) => row.sort_key)
       .sort()[0];
-    await this.send(ticketId, [
-      Ticket.actions.setStatus({
+    await this.send(issueId, [
+      Issue.actions.setStatus({
         statusId: target,
         sortKey: generateKeyBetween(null, first ?? null),
         reason: "AGENT_STARTED",
@@ -526,12 +514,12 @@ export class AutomationService {
     ]);
   }
 
-  private async recordParent(ticketId: string, parentId: string | null) {
+  private async recordParent(issueId: string, parentId: string | null) {
     await this.db
       .insertInto("automation_parents")
-      .values({ ticket_id: ticketId, parent_id: parentId })
+      .values({ issue_id: issueId, parent_id: parentId })
       .onConflict((oc) =>
-        oc.column("ticket_id").doUpdateSet({ parent_id: parentId }),
+        oc.column("issue_id").doUpdateSet({ parent_id: parentId }),
       )
       .execute();
   }
@@ -539,20 +527,20 @@ export class AutomationService {
   private async reassignDeletedStatus(
     entry: OperationWithContext,
     projectId: string,
-    ticket: { statusId: string; sortKey: string },
+    issue: { statusId: string; sortKey: string },
   ) {
     const project = await this.documents.project(projectId);
-    if (!project || project.statuses.some((s) => s.id === ticket.statusId))
+    if (!project || project.statuses.some((s) => s.id === issue.statusId))
       return;
     const replacement = project.deletedStatuses.find(
-      (deleted) => deleted.id === ticket.statusId,
+      (deleted) => deleted.id === issue.statusId,
     )?.reassignTo;
     if (!replacement || !(await this.claim(`restatus:${entry.operation.id}`)))
       return;
     await this.send(entry.context.documentId, [
-      Ticket.actions.setStatus({
+      Issue.actions.setStatus({
         statusId: replacement,
-        sortKey: ticket.sortKey,
+        sortKey: issue.sortKey,
         reason: "STATUS_DELETED",
         at: this.clock.now().toISOString(),
       } as never),
@@ -560,24 +548,24 @@ export class AutomationService {
   }
 
   /**
-   * 05 "Sub-tickets": two offline SET_PARENT operations can close a loop
-   * that neither device could see. Walks up from the ticket; when the walk
+   * 05 "Sub-issues": two offline SET_PARENT operations can close a loop
+   * that neither device could see. Walks up from the issue; when the walk
    * returns to it, the loop member whose latest SET_PARENT is the later one
    * loses its parent, with reason LOOP. Both operations of the loop reach
    * this check, and the claim on the chosen operation makes one dispatch.
    */
-  private async breakLoop(ticketId: string, parentId: string) {
-    const members = [ticketId];
+  private async breakLoop(issueId: string, parentId: string) {
+    const members = [issueId];
     let current: string | null | undefined = parentId;
-    while (current && current !== ticketId) {
-      // A loop further up that this ticket isn't part of is its own
+    while (current && current !== issueId) {
+      // A loop further up that this issue isn't part of is its own
       // operations' to break.
       if (members.includes(current) || members.length > MAX_WALK) return;
       members.push(current);
       current = await this.documents.parentOf(current);
     }
-    if (current !== ticketId) return;
-    let latest: { ticketId: string; id: string; at: number } | undefined;
+    if (current !== issueId) return;
+    let latest: { issueId: string; id: string; at: number } | undefined;
     for (const [index, member] of members.entries()) {
       const change = await this.documents.lastParentChange(member);
       if (!change) continue;
@@ -588,14 +576,14 @@ export class AutomationService {
       if (
         !latest ||
         at > latest.at ||
-        (at === latest.at && member > latest.ticketId)
+        (at === latest.at && member > latest.issueId)
       )
-        latest = { ticketId: member, id: change.id, at };
+        latest = { issueId: member, id: change.id, at };
     }
-    const loser = latest ?? { ticketId, id: "self" };
-    if (!(await this.claim(`loop:${loser.ticketId}:${loser.id}`))) return;
-    await this.send(loser.ticketId, [
-      Ticket.actions.setParent({
+    const loser = latest ?? { issueId, id: "self" };
+    if (!(await this.claim(`loop:${loser.issueId}:${loser.id}`))) return;
+    await this.send(loser.issueId, [
+      Issue.actions.setParent({
         parentId: null,
         reason: "LOOP",
         at: this.clock.now().toISOString(),
@@ -604,32 +592,32 @@ export class AutomationService {
   }
 
   /**
-   * 05 "Sub-tickets": two offline SET_PARENT operations can make a chain
+   * 05 "Sub-issues": two offline SET_PARENT operations can make a chain
    * deeper than 8 levels, each within the limit on its own device. Walks up
-   * from the ticket through the documents and down through its deepest
+   * from the issue through the documents and down through its deepest
    * descendants; when the chain through it is too deep, the chain member
    * whose latest SET_PARENT is the later one loses its parent, with reason
    * DEPTH. Both operations reach this check, and either one may arrive
    * second: the claim on the chosen operation makes one dispatch.
    */
-  private async limitDepth(ticketId: string, parentId: string) {
+  private async limitDepth(issueId: string, parentId: string) {
     const above: string[] = [];
     let current: string | null | undefined = parentId;
     while (current) {
       // A loop is breakLoop's to clear.
-      if (current === ticketId || above.includes(current)) return;
+      if (current === issueId || above.includes(current)) return;
       if (above.length > MAX_WALK) return;
       above.push(current);
       current = await this.documents.parentOf(current);
     }
     const below = await this.deepestBelow(
-      ticketId,
-      new Set([ticketId, ...above]),
+      issueId,
+      new Set([issueId, ...above]),
     );
-    const chain = [...above.reverse(), ticketId, ...below];
+    const chain = [...above.reverse(), issueId, ...below];
     if (chain.length <= MAX_LEVELS) return;
     // The root has no parent to clear.
-    let latest: { ticketId: string; id: string; at: number } | undefined;
+    let latest: { issueId: string; id: string; at: number } | undefined;
     for (const [index, member] of chain.entries()) {
       if (index === 0) continue;
       const change = await this.documents.lastParentChange(member);
@@ -640,14 +628,14 @@ export class AutomationService {
       if (
         !latest ||
         at > latest.at ||
-        (at === latest.at && member > latest.ticketId)
+        (at === latest.at && member > latest.issueId)
       )
-        latest = { ticketId: member, id: change.id, at };
+        latest = { issueId: member, id: change.id, at };
     }
     if (!latest) return;
-    if (!(await this.claim(`depth:${latest.ticketId}:${latest.id}`))) return;
-    await this.send(latest.ticketId, [
-      Ticket.actions.setParent({
+    if (!(await this.claim(`depth:${latest.issueId}:${latest.id}`))) return;
+    await this.send(latest.issueId, [
+      Issue.actions.setParent({
         parentId: null,
         reason: "DEPTH",
         at: this.clock.now().toISOString(),
@@ -656,29 +644,29 @@ export class AutomationService {
   }
 
   /**
-   * The longest chain of descendants under a ticket, top first. Children
+   * The longest chain of descendants under an issue, top first. Children
    * come from the index and from the parents the bot recorded itself, and
    * each counts only while its own document still names this parent.
    */
   private async deepestBelow(
-    ticketId: string,
+    issueId: string,
     seen: Set<string>,
   ): Promise<string[]> {
     if (seen.size > MAX_WALK) return [];
     const recorded = await this.db
       .selectFrom("automation_parents")
-      .select("ticket_id")
-      .where("parent_id", "=", ticketId)
+      .select("issue_id")
+      .where("parent_id", "=", issueId)
       .execute();
-    const indexed = await this.index.childrenOf(ticketId);
+    const indexed = await this.index.childrenOf(issueId);
     const candidates = new Set([
-      ...recorded.map((row) => row.ticket_id),
+      ...recorded.map((row) => row.issue_id),
       ...indexed.map((row) => row.id),
     ]);
     let deepest: string[] = [];
     for (const child of [...candidates].sort()) {
       if (seen.has(child)) continue;
-      if ((await this.documents.parentOf(child)) !== ticketId) continue;
+      if ((await this.documents.parentOf(child)) !== issueId) continue;
       const chain = [
         child,
         ...(await this.deepestBelow(child, new Set([...seen, child]))),
@@ -689,31 +677,31 @@ export class AutomationService {
   }
 
   /**
-   * 05 "Archive": archives each ticket of an owned workspace whose status
+   * 05 "Archive": archives each issue of an owned workspace whose status
    * category has been COMPLETED for `autoArchive.completedDays` or CANCELED
    * for `autoArchive.canceledDays`, counted from the later of entering the
-   * status and its last RESTORE. Returns the tickets it archived.
+   * status and its last RESTORE. Returns the issues it archived.
    */
   async autoArchive(): Promise<string[]> {
     const now = this.clock.nowMs();
     const archived: string[] = [];
-    for (const ticket of await this.index.archiveCandidates()) {
-      const project = await this.documents.project(ticket.project_id);
+    for (const issue of await this.index.archiveCandidates()) {
+      const project = await this.documents.project(issue.project_id);
       const days =
-        ticket.status_category === "COMPLETED"
+        issue.status_category === "COMPLETED"
           ? project?.autoArchive.completedDays
           : project?.autoArchive.canceledDays;
-      if (!days || now - ticket.since.getTime() < days * DAY_MS) continue;
-      if (!(await this.owned(ticket.project_id))) continue;
-      const key = `archive:${ticket.id}:${ticket.since.toISOString()}`;
+      if (!days || now - issue.since.getTime() < days * DAY_MS) continue;
+      if (!(await this.owned(issue.project_id))) continue;
+      const key = `archive:${issue.id}:${issue.since.toISOString()}`;
       if (!(await this.claim(key))) continue;
-      await this.send(ticket.id, [
-        Ticket.actions.archive({
+      await this.send(issue.id, [
+        Issue.actions.archive({
           reason: "AUTO_ARCHIVE",
           at: this.clock.now().toISOString(),
         } as never),
       ]);
-      archived.push(ticket.id);
+      archived.push(issue.id);
     }
     return archived;
   }
@@ -734,21 +722,21 @@ export class AutomationService {
     return () => cancel();
   }
 
-  /** A deleted ticket: relations pointing at it go, and its children become top-level. */
-  private async ticketDeleted(entry: OperationWithContext, ticketId: string) {
-    const relations = await this.index.relationsTo(ticketId);
-    const children = await this.index.childrenOf(ticketId);
+  /** A deleted issue: relations pointing at it go, and its children become top-level. */
+  private async issueDeleted(entry: OperationWithContext, issueId: string) {
+    const relations = await this.index.relationsTo(issueId);
+    const children = await this.index.childrenOf(issueId);
     const projectId = relations[0]?.project_id ?? children[0]?.project_id;
     if (!projectId || !(await this.owned(projectId))) return;
     if (!(await this.claim(entry.operation.id))) return;
     const at = this.clock.now().toISOString();
     for (const relation of relations)
-      await this.send(relation.ticket_id, [
-        Ticket.actions.removeRelation({ id: relation.id, at }),
+      await this.send(relation.issue_id, [
+        Issue.actions.removeRelation({ id: relation.id, at }),
       ]);
     for (const child of children)
       await this.send(child.id, [
-        Ticket.actions.setParent({
+        Issue.actions.setParent({
           parentId: null,
           reason: "PARENT_DELETED",
           at,
@@ -790,8 +778,8 @@ export class AutomationService {
       documentType === DOCUMENT_TYPES.project
         ? documentId
         : documentType === DOCUMENT_TYPES.plan
-          ? await this.documents.projectIdOfTicket?.(
-              globalStateOf<{ ticketId?: string }>(entry)?.ticketId ?? "",
+          ? await this.documents.projectIdOfIssue?.(
+              globalStateOf<{ issueId?: string }>(entry)?.issueId ?? "",
             )
           : globalStateOf<{ projectId?: string }>(entry)?.projectId;
     if (!projectId) return;

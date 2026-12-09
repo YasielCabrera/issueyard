@@ -1,6 +1,6 @@
 /**
  * 10 "Errors": a list answers `unavailable` while the index is more than
- * 30 seconds behind. A watcher beside the index notes each ticket
+ * 30 seconds behind. A watcher beside the index notes each issue
  * operation the reactor applied; a noted operation that the index's
  * `head_operation_index` still doesn't cover 30 seconds later means the
  * index is behind (slow, or stopped on an error).
@@ -67,7 +67,7 @@ export function indexLag(): IndexLag {
   return (shared ??= new IndexLag());
 }
 
-/** Notes the applied ticket operations of one drive, as the index receives them. */
+/** Notes the applied issue operations of one drive, as the index receives them. */
 export class IndexWatch {
   private readonly driveId: string;
   private readonly lag: IndexLag;

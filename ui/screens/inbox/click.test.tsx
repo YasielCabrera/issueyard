@@ -60,7 +60,7 @@ const data = (): WorkspaceData => ({
     members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
   }),
   projects: [project({ key: "IY" })],
-  tickets: [],
+  issues: [],
   plans: [],
   me: ALICE,
   role: "owner",

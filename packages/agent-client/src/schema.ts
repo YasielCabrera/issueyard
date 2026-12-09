@@ -18,7 +18,7 @@ export type ToolSpec = {
   outputSchema: Record<string, unknown>;
 };
 
-export type Access = "read-only" | "tickets";
+export type Access = "read-only" | "issues";
 
 export const tools = catalog.tools as ToolSpec[];
 

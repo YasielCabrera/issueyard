@@ -33,7 +33,7 @@ export function projectDefaults(newId: (name: string) => string) {
       cycles: false,
       initiatives: true,
       estimates: false,
-      subTickets: true,
+      subIssues: true,
     },
     automation: {
       agentStartedStatusId: idOf("In Progress"),
