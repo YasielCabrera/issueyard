@@ -2,6 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Plus, Target } from "lucide-react";
 import { useCallback, useMemo, useState, type DragEvent } from "react";
 import { toast } from "sonner";
+import { Identicon } from "../../components/identicon.js";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import {
   Avatar,
@@ -503,7 +504,9 @@ export function OwnerChip(props: {
         {props.member?.avatarUrl && (
           <AvatarImage src={props.member.avatarUrl} alt="" />
         )}
-        <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="bg-transparent">
+          <Identicon seed={props.address} size={24} />
+        </AvatarFallback>
       </Avatar>
       <span className="truncate">{name}</span>
     </span>

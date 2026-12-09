@@ -61,7 +61,7 @@ function HeaderItems() {
         align="end"
         trigger={
           <Button variant="ghost" size="icon-sm" aria-label={t("account.menu")}>
-            <Avatar label={account?.name} />
+            <Avatar address={account?.address} />
           </Button>
         }
       />

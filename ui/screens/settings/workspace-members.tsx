@@ -1,5 +1,6 @@
 import { Info, TriangleAlert, UserMinus } from "lucide-react";
 import { useState } from "react";
+import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -166,12 +167,7 @@ function MemberRow(props: {
   const name = displayName(member);
   return (
     <li className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-accent">
-      <span
-        aria-hidden
-        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium"
-      >
-        {name.slice(0, 1).toUpperCase()}
-      </span>
+      <Identicon seed={member.address} size={24} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm">{name}</span>
         <span className="truncate text-xs text-muted-foreground">
