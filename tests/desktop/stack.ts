@@ -40,8 +40,9 @@ export type StackOptions = {
   /** Keeps the fresh folder after `stop`. */
   keepDataDir?: boolean;
   /**
-   * `file` hides the Secret Service from the bootstrap, so it uses its
-   * fallback file as a Linux CI runner does. `system` uses the OS keychain.
+   * `file` hides the OS keychain from the bootstrap (the Secret Service on
+   * Linux, the login keychain on macOS), so it uses its fallback file as a
+   * Linux CI runner does. `system` uses the OS keychain.
    */
   secretStore?: "file" | "system";
   /**
@@ -202,6 +203,12 @@ export async function startPhRun(spec: {
   const env: NodeJS.ProcessEnv = { ...process.env, PH_USER_DATA_DIR: dataDir };
   if ((spec.secretStore ?? "file") === "file") {
     env.DBUS_SESSION_BUS_ADDRESS = "unix:path=/nonexistent";
+    // macOS finds the default keychain through HOME; one without a keychain
+    // makes the binding refuse ("A default keychain could not be found").
+    if (process.platform === "darwin") {
+      env.HOME = path.join(dataDir, "home");
+      mkdirSync(env.HOME, { recursive: true });
+    }
   }
   for (const [name, value] of Object.entries(spec.env ?? {})) {
     if (value === undefined) delete env[name];
