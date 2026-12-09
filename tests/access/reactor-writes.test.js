@@ -209,6 +209,61 @@ describe("reactor subgraph writes", () => {
     }
   }, 120_000);
 
+  // AC 14-24
+  it("refuses a member's write while the Switchboard starts, before onReactorReady", async () => {
+    /** @type {{ id?: string, errors?: string[] }} */
+    const boot = {};
+    const early = {
+      name: "reactor-writes-early-caller",
+      appliesTo: "switchboard",
+      hooks: {
+        /** @param {{ api: { write: { drives: { create(input: unknown): Promise<{ documentId: string, readable: Promise<unknown> }> } }, documentPermissionService: { setDocumentProtection(id: string, on: boolean): Promise<unknown>, grantPermission(id: string, address: string, level: string, by: string): Promise<unknown> } }, serverPort: number }} ctx */
+        onHttpMounting: async (ctx) => {
+          const drive = await ctx.api.write.drives.create({
+            global: { name: "workspace" },
+            slug: "workspace",
+          });
+          await drive.readable;
+          const tables = ctx.api.documentPermissionService;
+          await tables.setDocumentProtection(drive.documentId, true);
+          await tables.grantPermission(
+            drive.documentId,
+            mia.address,
+            "WRITE",
+            "test",
+          );
+          boot.id = drive.documentId;
+          const result = await graphql(
+            `http://127.0.0.1:${ctx.serverPort}/graphql/r`,
+            EXECUTE,
+            {
+              id: drive.documentId,
+              actions: [renameAction("renamed at start")],
+            },
+            mia,
+          );
+          boot.errors = result.errors;
+        },
+      },
+    };
+    const sb = await startTestSwitchboard({
+      renown,
+      signInAs: "reactor-writes-bot",
+      auth: hostedAuth(operator.address),
+      plugins: { "./early-caller.js": early, ...PLUGIN },
+    });
+    try {
+      expect(boot.errors).toEqual([
+        `Forbidden: insufficient permissions ${REFUSAL}`,
+      ]);
+      expect(await driveName(sb, /** @type {string} */ (boot.id))).toBe(
+        "workspace",
+      );
+    } finally {
+      await sb.stop();
+    }
+  }, 120_000);
+
   it("with the plugin and auth off, as vetra and dev run, any caller still writes", async () => {
     const sb = await startTestSwitchboard({
       renown,
@@ -311,6 +366,26 @@ describe("reactor subgraph writes", () => {
             (await driveName(sb, id)) === "renamed by mia through sync",
           "mia's synced write reaches the Switchboard",
         );
+
+        // The push carries a new child edge, which the Switchboard checks
+        // with assertCanWriteCanonical, one of the gated checks.
+        const child = await peer.client.read.newDocument(
+          "powerhouse/document-drive",
+          { name: "created by mia through sync" },
+        );
+        await (
+          await peer.client.write.create(child, id)
+        ).readable;
+        await eventually(async () => {
+          const children = await sb.client.read
+            .getOutgoingRelationships(id, "child")
+            .catch(() => null);
+          return (
+            children?.results.some(
+              (document) => document.header.id === child.header.id,
+            ) ?? false
+          );
+        }, "mia's synced child document reaches the Switchboard under the drive");
       } finally {
         await peer.stop();
       }
