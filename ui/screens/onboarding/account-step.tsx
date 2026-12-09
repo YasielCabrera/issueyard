@@ -1,5 +1,5 @@
 import { addRemoteDrive } from "@powerhousedao/reactor-browser";
-import { LoaderCircle, RotateCw, ShieldAlert } from "lucide-react";
+import { LoaderCircle, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.js";
 import { Input } from "../../components/ui/input.js";
@@ -13,6 +13,7 @@ import {
 } from "../../lib/index-api.js";
 import { lastWorkspace, rememberWorkspace, useGo } from "../../lib/links.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
+import { spotForError } from "../../shell/art.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
 import { slugFromName, slugProblem } from "./slug.js";
@@ -96,7 +97,8 @@ export function AccountStep(props: {
   if (state.kind === "failed") {
     return (
       <EmptyState
-        icon={ShieldAlert}
+        art={spotForError(state.code)}
+        size="md"
         title={
           state.code === "ACCOUNT_NOT_ALLOWED"
             ? t("onboarding.home.notAllowed.title")

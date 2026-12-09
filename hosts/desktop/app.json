@@ -2,8 +2,27 @@
   "identifier": "com.cabyas.issueyard",
   "productName": "Issueyard",
   "icon": "./icon.png",
-  "background": null,
-  "loading": null,
+  "background": {
+    "color": { "light": "#fafafa", "dark": "#131313" },
+    "layers": [
+      {
+        "src": {
+          "light": "../../ui/assets/art/wall-light-2560.webp",
+          "dark": "../../ui/assets/art/wall-dark-2560.webp"
+        },
+        "position": { "bottom": 0, "left": 0 },
+        "width": "100%",
+        "opacity": 0.9,
+        "fade": { "top": "65%" }
+      }
+    ]
+  },
+  "loading": {
+    "background": "#fafafa",
+    "color": "#555555",
+    "accent": "#1a1a1a",
+    "dark": { "background": "#131313", "color": "#a8a8a8", "accent": "#e8e8e8" }
+  },
   "window": {
     "title": "Issueyard",
     "width": 1440,

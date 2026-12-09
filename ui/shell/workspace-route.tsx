@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { RotateCw, ShieldAlert } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "../components/ui/button.js";
 import {
@@ -77,7 +77,7 @@ function WorkspaceAttachError(props: { name: string; driveId?: string }) {
   const driveId = props.driveId;
   return (
     <EmptyState
-      icon={ShieldAlert}
+      art="error"
       title={t("switcher.openFailed.title", { workspace: props.name })}
       description={t("switcher.openFailed.body")}
       action={

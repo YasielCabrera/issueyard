@@ -8,15 +8,7 @@ import {
   useTheme,
 } from "@powerhousedao/reactor-browser";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  Check,
-  KeyRound,
-  Laptop,
-  LoaderCircle,
-  RotateCw,
-  ShieldAlert,
-  WifiOff,
-} from "lucide-react";
+import { Check, Laptop, LoaderCircle, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../components/ui/button.js";
 import {
@@ -32,6 +24,7 @@ import {
   type HostKeyResult,
 } from "../lib/first-run.js";
 import { shortAddress } from "../shell/account-menu.js";
+import { SceneryPage, Spot } from "../shell/art.js";
 import { CredentialBanner } from "../shell/credential-banner.js";
 import { EmptyState } from "../shell/empty-state.js";
 import {
@@ -74,17 +67,12 @@ function Onboarding() {
     step = <HomeAccountStep fallback={home} />;
   }
   return (
-    <main className="flex min-h-svh flex-col bg-background text-foreground">
-      {auth.state === "authenticated" && <CredentialBanner />}
-      <div className="flex flex-1 items-center justify-center p-8">
-        <div className="w-full max-w-md">
-          <p className="mb-6 text-center text-sm font-semibold">
-            {t("app.name")}
-          </p>
-          {step}
-        </div>
-      </div>
-    </main>
+    <SceneryPage
+      banner={auth.state === "authenticated" && <CredentialBanner />}
+    >
+      <p className="mb-6 text-center text-sm font-semibold">{t("app.name")}</p>
+      {step}
+    </SceneryPage>
   );
 }
 
@@ -124,7 +112,8 @@ function SignInStep(props: { hasLocal: boolean; onSignIn: () => void }) {
   if (reach === "offline") {
     return (
       <EmptyState
-        icon={WifiOff}
+        art="offline"
+        size="md"
         title={t("onboarding.offline.title")}
         description={t("onboarding.offline.body")}
         action={
@@ -196,7 +185,8 @@ function ClaimStep(props: { switchboard: string; address: string }) {
     case "restart":
       return (
         <EmptyState
-          icon={RotateCw}
+          art="error"
+          size="md"
           title={t("onboarding.restart.title")}
           description={t("onboarding.restart.body")}
         />
@@ -204,7 +194,8 @@ function ClaimStep(props: { switchboard: string; address: string }) {
     case "taken":
       return (
         <EmptyState
-          icon={ShieldAlert}
+          art="locked"
+          size="md"
           title={t("onboarding.taken.title", {
             owner: result.owner ? shortAddress(result.owner) : "?",
           })}
@@ -219,7 +210,8 @@ function ClaimStep(props: { switchboard: string; address: string }) {
     case "failed":
       return (
         <EmptyState
-          icon={ShieldAlert}
+          art="error"
+          size="md"
           title={t("onboarding.claimFailed.title")}
           description={t("onboarding.claimFailed.body", {
             reason: result.reason,
@@ -302,7 +294,7 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
     case "pending":
       return (
         <div className="flex flex-col items-center gap-4 text-center">
-          <KeyRound aria-hidden className="size-8 text-muted-foreground" />
+          <Spot name="locked" size="md" />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">
               {t("onboarding.hostKey.title")}
@@ -336,7 +328,8 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
       if (result.reason === "wrong-address") {
         return (
           <EmptyState
-            icon={ShieldAlert}
+            art="locked"
+            size="md"
             title={t("onboarding.hostKey.wrongAddress.title")}
             description={t("onboarding.hostKey.wrongAddress.body", {
               other: result.address ? shortAddress(result.address) : "?",
@@ -349,7 +342,8 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
       if (result.reason === "timed-out") {
         return (
           <EmptyState
-            icon={RotateCw}
+            art="error"
+            size="md"
             title={t("onboarding.hostKey.timedOut.title")}
             description={t("onboarding.hostKey.timedOut.body")}
             action={tryAgain}
@@ -363,7 +357,8 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
   }
   return (
     <EmptyState
-      icon={ShieldAlert}
+      art="error"
+      size="md"
       title={t("onboarding.hostKey.failed.title")}
       description={t("onboarding.hostKey.failed.body", {
         reason: result.kind === "failed" ? result.reason : result.kind,

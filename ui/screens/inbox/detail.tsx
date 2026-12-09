@@ -1,5 +1,4 @@
 import { useDispatch } from "../../lib/reactor.js";
-import { SearchX } from "lucide-react";
 import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
 import { paths, useGo } from "../../lib/links.js";
@@ -49,7 +48,12 @@ const opensPlan = (item: InboxItem) =>
 
 function Gone() {
   return (
-    <EmptyState icon={SearchX} title={t("inbox.detail.gone")} description="" />
+    <EmptyState
+      art="lost"
+      size="md"
+      title={t("inbox.detail.gone")}
+      description=""
+    />
   );
 }
 

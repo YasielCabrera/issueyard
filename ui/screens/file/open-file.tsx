@@ -2,7 +2,7 @@
 // GitHub issue carries for an attachment (08 "Body rendering"). It asks the
 // Switchboard which issue the id belongs to and opens that issue; an
 // unknown id and an issue the caller can't read look the same.
-import { FileX, LoaderCircle, WifiOff } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   GitHubApiError,
@@ -56,7 +56,8 @@ export function OpenFile(props: {
   if (outcome === "notFound")
     return (
       <EmptyState
-        icon={FileX}
+        art="lost"
+        size="md"
         title={t("file.notFound.title")}
         description={t("file.notFound.body")}
       />
@@ -64,7 +65,7 @@ export function OpenFile(props: {
   if (outcome === "unreachable")
     return (
       <EmptyState
-        icon={WifiOff}
+        art="offline"
         title={t("file.unreachable.title")}
         description={t("file.unreachable.body")}
       />

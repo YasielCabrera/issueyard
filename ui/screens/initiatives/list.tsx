@@ -1,5 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Plus, Target } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useCallback, useMemo, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 import { Identicon } from "../../components/identicon.js";
@@ -249,7 +249,7 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
       <div className="min-h-0 flex-1 overflow-auto">
         {page.status === "error" ? (
           <EmptyState
-            icon={Target}
+            art="error"
             title={t("initiatives.loadError")}
             description=""
             action={
@@ -264,7 +264,7 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
           </p>
         ) : rows.length === 0 ? (
           <EmptyState
-            icon={Target}
+            art={tab === "all" && !projectId ? "initiatives" : "search"}
             title={t(
               tab === "all" && !projectId
                 ? "initiatives.empty.title"

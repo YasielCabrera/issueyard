@@ -1,7 +1,7 @@
 import { AppLink } from "../../../lib/links.js";
 import { t } from "../../../strings/index.js";
 import { useDashboardsApi, type InitiativeProgressRow } from "../api.js";
-import { StateView } from "../state-view.js";
+import { StateView, WidgetNote } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
 import { keyOf, type WidgetProps } from "./shared.js";
 
@@ -55,9 +55,7 @@ export function InitiativeProgressWidget(props: WidgetProps) {
     <StateView state={state} retry={retry}>
       {(rows) =>
         rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboards.empty")}
-          </p>
+          <WidgetNote art="empty">{t("dashboards.empty")}</WidgetNote>
         ) : (
           <ul className="flex flex-col gap-2 overflow-auto text-sm">
             {rows.map((row) => {

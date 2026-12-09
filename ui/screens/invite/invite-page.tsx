@@ -1,10 +1,4 @@
-import {
-  LoaderCircle,
-  MailOpen,
-  MailX,
-  ShieldAlert,
-  UserRoundX,
-} from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
@@ -18,6 +12,7 @@ import {
   forgetPendingOwner,
   rememberPendingOwner,
 } from "../../lib/start/memberships.js";
+import { Spot, spotForError } from "../../shell/art.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t, type MessageKey } from "../../strings/index.js";
 import { desktopLink, ownerOrigin } from "./owner-url.js";
@@ -125,7 +120,8 @@ export function InvitePage(props: InvitePageProps) {
   if (desktopForm && !owner)
     return (
       <EmptyState
-        icon={ShieldAlert}
+        art="locked"
+        size="md"
         title={t("invites.owner.invalid.title")}
         description={t("invites.owner.invalid.body")}
       />
@@ -133,7 +129,8 @@ export function InvitePage(props: InvitePageProps) {
   if (!owner)
     return (
       <EmptyState
-        icon={ShieldAlert}
+        art="offline"
+        size="md"
         title={t("invites.page.noSwitchboard.title")}
         description={t("invites.page.noSwitchboard.body")}
       />
@@ -141,7 +138,8 @@ export function InvitePage(props: InvitePageProps) {
   if (!confirmed)
     return (
       <EmptyState
-        icon={MailOpen}
+        art="mail"
+        size="md"
         title={t("invites.owner.title")}
         description={t("invites.owner.body", { owner })}
         action={
@@ -164,7 +162,8 @@ export function InvitePage(props: InvitePageProps) {
   if (step.kind === "noAccount")
     return (
       <EmptyState
-        icon={UserRoundX}
+        art="locked"
+        size="md"
         title={t("invites.page.noAccount.title")}
         description={t("invites.page.noAccount.body")}
         action={
@@ -177,7 +176,8 @@ export function InvitePage(props: InvitePageProps) {
   if (step.kind === "failed")
     return (
       <EmptyState
-        icon={MailX}
+        art={spotForError(step.code)}
+        size="md"
         title={errorSentence(step.code)}
         description=""
         action={
@@ -193,7 +193,8 @@ export function InvitePage(props: InvitePageProps) {
     const key = preview.state.toLowerCase() as "expired" | "spent" | "revoked";
     return (
       <EmptyState
-        icon={MailX}
+        art="mail"
+        size="md"
         title={t(`invites.page.state.${key}.title`)}
         description={t(`invites.page.state.${key}.body`)}
       />
@@ -202,7 +203,7 @@ export function InvitePage(props: InvitePageProps) {
   const role = preview.role ? t(ROLE[preview.role]) : "";
   return (
     <div className="flex flex-col items-center gap-6 text-center">
-      <MailOpen aria-hidden className="size-8 text-muted-foreground" />
+      <Spot name="mail" size="md" />
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">
           {t("invites.page.title", { workspace: preview.workspaceName ?? "" })}

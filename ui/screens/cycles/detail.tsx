@@ -1,6 +1,5 @@
 import { useDispatch } from "../../lib/reactor.js";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarRange } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { Badge } from "../../components/ui/badge.js";
@@ -145,7 +144,7 @@ export function CycleDetail(props: {
   if (!project.state.global.features.cycles)
     return (
       <EmptyState
-        icon={CalendarRange}
+        art="cycles"
         title={t("cycles.off.title")}
         description={t("cycles.off.description")}
       />

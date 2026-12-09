@@ -1,7 +1,7 @@
 import { useDispatch } from "../../lib/reactor.js";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { generateId } from "document-model";
-import { CalendarRange, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -144,7 +144,7 @@ export function CyclesPage(props: {
   if (!state.features.cycles)
     return (
       <EmptyState
-        icon={CalendarRange}
+        art="cycles"
         title={t("cycles.off.title")}
         description={t("cycles.off.description")}
         action={
@@ -200,7 +200,7 @@ export function CyclesPage(props: {
         </p>
       ) : none ? (
         <EmptyState
-          icon={CalendarRange}
+          art="cycles"
           title={t("cycles.empty.title")}
           description={t("cycles.empty.description")}
           action={newButton}

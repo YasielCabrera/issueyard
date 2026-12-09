@@ -19,6 +19,7 @@ import type {
 import { formatDate, formatRelative, t } from "../../../strings/index.js";
 import { SettingsGroup, SettingsPage, SettingsRow } from "../layout.js";
 import type { AgentsApi, AgentUse, NewPairing, PairingState } from "./api.js";
+import { CompactEmpty } from "../../../shell/empty-state.js";
 
 const POLL_MS = 1000;
 const RENEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -328,9 +329,7 @@ export function AgentsSettings(props: AgentsSettingsProps) {
       )}
       <SettingsGroup title={t("settings.agents.list")}>
         {global.agents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("settings.agents.empty")}
-          </p>
+          <CompactEmpty art="empty">{t("settings.agents.empty")}</CompactEmpty>
         ) : (
           <ul className="flex flex-col">
             {global.agents.map((agent) => {

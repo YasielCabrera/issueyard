@@ -33,6 +33,7 @@ import {
 import { useProject, useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, useSaveState } from "./layout.js";
+import { CompactEmpty } from "../../shell/empty-state.js";
 
 const NO_GROUP = "none";
 const NEW_COLOR = "#6b7280";
@@ -239,9 +240,9 @@ export function ProjectLabels(props: {
           }
         >
           {labels.length === 0 && (
-            <p className="py-2 text-xs text-muted-foreground">
+            <CompactEmpty art="empty">
               {t("settings.project.labels.empty")}
-            </p>
+            </CompactEmpty>
           )}
           {labels.map((label) => (
             <div

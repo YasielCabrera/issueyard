@@ -1,5 +1,5 @@
 import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
-import { LoaderCircle, RotateCw, ShieldAlert } from "lucide-react";
+import { LoaderCircle, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { compareVersions } from "../../../packages/agent-client/src/version.js";
 import { Button } from "../../components/ui/button.js";
@@ -72,7 +72,8 @@ export function HomeAccountStep(props: {
   if (state.kind === "tooOld")
     return (
       <EmptyState
-        icon={ShieldAlert}
+        art="locked"
+        size="md"
         title={t("onboarding.home.tooOld.title")}
         description={t("onboarding.home.tooOld.body", {
           minimum: state.minimum,
@@ -84,7 +85,8 @@ export function HomeAccountStep(props: {
   if (state.kind === "unreachable")
     return (
       <EmptyState
-        icon={ShieldAlert}
+        art="offline"
+        size="md"
         title={t("onboarding.account.failed.title")}
         description={t("error.network")}
         action={

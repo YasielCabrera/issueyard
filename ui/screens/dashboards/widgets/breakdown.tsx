@@ -1,7 +1,7 @@
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
 import { t } from "../../../strings/index.js";
 import { useDashboardsApi, type BreakdownBar } from "../api.js";
-import { StateView } from "../state-view.js";
+import { StateView, WidgetNote } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
 import { keyOf, queryOf, type WidgetProps } from "./shared.js";
 
@@ -27,9 +27,7 @@ export function BreakdownWidget(props: WidgetProps) {
     <StateView state={state} retry={retry}>
       {(bars) =>
         bars.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboards.empty")}
-          </p>
+          <WidgetNote art="empty">{t("dashboards.empty")}</WidgetNote>
         ) : (
           <Bars bars={bars} entity={ENTITY_BY.has(by)} />
         )

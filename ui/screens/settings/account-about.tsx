@@ -4,6 +4,7 @@ import packageJson from "../../../package.json" with { type: "json" };
 import { Button } from "../../components/ui/button.js";
 import type { IndexApi, ServerInfo } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
+import { Scenery } from "../../shell/art.js";
 import { t } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, SettingsRow } from "./layout.js";
 
@@ -33,6 +34,12 @@ export function AccountAbout(props: { api: IndexApi | undefined }) {
     <SettingsPage
       title={t("settings.about")}
       description={t("settings.account.about.description")}
+      banner={
+        <Scenery
+          sizes="(max-width: 768px) 100vw, 704px"
+          className="mb-8 h-40 w-full rounded-xl object-[center_70%] [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]"
+        />
+      }
     >
       <SettingsGroup title={t("settings.account.about.versions")}>
         <SettingsRow label={t("settings.account.about.version")}>

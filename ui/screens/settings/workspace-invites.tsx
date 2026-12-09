@@ -39,6 +39,7 @@ import { shortAddress } from "../../shell/account-menu.js";
 import { formatDate, t, type MessageKey } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 import { desktopOwned } from "./workspace-members.js";
+import { CompactEmpty } from "../../shell/empty-state.js";
 
 const ROLES: IndexRole[] = ["OWNER", "ADMIN", "MEMBER", "GUEST"];
 const ROLE_LABEL: Record<IndexRole, MessageKey> = {
@@ -195,9 +196,9 @@ export function WorkspaceInvites(props: {
             </p>
           )}
           {invites?.length === 0 && (
-            <p className="text-xs text-muted-foreground">
+            <CompactEmpty art="empty">
               {t("invites.settings.empty")}
-            </p>
+            </CompactEmpty>
           )}
           {invites && invites.length > 0 && (
             <table className="w-full text-left text-xs">

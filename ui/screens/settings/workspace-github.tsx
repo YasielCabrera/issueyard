@@ -39,6 +39,7 @@ import { useWorkspace } from "../../lib/workspace-context.js";
 import { formatDate, t, type MessageKey } from "../../strings/index.js";
 import { GitHubHosted } from "./github-hosted.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
+import { CompactEmpty } from "../../shell/empty-state.js";
 
 const KIND_LABEL: Record<string, MessageKey> = {
   APP_USER: "github.kind.appUser",
@@ -118,9 +119,9 @@ export function WorkspaceGitHub(props: {
     >
       <SettingsGroup title={t("github.connections")}>
         {connections.length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">
+          <CompactEmpty art="empty">
             {t("github.connections.none")}
-          </p>
+          </CompactEmpty>
         ) : (
           <ul className="flex flex-col">
             {connections.map((connection) => {
