@@ -39,7 +39,9 @@ Each system's files, the installers and the feed, are uploaded as the run artifa
 4. Wait for the run. It takes as long as the slowest of the three builds, up to the 60-minute timeout. When every build passes, the last job publishes release `v<version>`, tagged at the commit that was built. It holds each installer and one `latest-<os>-<arch>.json` per system.
 5. Installed apps find the update at their next check: 20 seconds after they start, then every 4 hours while they stay open.
 
-If any build fails, nothing is published and no version is used, so fix the cause and run the workflow again. Don't create a `vX.Y.Z` release or tag by hand: the next run would number its release after it. A draft release doesn't count.
+If any build fails, nothing is published and no version is used, so fix the cause and run the workflow again.
+
+GitHub's macOS arm64 runners are sometimes all busy. The macOS job then fails after about 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts", and nothing is published. Rerun only that job, from the run's page (**Re-run failed jobs**) or with `gh run rerun <run id> --failed`. The rerun keeps the version and the other builds, and it publishes when the macOS build passes. Don't create a `vX.Y.Z` release or tag by hand: the next run would number its release after it. A draft release doesn't count.
 
 ## Unsigned installers
 
