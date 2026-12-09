@@ -318,7 +318,9 @@ describe("reactor subgraph writes", () => {
           "powerhouse/document-drive",
           { name: "created by mia through sync" },
         );
-        await (await peer.client.write.create(child, id)).readable;
+        await (
+          await peer.client.write.create(child, id)
+        ).readable;
         await eventually(async () => {
           const children = await sb.client.read
             .getOutgoingRelationships(id, "child")

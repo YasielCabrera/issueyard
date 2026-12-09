@@ -51,7 +51,10 @@ export function runningField(reactor) {
   try {
     void reactor.clientsOf(undefined).write;
   } catch (error) {
-    if (error instanceof Error && error.name === "WriteClientUnavailableError") {
+    if (
+      error instanceof Error &&
+      error.name === "WriteClientUnavailableError"
+    ) {
       const field = Reflect.get(error, "field");
       return typeof field === "string" ? field : undefined;
     }
