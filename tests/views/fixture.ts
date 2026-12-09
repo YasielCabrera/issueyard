@@ -43,6 +43,7 @@ export const TL: ProjectInfo = {
   id: "project-tl",
   key: "TL",
   name: "Ticket Landia",
+  icon: null,
   color: null,
   archived: false,
   restricted: false,
