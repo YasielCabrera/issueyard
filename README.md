@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.jpg">
+  <img src="docs/assets/readme-banner-light.jpg" alt="Issueyard: issue tracking for people and coding agents" width="100%">
+</picture>
+
 # Issueyard
 
 An issue tracker for people and coding agents. People use a local app that works offline. Agents use an MCP server. Issues sync both ways with GitHub issues.

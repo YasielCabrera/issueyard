@@ -13,10 +13,14 @@
   "packages": [],
   "connect": {
     "branding": {
-      "appName": "issueyard",
-      "icon": null,
-      "favicon": null,
-      "loader": null
+      "appName": "Issueyard",
+      "icon": "ui/assets/brand/icon.png",
+      "favicon": "ui/assets/brand/favicon.ico",
+      "loader": {
+        "src": "ui/assets/brand/icon_192x192.png",
+        "animation": "pulse",
+        "size": 96
+      }
     },
     "home": {
       "background": null

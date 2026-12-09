@@ -167,7 +167,7 @@ export function SceneryPage(props: {
         className="absolute inset-x-0 top-0 h-[42svh] w-full [mask-image:linear-gradient(to_bottom,#000_50%,transparent)] min-[700px]:h-full min-[700px]:[mask-image:none]"
       />
       {props.banner && <div className="relative">{props.banner}</div>}
-      <div className="relative flex flex-1 items-center justify-center px-4 pt-[28svh] pb-8 min-[700px]:p-8 min-[900px]:justify-start min-[900px]:ps-[7%]">
+      <div className="relative flex flex-1 items-center justify-center px-4 pt-[28svh] pb-8 min-[700px]:p-8">
         <div data-slot="scenery-card" className="relative w-full max-w-md p-6">
           <div
             aria-hidden

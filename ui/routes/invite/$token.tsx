@@ -12,7 +12,7 @@ import { switchboardOrigin, useIndexApi } from "../../lib/use-index-api.js";
 import { attachRemoteDrive } from "../../screens/onboarding/account-step.js";
 import { InvitePage } from "../../screens/invite/invite-page.js";
 import { SceneryPage } from "../../shell/art.js";
-import { t } from "../../strings/index.js";
+import { BrandMark } from "../../shell/brand.js";
 
 // Accept an invite (12 §5.10), a full page without the shell. The desktop
 // app opens it as `/invite/<token>?owner=<owner URL>` (04 "Invitations").
@@ -33,7 +33,7 @@ function InviteRoute() {
   const login = useMemo(() => () => void auth.login(), [auth]);
   return (
     <SceneryPage>
-      <p className="mb-6 text-center text-sm font-semibold">{t("app.name")}</p>
+      <BrandMark />
       <InvitePage
         token={token}
         ownerParam={owner}

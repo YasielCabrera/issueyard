@@ -342,9 +342,15 @@ fn add_tray(app: &tauri::App, product_name: &str) -> tauri::Result<()> {
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit_item])?;
     let product = product_name.to_string();
-    TrayIconBuilder::new()
-        .icon(app.default_window_icon().unwrap().clone())
-        .tooltip(product_name)
+    // macOS draws menu-bar icons as one-colour templates; the full-colour app
+    // icon turns to mush there. Other trays keep the app icon.
+    #[cfg(target_os = "macos")]
+    let tray = TrayIconBuilder::new().icon_templated(tauri::image::Image::from_bytes(
+        include_bytes!("../icons/tray-template.png"),
+    )?);
+    #[cfg(not(target_os = "macos"))]
+    let tray = TrayIconBuilder::new().icon(app.default_window_icon().unwrap().clone());
+    tray.tooltip(product_name)
         .menu(&menu)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => {

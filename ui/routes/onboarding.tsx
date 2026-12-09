@@ -25,6 +25,7 @@ import {
 } from "../lib/first-run.js";
 import { shortAddress } from "../shell/account-menu.js";
 import { SceneryPage, Spot } from "../shell/art.js";
+import { BrandMark } from "../shell/brand.js";
 import { CredentialBanner } from "../shell/credential-banner.js";
 import { EmptyState } from "../shell/empty-state.js";
 import {
@@ -70,7 +71,7 @@ function Onboarding() {
     <SceneryPage
       banner={auth.state === "authenticated" && <CredentialBanner />}
     >
-      <p className="mb-6 text-center text-sm font-semibold">{t("app.name")}</p>
+      <BrandMark />
       {step}
     </SceneryPage>
   );
