@@ -11,9 +11,7 @@
   },
   "fileAssociations": [
     {
-      "ext": [
-        "phd"
-      ],
+      "ext": ["phd"],
       "name": "Powerhouse Document",
       "mimeType": "application/vnd.powerhouse.document+zip"
     }

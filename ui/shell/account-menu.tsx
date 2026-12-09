@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
 import { t } from "../strings/index.js";
+import { ThemeRow } from "./theme-menu.js";
 
 export function shortAddress(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -77,6 +78,7 @@ export function AccountMenu(props: {
             <DropdownMenuItem onSelect={openProfile}>
               {t("account.profile")}
             </DropdownMenuItem>
+            <ThemeRow />
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void logout()}>
               {t("account.signOut")}
@@ -90,6 +92,7 @@ export function AccountMenu(props: {
             <DropdownMenuItem onSelect={() => showPHModal({ type: "login" })}>
               {t("account.signIn")}
             </DropdownMenuItem>
+            <ThemeRow />
           </>
         )}
       </DropdownMenuContent>

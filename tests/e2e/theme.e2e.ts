@@ -58,7 +58,10 @@ test.describe("AC 12-5 dark mode", { tag: "@slow" }, () => {
       PAGE_BG.dark,
     );
 
-    await page.getByRole("button", { name: t("header.theme") }).click();
+    await page
+      .getByRole("button", { name: t("account.menu") })
+      .first()
+      .click();
     expect(await backgroundOf(page, "[data-slot=dropdown-menu-content]")).toBe(
       POPOVER_BG.dark,
     );

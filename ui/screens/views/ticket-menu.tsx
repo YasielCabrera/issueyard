@@ -292,9 +292,6 @@ export function TicketMenuItems(props: {
               <Item onSelect={() => copy("title")}>
                 {t("views.menu.copyTitle")}
               </Item>
-              <Item onSelect={() => copy("branch")}>
-                {t("views.menu.copyBranch")}
-              </Item>
               <Item onSelect={() => copy("prompt")}>
                 {t("views.menu.copyPrompt")}
               </Item>

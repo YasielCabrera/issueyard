@@ -1,4 +1,5 @@
 import { useDrives } from "@powerhousedao/reactor-browser";
+import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   ChevronsUpDown,
@@ -88,16 +89,6 @@ function NavItems() {
       <SidebarGroup>
         <SidebarGroupLabel>{t("sidebar.projects")}</SidebarGroupLabel>
       </SidebarGroup>
-      <SidebarGroup>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton disabled title={t("sidebar.unavailable")}>
-              <Settings />
-              <span>{t("sidebar.settings")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroup>
     </>
   );
 }
@@ -129,18 +120,29 @@ function NavSkeleton() {
 
 function Footer() {
   const account = useAccount();
+  const workspace = useOptionalWorkspace();
+  const inSettings = useSettingsLocation() !== null;
   return (
     <>
-      <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:justify-center">
-        <span
-          aria-hidden
-          className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
-        />
-        <span className="group-data-[collapsible=icon]:hidden">
-          {t("sync.synced")}
-        </span>
-      </div>
       <SidebarMenu>
+        <SidebarMenuItem>
+          {workspace ? (
+            <SidebarMenuButton asChild isActive={inSettings}>
+              <Link
+                to="/$workspace/settings"
+                params={{ workspace: workspace.slug }}
+              >
+                <Settings />
+                <span>{t("sidebar.settings")}</span>
+              </Link>
+            </SidebarMenuButton>
+          ) : (
+            <SidebarMenuButton disabled title={t("sidebar.unavailable")}>
+              <Settings />
+              <span>{t("sidebar.settings")}</span>
+            </SidebarMenuButton>
+          )}
+        </SidebarMenuItem>
         <SidebarMenuItem>
           <AccountMenu
             trigger={
@@ -155,9 +157,18 @@ function Footer() {
           />
         </SidebarMenuItem>
       </SidebarMenu>
-      <p className="px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
-        {t("app.version", { version: packageJson.version })}
-      </p>
+      <div className="flex items-center gap-2 px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:justify-center">
+        <span
+          aria-hidden
+          className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
+        />
+        <span className="group-data-[collapsible=icon]:hidden">
+          {t("sync.synced")}
+        </span>
+        <span className="ms-auto group-data-[collapsible=icon]:hidden">
+          {t("app.version", { version: packageJson.version })}
+        </span>
+      </div>
     </>
   );
 }

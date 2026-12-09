@@ -491,4 +491,28 @@ describe("ticket-landia subgraph on a Switchboard", () => {
     );
     expect(resolved.data!.resolveRef.kind).toBe("DELETED");
   }, 30_000);
+
+  it("creates a project with the icon and color the dialog chose, and refuses a color that isn't hex", async () => {
+    const create = `mutation ($workspaceId: PHID!, $key: String!, $color: String) {
+      createProject(input: { workspaceId: $workspaceId, key: $key, name: "Design", icon: "🎨", color: $color }) { projectId }
+    }`;
+    expect(
+      codeOf(
+        await call(create, { workspaceId, key: "BAD", color: "red" }, alice),
+      ),
+    ).toBe("COLOR_INVALID");
+    const created = await call(
+      create,
+      { workspaceId, key: "DS", color: "#0ea5e9" },
+      alice,
+    );
+    expect(created.errors).toEqual([]);
+    const project = await switchboard.client.read.get(
+      created.data!.createProject.projectId,
+    );
+    expect(
+      (project.state as unknown as { global: { icon: string; color: string } })
+        .global,
+    ).toMatchObject({ icon: "🎨", color: "#0ea5e9" });
+  }, 30_000);
 });

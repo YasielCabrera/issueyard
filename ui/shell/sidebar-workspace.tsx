@@ -13,7 +13,6 @@ import {
   Plus,
   RefreshCw,
   Rows3,
-  Settings,
   Target,
 } from "lucide-react";
 import { useState } from "react";
@@ -47,6 +46,7 @@ import { atLeast } from "../lib/workspace.js";
 import { InboxCountBadge } from "../screens/inbox/sidebar-badge.js";
 import { useCreateProject } from "../screens/project/create-project-host.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
+import { Tile } from "../components/tile.js";
 import { t } from "../strings/index.js";
 import { SidebarFavorites } from "./sidebar-favorites.js";
 
@@ -192,12 +192,12 @@ export function WorkspaceNav() {
                   isActive={at(`/${data.slug}/${project.key}`)}
                 >
                   <Link to="/$workspace/$projectKey" params={params}>
-                    <span
-                      aria-hidden
-                      className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted font-mono text-[10px] font-semibold uppercase"
-                    >
-                      {project.key.slice(0, 3)}
-                    </span>
+                    <Tile
+                      icon={project.icon}
+                      color={project.color}
+                      fallback={project.key.slice(0, 3)}
+                      className="size-5 rounded-sm bg-muted font-mono text-[10px] font-semibold uppercase"
+                    />
                     <span className="truncate">{project.name}</span>
                   </Link>
                 </SidebarMenuButton>
@@ -311,18 +311,6 @@ export function WorkspaceNav() {
               </SidebarMenuItem>
             );
           })}
-        </SidebarMenu>
-      </SidebarGroup>
-      <SidebarGroup>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <Link to="/$workspace/settings" params={ws}>
-                <Settings />
-                <span>{t("sidebar.settings")}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroup>
     </>

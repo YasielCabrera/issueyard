@@ -14,6 +14,7 @@ import type { IndexApi } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   atLeast,
+  isLastOwner,
   type ProjectDocument,
   type Role,
   type WorkspaceAction,
@@ -33,7 +34,7 @@ import {
 const NONE = "none";
 
 export function WorkspaceGeneralRoute() {
-  const { workspace, projects, role } = useWorkspace();
+  const { workspace, projects, role, roleFor, me } = useWorkspace();
   const [, dispatch] = useDispatch(workspace);
   const navigate = useNavigate();
   return (
@@ -41,6 +42,7 @@ export function WorkspaceGeneralRoute() {
       workspace={workspace}
       projects={projects}
       role={role}
+      lastOwner={isLastOwner(workspace.state.global.members, roleFor, me)}
       dispatch={dispatch}
       api={useIndexApi()}
       onGone={() => void navigate({ to: "/" })}
@@ -53,6 +55,8 @@ export function WorkspaceGeneral(props: {
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
   role: Role | null;
+  /** The caller is the workspace's only owner. */
+  lastOwner?: boolean;
   dispatch: Dispatch<WorkspaceAction>;
   api?: IndexApi;
   onGone?: () => void;
@@ -175,6 +179,7 @@ export function WorkspaceGeneral(props: {
         name={ws.name}
         slug={ws.slug}
         role={props.role}
+        lastOwner={props.lastOwner}
         onGone={props.onGone}
       />
     </SettingsPage>

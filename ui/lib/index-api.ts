@@ -386,6 +386,8 @@ export interface IndexApi {
     key: string;
     name: string;
     restricted?: boolean;
+    icon?: string;
+    color?: string;
   }): Promise<CreateProjectResult>;
   setProjectKey(input: {
     workspaceId: string;

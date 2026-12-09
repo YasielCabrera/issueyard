@@ -81,7 +81,6 @@ export function TicketActions(props: {
       {single && (
         <>
           {item(t("palette.action.copyLink"), () => copy("link"))}
-          {item(t("palette.action.copyBranch"), () => copy("branch"))}
           {item(t("palette.action.copyPrompt"), () => copy("prompt"))}
         </>
       )}

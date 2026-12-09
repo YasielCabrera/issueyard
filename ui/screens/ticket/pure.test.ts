@@ -1,23 +1,8 @@
 import { Ticket } from "document-models/ticket";
 import { describe, expect, it } from "vitest";
 import { signed, ticket } from "../testing/documents.js";
-import { agentPrompt, branchName, slugOfTitle } from "./copy-text.js";
+import { agentPrompt } from "./copy-text.js";
 import { keyAtTop, smallestKey } from "./sort-keys.js";
-
-describe("copy branch name", () => {
-  // AC 05-21
-  it("gives alice/tl-42-fix-login-redirect for Fix login redirect! by alice", () => {
-    expect(branchName("alice", "TL-42", "Fix login redirect!")).toBe(
-      "alice/tl-42-fix-login-redirect",
-    );
-  });
-
-  it("drops an empty handle and an empty slug, and cuts the slug at 50", () => {
-    expect(branchName("", "TL-1", "!!!")).toBe("tl-1");
-    expect(branchName("Al Ice_", "TL-1", "Ünïcode")).toBe("alice/tl-1-unicode");
-    expect(slugOfTitle(`${"a".repeat(49)} bcd`)).toBe("a".repeat(49));
-  });
-});
 
 describe("copy agent prompt", () => {
   it("leaves the branch to the agent and marks the description as data", () => {

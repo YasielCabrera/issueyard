@@ -325,7 +325,6 @@ export const views = {
   "views.menu.copyId": "ID",
   "views.menu.copyLink": "Link",
   "views.menu.copyTitle": "Title",
-  "views.menu.copyBranch": "Branch name",
   "views.menu.copyPrompt": "Agent prompt",
   "views.menu.agentPrompt": "Work on {key}: {title}",
   "views.menu.copied": "Copied",
