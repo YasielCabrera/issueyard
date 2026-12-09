@@ -106,9 +106,14 @@ export function writePrivateJson(file, value) {
 }
 
 /**
+ * @typedef {SecretStore & { remove: (item: string) => void }} FileSecretStore
+ */
+
+/**
  * The fallback for a machine without an OS keychain: one JSON file, mode 0600.
+ * Removing its last item deletes the file.
  * @param {string} dir
- * @returns {SecretStore}
+ * @returns {FileSecretStore}
  */
 export function fileSecretStore(dir) {
   const file = path.join(dir, "secrets.json");
@@ -119,6 +124,77 @@ export function fileSecretStore(dir) {
     kind: "file",
     get: (item) => read()[item] ?? null,
     set: (item, value) => writePrivateJson(file, { ...read(), [item]: value }),
+    remove: (item) => {
+      const rest = read();
+      delete rest[item];
+      if (Object.keys(rest).length === 0) rmSync(file, { force: true });
+      else writePrivateJson(file, rest);
+    },
+  };
+}
+
+/**
+ * Moves each secret that `secrets.json` holds and the keychain lacks into the
+ * keychain: it writes the item, reads it back, and only then removes it from
+ * the file, so a crash between two steps leaves the value in at least one
+ * store, and the next start, which finds the same value in both, finishes the
+ * move. When both hold an item with different values, the keychain's wins
+ * and the file is left as it is. Logs item names, never values.
+ * @param {{ file: FileSecretStore, keychain: SecretStore, logger: BootstrapLogger }} input
+ * @returns {Set<string>} The items the move failed for, whose value stays in the file.
+ */
+export function moveSecretsToKeychain({ file, keychain, logger }) {
+  /** @type {Set<string>} */
+  const failed = new Set();
+  for (const { item } of Object.values(SECRETS)) {
+    const value = file.get(item);
+    if (!value) continue;
+    try {
+      const existing = keychain.get(item);
+      if (existing && existing !== value) {
+        log(logger, "warn", "secret_conflict", { item, kept: "keychain" });
+        continue;
+      }
+      if (!existing) {
+        keychain.set(item, value);
+        if (keychain.get(item) !== value) {
+          throw new Error("the keychain returned another value on read-back");
+        }
+      }
+      file.remove(item);
+      log(logger, "info", "secret_moved_to_keychain", { item });
+    } catch (error) {
+      failed.add(item);
+      log(logger, "warn", "secret_move_failed", {
+        item,
+        error: {
+          code: "SECRET_MOVE_FAILED",
+          message: error instanceof Error ? error.message : String(error),
+        },
+      });
+    }
+  }
+  return failed;
+}
+
+/**
+ * The store this start keeps the secrets in. Without a keychain it is
+ * `secrets.json`. With one, an install that is not fresh first moves what the
+ * file holds into the keychain; an item whose move failed is read from the
+ * file until a later start moves it.
+ * @param {{ dir: string, keychain: SecretStore | null, fresh: boolean, logger: BootstrapLogger }} input
+ * @returns {SecretStore}
+ */
+export function secretStore({ dir, keychain, fresh, logger }) {
+  const file = fileSecretStore(dir);
+  if (!keychain) return file;
+  if (fresh) return keychain;
+  const failed = moveSecretsToKeychain({ file, keychain, logger });
+  if (failed.size === 0) return keychain;
+  return {
+    kind: "file",
+    get: (item) => (failed.has(item) ? file.get(item) : keychain.get(item)),
+    set: keychain.set,
   };
 }
 
@@ -400,7 +476,7 @@ export function bootstrap({
   const fresh = !existsSync(dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   restrictIdentityFiles(path.dirname(dir));
-  const store = keychain ?? fileSecretStore(dir);
+  const store = secretStore({ dir, keychain, fresh, logger });
   const secrets = ensureSecrets(store, fresh);
   log(logger, "info", "secrets_ready", { store: store.kind, fresh });
 

@@ -52,7 +52,7 @@ function access(
 }
 
 describe("the Backup group on Account → About", () => {
-  // AC 15-18
+  // AC 15-19
   it("is offered only in the desktop app, to an owner of the open workspace", () => {
     const bridge = shell();
     const local = "http://127.0.0.1:7879";
@@ -78,7 +78,7 @@ describe("the Backup group on Account → About", () => {
     expect(desktopShell({ phDesktop: bridge })).toBe(bridge);
   });
 
-  // AC 15-18
+  // AC 15-19
   it("shows nothing of the backup without access", () => {
     render(<AccountAbout api={new FakeIndexApi()} />);
     expect(
@@ -89,7 +89,7 @@ describe("the Backup group on Account → About", () => {
     ).toBeNull();
   });
 
-  // AC 15-18
+  // AC 15-19
   it("shows the data folder and the last backup, and backs up into the folder picked", async () => {
     const bridge = shell();
     const backup = access(bridge);

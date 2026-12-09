@@ -172,8 +172,8 @@ function restoreText({ version, storesVersion }) {
 
 This folder holds a copy of the app's data folder (.ph), taken with the app's
 stores closed. It holds the app's signing key: keep it as private as the
-app's own folder. It doesn't hold the GitHub token key, so GitHub is
-connected again after a restore.
+app's own folder. It doesn't hold the GitHub token key, which stays in this
+computer's keychain: restored elsewhere, GitHub is connected again.
 
 Restore by hand (docs/specs/15-deployment-and-operations.md, "Desktop backup"):
 
@@ -186,7 +186,9 @@ Restore by hand (docs/specs/15-deployment-and-operations.md, "Desktop backup"):
    On Windows:
      robocopy "<this folder>\\.ph" "<data folder>\\.ph" /E
 4. Start Issueyard ${release} or newer.
-5. Connect each GitHub connection again in the workspace's GitHub settings.
+5. On another computer or in another folder, connect each GitHub connection
+   again in the workspace's GitHub settings. On the same computer and in the
+   same folder, GitHub keeps working.
 
 Start only one desktop from one backup: two would sign as one bot.
 `;

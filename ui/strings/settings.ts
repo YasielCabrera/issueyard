@@ -94,7 +94,7 @@ export const settingsStrings = {
   "settings.account.about.backup.confirm.restart":
     "Issueyard restarts its local server to copy the data with its stores closed, so sync and agents pause for a moment. There is {size} to copy.",
   "settings.account.about.backup.confirm.private":
-    "The backup holds this app's signing key, so keep it as private as this computer. It doesn't hold the GitHub token key: after a restore, connect GitHub again.",
+    "The backup holds this app's signing key, so keep it as private as this computer. It doesn't hold the GitHub token key, which stays in this computer's keychain: restored on another computer, GitHub is connected again.",
   "settings.account.about.backup.confirm.choose": "Choose folder…",
   "settings.account.about.backup.restarting":
     "Backing up. Issueyard is restarting its local server…",

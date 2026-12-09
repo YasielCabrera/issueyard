@@ -152,7 +152,7 @@ describe("the desktop backup", () => {
     );
   });
 
-  // AC 15-19
+  // AC 15-20
   it("copies the stores, attachments, identity and install record at the next start, and leaves out the secrets and copies", async () => {
     await desktopData();
     ask();
@@ -219,7 +219,7 @@ describe("the desktop backup", () => {
     expect(state.dataDir).toBe(path.dirname(phDir));
   }, 30_000);
 
-  // AC 15-19
+  // AC 15-20
   it("makes the backup in the bootstrap, before the pre-update copy", async () => {
     await desktopData();
     writeFileSync(
@@ -251,7 +251,7 @@ describe("the desktop backup", () => {
     ).toBe("0.9.0");
   }, 30_000);
 
-  // AC 15-20
+  // AC 15-21
   it("records a failed backup, leaves no finished folder, and the start goes on", async () => {
     await desktopData();
     const gone = path.join(root, "unplugged");
@@ -286,7 +286,7 @@ describe("the desktop backup", () => {
     });
   }, 30_000);
 
-  // AC 15-20
+  // AC 15-21
   it("refuses a disk without room and a folder inside the data folder", async () => {
     await desktopData();
     expect(

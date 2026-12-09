@@ -24,7 +24,7 @@ export type JobResult = {
   checks: CheckResult[];
 };
 
-/** The `criteria` job of 16 "CI jobs". */
+/** The `criteria` check of 16 "CI jobs". */
 export function runCriteriaJob(
   root: string,
   options: JobOptions = {},

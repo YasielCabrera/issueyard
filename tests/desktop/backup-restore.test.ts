@@ -1,9 +1,9 @@
 /** @module-tag slow */
-// 15 criteria 19 and 21 on the desktop host in CI mode: a seeded desktop asks
+// 15 criteria 20 and 22 on the desktop host in CI mode: a seeded desktop asks
 // for a backup, the next start makes it, and a fresh data folder restored
 // from it by hand starts with the same bot key and the same data. The shell's
 // restart is the test's stop and start here; the window half is on the
-// release checklist (15-22). Three stack starts, so it runs locally and in
+// release checklist (15-23). Three stack starts, so it runs locally and in
 // the nightly `slow` job. Opt-in like stack.test.ts: `pnpm test:desktop`
 // sets ISSUEYARD_STACK_TESTS=1.
 import {
@@ -93,8 +93,8 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       });
     }
 
-    // AC 15-19
-    // AC 15-21
+    // AC 15-20
+    // AC 15-22
     it(
       "makes the backup at the next start, and a folder restored from it starts with the same key and data",
       async () => {

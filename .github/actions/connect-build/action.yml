@@ -1,0 +1,49 @@
+name: Build Connect
+description: The Connect build and `ph build` (tests/desktop/stack.ts --build-only), from the cache when none of their inputs changed.
+inputs:
+  save:
+    description: Whether this job saves a build it made. One job of a run saves; the others only restore, so a miss costs them no upload.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # Every tracked file but the tests, docs and spikes, which no build input
+    # imports, and the script that runs the build. About 40% of commits leave
+    # all of them alone. The Node major, not the patch release: runner images
+    # differ in the patch (24.22.3 and 24.23.0 in one run), which doesn't
+    # change the bundle.
+    - id: inputs
+      shell: bash
+      run: |
+        hash=$({
+          cat .node-version
+          git ls-files -s -- . ':!tests' ':!docs' ':!spikes' ':!.github' ':!*.md'
+          git ls-files -s -- tests/desktop/stack.ts
+        } | sha256sum | cut -c1-40)
+        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          .ph/connect-build
+          .ph/ui
+          dist
+        key: connect-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.hash }}
+    # The checkout's files are newer than the restored build, so the stamp
+    # tells tests/desktop/stack.ts the build is current.
+    - if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        mkdir -p .ph/ci-stacks
+        date -u +%FT%TZ > .ph/ci-stacks/build-stamp
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: node tests/desktop/stack.ts --build-only
+    - if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          .ph/connect-build
+          .ph/ui
+          dist
+        key: ${{ steps.cache.outputs.cache-primary-key }}

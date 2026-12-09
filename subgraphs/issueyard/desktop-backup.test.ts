@@ -51,7 +51,7 @@ async function codeOf(response: Response) {
 const requestFile = () => path.join(dir, "backup-request.json");
 
 describe("the desktop backup routes", () => {
-  // AC 15-17
+  // AC 15-18
   it("answer only the install's owner, from the Connect origin", async () => {
     const unclaimed = handleBackup(
       "status",
@@ -97,7 +97,7 @@ describe("the desktop backup routes", () => {
     });
   });
 
-  // AC 15-17
+  // AC 15-18
   it("refuse a destination that is relative, missing or inside the data folder, and write no request", async () => {
     claimInstall(dir, OWNER, new Date());
     for (const where of [
@@ -114,7 +114,7 @@ describe("the desktop backup routes", () => {
     expect(existsSync(requestFile())).toBe(false);
   });
 
-  // AC 15-17
+  // AC 15-18
   it("write the request the next start acts on", async () => {
     claimInstall(dir, OWNER, new Date());
     const accepted = request({ destination });

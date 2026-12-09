@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe("a token the store's key can't read", () => {
-  // AC 15-21
+  // AC 15-22
   it.each(["APP_USER", "PERSONAL_TOKEN"])(
     "counts as lost for %s, so its connection reads Reconnect needed",
     async (kind) => {
