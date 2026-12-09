@@ -194,6 +194,159 @@ describe("desktop bootstrap plugin", () => {
     ).toThrow(/ISSUEYARD_SWITCHBOARD_PORT/);
   });
 
+  describe("moving the secrets from the file to the keychain", () => {
+    const secretsFile = () => path.join(dir, "secrets.json");
+    /** @returns {Record<string, string>} */
+    const fileItems = () => JSON.parse(readFileSync(secretsFile(), "utf8"));
+    /** @param {string[]} lines @param {string} event */
+    const events = (lines, event) =>
+      lines.filter((line) => line.includes(`"event":"${event}"`));
+
+    /** An install that kept its secrets in the file: a start without a keychain. */
+    function startedOnFile() {
+      const { result } = start();
+      return { secrets: result.secrets, items: fileItems() };
+    }
+
+    // AC 15-17
+    it("moves both secrets into the keychain, deletes the file, and logs no value", () => {
+      const before = startedOnFile();
+      const keychain = memoryKeychain();
+      const { result, env, config, lines } = start({ keychain });
+      expect(result.secrets).toEqual(before.secrets);
+      expect(result.store).toBe("keychain");
+      expect(keychain.items).toEqual(before.items);
+      expect(existsSync(secretsFile())).toBe(false);
+      expect(env.ISSUEYARD_TOKEN_KEY).toBe(before.secrets.tokenKey);
+      expect(config.attachments.urlSigningSecret).toBe(
+        before.secrets.attachmentSigning,
+      );
+      expect(events(lines, "secret_moved_to_keychain")).toHaveLength(2);
+      const logged = lines.join("\n");
+      for (const value of Object.values(before.items)) {
+        expect(logged).not.toContain(value);
+      }
+    });
+
+    // AC 15-17
+    it("finishes a move that a crash interrupted after the keychain write", () => {
+      const before = startedOnFile();
+      // The crash came after the token key reached the keychain and before
+      // the file lost it.
+      const keychain = memoryKeychain({
+        [SECRETS.tokenKey.item]: before.items[SECRETS.tokenKey.item],
+      });
+      const { result } = start({ keychain });
+      expect(result.secrets).toEqual(before.secrets);
+      expect(keychain.items).toEqual(before.items);
+      expect(existsSync(secretsFile())).toBe(false);
+    });
+
+    // AC 15-17
+    it("finishes a move that a crash interrupted after the first item left the file", () => {
+      const before = startedOnFile();
+      const signing = SECRETS.attachmentSigning.item;
+      const keychain = memoryKeychain({ [signing]: before.items[signing] });
+      writeFileSync(
+        secretsFile(),
+        JSON.stringify({
+          [SECRETS.tokenKey.item]: before.items[SECRETS.tokenKey.item],
+        }),
+      );
+      const { result } = start({ keychain });
+      expect(result.secrets).toEqual(before.secrets);
+      expect(keychain.items).toEqual(before.items);
+      expect(existsSync(secretsFile())).toBe(false);
+    });
+
+    // AC 15-17
+    it.each([
+      [
+        "the keychain write throws",
+        () => {
+          throw new Error("keychain locked");
+        },
+      ],
+      [
+        "the keychain reads back another value",
+        /** @param {Record<string, string>} items @param {string} item */
+        (items, item) => {
+          items[item] = "mangled";
+        },
+      ],
+    ])(
+      "keeps the file's value when %s, and moves it at a later start",
+      (_, failingSet) => {
+        const before = startedOnFile();
+        const broken = memoryKeychain();
+        broken.set = (item) => failingSet(broken.items, item);
+        const { result, lines } = start({ keychain: broken });
+        expect(result.secrets).toEqual(before.secrets);
+        expect(result.store).toBe("file");
+        expect(fileItems()).toEqual(before.items);
+        expect(events(lines, "secret_move_failed")).toHaveLength(2);
+
+        const keychain = memoryKeychain();
+        const later = start({ keychain });
+        expect(later.result.secrets).toEqual(before.secrets);
+        expect(keychain.items).toEqual(before.items);
+        expect(existsSync(secretsFile())).toBe(false);
+      },
+    );
+
+    // AC 15-17
+    it("reads the keychain at a restart after the move, and moves nothing", () => {
+      const before = startedOnFile();
+      const keychain = memoryKeychain();
+      start({ keychain });
+      const { result, lines } = start({ keychain });
+      expect(result.secrets).toEqual(before.secrets);
+      expect(result.store).toBe("keychain");
+      expect(events(lines, "secret_moved_to_keychain")).toHaveLength(0);
+      expect(existsSync(secretsFile())).toBe(false);
+    });
+
+    // AC 15-17
+    it("keeps the keychain's value and leaves the file's item when the two differ", () => {
+      const before = startedOnFile();
+      const token = SECRETS.tokenKey.item;
+      const keychain = memoryKeychain({ [token]: "keychain-token-key" });
+      const { result, lines } = start({ keychain });
+      expect(result.secrets.tokenKey).toBe("keychain-token-key");
+      expect(result.secrets.attachmentSigning).toBe(
+        before.secrets.attachmentSigning,
+      );
+      expect(fileItems()).toEqual({ [token]: before.items[token] });
+      const conflicts = events(lines, "secret_conflict");
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0]).toContain(token);
+      expect(lines.join("\n")).not.toContain(before.items[token]);
+      expect(lines.join("\n")).not.toContain("keychain-token-key");
+    });
+
+    // AC 15-17
+    it("creates new secrets in the keychain on a fresh install, and moves nothing", () => {
+      const keychain = memoryKeychain();
+      const { result, lines } = start({ keychain });
+      expect(result.store).toBe("keychain");
+      expect(keychain.items[SECRETS.tokenKey.item]).toBe(
+        result.secrets.tokenKey,
+      );
+      expect(events(lines, "secret_moved_to_keychain")).toHaveLength(0);
+      expect(existsSync(secretsFile())).toBe(false);
+    });
+
+    // AC 15-17
+    it("keeps using the file while there is no keychain", () => {
+      const before = startedOnFile();
+      const { result, lines } = start();
+      expect(result.secrets).toEqual(before.secrets);
+      expect(result.store).toBe("file");
+      expect(fileItems()).toEqual(before.items);
+      expect(events(lines, "secret_moved_to_keychain")).toHaveLength(0);
+    });
+  });
+
   describe("the stores across releases", () => {
     const phDir = () => path.dirname(dir);
     const previous = (/** @type {string} */ from) =>
