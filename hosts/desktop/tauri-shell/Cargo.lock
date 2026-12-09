@@ -1827,6 +1827,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "issueyard"
+version = "0.1.0"
+dependencies = [
+ "ph-desktop-shell",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-shell",
+ "tauri-plugin-single-instance",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4237,18 +4249,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "issueyard"
-version = "0.1.0"
-dependencies = [
- "ph-desktop-shell",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-shell",
- "tauri-plugin-single-instance",
 ]
 
 [[package]]
