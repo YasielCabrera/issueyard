@@ -52,7 +52,7 @@ The visual parity tests compare against stored reference screenshots ([12](12-de
 
 ## Reference machine
 
-Performance budgets ([06](06-views-and-navigation.md#performance-budgets), [13](13-open-questions.md#product-questions) P19) are measured on a fixed CI runner class (4 vCPU, 8 GB, the same class every run) with budgets scaled once from the 2020-class laptop baseline by a factor the first calibration run records in `tests/perf/calibration.json`. A budget fails on three consecutive runs over it, so one noisy run doesn't block.
+Performance budgets ([06](06-views-and-navigation.md#performance-budgets), [13](13-open-questions.md#product-questions) P19) are measured on a fixed CI runner class (4 vCPU, 8 GB, the same class every run) with budgets scaled once from the 2020-class laptop baseline by a factor the first calibration run records in `tests/perf/calibration.json`. A budget fails on three consecutive runs over it, so one noisy run doesn't block. Until the budgets are tuned for GitHub's runners, whose speed varies from host to host, a row that stays over its budget prints a warning and doesn't fail the job, by the product owner's decision of 2026-12-08. `TICKET_LANDIA_ENFORCE_BUDGETS=1` makes it fail, and the same variable governs criterion 1's 10-minute `pnpm test`.
 
 ## Milestone tags on criteria
 

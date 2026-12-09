@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 /**
  * Timing for the server rows of 06 "Performance budgets". A budget fails on
  * three consecutive runs over it (16 "Reference machine"): a run over budget
@@ -81,6 +82,21 @@ export async function withinBudget(
   };
   report(verdict);
   return verdict;
+}
+
+/**
+ * Holds a verdict to its budget. Until the budgets are tuned for the
+ * reference runner, an overrun warns instead of failing (the product owner,
+ * 2026-12-08); TICKET_LANDIA_ENFORCE_BUDGETS=1 makes it fail.
+ */
+export function expectWithinBudget(verdict: Verdict) {
+  const value = verdict.runs.at(-1)![verdict.stat];
+  if (process.env.TICKET_LANDIA_ENFORCE_BUDGETS === "1")
+    expect(value).toBeLessThanOrEqual(verdict.budgetMs);
+  else if (value > verdict.budgetMs)
+    console.log(
+      `::warning::${verdict.scenario}: ${verdict.stat} ${value.toFixed(1)} ms, over its ${verdict.budgetMs} ms budget`,
+    );
 }
 
 /** Every verdict of every run, one JSON object a line; the `perf` job uploads it. */

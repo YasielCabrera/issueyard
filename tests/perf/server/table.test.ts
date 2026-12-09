@@ -5,7 +5,12 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { TicketQueryInput } from "../../../subgraphs/ticket-landia/reads.js";
 import { openDataset, type Dataset } from "./dataset.js";
-import { resolver, ticketQuery, withinBudget } from "./measure.js";
+import {
+  resolver,
+  ticketQuery,
+  withinBudget,
+  expectWithinBudget,
+} from "./measure.js";
 
 const BUDGET_MS = 100;
 const PAGE = 200;
@@ -58,6 +63,6 @@ it.each([
       "max",
       () => walk(query),
     );
-    expect(verdict.runs.at(-1)!.max).toBeLessThanOrEqual(BUDGET_MS);
+    expectWithinBudget(verdict);
   },
 );

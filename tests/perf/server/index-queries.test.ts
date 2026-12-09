@@ -2,9 +2,15 @@
 // 06 "Performance budgets": `listTickets` and `ticketGroups` p95 ≤ 100 ms on
 // 10,000 tickets, for the requests the views send (06 "What each layout
 // requests") in workspace and project scope.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { openDataset, type Dataset } from "./dataset.js";
-import { resolver, sample, ticketQuery, withinBudget } from "./measure.js";
+import {
+  resolver,
+  sample,
+  ticketQuery,
+  withinBudget,
+  expectWithinBudget,
+} from "./measure.js";
 
 const BUDGET_MS = 100;
 const ROW = "listTickets and ticketGroups, 10,000 tickets";
@@ -80,7 +86,7 @@ describe("listTickets on 10,000 tickets", () => {
       "p95",
       () => sample(call),
     );
-    expect(verdict.runs.at(-1)!.p95).toBeLessThanOrEqual(BUDGET_MS);
+    expectWithinBudget(verdict);
   });
 });
 
@@ -124,6 +130,6 @@ describe("ticketGroups on 10,000 tickets", () => {
       "p95",
       () => sample(call),
     );
-    expect(verdict.runs.at(-1)!.p95).toBeLessThanOrEqual(BUDGET_MS);
+    expectWithinBudget(verdict);
   });
 });

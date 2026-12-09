@@ -5,7 +5,12 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { fullTextAvailable } from "../../../processors/ticket-index/full-text.js";
 import { openDataset, type Dataset } from "./dataset.js";
-import { resolver, sample, withinBudget } from "./measure.js";
+import {
+  resolver,
+  sample,
+  withinBudget,
+  expectWithinBudget,
+} from "./measure.js";
 
 let dataset: Dataset;
 let api: ReturnType<typeof resolver>;
@@ -59,7 +64,7 @@ it("full-text searchTickets: p95 within 50 ms", async () => {
     "p95",
     () => everyQuery("full-text"),
   );
-  expect(verdict.runs.at(-1)!.p95).toBeLessThanOrEqual(50);
+  expectWithinBudget(verdict);
 });
 
 it("degraded searchTickets: p95 within 300 ms", async () => {
@@ -70,5 +75,5 @@ it("degraded searchTickets: p95 within 300 ms", async () => {
     "p95",
     () => everyQuery("degraded"),
   );
-  expect(verdict.runs.at(-1)!.p95).toBeLessThanOrEqual(300);
+  expectWithinBudget(verdict);
 });

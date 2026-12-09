@@ -244,10 +244,10 @@ M10 holds only the criteria whose whole content is a time or size budget: [06 cr
 Exit: the `perf` job passes every CI budget, `pnpm test` runs in under 10 minutes on the reference machine, and `MILESTONE` is 10.
 
 Status on 2026-12-08: both criteria have tests, so `MILESTONE=10 pnpm criteria` reports none missing. `MILESTONE` stays 9 until the reference machine has run them.
-- **06-26.** `tests/perf/server` times the index queries on PGlite snapshots of the 2,000 and 10,000-ticket datasets, and `tests/perf/ui` times the browser rows. The `perf` job runs them as two shards. Every CI row passes on a 14-core laptop under load.
+- **06-26.** `tests/perf/server` times the index queries on PGlite snapshots of the 2,000 and 10,000-ticket datasets, and `tests/perf/ui` times the browser rows. The `perf` job runs them as two shards. Every CI row passes on a 14-core laptop under load. On GitHub's 4-vCPU runners, some rows pass on one host and fail on a slower one. Since 2026-12-08, an overrun warns there instead of failing (16 "Reference machine"); tuning for the runners comes next.
 - **What the tuning changed.** `ticketGroups` answers in one windowed query instead of one query per group. The index analyzes its tables as it grows, because PGlite has no autovacuum. Full-text search ranks before it reads snippets. Live refresh coalesces on the leading edge, so one drop reaches another open view in about 0.7 s instead of 1.1 to 1.5 s.
 - **A Connect bug the browser rows found.** Connect sent `Authorization` in the `indexChanges` connection payload, where reactor-api reads `authorization`. Live refresh and the inbox count had silently fallen back to polling.
-- **16-1.** `pnpm test:duration` times a whole `pnpm test` in the nightly `slow` job. On the same laptop the suite took 11.5 minutes on a quiet run and 15.7 minutes with other containers busy. The reference machine's numbers decide 16-1. Until the suite meets it, the product owner accepted on 2026-12-08 that a run over 10 minutes warns instead of failing; `TICKET_LANDIA_ENFORCE_SUITE_BUDGET=1` makes it fail again.
+- **16-1.** `pnpm test:duration` times a whole `pnpm test` in the nightly `slow` job. On the same laptop the suite took 11.5 minutes on a quiet run and 15.7 minutes with other containers busy. The reference machine's numbers decide 16-1. Until the suite meets it, the product owner accepted on 2026-12-08 that a run over 10 minutes warns instead of failing; `TICKET_LANDIA_ENFORCE_BUDGETS=1` makes it fail again.
 
 ## Order and overlap
 

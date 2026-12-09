@@ -40,8 +40,11 @@ export async function withinBudget(
     `${JSON.stringify({ at: new Date().toISOString(), scenario, budget, runs })}\n`,
   );
   const within = runs.some((r) => r.value <= budget.max);
-  expect(
-    within,
-    `${scenario}: ${runs.map((r) => r.value).join(", ")} ${budget.unit}, budget ${budget.max}`,
-  ).toBe(true);
+  const summary = `${scenario}: ${runs.map((r) => r.value).join(", ")} ${budget.unit}, budget ${budget.max}`;
+  // Until the budgets are tuned for the reference runner, an overrun warns
+  // instead of failing (the product owner, 2026-12-08);
+  // TICKET_LANDIA_ENFORCE_BUDGETS=1 makes it fail.
+  if (process.env.TICKET_LANDIA_ENFORCE_BUDGETS === "1")
+    expect(within, summary).toBe(true);
+  else if (!within) console.log(`::warning::${summary}`);
 }

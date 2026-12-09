@@ -4,7 +4,13 @@
 // and first 50 cards in one request (06 "What each layout requests").
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { openDataset, type Dataset } from "./dataset.js";
-import { resolver, sample, ticketQuery, withinBudget } from "./measure.js";
+import {
+  resolver,
+  sample,
+  ticketQuery,
+  withinBudget,
+  expectWithinBudget,
+} from "./measure.js";
 
 const BUDGET_MS = 150;
 
@@ -29,5 +35,5 @@ it("the 2,000-ticket board's ticketGroups with first pages: p95 within 150 ms", 
     "p95",
     () => sample(() => api.ticketGroups(query, 50)),
   );
-  expect(verdict.runs.at(-1)!.p95).toBeLessThanOrEqual(BUDGET_MS);
+  expectWithinBudget(verdict);
 });

@@ -8,7 +8,7 @@
 //
 // The product owner accepted on 2026-12-08 that the suite may run over 10
 // minutes until the tuning pass meets 16-1: over the limit, the test warns
-// with the time and the slowest files. TICKET_LANDIA_ENFORCE_SUITE_BUDGET=1
+// with the time and the slowest files. TICKET_LANDIA_ENFORCE_BUDGETS=1
 // makes the limit fail it again.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -18,7 +18,7 @@ import { expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../..");
 const LIMIT_MS = 10 * 60_000;
-const ENFORCED = process.env.TICKET_LANDIA_ENFORCE_SUITE_BUDGET === "1";
+const ENFORCED = process.env.TICKET_LANDIA_ENFORCE_BUDGETS === "1";
 
 type Report = {
   success: boolean;
