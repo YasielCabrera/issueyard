@@ -1,3 +1,5 @@
+<p align="center"><img src="ui/assets/brand/icon_192x192.png" alt="" width="96" height="96"></p>
+
 # Issueyard
 
 An issue tracker for people and coding agents. People use a local app that works offline. Agents use an MCP server. Issues sync both ways with GitHub issues.
