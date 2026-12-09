@@ -253,12 +253,51 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | Attachment bytes | S3 versioning and replication | None |
 | Bot identity | `/data/.ph/.keypair.json` and `/data/.ph/.renown.json`, copied to the deployment's secret store when created and at each renewal | None. A lost keypair costs a `SET_SWITCHBOARD` per workspace ([A lost or changed key](#a-lost-or-changed-key)) |
 | Environment secrets | `ISSUEYARD_TOKEN_KEY`, the GitHub App private key, the webhook secret and the privacy secret, in the secret store | None. Without the token key, every GitHub connection is connected again |
-| Desktop owned workspaces | The user's own machine backup of the user data dir; the app shows "Back up this folder" with the folder's path under Settings → Account → About. The folder holds the stores, the host keypair and its credential. The two keychain items are not in it | Advice only. A desktop that owns workspaces and dies loses what no Connect or replica holds. A restore without the keychain items asks for GitHub to be connected again |
+| Desktop owned workspaces | **Back up now** under Settings → Account → About, which copies the data folder, the host keypair and its credential included, into a folder the owner picks ([Desktop backup](#desktop-backup)). The user's own machine backup of the user data dir also works. **Back up now** leaves out the two per-install secrets | Everything since the last backup: a desktop that owns workspaces and dies loses what no backup, Connect or replica holds. A restore makes new secrets, so each GitHub connection is connected again |
 | Replicas | Nothing; a replica rebuilds from its owner | None |
 
 Restore: restore both databases from the same point in time and the bot identity files into the volume, start the Switchboard, check that `serverInfo.appKey` is the key the workspaces name, run the index rebuild ([02](02-architecture.md#side-effects)), then let Connects and replicas push the operations they hold that the owner lost; those arrive like any sync. Operations the owner had acknowledged but lost can't be told apart from new ones, which is why the two databases are restored together and the interval is short.
 
 The restore drill runs before each hosted release, from M9, and includes the keys: one run restores the identity files and expects every job to resume, and one run starts with a new keypair and expects every workspace to stay idle until an owner confirms the new key.
+
+### Desktop backup
+
+A desktop is the only copy of the workspaces it owns until they move to a cloud home, so its owner can back it up by hand. It is a safety copy, made when the owner asks; the restore is by hand, and an in-app restore is not built (the product owner decides it first).
+
+**Who.** The install owner: the address in the install record, which is the desktop's only admin and the owner of the workspaces it creates. Settings → Account → About shows the backup only in the desktop app, which a page knows from the shell's bridge, `window.phDesktop`, together with a default drive on loopback, and only to an owner of the open workspace. A browser, a hosted Connect and a headless `ph run desktop` show nothing. The two routes, `GET` and `POST /api/issueyard/bootstrap/backup`, exist only where the bootstrap plugin ran (`ISSUEYARD_DESKTOP=1`), as the claim route does, and answer only the install owner from the Connect origin. Without a token the answer is 401 `UNAUTHENTICATED`, for another address 403 `NOT_OWNER`, and for another origin 403 `ORIGIN_NOT_ALLOWED`.
+
+**What a backup holds.** Paths are relative to `${userData}/.ph`.
+
+| Item | In the backup | Why |
+|---|---|---|
+| `reactor-storage` and `read-storage` | Yes, both from one point in time | Every document, and the read model's tables that can't be rebuilt: notifications, agent calls, invites, devices, attachment links and the encrypted GitHub tokens ([03](03-domain-model.md#switchboard-private-tables)) |
+| `attachments` | Yes | The bytes the documents reference. On a desktop nothing else holds them |
+| `.keypair.json` and `.renown.json` | Yes | The bot's identity. Without it every workspace stays idle until an owner confirms a new key, and as built a new key works only on the same wallet ([A lost or changed key](#a-lost-or-changed-key)). It makes the backup as secret as the data folder: the backup's folders are mode `0700` and its files `0600`, and the page says to keep it private |
+| `issueyard/install.json`, `issueyard/version.json` and `issueyard/kept-credentials.json` | Yes | The admin, the release that last opened the stores, and the credentials the read model verifies offline |
+| `issueyard/secrets.json`, or the two keychain items | No | The token-store key and the attachment signing secret. A backup goes to the places a person chooses, synced folders among them, and with the key left out a lost backup doesn't give away the GitHub tokens it holds. Both are cheap to replace: the first start after a restore makes new ones, links signed with the old secret stop working, and each GitHub connection shows "Needs a connection" until an admin connects it again |
+| `issueyard/previous`, `run`, `logs`, lock files, `.partial` folders, the backup's own records and anything else | No | Copies, records of one run, or files a start makes again. The backup lists what it copies, so nothing that isn't in this table goes in it |
+
+**Where it goes.** To a folder the owner picks with the system's folder dialog, each time. The backup is a new folder in it, `issueyard-backup-<yyyymmdd>-<hhmmss>` in UTC, that holds `.ph` (the items above at the same paths), `backup.json` (the format version, the release that made it, the release that last opened the stores, the time, the size and the list of items) and `RESTORE.txt` (the steps under **Restore by hand**). It is a folder, not an archive, so a restore is a copy and needs no tool on any OS. The route refuses, with 400 `BACKUP_DESTINATION_INVALID` and the reason, a folder that isn't an absolute path to an existing folder, that the Switchboard can't write, that is inside `${userData}/.ph` (a copy there dies with the data folder and would be copied into the next backup), or whose disk has less free space than the items plus 10%. Another disk or a synced folder is the point, and the page says so.
+
+**How the copy is consistent.** The stores are PGlite data folders. A copy of an open store is consistent only if nothing writes to it while the copy runs, and Powerhouse gives no handle that pauses the read-model store: the Switchboard opens it inside reactor-api, and several clients share it. So the copy is made with both stores closed, at the same point of a start as the pre-update copy:
+
+1. The owner presses **Back up now**, confirms, and picks a folder. Connect sends it to `POST /api/issueyard/bootstrap/backup`, which checks it and writes the request, `${userData}/.ph/issueyard/backup-request.json`.
+2. Connect asks the shell to restart the stack (`restartStack` on the bridge). The shell stops it as it does at quit, so the Switchboard closes both stores and PGlite checkpoints them, and the window shows the loading page.
+3. The shell starts the stack. In `transformServerOptions`, before any store opens and before the pre-update copy, the bootstrap plugin reads the request and deletes it, so a start makes one attempt. It copies the items into `<name>.partial` in the chosen folder, checks that every copied file has its source's size, and renames the folder. It writes the outcome to `issueyard/last-backup.json` and logs `backup_made`, or on a failure records the reason and logs `backup_failed`. A failed backup never stops the start.
+4. When the stack is ready, the shell opens Settings → Account → About again, which shows when the last backup ran, its folder and size, or why it failed.
+
+The backup only reads the data folder. Its writes go to the chosen folder and to the request and outcome records. While the stack restarts, sync and agents pause, and the confirmation says so. A start that is killed during the copy leaves the `.partial` folder and no outcome, and the owner backs up again.
+
+**Restore by hand.**
+
+1. Quit Issueyard from the tray menu. Closing the window keeps it running.
+2. In the data folder that About shows, rename `.ph` to `.ph-before-restore`. Keep it until the restored app works.
+3. Copy the backup's `.ph` folder into the data folder. It is hidden on macOS and Linux, so use a terminal: `cp -Rp "<backup>/.ph" "<data folder>/"`. On Windows: `robocopy "<backup>\.ph" "<data folder>\.ph" /E`.
+4. Start the release that `backup.json` names, or a newer one. A newer release migrates the stores and keeps the pre-update copy, as [Upgrades and version skew](#upgrades-and-version-skew) says.
+5. The start makes new secrets. Connect each GitHub connection again in the workspace's GitHub settings.
+6. Connects and replicas that hold newer operations send them, as after a hosted restore.
+
+The same steps move a desktop to another computer, and the bot's key moves with it. Start only one desktop from one backup: two would sign as one bot.
 
 ## Upgrades and version skew
 
@@ -355,11 +394,18 @@ If something fails before step 9, the owner cancels in the dialog, or the operat
 14. [M7] Installing a release over the previous one, on a desktop that holds a seeded workspace, keeps every issue, comment and attachment, migrates the stores at the first start, and keeps a copy of the previous stores until the next successful start.
 15. [M7][manual] A person installs the release on a clean Windows machine and on a clean macOS machine, signs in with a wallet, creates a workspace and an issue, and connects an agent through `issueyard-mcp`, with no help and no hosted Switchboard.
 16. [M0] After the first sign-in and the claim, the desktop Switchboard's key is delegated to the signed-in address from the first-run page, with no terminal step and no restart. A document the Switchboard then writes as the bot reaches the signed-in Connect, signed by that address and the Switchboard's key. A document Connect creates reaches the Switchboard. A later first run with a valid credential starts no approval, and the delegation survives a restart.
+17. [M7] The backup routes exist only on a desktop Switchboard and answer only the install owner from the Connect origin: no token gets `UNAUTHENTICATED`, another address `NOT_OWNER`, another origin `ORIGIN_NOT_ALLOWED`. A destination that is missing, relative, inside `${userData}/.ph`, or on a disk without room gets `BACKUP_DESTINATION_INVALID`, and no request is written.
+18. [M7] Settings → Account → About shows **Back up now**, the data folder and the last backup only in the desktop app and only to an owner of the open workspace. A browser Connect, a hosted Connect, an admin and a member see none of it.
+19. [M7] A backup requested on a desktop data folder, then made at the next start, holds both stores, the attachments, the host keypair, its credential and the install record, and no secrets file or pre-update copy. Its stores open in PGlite with the rows of the live stores, and the files it read in the data folder are unchanged.
+20. [M7] A backup that fails, because the folder was removed or its disk is full, records the reason, logs `backup_failed`, leaves no finished backup folder, and the start goes on.
+21. [M7] A data folder restored from a backup by the steps of [Desktop backup](#desktop-backup) starts with the bot's key (`serverInfo.appKey`) and every document of the backup, and a GitHub token encrypted with the old key reads as "Needs a connection".
+22. [M7][manual] In the installed app on macOS and on Windows, **Back up now** opens the folder dialog, restarts the stack, comes back to About, and shows the new backup; the restore steps bring the workspace back on the same machine.
 
 ## Later
 
 - Multi-region hosted Switchboards and read replicas.
 - Zero-downtime deploys with two Switchboard processes behind one database (today: one process per workspace database).
 - Automated desktop backups of owned workspaces to the account's home.
+- An in-app restore of a desktop backup ([Desktop backup](#desktop-backup)); the product owner decides it before it is built.
 - A first-party hosted home.
 - Renewing a hosted bot's credential without a browser.
