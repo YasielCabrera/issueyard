@@ -184,12 +184,18 @@ jobs:
           LINUXDEPLOY_EXCLUDED_LIBRARIES: ${{ matrix.name == 'linux' && 'libc.musl-x86_64.so.1' || '' }}
         # A missing secret arrives as an empty variable, and Tauri treats a
         # set APPLE_CERTIFICATE as a certificate to import, even when empty.
+        #
+        # The runner vendors the stack with `npm install` and no lockfile, so
+        # npm resolves its dependencies as of the built commit: the three
+        # systems ship the same versions, and none published during the build.
         run: |
           for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID \
             APPLE_PASSWORD APPLE_TEAM_ID AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
             LINUXDEPLOY_EXCLUDED_LIBRARIES; do
             [[ -n "${!name}" ]] || unset "$name"
           done
+          npm_config_before="$(git log -1 --format=%cI)"
+          export npm_config_before
           pnpm exec ph-cli run desktop build
 
       # The runner only warns when it writes no feed; a release without one
