@@ -33,20 +33,7 @@
       "liveReload": false
     },
     "drives": {
-      "allowAddDrive": true,
       "defaultDrives": [],
-      "sections": {
-        "remote": {
-          "enabled": true,
-          "allowAdd": true,
-          "allowDelete": true
-        },
-        "local": {
-          "enabled": true,
-          "allowAdd": true,
-          "allowDelete": true
-        }
-      },
       "icons": null
     },
     "renown": {
