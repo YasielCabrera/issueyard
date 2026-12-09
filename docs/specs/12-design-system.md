@@ -339,7 +339,7 @@ The art style is **Low-poly Courtyard**: a low-poly, hand-painted harbor courtya
 
 There are two kinds:
 
-- **Wallpaper:** a 16:9 scene. It covers the first run and the invite page: full-bleed from 700 px, with the step's card at the start over the open sky from 900 px; below 700 px it is a band across the top that fades into `background`. The card is translucent `background` with a backdrop blur. The 404 shows it as a faded vignette above its text, Account → About as a banner above the title, and the desktop loading page behind its status line.
+- **Wallpaper:** a 16:9 scene. It covers the first run and the invite page: full-bleed from 700 px, with the step's card centred over it; below 700 px it is a band across the top that fades into `background`. The card is translucent `background` with a backdrop blur. The 404 shows it as a faded vignette above its text, Account → About as a banner above the title, and the desktop loading page behind its status line.
 - **Spot:** a 1:1 prop group in an empty, error, offline, permission or not-found state (§4.5). The meaning picks the spot:
 
 | Spot | Shown for |
