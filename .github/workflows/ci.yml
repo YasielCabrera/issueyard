@@ -9,15 +9,13 @@ name: CI
 on:
   push:
   workflow_dispatch:
-  schedule:
-    - cron: "0 3 * * *"
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  cancel-in-progress: true
 
 env:
   # The current milestone (16 "Milestone tags on criteria"). The pull request
@@ -31,7 +29,6 @@ env:
 
 jobs:
   check:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,7 +46,6 @@ jobs:
 
   unit:
     name: unit ${{ matrix.shard }}
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -67,7 +63,6 @@ jobs:
 
   api:
     name: api ${{ matrix.shard }}
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -83,7 +78,6 @@ jobs:
 
   sync:
     name: sync ${{ matrix.shard }}
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -101,7 +95,6 @@ jobs:
   # so each desktop shard gets at most one of the parity-screen files.
   e2e:
     name: e2e ${{ matrix.project }} ${{ matrix.shard }}
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -133,7 +126,6 @@ jobs:
   # One Connect build and `ph build`, then what reads them: the tokens suite
   # and the desktop host in CI mode.
   build:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -149,7 +141,6 @@ jobs:
   # one at a time, so no two measurements share the runner, and each suite
   # is its own shard so the Connect build and the seeding fit the job.
   perf:
-    if: github.event_name != 'schedule'
     name: perf ${{ matrix.suite }}
     # 16 "Reference machine": the same runner class every run.
     runs-on: ubuntu-latest
@@ -192,7 +183,6 @@ jobs:
       - run: scripts/ci/budget.sh
 
   criteria:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -213,7 +203,6 @@ jobs:
   # run takes minutes, so its tests are tagged slow and the `slow` job below
   # runs them; here tests/topology/run.sh only checks the compose file.
   topology:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -232,7 +221,7 @@ jobs:
   # The tests tagged slow, which every job above skips. With the jobs above,
   # a manual run is the whole suite.
   slow:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

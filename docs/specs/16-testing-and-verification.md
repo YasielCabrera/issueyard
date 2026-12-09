@@ -74,7 +74,7 @@ The current milestone is the `MILESTONE` value in the CI configuration (`.github
 
 ## CI jobs
 
-Each pull-request job finishes in under two minutes on GitHub's two-core runners, and stops at five. A test too long for that is tagged slow: the pull-request jobs skip it, a local run includes it, and the scheduled `slow` job runs it. AGENTS.md, "CI under two minutes", has the rules. The `unit`, `api`, `sync` and `e2e` jobs run as shards, each a share of the files.
+Each pull-request job finishes in under two minutes on GitHub's two-core runners, and stops at ten. A test too long for that is tagged slow: the pull-request jobs skip it, a local run includes it, and the `slow` job runs it on a manual run. AGENTS.md, "CI under two minutes", has the rules. The `unit`, `api`, `sync` and `e2e` jobs run as shards, each a share of the files.
 
 | Job | Runs | Fails when |
 |---|---|---|
@@ -88,7 +88,7 @@ Each pull-request job finishes in under two minutes on GitHub's two-core runners
 | `build` | One Connect build and `ph build`, then what reads them: token coverage, APCA contrast and the single-build stylesheet check ([12](12-design-system.md#8-acceptance-criteria)), and the `desktop` host's own suite (`pnpm test:desktop`) | Any token or pair out of range; a compiled stylesheet import; a failed `desktop` host test |
 | `perf` | Seeded 2,000 and 10,000 workspaces, recorded traces | A budget over on three consecutive runs |
 | `criteria` | Reads every numbered acceptance criterion in `docs/specs/*.md` with its tags and maps it to a test by id (`// AC 05-12`). Writes the release checklist from the `[manual]` criteria. Checks the error tables of 03, 05, 07 and 09 against `errors.json` ([17](17-engineering-conventions.md#error-catalog)). Runs the other checks 17 assigns to it: the JSX-literal script, the configuration keys read by code, the import boundaries | A criterion without a milestone tag; an automated criterion at or below `MILESTONE` without a test; a test id that names no criterion; an error in a spec table and not in `errors.json`, or the reverse |
-| `slow` | On the nightly schedule and on a manual run: the tests tagged slow, which the jobs above skip | A failure |
+| `slow` | On a manual run: the tests tagged slow, which the jobs above skip | A failure |
 | `nightly` | The staging run: every `[staging]` criterion at or below `MILESTONE`. The GitHub suite against the sandbox organization, which also re-records fixtures; from M8, the `staging` job: the `.staging.` tests of `tests/staging/` against the deployment at the secret `ISSUEYARD_STAGING_URL`, which passes with a notice when that secret is unset. The tests also read `ISSUEYARD_STAGING_TOKEN_OPERATOR`, `_ALLOWED` and `_OTHER` (fresh Renown tokens) and `ISSUEYARD_STAGING_COMPOSE` (the operator's `docker compose` command), as `deploy/rehearsal/README.md` lists; the workflow passes only the URL so far | A failure; a recording diff that changes a passing test |
 
 ## Spikes
