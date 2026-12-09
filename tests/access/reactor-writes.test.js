@@ -311,6 +311,24 @@ describe("reactor subgraph writes", () => {
             (await driveName(sb, id)) === "renamed by mia through sync",
           "mia's synced write reaches the Switchboard",
         );
+
+        // The push carries a new child edge, which the Switchboard checks
+        // with assertCanWriteCanonical, one of the gated checks.
+        const child = await peer.client.read.newDocument(
+          "powerhouse/document-drive",
+          { name: "created by mia through sync" },
+        );
+        await (await peer.client.write.create(child, id)).readable;
+        await eventually(async () => {
+          const children = await sb.client.read
+            .getOutgoingRelationships(id, "child")
+            .catch(() => null);
+          return (
+            children?.results.some(
+              (document) => document.header.id === child.header.id,
+            ) ?? false
+          );
+        }, "mia's synced child document reaches the Switchboard under the drive");
       } finally {
         await peer.stop();
       }

@@ -110,7 +110,7 @@ describe("INIT_PLAN", () => {
     const schema = PlanV1.documentModel.global.specifications
       .at(-1)!
       .modules.flatMap((module) => module.operations)
-      .find((operation) => operation.name === "InitPlan")!.schema;
+      .find((operation) => operation.name === "INIT_PLAN")!.schema;
     for (const field of [
       "revision",
       "reviewStatus",
