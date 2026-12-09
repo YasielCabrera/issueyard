@@ -279,8 +279,6 @@ The steps and the GitHub secrets are in [release](../operations/release.md). The
 4. After the three builds pass, the publish job creates the release `v<version>`, not a draft, tagged at the built commit, with every file of the three `bundle/release/` folders. A failed build publishes nothing and claims no version.
 5. Installed apps find it at their next check, at start and daily.
 
-The same workflow runs nightly without the publish job, so a red night means a release would fail too.
-
 ## Monitoring
 
 | Signal | Source | Alert |

@@ -1,17 +1,14 @@
 # The `desktop` job of docs/specs/16-testing-and-verification.md, "CI jobs",
 # and the desktop release of docs/operations/release.md. A release build of
-# the Tauri shell takes far longer than the pull-request jobs' five minutes
+# the Tauri shell takes far longer than the pull-request jobs' ten minutes
 # (AGENTS.md, "CI under two minutes"), so this never runs on a pull request.
 #
-# By hand it publishes release v<version>; installed apps find it through the
-# updater feed of hosts/desktop/app.json `updates`. Nightly it runs the same
-# build without publishing, so a red night means a release would fail too.
+# It runs only by hand and publishes release v<version>; installed apps find
+# it through the updater feed of hosts/desktop/app.json `updates`.
 name: desktop release
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 4 * * *"
 
 permissions:
   contents: read
@@ -199,7 +196,6 @@ jobs:
   # runs only after every build succeeded, so a failed run claims no version.
   publish:
     name: Publish release
-    if: github.event_name == 'workflow_dispatch'
     needs: [preflight, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10

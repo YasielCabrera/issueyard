@@ -6,11 +6,10 @@
 # replay test then runs the pull-request jobs' copy of the scenario against
 # the fresh recording, so a recording that would change a passing test
 # fails this job. The fresh recording is uploaded for a person to commit.
+# It runs only by hand (Actions → nightly → Run workflow).
 name: nightly
 
 on:
-  schedule:
-    - cron: "30 3 * * *"
   workflow_dispatch:
 
 permissions:

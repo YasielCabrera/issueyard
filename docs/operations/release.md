@@ -31,8 +31,6 @@ Keep the private key out of the repository and out of messages. A lost key stran
 
 If any build fails, nothing is published and no version is used, so fix the cause and run the workflow again. Don't create a `vX.Y.Z` release or tag by hand: the next run would number its release after it. A draft release doesn't count.
 
-The same workflow runs every night without publishing. A failed night means the next release would fail too.
-
 ## Unsigned installers
 
 Until the Apple Developer ID and the Windows signing certificate exist, the macOS and Windows installers carry no OS signature, so the operating system warns about the first install. Updates come signed with the Tauri key, and the app checks that signature before it installs one. Tell users the following.
