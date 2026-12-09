@@ -1,33 +1,43 @@
 # Releasing the desktop app
 
-`.github/workflows/desktop-release.yml` builds Issueyard on Windows, macOS and Linux and publishes one GitHub release. Installed apps read that release's feed files and update themselves. The design and its guarantees are in [15, Releasing the desktop app](../specs/15-deployment-and-operations.md#releasing-the-desktop-app) and [14 §12](../specs/14-security.md#12-supply-chain-and-release).
+`.github/workflows/desktop-release.yml` builds Issueyard on Windows, macOS and Linux. Run with **Publish**, it publishes one GitHub release; without it, it only builds. Installed apps read that release's feed files and update themselves. The design and its guarantees are in [15, Releasing the desktop app](../specs/15-deployment-and-operations.md#releasing-the-desktop-app) and [14 §12](../specs/14-security.md#12-supply-chain-and-release).
 
 ## The GitHub secrets
 
-The workflow signs every update with the Tauri update key. Its public half is `updates.pubkey` in `hosts/desktop/app.json`. The private half is `~/.tauri/issueyard.key` on the lead's Mac, and its password is in `issueyard.key.password` beside it, both mode 600 and outside the repository. The key pair was made on 2026-12-08, before the first release, and the two repository secrets were set from those files the same day:
+The workflow signs every update with the Tauri update key. Its public half is `updates.pubkey` in `hosts/desktop/app.json`. The private half is `~/.tauri/ticket-landia.key` on the lead's Mac, and its password is in `ticket-landia.key.password` beside it, both mode 600 and outside the repository. The files keep the project's old name: the key was made before the rename to Issueyard. The key pair was made on 2026-12-08, before the first release, and the two repository secrets were set from those files the same day:
 
 ```sh
-gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/issueyard.key
-gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD < ~/.tauri/issueyard.key.password
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/ticket-landia.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD < ~/.tauri/ticket-landia.key.password
 ```
 
-Run the same two commands to set them again, for example in a new repository. Reading the files from stdin keeps the values out of the shell history and the terminal. Without both secrets, every run of the workflow, the nightly one included, stops in its first job and names the missing secret.
+Run the same two commands to set them again, for example in a new repository. Reading the files from stdin keeps the values out of the shell history and the terminal. Without both secrets, every run of the workflow stops in its first job and names the missing secret. Only the step that builds the desktop app receives them; `pnpm install` and the other steps don't.
 
 Keep the private key out of the repository and out of messages. A lost key strands every installed app: they accept updates signed by this key only, so their users would have to download a new installer by hand.
 
+## Build without publishing
+
+Run the workflow without **Publish** to build the installers of any branch, for example to try a change to the release itself or to install a build before releasing it:
+
+```sh
+gh workflow run desktop-release.yml --ref <branch>
+```
+
+Each system's files, the installers and the feed, are uploaded as the run artifact `desktop-<system>` and kept for 7 days. Nothing is published, and no version is claimed. The feed in the artifact points at the release the next published run would create, so an installed build of it can't update until that release exists.
+
 ## Cut a release
 
-1. Merge what ships to `main`.
+1. Merge what ships to `main`. Optional: build `main` without publishing first, and install each system's build.
 2. Optional: raise `version` in the root `package.json` to start a minor or major line, for example `1.1.0` or `2.0.0`. Without that, the release is the patch after the highest published `vX.Y.Z` release. The first release is `1.0.0`.
-3. Start the workflow on `main`, either from the Actions tab (**desktop release**, **Run workflow**) or with:
+3. Start the workflow on `main` with **Publish** on, either from the Actions tab (**desktop release**, **Run workflow**, tick **Publish**) or with:
 
    ```sh
-   gh workflow run desktop-release.yml --ref main
+   gh workflow run desktop-release.yml --ref main -f publish=true
    ```
 
-   The workflow refuses any other branch.
+   With **Publish** on, the workflow refuses any other branch.
 4. Wait for the run. It takes as long as the slowest of the three builds, up to the 60-minute timeout. When every build passes, the last job publishes release `v<version>`, tagged at the commit that was built. It holds each installer and one `latest-<os>-<arch>.json` per system.
-5. Installed apps find the update at their next check, at start and daily.
+5. Installed apps find the update at their next check: 20 seconds after they start, then every 4 hours while they stay open.
 
 If any build fails, nothing is published and no version is used, so fix the cause and run the workflow again. Don't create a `vX.Y.Z` release or tag by hand: the next run would number its release after it. A draft release doesn't count.
 

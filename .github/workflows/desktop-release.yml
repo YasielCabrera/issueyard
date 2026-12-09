@@ -3,12 +3,19 @@
 # the Tauri shell takes far longer than the pull-request jobs' ten minutes
 # (AGENTS.md, "CI under two minutes"), so this never runs on a pull request.
 #
-# It runs only by hand and publishes release v<version>; installed apps find
-# it through the updater feed of hosts/desktop/app.json `updates`.
+# It runs only by hand. With `publish` it releases v<version> from the default
+# branch, and installed apps find it through the updater feed of
+# hosts/desktop/app.json `updates`. Without it, it builds and uploads the
+# installers of any branch and publishes nothing.
 name: desktop release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (default branch only). Off builds the installers as run artifacts.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,12 +42,15 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Require the default branch
+      - name: Require the default branch to publish
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
-          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
-            echo "::error::Desktop releases are cut from $DEFAULT_BRANCH; this run selected $GITHUB_REF_NAME."
+          if [[ "$PUBLISH" != "true" ]]; then
+            echo "::notice::Build only: this run uploads the installers as artifacts and publishes no release."
+          elif [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Desktop releases are published from $DEFAULT_BRANCH; this run selected $GITHUB_REF_NAME."
             exit 1
           fi
 
@@ -61,7 +71,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -70,7 +80,7 @@ jobs:
             package.json
           sparse-checkout-cone-mode: false
       # The version script uses import.meta.main, newer than the runner's Node.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
@@ -102,35 +112,18 @@ jobs:
           - { name: linux, os: ubuntu-22.04 }
     env:
       VERSION: ${{ needs.preflight.outputs.version }}
-      # The desktop runner signs each installer for the updater and writes
-      # bundle/release/ with the feed file when this key is set.
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      # OS code signing, optional: scripts/ci/desktop-signing.sh turns each
-      # platform's on when its secrets exist (docs/roadmap.md, "What the
-      # product owner provides").
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-      TRUSTED_SIGNING_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
-      TRUSTED_SIGNING_ACCOUNT: ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}
-      TRUSTED_SIGNING_PROFILE: ${{ secrets.TRUSTED_SIGNING_PROFILE }}
+    # The secrets reach only the steps that read them, never `pnpm install`
+    # and its install scripts.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # Not ./.github/actions/setup: that action mounts a tmpfs, which only
       # Linux has.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -141,11 +134,26 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - name: Install the Windows signing tool
-        if: matrix.name == 'windows' && env.AZURE_CLIENT_SECRET != ''
-        run: cargo install trusted-signing-cli --locked
-      - name: OS signing configuration, when this platform's secrets exist
+
+      # OS code signing, optional: the script turns each platform's on when
+      # its secrets exist (docs/roadmap.md, "What the product owner
+      # provides").
+      - id: signing
+        name: OS signing configuration, when this platform's secrets exist
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          TRUSTED_SIGNING_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
+          TRUSTED_SIGNING_ACCOUNT: ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}
+          TRUSTED_SIGNING_PROFILE: ${{ secrets.TRUSTED_SIGNING_PROFILE }}
         run: scripts/ci/desktop-signing.sh ${{ matrix.name }}
+      - name: Install the Windows signing tool
+        if: matrix.name == 'windows' && steps.signing.outputs.signed == 'true'
+        run: cargo install trusted-signing-cli --locked
 
       # The installers, the feed, the Switchboard's serverInfo and the
       # bootstrap plugin all read the root package.json version, and the
@@ -154,7 +162,27 @@ jobs:
         run: npm pkg set "version=$VERSION"
       - run: pnpm exec ph-cli run connect build
       - run: pnpm exec ph-cli build
-      - run: pnpm exec ph-cli run desktop build
+      # The desktop runner signs each installer for the updater and writes
+      # bundle/release/ with the feed file when TAURI_SIGNING_PRIVATE_KEY is
+      # set.
+      - name: Build the desktop app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          # The staged stack holds @datadog/pprof's musl prebuilds, which
+          # linuxdeploy can't resolve on a glibc system, so it fails the
+          # AppImage. Node loads the glibc build; the musl one is never used.
+          LINUXDEPLOY_EXCLUDED_LIBRARIES: ${{ matrix.name == 'linux' && 'libc.musl-x86_64.so.1' || '' }}
+        run: pnpm exec ph-cli run desktop build
 
       # The runner only warns when it writes no feed; a release without one
       # never reaches an installed app.
@@ -184,7 +212,7 @@ jobs:
             }
           ' "${feeds[0]}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.name }}
           path: hosts/desktop/tauri-shell/target/release/bundle/release/*
@@ -196,13 +224,14 @@ jobs:
   # runs only after every build succeeded, so a failed run claims no version.
   publish:
     name: Publish release
+    if: inputs.publish
     needs: [preflight, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: desktop-*
           path: artifacts
