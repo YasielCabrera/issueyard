@@ -28,15 +28,17 @@ export default defineConfig({
       },
     ],
     ...(process.env.ISSUEYARD_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
-    // GitHub's runners have two cores, where Vitest's default is one worker.
-    // Two workers share them, so a test that does real work runs at half
-    // speed there. `pnpm test` also runs two workers next to the stacks the
-    // slow tests start, so both get 15 s instead of the 5 s default.
+    // CI runs one worker per vCPU of the runner (4 on a public repository's
+    // ubuntu-latest, 2 cores with SMT), where Vitest's default leaves one
+    // idle; the last two add 0-12%, as the suites are CPU-bound. A test
+    // that does real work there shares its core with the main process, and
+    // `pnpm test` runs its workers next to the stacks the slow tests start,
+    // so both get 15 s instead of the 5 s default.
     testTimeout: 15_000,
     // An afterAll that stops several reactors one by one ran past the 10 s
     // default under a loaded `pnpm test` (tests/sync/numbers.test.ts).
     hookTimeout: 30_000,
-    ...(process.env.CI ? { maxWorkers: 2 } : {}),
+    ...(process.env.CI ? { maxWorkers: "100%" } : {}),
     coverage: {
       provider: "v8",
       include: [

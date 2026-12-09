@@ -16,7 +16,7 @@ The six chunks replace a pull request per topic. The milestones, their acceptanc
 | 6 | Sharing and hosted release | M8, M9 | `m9/sharing-and-hosted` | 56 | Chunk 5, a domain with TLS, Postgres and S3 |
 | - | [Tuning pass](#tuning-pass) | M10 | - | 2 | Every feature of the specification |
 
-The Criteria column counts the numbered acceptance criteria tagged with the chunk's milestones, 358 in total. The `criteria` job prints the count per milestone:
+The Criteria column counts the numbered acceptance criteria tagged with the chunk's milestones, 358 in total. The `criteria` check prints the count per milestone:
 
 ```sh
 pnpm criteria
@@ -37,8 +37,8 @@ flowchart LR
 1. **Check the entry list.** Each chunk below names the prerequisites and the spikes it needs. Don't start a chunk with one of them open. A missing prerequisite stops a chunk in the middle, and a late spike result rewrites code that is already written.
 2. **Commit the contracts first.** The first commits on the chunk branch hold the files that several lanes read: the state and the operation inputs of the chunk's document models, the migrations of the index tables, the chunk's part of the GraphQL schema of [18](specs/18-index-api.md#schema), the new entries of `errors.json`, and `tools.json` for chunk 3. The specs already fix all of these, so writing them down is transcription. After these commits, a lane changes a contract only through the person who leads the chunk.
 3. **Build the lanes in parallel.** A lane owns folders, listed under each chunk. Lanes run at the same time, each in its own worktree, by a person or by an agent. A lane rebases on the chunk branch and joins it when its tests pass. Read a lane's diff when it joins. That is the review unit, and it needs no pull request.
-4. **Keep the chunk branch green.** The `check`, `unit`, `api`, `sync` and `e2e` jobs run on the chunk branch from the first lane on. Every test carries the id of its criterion (`// AC 05-12`), so the `criteria` job can count what is left.
-5. **Close the chunk.** A chunk is done when the `criteria` job passes with `MILESTONE` set to the chunk's last milestone, the `[manual]` criteria on the checklist that job writes are ticked, the reference screenshots of the chunk are approved, and the walk-through under the chunk works on a fresh `ph run desktop`. Then open one pull request, raise `MILESTONE` in it, and squash it into `main`.
+4. **Keep the chunk branch green.** The `check`, `unit`, `api`, `sync` and `e2e` jobs run on the chunk branch from the first lane on. Every test carries the id of its criterion (`// AC 05-12`), so the `criteria` check can count what is left.
+5. **Close the chunk.** A chunk is done when the `criteria` check passes with `MILESTONE` set to the chunk's last milestone, the `[manual]` criteria on the checklist that job writes are ticked, the reference screenshots of the chunk are approved, and the walk-through under the chunk works on a fresh `ph run desktop`. Then open one pull request, raise `MILESTONE` in it, and squash it into `main`.
 
 Two rules of the specs still apply inside a chunk. A change that makes a spec wrong changes the spec in the same pull request ([17](specs/17-engineering-conventions.md#commits-branches-and-pull-requests)). Read the Powerhouse docs installed with the project before you write code, and follow them where they differ from a spec.
 
@@ -83,7 +83,7 @@ Lanes:
 
 | Lane | Owns | Builds | Spikes |
 |---|---|---|---|
-| Repository and CI | Root config, `hosts/`, `scripts/criteria/`, `.github/` | The twelve [scaffold edits](specs/02-architecture.md#scaffold-edits-m0-checklist), the toolchain pins and the folder layout of [17](specs/17-engineering-conventions.md#repository-layout), the CI jobs, the `criteria` job with its checks, `MILESTONE: 0` | None |
+| Repository and CI | Root config, `hosts/`, `scripts/criteria/`, `.github/` | The twelve [scaffold edits](specs/02-architecture.md#scaffold-edits-m0-checklist), the toolchain pins and the folder layout of [17](specs/17-engineering-conventions.md#repository-layout), the CI jobs, the `criteria` check with its checks, `MILESTONE: 0` | None |
 | Harnesses and model spikes | `tests/sync/`, `scripts/seed/`, `spikes/` | The in-process Switchboard, the two-reactor harness, the Renown double, the clock seam, the seed generator with the spike datasets, the throwaway model in `spikes/q18/` | Q18, Q17, Q20, Q2, Q3, Q29, Q30, Q31, Q24, Q6 |
 | Shell and design system | `ui/` | The tokens in `ui/style.css`, the `_app.tsx` shell, the [route map](specs/12-design-system.md#6-route-map), the shadcn components, light and dark themes, the loading screen, `ui/strings/en.ts`, the token and contrast tests | Q1, Q14 |
 | Desktop host and sign-in | `hosts/desktop/`, `subgraphs/issueyard/`, `tests/e2e/` | The `desktop` host on loopback with the enforcement flags, run headless and opened in a browser, the [desktop bootstrap](specs/15-deployment-and-operations.md#desktop-bootstrap) with its claim route, Renown redirect sign-in, the offline start, the `desktop` host in CI mode | Q28, Q8, Q23, the browser parts of Q33, Q37, then Q26 and Q27 |
@@ -235,11 +235,11 @@ Entry: Q22, Q25, Q35 and Q36 have results. A domain, a certificate, Postgres and
 
 Exit: the seven `[manual]` and `[staging]` criteria of M8 and the three of M9 pass, and `MILESTONE` is 9.
 
-Status on 2026-12-06: built against local stand-ins and not closed. `MILESTONE` is 9 in `ci.yml` and `MILESTONE=9 pnpm criteria` reports no missing test, so every automated criterion of M8 and M9 has one. The release shape is the first row of the table above, applied by default: replicas run on a reactor that a desktop plugin builds (S1 passed, [13](specs/13-open-questions.md#already-checked-on-630-dev17)), and the product owner has not yet confirmed it (B1 in the table below). Q36 passed. Q35 failed, and its fallback is built: a replica's attachment routes proxy to the owner. Q22 and Q25 were not run: the image build and the second hosted Switchboard needed a day on a quiet machine that the chunk did not have, and each README says how to run it. The cross-process half of the workspace move does not work on a Postgres-backed cloud, because of a platform defect ([13](specs/13-open-questions.md#platform-defects-found-on-630-dev17)); the in-process and jsdom halves pass, and `tests/topology/move.test.ts` stays `it.fails` until a release fixes it. The chunk closes when the seven `[manual]` and `[staging]` criteria of M8 and the three of M9 pass on a real deployment (the release checklist that the `criteria` job writes, [16](specs/16-testing-and-verification.md#milestone-tags-on-criteria), still lists the manual ones). `deploy/rehearsal/RESULTS.md` holds what the local rehearsal showed. The staging job and its secrets are ready and have not run on GitHub.
+Status on 2026-12-06: built against local stand-ins and not closed. `MILESTONE` is 9 in `ci.yml` and `MILESTONE=9 pnpm criteria` reports no missing test, so every automated criterion of M8 and M9 has one. The release shape is the first row of the table above, applied by default: replicas run on a reactor that a desktop plugin builds (S1 passed, [13](specs/13-open-questions.md#already-checked-on-630-dev17)), and the product owner has not yet confirmed it (B1 in the table below). Q36 passed. Q35 failed, and its fallback is built: a replica's attachment routes proxy to the owner. Q22 and Q25 were not run: the image build and the second hosted Switchboard needed a day on a quiet machine that the chunk did not have, and each README says how to run it. The cross-process half of the workspace move does not work on a Postgres-backed cloud, because of a platform defect ([13](specs/13-open-questions.md#platform-defects-found-on-630-dev17)); the in-process and jsdom halves pass, and `tests/topology/move.test.ts` stays `it.fails` until a release fixes it. The chunk closes when the seven `[manual]` and `[staging]` criteria of M8 and the three of M9 pass on a real deployment (the release checklist that the `criteria` check writes, [16](specs/16-testing-and-verification.md#milestone-tags-on-criteria), still lists the manual ones). `deploy/rehearsal/RESULTS.md` holds what the local rehearsal showed. The staging job and its secrets are ready and have not run on GitHub.
 
 ## Tuning pass
 
-Measures and tunes the budgets once every feature of the specification exists (the third decision of 2026-12-02, under chunk 2). It is milestone M10, after M9, so the `criteria` job enforces its criteria only when `MILESTONE` is 10.
+Measures and tunes the budgets once every feature of the specification exists (the third decision of 2026-12-02, under chunk 2). It is milestone M10, after M9, so the `criteria` check enforces its criteria only when `MILESTONE` is 10.
 
 M10 holds only the criteria whose whole content is a time or size budget: [06 criterion 26](specs/06-views-and-navigation.md#acceptance-criteria), the `perf` job, and [16 criterion 1](specs/16-testing-and-verification.md#acceptance-criteria), the 10-minute `pnpm test`. A criterion that mixes a budget with behaviour keeps its own milestone.
 
@@ -261,7 +261,7 @@ Run the chunks in the order of the table. Two overlaps are safe and save time.
 - The inbox events that come from plans, agents and GitHub: a plan review, an agent that started, a GitHub conflict and a sync error.
 - The `github_sync_health` widget.
 
-**Chunk 4 can go before chunk 3.** Do this when the GitHub App, the sandbox organization or the plan-anchor sources are missing at the exit of chunk 2. `MILESTONE` is one number, and the `criteria` job enforces every criterion at or below it. So `MILESTONE` stays at 2 while chunk 4 merges, and rises to 6 when chunk 3 merges. The tests of chunk 4 still run in every job from the day they merge.
+**Chunk 4 can go before chunk 3.** Do this when the GitHub App, the sandbox organization or the plan-anchor sources are missing at the exit of chunk 2. `MILESTONE` is one number, and the `criteria` check enforces every criterion at or below it. So `MILESTONE` stays at 2 while chunk 4 merges, and rises to 6 when chunk 3 merges. The tests of chunk 4 still run in every job from the day they merge.
 
 Inside chunk 3, the Plans and Agents lanes need no GitHub service. When only the GitHub prerequisites are late, start the chunk with those two lanes and add the GitHub lane when the sandbox organization exists.
 
@@ -306,7 +306,7 @@ The two items for chunk 3 are the first ones that can stop work. Create them whi
 
 ## What big chunks cost and when to stop
 
-A chunk of 100 criteria is too large to review by reading its diff. The evidence for a chunk is the `criteria` job at the new `MILESTONE`, the test layers of 16, the approved screenshots and the walk-through. The lane diffs are read as they join the chunk branch.
+A chunk of 100 criteria is too large to review by reading its diff. The evidence for a chunk is the `criteria` check at the new `MILESTONE`, the test layers of 16, the approved screenshots and the walk-through. The lane diffs are read as they join the chunk branch.
 
 A wrong decision found late in a chunk costs more than in a small pull request. Three things limit that cost. The spikes run before the code that depends on them. The contracts are committed before the lanes start. The models change in place until the desktop release, with no upgrade transition ([03](specs/03-domain-model.md#schema-evolution-and-document-growth)).
 

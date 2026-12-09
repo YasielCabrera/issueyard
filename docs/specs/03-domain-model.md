@@ -513,7 +513,7 @@ Issue core, comment, link, attachment and watcher operations are defined with th
 | `REVOKE_DEVICE` (bot, M8) | `id` | `DeviceNotFound` |
 | `SET_PREFERENCE` (the account's own Connect) | `key, scope?, itemId?, value` (`JSONText`, ≤ 16 KB; [Account preferences](#account-preferences)) | `PreferenceInvalid` |
 
-`errors.json` is the authored source of error codes and their sentences ([17](17-engineering-conventions.md#error-catalog)). This table and the tables in [05](05-issues.md#operation-inputs-and-errors), [07](07-plans.md) and [09](09-planning.md) are checked against it by the `criteria` job ([16](16-testing-and-verification.md#ci-jobs)): an error in a table and not in the file, or the reverse, fails the job.
+`errors.json` is the authored source of error codes and their sentences ([17](17-engineering-conventions.md#error-catalog)). This table and the tables in [05](05-issues.md#operation-inputs-and-errors), [07](07-plans.md) and [09](09-planning.md) are checked against it by the `criteria` check ([16](16-testing-and-verification.md#ci-jobs)): an error in a table and not in the file, or the reverse, fails the job.
 
 ## Schema evolution and document growth
 
@@ -650,7 +650,7 @@ Repository bindings are rebuilt from `Project.repositories`. Cursors, ETags, rep
 ## Acceptance criteria
 
 1. [M1] The code-first models that exist at the current milestone (workspace, project, issue and account in M1; the others with their milestones, above) pass `ph model check`, including the `JSONText` and `CalendarDate` scalars, every enum in Shared types, the placeholder initial values and the mirrored inputs.
-2. [M1] Every operation that exists at the current milestone has a reducer test per declared error, and the catalog matches the code's inputs, its error declarations and `errors.json` (the `criteria` job in [16](16-testing-and-verification.md#ci-jobs)).
+2. [M1] Every operation that exists at the current milestone has a reducer test per declared error, and the catalog matches the code's inputs, its error declarations and `errors.json` (the `criteria` check in [16](16-testing-and-verification.md#ci-jobs)).
 3. [M7] A document created at version 1 of each model opens after an `upgrades/` transition to version 2 that adds an optional field, and a client without that transition refuses it: a Switchboard without it dead-letters the upgrade operation ("Missing upgrade transition for <type>: v1 to v2"), and a reactor without it over a store that holds the document reads the snapshot but rejects writes with `JobFailedError`.
 4. [M1] The index subgraph reads only the tables listed here, plus `agent_calls` for `agents.lastUsedAt` from M4; a query against another table fails the api tests.
 5. [M3] Dropping every Switchboard-private table except the token store, `notifications`, `agent_calls`, `invites`, `devices` and `attachment_links`, then rebuilding, yields the same numbers, keys, issue links and comment links.

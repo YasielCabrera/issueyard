@@ -85,7 +85,7 @@ Each milestone ends in something a person can run and check. The spikes that gat
 
 The [implementation roadmap](../roadmap.md) groups the milestones into six chunks, one pull request each, and says what each chunk waits for.
 
-Every acceptance criterion starts with the milestone that delivers it, for example `1. [M1] …`. The `criteria` job enforces only the tags at or below the current milestone ([16](16-testing-and-verification.md#ci-jobs)).
+Every acceptance criterion starts with the milestone that delivers it, for example `1. [M1] …`. The `criteria` check enforces only the tags at or below the current milestone ([16](16-testing-and-verification.md#ci-jobs)).
 
 | Milestone | Delivers | Specs |
 |---|---|---|

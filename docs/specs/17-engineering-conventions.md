@@ -95,13 +95,13 @@ Before changing code, read the Powerhouse docs installed with the project (`node
 
 It covers the reducer errors of the operation tables in [03](03-domain-model.md#operation-catalog), [05](05-issues.md#operation-inputs-and-errors), [07](07-plans.md) and [09](09-planning.md), the GraphQL codes of [18](18-index-api.md#errors) and the MCP codes of [10](10-agent-api.md#errors). The specs name the errors; the catalog is the only place the sentences live.
 
-The `criteria` job checks both directions ([16](16-testing-and-verification.md#ci-jobs)): an error in a spec table and not in the file fails it, and so does an entry in the file that no spec table names. The code's error declarations are checked against the file by the model tests.
+The `criteria` check checks both directions ([16](16-testing-and-verification.md#ci-jobs)): an error in a spec table and not in the file fails it, and so does an entry in the file that no spec table names. The code's error declarations are checked against the file by the model tests.
 
 ## UI strings
 
 All user-visible text lives in `ui/strings/en.ts` as keyed entries with ICU message syntax for plurals and interpolation. Components import keys, never literals.
 
-The rule is enforced by a script, `scripts/criteria/jsx-literals.ts`, that the `criteria` job runs: it parses every `.tsx` file outside `ui/strings/` and fails on a JSX text node or a string-valued `title`, `placeholder`, `alt` or `aria-label` longer than one character. It is a script and not a lint rule because oxlint, the scaffold's linter, takes no custom rules.
+The rule is enforced by a script, `scripts/criteria/jsx-literals.ts`, that the `criteria` check runs: it parses every `.tsx` file outside `ui/strings/` and fails on a JSX text node or a string-valued `title`, `placeholder`, `alt` or `aria-label` longer than one character. It is a script and not a lint rule because oxlint, the scaffold's linter, takes no custom rules.
 
 Dates and relative times come from one `formatDate`, `formatRelative` and `formatRange` module, using the viewer's locale and the rules in [05](05-issues.md#dates) and [06](06-views-and-navigation.md). v1 ships English only; the module shape is what makes [01](01-feature-inventory.md)'s "Localization (Later)" possible.
 
@@ -123,11 +123,11 @@ Every numbered acceptance criterion in these specs starts with the milestone tha
 3. [M3][staging] …        the nightly staging run checks it
 ```
 
-A criterion with no class is automated. Use `[manual]` or `[staging]` only for a criterion that can't run in CI: one that needs a person's judgment, real operating systems, a real deployment or a real GitHub organization. The `criteria` job enforces the criteria tagged at or below the current milestone and fails on a criterion with no tag; the classes and what proves each are in [16](16-testing-and-verification.md#milestone-tags-on-criteria). A criterion that names a later milestone's feature gets that milestone's tag, even in a spec whose other criteria are earlier.
+A criterion with no class is automated. Use `[manual]` or `[staging]` only for a criterion that can't run in CI: one that needs a person's judgment, real operating systems, a real deployment or a real GitHub organization. The `criteria` check enforces the criteria tagged at or below the current milestone and fails on a criterion with no tag; the classes and what proves each are in [16](16-testing-and-verification.md#milestone-tags-on-criteria). A criterion that names a later milestone's feature gets that milestone's tag, even in a spec whose other criteria are earlier.
 
 ## Configuration keys
 
-Every key the product reads or relies on is in one of the three tables. A key the code reads that no table lists fails the `criteria` job. Values per shape are in [15](15-deployment-and-operations.md#environment-per-shape); the security settings are normative in [14 §3](14-security.md#3-settings-per-shape).
+Every key the product reads or relies on is in one of the three tables. A key the code reads that no table lists fails the `criteria` check. Values per shape are in [15](15-deployment-and-operations.md#environment-per-shape); the security settings are normative in [14 §3](14-security.md#3-settings-per-shape).
 
 ### Our keys
 
@@ -222,12 +222,12 @@ Nothing from this repository is embedded in another product (D24). The bridge (`
 1. [M0] `pnpm install` on a Node major below 24 fails, and `pnpm --version` in a checkout prints the version in `packageManager`.
 2. [M0] `pnpm build` builds the root and `pnpm -r --if-present build` builds every package under `packages/`; with no package yet, the second command does nothing and succeeds.
 3. [M4] The bridge runs with `npx issueyard-mcp --help`.
-4. [M0] The `criteria` job fails on a `.tsx` file outside `ui/strings/` that holds a JSX string literal longer than one character.
-5. [M1] `errors.json` contains every error named in the operation tables of 03, 05, 07 and 09 and every code of 18, and the `criteria` job fails when one is removed from either side.
+4. [M0] The `criteria` check fails on a `.tsx` file outside `ui/strings/` that holds a JSX string literal longer than one character.
+5. [M1] `errors.json` contains every error named in the operation tables of 03, 05, 07 and 09 and every code of 18, and the `criteria` check fails when one is removed from either side.
 6. [M1] A log line at `info` never contains a string that matches a token, JWT or address pattern, and no line at any level contains a 64-character attachment hash (checked by a test over a recorded run).
-7. [M0] The `criteria` job fails on an environment variable or config key the code reads that the tables under [Configuration keys](#configuration-keys) don't list.
-8. [M0] The `criteria` job fails on a numbered acceptance criterion that doesn't start with a milestone tag.
-9. [M0] No file under `document-models/` imports from `ui/`, `processors/` or `subgraphs/`, and no file under `packages/` imports from the root (a script in the `criteria` job).
+7. [M0] The `criteria` check fails on an environment variable or config key the code reads that the tables under [Configuration keys](#configuration-keys) don't list.
+8. [M0] The `criteria` check fails on a numbered acceptance criterion that doesn't start with a milestone tag.
+9. [M0] No file under `document-models/` imports from `ui/`, `processors/` or `subgraphs/`, and no file under `packages/` imports from the root (a script in the `criteria` check).
 10. [M4] `tools/list` from the MCP server equals `tools.json`.
 
 ## Later
