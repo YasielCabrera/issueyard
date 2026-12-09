@@ -182,7 +182,15 @@ jobs:
           # linuxdeploy can't resolve on a glibc system, so it fails the
           # AppImage. Node loads the glibc build; the musl one is never used.
           LINUXDEPLOY_EXCLUDED_LIBRARIES: ${{ matrix.name == 'linux' && 'libc.musl-x86_64.so.1' || '' }}
-        run: pnpm exec ph-cli run desktop build
+        # A missing secret arrives as an empty variable, and Tauri treats a
+        # set APPLE_CERTIFICATE as a certificate to import, even when empty.
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID \
+            APPLE_PASSWORD APPLE_TEAM_ID AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
+            LINUXDEPLOY_EXCLUDED_LIBRARIES; do
+            [[ -n "${!name}" ]] || unset "$name"
+          done
+          pnpm exec ph-cli run desktop build
 
       # The runner only warns when it writes no feed; a release without one
       # never reaches an installed app.
