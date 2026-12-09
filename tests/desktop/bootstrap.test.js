@@ -18,7 +18,7 @@ import {
   SECRETS,
 } from "../../hosts/desktop/plugins/bootstrap.js";
 import { compareVersions } from "../../packages/agent-client/src/version.ts";
-import { claimInstall } from "../../subgraphs/ticket-landia/bootstrap-claim.ts";
+import { claimInstall } from "../../subgraphs/issueyard/bootstrap-claim.ts";
 
 /** @type {string} */
 let root;
@@ -28,7 +28,7 @@ let dir;
 beforeEach(() => {
   mkdirSync(path.join(process.cwd(), ".ph"), { recursive: true });
   root = mkdtempSync(path.join(process.cwd(), ".ph", "bootstrap-test-"));
-  dir = path.join(root, ".ph", "ticket-landia");
+  dir = path.join(root, ".ph", "issueyard");
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -95,9 +95,9 @@ describe("desktop bootstrap plugin", () => {
     expect(config.attachments.urlSigningSecret).toBe(
       stored[SECRETS.attachmentSigning.item],
     );
-    expect(env.TICKET_LANDIA_TOKEN_KEY).toBe(stored[SECRETS.tokenKey.item]);
-    expect(env.TICKET_LANDIA_DESKTOP).toBe("1");
-    expect(env.TICKET_LANDIA_RENOWN_URL).toBe("http://127.0.0.1:1/renown");
+    expect(env.ISSUEYARD_TOKEN_KEY).toBe(stored[SECRETS.tokenKey.item]);
+    expect(env.ISSUEYARD_DESKTOP).toBe("1");
+    expect(env.ISSUEYARD_RENOWN_URL).toBe("http://127.0.0.1:1/renown");
   });
 
   it("makes the host keypair and its credential readable by their owner only", () => {
@@ -179,21 +179,19 @@ describe("desktop bootstrap plugin", () => {
 
   it("warns when a port override asks for a port the Switchboard is not starting on", () => {
     const { lines } = start({
-      env: { TICKET_LANDIA_SWITCHBOARD_PORT: "7999" },
+      env: { ISSUEYARD_SWITCHBOARD_PORT: "7999" },
       port: 7879,
     });
     expect(lines.join("\n")).toContain("PORT_OVERRIDE_NOT_APPLIED");
     expect(
-      start({ env: { TICKET_LANDIA_SWITCHBOARD_PORT: "7879" } }).lines.join(
-        "\n",
-      ),
+      start({ env: { ISSUEYARD_SWITCHBOARD_PORT: "7879" } }).lines.join("\n"),
     ).not.toContain("PORT_OVERRIDE_NOT_APPLIED");
   });
 
   it("refuses a port override that is not a port", () => {
     expect(() =>
-      start({ env: { TICKET_LANDIA_SWITCHBOARD_PORT: "seventy" } }),
-    ).toThrow(/TICKET_LANDIA_SWITCHBOARD_PORT/);
+      start({ env: { ISSUEYARD_SWITCHBOARD_PORT: "seventy" } }),
+    ).toThrow(/ISSUEYARD_SWITCHBOARD_PORT/);
   });
 
   describe("the stores across releases", () => {

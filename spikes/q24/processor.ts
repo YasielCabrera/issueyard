@@ -22,7 +22,7 @@ export type Q24Log = {
   seen: number;
 };
 
-const LOG_KEY = "__ticketLandiaQ24ProcessorLog";
+const LOG_KEY = "__issueyardQ24ProcessorLog";
 
 export function q24Log(): Q24Log {
   const holder = globalThis as unknown as Record<string, Q24Log>;
@@ -72,7 +72,7 @@ export const processorFactory =
     {
       processor: new NumberingProcessor(module.dispatch),
       filter: {
-        documentType: ["ticket-landia/spike"],
+        documentType: ["issueyard/spike"],
         scope: ["document"],
         branch: ["main"],
         documentId: ["*"],

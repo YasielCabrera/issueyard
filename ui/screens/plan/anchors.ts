@@ -8,7 +8,7 @@ import {
   type PlanAnchor,
   type PlanCommentThread,
   type PlanThreadComment,
-} from "@ticket-landia/plan-anchors";
+} from "@issueyard/plan-anchors";
 
 /** 07 "Model behavior": a quote is at most 8,000 characters. */
 export const QUOTE_MAX = 8_000;

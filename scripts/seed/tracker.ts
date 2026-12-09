@@ -70,7 +70,7 @@ const LIST = `query ($w: PHID!, $p: PHID, $after: String) {
 
 function caller(url: string, owner: TestIdentity): Call {
   return async (query, variables) => {
-    const response = await fetch(`${url}/graphql/ticket-landia`, {
+    const response = await fetch(`${url}/graphql/issueyard`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -131,7 +131,7 @@ async function createStampedTicket(
   init: (at: string, revisionId: string) => Action,
 ): Promise<string> {
   const { client, timeline } = inProcess;
-  const draft = await client.read.newDocument("ticket-landia/ticket", {
+  const draft = await client.read.newDocument("issueyard/ticket", {
     name: "",
   });
   (draft.state as { auth?: unknown }).auth = policy;

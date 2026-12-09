@@ -15,7 +15,7 @@ const example = readFileSync(path.join(root, "deploy/.env.example"), "utf8");
 
 /** compose.yaml builds these from POSTGRES_PASSWORD and PUBLIC_URL, so the example doesn't carry them. */
 const DERIVED = new Set([
-  "TICKET_LANDIA_HOME_URL",
+  "ISSUEYARD_HOME_URL",
   "PH_REACTOR_DATABASE_URL",
   "DATABASE_URL",
 ]);
@@ -28,7 +28,7 @@ const DEPLOYMENT_ONLY = new Set([
   "CADDY_GLOBAL_OPTION",
   "NODE_EXTRA_CA_CERTS",
   "CADDY_ROOT_CERT",
-  "TICKET_LANDIA_CSP_CONNECT_SRC",
+  "ISSUEYARD_CSP_CONNECT_SRC",
   "BACKUP_INTERVAL_SECONDS",
   "BACKUP_KEEP_DAYS",
   "ALERT_WEBHOOK_URL",

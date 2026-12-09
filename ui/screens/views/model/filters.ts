@@ -1,6 +1,6 @@
 // Filter sets of 06 "Filter schema" as the filter bar edits them, and how a
 // locally overlaid row is matched again (06 "Live refresh") with the shared
-// matcher of @ticket-landia/filters.
+// matcher of @issueyard/filters.
 import {
   EMPTY_FILTER_SET,
   FIELDS,
@@ -150,7 +150,7 @@ export function sameFilters(a: FilterSet, b: FilterSet): boolean {
 
 /**
  * What the matcher knows besides the row: the context of the shared matcher
- * (`matchFilterSet` of @ticket-landia/filters, which the parity tests hold
+ * (`matchFilterSet` of @issueyard/filters, which the parity tests hold
  * to the SQL builder), and the names behind a row's status and label ids.
  */
 export type MatchContext = FilterContext & {

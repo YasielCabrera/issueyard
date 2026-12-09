@@ -35,7 +35,7 @@ async function seeded() {
   await index.initAndUpgrade();
   await index.onOperations([
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
     docs.initTicket("t1", "p1"),
     docs.assignNumber("t1", 42),
     docs.ticketOp("t1", "ADD_ATTACHMENT", (s) =>
@@ -199,11 +199,11 @@ describe("plan index rows and reads", () => {
       }),
     ]);
     const plan = { kind: "PLAN", ticketId: "t1", planId: "plan-abc" };
-    for (const ref of ["TL-42/P2", "tl-42/p2", "TL-42/P·plan", "plan-abc"])
+    for (const ref of ["IY-42/P2", "iy-42/p2", "IY-42/P·plan", "plan-abc"])
       expect(await reads.resolveRef(store, scope, ref), ref).toMatchObject(
         plan,
       );
-    expect(await reads.resolveRef(store, scope, "TL-42/P3")).toEqual({
+    expect(await reads.resolveRef(store, scope, "IY-42/P3")).toEqual({
       kind: "NOT_FOUND",
     });
   });

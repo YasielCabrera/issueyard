@@ -17,7 +17,7 @@ Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host i
 | `node spikes/q33/window-staged.ts`                                                 | Window part, item 2: what the staged stack (`hosts/desktop/tauri-shell/dist-stack/`) carries: the bootstrap plugin and the `@napi-rs/keyring` binaries.                                                                                                   |
 | `node spikes/q33/window-installed.ts [--reuse-install]`                            | Window part, installed app (Windows): installs the NSIS build per user, launches the installed exe, then starts the staged stack on its own with the shell's data folder, and cleans up (uninstall, data folders, both credentials). Dev identifier only. |
 | `node --import ./tests/harness/register-native-ts.mjs spikes/q33/window-signin.ts` | Window part, items 1 and 4: `ph run desktop dev` with `RENOWN_URL` at the double, WebView2 driven over its DevTools port: sign-in, claim, host-key approval, the window's origin, the keychain.                                                           |
-| `node --import ./tests/harness/register-native-ts.mjs spikes/q33/window-port.ts`   | Window part, item 3: the Switchboard's port from `TICKET_LANDIA_SWITCHBOARD_PORT` and from `port` in `install.json`, under the shell.                                                                                                                     |
+| `node --import ./tests/harness/register-native-ts.mjs spikes/q33/window-port.ts`   | Window part, item 3: the Switchboard's port from `ISSUEYARD_SWITCHBOARD_PORT` and from `port` in `install.json`, under the shell.                                                                                                                         |
 | `spikes/q33/window-lib.ts`, `window-dev.ts`                                        | Shared: the shell's per-user paths and cleanup, and the dev-window launcher with the DevTools port.                                                                                                                                                       |
 
 ## Results
@@ -27,9 +27,9 @@ Checked on 2026-12-01 against Powerhouse `6.3.0-dev.17`, on the `desktop` host i
 `hosts/desktop/plugins/bootstrap.js`, listed as `./hosts/desktop/plugins/bootstrap.js` in the Switchboard member's `runner.plugins`, runs at every `ph run desktop` start:
 
 ```text
-[switchboard:plugins] composition: 3 plugin(s) in order — ticket-landia-bootstrap, switchboard-attachments, switchboard-privacy
-[switchboard:plugins]   • ticket-landia-bootstrap [dependency] (./hosts/desktop/plugins/bootstrap.js) config: {connectPort}
-[switchboard:plugins] hook transformServerOptions → ticket-landia-bootstrap, switchboard-privacy
+[switchboard:plugins] composition: 3 plugin(s) in order — issueyard-bootstrap, switchboard-attachments, switchboard-privacy
+[switchboard:plugins]   • issueyard-bootstrap [dependency] (./hosts/desktop/plugins/bootstrap.js) config: {connectPort}
+[switchboard:plugins] hook transformServerOptions → issueyard-bootstrap, switchboard-privacy
 ```
 
 The staged desktop build is a separate question for chunk 5. `ph run desktop build` copies the stack into the shell, and the plugin imports `@napi-rs/keyring` and `zod`, which the staged `node_modules` must contain.
@@ -53,7 +53,7 @@ The `PH_ATTACHMENT_URL_SIGNING_SECRET is not set` warning is gone from the start
 
 The experiment's plugin asked for port `17880` in two ways: through the options it returns, and by setting `ctx.config.server.port`. The server bound `17879` both times, and `/health` on `17880` was refused. `startSwitchboard` resolves the port before it creates the plugin host and hands `initServer` the resolved number. Neither the returned options nor `ctx.config` is read for the port afterwards.
 
-The two ways that work are the host file's `runner.port`, which is a build constant, and an argument after the verb. `ph run desktop --switchboard-port <port> --connect-port <port>` maps those arguments onto the members' `--port` (`memberOptions` in `@powerhousedao/ph-run`). The CI helper uses them. `TICKET_LANDIA_SWITCHBOARD_PORT` and `port` in the install record can only reach the Switchboard through whatever starts the stack. On a desktop, that is the shell, which chunk 5 checks. Until then the plugin compares the requested port with the one the Switchboard starts on, and logs `PORT_OVERRIDE_NOT_APPLIED` at `warn` when they differ.
+The two ways that work are the host file's `runner.port`, which is a build constant, and an argument after the verb. `ph run desktop --switchboard-port <port> --connect-port <port>` maps those arguments onto the members' `--port` (`memberOptions` in `@powerhousedao/ph-run`). The CI helper uses them. `ISSUEYARD_SWITCHBOARD_PORT` and `port` in the install record can only reach the Switchboard through whatever starts the stack. On a desktop, that is the shell, which chunk 5 checks. Until then the plugin compares the requested port with the one the Switchboard starts on, and logs `PORT_OVERRIDE_NOT_APPLIED` at `warn` when they differ.
 
 ### Restarting the Switchboard member after the claim: no API; not needed
 
@@ -105,7 +105,7 @@ What `browser-probe.ts` records at `/`:
 
 - `.keypair.json` and `.renown.json` are created with the process umask (`0664` here), not `0600` as [15](../../docs/specs/15-deployment-and-operations.md#per-install-secrets) assumed. The bootstrap plugin sets both to `0600` at every start, and the stack test checks it.
 - The log line `The readable-documents read model could not start; index subgraphs serve only admins until it does: Error: No search criteria provided` is a Powerhouse bug, and it appears whether or not documents exist. `ReadableDocumentsProjection.rebuild` lists every document with `read.find({})`, and the reactor's `find` throws on an empty search. `start()` runs once and isn't retried. Until a fix, under `DOCUMENT_PERMISSIONS`, `filterFor` returns no rows for every caller who isn't an admin: `readableFilter` and `indexAccess` filter such callers to nothing. On a desktop, the only user is the admin, so M0 is unaffected. It matters for M1's index queries from non-admin callers, and for M8.
-- Switchboard refuses a subgraph without entries: `PH-SG-ENTRY-INVALID at entries: A subgraph must declare at least one entry`. A description of `Query` without a query field fails `ph model check`. The `ticket-landia` subgraph therefore declares one object type that no field reaches, `TicketLandiaPlaceholder`, and still serves no GraphQL field.
+- Switchboard refuses a subgraph without entries: `PH-SG-ENTRY-INVALID at entries: A subgraph must declare at least one entry`. A description of `Query` without a query field fails `ph model check`. The `issueyard` subgraph therefore declares one object type that no field reaches, `IssueyardPlaceholder`, and still serves no GraphQL field.
 - The `@napi-rs/keyring` Linux binding falls back silently to the kernel keyring when no Secret Service runs, and the kernel keyring forgets everything at reboot. The plugin pins the Secret Service, so a machine without one gets the fallback file.
 
 ## Results with a signed-in user
@@ -186,15 +186,15 @@ all tabs closed, a new tab: boots; held by a new client; pending: none
 
 ## Window part: results of 2026-12-05
 
-This part was planned for chunk 5, once the Tauri window exists. It ran on Windows 11 with Powerhouse `6.3.0-dev.17`, `@tauri-apps/cli` 2.13.0, `tauri` 2.13.0, `ph-desktop-shell` 0.1.2 and WebView2 158, with the scaffold's dev identifier `inc.powerhouse.desktop.ticket-landia`. The probes drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` lets Playwright attach to the window's WebView2, so a script evaluates and clicks inside the Tauri window itself. The probe outputs are in the chunk 5 lane notes, `t1-*.json`.
+This part was planned for chunk 5, once the Tauri window exists. It ran on Windows 11 with Powerhouse `6.3.0-dev.17`, `@tauri-apps/cli` 2.13.0, `tauri` 2.13.0, `ph-desktop-shell` 0.1.2 and WebView2 158, with the scaffold's dev identifier `inc.powerhouse.desktop.issueyard`. The probes drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` lets Playwright attach to the window's WebView2, so a script evaluates and clicks inside the Tauri window itself. The probe outputs are in the chunk 5 lane notes, `t1-*.json`.
 
-| Item                                                                            | Result                                                                                                |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1. Sign-in returns into the window, and the page's origin                       | **Passes with the double** in `ph run desktop dev`                                                    |
-| 2. The staged stack carries `bootstrap.js` and the `@napi-rs/keyring` binary    | **Fails**: the plugin is staged, the keychain binding is not                                          |
-| 3. The installed app starts the stack                                           | **Fails**: the installed app never starts it (not in the plan's list; found while running item 2)     |
-| 4. `--switchboard-port` from `TICKET_LANDIA_SWITCHBOARD_PORT` or `install.json` | **Fails**: neither moves the Switchboard                                                              |
-| 5. The OS keychain on Windows                                                   | **Passes in the dev window** (both Credential Manager items); the staged stack falls back to the file |
+| Item                                                                         | Result                                                                                                |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1. Sign-in returns into the window, and the page's origin                    | **Passes with the double** in `ph run desktop dev`                                                    |
+| 2. The staged stack carries `bootstrap.js` and the `@napi-rs/keyring` binary | **Fails**: the plugin is staged, the keychain binding is not                                          |
+| 3. The installed app starts the stack                                        | **Fails**: the installed app never starts it (not in the plan's list; found while running item 2)     |
+| 4. `--switchboard-port` from `ISSUEYARD_SWITCHBOARD_PORT` or `install.json`  | **Fails**: neither moves the Switchboard                                                              |
+| 5. The OS keychain on Windows                                                | **Passes in the dev window** (both Credential Manager items); the staged stack falls back to the file |
 
 ### Sign-in into the window: passes with the double, origin `http://127.0.0.1:6879`
 
@@ -224,7 +224,7 @@ The smallest upstream fix: let `pieceDependencies` also keep a `dependencies` en
 
 ### The installed app never starts its stack: fails
 
-`window-installed.ts` installs the 74 MB NSIS build per user (`/S`, 126 to 163 s, 484 MB under `%LOCALAPPDATA%\ticket-landia`) and launches the installed exe. `http://127.0.0.1:7879/health` never answers (90 s), no `node` sidecar starts, and the shell log stops after `root : %APPDATA%\inc.powerhouse.desktop.ticket-landia`. The window is on `http://127.0.0.1:6879/`, but that is the shell's own sign-in server, and `/sign-in.html` and `/` return the same loading page.
+`window-installed.ts` installs the 74 MB NSIS build per user (`/S`, 126 to 163 s, 484 MB under `%LOCALAPPDATA%\issueyard`) and launches the installed exe. `http://127.0.0.1:7879/health` never answers (90 s), no `node` sidecar starts, and the shell log stops after `root : %APPDATA%\inc.powerhouse.desktop.issueyard`. The window is on `http://127.0.0.1:6879/`, but that is the shell's own sign-in server, and `/sign-in.html` and `/` return the same loading page.
 
 The cause is in `ph-desktop-shell` 0.1.2 `lib.rs:490`: with a bundled stack, it checks `app.asset_resolver().get("sign-in.html").is_some()` to decide whether the app has a sign-in page, and if so it opens the gate and starts nothing until someone has signed in. `AssetResolver::get` calls `get_asset` (`tauri-2.13.0/src/manager/mod.rs`), which tries `<path>`, `<path>.html`, `<path>/index.html` and then falls back to `index.html` (line 434). The runner always embeds `ui/index.html` (the loading page), so in a packaged build the lookup for `sign-in.html` always succeeds, and the generated app (no `signIn` in `app.json`, so no `sign-in.html` and no script) waits on a gate that nothing can finish. `ph run desktop dev` doesn't embed the assets (`get_for_scheme` reads `frontendDist` from disk under `devUrl`), so the same shell starts the stack there.
 
@@ -236,15 +236,15 @@ The cause is in `ph-desktop-shell` 0.1.2 `lib.rs:490`: with a bundled stack, it 
 
 The smallest upstream fix: have the shell test for the sign-in page without the fallback, for example by reading the embedded asset list (`asset_resolver().iter()` and a key of `sign-in.html`), or by reading `signIn` from `tauri.conf.json`, which the runner can write. Until then the installed app can't start (the 15-15 install). The way out that needs no upstream change is `signIn: true` in `app.json`, which makes the gate real: the gate decides the folder and the admin before the stack starts. That is a product decision, not taken here.
 
-The staged stack alone is fine. Started as the shell does (the installed `node.exe`, `ph-run run desktop`, `PH_USER_DATA_DIR` at the shell's data folder), it answers `/health` 200, `POST /api/ticket-landia/bootstrap/claim` without a token answers 401 (the plugin ran and the route exists), and `${userData}/.ph/ticket-landia/` is created under `%APPDATA%\inc.powerhouse.desktop.ticket-landia`. The secrets are in `secrets.json`, with no Credential Manager item. The probe uninstalls, deletes the data folders and both credentials afterwards, and checks that nothing is left.
+The staged stack alone is fine. Started as the shell does (the installed `node.exe`, `ph-run run desktop`, `PH_USER_DATA_DIR` at the shell's data folder), it answers `/health` 200, `POST /api/issueyard/bootstrap/claim` without a token answers 401 (the plugin ran and the route exists), and `${userData}/.ph/issueyard/` is created under `%APPDATA%\inc.powerhouse.desktop.issueyard`. The secrets are in `secrets.json`, with no Credential Manager item. The probe uninstalls, deletes the data folders and both credentials afterwards, and checks that nothing is left.
 
 ### The port: fails
 
-`window-port.ts` asks for 17979, once through `TICKET_LANDIA_SWITCHBOARD_PORT` and once through `port` in `install.json`. Both starts bind 7879 and log `port_override_not_applied` (`requested: 17979, bound: 7879`). The shell passes no `--switchboard-port` to `ph run desktop`, and `app.json` has no field for one, so the Switchboard stays on its pinned port (`strictPort`: a busy port fails the start instead of moving it), so on an installed app the port changes only with a build that carries another `reactor.port` ([15](../../docs/specs/15-deployment-and-operations.md#the-pinned-port)), and the env variable and the install record's `port` do nothing.
+`window-port.ts` asks for 17979, once through `ISSUEYARD_SWITCHBOARD_PORT` and once through `port` in `install.json`. Both starts bind 7879 and log `port_override_not_applied` (`requested: 17979, bound: 7879`). The shell passes no `--switchboard-port` to `ph run desktop`, and `app.json` has no field for one, so the Switchboard stays on its pinned port (`strictPort`: a busy port fails the start instead of moving it), so on an installed app the port changes only with a build that carries another `reactor.port` ([15](../../docs/specs/15-deployment-and-operations.md#the-pinned-port)), and the env variable and the install record's `port` do nothing.
 
 ### The keychain on Windows
 
-In the dev window the bootstrap logs `secrets_ready … "store":"keychain"` and Credential Manager holds `install-<hash of %APPDATA%\<identifier>\.ph\ticket-landia>.ticket-landia/token-key` and `…/attachment-signing`. In the staged stack the same code logs `"store":"file"`, for the reason above. macOS and Linux (Secret Service) were not run; the staging gap is the same on every platform.
+In the dev window the bootstrap logs `secrets_ready … "store":"keychain"` and Credential Manager holds `install-<hash of %APPDATA%\<identifier>\.ph\issueyard>.issueyard/token-key` and `…/attachment-signing`. In the staged stack the same code logs `"store":"file"`, for the reason above. macOS and Linux (Secret Service) were not run; the staging gap is the same on every platform.
 
 ### What follows
 

@@ -7,11 +7,11 @@ import {
   matchContext,
   type MatchContext,
 } from "../../ui/screens/views/model/filters.js";
-import { ALICE, BOB, TL, row, workspace } from "./fixture.js";
+import { ALICE, BOB, IY, row, workspace } from "./fixture.js";
 
 const context: MatchContext = matchContext(
   { ...workspace, viewer: ALICE },
-  { kind: "project", projectId: TL.id },
+  { kind: "project", projectId: IY.id },
   new Date("2026-12-02T12:00:00"),
 );
 const set = (conditions: unknown[], match: "all" | "any" = "all") =>

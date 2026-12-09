@@ -1,5 +1,5 @@
 /**
- * The time every non-reducer piece of ticket-landia reads: automation timers,
+ * The time every non-reducer piece of issueyard reads: automation timers,
  * cycle state, auto-archive, notification cutoffs, token refresh, credential
  * expiry. Reducers never read it; they take `at` from their input.
  */

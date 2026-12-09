@@ -22,7 +22,7 @@ import { forgetWebhookUrl, webhookUrl } from "./processor.js";
 
 const PROCESSOR = join(REPO_ROOT, "spikes/q34/processor.ts");
 const MODEL = join(REPO_ROOT, "spikes/q18/model/index.ts");
-const API = "/api/ticket-landia-test-package";
+const API = "/api/issueyard-test-package";
 const PAIRING_ID = "3f9c2a7d1e8b4c6a9d0e5f7a2b1c4d8e";
 
 type Probe = { name: string; method: "GET" | "POST"; path: string };

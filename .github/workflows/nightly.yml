@@ -1,7 +1,7 @@
 # The `nightly` job of docs/specs/16-testing-and-verification.md, "CI jobs":
 # the [staging] criteria against the GitHub sandbox, which until the
 # sandbox organization exists is the private repository
-# YasielCabrera/ticket-landia-sandbox (08 "Prerequisites"). The suite
+# YasielCabrera/issueyard-sandbox (08 "Prerequisites"). The suite
 # records its exchanges with GitHub through the GH_CLI token source; the
 # replay test then runs the pull-request jobs' copy of the scenario against
 # the fresh recording, so a recording that would change a passing test
@@ -25,14 +25,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TICKET_LANDIA_SANDBOX_TOKEN: ${{ secrets.TICKET_LANDIA_SANDBOX_TOKEN }}
+      ISSUEYARD_SANDBOX_TOKEN: ${{ secrets.ISSUEYARD_SANDBOX_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - name: Check the sandbox token is set
         run: |
-          if [ -z "$TICKET_LANDIA_SANDBOX_TOKEN" ]; then
-            echo "::error::The TICKET_LANDIA_SANDBOX_TOKEN secret isn't set."
+          if [ -z "$ISSUEYARD_SANDBOX_TOKEN" ]; then
+            echo "::error::The ISSUEYARD_SANDBOX_TOKEN secret isn't set."
             exit 1
           fi
       - name: The [staging] suite against the sandbox, recording
@@ -53,20 +53,20 @@ jobs:
           path: tests/fixtures/github
 
   # The [staging] criteria that need a hosted deployment (15, 14): they run
-  # against TICKET_LANDIA_STAGING_URL, the home the operator set up
+  # against ISSUEYARD_STAGING_URL, the home the operator set up
   # (15 "Run your own home"). Without that secret there is nothing to test, so
   # the job says so and passes.
   staging:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TICKET_LANDIA_STAGING_URL: ${{ secrets.TICKET_LANDIA_STAGING_URL }}
+      ISSUEYARD_STAGING_URL: ${{ secrets.ISSUEYARD_STAGING_URL }}
     steps:
       - id: gate
         run: |
-          if [ -z "$TICKET_LANDIA_STAGING_URL" ]; then
+          if [ -z "$ISSUEYARD_STAGING_URL" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::The TICKET_LANDIA_STAGING_URL secret isn't set, so there is no staging deployment to test."
+            echo "::notice::The ISSUEYARD_STAGING_URL secret isn't set, so there is no staging deployment to test."
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi

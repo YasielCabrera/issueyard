@@ -11,7 +11,7 @@ const supportedVersions = [1] as const;
 export const workspaceUpgradeManifest: UpgradeManifest<
   typeof supportedVersions
 > = {
-  documentType: "ticket-landia/workspace",
+  documentType: "issueyard/workspace",
   latestVersion: latestVersionOf(supportedVersions),
   supportedVersions,
   upgrades: {},

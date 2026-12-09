@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function setup(prefill: Partial<NewTicketPrefill>) {
-  const tl = apply(Project, project({ key: "TL" }), [
+  const iy = apply(Project, project({ key: "IY" }), [
     Project.actions.addRepository({
       repository: {
         id: "repo-1",
@@ -33,7 +33,7 @@ function setup(prefill: Partial<NewTicketPrefill>) {
         githubRepoId: 7,
         connectionId: "c1",
         syncMode: "TWO_WAY",
-        intakeStatusId: "tl-backlog",
+        intakeStatusId: "iy-backlog",
         importClosedSince: null,
         isDefault: true,
         publishNewTickets: true,
@@ -56,11 +56,11 @@ function setup(prefill: Partial<NewTicketPrefill>) {
       <NewTicketDialog
         open
         onOpenChange={() => undefined}
-        prefill={{ projectId: tl.header.id, ...prefill }}
+        prefill={{ projectId: iy.header.id, ...prefill }}
         workspace={workspace({
           members: [{ address: ALICE, handle: "alice" }],
         })}
-        projects={[tl]}
+        projects={[iy]}
         tickets={[]}
         driveId="drive"
         folders={new Map()}

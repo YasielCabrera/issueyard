@@ -1,7 +1,7 @@
 /**
  * The writes and search buckets (10 "Rate limits", 14 §9). Search is one
  * budget per address, shared with `searchTickets` in Connect: 60 shares a
- * minute. A call costs one share; a `tl_search` page smaller than the
+ * minute. A call costs one share; a `iy_search` page smaller than the
  * default of 10 costs `limit / 25`, so 60 pages of 20 fill a minute and
  * 300 pages of 5 fit in one (14 criterion 18).
  */
@@ -20,7 +20,7 @@ const WRITES_PER_MINUTE = 60;
  * share the search bucket, and a build may give each its own copy of this
  * module.
  */
-const KEY = Symbol.for("ticket-landia.rate-buckets");
+const KEY = Symbol.for("issueyard.rate-buckets");
 const holder = globalThis as { [KEY]?: Map<string, Hit[]> };
 const buckets = (holder[KEY] ??= new Map<string, Hit[]>());
 
@@ -28,7 +28,7 @@ export function resetRates(): void {
   buckets.clear();
 }
 
-/** The shares one `tl_search` call costs for its page size. */
+/** The shares one `iy_search` call costs for its page size. */
 export function searchCost(limit: number): number {
   return limit >= 10 ? 1 : limit / 25;
 }
@@ -64,7 +64,7 @@ export function consumeSearch(
   );
 }
 
-/** One write call of a session; `tl_commit` isn't one. */
+/** One write call of a session; `iy_commit` isn't one. */
 export function consumeWrite(sessionKey: string, now = Date.now()): Slot {
   return take(`writes:${sessionKey}`, 1, WRITES_PER_MINUTE, now);
 }

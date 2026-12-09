@@ -37,8 +37,8 @@ else
   down
 fi
 
-export TICKET_LANDIA_STAGING=1
-export TICKET_LANDIA_STAGING_REHEARSAL=1
-export TICKET_LANDIA_STAGING_URL=https://home.rehearsal.test
+export ISSUEYARD_STAGING=1
+export ISSUEYARD_STAGING_REHEARSAL=1
+export ISSUEYARD_STAGING_URL=https://home.rehearsal.test
 exec pnpm exec vitest run --no-file-parallelism --maxWorkers=1 --no-isolate \
   "${@:-tests/staging}"

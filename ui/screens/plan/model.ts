@@ -1,7 +1,7 @@
 /** Pure plan helpers the page, the ticket section and the tests share (07). */
 import type { Operation } from "../ticket/activity.js";
 
-/** `TL-42/P1`, or the provisional `TL-42/P·a1b2` until the number arrives. */
+/** `IY-42/P1`, or the provisional `IY-42/P·a1b2` until the number arrives. */
 export function planRef(
   ticketKey: string,
   number: number | null | undefined,

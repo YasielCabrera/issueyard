@@ -17,7 +17,7 @@ const entry = {
   onBehalfOf: ALICE,
   access: "TICKETS" as const,
   mayPostToGitHub: false,
-  client: "ticket-landia-mcp",
+  client: "issueyard-mcp",
   createdAt: AT,
 };
 

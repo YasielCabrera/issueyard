@@ -110,12 +110,12 @@ The Transfer dialog offers the project's active and upcoming cycles (the earlies
 
 Why the client dispatches, not the automation processor:
 
-- **Attribution.** Each ticket's activity reads "Alice moved TL-42 to Sprint 13", the same as a manual change. An automation write would show the bot.
+- **Attribution.** Each ticket's activity reads "Alice moved IY-42 to Sprint 13", the same as a manual change. An automation write would show the bot.
 - **One mechanism.** Transfer is a bulk edit of `cycleId` over a selection the index computes. Bulk edit in board and table already works this way ([views](06-views-and-navigation.md)), so there is no new job type.
 - **Atomicity is impossible either way.** With one document per ticket, no dispatcher can move 30 tickets atomically. Each `SET_CYCLE` stands alone, so a partial transfer is a valid state: the cycle keeps offering "Transfer N tickets" for what is left, and running it again moves only the rest.
 - **The trigger is a person.** Deleting a status or a cycle changes the project document, and tickets must follow even if no client is open; that stays with automation (PL4). A transfer only happens while someone is looking at it.
 
-Agents don't transfer cycles in v1: the MCP server has no cycle or initiative management tools. An agent can set one ticket's cycle with `tl_ticket_create` or `tl_ticket_update` ([agent API](10-agent-api.md#tickets)).
+Agents don't transfer cycles in v1: the MCP server has no cycle or initiative management tools. An agent can set one ticket's cycle with `iy_ticket_create` or `iy_ticket_update` ([agent API](10-agent-api.md#tickets)).
 
 Limits: the selection comes from the index. A device with a local replica transfers from its own index; a browser-only Connect needs a connection, and offline the action is disabled with a tooltip. A ticket added to the old cycle by someone who was offline during the transfer stays there and appears in the remaining count.
 
@@ -196,7 +196,7 @@ The scope numbers of the detail count the tickets that count toward progress, or
 | New ticket dialog | A Cycle pill, prefilled when the ticket is created from a cycle detail or a view filtered to one cycle |
 | Filters | Cycle `is` / `is not` with values: a specific cycle, **Active**, **Upcoming**, **No cycle**. Active and Upcoming resolve per ticket's project at query time, so they work in workspace-wide views. The filter UI is in [views](06-views-and-navigation.md). |
 | Grouping, columns, card property | Group by Cycle: active, then upcoming, then completed newest first, then No cycle |
-| Move to another project | `MOVE_TO_PROJECT` clears `cycleId`, because cycles belong to the source project ([03](03-domain-model.md#ticket-ticket-landiaticket)) |
+| Move to another project | `MOVE_TO_PROJECT` clears `cycleId`, because cycles belong to the source project ([03](03-domain-model.md#ticket-issueyardticket)) |
 | Sub-tickets | Setting a parent's cycle doesn't change its children |
 | GitHub | Cycles don't sync. Milestone sync is Later. |
 
@@ -217,7 +217,7 @@ Derived state, progress and the scope numbers are computed at query time, over t
 
 ## Initiatives
 
-An initiative is a goal with a time frame that groups tickets, possibly from several projects. Each is one `ticket-landia/initiative` document in the workspace drive. A ticket belongs to at most one initiative (`Ticket.initiativeId`).
+An initiative is a goal with a time frame that groups tickets, possibly from several projects. Each is one `issueyard/initiative` document in the workspace drive. A ticket belongs to at most one initiative (`Ticket.initiativeId`).
 
 ### Fields
 
@@ -225,7 +225,7 @@ An initiative is a goal with a time frame that groups tickets, possibly from sev
 |---|---|---|
 | `title` | String | 1–200 characters |
 | `description` | String | Markdown, up to 100,000 characters, edited with the ticket editor |
-| `descriptionRevision` | Int | Bumps on each description change; conflict detection uses `descriptionRevisionId`, as for tickets ([03](03-domain-model.md#initiative-ticket-landiainitiative)) |
+| `descriptionRevision` | Int | Bumps on each description change; conflict detection uses `descriptionRevisionId`, as for tickets ([03](03-domain-model.md#initiative-issueyardinitiative)) |
 | `status` | `InitiativeStatus` | `PROPOSED`, `PLANNED` (default), `ACTIVE`, `COMPLETED`, `CANCELED`. Only people change it. |
 | `ownerAddress` | EthereumAddress | A member. Optional. |
 | `priority` | `Priority` | Default `NONE` |

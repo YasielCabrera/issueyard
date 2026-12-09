@@ -8,11 +8,11 @@ import {
   compareVersions,
 } from "../../packages/agent-client/src/version.js";
 
-/** `TICKET_LANDIA_MIN_CLIENT_VERSION`, else this build's own version. */
+/** `ISSUEYARD_MIN_CLIENT_VERSION`, else this build's own version. */
 export const minimumClientVersion = (): string =>
-  process.env.TICKET_LANDIA_MIN_CLIENT_VERSION || CLIENT_VERSION;
+  process.env.ISSUEYARD_MIN_CLIENT_VERSION || CLIENT_VERSION;
 
-const MINIMUM_VARIABLE = "TICKET_LANDIA_MIN_CLIENT_VERSION";
+const MINIMUM_VARIABLE = "ISSUEYARD_MIN_CLIENT_VERSION";
 
 /**
  * Throws, naming the variable and the expected form, when the configured

@@ -33,15 +33,15 @@ async function setup() {
       { address: BOB, handle: "bob" },
     ],
   });
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const subject = ticket({
-    projectId: tl.header.id,
+    projectId: iy.header.id,
     number: 42,
     priority: "HIGH",
   });
   const harness = renderTicket({
     ticket: subject,
-    projects: [tl],
+    projects: [iy],
     workspace: ws,
   });
   await screen.findByRole("region", { name: t("ticket.activity.title") });
@@ -102,7 +102,7 @@ describe("undo", () => {
       state,
       [
         Ticket.actions.setStatus({
-          statusId: "tl-done",
+          statusId: "iy-done",
           sortKey: "Zz",
           at: AT,
         }),

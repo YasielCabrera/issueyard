@@ -1,6 +1,6 @@
 /**
  * The `cycle` and `initiative` parameters of the ticket tools and the cycle
- * lines of `tl_project_get` (10 "References", "Tickets"; 09).
+ * lines of `iy_project_get` (10 "References", "Tickets"; 09).
  */
 import {
   cycleState,
@@ -123,7 +123,7 @@ export async function planningOf(
   };
 }
 
-/** The current and upcoming cycles of `tl_project_get`, earliest first. */
+/** The current and upcoming cycles of `iy_project_get`, earliest first. */
 export function cycleLines(project: ProjectRecord) {
   const today = serverToday();
   return project.cycles

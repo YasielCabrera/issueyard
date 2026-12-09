@@ -126,7 +126,7 @@ export const MyTicketsCrumbs: BreadcrumbSource = () => {
 };
 
 /**
- * `Project › TL-12 › TL-42` on the ticket page (05 "Sub-tickets"), with the
+ * `Project › IY-12 › IY-42` on the ticket page (05 "Sub-tickets"), with the
  * ancestors from the same lookup the panel's header uses. A provisional key
  * shows muted with the panel's tooltip, and changes in place when the
  * number arrives, since the workspace holds the ticket document.
@@ -173,7 +173,7 @@ export const TicketCrumbs: BreadcrumbSource = ({
   );
 };
 
-/** `TL-42 › P1 Plan title` on a plan page (12 §4.2). */
+/** `IY-42 › P1 Plan title` on a plan page (12 §4.2). */
 export const PlanCrumbs: BreadcrumbSource = ({
   params,
 }: {

@@ -101,7 +101,7 @@ test.beforeAll(async ({ browser, desktop }) => {
     slug: "acme",
     projects: [
       {
-        key: "TL",
+        key: "IY",
         name: "Tracker",
         tickets: [{ title: "Roll out the importer", status: "Todo" }],
       },

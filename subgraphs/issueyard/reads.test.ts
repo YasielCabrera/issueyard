@@ -40,7 +40,7 @@ async function seeded(count = 5) {
   await index.initAndUpgrade();
   const ops = [
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
     docs.initProject("p2", "OPS"),
   ];
   for (let n = 1; n <= count; n += 1) {
@@ -81,13 +81,13 @@ describe("index reads", () => {
       if (!result.hasMore) break;
     }
     expect(seen).toEqual([
-      "TL-1",
-      "TL-2",
-      "TL-3",
-      "TL-4",
-      "TL-5",
-      "TL-6",
-      "TL-7",
+      "IY-1",
+      "IY-2",
+      "IY-3",
+      "IY-4",
+      "IY-5",
+      "IY-6",
+      "IY-7",
     ]);
     expect(
       await code(
@@ -141,7 +141,7 @@ describe("index reads", () => {
       ["status:done", 1],
     ]);
     const todo = groups[1].firstPage as { rows: { key: string }[] };
-    expect(todo.rows.map((row) => row.key)).toEqual(["TL-1", "TL-4"]);
+    expect(todo.rows.map((row) => row.key)).toEqual(["IY-1", "IY-4"]);
   });
 
   it("applies a filter set and refuses arguments over their limits", async () => {
@@ -169,7 +169,7 @@ describe("index reads", () => {
       }),
       { first: 50 },
     );
-    expect(filtered.rows.map((row) => row.key)).toEqual(["TL-2", "TL-3"]);
+    expect(filtered.rows.map((row) => row.key)).toEqual(["IY-2", "IY-3"]);
     const unassigned = await reads.listTickets(
       store,
       scope,
@@ -186,7 +186,7 @@ describe("index reads", () => {
       }),
       { first: 50 },
     );
-    expect(unassigned.rows.map((row) => row.key)).toEqual(["TL-1", "TL-2"]);
+    expect(unassigned.rows.map((row) => row.key)).toEqual(["IY-1", "IY-2"]);
     expect(
       await code(reads.listTickets(store, scope, query(), { first: 501 })),
     ).toBe("LIMIT_EXCEEDED");
@@ -234,23 +234,23 @@ describe("index reads", () => {
       docs.initTicket("dup", "p1"),
       docs.assignNumber("dup", 1),
     ]);
-    expect(await reads.resolveRef(store, scope, "tl-1")).toMatchObject({
+    expect(await reads.resolveRef(store, scope, "iy-1")).toMatchObject({
       kind: "TICKET",
       ticketId: "t1",
-      key: "TL-1",
+      key: "IY-1",
     });
-    expect(await reads.resolveRef(store, scope, "TL-2")).toMatchObject({
+    expect(await reads.resolveRef(store, scope, "IY-2")).toMatchObject({
       kind: "MOVED",
       ticketId: "t2",
       key: "OPS-1",
     });
-    expect(await reads.resolveRef(store, scope, "TL-3")).toMatchObject({
+    expect(await reads.resolveRef(store, scope, "IY-3")).toMatchObject({
       kind: "DELETED",
     });
-    expect(await reads.resolveRef(store, scope, "TL-9")).toEqual({
+    expect(await reads.resolveRef(store, scope, "IY-9")).toEqual({
       kind: "NOT_FOUND",
     });
-    expect(await reads.resolveRef(store, scope, "TL-·t1")).toMatchObject({
+    expect(await reads.resolveRef(store, scope, "IY-·t1")).toMatchObject({
       kind: "TICKET",
       ticketId: "t1",
     });
@@ -266,7 +266,7 @@ describe("index reads", () => {
       docs.initTicket("a_b-cdef", "p1"),
       docs.initTicket("axb-cdef", "p1"),
     ]);
-    for (const ref of ["TL-·a_b-", "tl-·A_B-C"])
+    for (const ref of ["IY-·a_b-", "iy-·A_B-C"])
       expect(await reads.resolveRef(store, scope, ref)).toMatchObject({
         kind: "TICKET",
         ticketId: "a_b-cdef",
@@ -298,7 +298,7 @@ describe("index reads", () => {
     const [child] = await reads.ticketChildren(store, scope, ["t1"], false);
     expect(child).toMatchObject({
       id: "t2",
-      parentChain: [{ id: "t1", key: "TL-1" }],
+      parentChain: [{ id: "t1", key: "IY-1" }],
     });
     const [parent] = await reads.ticketsByIds(store, scope, ["t1"]);
     expect(parent).toMatchObject({
@@ -411,7 +411,7 @@ describe("index reads", () => {
     const keys = [...first.rows, ...second.rows, ...third.rows].map(
       (row) => row.key,
     );
-    expect(keys).toEqual(["TL-1", "TL-2", "TL-4", "TL-5", "TL-6"]);
+    expect(keys).toEqual(["IY-1", "IY-2", "IY-4", "IY-5", "IY-6"]);
     expect(third.hasMore).toBe(false);
   });
 
@@ -440,10 +440,10 @@ describe("index reads", () => {
       "MOVED_OUT",
       "MOVED_OUT",
     ]);
-    for (const ref of ["TL-1", "OPS-1", "TL-2"])
+    for (const ref of ["IY-1", "OPS-1", "IY-2"])
       expect(await reads.resolveRef(store, scope, ref)).toMatchObject({
         ticketId: "t1",
-        key: "TL-2",
+        key: "IY-2",
       });
   });
 
@@ -496,8 +496,8 @@ describe("index reads", () => {
           { first: 50 },
         )
       ).rows.map((row) => row.key);
-    expect(await keys("is_not", [bob])).toEqual(["TL-2", "TL-3"]);
-    expect(await keys("is", ["me", null])).toEqual(["TL-2", "TL-3"]);
+    expect(await keys("is_not", [bob])).toEqual(["IY-2", "IY-3"]);
+    expect(await keys("is", ["me", null])).toEqual(["IY-2", "IY-3"]);
   });
 
   // AC 06-19
@@ -518,7 +518,7 @@ describe("index reads", () => {
       includeArchived: false,
       first: 5,
     });
-    expect(hits.map((hit) => hit.row.key)).toEqual(["TL-2", "TL-1"]);
+    expect(hits.map((hit) => hit.row.key)).toEqual(["IY-2", "IY-1"]);
     expect(hits[1]).toMatchObject({
       snippetSource: "COMMENT",
       snippet: "the \uE000deploy\uE001 failed again",

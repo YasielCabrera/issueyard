@@ -60,10 +60,10 @@ describe("the detail pane", () => {
   it("renders an imported GitHub issue's hostile body inert", async () => {
     const alert = vi.fn();
     vi.stubGlobal("alert", alert);
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     const imported = ticket({
       id: "t1",
-      projectId: tl.header.id,
+      projectId: iy.header.id,
       number: 1,
       description: HOSTILE,
     });
@@ -72,7 +72,7 @@ describe("the detail pane", () => {
       driveId: "drive",
       slug: "acme",
       workspace: ws,
-      projects: [tl],
+      projects: [iy],
       tickets: [imported],
       plans: [],
       me: ALICE,
@@ -83,8 +83,8 @@ describe("the detail pane", () => {
     scopeOf.current = (doc) => ({
       ticket: doc,
       dispatch: () => undefined,
-      project: tl,
-      projects: [tl],
+      project: iy,
+      projects: [iy],
       tickets: [imported],
       plans: [],
       workspace: ws,
@@ -114,7 +114,7 @@ describe("the detail pane", () => {
         name: t("ticket.description.preview"),
       }),
     );
-    const body = (await screen.findByText(/onerror=alert/)).closest(".tl-md")!;
+    const body = (await screen.findByText(/onerror=alert/)).closest(".iy-md")!;
     expect(body.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(body.querySelector("img, iframe, script")).toBeNull();
     const link = [...body.querySelectorAll("a")].find(
@@ -185,7 +185,7 @@ describe("the detail pane", () => {
         ticketId: null,
         payload: {
           operationType: "ASSIGN_NUMBER",
-          documentType: "ticket-landia/ticket",
+          documentType: "issueyard/ticket",
         },
       }),
     );
@@ -209,14 +209,14 @@ describe("the detail pane", () => {
       state: { global: { ticketId: "t1", number: 1 } },
     };
     const view = (i: ReturnType<typeof item>) => {
-      const tl = project({ key: "TL" });
-      const held = ticket({ id: "t1", projectId: tl.header.id, number: 1 });
+      const iy = project({ key: "IY" });
+      const held = ticket({ id: "t1", projectId: iy.header.id, number: 1 });
       const ws = workspace();
       const data = {
         driveId: "d",
         slug: "acme",
         workspace: ws,
-        projects: [tl],
+        projects: [iy],
         tickets: [held],
         plans: [plan],
         me: ALICE,
@@ -227,8 +227,8 @@ describe("the detail pane", () => {
       scopeOf.current = (doc) => ({
         ticket: doc,
         dispatch: () => undefined,
-        project: tl,
-        projects: [tl],
+        project: iy,
+        projects: [iy],
         tickets: [held],
         plans: [plan],
         workspace: ws,

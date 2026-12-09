@@ -55,13 +55,11 @@ export const WEBHOOK_DEBOUNCE_MS = 2_000;
 export const APP_JWT_TTL_MS = 9 * 60_000;
 
 export function appClientId(): string {
-  return (
-    process.env.TICKET_LANDIA_GITHUB_CLIENT_ID || githubConfig().appClientId
-  );
+  return process.env.ISSUEYARD_GITHUB_CLIENT_ID || githubConfig().appClientId;
 }
 
 export function appSlug(): string {
-  return process.env.TICKET_LANDIA_GITHUB_APP_SLUG || githubConfig().appSlug;
+  return process.env.ISSUEYARD_GITHUB_APP_SLUG || githubConfig().appSlug;
 }
 
 function githubConfig(): { appClientId: string; appSlug: string } {
@@ -83,18 +81,18 @@ function githubConfig(): { appClientId: string; appSlug: string } {
  * exist only on a desktop (14 §7). The desktop bootstrap sets the signal.
  */
 export function isDesktop(): boolean {
-  return process.env.TICKET_LANDIA_DESKTOP === "1";
+  return process.env.ISSUEYARD_DESKTOP === "1";
 }
 
 export function tokenKey(): Buffer | undefined {
-  const raw = process.env.TICKET_LANDIA_TOKEN_KEY;
+  const raw = process.env.ISSUEYARD_TOKEN_KEY;
   if (!raw) return undefined;
   const key = Buffer.from(raw, "base64");
   return key.length === 32 ? key : undefined;
 }
 
 export function allowedHosts(): string[] {
-  const raw = process.env.TICKET_LANDIA_GITHUB_HOSTS;
+  const raw = process.env.ISSUEYARD_GITHUB_HOSTS;
   if (!raw?.trim()) return ["github.com"];
   return raw
     .split(",")
@@ -115,15 +113,15 @@ export function readEnvToken(name: string): string | undefined {
 
 /** The hosted Connect's public origin; unset on a desktop, where attachment stand-ins carry no link (08 "Body rendering"). */
 export function connectUrl(): string | null {
-  return process.env.TICKET_LANDIA_CONNECT_URL?.trim() || null;
+  return process.env.ISSUEYARD_CONNECT_URL?.trim() || null;
 }
 
 /** The team's own GitHub App (08 "Hosted Switchboards"); none on a desktop or an unconfigured home. */
 export function appCredentials():
   | { appId: string; privateKey: string }
   | undefined {
-  const appId = process.env.TICKET_LANDIA_GITHUB_APP_ID?.trim();
-  const privateKey = process.env.TICKET_LANDIA_GITHUB_PRIVATE_KEY?.replaceAll(
+  const appId = process.env.ISSUEYARD_GITHUB_APP_ID?.trim();
+  const privateKey = process.env.ISSUEYARD_GITHUB_PRIVATE_KEY?.replaceAll(
     "\\n",
     "\n",
   ).trim();
@@ -131,5 +129,5 @@ export function appCredentials():
 }
 
 export function webhookSecret(): string | undefined {
-  return process.env.TICKET_LANDIA_GITHUB_WEBHOOK_SECRET?.trim() || undefined;
+  return process.env.ISSUEYARD_GITHUB_WEBHOOK_SECRET?.trim() || undefined;
 }

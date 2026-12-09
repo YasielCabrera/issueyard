@@ -32,7 +32,7 @@ test(
   { tag: "@slow" },
   async ({ page }) => {
     await onboard(page, "owner", "Acme");
-    await firstProject(page, "Tracker", "TL");
+    await firstProject(page, "Tracker", "IY");
     await anotherProject(page, "acme", "Operations", "OPS");
 
     // A fresh load that opens no project, so the next project opened is this

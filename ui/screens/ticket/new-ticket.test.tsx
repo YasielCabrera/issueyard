@@ -59,10 +59,10 @@ const AT = "2026-12-01T10:00:00.000Z";
 
 function setup() {
   const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const others = [
-    ticket({ projectId: tl.header.id, sortKey: "a0" }),
-    ticket({ projectId: tl.header.id, sortKey: "Zz" }),
+    ticket({ projectId: iy.header.id, sortKey: "a0" }),
+    ticket({ projectId: iy.header.id, sortKey: "Zz" }),
   ];
   const log: string[] = [];
   const created: TicketAction[][] = [];
@@ -97,9 +97,9 @@ function setup() {
     <NewTicketDialog
       open
       onOpenChange={() => undefined}
-      prefill={{ projectId: tl.header.id }}
+      prefill={{ projectId: iy.header.id }}
       workspace={ws}
-      projects={[tl]}
+      projects={[iy]}
       tickets={others}
       driveId="drive"
       folders={new Map()}
@@ -137,7 +137,7 @@ describe("the new-ticket dialog", () => {
       title: string;
     };
     expect(input).toMatchObject({
-      statusId: "tl-todo",
+      statusId: "iy-todo",
       priority: "NONE",
       title: "Fix login redirect",
     });
@@ -177,17 +177,17 @@ describe("the new-ticket dialog", () => {
 
 describe("the provisional key", () => {
   // AC 05-3
-  it("shows TL-·xxxx until ASSIGN_NUMBER arrives, then TL-n in the panel and the open toast, without a reload", async () => {
+  it("shows IY-·xxxx until ASSIGN_NUMBER arrives, then IY-n in the panel and the open toast, without a reload", async () => {
     const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
-    const tl = project({ key: "TL" });
-    const fresh = ticket({ projectId: tl.header.id, number: null });
-    const h = renderTicket({ ticket: fresh, projects: [tl], workspace: ws });
+    const iy = project({ key: "IY" });
+    const fresh = ticket({ projectId: iy.header.id, number: null });
+    const h = renderTicket({ ticket: fresh, projects: [iy], workspace: ws });
     await screen.findByRole("region", { name: t("ticket.activity.title") });
     const data = (): WorkspaceData => ({
       driveId: "drive",
       slug: "acme",
       workspace: ws,
-      projects: [tl],
+      projects: [iy],
       tickets: h.tickets(),
       plans: [],
       me: ALICE,
@@ -202,7 +202,7 @@ describe("the provisional key", () => {
         </WorkspaceProvider>
       </TooltipProvider>,
     );
-    const provisional = `TL-·${fresh.header.id.slice(0, 4)}`;
+    const provisional = `IY-·${fresh.header.id.slice(0, 4)}`;
     expect(
       document.querySelectorAll(
         `[data-ticket-key="${provisional}"][data-provisional]`,
@@ -212,7 +212,7 @@ describe("the provisional key", () => {
       h.remote(
         fresh.header.id,
         Ticket.actions.assignNumber({
-          projectId: tl.header.id,
+          projectId: iy.header.id,
           number: 5,
           at: AT,
         }),
@@ -226,7 +226,7 @@ describe("the provisional key", () => {
         </WorkspaceProvider>
       </TooltipProvider>,
     );
-    expect(document.querySelectorAll('[data-ticket-key="TL-5"]')).toHaveLength(
+    expect(document.querySelectorAll('[data-ticket-key="IY-5"]')).toHaveLength(
       2,
     );
     expect(
@@ -281,7 +281,7 @@ describe("a new ticket with no open project", () => {
     await userEvent.type(screen.getByLabelText(t("ticket.title")), "Keep this");
     typed.unmount();
 
-    const arrived = project({ key: "TL", name: "Tracker" });
+    const arrived = project({ key: "IY", name: "Tracker" });
     const box = {
       projects: [] as ProjectDocument[],
       redraw: () => {},
@@ -333,7 +333,7 @@ describe("a new ticket with no open project", () => {
     );
     const key = within(creating).getByLabelText(t("project.create.key"));
     await userEvent.clear(key);
-    await userEvent.type(key, "TL");
+    await userEvent.type(key, "IY");
     await userEvent.click(
       within(creating).getByRole("button", {
         name: t("project.create.submit"),
@@ -355,7 +355,7 @@ describe("a new ticket with no open project", () => {
       expect(
         screen.getByRole("button", { name: t("ticket.new.project") })
           .textContent,
-      ).toContain("TL"),
+      ).toContain("IY"),
     );
     expect(
       screen.getByRole("button", { name: t("ticket.property.status") })

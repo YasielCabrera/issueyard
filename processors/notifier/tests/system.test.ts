@@ -35,7 +35,7 @@ const bot = { address: BOT_ADDRESS, appKey: BOT_KEY };
 const syncStatus = (w: World, lastError: string | null) =>
   fixture({
     documentId: PROJECT,
-    documentType: "ticket-landia/project",
+    documentType: "issueyard/project",
     type: "SET_SYNC_STATUS",
     input: { repositoryId: "repo-1", lastError },
     state: w.project,
@@ -177,7 +177,7 @@ describe("tickets", () => {
     const entry = (assignees: { address: string }[]) =>
       fixture({
         documentId: w!.ticketId,
-        documentType: "ticket-landia/ticket",
+        documentType: "issueyard/ticket",
         type: "SET_CONFLICT",
         input: { fields: ["title"] },
         state: {
@@ -216,7 +216,7 @@ describe("forged operations", () => {
     expect(rows.map((r) => r.address).sort()).toEqual([ALICE, BOB].sort());
     expect(rows.every((r) => r.type === "forged_operation")).toBe(true);
     expect(rows[0].payload).toMatchObject({
-      documentType: "ticket-landia/ticket",
+      documentType: "issueyard/ticket",
       operationType: "ASSIGN_NUMBER",
     });
   });

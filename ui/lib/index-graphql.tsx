@@ -36,7 +36,7 @@ export function indexGraphql(options: {
     const token = await options.token();
     let response: Response;
     try {
-      response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {
+      response = await fetchFn(`${options.origin}/graphql/issueyard`, {
         method: "POST",
         headers: {
           "content-type": "application/json",

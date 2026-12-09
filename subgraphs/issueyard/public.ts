@@ -20,12 +20,12 @@ import { InvitePreview, ServerInfo } from "./schema.js";
  * leaves the second one out of it and fails `ph model check`. The signed-in
  * `serverInfo` of the index subgraph is unchanged.
  */
-export class TicketLandiaPublicSubgraph extends Subgraph {
-  static override readonly subgraphName = "ticket-landia-public";
+export class IssueyardPublicSubgraph extends Subgraph {
+  static override readonly subgraphName = "issueyard-public";
 
   static override getSchema(
-    schema: SchemaBuilder<TicketLandiaPublicSubgraph>,
-  ): readonly SubgraphSchemaEntry<TicketLandiaPublicSubgraph>[] {
+    schema: SchemaBuilder<IssueyardPublicSubgraph>,
+  ): readonly SubgraphSchemaEntry<IssueyardPublicSubgraph>[] {
     return [
       schema.query("publicServerInfo", {
         type: ph.ref(ServerInfo, { required: true }),

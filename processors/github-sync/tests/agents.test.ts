@@ -56,7 +56,7 @@ const merge = (pr: GitHubIssueState) => {
   pr.state = "closed";
   pr.closed_at = pr.updated_at;
 };
-/** The agent's `tl_ticket_link`: a placeholder that github-sync fills in. */
+/** The agent's `iy_ticket_link`: a placeholder that github-sync fills in. */
 const linkPull = (pr: GitHubIssueState) =>
   Ticket.actions.addLink({
     id: `link-${pr.number}`,

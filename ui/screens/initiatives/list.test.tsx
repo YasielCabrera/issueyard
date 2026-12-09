@@ -311,13 +311,13 @@ describe("the initiatives list", () => {
         status: "ACTIVE",
         ownerAddress: ALICE,
         targetDate: "2020-01-01",
-        projectIds: ["project-tl", "project-ops", "unreadable"],
+        projectIds: ["project-iy", "project-ops", "unreadable"],
         progress: progress({ total: 4, completed: 1, canceled: 0 }),
       }),
     ];
     renderInitiatives({ ui: <InitiativesList />, api });
     const row = (await screen.findByText("Late goal")).closest("tr")!;
-    expect(row.textContent).toContain("TL");
+    expect(row.textContent).toContain("IY");
     expect(row.textContent).toContain("OPS");
     expect(row.textContent).not.toContain("unreadable");
     expect(row.textContent).toContain("Alice");
@@ -334,12 +334,12 @@ describe("the initiatives list", () => {
     reactor.accounts = [account({})];
     const api = world();
     renderInitiatives({
-      ui: <InitiativesList projectId="project-tl" />,
+      ui: <InitiativesList projectId="project-iy" />,
       api,
-      path: "/acme/TL/initiatives",
+      path: "/acme/IY/initiatives",
     });
     await screen.findByText(t("initiatives.empty.filtered"));
-    expect(api.calls.every((call) => call.projectId === "project-tl")).toBe(
+    expect(api.calls.every((call) => call.projectId === "project-iy")).toBe(
       true,
     );
   });

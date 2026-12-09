@@ -465,8 +465,7 @@ function Composer(props: {
   );
 }
 
-const draftKey = (ticketId: string) =>
-  `ticket-landia:comment-draft:${ticketId}`;
+const draftKey = (ticketId: string) => `issueyard:comment-draft:${ticketId}`;
 
 /** The composer under the timeline: an unsent draft per ticket, the Internal switch. */
 export function CommentComposer(props: { scope: TicketScope; edit: Edit }) {

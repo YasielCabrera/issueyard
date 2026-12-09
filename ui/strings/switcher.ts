@@ -25,7 +25,7 @@ export const switcher = {
   "switcher.loading": "Loading projects…",
   "switcher.openFailed.title": "Couldn't open {workspace}",
   "switcher.openFailed.body":
-    "ticket-landia couldn't finish opening this workspace.",
+    "Issueyard couldn't finish opening this workspace.",
   "switcher.retry": "Retry",
   "sidebar.projectMenu": "{name} actions",
   "sidebar.starProject": "Star",

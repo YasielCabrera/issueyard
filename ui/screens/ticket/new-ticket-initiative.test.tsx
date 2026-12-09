@@ -10,7 +10,7 @@ import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import {
   OPS,
-  TL,
+  IY,
   workspace,
   workspaceDataOf,
 } from "../../../tests/views/fixture.js";
@@ -35,7 +35,7 @@ function setup(prefill: NewTicketPrefill) {
   const api = new FakeInitiativesApi();
   api.rows = [
     initiativeRow({ id: "other", title: "Platform", projectIds: [OPS.id] }),
-    initiativeRow({ id: "linked", title: "Launch", projectIds: [TL.id] }),
+    initiativeRow({ id: "linked", title: "Launch", projectIds: [IY.id] }),
   ];
   const executed: { documentId: string; types: string[] }[] = [];
   const created: { input: unknown }[] = [];
@@ -83,7 +83,7 @@ function setup(prefill: NewTicketPrefill) {
 describe("the new-ticket dialog", () => {
   // AC 09-13
   it("links the project to an initiative that doesn't list it once the ticket exists", async () => {
-    const h = setup({ projectId: TL.id, initiativeId: "other" });
+    const h = setup({ projectId: IY.id, initiativeId: "other" });
     await userEvent.type(
       screen.getByLabelText(t("ticket.title")),
       "From the dialog{Enter}",
@@ -98,7 +98,7 @@ describe("the new-ticket dialog", () => {
 
   // AC 09-13
   it("adds nothing when the initiative already lists the project", async () => {
-    const h = setup({ projectId: TL.id, initiativeId: "linked" });
+    const h = setup({ projectId: IY.id, initiativeId: "linked" });
     await userEvent.type(
       screen.getByLabelText(t("ticket.title")),
       "Already linked{Enter}",
@@ -110,7 +110,7 @@ describe("the new-ticket dialog", () => {
 
   // 06 "Calendar"
   it("starts with the day a calendar's + names in the date field", async () => {
-    const h = setup({ projectId: TL.id, dueDate: "2026-12-24" });
+    const h = setup({ projectId: IY.id, dueDate: "2026-12-24" });
     await userEvent.type(
       screen.getByLabelText(t("ticket.title")),
       "On the 24th{Enter}",

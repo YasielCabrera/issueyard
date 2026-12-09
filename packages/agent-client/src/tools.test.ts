@@ -28,7 +28,7 @@ function specTools(): string[] {
   const start = spec.indexOf("\n### Tools\n");
   const end = spec.indexOf("\n### Results\n", start);
   if (start < 0 || end < 0) throw new Error('10 has no "Tools" section');
-  return [...spec.slice(start, end).matchAll(/^\| `(tl_[a-z0-9_]+)`/gm)].map(
+  return [...spec.slice(start, end).matchAll(/^\| `(iy_[a-z0-9_]+)`/gm)].map(
     (match) => match[1],
   );
 }

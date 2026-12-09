@@ -106,26 +106,26 @@ const AT = "2026-12-01T10:00:00.000Z";
 
 function projects() {
   const api = project({ key: "API", name: "Gateway" });
-  const tl = project({ key: "TL", name: "Ticket landia" });
+  const iy = project({ key: "IY", name: "Issueyard" });
   const web = project({ key: "WEB", name: "Website" });
   const ops = project({ key: "OPS", name: "Operations" });
   // A restricted project, as INIT_PROJECT with `restricted` makes it.
   const secret = project({ key: "SEC", name: "Secret" });
   secret.state.global.restricted = true;
   secret.state.global.rosterId = "roster-sec";
-  return { api, tl, web, ops, secret };
+  return { api, iy, web, ops, secret };
 }
 
 function setup(options: { role?: Role } = {}) {
   const ws = workspace({ name: "Acme", slug: "acme" });
   const p = projects();
-  const all: ProjectDocument[] = [p.api, p.tl, p.web, p.ops, p.secret];
+  const all: ProjectDocument[] = [p.api, p.iy, p.web, p.ops, p.secret];
   const id = ws.header.id;
   // The second workspace, attached, where the rosters make Alice a member.
   const second = workspace({ name: "Beta", slug: "beta" });
   second.header.id = other.workspaceId;
   (second.header as { documentType: string }).documentType =
-    "ticket-landia/workspace";
+    "issueyard/workspace";
   otherDocs.set(second.header.id, second);
   for (const [name, members] of [
     ["roster-owners", []],
@@ -148,7 +148,7 @@ function setup(options: { role?: Role } = {}) {
             hiddenProjects: { [id]: [{ id: p.ops.header.id }] },
             recentProjects: {
               [id]: [
-                { id: p.tl.header.id, at: "2026-12-01T09:00:00.000Z" },
+                { id: p.iy.header.id, at: "2026-12-01T09:00:00.000Z" },
                 { id: p.api.header.id, at: "2026-12-01T08:00:00.000Z" },
               ],
             },
@@ -269,14 +269,14 @@ describe("the workspace switcher", () => {
     await waitFor(() =>
       expect(keysIn(group(popover, "switcher.group.all"))).toEqual([
         "API",
+        "IY",
         "SEC",
-        "TL",
         "WEB",
       ]),
     );
     expect(keysIn(group(popover, "switcher.group.starred"))).toEqual(["WEB"]);
     expect(keysIn(group(popover, "switcher.group.recent"))).toEqual([
-      "TL",
+      "IY",
       "API",
     ]);
     expect(keysIn(group(popover, "switcher.group.hidden"))).toEqual(["OPS"]);
@@ -292,8 +292,8 @@ describe("the workspace switcher", () => {
     );
     expect(keysIn(group(popover, "switcher.group.all"))).toEqual([
       "API",
+      "IY",
       "SEC",
-      "TL",
       "WEB",
     ]);
     await userEvent.type(
@@ -310,7 +310,7 @@ describe("the workspace switcher", () => {
     await waitFor(() =>
       expect(keysIn(group(popover, "switcher.group.all"))).toEqual([
         "API",
-        "TL",
+        "IY",
         "WEB",
       ]),
     );
@@ -347,7 +347,7 @@ describe("the workspace switcher", () => {
     popover = await openSwitcher();
     expect(keysIn(group(popover, "switcher.group.recent"))).toEqual([
       "WEB",
-      "TL",
+      "IY",
       "API",
     ]);
   });
@@ -366,7 +366,7 @@ describe("the workspace switcher", () => {
     );
     await userEvent.click(
       all.getByRole("button", {
-        name: t("switcher.hide", { name: "Ticket landia" }),
+        name: t("switcher.hide", { name: "Issueyard" }),
       }),
     );
     await act(() => Promise.resolve());
@@ -382,8 +382,8 @@ describe("the workspace switcher", () => {
       expect.objectContaining({
         key: "hiddenProjects",
         scope: workspaceId,
-        itemId: p.tl.header.id,
-        value: JSON.stringify({ id: p.tl.header.id }),
+        itemId: p.iy.header.id,
+        value: JSON.stringify({ id: p.iy.header.id }),
       }),
     ]);
   });
@@ -409,12 +409,12 @@ describe("the workspace switcher", () => {
     );
     const key = within(dialog).getByLabelText(t("project.create.key"));
     await userEvent.clear(key);
-    await userEvent.type(key, "TL");
+    await userEvent.type(key, "IY");
     await userEvent.click(
       within(dialog).getByRole("button", { name: t("project.create.submit") }),
     );
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/acme/TL"),
+      expect(router.state.location.pathname).toBe("/acme/IY"),
     );
   });
 

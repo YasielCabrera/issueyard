@@ -12,7 +12,7 @@ import {
 } from "graphql";
 import { describe, expect, it } from "vitest";
 import { codeSpans, proseLines, sections, tables } from "./markdown.ts";
-import { TicketLandiaSubgraph } from "../../subgraphs/ticket-landia/index.ts";
+import { IssueyardSubgraph } from "../../subgraphs/issueyard/index.ts";
 
 /** The schema holds exactly the fields of 18 at or below this milestone. */
 const CONTRACT_MILESTONE = 8;
@@ -24,7 +24,7 @@ const spec = readFileSync(
 );
 
 function producedSdl(): DocumentNode {
-  const read = readSubgraphProtocol(TicketLandiaSubgraph);
+  const read = readSubgraphProtocol(IssueyardSubgraph);
   if (read.kind !== "code-first") throw new Error(`${read.kind} subgraph`);
   const { definition, diagnostics } = read.protocol.describe();
   if (!definition) throw new Error(JSON.stringify(diagnostics));
@@ -152,7 +152,7 @@ function normalized(document: DocumentNode): Map<string, string> {
   );
 }
 
-describe("the ticket-landia subgraph schema", () => {
+describe("the issueyard subgraph schema", () => {
   // AC 18-1
   it("equals the SDL of 18 for the fields through M8", () => {
     const produced = producedSdl();

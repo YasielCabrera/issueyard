@@ -13,7 +13,7 @@
   "packages": [],
   "connect": {
     "branding": {
-      "appName": "ticket-landia",
+      "appName": "issueyard",
       "icon": null,
       "favicon": null,
       "loader": null

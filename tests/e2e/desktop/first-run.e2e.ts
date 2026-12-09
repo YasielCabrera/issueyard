@@ -17,7 +17,7 @@ const SIDEBAR_BG = { light: "oklch(0.972 0 0)", dark: "oklch(0.145 0 0)" };
 const POPOVER_BG = { light: "oklch(0.998 0 0)", dark: "oklch(0.24 0 0)" };
 
 const installRecord = (dataDir: string) =>
-  path.join(dataDir, ".ph", "ticket-landia", "install.json");
+  path.join(dataDir, ".ph", "issueyard", "install.json");
 
 const isDark = (page: Page) =>
   page.evaluate(() => document.documentElement.classList.contains("dark"));

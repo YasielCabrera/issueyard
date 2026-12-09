@@ -552,7 +552,7 @@ try {
   report.f_delegation = {
     replicaKey,
     delegatedTo: replica.delegatedTo,
-    credentialAppName: "ticket-landia-device",
+    credentialAppName: "issueyard-device",
     ownerAndPeersLookedUpTheKey: lookupsFor(replicaKey),
     ownerAdmittedTheKeyAsAlice: (
       report.b_replication as { sameHistoryForD1: boolean }

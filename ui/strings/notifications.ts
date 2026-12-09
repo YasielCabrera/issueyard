@@ -6,7 +6,7 @@ export const notificationStrings = {
   "inbox.unreadMark": "Unread items",
   "inbox.actor.unknown": "Someone",
   "inbox.actor.agent": "An agent",
-  "inbox.actor.system": "ticket-landia",
+  "inbox.actor.system": "Issueyard",
   "inbox.desktop.burst": "{count} new notifications in {workspace}",
   "inbox.toolbar.unread": "{count} unread",
   "inbox.filter": "Filter",

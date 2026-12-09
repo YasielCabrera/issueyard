@@ -36,7 +36,7 @@ export async function restrictedProject(
   const driveId = drive.documentId;
   await permissionTables(tracker).setDocumentProtection(driveId, true);
   const policy = projectPolicy(workspace.rosters, workspace.botAddress);
-  const project = await client.read.newDocument("ticket-landia/project", {
+  const project = await client.read.newDocument("issueyard/project", {
     initialState: { auth: policy },
   });
   (project.state as { auth?: unknown }).auth = policy;

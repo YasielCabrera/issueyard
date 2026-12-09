@@ -2,8 +2,8 @@
 // (04 "First run", "Changing home"). Per browser: a redirect sign-in loses
 // component state, and a later start needs the choice again.
 
-const HOME_KEY = "ticket-landia:home";
-const DEVICE_KEY = "ticket-landia:device-id";
+const HOME_KEY = "issueyard:home";
+const DEVICE_KEY = "issueyard:device-id";
 
 function read(key: string): string | undefined {
   try {

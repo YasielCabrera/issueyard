@@ -1,5 +1,5 @@
 {
-  "name": "ticket-landia",
+  "name": "issueyard",
   "description": "",
   "category": "",
   "publisher": {
@@ -8,35 +8,35 @@
   },
   "documentModels": [
     {
-      "id": "ticket-landia/workspace",
+      "id": "issueyard/workspace",
       "name": "Workspace"
     },
     {
-      "id": "ticket-landia/project",
+      "id": "issueyard/project",
       "name": "Project"
     },
     {
-      "id": "ticket-landia/ticket",
+      "id": "issueyard/ticket",
       "name": "Ticket"
     },
     {
-      "id": "ticket-landia/account",
+      "id": "issueyard/account",
       "name": "Account"
     },
     {
-      "id": "ticket-landia/plan",
+      "id": "issueyard/plan",
       "name": "Plan"
     },
     {
-      "id": "ticket-landia/view",
+      "id": "issueyard/view",
       "name": "View"
     },
     {
-      "id": "ticket-landia/initiative",
+      "id": "issueyard/initiative",
       "name": "Initiative"
     },
     {
-      "id": "ticket-landia/dashboard",
+      "id": "issueyard/dashboard",
       "name": "Dashboard"
     }
   ],
@@ -74,12 +74,12 @@
   ],
   "subgraphs": [
     {
-      "id": "ticket-landia",
-      "name": "ticket-landia"
+      "id": "issueyard",
+      "name": "issueyard"
     },
     {
-      "id": "ticket-landia-public",
-      "name": "ticket-landia-public"
+      "id": "issueyard-public",
+      "name": "issueyard-public"
     }
   ],
   "config": []

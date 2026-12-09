@@ -12,7 +12,7 @@ export type Signer = { address: string; key: string };
  * The Switchboard's reactor subgraph, `/graphql/r`, called with `token`. A
  * document it creates through `createEmptyDocument` and `execute` is signed
  * by the Switchboard's own reactor, with its host key and the user that key
- * is delegated to: the writes a ticket-landia resolver makes as the bot
+ * is delegated to: the writes a issueyard resolver makes as the bot
  * through `request.clients.write` go through the same reactor and signer.
  */
 export function switchboardGraphql(switchboardUrl: string, token: string) {
@@ -154,7 +154,7 @@ export type HostKeyBody = {
   error?: { code: string };
 };
 
-/** `/api/ticket-landia/bootstrap/host-key`: `status` is GET, `start` and `restart` are POST. */
+/** `/api/issueyard/bootstrap/host-key`: `status` is GET, `start` and `restart` are POST. */
 export async function hostKeyRoute(
   switchboardUrl: string,
   token: string | undefined,
@@ -165,7 +165,7 @@ export async function hostKeyRoute(
   if (token) headers.authorization = `Bearer ${token}`;
   if (origin) headers.origin = origin;
   const response = await fetch(
-    `${switchboardUrl}/api/ticket-landia/bootstrap/host-key${action === "restart" ? "?restart=1" : ""}`,
+    `${switchboardUrl}/api/issueyard/bootstrap/host-key${action === "restart" ? "?restart=1" : ""}`,
     { method: action === "status" ? "GET" : "POST", headers },
   );
   return {

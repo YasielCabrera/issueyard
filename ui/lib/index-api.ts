@@ -2,7 +2,7 @@
 // the change feed and the account and admin mutations all go through it.
 // Every GraphQL operation it sends is in INDEX_OPERATIONS, which
 // tests/ui/index-api.test.ts validates against the SDL that
-// subgraphs/ticket-landia/schema.ts produces, so a field renamed in the
+// subgraphs/issueyard/schema.ts produces, so a field renamed in the
 // contract fails a test. Tests render screens against the fake in
 // ui/screens/testing/fake-index-api.ts.
 import { clientVersionHeaders, updateRequiredFor } from "./client-gate.js";
@@ -575,7 +575,7 @@ type GraphQLResponse = {
 };
 
 /**
- * The index subgraph at `${origin}/graphql/ticket-landia`, called with the
+ * The index subgraph at `${origin}/graphql/issueyard`, called with the
  * signed-in user's bearer token.
  */
 export function graphqlIndexApi(options: {
@@ -595,7 +595,7 @@ export function graphqlIndexApi(options: {
     const token = await options.token();
     let response: Response;
     try {
-      response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {
+      response = await fetchFn(`${options.origin}/graphql/issueyard`, {
         method: "POST",
         headers: {
           "content-type": "application/json",

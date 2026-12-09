@@ -1,5 +1,5 @@
 import { Plan } from "document-models/plan";
-import { planThreads } from "@ticket-landia/plan-anchors";
+import { planThreads } from "@issueyard/plan-anchors";
 import { Check, Circle, MoreHorizontal, TriangleAlert } from "lucide-react";
 import {
   useEffect,
@@ -67,7 +67,7 @@ type Draft = {
   source: string;
 };
 
-const PANEL_KEY = "ticket-landia.plan.panelWidth";
+const PANEL_KEY = "issueyard.plan.panelWidth";
 const PANEL_MIN = 260;
 const PANEL_DEFAULT = 360;
 

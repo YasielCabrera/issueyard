@@ -34,8 +34,8 @@ const test = desktopTest.extend<
         slug: "acme",
         projects: [
           {
-            key: "TL",
-            name: "Ticket Landia",
+            key: "IY",
+            name: "Issueyard",
             tickets: [{ title: "Fix login redirect", status: "Todo" }],
           },
         ],
@@ -101,7 +101,7 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
   const read = async () =>
     (
       await call<{ inbox: Inbox }>(
-        "ticket-landia",
+        "issueyard",
         await bob.bearerToken(),
         `query ($w: PHID!) { inbox(workspaceId: $w, first: 20) { rows { type ticketKey payload } } }`,
         { w: world.workspaceId },

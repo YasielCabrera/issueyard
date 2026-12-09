@@ -13,14 +13,14 @@ const run = promisify(execFile);
 
 /** The models ph model check loads, by document type. */
 const MODELS = [
-  "ticket-landia/account",
-  "ticket-landia/dashboard",
-  "ticket-landia/initiative",
-  "ticket-landia/plan",
-  "ticket-landia/project",
-  "ticket-landia/ticket",
-  "ticket-landia/view",
-  "ticket-landia/workspace",
+  "issueyard/account",
+  "issueyard/dashboard",
+  "issueyard/initiative",
+  "issueyard/plan",
+  "issueyard/project",
+  "issueyard/ticket",
+  "issueyard/view",
+  "issueyard/workspace",
 ];
 
 /**
@@ -89,10 +89,7 @@ describe("ph model check", () => {
       .map((definition) => `${definition.key}@${definition.version}`)
       .sort();
     expect(checked).toEqual(
-      [
-        ...MODELS.map((type) => `${type}@1`),
-        "ticket-landia/account@2",
-      ].sort(),
+      [...MODELS.map((type) => `${type}@1`), "issueyard/account@2"].sort(),
     );
   });
 

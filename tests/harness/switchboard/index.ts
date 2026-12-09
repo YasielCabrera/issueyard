@@ -110,7 +110,7 @@ function writeTestPackage(dir: string, pkg: TestPackage): string {
   }
   writeFileSync(
     join(root, "package.json"),
-    JSON.stringify({ name: "ticket-landia-test-package", type: "module" }),
+    JSON.stringify({ name: "issueyard-test-package", type: "module" }),
   );
   return root;
 }

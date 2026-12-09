@@ -58,7 +58,7 @@ Then, in a second terminal:
 node spikes/q08/inspect.ts --address <address> --did <did>
 ```
 
-and paste its output below. Also check the install record: `cat <data dir>/.ph/ticket-landia/install.json` names your address in lowercase.
+and paste its output below. Also check the install record: `cat <data dir>/.ph/issueyard/install.json` names your address in lowercase.
 
 1d. **A week later, once "expires" has passed** (one minute): run the same `inspect.ts` command again. Look at "Renown answered": `200` with the credential means Renown still serves an expired credential (Q37's "serve"), `404` means it doesn't ("hide").
 

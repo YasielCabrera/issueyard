@@ -3,14 +3,14 @@ import { defineDocumentModel, ph } from "document-model";
 import { Layout, Scope, jsonText } from "../../shared/types.js";
 
 export const viewModel = defineDocumentModel({
-  id: "ticket-landia/view",
+  id: "issueyard/view",
   name: "View",
   description:
     "A saved view: name, scope, layout, filters and display options, private or shared.",
   extension: ".view",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

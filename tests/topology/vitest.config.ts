@@ -10,7 +10,7 @@ export default defineConfig({
     tags: [
       { name: "slow", description: "Too long for CI's two-minute budget" },
     ],
-    ...(process.env.TICKET_LANDIA_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
+    ...(process.env.ISSUEYARD_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
     exclude: ["tests/topology/images.test.ts"],
     fileParallelism: false,
     isolate: false,

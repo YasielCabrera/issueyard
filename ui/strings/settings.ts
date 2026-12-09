@@ -166,7 +166,7 @@ export const settingsStrings = {
     "Goals that span projects.",
 
   "settings.project.automation.description":
-    "What ticket-landia changes on its own in this project.",
+    "What Issueyard changes on its own in this project.",
   "settings.project.automation.statuses": "Statuses",
   "settings.project.automation.agentStarted": "When an agent starts",
   "settings.project.automation.agentStarted.description":
@@ -195,7 +195,7 @@ export const settingsStrings = {
   "project.archived": "Archived",
   "project.create.open": "New project",
   "project.create.title": "New project",
-  "project.create.description": "Its key starts every ticket key, like TL-42.",
+  "project.create.description": "Its key starts every ticket key, like IY-42.",
   "project.create.name": "Name",
   "project.create.key": "Key",
   "project.create.keyHint":

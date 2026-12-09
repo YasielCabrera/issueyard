@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 
 export const SCREENS = path.join(
   root,
-  process.env.TICKET_LANDIA_SCREENS ?? ".ph/screens/unnamed-run",
+  process.env.ISSUEYARD_SCREENS ?? ".ph/screens/unnamed-run",
 );
 
 /** Saves the page as `<name>.png` in this run's screens folder. */

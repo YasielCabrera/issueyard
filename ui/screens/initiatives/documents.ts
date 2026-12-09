@@ -1,5 +1,5 @@
 // Initiative documents (09 "Initiatives"): where they live and how Connect
-// stores a new one. One `ticket-landia/initiative` document per initiative in
+// stores a new one. One `issueyard/initiative` document per initiative in
 // the workspace drive, born with its policy (04 "Building and adopting a
 // policy").
 import { markLocalDriveWrite } from "@powerhousedao/reactor-browser";
@@ -13,7 +13,7 @@ import {
   type WorkspaceState,
 } from "../../lib/workspace.js";
 
-export const INITIATIVE_TYPE = "ticket-landia/initiative";
+export const INITIATIVE_TYPE = "issueyard/initiative";
 
 export type InitiativeDocument = DocumentOf<typeof InitiativeV1>;
 export type InitiativeAction = Parameters<typeof InitiativeV1.reducer>[1];

@@ -23,7 +23,7 @@ import { fail } from "./errors.js";
 import * as inbox from "./inbox.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import * as reads from "./reads.js";
-import type { TicketLandiaSubgraph } from "./index.js";
+import type { IssueyardSubgraph } from "./index.js";
 
 vi.mock("./owner-guard.js", () => ({
   requireOwnedWorkspace: vi.fn(() => Promise.resolve()),
@@ -45,17 +45,14 @@ const as = (address: string) => ({ user: { address } });
 const bob = { address: BOB, appKey: BOB_KEY };
 
 /** The parts of the subgraph the inbox resolvers use, over the test database. */
-function subgraphOf(
-  world: InboxWorld,
-  extra: Partial<TicketLandiaSubgraph> = {},
-) {
+function subgraphOf(world: InboxWorld, extra: Partial<IssueyardSubgraph> = {}) {
   return {
     scope: (request: { user: { address: string } }, workspaceId: string) =>
       reads.scopeOf(world.indexStore, workspaceId, request.user.address, ALL),
     index: () => world.indexStore,
     relationalDb: world.db,
     ...extra,
-  } as unknown as TicketLandiaSubgraph;
+  } as unknown as IssueyardSubgraph;
 }
 
 const comment = (
@@ -101,7 +98,7 @@ async function seeded(options: { autoWatch?: boolean } = {}) {
   w = world;
   await world.deliver(
     world.docs.initWorkspace(),
-    world.docs.initProject("p1", "TL"),
+    world.docs.initProject("p1", "IY"),
     world.docs.initTicket("t1", "p1"),
     world.docs.assignNumber("t1", 1),
   );
@@ -120,11 +117,11 @@ describe("the inbox queries", () => {
     expect(page.rows).toHaveLength(1);
     expect(page.rows[0]).toMatchObject({
       type: "ASSIGNED",
-      ticketKey: "TL-1",
+      ticketKey: "IY-1",
       ticketTitle: "Ticket t1",
       ticketStatusId: "todo",
       ticketArchived: false,
-      projectKey: "TL",
+      projectKey: "IY",
       actor: { kind: "HUMAN", address: BOB },
     });
     expect(await inbox.count(sub, as(ALICE), "w1")).toMatchObject({
@@ -202,16 +199,16 @@ describe("the inbox queries", () => {
               ),
           ),
       });
-    const keys = async (sub: TicketLandiaSubgraph) =>
+    const keys = async (sub: IssueyardSubgraph) =>
       (await inbox.inbox(sub, as(ALICE), { workspaceId: "w1", first: 10 })).rows
         .map((row) => String(row.ticketKey))
         .sort((a, b) => a.localeCompare(b));
-    expect(await keys(reading(true))).toEqual(["RS-1", "TL-1"]);
+    expect(await keys(reading(true))).toEqual(["IY-1", "RS-1"]);
     expect(await inbox.count(reading(true), as(ALICE), "w1")).toMatchObject({
       unread: 2,
     });
 
-    expect(await keys(reading(false))).toEqual(["TL-1"]);
+    expect(await keys(reading(false))).toEqual(["IY-1"]);
     expect(await inbox.count(reading(false), as(ALICE), "w1")).toMatchObject({
       unread: 1,
     });
@@ -679,7 +676,7 @@ describe("setAutoWatch", () => {
                 operation: operations.at(-1)!,
                 context: {
                   documentId,
-                  documentType: "ticket-landia/workspace",
+                  documentType: "issueyard/workspace",
                   scope: "global",
                   branch: "main",
                   ordinal: operations.length,
@@ -818,7 +815,7 @@ describe("inboxItem", () => {
     expect(await get(ALICE, id)).toMatchObject({
       id,
       type: "ASSIGNED",
-      ticketKey: "TL-1",
+      ticketKey: "IY-1",
     });
     expect(await get(BOB, id)).toBeNull();
     expect(await get(ALICE, "nope")).toBeNull();
@@ -880,7 +877,7 @@ describe("the sync watch", () => {
     const subgraph = { syncManager: undefined } as {
       syncManager: unknown;
     };
-    inbox.watchSync(subgraph as unknown as TicketLandiaSubgraph);
+    inbox.watchSync(subgraph as unknown as IssueyardSubgraph);
     expect(await stuckDocuments()).toEqual([]);
     subgraph.syncManager = manager();
     expect(await stuckDocuments()).toEqual([
@@ -894,7 +891,7 @@ describe("the sync watch", () => {
     const world = await seeded();
     inbox.watchSync({
       syncManager: manager(),
-    } as unknown as TicketLandiaSubgraph);
+    } as unknown as IssueyardSubgraph);
     await world.engine.syncWatch(await stuckDocuments());
     expect(await world.rows()).toEqual([]);
     world.clock.advance(2 * HOUR);

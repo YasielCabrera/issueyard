@@ -211,7 +211,7 @@ export async function runVetra() {
       }
       return { url, shown: false, text: text.slice(0, 300) };
     };
-    const home = await open(studioUrl, /ticket-landia/);
+    const home = await open(studioUrl, /issueyard/);
     // The project's own /d route is NotFound in M0, so the document is read
     // from the page's reactor, which Connect exposes as window.ph.
     const readInStudio = () =>

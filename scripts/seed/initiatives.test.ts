@@ -35,7 +35,7 @@ it("seeds two initiatives that the index lists with their linked tickets", async
     );
     const list = async () => {
       const response = await fetch(
-        `${tracker.switchboard.url}/graphql/ticket-landia`,
+        `${tracker.switchboard.url}/graphql/issueyard`,
         {
           method: "POST",
           headers: {

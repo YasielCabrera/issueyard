@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import type { InboxTotals } from "./api.js";
 
-const KEY = "ticket-landia.inbox.counts";
+const KEY = "issueyard.inbox.counts";
 
 type Known = Record<string, InboxTotals>;
 

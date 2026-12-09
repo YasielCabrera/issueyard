@@ -43,7 +43,7 @@ export default {
 async function once(label: string, record?: object) {
   const dataDir = freshDataDir(`q33-${label}`);
   if (record) {
-    const dir = path.join(dataDir, ".ph", "ticket-landia");
+    const dir = path.join(dataDir, ".ph", "issueyard");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "install.json"), JSON.stringify(record));
   }

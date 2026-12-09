@@ -19,9 +19,9 @@ const AT = "2026-12-01T10:00:00.000Z";
  * the local reactor does a moment after the control commits.
  */
 function slowScope(fail = false) {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   let document: TicketDocument = ticket({
-    projectId: tl.header.id,
+    projectId: iy.header.id,
     number: 3,
     priority: "HIGH",
   });
@@ -44,8 +44,8 @@ function slowScope(fail = false) {
           onSuccess?.(document, { rejected: [] });
         });
       },
-      project: tl,
-      projects: [tl],
+      project: iy,
+      projects: [iy],
       tickets: [document],
       workspace: workspace(),
       slug: "acme",

@@ -17,7 +17,7 @@ export const devicesStrings = {
   "devices.signOut.cancel": "Cancel",
   "devices.signOut.working": "Signing out…",
   "devices.signOut.unreached":
-    "Sign-out hasn't reached {hosts} yet. It is sent again the next time ticket-landia starts.",
+    "Sign-out hasn't reached {hosts} yet. It is sent again the next time Issueyard starts.",
   "devices.signOut.done": "{label} was signed out.",
   "devices.signOut.offline": "Connect to {host} to sign out a device.",
 } as const;

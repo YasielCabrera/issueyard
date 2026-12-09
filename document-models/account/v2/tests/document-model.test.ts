@@ -5,7 +5,7 @@ import { AccountV1, AccountV2, accountUpgradeManifest } from "../../index.js";
 describe("Account v2", () => {
   it("creates a document with the placeholder initial state", () => {
     const document = AccountV2.utils.createDocument();
-    expect(document.header.documentType).toBe("ticket-landia/account");
+    expect(document.header.documentType).toBe("issueyard/account");
     expect(document.state.global.preferences).toBe("{}");
   });
 });

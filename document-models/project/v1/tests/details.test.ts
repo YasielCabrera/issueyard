@@ -21,13 +21,13 @@ describe("INIT_PROJECT", () => {
   it("creates the project with the defaults of 03", () => {
     const document = reducer(
       utils.createDocument(),
-      actions.initProject({ ...initInput, name: " Ticket Landia " }),
+      actions.initProject({ ...initInput, name: " Issueyard " }),
     );
     expect(lastOperation(document).error).toBeUndefined();
     expect(document.state.global).toMatchObject({
       workspaceId: "workspace-1",
-      key: "TL",
-      name: "Ticket Landia",
+      key: "IY",
+      name: "Issueyard",
       restricted: false,
       rosterId: null,
       numberFloor: 0,
@@ -117,7 +117,7 @@ describe("INIT_PROJECT", () => {
 
   // AC 03-2
   it.each([
-    ["KeyInvalid", { key: "tl" }],
+    ["KeyInvalid", { key: "iy" }],
     ["KeyInvalid", { key: "T" + "L".repeat(10) }],
     ["KeyInvalid", { key: "SETTINGS" }],
     ["NameInvalid", { name: "  " }],
@@ -207,7 +207,7 @@ describe("SET_PROJECT_KEY and RAISE_NUMBER_FLOOR", () => {
     expectRejected(
       reducer,
       document,
-      actions.setProjectKey({ key: "TL", at }),
+      actions.setProjectKey({ key: "IY", at }),
       "KeyFixed",
     );
   });

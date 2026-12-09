@@ -53,7 +53,7 @@ function build(
     ...extra,
     caller: (role) => callers[role],
     async index(caller, query, variables = {}) {
-      const response = await fetch(`${homeUrl}/graphql/ticket-landia`, {
+      const response = await fetch(`${homeUrl}/graphql/issueyard`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -72,7 +72,7 @@ function build(
 }
 
 function tokenCaller(role: Role): Caller {
-  const name = `TICKET_LANDIA_STAGING_TOKEN_${role.toUpperCase()}`;
+  const name = `ISSUEYARD_STAGING_TOKEN_${role.toUpperCase()}`;
   return {
     role,
     token() {

@@ -34,7 +34,7 @@ export function initiativeWorld() {
     stored.set(id, after);
     return fixture({
       documentId: id,
-      documentType: "ticket-landia/initiative",
+      documentType: "issueyard/initiative",
       type,
       input,
       signer: { address: ALICE, appKey: ALICE_KEY },

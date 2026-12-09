@@ -8,7 +8,7 @@ test(
   "saves a private view, keeps unsaved edits local, shares it and lists the favorite",
   { tag: "@slow" },
   async ({ page, world }) => {
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     await page.keyboard.press("f");
     await page.getByRole("option", { name: t("views.field.priority") }).click();
     await page.getByRole("option", { name: t("priority.HIGH") }).click();
@@ -20,7 +20,7 @@ test(
     await page.getByLabel(t("views.save.name"), { exact: true }).fill("Hot");
     await expect(page.getByLabel(t("views.save.shared"))).not.toBeChecked();
     await page.getByRole("button", { name: t("views.save.create") }).click();
-    await expect(page).toHaveURL(new RegExp(`/${SLUG}/TL/view/`));
+    await expect(page).toHaveURL(new RegExp(`/${SLUG}/IY/view/`));
     const viewId = page.url().split("/view/")[1];
     const tab = page.getByRole("tab").filter({ hasText: "Hot" });
     await expect(tab.getByLabel(t("views.tabs.private"))).toBeVisible();
@@ -80,7 +80,7 @@ test(
     const sidebar = page.getByRole("navigation", { name: t("sidebar.label") });
     await sidebar
       .getByRole("button", {
-        name: t("sidebar.expandProject", { name: "Ticket Landia" }),
+        name: t("sidebar.expandProject", { name: "Issueyard" }),
       })
       .click();
     await expect(sidebar.getByRole("link", { name: "Hot" })).toBeVisible();
@@ -94,7 +94,7 @@ test(
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await page.goto(`/${SLUG}/TL/view/${viewId}`);
+    await page.goto(`/${SLUG}/IY/view/${viewId}`);
     await expect(page.getByTestId("filter-pill")).toHaveCount(1);
     await expect(card(page, "Todo item 01")).toBeVisible();
   },

@@ -93,8 +93,7 @@ type Draft = {
   files: string[];
 };
 
-const draftKey = (workspaceId: string) =>
-  `ticket-landia:new-ticket:${workspaceId}`;
+const draftKey = (workspaceId: string) => `issueyard:new-ticket:${workspaceId}`;
 const readDraft = (workspaceId: string): Partial<Draft> | undefined => {
   try {
     const text = localStorage.getItem(draftKey(workspaceId));

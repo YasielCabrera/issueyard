@@ -18,7 +18,7 @@ import {
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
 
-process.env.TICKET_LANDIA_TOKEN_KEY ??= Buffer.alloc(32, 9).toString("base64");
+process.env.ISSUEYARD_TOKEN_KEY ??= Buffer.alloc(32, 9).toString("base64");
 
 let tracker: Tracker;
 let github: GitHubDouble;
@@ -33,13 +33,13 @@ let dave: TestIdentity;
 /** Every request and response body the test exchanged, for the token check. */
 const traffic: string[] = [];
 
-/** The harness loads the package as `ticket-landia-test-package`; production serves `/api/ticket-landia/`. */
+/** The harness loads the package as `issueyard-test-package`; production serves `/api/issueyard/`. */
 /** A route's JSON answer, loosely: each test reads the fields it expects. */
 type Answer = Record<string, string> & {
   repositories?: { lastSyncedAt: string | null }[];
 };
 
-const base = () => `${tracker.switchboard.url}/api/ticket-landia-test-package/`;
+const base = () => `${tracker.switchboard.url}/api/issueyard-test-package/`;
 
 async function route(
   method: "GET" | "POST",
@@ -105,7 +105,7 @@ beforeAll(async () => {
   github = new GitHubDouble();
   github.deviceInterval = 0;
   uninstall = installGitHubDouble(github);
-  process.env.TICKET_LANDIA_DESKTOP = "1";
+  process.env.ISSUEYARD_DESKTOP = "1";
   tracker = await startTracker();
   alice = await tracker.identity("alice");
   bob = await tracker.identity("bob");
@@ -120,7 +120,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   uninstall?.();
-  delete process.env.TICKET_LANDIA_DESKTOP;
+  delete process.env.ISSUEYARD_DESKTOP;
   await tracker?.stop();
 });
 

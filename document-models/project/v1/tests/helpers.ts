@@ -8,8 +8,8 @@ export const defaults = projectDefaults((name) => `status-${name}`);
 
 export const initInput = {
   workspaceId: "workspace-1",
-  key: "TL",
-  name: "Ticket Landia",
+  key: "IY",
+  name: "Issueyard",
   restricted: false,
   ...defaults,
   at: AT,

@@ -8,14 +8,14 @@ import { EPOCH, jsonText } from "../../shared/types.js";
 import { Device, Membership } from "../v1/definition.js";
 
 export const accountModel = defineDocumentModel({
-  id: "ticket-landia/account",
+  id: "issueyard/account",
   name: "Account",
   description:
     "One per account, in its home drive: home, workspace memberships, devices and per-person preferences.",
   extension: ".account",
   version: 2,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

@@ -1,6 +1,6 @@
 /**
  * Signing writes (10 "Signing writes"): the route prepares a batch, the
- * bridge signs each item with the agent key, and `tl_commit` submits the
+ * bridge signs each item with the agent key, and `iy_commit` submits the
  * signed items through `module.dispatch`, which keeps their signatures
  * (Q7). The Switchboard never signs for an agent.
  */
@@ -15,7 +15,7 @@ import type { ReadApi } from "./world.js";
 export const PREPARE_TTL_MS = 60_000;
 export const RESULT_TTL_MS = 10 * 60_000;
 /** The app name the route writes into `context.signer`; the signature doesn't cover it. */
-export const AGENT_APP_NAME = "ticket-landia-mcp";
+export const AGENT_APP_NAME = "issueyard-mcp";
 
 export type SignItem = { documentId: string; action: Action };
 
@@ -24,7 +24,7 @@ export type PreparedDocument = {
   document: { header: { id: string } } & Record<string, unknown>;
 };
 
-/** What a prepared batch holds until `tl_commit`. */
+/** What a prepared batch holds until `iy_commit`. */
 export type BatchBody = {
   tool: string;
   args: Record<string, unknown>;

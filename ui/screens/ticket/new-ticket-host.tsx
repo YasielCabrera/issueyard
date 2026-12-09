@@ -27,7 +27,7 @@ const NewTicketContext = createContext<Open>(() => undefined);
 export const useNewTicket = () => useContext(NewTicketContext);
 
 /**
- * "TL-·k3f9 created · Open" (05 "What creation dispatches"). It reads the
+ * "IY-·k3f9 created · Open" (05 "What creation dispatches"). It reads the
  * ticket from the workspace, so the key changes in place when the number
  * arrives (05 "Provisional key").
  */

@@ -74,7 +74,7 @@ export type World = {
 };
 
 type Graphql = <T>(
-  path: "ticket-landia" | "r",
+  path: "issueyard" | "r",
   query: string,
   variables?: Record<string, unknown>,
 ) => Promise<T>;
@@ -140,7 +140,7 @@ export async function seedWorld(
   const { createWorkspace } = await call<{
     createWorkspace: { workspaceId: string; driveId: string };
   }>(
-    "ticket-landia",
+    "issueyard",
     `mutation ($name: String!, $slug: String!) { createWorkspace(input: { name: $name, slug: $slug }) { workspaceId driveId } }`,
     { name: spec.name, slug: spec.slug },
   );
@@ -157,7 +157,7 @@ export async function seedWorld(
     const { createProject } = await call<{
       createProject: { projectId: string };
     }>(
-      "ticket-landia",
+      "issueyard",
       `mutation ($w: PHID!, $key: String!, $name: String!) { createProject(input: { workspaceId: $w, key: $key, name: $name }) { projectId } }`,
       { w: workspaceId, key: seed.key, name: seed.name },
     );
@@ -273,7 +273,7 @@ function writeInConnect(
     const client = (
       window as unknown as { ph: { reactorClient: ConnectClient } }
     ).ph.reactorClient;
-    const draft = await client.read.newDocument("ticket-landia/ticket");
+    const draft = await client.read.newDocument("issueyard/ticket");
     draft.state.auth = input.auth;
     draft.header.name = input.name;
     const added = await client.write.drives.addFile(input.driveId, draft);

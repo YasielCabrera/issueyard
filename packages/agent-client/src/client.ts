@@ -1,5 +1,5 @@
 /**
- * `@ticket-landia/agent-client` (10 "The bridge"): the agent key, bearer
+ * `@issueyard/agent-client` (10 "The bridge"): the agent key, bearer
  * tokens, the two-step signed write, `tools/list` passthrough with its
  * cache, and the attachment path rule. The bridge is a thin stdio shell
  * around it.
@@ -35,7 +35,7 @@ import {
 
 const TOKEN_SECONDS = 60 * 60;
 const RENEW_BEFORE_MS = 5 * 60 * 1000;
-export const CLIENT_NAME = "ticket-landia-mcp";
+export const CLIENT_NAME = "issueyard-mcp";
 
 export type ToolResult = {
   content: { type: "text"; text: string }[];
@@ -69,7 +69,7 @@ export function toolError(
 const unavailable = () =>
   toolError(
     "unavailable",
-    "The ticket-landia server can't be reached. Start ticket-landia, then call again.",
+    "The issueyard server can't be reached. Start issueyard, then call again.",
     { retryAfter: 5 },
   );
 
@@ -269,7 +269,7 @@ export class AgentClient {
     args: Record<string, unknown>,
     context: CallContext = {},
   ): Promise<ToolResult> {
-    if (BRIDGE_ONLY.has(name) || !name.startsWith("tl_"))
+    if (BRIDGE_ONLY.has(name) || !name.startsWith("iy_"))
       return toolError("invalid_input", `There is no tool ${name}.`, {
         field: "name",
       });
@@ -308,7 +308,7 @@ export class AgentClient {
 
   /**
    * 10 "Attachments": reads each file, reserves its upload with
-   * `tl_attachment_upload`, sends the bytes, and returns how to rewrite the
+   * `iy_attachment_upload`, sends the bytes, and returns how to rewrite the
    * call: the uploaded form in place of each path, and every
    * `attachment-alias://<alias>` in the text replaced by the file's ref.
    */
@@ -338,7 +338,7 @@ export class AgentClient {
         sizeBytes: bytes.length,
       };
       const reserved = await this.#callOnce(
-        "tl_attachment_upload",
+        "iy_attachment_upload",
         { ...file, sha256: createHash("sha256").update(bytes).digest("hex") },
         context,
       );
@@ -402,12 +402,12 @@ export class AgentClient {
     context: CallContext,
   ): Promise<ToolResult> {
     const meta: Record<string, unknown> = {
-      "ticket-landia/context": {
+      "issueyard/context": {
         ...(context.project ? { project: context.project } : {}),
         ...(context.label ? { label: context.label.slice(0, 80) } : {}),
       },
     };
-    if (isWriteTool(name)) meta["ticket-landia/revisionId"] = generateId();
+    if (isWriteTool(name)) meta["issueyard/revisionId"] = generateId();
     const answer = await this.#rpc("tools/call", {
       name,
       arguments: args,
@@ -416,7 +416,7 @@ export class AgentClient {
     const result = this.#result(answer);
     const sign = (
       answer.result?._meta as Record<string, unknown> | undefined
-    )?.["ticket-landia/sign"] as
+    )?.["issueyard/sign"] as
       | { prepareId: string; items: { documentId: string; action: Action }[] }
       | undefined;
     if (!sign) return result;
@@ -430,9 +430,9 @@ export class AgentClient {
     }
     return this.#result(
       await this.#rpc("tools/call", {
-        name: "tl_commit",
+        name: "iy_commit",
         arguments: { prepareId: sign.prepareId, items },
-        _meta: { "ticket-landia/context": meta["ticket-landia/context"] },
+        _meta: { "issueyard/context": meta["issueyard/context"] },
       }),
     );
   }

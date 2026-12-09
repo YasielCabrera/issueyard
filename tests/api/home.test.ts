@@ -11,7 +11,7 @@ let newHome: Tracker;
 let aliceOld: TestIdentity;
 let aliceNew: TestIdentity;
 let bobNew: TestIdentity;
-const ALLOWED = "TICKET_LANDIA_ALLOWED_ACCOUNTS";
+const ALLOWED = "ISSUEYARD_ALLOWED_ACCOUNTS";
 
 const ACCOUNT = `{ account { documentId homeUrl memberships { workspaceId slug name ownerUrl leftAt } } }`;
 const ADD = `mutation ($input: MembershipInput!) { addMembership(input: $input) { memberships { workspaceId slug name ownerUrl leftAt } } }`;
@@ -115,7 +115,7 @@ describe("the account registry without a token", () => {
     ["removeMembership", REMOVE, { id: "ws-1" }],
   ])("answers %s with 401", async (_, query, variables) => {
     const result = await post(
-      `${oldHome.switchboard.url}/graphql/ticket-landia`,
+      `${oldHome.switchboard.url}/graphql/issueyard`,
       null,
       query,
       variables,

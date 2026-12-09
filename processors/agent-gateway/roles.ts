@@ -8,17 +8,17 @@ import type { Ctx } from "./tools.js";
  * tools run first for every tool name, so one check covers the plan tools.
  */
 const MEMBER_TOOLS = new Set([
-  "tl_ticket_create",
-  "tl_ticket_update",
-  "tl_ticket_move",
-  "tl_ticket_link",
-  "tl_ticket_unlink",
-  "tl_ticket_relate",
-  "tl_ticket_set_agent",
-  "tl_attachment_upload",
-  "tl_plan_create",
-  "tl_plan_update",
-  "tl_plan_reopen_comment",
+  "iy_ticket_create",
+  "iy_ticket_update",
+  "iy_ticket_move",
+  "iy_ticket_link",
+  "iy_ticket_unlink",
+  "iy_ticket_relate",
+  "iy_ticket_set_agent",
+  "iy_attachment_upload",
+  "iy_plan_create",
+  "iy_plan_update",
+  "iy_plan_reopen_comment",
 ]);
 
 /** The caller's role in the session's workspace, from the role rosters. */

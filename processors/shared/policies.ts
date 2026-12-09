@@ -37,7 +37,7 @@ const TEMPLATES: Record<string, TemplateBuilder> = {
   [DOCUMENT_TYPES.dashboard]: dashboardPolicy,
 };
 
-const id = (name: string) => `tl${POLICY_VERSION}-${name}`;
+const id = (name: string) => `iy${POLICY_VERSION}-${name}`;
 
 const allow = (
   name: string,

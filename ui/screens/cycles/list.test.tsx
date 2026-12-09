@@ -54,7 +54,7 @@ function setup(
   tickets: FakeCycleTicket[],
   layout: "table" | "timeline" = "table",
 ) {
-  const base = project({ key: "TL" });
+  const base = project({ key: "IY" });
   const store = documentStore<ProjectDocument, ProjectAction>(Project, base);
   const features = base.state.global.features;
   store.dispatch(
@@ -129,7 +129,7 @@ const ticket = (
   id: string,
   cycleId: string | null,
   category: FakeCycleTicket["category"] = "UNSTARTED",
-): FakeCycleTicket => ({ id, key: `TL-${id}`, cycleId, category });
+): FakeCycleTicket => ({ id, key: `IY-${id}`, cycleId, category });
 
 async function openMenu(rowId: string, item: RegExp | string) {
   const row = await screen.findByTestId(`cycle-row-${rowId}`);
@@ -236,7 +236,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
     );
     expect(
       await screen.findByText(
-        t("cycles.transfer.failed", { key: "TL-b", reason: "denied" }),
+        t("cycles.transfer.failed", { key: "IY-b", reason: "denied" }),
       ),
     ).toBeTruthy();
     restore();

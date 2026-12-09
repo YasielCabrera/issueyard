@@ -26,7 +26,7 @@ async function seeded(titles: string[]) {
     docs.resolver,
   );
   await index.initAndUpgrade();
-  const ops = [docs.initWorkspace(), docs.initProject("p1", "TL")];
+  const ops = [docs.initWorkspace(), docs.initProject("p1", "IY")];
   titles.forEach((title, i) => {
     ops.push(docs.initTicket(`t${i + 1}`, "p1", { title }));
     ops.push(docs.assignNumber(`t${i + 1}`, i + 1));
@@ -60,7 +60,7 @@ describe("degraded search", () => {
       docs.ticketOp("t2", "SET_TITLE", (s) => (s.title = "Deploy pipeline")),
     ]);
     const hits = await search("deploy");
-    expect(hits.map((hit) => hit.row.key)).toEqual(["TL-2", "TL-1"]);
+    expect(hits.map((hit) => hit.row.key)).toEqual(["IY-2", "IY-1"]);
     expect(hits[1]).toMatchObject({
       titleMarked: null,
       snippetSource: "COMMENT",
@@ -83,11 +83,11 @@ describe("degraded search", () => {
     const keys = async (text: string) =>
       (await search(text)).map((hit) => hit.row.key);
     expect(await keys("log")).toEqual(
-      expect.arrayContaining(["TL-1", "TL-2", "TL-3"]),
+      expect.arrayContaining(["IY-1", "IY-2", "IY-3"]),
     );
-    expect(await keys('"form broken"')).toEqual(["TL-3"]);
-    expect(await keys("login -broken")).toEqual(["TL-2"]);
-    expect(await keys("TL-2")).toEqual(["TL-2"]);
+    expect(await keys('"form broken"')).toEqual(["IY-3"]);
+    expect(await keys("login -broken")).toEqual(["IY-2"]);
+    expect(await keys("IY-2")).toEqual(["IY-2"]);
     expect(await keys("100%")).toEqual([]);
   });
 });

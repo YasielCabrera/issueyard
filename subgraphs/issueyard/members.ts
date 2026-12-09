@@ -159,7 +159,7 @@ export async function myMemberships(
     const document = await context.botRead
       .get(row.workspace_id)
       .catch(() => undefined);
-    if (document?.header.documentType !== "ticket-landia/workspace") continue;
+    if (document?.header.documentType !== "issueyard/workspace") continue;
     const state = (document.state as unknown as { global: WorkspaceState })
       .global;
     if (state.switchboard.appKey !== context.host.key) continue;
@@ -189,7 +189,7 @@ export async function membershipStatus(
     .get(args.workspaceId)
     .catch(() => undefined);
   if (
-    document?.header.documentType === "ticket-landia/workspace" &&
+    document?.header.documentType === "issueyard/workspace" &&
     (await indexed(context, args.workspaceId))
   ) {
     const state = (document.state as unknown as { global: WorkspaceState })
@@ -374,7 +374,7 @@ async function revokeAgents(
   }
 }
 
-const VIEW = "ticket-landia/view";
+const VIEW = "issueyard/view";
 
 type Child = { targetId: string; metadata?: { documentType?: string } };
 

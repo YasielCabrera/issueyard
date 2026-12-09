@@ -72,7 +72,7 @@ vi.mock("@powerhousedao/reactor-browser", async (importOriginal) => {
       {
         targetId: driveId === "drive-3" ? gamma.header.id : acme.header.id,
         relationshipType: "drive/child",
-        metadata: { documentType: "ticket-landia/workspace" },
+        metadata: { documentType: "issueyard/workspace" },
       },
       ...["owners", "admins", "members", "guests"].map((name) => ({
         targetId: `roster-${name}`,

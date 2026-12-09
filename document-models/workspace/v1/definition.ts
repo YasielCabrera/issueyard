@@ -171,14 +171,14 @@ export const WorkspaceSettingsInput = ph.input("WorkspaceSettingsInput", {
 });
 
 export const workspaceModel = defineDocumentModel({
-  id: "ticket-landia/workspace",
+  id: "issueyard/workspace",
   name: "Workspace",
   description:
     "One per workspace drive: name, slug, owning Switchboard, project registry, member profiles, rosters, agents and GitHub connections.",
   extension: ".workspace",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

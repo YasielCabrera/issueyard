@@ -84,7 +84,7 @@ function exportDiagnostics(data: object) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "ticket-landia-diagnostics.json";
+  link.download = "issueyard-diagnostics.json";
   link.click();
   URL.revokeObjectURL(url);
 }

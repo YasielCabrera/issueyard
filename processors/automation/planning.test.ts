@@ -86,7 +86,7 @@ const signer = { address: ALICE, appKey: ALICE_KEY };
 const deleteCycle = (error?: string) =>
   fixture({
     documentId: "p1",
-    documentType: "ticket-landia/project",
+    documentType: "issueyard/project",
     type: "DELETE_CYCLE",
     input: { id: "c1" },
     signer,
@@ -97,7 +97,7 @@ const deleteCycle = (error?: string) =>
 const deleteInitiative = () =>
   fixture({
     documentId: "i1",
-    documentType: "ticket-landia/initiative",
+    documentType: "issueyard/initiative",
     type: "DELETE_DOCUMENT",
     scope: "document",
     input: { documentId: "i1" },

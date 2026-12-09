@@ -9,7 +9,7 @@ export const onboardingStrings = {
   "onboarding.workspace.namePlaceholder": "Acme",
   "onboarding.workspace.slug": "Slug",
   "onboarding.workspace.slugHint":
-    "Used in links, like /acme/TL. 2 to 40 lowercase letters, digits or dashes, starting with a letter.",
+    "Used in links, like /acme/IY. 2 to 40 lowercase letters, digits or dashes, starting with a letter.",
   "onboarding.workspace.slugReserved":
     "This word is reserved by the app. Choose another.",
   "onboarding.workspace.create": "Create workspace",
@@ -22,7 +22,7 @@ export const onboardingStrings = {
   "onboarding.home.checking": "Checking the Switchboard…",
   "onboarding.home.tooOld.title": "Update required",
   "onboarding.home.tooOld.body":
-    "This Switchboard needs ticket-landia {minimum} or later. You have {current}.",
+    "This Switchboard needs Issueyard {minimum} or later. You have {current}.",
   "onboarding.home.notAllowed.title": "This Switchboard doesn't accept you",
   "onboarding.home.notAllowed.body":
     "This Switchboard doesn't accept new accounts. Ask its operator to add your address.",

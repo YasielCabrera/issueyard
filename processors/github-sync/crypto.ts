@@ -3,7 +3,7 @@ import { tokenKey } from "./config.js";
 import { GitHubError } from "./errors.js";
 
 /**
- * AES-256-GCM with `TICKET_LANDIA_TOKEN_KEY` (14 §6). The stored text is
+ * AES-256-GCM with `ISSUEYARD_TOKEN_KEY` (14 §6). The stored text is
  * `v1.` plus base64(iv | tag | ciphertext). A token never sits in a column
  * in the clear.
  */

@@ -86,14 +86,14 @@ const noActor = {
 };
 
 export const planModel = defineDocumentModel({
-  id: "ticket-landia/plan",
+  id: "issueyard/plan",
   name: "Plan",
   description:
     "One per plan, tied to its ticket: Markdown body, review status, comments and a compare-and-set revision.",
   extension: ".plan",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

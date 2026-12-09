@@ -45,7 +45,7 @@ export async function protectDrives(service, driveIds) {
  * @returns {import("@powerhousedao/host-core").HostPlugin<{ onReactorReady: (ctx: ProtectDrivesContext) => Promise<void> }, ProtectDrivesConfig>}
  */
 export default (config) => ({
-  name: "ticket-landia-protect-drives",
+  name: "issueyard-protect-drives",
   appliesTo: "switchboard",
   configSchema,
   hooks: {

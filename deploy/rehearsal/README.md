@@ -3,7 +3,7 @@
 `deploy/compose.yaml` is the reference deployment of
 [15](../../docs/specs/15-deployment-and-operations.md#run-your-own-home).
 `tests/staging/` holds the `[staging]` criteria of 15 and 14 (15-1, 15-6, 15-7,
-15-8, 15-11, 15-12, 14-22). They run against `TICKET_LANDIA_STAGING_URL`, a
+15-8, 15-11, 15-12, 14-22). They run against `ISSUEYARD_STAGING_URL`, a
 deployment someone set up by "Run your own home".
 
 This folder is the stand-in until that exists. `deploy/rehearsal/compose.yaml`
@@ -31,11 +31,11 @@ deploy/rehearsal/run.sh --down     # the stack and its volumes
 A staging run reads, from the environment of the process that runs
 `pnpm test:staging`:
 
-| Variable                                                     | What                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TICKET_LANDIA_STAGING_URL`                                  | The Switchboard's public origin. Without it every staging test of this folder skips.                                                                                                                                                                                                  |
-| `TICKET_LANDIA_STAGING_TOKEN_OPERATOR`, `_ALLOWED`, `_OTHER` | Fresh Renown bearer tokens of an address in `ADMINS`, an address in `TICKET_LANDIA_ALLOWED_ACCOUNTS`, and one that is in neither.                                                                                                                                                     |
-| `TICKET_LANDIA_STAGING_COMPOSE`                              | The operator's `docker compose` command, e.g. `ssh host docker compose -p home --env-file deploy/.env -f deploy/compose.yaml --profile backup --profile restore --profile monitoring`. Tests that restart a container, run a backup or provoke an alert need it, and skip without it. |
+| Variable                                                 | What                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ISSUEYARD_STAGING_URL`                                  | The Switchboard's public origin. Without it every staging test of this folder skips.                                                                                                                                                                                                  |
+| `ISSUEYARD_STAGING_TOKEN_OPERATOR`, `_ALLOWED`, `_OTHER` | Fresh Renown bearer tokens of an address in `ADMINS`, an address in `ISSUEYARD_ALLOWED_ACCOUNTS`, and one that is in neither.                                                                                                                                                         |
+| `ISSUEYARD_STAGING_COMPOSE`                              | The operator's `docker compose` command, e.g. `ssh host docker compose -p home --env-file deploy/.env -f deploy/compose.yaml --profile backup --profile restore --profile monitoring`. Tests that restart a container, run a backup or provoke an alert need it, and skip without it. |
 
 The restore drill and the 601-operations alert sign as a test account, which
 needs a Renown credential for a test key: the double issues one in a rehearsal,
@@ -53,7 +53,7 @@ cp deploy/.env.example deploy/.env           # fill in every blank; deploy/env-e
 docker compose --env-file deploy/.env -f deploy/compose.yaml build switchboard connect
 docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres caddy
 # bot sign-in on a workstation (`ph login --renown-url <the fleet's Renown>`), then into the volume:
-docker run --rm -v ticket-landia_switchboard-data:/data -v "$PWD/.ph:/src:ro" alpine sh -c \
+docker run --rm -v issueyard_switchboard-data:/data -v "$PWD/.ph:/src:ro" alpine sh -c \
   'mkdir -p /data/.ph && cp /src/.keypair.json /src/.renown.json /data/.ph/ && chown -R 1000:1000 /data/.ph && chmod 600 /data/.ph/.keypair.json /data/.ph/.renown.json'
 docker compose --env-file deploy/.env -f deploy/compose.yaml --profile backup --profile monitoring up -d
 curl -sf https://home.<domain>/ready

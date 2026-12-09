@@ -169,7 +169,7 @@ export function MyTicketsScreen() {
   );
 }
 
-const MY_TAB = "ticket-landia:my-tickets-tab";
+const MY_TAB = "issueyard:my-tickets-tab";
 
 /** The My tickets tabs and their fixed filters (06 "Where tickets are listed"). */
 export function myTicketsTabs(): FixedView[] {

@@ -144,12 +144,12 @@ html.dark {
 [data-slot="select-content"],
 [data-slot="popover-content"],
 [data-slot="tooltip-content"] {
-  box-shadow: var(--tl-shadow-overlay);
+  box-shadow: var(--iy-shadow-overlay);
   border-color: color-mix(in oklab, var(--border) 55%, transparent);
 }
 [data-slot="dialog-content"],
 [data-slot="sheet-content"] {
-  box-shadow: var(--tl-shadow-modal);
+  box-shadow: var(--iy-shadow-modal);
 }
 [data-slot="alert"] {
   border-width: 0;

@@ -89,7 +89,7 @@ describe("what each type stores", () => {
     await w.redeliver(
       fixture({
         documentId: w.ticketId,
-        documentType: "ticket-landia/ticket",
+        documentType: "issueyard/ticket",
         type: "SET_CONFLICT",
         input: { fields: ["title"] },
         state: {
@@ -149,7 +149,7 @@ describe("what each type stores", () => {
     await w.redeliver(
       fixture({
         documentId: PROJECT,
-        documentType: "ticket-landia/project",
+        documentType: "issueyard/project",
         type: "SET_SYNC_STATUS",
         input: { repositoryId: "repo-1", lastError: "Bad credentials" },
         state: w.project,

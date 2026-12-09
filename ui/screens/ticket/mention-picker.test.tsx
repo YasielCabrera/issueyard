@@ -72,7 +72,7 @@ describe("mention chips", () => {
     projects: [],
     tickets: [],
     attachments: [],
-    keyOf: () => "TL-1",
+    keyOf: () => "IY-1",
     members,
   });
 

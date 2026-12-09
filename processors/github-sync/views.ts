@@ -159,15 +159,15 @@ const global = <T>(document: StoredDocument | undefined, type: string) =>
     : undefined;
 
 export const workspaceOf = (document: StoredDocument | undefined) =>
-  global<WorkspaceView>(document, "ticket-landia/workspace");
+  global<WorkspaceView>(document, "issueyard/workspace");
 
 export const projectOf = (document: StoredDocument | undefined) =>
-  global<ProjectView>(document, "ticket-landia/project");
+  global<ProjectView>(document, "issueyard/project");
 
 export function ticketOf(
   document: StoredDocument | undefined,
 ): TicketView | undefined {
-  const ticket = global<TicketView>(document, "ticket-landia/ticket");
+  const ticket = global<TicketView>(document, "issueyard/ticket");
   return ticket?.projectId ? ticket : undefined;
 }
 

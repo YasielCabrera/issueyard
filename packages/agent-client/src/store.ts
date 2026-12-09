@@ -33,14 +33,14 @@ export type Connection = {
 };
 
 export type StoreOptions = {
-  /** Defaults to `~/.config/ticket-landia`. Naming one keeps keys in files. */
+  /** Defaults to `~/.config/issueyard`. Naming one keeps keys in files. */
   configDir?: string;
 };
 
-const SERVICE = "ticket-landia-mcp";
+const SERVICE = "issueyard-mcp";
 
 export function configDir(options: StoreOptions): string {
-  return options.configDir ?? join(homedir(), ".config", "ticket-landia");
+  return options.configDir ?? join(homedir(), ".config", "issueyard");
 }
 
 function agentsDir(options: StoreOptions): string {

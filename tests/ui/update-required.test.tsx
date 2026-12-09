@@ -152,7 +152,7 @@ describe("Update required", () => {
           headers: { "content-type": "application/json" },
         }),
     );
-    await index(fetch).resolveRef({ workspaceId: "w", ref: "TL-1" });
+    await index(fetch).resolveRef({ workspaceId: "w", ref: "IY-1" });
     expect(fetch).toHaveBeenCalledOnce();
   });
 });
@@ -261,14 +261,14 @@ describe("Update required checks again", () => {
 describe("Update required through the screens", () => {
   // AC 15-9
   it("sends nothing to the reactor when a ticket's title is edited in the side panel", async () => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     const data: WorkspaceData = {
       driveId: "drive",
       slug: "acme",
       workspace: workspace(),
-      projects: [tl],
+      projects: [iy],
       tickets: [
-        ticket({ projectId: tl.header.id, number: 1, title: "Fix login" }),
+        ticket({ projectId: iy.header.id, number: 1, title: "Fix login" }),
       ],
       plans: [],
       me: ALICE,
@@ -300,7 +300,7 @@ describe("Update required through the screens", () => {
             }),
           ]),
           history: createMemoryHistory({
-            initialEntries: ["/acme/TL?ticket=TL-1"],
+            initialEntries: ["/acme/IY?ticket=IY-1"],
           }),
         })}
       />,

@@ -75,7 +75,7 @@ function writePackage(dir: string, pkg: TestPackage): string {
   }
   writeFileSync(
     join(root, "package.json"),
-    JSON.stringify({ name: "ticket-landia-test-package", type: "module" }),
+    JSON.stringify({ name: "issueyard-test-package", type: "module" }),
   );
   return root;
 }
@@ -114,7 +114,7 @@ export async function startCustomSwitchboard(options: {
   const crypto = await deviceKey(dataDir);
   const wallet = testWallet(options.delegateTo);
   const address = wallet.address.toLowerCase();
-  await renown.issue(wallet, crypto.did, "ticket-landia-device");
+  await renown.issue(wallet, crypto.did, "issueyard-device");
   const signer = new RenownCryptoSigner(crypto, "switchboard", {
     address,
     networkId: TEST_NETWORK_ID,

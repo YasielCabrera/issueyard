@@ -18,7 +18,7 @@ It takes about a minute, prints the report and writes it to [`last-run.json`](la
 
 - **Switchboard**: the same settings as [Q2](../q02/README.md#setup), with the four flags on, signed in as `q06-bot`. It loads the throwaway model of [`spikes/q18/model/`](../q18/model/) and [`processor.ts`](processor.ts) as a package.
 - **Processor**:
-  - Filter: `ticket-landia/spike`, every scope, branch `main`; `startFrom: "beginning"`, `replayState: "exact"`.
+  - Filter: `issueyard/spike`, every scope, branch `main`; `startFrom: "beginning"`, `replayState: "exact"`.
   - For each operation it logs the `onOperations` call number, every key of `operation` and of `context`, `operation.error`, `operation.deniedReason`, the signer, and the counter in `context.resultingState`.
 - **Documents** in one drive, both created by the bot:
   - "open": no policy.

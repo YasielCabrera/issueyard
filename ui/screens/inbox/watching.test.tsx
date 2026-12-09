@@ -21,10 +21,10 @@ const members = [
 ];
 
 function open(role: "member" | "admin", me: string) {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const harness = renderTicket({
-    ticket: ticket({ projectId: tl.header.id, number: 1 }),
-    projects: [tl],
+    ticket: ticket({ projectId: iy.header.id, number: 1 }),
+    projects: [iy],
     workspace: workspace({ members }),
     role,
     me,

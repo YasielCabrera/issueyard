@@ -93,7 +93,7 @@ beforeAll(async () => {
     }),
   );
   const desktopBootstrap = {
-    name: "ticket-landia-bootstrap",
+    name: "issueyard-bootstrap",
     appliesTo: "switchboard",
     enforce: "pre",
     hooks: {
@@ -146,7 +146,7 @@ afterAll(async () => {
 const CLEAR = `mutation { clearDeadLetter(remoteName: "none", id: "none") }`;
 
 async function clearAs(caller: TestIdentity) {
-  const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

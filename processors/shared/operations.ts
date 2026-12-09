@@ -1,5 +1,5 @@
 /**
- * What every ticket-landia processor reads from a delivered operation: its
+ * What every issueyard processor reads from a delivered operation: its
  * signer, whether it applied, and the state it left. Processors never throw
  * out of `onOperations` (02 "Side effects"), so these helpers return
  * `undefined` instead of failing on a shape they don't expect.
@@ -7,14 +7,14 @@
 import type { OperationWithContext } from "document-model";
 
 export const DOCUMENT_TYPES = {
-  workspace: "ticket-landia/workspace",
-  project: "ticket-landia/project",
-  ticket: "ticket-landia/ticket",
-  account: "ticket-landia/account",
-  view: "ticket-landia/view",
-  plan: "ticket-landia/plan",
-  initiative: "ticket-landia/initiative",
-  dashboard: "ticket-landia/dashboard",
+  workspace: "issueyard/workspace",
+  project: "issueyard/project",
+  ticket: "issueyard/ticket",
+  account: "issueyard/account",
+  view: "issueyard/view",
+  plan: "issueyard/plan",
+  initiative: "issueyard/initiative",
+  dashboard: "issueyard/dashboard",
 } as const;
 
 export type Signer = { address: string | null; appKey: string | null };

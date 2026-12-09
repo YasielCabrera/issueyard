@@ -73,10 +73,10 @@ export type ReadApi = {
 export type Indexes = Pick<Kysely<IndexDB>, "selectFrom">;
 
 export const TYPES = {
-  workspace: "ticket-landia/workspace",
-  project: "ticket-landia/project",
-  ticket: "ticket-landia/ticket",
-  plan: "ticket-landia/plan",
+  workspace: "issueyard/workspace",
+  project: "issueyard/project",
+  ticket: "issueyard/ticket",
+  plan: "issueyard/plan",
 } as const;
 
 async function stateOf<T>(
@@ -162,7 +162,7 @@ export async function projectsOf(
   }));
 }
 
-/** `TL-42`, or `TL-·k3f9` while the number is pending (05 "Keys"). */
+/** `IY-42`, or `IY-·k3f9` while the number is pending (05 "Keys"). */
 export function ticketRef(
   projectKey: string,
   number: number | null | undefined,
@@ -222,7 +222,7 @@ const GITHUB_ISSUE =
   /^(?:([a-z0-9.-]+)\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/i;
 
 /**
- * A ticket reference: `TL-42`, a provisional key, `acme/api#123` (the
+ * A ticket reference: `IY-42`, a provisional key, `acme/api#123` (the
  * ticket linked to that GitHub issue) or a document id. A ticket outside the
  * workspace looks the same as a missing one.
  */

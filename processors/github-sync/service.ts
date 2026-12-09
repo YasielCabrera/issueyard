@@ -136,7 +136,7 @@ export class GithubSyncService {
       const type = actionType(entry);
       const documentType = entry.context.documentType;
       await this.noteSigner(entry);
-      if (documentType === "ticket-landia/project") {
+      if (documentType === "issueyard/project") {
         if (type === "ADD_REPOSITORY") await this.repositoryAdded(entry);
         else if (type === "UPDATE_REPOSITORY")
           await this.repositoryChanged(entry);
@@ -148,7 +148,7 @@ export class GithubSyncService {
           const project = projectOf(stateDocument(entry));
           if (project?.statuses) this.rememberCategories(project);
         }
-      } else if (documentType === "ticket-landia/ticket") {
+      } else if (documentType === "issueyard/ticket") {
         if (
           type === "LINK_GITHUB_ISSUE" ||
           type === "STOP_TRACKING" ||
@@ -157,7 +157,7 @@ export class GithubSyncService {
         )
           await this.linkChanged(entry);
         await this.ticketOperation(entry);
-      } else if (documentType === "ticket-landia/workspace") {
+      } else if (documentType === "issueyard/workspace") {
         if (type === "SET_MEMBER_GITHUB" || type === "UPSERT_MEMBER_PROFILE")
           await this.memberLoginChanged(entry);
       }
@@ -462,7 +462,7 @@ export class GithubSyncService {
       workspaceId = projectOf(
         await this.ports.read(state.projectId),
       )?.workspaceId;
-    if (entry.context.documentType === "ticket-landia/workspace")
+    if (entry.context.documentType === "issueyard/workspace")
       workspaceId = entry.context.documentId;
     if (workspaceId) this.scheduler.noteActivity(workspaceId);
   }

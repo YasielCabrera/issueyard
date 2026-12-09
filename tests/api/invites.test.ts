@@ -151,7 +151,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  delete process.env.TICKET_LANDIA_ALLOWED_ACCOUNTS;
+  delete process.env.ISSUEYARD_ALLOWED_ACCOUNTS;
   await tracker.stop();
 });
 
@@ -346,7 +346,7 @@ describe("accepting an invite", () => {
   // AC 04-10
   it("admits an account the home's allowlist doesn't list", async () => {
     const stranger = await tracker.identity("stranger");
-    process.env.TICKET_LANDIA_ALLOWED_ACCOUNTS = alice.address.toLowerCase();
+    process.env.ISSUEYARD_ALLOWED_ACCOUNTS = alice.address.toLowerCase();
     try {
       const account = await tracker.call(
         `mutation { createAccount { address } }`,
@@ -358,7 +358,7 @@ describe("accepting an invite", () => {
       expect(joined.errors).toEqual([]);
       expect(await rosterHolds(workspace.rosters.members, stranger)).toBe(true);
     } finally {
-      delete process.env.TICKET_LANDIA_ALLOWED_ACCOUNTS;
+      delete process.env.ISSUEYARD_ALLOWED_ACCOUNTS;
     }
   });
 
@@ -463,7 +463,7 @@ describe("revoking an invite", () => {
 describe("the invite preview", () => {
   const publicPreview = async (token: string) => {
     const response = await fetch(
-      `${tracker.switchboard.url}/graphql/ticket-landia-public`,
+      `${tracker.switchboard.url}/graphql/issueyard-public`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },

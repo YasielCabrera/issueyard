@@ -1,6 +1,6 @@
 /**
  * The plan tools (10 "Plans", 07). Anchors and thread order come from
- * `@ticket-landia/plan-anchors`, the same code the plan page runs.
+ * `@issueyard/plan-anchors`, the same code the plan page runs.
  */
 import { generateId } from "document-model";
 import {
@@ -37,7 +37,7 @@ import { isToolError, loadPlan, ticketRef, type PlanRecord } from "./world.js";
 const NUMBER_WAIT_MS = 2_000;
 const FAILED_WRITES_MS = 24 * 60 * 60 * 1000;
 const STALE_PLAN =
-  "The plan changed since you read it. Read it again with tl_plan_get and reapply your change.";
+  "The plan changed since you read it. Read it again with iy_plan_get and reapply your change.";
 
 type FoundPlan = TicketContext & { plan: PlanRecord; number: number | null };
 
@@ -66,7 +66,7 @@ function numberOf(context: TicketContext, plan: PlanRecord): number | null {
 
 const PLAN_REF = /^(.+)\/P(?:(\d+)|·([0-9A-Za-z_-]+))$/i;
 
-/** `TL-42/P1`, `acme/api#123/P1`, a provisional plan ref, or a plan document id. */
+/** `IY-42/P1`, `acme/api#123/P1`, a provisional plan ref, or a plan document id. */
 async function resolvePlan(
   ctx: Ctx,
   ref: string,
@@ -319,7 +319,7 @@ async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
   const { workspace } = ctx.session;
   const draft = await draftDocument(
     ctx,
-    "ticket-landia/plan",
+    "issueyard/plan",
     planPolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
   const at = now();
@@ -335,7 +335,7 @@ async function planCreate(ctx: Ctx, args: Args): Promise<Perform> {
   });
   return prepare(
     ctx,
-    "tl_plan_create",
+    "iy_plan_create",
     args,
     [
       ...onDocument(context.ticket.id, files),
@@ -450,7 +450,7 @@ async function planUpdate(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(files)) return fail(files);
   return prepare(
     ctx,
-    "tl_plan_update",
+    "iy_plan_update",
     args,
     [
       ...onDocument(found.ticket.id, files),
@@ -498,7 +498,7 @@ async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
         invalid(
           "quote",
           made.matches === 0
-            ? "The quote isn't in the plan. Copy it exactly from the Markdown that tl_plan_get returned."
+            ? "The quote isn't in the plan. Copy it exactly from the Markdown that iy_plan_get returned."
             : `The quote occurs ${made.matches} times. Quote more text so it occurs once.`,
           { matches: made.matches },
         ),
@@ -520,7 +520,7 @@ async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
   });
   return prepare(
     ctx,
-    "tl_plan_comment",
+    "iy_plan_comment",
     args,
     onDocument(found.plan.id, [action]),
     {
@@ -547,7 +547,7 @@ async function planReopen(ctx: Ctx, args: Args): Promise<Perform> {
   const action = Plan.actions.reopenPlanComment({ id: comment.id, at: now() });
   return prepare(
     ctx,
-    "tl_plan_reopen_comment",
+    "iy_plan_reopen_comment",
     args,
     onDocument(found.plan.id, [action]),
     {
@@ -562,19 +562,19 @@ export async function planTool(
   args: Args,
 ): Promise<Perform | undefined> {
   switch (name) {
-    case "tl_plan_list":
+    case "iy_plan_list":
       return planList(ctx, args);
-    case "tl_plan_get":
+    case "iy_plan_get":
       return planGet(ctx, args);
-    case "tl_plan_history":
+    case "iy_plan_history":
       return planHistory(ctx, args);
-    case "tl_plan_create":
+    case "iy_plan_create":
       return planCreate(ctx, args);
-    case "tl_plan_update":
+    case "iy_plan_update":
       return planUpdate(ctx, args);
-    case "tl_plan_comment":
+    case "iy_plan_comment":
       return planComment(ctx, args);
-    case "tl_plan_reopen_comment":
+    case "iy_plan_reopen_comment":
       return planReopen(ctx, args);
     default:
       return undefined;
@@ -584,9 +584,9 @@ export async function planTool(
 const TICKET_PLANS = /^(.+)\/$/;
 
 /**
- * `tl_search` over plans: a plan's ref or a word of its title, from the
+ * `iy_search` over plans: a plan's ref or a word of its title, from the
  * index's `plans` rows; bodies and comments aren't searched (10 "Later").
- * `TL-42/` lists that ticket's plans.
+ * `IY-42/` lists that ticket's plans.
  */
 export async function planSearch(
   ctx: Ctx,
@@ -657,10 +657,10 @@ export async function planResult(
   ctx: Ctx,
   body: BatchBody,
 ): Promise<Record<string, unknown> | ToolError | undefined> {
-  if (!body.tool.startsWith("tl_plan_")) return undefined;
+  if (!body.tool.startsWith("iy_plan_")) return undefined;
   const planId = str(body.extra?.planId) ?? "";
   let found = await resolvePlan(ctx, planId);
-  if (body.tool === "tl_plan_create") {
+  if (body.tool === "iy_plan_create") {
     // Wait up to 2 seconds for the plan number; else the provisional ref.
     const deadline = Date.now() + NUMBER_WAIT_MS;
     while (

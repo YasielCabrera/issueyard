@@ -26,7 +26,7 @@ export type Delivery = {
  * share module instances with the spike script. It reports through a
  * process-wide array instead, as spikes/q18/processor.ts does.
  */
-const LOG_KEY = "__ticketLandiaQ06Deliveries";
+const LOG_KEY = "__issueyardQ06Deliveries";
 
 export function deliveries(): Delivery[] {
   const holder = globalThis as unknown as Record<string, Delivery[]>;
@@ -75,7 +75,7 @@ export const processorFactory =
     {
       processor: new DeliveryLogProcessor(),
       filter: {
-        documentType: ["ticket-landia/spike"],
+        documentType: ["issueyard/spike"],
         branch: ["main"],
         documentId: ["*"],
       },

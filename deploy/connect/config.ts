@@ -59,7 +59,7 @@ export function mergedConfig(builtText: string, env: Env): ConnectConfig {
 
 /** `home.json`: the Switchboard this Connect belongs to, or null with none set. */
 export function homeJson(env: Env): { homeUrl: string } | null {
-  const url = env.TICKET_LANDIA_HOME_URL;
+  const url = env.ISSUEYARD_HOME_URL;
   if (url === undefined || url === "") return null;
   return { homeUrl: new URL(url).origin };
 }
@@ -81,9 +81,9 @@ export function securityHeaders(
 ): Record<string, string> {
   const connect = [
     "'self'",
-    ...origins(env.TICKET_LANDIA_HOME_URL ?? ""),
+    ...origins(env.ISSUEYARD_HOME_URL ?? ""),
     ...origins(config.connect?.renown?.url ?? ""),
-    ...(env.TICKET_LANDIA_CSP_CONNECT_SRC ?? "").split(/\s+/).filter(Boolean),
+    ...(env.ISSUEYARD_CSP_CONNECT_SRC ?? "").split(/\s+/).filter(Boolean),
   ];
   return {
     // script-src carries the two keywords the desktop build's own <meta> CSP

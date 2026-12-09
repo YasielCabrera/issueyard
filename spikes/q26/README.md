@@ -49,7 +49,7 @@ Remote added through the same `q26AddRemote`: `GqlRequestChannel`. Within second
 
 ### (c) Signatures through the replica: unchanged both ways
 
-- **Connect to owner.** Alice's Connect, attached to the replica, ran `INCREMENT` on `d1`. The owner stored it with the same action id, address, app key (Alice's Connect key, `app.name` `ticket-landia-user`) and `signatures` array as her Connect and the replica. Neither the replica nor the owner signed it again.
+- **Connect to owner.** Alice's Connect, attached to the replica, ran `INCREMENT` on `d1`. The owner stored it with the same action id, address, app key (Alice's Connect key, `app.name` `issueyard-user`) and `signatures` array as her Connect and the replica. Neither the replica nor the owner signed it again.
 - **Owner to Connect.** The owner's bot ran `INCREMENT` on `d2`. Alice's Connect received it through the replica with the bot's address, the owner's key (`app.name` `switchboard`) and the same signatures.
 
 ### (d) Restart of the host-built replica: the remote survives and resumes

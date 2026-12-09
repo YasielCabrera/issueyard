@@ -5,7 +5,7 @@
 export const CLIENT_VERSION = "1.0.0";
 
 /** Sent by Connect, the bridge and this package on every call (17 "Naming"). */
-export const CLIENT_VERSION_HEADER = "X-Ticket-Landia-Client-Version";
+export const CLIENT_VERSION_HEADER = "X-Issueyard-Client-Version";
 
 const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;

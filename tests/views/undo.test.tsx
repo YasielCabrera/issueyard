@@ -13,7 +13,7 @@ import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
 import { TicketV1 } from "../../document-models/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { BOB, TL, row, workspace } from "./fixture.js";
+import { BOB, IY, row, workspace } from "./fixture.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
@@ -67,7 +67,7 @@ function setup() {
       return useViewEdits({
         data: workspace,
         list,
-        scope: { kind: "project", projectId: TL.id },
+        scope: { kind: "project", projectId: IY.id },
       });
     },
     { wrapper },
@@ -93,7 +93,7 @@ describe("undoing a gesture", () => {
     const two = mergePlans([
       planBulk(
         [ticket],
-        { kind: "addLabel", value: "tl-bug" },
+        { kind: "addLabel", value: "iy-bug" },
         false,
         workspace,
       ),

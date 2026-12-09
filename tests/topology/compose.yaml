@@ -8,7 +8,7 @@
 # the code the hosted image runs), with node_modules, dist and .ph in named
 # volumes. The runner hosts the Renown double (alias `renown`) and signs the
 # hosted bot in; the hosted and desktop services wait for what it writes.
-name: ${COMPOSE_PROJECT_NAME:-tl-topology}
+name: ${COMPOSE_PROJECT_NAME:-iy-topology}
 
 x-env: &env
   HOME: /home/dev
@@ -38,13 +38,13 @@ x-hosted-env: &hosted-env
   DOCUMENT_PERMISSIONS_ENABLED: "true"
   DEFAULT_PROTECTION: "false"
   REQUIRE_AUTHENTICATED_CALLER: "true"
-  REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS: /health,/ready,/graphql/ticket-landia-public
+  REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS: /health,/ready,/graphql/issueyard-public
   ATTACHMENT_READS_FOLLOW_DOCUMENT_POLICY: "true"
   DOCUMENT_MODEL_SUBGRAPHS_ENABLED: "false"
   INSPECTION_ENABLED: "false"
   INSPECTION_ADMIN_ENABLED: "true"
   PH_PRIVACY_ENABLED: "true"
-  TICKET_LANDIA_ALLOWED_ORIGINS: https://app.test
+  ISSUEYARD_ALLOWED_ORIGINS: https://app.test
   RENOWN_URL: http://renown:3100
 
 services:
@@ -129,7 +129,7 @@ services:
       <<: *env
       PH_USER_DATA_DIR: /data
       RENOWN_URL: http://renown:3100
-      TICKET_LANDIA_CONNECT_PORT: "6879"
+      ISSUEYARD_CONNECT_PORT: "6879"
       DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent
       # A replica reaches the hosted Switchboard over https (attachReplica).
       NODE_EXTRA_CA_CERTS: /ca/caddy/pki/authorities/local/root.crt
@@ -174,7 +174,7 @@ services:
     <<: *node
     environment:
       <<: *env
-      TICKET_LANDIA_TOPOLOGY: "1"
+      ISSUEYARD_TOPOLOGY: "1"
       NODE_EXTRA_CA_CERTS: /ca/caddy/pki/authorities/local/root.crt
       TOPOLOGY_VITEST_ARGS: ${TOPOLOGY_VITEST_ARGS:-}
       TOPOLOGY_HOME_URL: https://home.test

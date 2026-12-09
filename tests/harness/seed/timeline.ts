@@ -8,9 +8,9 @@ import type { Action, PHDocument } from "document-model";
 import { createHash } from "node:crypto";
 import { pinHeader, SEED_EPOCH_MS } from "../../../scripts/seed/datasets.js";
 import { createRng, type Rng } from "../../../scripts/seed/rng.js";
-import type { IdSource } from "../../../subgraphs/ticket-landia/admin.js";
+import type { IdSource } from "../../../subgraphs/issueyard/admin.js";
 
-const KEY = Symbol.for("ticket-landia/seed-timeline");
+const KEY = Symbol.for("issueyard/seed-timeline");
 
 /**
  * Steps between two stamps. Processors stamp their actions a millisecond or

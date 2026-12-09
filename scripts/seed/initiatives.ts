@@ -29,7 +29,7 @@ async function createStamped(
   init: (at: string, revisionId: string) => Action,
 ): Promise<string> {
   const { client, timeline } = inProcess;
-  const draft = await client.read.newDocument("ticket-landia/initiative", {
+  const draft = await client.read.newDocument("issueyard/initiative", {
     name: "",
   });
   (draft.state as { auth?: unknown }).auth = policy;

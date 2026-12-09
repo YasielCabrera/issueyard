@@ -39,7 +39,7 @@ function created(projectId: string, signer: string, appKey?: string) {
         title: "Claimed as someone else's",
         description: "",
         revisionId: "rev-1",
-        statusId: "tl-todo",
+        statusId: "iy-todo",
         sortKey: "a0",
         priority: "NONE",
         source: "NATIVE",
@@ -72,13 +72,13 @@ describe("the creator and creation time of a ticket", () => {
   // The screen half of 03 criterion 7; tests/sync/created-by.test.ts
   // claims it for the index and the activity rows.
   it("shows a member's INIT_TICKET as created by its signer at the operation's time in the detail view and the activity", async () => {
-    const tl = project({ key: "TL" });
-    const document = created(tl.header.id, ALICE);
+    const iy = project({ key: "IY" });
+    const document = created(iy.header.id, ALICE);
     // The reducer keeps the overrides in state; only the reading ignores them.
     expect(document.state.global.createdBy.address).toBe(BOB);
     renderTicket({
       ticket: document,
-      projects: [tl],
+      projects: [iy],
       workspace: workspace({ members }),
       container: "page",
       wide: true,
@@ -103,10 +103,10 @@ describe("the creator and creation time of a ticket", () => {
   });
 
   it("keeps the overrides on the bot's INIT_TICKET", async () => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     renderTicket({
-      ticket: created(tl.header.id, BOT, "did:key:bot"),
-      projects: [tl],
+      ticket: created(iy.header.id, BOT, "did:key:bot"),
+      projects: [iy],
       workspace: workspace({ members }),
       container: "page",
       wide: true,

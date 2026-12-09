@@ -5,7 +5,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { PHDocument } from "document-model";
 import { reorderTabs } from "../../ui/screens/views/view-tabs.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { ALICE, TL } from "./fixture.js";
+import { ALICE, IY } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
@@ -26,7 +26,7 @@ const view = (id: string, name: string, position: number) =>
       global: {
         name,
         icon: null,
-        scope: { kind: "PROJECT", projectId: TL.id },
+        scope: { kind: "PROJECT", projectId: IY.id },
         private: false,
         ownerAddress: ALICE,
         position,
@@ -73,7 +73,7 @@ describe("reordering view tabs", () => {
           {
             type: "SET_PREFERENCE",
             input: {
-              key: `viewTabs:${TL.id}`,
+              key: `viewTabs:${IY.id}`,
               scope: "workspace-1",
               value: JSON.stringify({
                 order: ["v-c", "v-a", "v-b"],

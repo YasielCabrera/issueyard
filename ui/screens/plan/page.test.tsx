@@ -9,7 +9,7 @@ import {
 import { Plan } from "document-models/plan";
 import { Ticket } from "document-models/ticket";
 import { Workspace } from "document-models/workspace";
-import { planThreads, type PlanAnchor } from "@ticket-landia/plan-anchors";
+import { planThreads, type PlanAnchor } from "@issueyard/plan-anchors";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ActivityRow, PlanRevision } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
@@ -62,9 +62,9 @@ function world() {
       BOT,
     ),
   );
-  const tl = project({ key: "TL" });
-  const tk = ticket({ projectId: tl.header.id, number: 42 });
-  return { ws, tl, tk };
+  const iy = project({ key: "IY" });
+  const tk = ticket({ projectId: iy.header.id, number: 42 });
+  return { ws, iy, tk };
 }
 
 const at = (minute: number) =>
@@ -108,7 +108,7 @@ const revisionRow = (
 describe("the History tab", () => {
   // AC 07-13
   it("lists every content revision, and restoring revision 3 of a revision-7 plan makes revision 8 with its title and body", async () => {
-    const { ws, tl, tk } = world();
+    const { ws, iy, tk } = world();
     const contents = Array.from({ length: 7 }, (_, i) => ({
       title: `Title ${i + 1}`,
       body: `Body of revision ${i + 1}`,
@@ -137,7 +137,7 @@ describe("the History tab", () => {
     const h = renderPlan({
       plan: doc,
       ticket: tk,
-      project: tl,
+      project: iy,
       workspace: ws,
       api,
     });
@@ -174,7 +174,7 @@ describe("the History tab", () => {
 describe("the lost-edit banner", () => {
   // AC 07-6
   it("names who changed the plan first, and Apply mine again makes a new revision with my text and resolves my comments", async () => {
-    const { ws, tl, tk } = world();
+    const { ws, iy, tk } = world();
     let doc = plan(tk.header.id, { number: 1, body: "Shared text" });
     doc = Plan.reducer(
       doc,
@@ -208,7 +208,7 @@ describe("the lost-edit banner", () => {
     journal.record(doc.header.id, [mine]);
     journal.fail(mine.id, "STALE_REVISION");
 
-    const h = renderPlan({ plan: doc, ticket: tk, project: tl, workspace: ws });
+    const h = renderPlan({ plan: doc, ticket: tk, project: iy, workspace: ws });
     const banner = await screen.findByRole("alert");
     expect(banner.textContent).toContain(
       "didn't apply because Bob changed the plan first",
@@ -274,7 +274,7 @@ const cards = (root: ParentNode) =>
 describe("the comment panel", () => {
   // AC 07-10
   it("lists the threads of the anchor fixture in the order and state of planThreads", async () => {
-    const { ws, tl, tk } = world();
+    const { ws, iy, tk } = world();
     const body = "Alpha one.\n\nBeta two.\n";
     const doc = commented(
       tk.header.id,
@@ -301,7 +301,7 @@ describe("the comment panel", () => {
       "whole",
       "gone",
     ]);
-    renderPlan({ plan: doc, ticket: tk, project: tl, workspace: ws });
+    renderPlan({ plan: doc, ticket: tk, project: iy, workspace: ws });
     const panel = (await screen.findByText(/Comment beta/)).closest(
       "[data-plan-panel]",
     )!;
@@ -323,7 +323,7 @@ describe("the comment panel", () => {
 
   // AC 07-9
   it("shows a moved comment as moved and a deleted passage as outdated with its stored source", async () => {
-    const { ws, tl, tk } = world();
+    const { ws, iy, tk } = world();
     const body = "Intro.\n\nKeep this passage.\n\nDrop this passage.";
     let doc = commented(tk.header.id, body, [
       { id: "kept", anchor: quoted("Keep this passage", "Keep this passage.") },
@@ -341,7 +341,7 @@ describe("the comment panel", () => {
         at: AT,
       }),
     ]);
-    renderPlan({ plan: doc, ticket: tk, project: tl, workspace: ws });
+    renderPlan({ plan: doc, ticket: tk, project: iy, workspace: ws });
     await screen.findByText(/Comment kept/);
     const kept = screen.getByText(/Comment kept/).closest("[data-comment-id]")!;
     const dropped = screen
@@ -363,7 +363,7 @@ describe("plans on the ticket", () => {
   const REF = "attachment://v1:design.png";
 
   function withFile() {
-    const { ws, tl, tk } = world();
+    const { ws, iy, tk } = world();
     const tkWithFile = apply(Ticket, tk, [
       Ticket.actions.addAttachment({
         id: "file-1",
@@ -378,15 +378,15 @@ describe("plans on the ticket", () => {
       number: 1,
       body: `See ![design](${REF})`,
     });
-    return { ws, tl, tk: tkWithFile, used };
+    return { ws, iy, tk: tkWithFile, used };
   }
 
   // AC 07-15
   it("refuses to remove a file a plan uses, and a deleted plan leaves the file removable on the ticket", async () => {
-    const { ws, tl, tk, used } = withFile();
+    const { ws, iy, tk, used } = withFile();
     const h = renderTicket({
       ticket: tk,
-      projects: [tl],
+      projects: [iy],
       workspace: ws,
       plans: [used],
     });
@@ -394,7 +394,7 @@ describe("plans on the ticket", () => {
       .findByText("design.png")
       .then((n) => n.closest("li")!);
     expect(card.querySelector("[data-used-by]")?.textContent).toBe(
-      "Used by TL-42/P1",
+      "Used by IY-42/P1",
     );
     fireEvent.click(within(card).getByLabelText(/Remove design.png/));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -405,7 +405,7 @@ describe("plans on the ticket", () => {
 
     const after = renderTicket({
       ticket: tk,
-      projects: [tl],
+      projects: [iy],
       workspace: ws,
       plans: [],
     });
@@ -427,7 +427,7 @@ describe("plans on the ticket", () => {
 
   // AC 07-16
   it("shows plan events on the timeline with a member or Agent (for Member) as the actor", async () => {
-    const { ws, tl, tk } = world();
+    const { ws, iy, tk } = world();
     const row = (
       id: string,
       type: string,
@@ -460,12 +460,12 @@ describe("plans on the ticket", () => {
         { title: "Ship it" },
       ),
     ];
-    renderTicket({ ticket: tk, projects: [tl], workspace: ws, api });
-    const added = await screen.findByText(/added plan TL-42\/P1 Ship it/);
+    renderTicket({ ticket: tk, projects: [iy], workspace: ws, api });
+    const added = await screen.findByText(/added plan IY-42\/P1 Ship it/);
     expect(added.closest("p")?.textContent).toMatch(
-      /^Claude Code \(for Alice\) added plan TL-42\/P1 Ship it/,
+      /^Claude Code \(for Alice\) added plan IY-42\/P1 Ship it/,
     );
-    const edited = await screen.findByText(/edited TL-42\/P1/);
-    expect(edited.closest("p")?.textContent).toMatch(/^Bob edited TL-42\/P1/);
+    const edited = await screen.findByText(/edited IY-42\/P1/);
+    expect(edited.closest("p")?.textContent).toMatch(/^Bob edited IY-42\/P1/);
   });
 });

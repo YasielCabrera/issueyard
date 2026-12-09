@@ -117,7 +117,7 @@ describe("the invite page", () => {
     });
     expect(link.getAttribute("href")).toBe(desktopLink(token, OWNER));
     expect(link.getAttribute("href")).toBe(
-      `ticket-landia://invite/${token}?owner=${encodeURIComponent(OWNER)}`,
+      `issueyard://invite/${token}?owner=${encodeURIComponent(OWNER)}`,
     );
   });
 

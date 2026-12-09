@@ -64,7 +64,7 @@ function show(scope: FavoritesScope) {
             dashboardDocument("d2", { name: "Second" }),
             dashboardDocument("p1", {
               name: "Project one",
-              scope: { kind: "PROJECT", projectId: "project-tl" },
+              scope: { kind: "PROJECT", projectId: "project-iy" },
             }),
           ]}
         >
@@ -111,7 +111,7 @@ describe("sidebar favorites", () => {
   });
 
   it("lists a project's favorites under that project only", async () => {
-    show({ kind: "PROJECT", projectId: "project-tl", projectKey: "TL" });
+    show({ kind: "PROJECT", projectId: "project-iy", projectKey: "IY" });
     await waitFor(() =>
       expect(
         screen.getAllByRole("link").map((link) => link.textContent),
@@ -119,6 +119,6 @@ describe("sidebar favorites", () => {
     );
     expect(
       screen.getByRole("link", { name: "Project one" }).getAttribute("href"),
-    ).toBe("/acme/TL/dashboards/p1");
+    ).toBe("/acme/IY/dashboards/p1");
   });
 });

@@ -13,16 +13,16 @@ const config = JSON.parse(
     "utf8",
   ),
 ) as { studio: { port: number } };
-// TICKET_LANDIA_TEST_STANDALONE_PORT moves the standalone Connect, for a run
+// ISSUEYARD_TEST_STANDALONE_PORT moves the standalone Connect, for a run
 // beside another stack on the configured port.
 const port = Number(
-  process.env.TICKET_LANDIA_TEST_STANDALONE_PORT ?? config.studio.port,
+  process.env.ISSUEYARD_TEST_STANDALONE_PORT ?? config.studio.port,
 );
 
 // One folder of screenshots per run (tests/e2e/screens.ts). The runner
 // loads this file first and its workers inherit the variable, so every
 // worker writes to the runner's folder.
-process.env.TICKET_LANDIA_SCREENS ??= `.ph/screens/${new Date().toISOString().replace(/[:.]/g, "-")}`;
+process.env.ISSUEYARD_SCREENS ??= `.ph/screens/${new Date().toISOString().replace(/[:.]/g, "-")}`;
 
 export default defineConfig({
   testDir: ".",
@@ -34,8 +34,8 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   // Tests tagged @slow are too long for CI's two-minute budget (AGENTS.md,
-  // "CI under two minutes"); TICKET_LANDIA_SKIP_SLOW=1 skips them.
-  grepInvert: process.env.TICKET_LANDIA_SKIP_SLOW ? /@slow/ : undefined,
+  // "CI under two minutes"); ISSUEYARD_SKIP_SLOW=1 skips them.
+  grepInvert: process.env.ISSUEYARD_SKIP_SLOW ? /@slow/ : undefined,
   reporter: process.env.CI ? "github" : "list",
   // Connect's first paint in a new browser context takes about 3 s on a
   // developer machine and longer on a two-core CI runner, so the default 5 s

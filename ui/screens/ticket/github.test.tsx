@@ -28,7 +28,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 function bound(syncMode: "TWO_WAY" | "IMPORT" = "TWO_WAY"): ProjectDocument {
-  return apply(Project, project({ key: "TL" }), [
+  return apply(Project, project({ key: "IY" }), [
     Project.actions.addRepository({
       repository: {
         id: "repo-1",
@@ -38,7 +38,7 @@ function bound(syncMode: "TWO_WAY" | "IMPORT" = "TWO_WAY"): ProjectDocument {
         githubRepoId: 7,
         connectionId: "c1",
         syncMode,
-        intakeStatusId: "tl-backlog",
+        intakeStatusId: "iy-backlog",
         importClosedSince: null,
         isDefault: true,
         publishNewTickets: true,
@@ -48,11 +48,11 @@ function bound(syncMode: "TWO_WAY" | "IMPORT" = "TWO_WAY"): ProjectDocument {
   ]);
 }
 
-/** TL-42, tracking acme/api#12. */
-function linked(tl: ProjectDocument): TicketDocument {
+/** IY-42, tracking acme/api#12. */
+function linked(iy: ProjectDocument): TicketDocument {
   return apply(
     Ticket,
-    ticket({ projectId: tl.header.id, number: 42 }),
+    ticket({ projectId: iy.header.id, number: 42 }),
     [
       Ticket.actions.linkGithubIssue({
         repositoryId: "repo-1",
@@ -77,7 +77,7 @@ function linked(tl: ProjectDocument): TicketDocument {
           description: "",
           labelIds: [],
           assignees: [],
-          statusId: "tl-todo",
+          statusId: "iy-todo",
         },
         at: AT,
       }),
@@ -104,17 +104,17 @@ async function pickStatus(name: string) {
 describe("GitHub-linked tickets", () => {
   // AC 05-7
   it("asks before a status change closes or reopens the GitHub issue, unless the person chose Don't ask again", async () => {
-    const tl = bound();
+    const iy = bound();
     const dontAskAgain = vi.fn();
     const harness = renderTicket({
-      ticket: linked(tl),
-      projects: [tl],
+      ticket: linked(iy),
+      projects: [iy],
       workspace: workspace({ members }),
       ask: { ask: true, dontAskAgain },
     });
     await pickStatus("In Progress");
     expect(screen.queryByText(t("ticket.github.stateTitle"))).toBeNull();
-    expect(harness.ticket().state.global.statusId).toBe("tl-in-progress");
+    expect(harness.ticket().state.global.statusId).toBe("iy-in-progress");
 
     let user = await pickStatus("Done");
     expect(
@@ -123,31 +123,31 @@ describe("GitHub-linked tickets", () => {
       ),
     ).toBeTruthy();
     await user.click(screen.getByText(t("ticket.github.stateCancel")));
-    expect(harness.ticket().state.global.statusId).toBe("tl-in-progress");
+    expect(harness.ticket().state.global.statusId).toBe("iy-in-progress");
 
     user = await pickStatus("Done");
     await user.click(await screen.findByText(t("ticket.github.dontAsk")));
     await user.click(screen.getByText(t("ticket.github.stateContinue")));
     await waitFor(() =>
-      expect(harness.ticket().state.global.statusId).toBe("tl-done"),
+      expect(harness.ticket().state.global.statusId).toBe("iy-done"),
     );
     expect(dontAskAgain).toHaveBeenCalledOnce();
     cleanup();
 
     const quiet = renderTicket({
       ticket: harness.ticket(),
-      projects: [tl],
+      projects: [iy],
       workspace: workspace({ members }),
       ask: { ask: false, dontAskAgain },
     });
     await pickStatus("Todo");
     expect(screen.queryByText(t("ticket.github.stateTitle"))).toBeNull();
-    expect(quiet.ticket().state.global.statusId).toBe("tl-todo");
+    expect(quiet.ticket().state.global.statusId).toBe("iy-todo");
   });
 
   // AC 05-26
   it("refuses a move with the stop-tracking message and copies a branch name with the mapped GitHub login", async () => {
-    const tl = bound();
+    const iy = bound();
     const ws = apply(
       Workspace,
       workspace({ members }),
@@ -162,8 +162,8 @@ describe("GitHub-linked tickets", () => {
       BOT,
     );
     renderTicket({
-      ticket: linked(tl),
-      projects: [tl, project({ key: "OPS" })],
+      ticket: linked(iy),
+      projects: [iy, project({ key: "OPS" })],
       workspace: ws,
     });
     const user = userEvent.setup();
@@ -173,7 +173,7 @@ describe("GitHub-linked tickets", () => {
     // user-event stands in for the clipboard.
     await waitFor(async () =>
       expect(await navigator.clipboard.readText()).toBe(
-        "alice-gh/tl-42-fix-login-redirect",
+        "alice-gh/iy-42-fix-login-redirect",
       ),
     );
     await user.click(screen.getByRole("button", { name: t("ticket.menu") }));
@@ -186,10 +186,10 @@ describe("GitHub-linked tickets", () => {
 
   // AC 08-32
   it("shows the title and description of an IMPORT repository's ticket read-only", async () => {
-    const tl = bound("IMPORT");
+    const iy = bound("IMPORT");
     renderTicket({
-      ticket: linked(tl),
-      projects: [tl],
+      ticket: linked(iy),
+      projects: [iy],
       workspace: workspace({ members }),
     });
     expect(await screen.findByText("Fix login redirect")).toBeTruthy();
@@ -241,11 +241,11 @@ function githubApi(state: Partial<TicketPushState> = {}): GitHubApi {
 
 describe("the GitHub parts of the ticket", () => {
   it("resolves a conflict with Keep GitHub's, Keep mine or a merged title", async () => {
-    const tl = bound();
+    const iy = bound();
     const conflicted = () =>
       apply(
         Ticket,
-        linked(tl),
+        linked(iy),
         [
           Ticket.actions.setConflict({
             fields: ["title"],
@@ -262,7 +262,7 @@ describe("the GitHub parts of the ticket", () => {
     ] as const) {
       const harness = renderTicket({
         ticket: conflicted(),
-        projects: [tl],
+        projects: [iy],
         workspace: workspace({ members }),
       });
       const banner = await screen.findByRole("alert", {
@@ -278,7 +278,7 @@ describe("the GitHub parts of the ticket", () => {
     }
     const harness = renderTicket({
       ticket: conflicted(),
-      projects: [tl],
+      projects: [iy],
       workspace: workspace({ members }),
     });
     const user = userEvent.setup();
@@ -295,7 +295,7 @@ describe("the GitHub parts of the ticket", () => {
   });
 
   it("shows the sync state with Retry, stops tracking after asking, and marks an unposted comment", async () => {
-    const tl = bound();
+    const iy = bound();
     const retry = vi.fn(() => Promise.resolve({ queued: true }));
     const api = githubApi({
       push: {
@@ -309,7 +309,7 @@ describe("the GitHub parts of the ticket", () => {
     });
     api.retry = retry;
     const harness = renderTicket({
-      ticket: apply(Ticket, linked(tl), [
+      ticket: apply(Ticket, linked(iy), [
         Ticket.actions.addComment({
           id: "c1",
           body: "Not on GitHub yet",
@@ -317,7 +317,7 @@ describe("the GitHub parts of the ticket", () => {
           at: AT,
         }),
       ]),
-      projects: [tl],
+      projects: [iy],
       workspace: workspace({ members }),
       githubApi: api,
     });
@@ -357,10 +357,10 @@ describe("the GitHub parts of the ticket", () => {
   });
 
   it("publishes a native ticket to the default repository from the menu", async () => {
-    const tl = bound();
+    const iy = bound();
     const harness = renderTicket({
-      ticket: ticket({ projectId: tl.header.id, number: 7 }),
-      projects: [tl],
+      ticket: ticket({ projectId: iy.header.id, number: 7 }),
+      projects: [iy],
       workspace: workspace({ members }),
       githubApi: githubApi(),
     });

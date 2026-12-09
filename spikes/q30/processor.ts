@@ -116,7 +116,7 @@ export const processorFactory = (module: IProcessorHostModuleBase) => {
     const db = await opened;
     const processor = new Q30Reservations(
       NAMESPACE,
-      { documentType: ["ticket-landia/spike"], branch: ["main"] },
+      { documentType: ["issueyard/spike"], branch: ["main"] },
       db,
       driveHeader.id,
     );

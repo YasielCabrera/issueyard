@@ -18,7 +18,7 @@ const PACKAGE = {
   subgraphs: join(REPO_ROOT, "spikes/q30/subgraph.ts"),
 };
 const POSTGRES_PORT = 37301;
-const PACKAGE_NAME = "ticket-landia-test-package";
+const PACKAGE_NAME = "issueyard-test-package";
 
 type Target = { url: string; graphqlUrl: string };
 

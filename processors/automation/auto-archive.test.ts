@@ -102,7 +102,7 @@ async function world() {
   );
   await index.onOperations([
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
     docs.initTicket("t1", "p1", { at: day(-3) }),
     docs.initTicket("t2", "p1", { at: day(-3) }),
   ]);

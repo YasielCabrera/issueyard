@@ -142,7 +142,7 @@ async function claimDesktop(
     240_000,
   );
   const token = await owner.bearerToken();
-  const claimed = await fetch(`${url}/api/ticket-landia/bootstrap/claim`, {
+  const claimed = await fetch(`${url}/api/issueyard/bootstrap/claim`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
@@ -187,7 +187,7 @@ async function build(): Promise<World> {
     [
       `ADMINS=${operator.address}`,
       `PH_PRIVACY_DEPLOYMENT_SECRET=${randomBytes(32).toString("base64")}`,
-      `TICKET_LANDIA_TOKEN_KEY=${randomBytes(32).toString("base64")}`,
+      `ISSUEYARD_TOKEN_KEY=${randomBytes(32).toString("base64")}`,
       `PH_ATTACHMENT_URL_SIGNING_SECRET=${randomBytes(48).toString("base64")}`,
       "",
     ].join("\n"),
@@ -210,7 +210,7 @@ async function build(): Promise<World> {
     operator,
     desktops: { a, b },
     async hosted<T>(caller: TestIdentity, query: string, variables = {}) {
-      const response = await fetch(`${homeUrl}/graphql/ticket-landia`, {
+      const response = await fetch(`${homeUrl}/graphql/issueyard`, {
         method: "POST",
         headers: {
           "content-type": "application/json",

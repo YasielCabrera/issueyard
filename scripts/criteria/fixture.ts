@@ -11,7 +11,7 @@ export const CONVENTIONS_SPEC = `# Engineering conventions
 
 | Key | Shape |
 |---|---|
-| \`TICKET_LANDIA_SWITCHBOARD_PORT\` | integer |
+| \`ISSUEYARD_SWITCHBOARD_PORT\` | integer |
 | \`MILESTONE\` (CI configuration) | integer |
 
 ### Powerhouse variables

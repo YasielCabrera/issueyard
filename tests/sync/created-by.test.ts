@@ -111,7 +111,7 @@ describe("a member's INIT_TICKET with creator overrides", () => {
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
 
     const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-    const draft = await peer.client.read.newDocument("ticket-landia/ticket", {
+    const draft = await peer.client.read.newDocument("issueyard/ticket", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;

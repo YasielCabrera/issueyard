@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 function setup(tab: CycleTab, today?: string, estimates = false) {
-  const base = project({ key: "TL" });
+  const base = project({ key: "IY" });
   const store = documentStore<ProjectDocument, ProjectAction>(
     Project,
     apply(Project, base, [

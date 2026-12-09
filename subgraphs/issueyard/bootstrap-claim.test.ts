@@ -29,7 +29,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 function deps(admins: string[] = []): ClaimDeps {
   return {
-    dir: path.join(root, "ticket-landia"),
+    dir: path.join(root, "issueyard"),
     allowedOrigin: ORIGIN,
     admins,
     now: () => new Date("2026-12-01T12:00:00Z"),
@@ -49,7 +49,7 @@ async function body(response: Response) {
   };
 }
 
-describe("POST /api/ticket-landia/bootstrap/claim", () => {
+describe("POST /api/issueyard/bootstrap/claim", () => {
   it("refuses a request without a caller", async () => {
     const result = await body(handleClaim(ORIGIN, undefined, deps()));
     expect(result.status).toBe(401);
@@ -129,7 +129,7 @@ describe("POST /api/ticket-landia/bootstrap/claim", () => {
   });
 
   it("lets exactly one of two racing claims win", () => {
-    const dir = path.join(root, "ticket-landia");
+    const dir = path.join(root, "issueyard");
     const outcomes = [
       claimInstall(dir, OWNER, new Date()),
       claimInstall(dir, OTHER, new Date()),

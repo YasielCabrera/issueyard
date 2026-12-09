@@ -53,7 +53,7 @@ export async function callIndex<T = Record<string, unknown>>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<Body<T>> {
-  const response = await fetch(`${url}/graphql/ticket-landia`, {
+  const response = await fetch(`${url}/graphql/issueyard`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -216,7 +216,7 @@ export async function ticketWriter(
   const policy = ticketPolicy(workspace.rosters, workspace.switchboard.address);
   return async (title: string) => {
     const { client } = connected.peer;
-    const draft = await client.read.newDocument("ticket-landia/ticket", {
+    const draft = await client.read.newDocument("issueyard/ticket", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;

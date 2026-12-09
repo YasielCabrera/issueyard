@@ -49,7 +49,7 @@ import type { ProjectInfo } from "../../ui/screens/views/model/workspace.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
-import { OPS, TL, row, workspace, workspaceDataOf } from "./fixture.js";
+import { OPS, IY, row, workspace, workspaceDataOf } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
@@ -82,8 +82,8 @@ const planning = (cycles: boolean) => ({
   ...workspace,
   projects: [
     {
-      ...TL,
-      features: { ...TL.features, cycles },
+      ...IY,
+      features: { ...IY.features, cycles },
       cycles: [
         cycle("now", "2026-12-10", "2026-12-23"),
         cycle("next", "2026-12-24", "2027-01-06"),
@@ -117,8 +117,8 @@ describe("cycle states on Connect's UTC date", () => {
       WORKSPACE,
       new Date("2026-12-10T00:30:00.000Z"),
     );
-    expect(context.cycleState(TL.id, "now")).toBe("ACTIVE");
-    expect(context.cycleState(TL.id, "next")).toBe("UPCOMING");
+    expect(context.cycleState(IY.id, "now")).toBe("ACTIVE");
+    expect(context.cycleState(IY.id, "next")).toBe("UPCOMING");
     const active = cycleIs("status:ACTIVE");
     expect(matchesFilters(row({ cycleId: "now" }), [active], context)).toBe(
       true,
@@ -142,7 +142,7 @@ describe("cycle states on Connect's UTC date", () => {
       WORKSPACE,
       new Date("2026-12-09T23:59:00.000Z"),
     );
-    expect(context.cycleState(TL.id, "now")).toBe("UPCOMING");
+    expect(context.cycleState(IY.id, "now")).toBe("UPCOMING");
     expect(
       matchesFilters(
         row({ cycleId: "now" }),
@@ -423,7 +423,7 @@ describe("a ticket's initiative", () => {
     const api = new FakeInitiativesApi();
     api.rows = [
       initiativeRow({ id: "other", title: "Platform", projectIds: [OPS.id] }),
-      initiativeRow({ id: "linked", title: "Launch", projectIds: [TL.id] }),
+      initiativeRow({ id: "linked", title: "Launch", projectIds: [IY.id] }),
     ];
     const executed: { documentId: string; types: string[]; input: unknown }[] =
       [];
@@ -469,7 +469,7 @@ describe("a ticket's initiative", () => {
         return useViewEdits({
           data,
           list,
-          scope: { kind: "project", projectId: TL.id },
+          scope: { kind: "project", projectId: IY.id },
         });
       },
       { wrapper },
@@ -505,7 +505,7 @@ describe("a ticket's initiative", () => {
     expect(h.executed[0]).toMatchObject({
       documentId: "other",
       types: ["ADD_INITIATIVE_PROJECT"],
-      input: expect.objectContaining({ projectId: TL.id }) as unknown,
+      input: expect.objectContaining({ projectId: IY.id }) as unknown,
     });
   });
 
@@ -606,7 +606,7 @@ describe("a ticket's initiative", () => {
         filterSets: [filter],
         match: matchContext(workspace, WORKSPACE, new Date(), statuses),
         data: workspace,
-        scope: { kind: "project", projectId: TL.id },
+        scope: { kind: "project", projectId: IY.id },
       }).flatMap((g) => g.rows.map((r) => r.id));
     expect(compose(new Map())).toEqual([]);
     expect(compose(new Map([["i1", "ACTIVE"]]))).toEqual([edited.id]);

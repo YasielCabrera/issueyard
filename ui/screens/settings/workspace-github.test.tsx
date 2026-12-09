@@ -209,7 +209,7 @@ describe("Project settings → Repositories", () => {
   it("shows Needs a connection on a repository whose connection is gone", async () => {
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
-      apply(Project, project({ key: "TL" }), [
+      apply(Project, project({ key: "IY" }), [
         signed(
           Project.actions.addRepository({
             repository: {
@@ -220,7 +220,7 @@ describe("Project settings → Repositories", () => {
               githubRepoId: 7,
               connectionId: "gone",
               syncMode: "TWO_WAY",
-              intakeStatusId: project({ key: "TL" }).state.global.statuses.find(
+              intakeStatusId: project({ key: "IY" }).state.global.statuses.find(
                 (status) => status.category === "BACKLOG",
               )!.id,
               importClosedSince: null,
@@ -275,7 +275,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
   it("creates the missing labels now and confirms an import of more than 1,000 GitHub issues", async () => {
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
-      project({ key: "TL" }),
+      project({ key: "IY" }),
     );
     const api: GitHubApi = {
       ...fakeApi(mocks()),
@@ -342,12 +342,12 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
 
   // AC 08-26
   it("shows the open mode-switch question on the row and records the answer without another UPDATE_REPOSITORY", async () => {
-    const intake = project({ key: "TL" }).state.global.statuses.find(
+    const intake = project({ key: "IY" }).state.global.statuses.find(
       (status) => status.category === "BACKLOG",
     )!.id;
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
-      apply(Project, project({ key: "TL" }), [
+      apply(Project, project({ key: "IY" }), [
         Project.actions.addRepository({
           repository: {
             id: "r1",

@@ -76,7 +76,7 @@ describe("Settings → Agents", () => {
         status: "requested",
         fingerprint: "1a2b3c4d",
         did: DID,
-        client: "ticket-landia-mcp",
+        client: "issueyard-mcp",
       },
     ]);
     render(
@@ -104,7 +104,7 @@ describe("Settings → Agents", () => {
     );
     expect(
       screen.getByText(
-        /npx ticket-landia-mcp pair http:\/\/127\.0\.0\.1:7879 --workspace acme/,
+        /npx issueyard-mcp pair http:\/\/127\.0\.0\.1:7879 --workspace acme/,
       ),
     ).toBeTruthy();
 

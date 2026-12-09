@@ -12,7 +12,7 @@ import { Account } from "document-models/account";
 import { useCallback, useSyncExternalStore } from "react";
 import { at } from "./dispatch.js";
 
-export const ACCOUNT_TYPE = "ticket-landia/account";
+export const ACCOUNT_TYPE = "issueyard/account";
 
 export type RecentTicket = { id: string; at: string };
 

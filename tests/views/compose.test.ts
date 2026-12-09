@@ -12,9 +12,9 @@ import {
   collapsedByDefault,
   isCollapsed,
 } from "../../ui/screens/views/model/groups.js";
-import { row, TL, workspace } from "./fixture.js";
+import { row, IY, workspace } from "./fixture.js";
 
-const scope = { kind: "project", projectId: TL.id } as const;
+const scope = { kind: "project", projectId: IY.id } as const;
 const match: MatchContext = matchContext(
   { ...workspace, viewer: undefined },
   scope,
@@ -55,15 +55,15 @@ describe("the local overlay", () => {
   const todo = row({ sortKey: "a0" });
   const other = row({ sortKey: "a1" });
   const server = [
-    group("status:tl-todo", [todo, other]),
-    group("status:tl-done", [], 0),
+    group("status:iy-todo", [todo, other]),
+    group("status:iy-done", [], 0),
   ];
 
   // AC 06-13
   it("moves a changed card at once and keeps it there when the index catches up", () => {
     const moved = {
       ...todo,
-      statusId: "tl-done",
+      statusId: "iy-done",
       statusCategory: "COMPLETED" as const,
     };
     const overlays = new Map([
@@ -72,8 +72,8 @@ describe("the local overlay", () => {
     const shown = compose(server, overlays);
     expect(shown.map((g) => [g.key, g.count, g.rows.map((r) => r.id)])).toEqual(
       [
-        ["status:tl-todo", 1, [other.id]],
-        ["status:tl-done", 1, [todo.id]],
+        ["status:iy-todo", 1, [other.id]],
+        ["status:iy-done", 1, [todo.id]],
       ],
     );
     const stale = settleOverlays(overlays, [todo]);
@@ -85,8 +85,8 @@ describe("the local overlay", () => {
     const settled = settleOverlays(overlays, [caughtUp]);
     expect(settled.size).toBe(0);
     const fresh = [
-      group("status:tl-todo", [other]),
-      group("status:tl-done", [caughtUp]),
+      group("status:iy-todo", [other]),
+      group("status:iy-done", [caughtUp]),
     ];
     expect(compose(fresh, settled).map((g) => g.rows.map((r) => r.id))).toEqual(
       [[other.id], [todo.id]],
@@ -127,7 +127,7 @@ describe("the local overlay", () => {
 describe("collapsed groups", () => {
   // AC 06-31
   it("keeps an expanded default-collapsed group expanded, and follows the default with no entry", () => {
-    const canceled = "status:tl-canceled";
+    const canceled = "status:iy-canceled";
     expect(
       isCollapsed(
         {},
@@ -139,11 +139,11 @@ describe("collapsed groups", () => {
     const changed = {
       ...workspace,
       projects: workspace.projects.map((p) =>
-        p.id === TL.id
+        p.id === IY.id
           ? {
               ...p,
               statuses: p.statuses.map((s) =>
-                s.id === "tl-canceled"
+                s.id === "iy-canceled"
                   ? { ...s, collapsedByDefault: false }
                   : s,
               ),
@@ -159,7 +159,7 @@ describe("collapsed groups", () => {
       ),
     ).toBe(false);
     expect(
-      collapsedByDefault("status:tl-done", "status", workspace, scope, true),
+      collapsedByDefault("status:iy-done", "status", workspace, scope, true),
     ).toBe(true);
   });
 });

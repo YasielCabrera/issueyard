@@ -11,7 +11,7 @@ const supportedVersions = [1] as const;
 export const dashboardUpgradeManifest: UpgradeManifest<
   typeof supportedVersions
 > = {
-  documentType: "ticket-landia/dashboard",
+  documentType: "issueyard/dashboard",
   latestVersion: latestVersionOf(supportedVersions),
   supportedVersions,
   upgrades: {},

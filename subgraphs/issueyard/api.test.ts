@@ -48,7 +48,7 @@ async function call(
     [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
   };
   if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
-  const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
     method: "POST",
     headers,
     body: JSON.stringify({ query, variables }),
@@ -121,7 +121,7 @@ afterAll(async () => {
   await renown?.stop();
 });
 
-describe("ticket-landia subgraph on a Switchboard", () => {
+describe("issueyard subgraph on a Switchboard", () => {
   let workspaceId = "";
   let projectId = "";
   let ticketId = "";
@@ -197,13 +197,13 @@ describe("ticket-landia subgraph on a Switchboard", () => {
     ).toBe("SLUG_TAKEN");
     const project = await call(
       CREATE_PROJECT,
-      { workspaceId, key: "TL" },
+      { workspaceId, key: "IY" },
       alice,
     );
     expect(project.errors).toEqual([]);
     projectId = project.data!.createProject.projectId;
     expect(
-      codeOf(await call(CREATE_PROJECT, { workspaceId, key: "tl" }, alice)),
+      codeOf(await call(CREATE_PROJECT, { workspaceId, key: "iy" }, alice)),
     ).toBe("DUPLICATE_KEY");
     expect(
       codeOf(await call(CREATE_PROJECT, { workspaceId, key: "MY" }, alice)),
@@ -235,7 +235,7 @@ describe("ticket-landia subgraph on a Switchboard", () => {
     ).global.statuses.find((status) => status.category === "UNSTARTED")!;
     const policy = ticketPolicy(rosters, bot.address);
     const ticket = await switchboard.client.read.newDocument(
-      "ticket-landia/ticket",
+      "issueyard/ticket",
       {
         initialState: { auth: policy },
       },
@@ -273,10 +273,10 @@ describe("ticket-landia subgraph on a Switchboard", () => {
     expect(Date.now() - started).toBeLessThanOrEqual(2000);
     const numbered = await until(
       () => call(LIST, { workspaceId, projectId }, alice),
-      (result) => result.data?.listTickets.rows[0]?.key === "TL-1",
+      (result) => result.data?.listTickets.rows[0]?.key === "IY-1",
       5000,
     );
-    expect(numbered.data!.listTickets.rows[0].key).toBe("TL-1");
+    expect(numbered.data!.listTickets.rows[0].key).toBe("IY-1");
   }, 30_000);
 
   // AC 18-3, AC 02-6
@@ -387,7 +387,7 @@ describe("ticket-landia subgraph on a Switchboard", () => {
       creator: { address: bob.address },
     };
     const ticket = await switchboard.client.read.newDocument(
-      "ticket-landia/ticket",
+      "issueyard/ticket",
       {
         initialState: { auth: policy },
       } as never,
@@ -464,16 +464,16 @@ describe("ticket-landia subgraph on a Switchboard", () => {
   it("answers NOT_FOUND to a caller outside the workspace, and DELETED for a deleted ticket's key", async () => {
     const carol = await renown.identity("carol", "user");
     expect(
-      codeOf(await call(RESOLVE, { workspaceId, ref: "TL-1" }, carol)),
+      codeOf(await call(RESOLVE, { workspaceId, ref: "IY-1" }, carol)),
     ).toBe("NOT_FOUND");
     expect(codeOf(await call(LIST, { workspaceId, projectId }, carol))).toBe(
       "NOT_FOUND",
     );
 
     expect(
-      await call(RESOLVE, { workspaceId, ref: "tl-1" }, alice),
+      await call(RESOLVE, { workspaceId, ref: "iy-1" }, alice),
     ).toMatchObject({
-      data: { resolveRef: { kind: "TICKET", ticketId, key: "TL-1" } },
+      data: { resolveRef: { kind: "TICKET", ticketId, key: "IY-1" } },
     });
     const deleted = await call(
       `mutation { deleteWorkspaceDocument(workspaceId: "${workspaceId}", documentId: "${ticketId}") }`,
@@ -485,7 +485,7 @@ describe("ticket-landia subgraph on a Switchboard", () => {
       errors: [],
     });
     const resolved = await until(
-      () => call(RESOLVE, { workspaceId, ref: "TL-1" }, alice),
+      () => call(RESOLVE, { workspaceId, ref: "IY-1" }, alice),
       (result) => result.data?.resolveRef.kind === "DELETED",
       3000,
     );

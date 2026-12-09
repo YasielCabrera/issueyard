@@ -33,10 +33,10 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
 
 afterEach(cleanup);
 
-const tl = project({ key: "TL" });
+const iy = project({ key: "IY" });
 const first = ticket({
   id: "tk-first",
-  projectId: tl.header.id,
+  projectId: iy.header.id,
   number: 1,
   title: "Fix login redirect",
 });
@@ -45,7 +45,7 @@ const shared: WorkspaceData = {
   driveId: "drive",
   slug: "acme",
   workspace: workspace({ members: [] }),
-  projects: [tl],
+  projects: [iy],
   tickets: [first],
   plans: [],
   me: ALICE,
@@ -89,7 +89,7 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
   it("names the host, lists the tickets opened recently, and opens them from the local store", async () => {
     await recordRecentTicket(workspaceId, {
       id: "tk-first",
-      key: "TL-1",
+      key: "IY-1",
       title: "Fix login redirect",
     });
     const view = renderInRouter(offlineList(), "/acme/views");
@@ -99,18 +99,18 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText(t("views.state.offlineBody"))).toBeTruthy();
-    fireEvent.click(await screen.findByText("TL-1 Fix login redirect"));
+    fireEvent.click(await screen.findByText("IY-1 Fix login redirect"));
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe("/acme/ticket/TL-1"),
+      expect(view.router.state.location.pathname).toBe("/acme/ticket/IY-1"),
     );
-    expect(findTicket("TL-1", data().tickets, data().projects)).toBe(first);
+    expect(findTicket("IY-1", data().tickets, data().projects)).toBe(first);
   });
 
   // AC 06-25
   it("records a ticket when its panel or page opens, newest first, once", async () => {
     const other = ticket({
       id: "tk-other",
-      projectId: tl.header.id,
+      projectId: iy.header.id,
       number: 2,
       title: "Second",
     });
@@ -123,27 +123,27 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
       <WorkspaceProvider data={withBoth}>
         <Recorder />
       </WorkspaceProvider>,
-      "/acme/views?ticket=TL-1",
+      "/acme/views?ticket=IY-1",
     );
     await waitFor(async () =>
       expect((await readRecentTickets(workspaceId)).map((x) => x.key)).toEqual([
-        "TL-1",
+        "IY-1",
       ]),
     );
-    await act(() => view.router.navigate({ to: "/acme/ticket/TL-2" }));
+    await act(() => view.router.navigate({ to: "/acme/ticket/IY-2" }));
     await waitFor(async () =>
       expect((await readRecentTickets(workspaceId)).map((x) => x.key)).toEqual([
-        "TL-2",
-        "TL-1",
+        "IY-2",
+        "IY-1",
       ]),
     );
     await act(() =>
-      view.router.navigate({ to: "/acme/views", search: { ticket: "TL-1" } }),
+      view.router.navigate({ to: "/acme/views", search: { ticket: "IY-1" } }),
     );
     await waitFor(async () =>
       expect((await readRecentTickets(workspaceId)).map((x) => x.key)).toEqual([
-        "TL-1",
-        "TL-2",
+        "IY-1",
+        "IY-2",
       ]),
     );
   });

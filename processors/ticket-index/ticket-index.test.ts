@@ -71,7 +71,7 @@ describe("ticket-index", () => {
     const { store, deliver } = await openIndex(docs, ["d1", "d2", "d3"]);
     const operations = [
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1"),
       docs.ticketOp(
         "t1",
@@ -111,7 +111,7 @@ describe("ticket-index", () => {
       ])
       .executeTakeFirstOrThrow();
     expect(ticket).toEqual({
-      key: "TL-1",
+      key: "IY-1",
       number: 1,
       drive_id: "drive-w1",
       status_category: "UNSTARTED",
@@ -132,7 +132,7 @@ describe("ticket-index", () => {
     for (const instance of instances) await instance.initAndUpgrade();
     const operations = [
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1"),
     ];
     await Promise.all(
@@ -152,7 +152,7 @@ describe("ticket-index", () => {
     const { store, deliver } = await openIndex(docs);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1", {
         at: "2026-03-03T10:00:00.000Z",
         createdBy: {
@@ -190,7 +190,7 @@ describe("ticket-index", () => {
     const { store, deliver } = await openIndex(docs);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("pa", "TL"),
+      docs.initProject("pa", "IY"),
       docs.initProject("pb", "OPS"),
       docs.initTicket("t1", "pa"),
       docs.assignNumber("t1", 42),
@@ -245,7 +245,7 @@ describe("ticket-index", () => {
     const { store, deliver } = await openIndex(docs);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1", { title: "Old" }),
       docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "New"), {
         input: { title: "New" },
@@ -294,7 +294,7 @@ describe("ticket-index", () => {
     const template = ticketPolicy(ROSTERS, BOT_ADDRESS);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("other", "p1", {
         policy: { grants: template.grants.slice(1) },
       }),
@@ -336,7 +336,7 @@ describe("ticket-index", () => {
     const { store, deliver } = await openIndex(docs);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1"),
       docs.initTicket("t2", "p1"),
       docs.ticketOp("t1", "ASSIGN_NUMBER", (s) => (s.number = 5), {
@@ -380,7 +380,7 @@ describe("ticket-index", () => {
     const { store, deliver } = await openIndex(docs);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1"),
       docs.assignNumber("t1", 3),
       docs.projectOp("p1", "SET_PROJECT_KEY", (s) => (s.key = "WEB")),

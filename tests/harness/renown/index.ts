@@ -51,7 +51,7 @@ export type CredentialLookup = {
 
 /** A wallet whose key derives from its name, so addresses are stable. */
 export function testWallet(name: string): PrivateKeyAccount {
-  return privateKeyToAccount(keccak256(toHex(`ticket-landia-test:${name}`)));
+  return privateKeyToAccount(keccak256(toHex(`issueyard-test:${name}`)));
 }
 
 function keyOf(address: string, chainId: number | string, appKey: string) {
@@ -396,7 +396,7 @@ ${buttons}
   async issue(
     wallet: PrivateKeyAccount,
     appKey: string,
-    appName = "ticket-landia-test",
+    appName = "issueyard-test",
     options: { lifetimeDays?: number } = {},
   ): Promise<PowerhouseVerifiableCredential> {
     const credential = await buildAndSignCredential({
@@ -449,7 +449,7 @@ ${buttons}
       .withKeyPairStorage(new MemoryKeyStorage())
       .build();
     const address = wallet.address.toLowerCase() as `0x${string}`;
-    const appName = `ticket-landia-${kind}`;
+    const appName = `issueyard-${kind}`;
     const signer = new RenownCryptoSigner(crypto, appName, {
       address,
       networkId: TEST_NETWORK_ID,

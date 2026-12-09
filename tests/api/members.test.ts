@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   readRosterOperations,
   rosterMembers,
-} from "../../subgraphs/ticket-landia/roster-sync.js";
+} from "../../subgraphs/issueyard/roster-sync.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,

@@ -15,7 +15,7 @@ test(
   "moves a card across columns and reorders one within a column",
   { tag: "@slow" },
   async ({ page, world }) => {
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     await expect(
       column(page, "Todo").getByText("14", { exact: true }),
     ).toBeVisible();

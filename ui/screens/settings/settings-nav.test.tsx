@@ -17,7 +17,7 @@ function data(): WorkspaceData {
     driveId: "drive-1",
     slug: "acme",
     workspace: workspace({ name: "Acme", slug: "acme" }),
-    projects: [project({ key: "TL", name: "Tracker" })],
+    projects: [project({ key: "IY", name: "Tracker" })],
     tickets: [],
     plans: [],
     me: ALICE,
@@ -49,11 +49,11 @@ describe("settings back link", () => {
   });
 
   it("names the project, not the key", async () => {
-    show("/acme/TL/settings/general");
+    show("/acme/IY/settings/general");
     const link = await screen.findByRole("link", {
       name: t("settings.back", { name: "Tracker" }),
     });
-    expect(link.getAttribute("href")).toBe("/acme/TL");
-    expect(screen.queryByRole("link", { name: "Back to TL" })).toBeNull();
+    expect(link.getAttribute("href")).toBe("/acme/IY");
+    expect(screen.queryByRole("link", { name: "Back to IY" })).toBeNull();
   });
 });

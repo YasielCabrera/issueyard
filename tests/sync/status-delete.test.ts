@@ -120,7 +120,7 @@ describe("deleting a status", () => {
     );
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
     const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-    const drafted = await peer.client.read.newDocument("ticket-landia/ticket", {
+    const drafted = await peer.client.read.newDocument("issueyard/ticket", {
       initialState: { auth: policy },
     });
     (drafted.state as { auth?: unknown }).auth = policy;

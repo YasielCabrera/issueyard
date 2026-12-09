@@ -1,8 +1,8 @@
 /** @module-tag slow */
 // The hosted-deployment criteria of 15 that need a running deployment: the
 // start (15-1), the allowlist (15-6) and a replaced container (15-7). They
-// run against TICKET_LANDIA_STAGING_URL, or against the rehearsal of
-// deploy/rehearsal when TICKET_LANDIA_STAGING_REHEARSAL=1; a rehearsal pass is
+// run against ISSUEYARD_STAGING_URL, or against the rehearsal of
+// deploy/rehearsal when ISSUEYARD_STAGING_REHEARSAL=1; a rehearsal pass is
 // recorded as one, never as the staging pass.
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -106,7 +106,7 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
       "PH_ATTACHMENT_S3_BUCKET",
       "PH_ATTACHMENT_S3_ACCESS_KEY_ID",
       "PH_ATTACHMENT_S3_SECRET_ACCESS_KEY",
-      "TICKET_LANDIA_ALLOWED_ORIGINS",
+      "ISSUEYARD_ALLOWED_ORIGINS",
     ])(
     "refuses to start without %s, and says which variable is missing",
     async (variable) => {
@@ -118,7 +118,7 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
           "--entrypoint",
           "sh",
           "-v",
-          "ticket-landia-scratch-data:/data",
+          "issueyard-scratch-data:/data",
           "switchboard",
           "-c",
           `unset ${variable}; exec timeout 75 /usr/local/bin/switchboard-entrypoint`,

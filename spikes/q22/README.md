@@ -14,6 +14,6 @@
 ## How to run it next
 
 1. `tests/topology/compose.yaml`: add a service `hosted-2` (a copy of `hosted`, its own `/data` volume and databases `reactor2`/`readmodel2` in `postgres-init.sql`, `PUBLIC_URL=https://home2.test`) and a Caddy site `home2.test`.
-2. Serve the Connect build: `ph-cli run connect build` output through the `connect` target of `deploy/Dockerfile`, with `PH_CONNECT_CONFIG_JSON` carrying the Renown double's URL and `TICKET_LANDIA_HOME_URL=https://home.test`.
+2. Serve the Connect build: `ph-cli run connect build` output through the `connect` target of `deploy/Dockerfile`, with `PH_CONNECT_CONFIG_JSON` carrying the Renown double's URL and `ISSUEYARD_HOME_URL=https://home.test`.
 3. A Playwright test in the `hosted` project of `tests/e2e/playwright.config.ts` that signs in with the double's page, creates a workspace on each Switchboard through the index API, calls `addRemoteDrive` for both drive ids from the page, edits a ticket in each, reloads, and expects both tickets.
 4. Record the run in this file with the version and the date.

@@ -29,7 +29,7 @@ const base64url = (bytes: Buffer) => bytes.toString("base64url");
 /** A Renown keypair file whose P-256 key derives from the seed. */
 export function seededKeypair(seed: number, dir: string): string {
   let material = createHash("sha256")
-    .update(`ticket-landia-seed-key:${seed}`)
+    .update(`issueyard-seed-key:${seed}`)
     .digest();
   while (
     BigInt(`0x${material.toString("hex")}`) >= P256_ORDER ||

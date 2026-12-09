@@ -1219,7 +1219,7 @@ export function signedDelivery(
  * double: its client takes `fetch`, the host check `resolveHost`, and the
  * GitHub CLI source `exec` from this hook (processors/github-sync/factory.ts).
  */
-export const GITHUB_DOUBLE_HOOK = Symbol.for("ticket-landia.github-double");
+export const GITHUB_DOUBLE_HOOK = Symbol.for("issueyard.github-double");
 
 export function installGitHubDouble(double: GitHubDouble): () => void {
   const scope = globalThis as Record<symbol, unknown>;

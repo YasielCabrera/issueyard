@@ -179,7 +179,7 @@ describe("a restricted project made by createProject", () => {
     const adding = async (identity: TestIdentity) => {
       const peer = await peerOf(identity);
       await attached(peer);
-      const ticket = await peer.client.read.newDocument("ticket-landia/ticket");
+      const ticket = await peer.client.read.newDocument("issueyard/ticket");
       const job = await peer.client.write.drives.addFile(driveId, ticket);
       await job.readable;
     };

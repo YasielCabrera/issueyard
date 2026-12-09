@@ -1,5 +1,5 @@
 /**
- * `tools.json`, the contract of the `tl_*` tools (10 "Tools"): what the
+ * `tools.json`, the contract of the `iy_*` tools (10 "Tools"): what the
  * server lists for an access level, what the bridge shows a model, and the
  * schema checks of every call and result.
  */
@@ -60,7 +60,7 @@ function isLater(schema: unknown, milestone: number): boolean {
 }
 
 /** The protocol tools a bridge keeps from a model (10 criterion 4). */
-export const BRIDGE_ONLY = new Set(["tl_commit", "tl_attachment_upload"]);
+export const BRIDGE_ONLY = new Set(["iy_commit", "iy_attachment_upload"]);
 
 /** A write tool: counted in the writes bucket and refused to read-only sessions. */
 export function isWriteTool(name: string): boolean {

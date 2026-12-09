@@ -32,10 +32,10 @@ const AT = "2026-12-01T10:00:00.000Z";
  * save and is stored with StaleRevision; nothing is dead-lettered.
  */
 async function failedAfterSync() {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const h = renderTicket({
-    ticket: ticket({ projectId: tl.header.id, number: 3 }),
-    projects: [tl],
+    ticket: ticket({ projectId: iy.header.id, number: 3 }),
+    projects: [iy],
     workspace: workspace(),
   });
   await screen.findByRole("region", { name: t("ticket.activity.title") });

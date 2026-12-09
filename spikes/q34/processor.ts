@@ -4,7 +4,7 @@ import type {
 } from "@powerhousedao/shared/processors";
 
 const WEBHOOK_KEY = "q34-repository";
-const ENDPOINT_KEY = "__ticketLandiaQ34Webhook";
+const ENDPOINT_KEY = "__issueyardQ34Webhook";
 
 /** The webhook URL the factory made, for the spike script to call. */
 export function webhookUrl(): string | undefined {

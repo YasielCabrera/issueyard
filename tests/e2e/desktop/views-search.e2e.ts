@@ -7,7 +7,7 @@ test(
   "narrows the view by search and finds a ticket by key in the palette",
   { tag: "@slow" },
   async ({ page, world }) => {
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     await page.keyboard.press("/");
     await page.keyboard.type("label sync");
     await expect(card(page, "Fix label sync")).toBeVisible();
@@ -20,7 +20,7 @@ test(
     ))!;
     await expect
       .poll(() => card(page, "Fix label sync").getAttribute("data-ticket"))
-      .toMatch(/^TL-\d+$/);
+      .toMatch(/^IY-\d+$/);
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: t("palette.title") });
     await palette.getByRole("combobox").fill(key.toLowerCase());

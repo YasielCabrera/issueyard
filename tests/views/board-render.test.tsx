@@ -45,9 +45,9 @@ describe("the board", () => {
     const index = new FakeIndexApi();
     index.rows = [
       ...Array.from({ length: 60 }, (_, i) =>
-        row({ statusId: "tl-todo", sortKey: keyAt(i) }),
+        row({ statusId: "iy-todo", sortKey: keyAt(i) }),
       ),
-      row({ statusId: "tl-done", statusCategory: "COMPLETED" }),
+      row({ statusId: "iy-done", statusCategory: "COMPLETED" }),
     ];
     renderView({ index });
     const todo = await screen.findByRole("region", { name: "Todo" });
@@ -61,7 +61,7 @@ describe("the board", () => {
     await waitFor(() =>
       expect(index.calls.at(-1)).toMatchObject({
         method: "listTickets",
-        input: { groupKey: "status:tl-todo", after: "50" },
+        input: { groupKey: "status:iy-todo", after: "50" },
       }),
     );
   });

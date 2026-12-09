@@ -4,13 +4,13 @@
 import { spawn } from "node:child_process";
 import { composeArgs } from "./rehearsal/compose-line.ts";
 
-export const stagingUrl = (process.env.TICKET_LANDIA_STAGING_URL ?? "").replace(
+export const stagingUrl = (process.env.ISSUEYARD_STAGING_URL ?? "").replace(
   /\/$/,
   "",
 );
 
-/** `TICKET_LANDIA_STAGING_REHEARSAL=1`: the stand-in compose of deploy/rehearsal, not a staging deployment. */
-export const rehearsal = process.env.TICKET_LANDIA_STAGING_REHEARSAL === "1";
+/** `ISSUEYARD_STAGING_REHEARSAL=1`: the stand-in compose of deploy/rehearsal, not a staging deployment. */
+export const rehearsal = process.env.ISSUEYARD_STAGING_REHEARSAL === "1";
 
 /** A staging test file wraps its tests in `describe.skipIf(!stagingEnabled)`. */
 export const stagingEnabled = stagingUrl !== "";
@@ -54,7 +54,7 @@ export function operatorCompose():
   | ((args: string[], timeoutMs?: number) => Promise<Run>)
   | undefined {
   const line = (
-    process.env.TICKET_LANDIA_STAGING_COMPOSE ??
+    process.env.ISSUEYARD_STAGING_COMPOSE ??
     (rehearsal ? ["docker", ...composeArgs].join(" ") : "")
   ).trim();
   if (!line) return undefined;

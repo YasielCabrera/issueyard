@@ -16,7 +16,7 @@ export function clearHostCache(): void {
 }
 
 /**
- * `host` is `github.com` unless `TICKET_LANDIA_GITHUB_HOSTS` lists it, and
+ * `host` is `github.com` unless `ISSUEYARD_GITHUB_HOSTS` lists it, and
  * a private or link-local address is refused (14 §7). Resolved once.
  */
 export function assertPublicHost(

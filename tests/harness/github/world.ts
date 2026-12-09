@@ -74,12 +74,12 @@ const MODELS: Record<
     utils: { createDocument(): unknown };
   }
 > = {
-  "ticket-landia/ticket": Ticket,
-  "ticket-landia/project": Project,
-  "ticket-landia/workspace": Workspace,
+  "issueyard/ticket": Ticket,
+  "issueyard/project": Project,
+  "issueyard/workspace": Workspace,
 };
 
-process.env.TICKET_LANDIA_TOKEN_KEY ??= Buffer.alloc(32, 7).toString("base64");
+process.env.ISSUEYARD_TOKEN_KEY ??= Buffer.alloc(32, 7).toString("base64");
 
 /** What reaches GitHub: the double in CI, the real service in the staging suite. */
 export type Transport = {
@@ -212,9 +212,9 @@ export class World {
             .map((l) => ({ ticket_id: t.id, key: l.key })),
         ),
       suppressPr: (ticketId, key) => this.automation.suppressPr(ticketId, key),
-      workspaces: async () => this.ofType("ticket-landia/workspace"),
-      tickets: async () => this.ofType("ticket-landia/ticket"),
-      projects: async () => this.ofType("ticket-landia/project"),
+      workspaces: async () => this.ofType("issueyard/workspace"),
+      tickets: async () => this.ofType("issueyard/ticket"),
+      projects: async () => this.ofType("issueyard/project"),
     };
     this.service = new GithubSyncService(
       this.db,
@@ -367,7 +367,7 @@ export class World {
       } as unknown as OperationWithContext;
       this.delivered.push(entry);
       await this.service.onOperations([entry]);
-      if (doc.header.documentType === "ticket-landia/ticket")
+      if (doc.header.documentType === "issueyard/ticket")
         await this.automation.onOperations([entry]);
     }
     return ok;
@@ -403,7 +403,7 @@ export class World {
           },
         },
       } as never);
-    this.create("ticket-landia/workspace", WORKSPACE_ID);
+    this.create("issueyard/workspace", WORKSPACE_ID);
     const at = this.clock.iso();
     await this.apply(
       WORKSPACE_ID,
@@ -457,7 +457,7 @@ export class World {
             onBehalfOf: ALICE,
             access: options.access ?? "TICKETS",
             mayPostToGitHub: options.mayPostToGitHub ?? false,
-            client: "ticket-landia-mcp",
+            client: "issueyard-mcp",
             defaultProjectId: null,
             createdAt: this.clock.iso(),
             expiresAt: null,
@@ -493,7 +493,7 @@ export class World {
         header: { id: rosterId, documentType: "powerhouse/reactor-group" },
         state: { global: { members: [ALICE, ...options.readers!] } },
       } as never);
-    this.create("ticket-landia/project", id);
+    this.create("issueyard/project", id);
     const defaults = projectDefaults(
       (name) => `status-${name.toLowerCase().replace(/ /g, "-")}`,
     );
@@ -660,7 +660,7 @@ export class World {
     }> = {},
   ): Promise<string> {
     const id = `ticket-${generateId().slice(0, 8)}`;
-    this.create("ticket-landia/ticket", id);
+    this.create("issueyard/ticket", id);
     await this.as(ALICE, id, [
       Ticket.actions.initTicket({
         projectId: this.projectId,
@@ -692,7 +692,7 @@ export class World {
   ): Promise<{ status: number; body: unknown }> {
     const spec = ROUTES.find((r) => r.method === method && r.path === path);
     if (!spec) throw new Error(`No route ${method} ${path}`);
-    const url = new URL(`https://switchboard.test/api/ticket-landia/${path}`);
+    const url = new URL(`https://switchboard.test/api/issueyard/${path}`);
     for (const [key, value] of Object.entries(input.query ?? {}))
       url.searchParams.set(key, value);
     const request = new Request(url, {

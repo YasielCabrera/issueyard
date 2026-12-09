@@ -20,12 +20,12 @@ afterEach(cleanup);
 function setup(role: "admin" | "member" = "admin") {
   const store = documentStore<ProjectDocument, ProjectAction>(
     Project,
-    project({ key: "TL" }),
+    project({ key: "IY" }),
   );
   const api = new FakeIndexApi();
   const tickets = [
-    ticket({ statusId: "tl-in-review" }),
-    ticket({ statusId: "tl-in-review" }),
+    ticket({ statusId: "iy-in-review" }),
+    ticket({ statusId: "iy-in-review" }),
   ];
   const view = () => (
     <ProjectStatuses
@@ -52,7 +52,7 @@ describe("Project → Statuses", () => {
     await userEvent.type(name, "QA{Enter}");
     expect(store.dispatched.at(-1)).toMatchObject({
       type: "UPDATE_STATUS",
-      input: { id: "tl-in-review", name: "QA" },
+      input: { id: "iy-in-review", name: "QA" },
     });
   });
 
@@ -110,12 +110,12 @@ describe("Project → Statuses", () => {
     await waitFor(() =>
       expect(store.dispatched.at(-1)).toMatchObject({
         type: "DELETE_STATUS",
-        input: { id: "tl-in-review", reassignTo: "tl-in-progress" },
+        input: { id: "iy-in-review", reassignTo: "iy-in-progress" },
       }),
     );
     rerender();
     expect(store.document.state.global.deletedStatuses).toMatchObject([
-      { id: "tl-in-review", reassignTo: "tl-in-progress" },
+      { id: "iy-in-review", reassignTo: "iy-in-progress" },
     ]);
   });
 

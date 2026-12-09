@@ -17,7 +17,7 @@ export async function callIndex<T = Record<string, unknown>>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<GraphQLBody<T>> {
-  const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

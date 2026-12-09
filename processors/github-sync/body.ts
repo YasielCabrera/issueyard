@@ -2,11 +2,11 @@
  * Bodies across the boundary (08 "Body rendering", "Comments inbound").
  *
  * Wrappers. `render()`, which the outbound lane builds, writes the parts
- * that only make sense in ticket-landia inside a wrapper that `parse()`
+ * that only make sense in issueyard inside a wrapper that `parse()`
  * restores exactly:
  *
- *   <!-- ticket-landia:md=<base64url of the mention's Markdown> -->STAND-IN<!-- /ticket-landia -->
- *   <!-- ticket-landia:file=<opaque id> -->STAND-IN<!-- /ticket-landia -->
+ *   <!-- issueyard:md=<base64url of the mention's Markdown> -->STAND-IN<!-- /issueyard -->
+ *   <!-- issueyard:file=<opaque id> -->STAND-IN<!-- /issueyard -->
  *
  * A mention's Markdown is base64url-encoded because an HTML comment can't
  * hold `--`. An attachment's wrapper holds only the opaque id of its
@@ -15,11 +15,9 @@
 import { createHash } from "node:crypto";
 
 const WRAPPER =
-  /<!-- ticket-landia:(md|file)=([A-Za-z0-9_-]+) -->([\s\S]*?)<!-- \/ticket-landia -->/g;
-const PUBLISH_MARKER =
-  /\n*<!-- ticket-landia:ticket=([^/\s]+)\/([^\s]+) -->\s*$/;
-const COMMENT_MARKER =
-  /\n*<!-- ticket-landia:comment=([^/\s]+)\/([^\s]+) -->\s*$/;
+  /<!-- issueyard:(md|file)=([A-Za-z0-9_-]+) -->([\s\S]*?)<!-- \/issueyard -->/g;
+const PUBLISH_MARKER = /\n*<!-- issueyard:ticket=([^/\s]+)\/([^\s]+) -->\s*$/;
+const COMMENT_MARKER = /\n*<!-- issueyard:comment=([^/\s]+)\/([^\s]+) -->\s*$/;
 const MENTION = /\[@([^\]\n]*)\]\(mention:(agent:)?([^)\s]+)\)/g;
 const ATTACHMENT = /!?\[([^\]\n]*)\]\(attachment:\/\/[^)\s]+\)/g;
 
@@ -105,12 +103,12 @@ export function parse(
 export type RenderContext = BodyContext & {
   /** The opaque id of the `attachment_links` row for this fragment, made when missing. */
   attachmentId(fragment: string): Promise<string>;
-  /** `TICKET_LANDIA_CONNECT_URL`; null on a desktop, where stand-ins carry no link. */
+  /** `ISSUEYARD_CONNECT_URL`; null on a desktop, where stand-ins carry no link. */
   connectUrl: string | null;
 };
 
 const wrap = (kind: "md" | "file", value: string, visible: string) =>
-  `<!-- ticket-landia:${kind}=${value} -->${visible}<!-- /ticket-landia -->`;
+  `<!-- issueyard:${kind}=${value} -->${visible}<!-- /issueyard -->`;
 
 /**
  * Local Markdown to what GitHub gets (08 "Body rendering"). Mentions and
@@ -141,7 +139,7 @@ export async function render(
       const name = match[1] || "attachment";
       const visible = context.connectUrl
         ? `[${name}](${context.connectUrl.replace(/\/$/, "")}/file/${id})`
-        : `${name} (attachment in ticket-landia)`;
+        : `${name} (attachment in issueyard)`;
       parts.push(wrap("file", id, visible));
       continue;
     }
@@ -208,7 +206,7 @@ export function commentBodyHash(body: string): string {
 }
 
 export function publishMarker(workspaceId: string, ticketId: string): string {
-  return `<!-- ticket-landia:ticket=${workspaceId}/${ticketId} -->`;
+  return `<!-- issueyard:ticket=${workspaceId}/${ticketId} -->`;
 }
 
 export function publishMarkerOf(
@@ -219,7 +217,7 @@ export function publishMarkerOf(
 }
 
 export function commentMarker(workspaceId: string, commentId: string): string {
-  return `<!-- ticket-landia:comment=${workspaceId}/${commentId} -->`;
+  return `<!-- issueyard:comment=${workspaceId}/${commentId} -->`;
 }
 
 export function commentMarkerOf(

@@ -139,7 +139,7 @@ export type AdminContext = {
   host: { key: string; address: string | null };
   /** This Switchboard's URL, for `homeUrl` and `workspace.switchboard.url`. */
   url: string;
-  /** `TICKET_LANDIA_ALLOWED_ACCOUNTS`, parsed; empty admits every account. */
+  /** `ISSUEYARD_ALLOWED_ACCOUNTS`, parsed; empty admits every account. */
   allowedAccounts: readonly string[];
   now: () => Date;
   ids: IdSource;
@@ -355,7 +355,7 @@ export async function workspaceOf(context: AdminContext, workspaceId: string) {
   const document = await context.clients.read
     .get(workspaceId)
     .catch(() => undefined);
-  if (document?.header.documentType !== "ticket-landia/workspace")
+  if (document?.header.documentType !== "issueyard/workspace")
     return notFound("workspace");
   return {
     document,
@@ -532,7 +532,7 @@ export async function accountInfo(context: AdminContext) {
     const child = await context.clients.read
       .get(edge.targetId)
       .catch(() => undefined);
-    if (child?.header.documentType === "ticket-landia/account") account = child;
+    if (child?.header.documentType === "issueyard/account") account = child;
   }
   if (!account) return null;
   const state = (
@@ -567,12 +567,7 @@ export async function createAccount(context: AdminContext) {
   drive.header.slug = homeSlug(context.caller);
   await context.permissions?.setDocumentProtection(drive.header.id, true);
   await create(context, drive);
-  const account = await draft(
-    context,
-    "ticket-landia/account",
-    "Account",
-    policy,
-  );
+  const account = await draft(context, "issueyard/account", "Account", policy);
   const accountId = await addTo(context, drive.header.id, account);
   await run(context, accountId, [
     Account.actions.initAccount({
@@ -626,7 +621,7 @@ export async function createWorkspace(
   const workspacePolicyNow = workspacePolicy(rosters, bot);
   const workspace = await draft(
     context,
-    "ticket-landia/workspace",
+    "issueyard/workspace",
     name,
     workspacePolicyNow,
   );
@@ -845,7 +840,7 @@ export async function createProject(
   const bot = requireBot(context);
   const workspaceDrive = await driveOf(context, document.header.id);
   const policy = projectPolicy(workspace.rosters, bot);
-  const project = await draft(context, "ticket-landia/project", name, policy);
+  const project = await draft(context, "issueyard/project", name, policy);
   const projectId = project.header.id;
   await reserve(input.workspaceId, input.key, projectId);
   if (input.key !== input.key.toUpperCase()) {
@@ -1023,11 +1018,11 @@ export async function setHandle(
 }
 
 const DELETABLE = new Set([
-  "ticket-landia/ticket",
-  "ticket-landia/plan",
-  "ticket-landia/initiative",
-  "ticket-landia/dashboard",
-  "ticket-landia/view",
+  "issueyard/ticket",
+  "issueyard/plan",
+  "issueyard/initiative",
+  "issueyard/dashboard",
+  "issueyard/view",
 ]);
 
 /** `deleteWorkspaceDocument`: the role rule of P18 for each kind, then the bot deletes it. */
@@ -1068,7 +1063,7 @@ export async function deleteWorkspaceDocument(
   const admin = RANK[role] >= RANK.ADMIN;
   if (quarantined) {
     if (!admin) forbidden("ADMIN");
-  } else if (type === "ticket-landia/ticket") {
+  } else if (type === "issueyard/ticket") {
     if (global.github)
       fail(
         "TICKET_LINKED",
@@ -1077,7 +1072,7 @@ export async function deleteWorkspaceDocument(
     const creator = String(global.createdBy?.address ?? "").toLowerCase();
     if (!admin && !(role === "MEMBER" && creator === context.caller))
       forbidden("ADMIN");
-  } else if (type === "ticket-landia/view" && global.private) {
+  } else if (type === "issueyard/view" && global.private) {
     if (String(global.ownerAddress ?? "").toLowerCase() !== context.caller)
       forbidden("OWNER");
   } else if (RANK[role] < RANK.MEMBER) forbidden("MEMBER");

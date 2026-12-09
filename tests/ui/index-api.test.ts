@@ -9,8 +9,8 @@ import {
 } from "graphql";
 import type { InputOf, SourceOf } from "document-model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TicketLandiaSubgraph } from "../../subgraphs/ticket-landia/index.js";
-import type * as Contract from "../../subgraphs/ticket-landia/schema.js";
+import { IssueyardSubgraph } from "../../subgraphs/issueyard/index.js";
+import type * as Contract from "../../subgraphs/issueyard/schema.js";
 import type * as Client from "../../ui/lib/index-api.js";
 import {
   graphqlIndexApi,
@@ -24,7 +24,7 @@ import { INBOX_OPERATIONS } from "../../ui/screens/inbox/operations.js";
 import { INITIATIVES_OPERATIONS } from "../../ui/screens/initiatives/operations.js";
 
 function contractSchema() {
-  const read = readSubgraphProtocol(TicketLandiaSubgraph);
+  const read = readSubgraphProtocol(IssueyardSubgraph);
   if (read.kind !== "code-first") throw new Error(`${read.kind} subgraph`);
   const { definition, diagnostics } = read.protocol.describe();
   if (!definition) throw new Error(JSON.stringify(diagnostics));
@@ -91,7 +91,7 @@ describe("the index API client", () => {
       api.firstSortKey({ workspaceId: "w", projectId: "p", statusId: "s" }),
     ).resolves.toBe("a0");
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://127.0.0.1:7879/graphql/ticket-landia");
+    expect(url).toBe("http://127.0.0.1:7879/graphql/issueyard");
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer tok");
     expect(
       (JSON.parse(init.body as string) as { variables: unknown }).variables,
@@ -203,7 +203,7 @@ describe("the change feed", () => {
     expect(batches).toEqual([{ cursor: "c2", changes: [], reset: true }]);
     stop();
     expect(sent[0]).toMatchObject({
-      url: "http://127.0.0.1:4001/graphql/ticket-landia",
+      url: "http://127.0.0.1:4001/graphql/issueyard",
       auth: "Bearer tok",
     });
     expect(sent[0].body.variables).toEqual({ workspaceId: "workspace-1" });
@@ -241,7 +241,7 @@ describe("the change feed", () => {
         }),
     });
     await expect(
-      api.resolveRef({ workspaceId: "w", ref: "TL-1" }),
+      api.resolveRef({ workspaceId: "w", ref: "IY-1" }),
     ).rejects.toMatchObject({
       code: "NOT_FOUND",
       extensions: { kind: "workspace" },

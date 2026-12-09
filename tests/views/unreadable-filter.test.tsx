@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import type { PHDocument } from "document-model";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { ALICE, TL } from "./fixture.js";
+import { ALICE, IY } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
 
@@ -25,7 +25,7 @@ const saved = {
     global: {
       name: "Urgent work",
       icon: null,
-      scope: { kind: "PROJECT", projectId: TL.id },
+      scope: { kind: "PROJECT", projectId: IY.id },
       private: false,
       ownerAddress: ALICE,
       position: 1,

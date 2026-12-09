@@ -26,7 +26,7 @@ import {
   rosterAddresses,
   type AdminContext,
   type WorkspaceState,
-} from "../../subgraphs/ticket-landia/admin.js";
+} from "../../subgraphs/issueyard/admin.js";
 import {
   RenownDouble,
   testWallet,
@@ -65,7 +65,7 @@ async function call<T = Record<string, unknown>>(
   variables: Record<string, unknown>,
   caller: TestIdentity,
 ): Promise<Result<T>> {
-  const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -104,7 +104,7 @@ async function ticketWithAttachment(bytes: Uint8Array) {
     ),
   ).createProject.projectId;
   const client = switchboard.client;
-  const ticket = await client.read.newDocument("ticket-landia/ticket");
+  const ticket = await client.read.newDocument("issueyard/ticket");
   const added = await client.write.drives.addFile(driveId, ticket);
   await added.readable;
   const projectState = (await client.read.get(project)).state as unknown as {
@@ -187,7 +187,7 @@ beforeAll(async () => {
       requireAuthenticatedCallerExemptPaths: [
         "/health",
         "/ready",
-        "/graphql/ticket-landia-public",
+        "/graphql/issueyard-public",
       ],
       documentPermissions: { enabled: true },
       defaultProtection: false,

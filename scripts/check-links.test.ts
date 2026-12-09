@@ -10,8 +10,8 @@ describe("checkLinks", () => {
     expect(slug("Already checked on 6.3.0-dev.17")).toBe(
       "already-checked-on-630-dev17",
     );
-    expect(slug("Workspace (`ticket-landia/workspace`)")).toBe(
-      "workspace-ticket-landiaworkspace",
+    expect(slug("Workspace (`issueyard/workspace`)")).toBe(
+      "workspace-issueyardworkspace",
     );
     expect(slug("3. Settings per shape")).toBe("3-settings-per-shape");
   });

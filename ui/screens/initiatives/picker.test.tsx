@@ -202,15 +202,15 @@ describe("the initiative picker's lookups", () => {
 
 describe("the ticket's Initiative property", () => {
   function setup(features = { initiatives: true }) {
-    const tl = project({ key: "TL" });
-    tl.state.global.features.initiatives = features.initiatives;
-    const tk = ticket({ projectId: tl.header.id, number: 7 });
+    const iy = project({ key: "IY" });
+    iy.state.global.features.initiatives = features.initiatives;
+    const tk = ticket({ projectId: iy.header.id, number: 7 });
     const execute = vi.fn(() => Promise.resolve());
     const edit = vi.fn(() => Promise.resolve());
     const scope = {
       ticket: tk,
-      project: tl,
-      projects: [tl],
+      project: iy,
+      projects: [iy],
       tickets: [tk],
       workspace: workspace(),
       role: "member",
@@ -218,7 +218,7 @@ describe("the ticket's Initiative property", () => {
       writer: { execute },
     } as unknown as TicketScope;
     const api = world();
-    api.rows[0].projectIds = [tl.header.id];
+    api.rows[0].projectIds = [iy.header.id];
     renderInRouter(
       <InitiativesApiProvider api={api}>
         <InitiativeProperty
@@ -229,12 +229,12 @@ describe("the ticket's Initiative property", () => {
         <Toaster />
       </InitiativesApiProvider>,
     );
-    return { execute, edit, tl };
+    return { execute, edit, iy };
   }
 
   // AC 09-13
   it("adds the ticket's project to an initiative that doesn't list it, then sets the initiative", async () => {
-    const { execute, edit, tl } = setup();
+    const { execute, edit, iy } = setup();
     await userEvent.click(
       await screen.findByRole("button", {
         name: t("initiatives.picker.label"),
@@ -247,7 +247,7 @@ describe("the ticket's Initiative property", () => {
     expect(execute).toHaveBeenCalledWith("other", [
       expect.objectContaining({
         type: "ADD_INITIATIVE_PROJECT",
-        input: expect.objectContaining({ projectId: tl.header.id }) as unknown,
+        input: expect.objectContaining({ projectId: iy.header.id }) as unknown,
       }),
     ]);
     expect(edit).toHaveBeenCalledWith(
@@ -259,7 +259,7 @@ describe("the ticket's Initiative property", () => {
     expect(
       await screen.findByText(
         t("initiatives.picker.linked", {
-          project: tl.state.global.name,
+          project: iy.state.global.name,
           initiative: "Platform",
         }),
       ),

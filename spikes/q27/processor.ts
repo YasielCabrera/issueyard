@@ -56,7 +56,7 @@ export type SwitchboardLog = {
   errors: string[];
 };
 
-const LOG_KEY = "__ticketLandiaQ27";
+const LOG_KEY = "__issueyardQ27";
 
 type Shared = {
   logs: Record<string, SwitchboardLog>;
@@ -142,7 +142,7 @@ class Q27Index extends RelationalDbProcessor<DB> {
     super(
       NAMESPACE,
       {
-        documentType: ["ticket-landia/spike"],
+        documentType: ["issueyard/spike"],
         branch: ["main"],
         scope: ["global"],
       },
@@ -299,7 +299,7 @@ export const processorFactory = (module: IProcessorHostModuleBase) => {
       {
         processor: new Q27Bot(hostKey, module.dispatch),
         filter: {
-          documentType: ["ticket-landia/spike"],
+          documentType: ["issueyard/spike"],
           scope: ["global"],
           branch: ["main"],
           documentId: ["*"],

@@ -49,7 +49,7 @@ export const ticketStrings = {
   "ticket.toast.priority": "Priority set to {priority}",
   "ticket.toast.archived": "Ticket archived",
   "ticket.toast.restored": "Ticket restored",
-  "ticket.actor.system": "ticket-landia",
+  "ticket.actor.system": "Issueyard",
 
   "ticket.picker.search": "Search…",
   "ticket.picker.empty": "No matches",

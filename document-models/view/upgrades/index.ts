@@ -9,7 +9,7 @@ import { latestVersionOf, type UpgradeManifest } from "document-model";
 const supportedVersions = [1] as const;
 
 export const viewUpgradeManifest: UpgradeManifest<typeof supportedVersions> = {
-  documentType: "ticket-landia/view",
+  documentType: "issueyard/view",
   latestVersion: latestVersionOf(supportedVersions),
   supportedVersions,
   upgrades: {},

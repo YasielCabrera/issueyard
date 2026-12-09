@@ -1,7 +1,7 @@
 /**
  * MCP over stdio: one JSON-RPC message per line. Tool calls go to the
  * Switchboard through the agent client, which signs writes; the model sees
- * neither `tl_commit`, `tl_attachment_upload` nor the signing step.
+ * neither `iy_commit`, `iy_attachment_upload` nor the signing step.
  */
 import { createInterface } from "node:readline";
 import {

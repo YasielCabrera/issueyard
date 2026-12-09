@@ -62,7 +62,7 @@ Each prints its report and writes it, to [`last-run.json`](last-run.json) and [`
 | `/graphql/r`, `createEmptyDocument`, a member     | Refused: `Forbidden: insufficient permissions to write through the reactor subgraph: only the Switchboard's ADMINS may, …` |
 | `/graphql/r`, `createEmptyDocument`, the operator | Created                                                                                                                    |
 
-The container logged `composition: 4 plugin(s) in order — switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-protect-drives`, then `Loading packages: /app` (the project's own build, which has no document models yet), `Reactor subgraph write mutations are refused to callers outside ADMINS` and `Protected the declared drives ticket-landia-system in the permission tables`.
+The container logged `composition: 4 plugin(s) in order — switchboard-attachments, switchboard-privacy, issueyard-reactor-writes, issueyard-protect-drives`, then `Loading packages: /app` (the project's own build, which has no document models yet), `Reactor subgraph write mutations are refused to callers outside ADMINS` and `Protected the declared drives issueyard-system in the permission tables`.
 
 - `ph build` inside `node:26-slim` fails. It runs `tsc` through the project's package manager (`resolveCommand(agent, "execute-local", ["tsc", …])` in `ph-cli`'s build), the image has no `pnpm`, and the build stops with `/bin/sh: 1: pnpm: not found` followed by `✘ tsc reported the type errors above`, although there were none. The run builds on the host instead; the build stage of 15 installs with `pnpm` and so has it.
 

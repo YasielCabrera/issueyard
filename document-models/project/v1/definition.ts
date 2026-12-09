@@ -154,14 +154,14 @@ export const ProjectAutomationInput = ph.input("ProjectAutomationInput", {
 });
 
 export const projectModel = defineDocumentModel({
-  id: "ticket-landia/project",
+  id: "issueyard/project",
   name: "Project",
   description:
     "One per project: key, details, features, statuses, labels, cycles, repositories, automation and the number floor.",
   extension: ".project",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

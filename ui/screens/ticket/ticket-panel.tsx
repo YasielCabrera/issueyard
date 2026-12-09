@@ -48,7 +48,7 @@ export function useTicketScope(ticket: TicketDocument): TicketScope {
   };
 }
 
-/** A key that matches no local ticket: what the index says of it (06: "TL-42 was deleted"). */
+/** A key that matches no local ticket: what the index says of it (06: "IY-42 was deleted"). */
 function useRemoteRef(ref: string | undefined, found: boolean) {
   const api = useIndexApi();
   const { workspace } = useWorkspace();
@@ -67,7 +67,7 @@ function useRemoteRef(ref: string | undefined, found: boolean) {
   return found ? undefined : result;
 }
 
-/** "Ticket not found", or "TL-42 was deleted" (06 "Ticket open mode"). */
+/** "Ticket not found", or "IY-42 was deleted" (06 "Ticket open mode"). */
 export function TicketMissing(props: {
   refText: string;
   deleted: boolean;

@@ -5,7 +5,7 @@ import config from "../../powerhouse.config.json" with { type: "json" };
 
 /** @satisfies {PHHost} */
 export default {
-  name: "ticket-landia-connect",
+  name: "issueyard-connect",
 
   // `ph run connect` (sugar: `ph connect` once hosts are active) imports
   // and calls this module. Options here are consumed by the runner and never
@@ -28,8 +28,8 @@ export default {
   config: config.connect ?? {},
 
   profile: {
-    appId: "inc.powerhouse.connect.ticket-landia",
-    name: "ticket-landia",
+    appId: "inc.powerhouse.connect.issueyard",
+    name: "issueyard",
   },
 
   // Standalone Connect runs its OWN reactor (reactorClient derived from the
@@ -43,6 +43,6 @@ export default {
     backends: {
       main: { kind: "worker" },
     },
-    drives: [{ slug: "powerhouse", name: "ticket-landia" }],
+    drives: [{ slug: "powerhouse", name: "issueyard" }],
   },
 };

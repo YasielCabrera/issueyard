@@ -104,7 +104,7 @@ describe("forged operations", () => {
     );
     await index.onOperations([
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
     ]);
     const created = docs.initTicket("t1", "p1");
     await index.onOperations([created]);
@@ -145,7 +145,7 @@ describe("forged operations", () => {
       const { indexStore: store } = world;
       await world.deliver(
         docs.initWorkspace(),
-        docs.initProject("p1", "TL"),
+        docs.initProject("p1", "IY"),
         docs.initTicket("t1", "p1"),
         docs.assignNumber("t1", 1),
       );

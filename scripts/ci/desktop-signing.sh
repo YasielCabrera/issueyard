@@ -59,7 +59,7 @@ PLIST
       node -e '
         const e = process.env;
         const conf = { bundle: { windows: { signCommand: { cmd: "trusted-signing-cli", args: [
-          "-e", e.TRUSTED_SIGNING_ENDPOINT, "-a", e.TRUSTED_SIGNING_ACCOUNT, "-c", e.TRUSTED_SIGNING_PROFILE, "-d", "ticket-landia", "%1",
+          "-e", e.TRUSTED_SIGNING_ENDPOINT, "-a", e.TRUSTED_SIGNING_ACCOUNT, "-c", e.TRUSTED_SIGNING_PROFILE, "-d", "issueyard", "%1",
         ] } } } };
         require("fs").writeFileSync(process.argv[1], JSON.stringify(conf, null, 2) + "\n");
       ' "$shell_dir/tauri.windows.conf.json"

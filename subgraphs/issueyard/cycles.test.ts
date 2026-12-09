@@ -41,7 +41,7 @@ async function seeded() {
   await index.initAndUpgrade();
   await index.onOperations([
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
     docs.initProject("p2", "OPS"),
   ]);
   const scope = await reads.scopeOf(store, "w1", ALICE, ALL);

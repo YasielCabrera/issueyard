@@ -30,7 +30,7 @@ function withCycles(
   cyclesOn: boolean,
   cycles: [id: string, name: string, start: string, end: string][],
 ): ProjectDocument {
-  const base = project({ key: "TL" });
+  const base = project({ key: "IY" });
   const features = base.state.global.features;
   return apply(Project, base, [
     Project.actions.setFeatures({
@@ -55,10 +55,10 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
     // 00:30 UTC on Dec 10 is still Dec 9 in the Americas.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-10T00:30:00.000Z"));
-    const tl = withCycles(true, CYCLES);
+    const iy = withCycles(true, CYCLES);
     renderTicket({
-      ticket: ticket({ projectId: tl.header.id, number: 1 }),
-      projects: [tl],
+      ticket: ticket({ projectId: iy.header.id, number: 1 }),
+      projects: [iy],
       workspace: workspace(),
     });
     await userEvent.click(
@@ -79,10 +79,10 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
   it("sets and clears the ticket's cycle with SET_CYCLE", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
-    const tl = withCycles(true, CYCLES);
+    const iy = withCycles(true, CYCLES);
     const harness = renderTicket({
-      ticket: ticket({ projectId: tl.header.id, number: 1 }),
-      projects: [tl],
+      ticket: ticket({ projectId: iy.header.id, number: 1 }),
+      projects: [iy],
       workspace: workspace(),
     });
     const open = async () =>
@@ -106,12 +106,12 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
   it("shows a completed cycle as the value without offering it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
-    const tl = withCycles(true, CYCLES);
+    const iy = withCycles(true, CYCLES);
     const { Ticket } = await import("document-models/ticket");
-    const doc = apply(Ticket, ticket({ projectId: tl.header.id, number: 1 }), [
+    const doc = apply(Ticket, ticket({ projectId: iy.header.id, number: 1 }), [
       Ticket.actions.setCycle({ cycleId: "old", at: AT }),
     ]);
-    renderTicket({ ticket: doc, projects: [tl], workspace: workspace() });
+    renderTicket({ ticket: doc, projects: [iy], workspace: workspace() });
     const trigger = await screen.findByRole("button", {
       name: t("cycles.property.label"),
     });
@@ -124,12 +124,12 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
 
   // AC 09-8
   it("counts a cycleId that matches no cycle as No cycle", async () => {
-    const tl = withCycles(true, CYCLES);
+    const iy = withCycles(true, CYCLES);
     const { Ticket } = await import("document-models/ticket");
-    const doc = apply(Ticket, ticket({ projectId: tl.header.id, number: 1 }), [
+    const doc = apply(Ticket, ticket({ projectId: iy.header.id, number: 1 }), [
       Ticket.actions.setCycle({ cycleId: "deleted-long-ago", at: AT }),
     ]);
-    renderTicket({ ticket: doc, projects: [tl], workspace: workspace() });
+    renderTicket({ ticket: doc, projects: [iy], workspace: workspace() });
     expect(
       (await screen.findByRole("button", { name: t("cycles.property.label") }))
         .textContent,
@@ -167,9 +167,9 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
   // AC 09-15
   it("hides the carry-over history while the project's Cycles feature is off", async () => {
     const history = (cyclesOn: boolean) => {
-      const tl = withCycles(cyclesOn, CYCLES);
+      const iy = withCycles(cyclesOn, CYCLES);
       const api = new FakeCyclesApi(
-        () => ({ projectId: tl.header.id, cycles: [] }),
+        () => ({ projectId: iy.header.id, cycles: [] }),
         [],
       );
       api.history.set("t1", {
@@ -179,7 +179,7 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
       });
       const data = {
         workspace: workspace(),
-        projects: [tl],
+        projects: [iy],
       } as unknown as WorkspaceData;
       return render(
         <WorkspaceProvider data={data}>
@@ -187,7 +187,7 @@ describe("the ticket's Cycle property", { timeout: 30_000 }, () => {
             <TicketCycleHistory
               ticketId="t1"
               workspaceId="ws"
-              projectId={tl.header.id}
+              projectId={iy.header.id}
             />
           </CyclesApiProvider>
         </WorkspaceProvider>,

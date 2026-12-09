@@ -14,7 +14,7 @@ export const root = path.resolve(
   "..",
 );
 export const shellDir = path.join(root, "hosts", "desktop", "tauri-shell");
-export const DEV_IDENTIFIER = "inc.powerhouse.desktop.ticket-landia";
+export const DEV_IDENTIFIER = "inc.powerhouse.desktop.issueyard";
 
 const appJson = JSON.parse(
   readFileSync(path.join(root, "hosts", "desktop", "app.json"), "utf8"),
@@ -40,7 +40,7 @@ export const localData = path.join(
 /** Where the per-user NSIS installer puts the app. */
 export const installedDir = path.join(
   process.env.LOCALAPPDATA ?? "",
-  "ticket-landia",
+  "issueyard",
 );
 export const installerPath = path.join(
   shellDir,
@@ -48,9 +48,9 @@ export const installerPath = path.join(
   "release",
   "bundle",
   "nsis",
-  "ticket-landia_1.0.0_x64-setup.exe",
+  "issueyard_1.0.0_x64-setup.exe",
 );
-export const phDir = path.join(userData, ".ph", "ticket-landia");
+export const phDir = path.join(userData, ".ph", "issueyard");
 export const shellLog = path.join(localData, "logs", "ph-win.log");
 
 export function fail(message: string): never {
@@ -107,8 +107,8 @@ export function killByImage(image: string) {
 export function keychainTargets(dir = phDir) {
   const account = `install-${createHash("sha256").update(path.resolve(dir)).digest("hex").slice(0, 16)}`;
   return [
-    `LegacyGeneric:target=${account}.ticket-landia/attachment-signing`,
-    `LegacyGeneric:target=${account}.ticket-landia/token-key`,
+    `LegacyGeneric:target=${account}.issueyard/attachment-signing`,
+    `LegacyGeneric:target=${account}.issueyard/token-key`,
   ];
 }
 
@@ -137,7 +137,7 @@ export type CleanupReport = {
 export async function cleanup({
   keepInstall = false,
 } = {}): Promise<CleanupReport> {
-  killByImage("ticket-landia.exe");
+  killByImage("issueyard.exe");
   const uninstaller = path.join(installedDir, "uninstall.exe");
   let uninstalled = false;
   if (!keepInstall && existsSync(uninstaller)) {

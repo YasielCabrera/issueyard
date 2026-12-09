@@ -15,7 +15,7 @@ const family = materialize(
   defineDocumentModelFamily({
     versions: [spikeV1Declaration],
     upgradeManifest: {
-      documentType: "ticket-landia/spike",
+      documentType: "issueyard/spike",
       latestVersion: latestVersionOf(supportedVersions),
       supportedVersions,
       upgrades: {},
@@ -26,4 +26,4 @@ const family = materialize(
 export const SpikeV1 = family.at(1);
 export const Spike = SpikeV1;
 export const spikeUpgradeManifest = family.upgradeManifest;
-export const spikeDocumentType = "ticket-landia/spike";
+export const spikeDocumentType = "issueyard/spike";

@@ -21,7 +21,7 @@ import { matchContext } from "../../ui/screens/views/model/filters.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
-import { ALICE, TL, row, workspace } from "./fixture.js";
+import { ALICE, IY, row, workspace } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
@@ -61,7 +61,7 @@ describe("GitHub in the views", () => {
       const value = useViewEdits({
         data: workspace,
         list: useTicketList(null),
-        scope: { kind: "project", projectId: TL.id },
+        scope: { kind: "project", projectId: IY.id },
       });
       useEffect(() => {
         props.onEdits(value);
@@ -80,7 +80,7 @@ describe("GitHub in the views", () => {
     );
     let done!: Promise<void>;
     act(() => {
-      done = edits.bulk(rows, { kind: "status", value: "tl-done" });
+      done = edits.bulk(rows, { kind: "status", value: "iy-done" });
     });
     const dialog = await screen.findByRole("dialog");
     expect(
@@ -95,7 +95,7 @@ describe("GitHub in the views", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     act(() => {
-      done = edits.bulk(plain, { kind: "status", value: "tl-todo" });
+      done = edits.bulk(plain, { kind: "status", value: "iy-todo" });
     });
     await act(() => done);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -111,7 +111,7 @@ describe("GitHub in the views", () => {
           m.address === ALICE ? { ...m, githubLogin: "alice-gh" } : m,
         ),
       },
-      { kind: "project", projectId: TL.id },
+      { kind: "project", projectId: IY.id },
     );
     expect(context.viewerGithubLogins).toEqual(["alice-gh"]);
   });

@@ -10,37 +10,37 @@ import { Markdown, type MarkdownContext } from "./markdown.js";
 afterEach(cleanup);
 
 function context(): MarkdownContext {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const tickets = [
-    ticket({ projectId: tl.header.id, number: 42, title: "Fix login" }),
+    ticket({ projectId: iy.header.id, number: 42, title: "Fix login" }),
   ];
   return {
     slug: "acme",
     ticketId: "x",
-    projects: [tl],
+    projects: [iy],
     tickets,
     attachments: [
       { ref: "attachment://v1:abc", name: "a.png", mimeType: "image/png" },
     ],
-    keyOf: (t) => ticketKey("TL", t.state.global.number, t.header.id),
+    keyOf: (t) => ticketKey("IY", t.state.global.number, t.header.id),
   };
 }
 
 describe("rendered Markdown", () => {
   // AC 05-22
-  it("renders TL-42 in a comment as a chip, and leaves tl-42 and TL-42 in a code span as text", async () => {
+  it("renders IY-42 in a comment as a chip, and leaves iy-42 and IY-42 in a code span as text", async () => {
     const { container } = renderInRouter(
       <Markdown
-        text={"See TL-42, tl-42 and `TL-42`. TL-99 is unknown."}
+        text={"See IY-42, iy-42 and `IY-42`. IY-99 is unknown."}
         context={context()}
       />,
     );
     await screen.findByText(/is unknown/);
     const chips = container.querySelectorAll("[data-ticket-chip]");
-    expect([...chips].map((c) => c.textContent)).toEqual(["TL-42"]);
-    expect(container.querySelector("code")?.textContent).toBe("TL-42");
-    expect(container.textContent).toContain("tl-42");
-    expect(container.textContent).toContain("TL-99 is unknown");
+    expect([...chips].map((c) => c.textContent)).toEqual(["IY-42"]);
+    expect(container.querySelector("code")?.textContent).toBe("IY-42");
+    expect(container.textContent).toContain("iy-42");
+    expect(container.textContent).toContain("IY-99 is unknown");
   });
 
   it("shows raw HTML as escaped source and drops javascript: links", async () => {

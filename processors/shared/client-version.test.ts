@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertMinimumClientVersion, clientTooOld } from "./client-version.js";
 import { CLIENT_VERSION } from "../../packages/agent-client/src/version.js";
 
-const VARIABLE = "TICKET_LANDIA_MIN_CLIENT_VERSION";
+const VARIABLE = "ISSUEYARD_MIN_CLIENT_VERSION";
 const before = process.env[VARIABLE];
 
 afterEach(() => {
@@ -16,7 +16,7 @@ describe("the configured minimum client version", () => {
   it("refuses to start on a minimum that isn't a version, naming the variable and the form", () => {
     process.env[VARIABLE] = "2.0";
     expect(assertMinimumClientVersion).toThrow(
-      /TICKET_LANDIA_MIN_CLIENT_VERSION="2\.0".*x\.y\.z/,
+      /ISSUEYARD_MIN_CLIENT_VERSION="2\.0".*x\.y\.z/,
     );
   });
 
@@ -32,7 +32,7 @@ describe("the configured minimum client version", () => {
   it("keeps refusing every client, and says why once, if a malformed minimum gets through", () => {
     process.env[VARIABLE] = "two";
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const headers = { "x-ticket-landia-client-version": CLIENT_VERSION };
+    const headers = { "x-issueyard-client-version": CLIENT_VERSION };
     expect(clientTooOld(headers)).toBe(true);
     expect(clientTooOld(headers)).toBe(true);
     expect(error).toHaveBeenCalledOnce();

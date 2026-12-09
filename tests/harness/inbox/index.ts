@@ -66,12 +66,12 @@ export async function inboxWorld(
   const read = (id: string): StoredDocument | undefined => {
     if (id === docs.workspaceId)
       return {
-        header: { id, documentType: "ticket-landia/workspace" },
+        header: { id, documentType: "issueyard/workspace" },
         state: { global: structuredClone(docs.workspace) },
       };
     if (docs.projects.has(id))
       return {
-        header: { id, documentType: "ticket-landia/project" },
+        header: { id, documentType: "issueyard/project" },
         state: { global: structuredClone(docs.projects.get(id)) },
       };
     if (id in rosterMembers)
@@ -82,7 +82,7 @@ export async function inboxWorld(
     const ticket = docs.tickets.get(id);
     if (ticket)
       return {
-        header: { id, documentType: "ticket-landia/ticket" },
+        header: { id, documentType: "issueyard/ticket" },
         state: { global: structuredClone(ticket) },
       };
     return undefined;

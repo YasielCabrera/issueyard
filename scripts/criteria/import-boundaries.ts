@@ -88,9 +88,9 @@ export function resolveImport(
     return target.startsWith("..") ? null : target;
   }
   const [first, ...rest] = specifier.split("/");
-  if (first === "ticket-landia")
+  if (first === "issueyard")
     return rest.length > 0 ? rest.join("/") : "index.ts";
-  if (first === "@ticket-landia" && rest.length > 0)
+  if (first === "@issueyard" && rest.length > 0)
     return `packages/${rest.join("/")}`;
   if (topDirs.has(first)) return specifier;
   return null;

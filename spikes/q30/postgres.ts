@@ -102,7 +102,7 @@ export async function startPostgresSwitchboard(options: {
   }
   writeFileSync(
     join(root, "package.json"),
-    JSON.stringify({ name: "ticket-landia-test-package", type: "module" }),
+    JSON.stringify({ name: "issueyard-test-package", type: "module" }),
   );
   const config: SwitchboardConfigInput = {
     logLevel: "error",

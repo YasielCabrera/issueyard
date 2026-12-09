@@ -52,7 +52,7 @@ function setup(
   const ws = workspace({ name: "Acme", slug: "acme" });
   const id = ws.header.id;
   const api = project({ key: "API", name: "Gateway" });
-  const tl = project({ key: "TL", name: "Ticket landia" });
+  const iy = project({ key: "IY", name: "Issueyard" });
   const web = project({ key: "WEB", name: "Website" });
   const ops = project({ key: "OPS", name: "Operations" });
   reactor.accounts = [
@@ -74,7 +74,7 @@ function setup(
     driveId: "drive-1",
     slug: "acme",
     workspace: ws,
-    projects: [api, tl, web, ops],
+    projects: [api, iy, web, ops],
     tickets: [],
     plans: [],
     me: ALICE,
@@ -106,7 +106,7 @@ function setup(
     history: createMemoryHistory({ initialEntries: ["/acme/my"] }),
   });
   render(<RouterProvider router={router} />);
-  return { router, id, tl };
+  return { router, id, iy };
 }
 
 const projectRows = () =>
@@ -123,7 +123,7 @@ describe("the sidebar's projects", () => {
       expect(projectRows()).toEqual([
         "WEBWebsite",
         "APIGateway",
-        "TLTicket landia",
+        "IYIssueyard",
       ]),
     );
     expect(
@@ -133,11 +133,11 @@ describe("the sidebar's projects", () => {
   });
 
   it("star, hide and open settings from a row's menu", async () => {
-    const { router, id, tl } = setup();
+    const { router, id, iy } = setup();
     await waitFor(() => expect(projectRows()).toHaveLength(3));
     const menu = () =>
       screen.getByRole("button", {
-        name: t("sidebar.projectMenu", { name: "Ticket landia" }),
+        name: t("sidebar.projectMenu", { name: "Issueyard" }),
       });
     await userEvent.click(menu());
     await userEvent.click(
@@ -154,12 +154,12 @@ describe("the sidebar's projects", () => {
       expect.objectContaining({
         key: "starredProjects",
         scope: id,
-        itemId: tl.header.id,
+        itemId: iy.header.id,
       }),
       expect.objectContaining({
         key: "hiddenProjects",
         scope: id,
-        itemId: tl.header.id,
+        itemId: iy.header.id,
       }),
     ]);
     await userEvent.click(menu());
@@ -169,7 +169,7 @@ describe("the sidebar's projects", () => {
       }),
     );
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/acme/TL/settings/general"),
+      expect(router.state.location.pathname).toBe("/acme/IY/settings/general"),
     );
   });
 
@@ -189,12 +189,12 @@ describe("the sidebar's projects", () => {
     );
     const key = within(dialog).getByLabelText(t("project.create.key"));
     await userEvent.clear(key);
-    await userEvent.type(key, "TL");
+    await userEvent.type(key, "IY");
     await userEvent.click(
       within(dialog).getByRole("button", { name: t("project.create.submit") }),
     );
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/acme/TL"),
+      expect(router.state.location.pathname).toBe("/acme/IY"),
     );
   });
 

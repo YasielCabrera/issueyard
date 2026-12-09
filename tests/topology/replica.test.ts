@@ -256,7 +256,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
       const alice = replica.owner;
       const hosted = await steps.hostedWorkspace(world, "agents");
       const pairing = async (url: string) =>
-        fetch(`${url}/api/ticket-landia/agents/pairings`, {
+        fetch(`${url}/api/issueyard/agents/pairings`, {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -292,7 +292,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
       );
       const replicaPairing = await pairing(replica.url);
       expect(replicaPairing.status).toBe(404);
-      const mcp = await fetch(`${replica.url}/api/ticket-landia/mcp`, {
+      const mcp = await fetch(`${replica.url}/api/issueyard/mcp`, {
         method: "POST",
         headers: {
           "content-type": "application/json",

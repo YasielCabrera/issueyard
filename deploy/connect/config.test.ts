@@ -56,7 +56,7 @@ describe("the Connect image's config merge", () => {
   // AC 15-5
   it("writes home.json from the Switchboard's origin, and none without it", () => {
     expect(
-      homeJson({ TICKET_LANDIA_HOME_URL: "https://home.example/path" }),
+      homeJson({ ISSUEYARD_HOME_URL: "https://home.example/path" }),
     ).toEqual({
       homeUrl: "https://home.example",
     });
@@ -67,8 +67,8 @@ describe("the Connect image's config merge", () => {
     const headers = securityHeaders(
       { connect: { renown: { url: "https://renown.example" } } },
       {
-        TICKET_LANDIA_HOME_URL: "https://home.example",
-        TICKET_LANDIA_CSP_CONNECT_SRC: "https://bucket.example",
+        ISSUEYARD_HOME_URL: "https://home.example",
+        ISSUEYARD_CSP_CONNECT_SRC: "https://bucket.example",
       },
     );
     const csp = headers["content-security-policy"];

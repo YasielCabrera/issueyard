@@ -87,7 +87,7 @@ export function AppLink({
   );
 }
 
-const LAST_WORKSPACE = "ticket-landia:last-workspace";
+const LAST_WORKSPACE = "issueyard:last-workspace";
 
 /** The last workspace opened on this device (03 "Account preferences": per device). */
 export function lastWorkspace(): string | undefined {

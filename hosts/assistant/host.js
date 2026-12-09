@@ -9,7 +9,7 @@ import config from "../../powerhouse.config.json" with { type: "json" };
 
 /** @satisfies {PHHost} */
 export default {
-  name: "ticket-landia-assistant",
+  name: "issueyard-assistant",
 
   runner: {
     module: "@powerhousedao/clint/mastra-runner",
@@ -17,12 +17,12 @@ export default {
   },
 
   profile: {
-    appId: "inc.powerhouse.assistant.ticket-landia",
-    name: "ticket-landia Assistant",
+    appId: "inc.powerhouse.assistant.issueyard",
+    name: "issueyard Assistant",
   },
 
   // A reactor host — hosting "remote": the runner attaches a reactor CLIENT
-  // to a RUNNING switchboard (start it first: `TICKET_LANDIA_DEV=1 ph run switchboard`, vetra,
+  // to a RUNNING switchboard (start it first: `ISSUEYARD_DEV=1 ph run switchboard`, vetra,
   // or a compound that members it; an unreachable remote fails the attach
   // loudly, never auto-starts).
   reactor: {

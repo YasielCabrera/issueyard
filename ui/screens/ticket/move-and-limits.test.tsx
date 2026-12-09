@@ -28,20 +28,20 @@ afterEach(cleanup);
 const AT = "2026-12-01T10:00:00.000Z";
 
 function projects() {
-  const tl = apply(Project, project({ key: "TL" }), [
+  const iy = apply(Project, project({ key: "IY" }), [
     Project.actions.createLabel({
-      id: "tl-bug",
+      id: "iy-bug",
       name: "bug",
       color: "#ff0000",
       at: AT,
     }),
     Project.actions.createLabel({
-      id: "tl-ui",
+      id: "iy-ui",
       name: "ui",
       color: "#00ff00",
       at: AT,
     }),
-    Project.actions.updateStatus({ id: "tl-in-review", name: "QA", at: AT }),
+    Project.actions.updateStatus({ id: "iy-in-review", name: "QA", at: AT }),
   ]);
   const ops = apply(Project, project({ key: "OPS" }), [
     Project.actions.createLabel({
@@ -51,31 +51,31 @@ function projects() {
       at: AT,
     }),
   ]);
-  return { tl, ops };
+  return { iy, ops };
 }
 
 describe("move to another project", () => {
   // AC 05-20
-  it("moves TL-42 with its two sub-tickets, maps statuses and labels as previewed, and TL-42 then opens the moved ticket", async () => {
-    const { tl, ops } = projects();
+  it("moves IY-42 with its two sub-tickets, maps statuses and labels as previewed, and IY-42 then opens the moved ticket", async () => {
+    const { iy, ops } = projects();
     let parent = ticket({
-      projectId: tl.header.id,
+      projectId: iy.header.id,
       number: 42,
-      statusId: "tl-in-review",
+      statusId: "iy-in-review",
     });
     parent = apply(Ticket, parent, [
-      Ticket.actions.addLabel({ labelId: "tl-bug", at: AT }),
-      Ticket.actions.addLabel({ labelId: "tl-ui", at: AT }),
+      Ticket.actions.addLabel({ labelId: "iy-bug", at: AT }),
+      Ticket.actions.addLabel({ labelId: "iy-ui", at: AT }),
     ]);
     const children = [1, 2].map((n) =>
-      apply(Ticket, ticket({ projectId: tl.header.id, number: 42 + n }), [
+      apply(Ticket, ticket({ projectId: iy.header.id, number: 42 + n }), [
         Ticket.actions.setParent({ parentId: parent.header.id, at: AT }),
       ]),
     );
     const h = renderTicket({
       ticket: parent,
       tickets: children,
-      projects: [tl, ops],
+      projects: [iy, ops],
       workspace: workspace(),
       role: "member",
     });
@@ -121,16 +121,16 @@ describe("move to another project", () => {
         parentId: parent.header.id,
       });
     }
-    expect(findTicket("TL-42", h.tickets(), [tl, ops])?.header.id).toBe(
+    expect(findTicket("IY-42", h.tickets(), [iy, ops])?.header.id).toBe(
       parent.header.id,
     );
   });
 
   // AC 05-33
-  it("leaves TL-42 in formerNumbers, and a device that receives the ticket only after the move opens it from TL-42 locally", () => {
-    const { tl, ops } = projects();
+  it("leaves IY-42 in formerNumbers, and a device that receives the ticket only after the move opens it from IY-42 locally", () => {
+    const { iy, ops } = projects();
     const moved = Ticket.reducer(
-      ticket({ projectId: tl.header.id, number: 42 }),
+      ticket({ projectId: iy.header.id, number: 42 }),
       signed(
         Ticket.actions.moveToProject({
           projectId: ops.header.id,
@@ -141,10 +141,10 @@ describe("move to another project", () => {
       ),
     );
     expect(moved.state.global.formerNumbers).toEqual([
-      { projectId: tl.header.id, number: 42, reason: "MOVED" },
+      { projectId: iy.header.id, number: 42, reason: "MOVED" },
     ]);
     const secondDevice = [structuredClone(moved)];
-    expect(findTicket("TL-42", secondDevice, [tl, ops])?.header.id).toBe(
+    expect(findTicket("IY-42", secondDevice, [iy, ops])?.header.id).toBe(
       moved.header.id,
     );
   });
@@ -153,8 +153,8 @@ describe("move to another project", () => {
 describe("limits", () => {
   // AC 05-5
   it("refuses dates out of order and an 11th assignee, and the pickers prevent both", async () => {
-    const { tl } = projects();
-    let subject = ticket({ projectId: tl.header.id, number: 1 });
+    const { iy } = projects();
+    let subject = ticket({ projectId: iy.header.id, number: 1 });
     const outOfOrder = Ticket.reducer(
       subject,
       signed(
@@ -190,7 +190,7 @@ describe("limits", () => {
 
     const h = renderTicket({
       ticket: subject,
-      projects: [tl],
+      projects: [iy],
       workspace: workspace({
         members: [
           { address: ALICE, handle: "alice" },

@@ -60,7 +60,7 @@ export async function startDevWindow(
     stream?.on("data", (chunk) => chunks.push(String(chunk)));
   }
   const stop = () => {
-    killByImage("ticket-landia.exe");
+    killByImage("issueyard.exe");
     killTree(child.pid);
     killSidecars();
   };

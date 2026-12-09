@@ -11,7 +11,7 @@ import type {
 import { ph } from "document-model";
 import * as devices from "./devices.js";
 import * as home from "./home.js";
-import type { TicketLandiaSubgraph } from "./index.js";
+import type { IssueyardSubgraph } from "./index.js";
 import * as invites from "./invites.js";
 import * as members from "./members.js";
 import * as move from "./move.js";
@@ -46,8 +46,8 @@ const required = { required: true } as const;
 
 /** The `createAccount` of 18 with its `import` argument. */
 export function createAccountEntry(
-  schema: SchemaBuilder<TicketLandiaSubgraph>,
-): SubgraphSchemaEntry<TicketLandiaSubgraph> {
+  schema: SchemaBuilder<IssueyardSubgraph>,
+): SubgraphSchemaEntry<IssueyardSubgraph> {
   return schema.mutation("createAccount", {
     args: { import: ph.ref(AccountImport) },
     type: ph.ref(AccountInfo, required),
@@ -66,8 +66,8 @@ export function createAccountEntry(
 }
 
 export function sharingEntries(
-  schema: SchemaBuilder<TicketLandiaSubgraph>,
-): SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+  schema: SchemaBuilder<IssueyardSubgraph>,
+): SubgraphSchemaEntry<IssueyardSubgraph>[] {
   const workspaceId = ph.PHID(required);
   return [
     schema.query("myMemberships", {

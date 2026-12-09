@@ -284,7 +284,7 @@ function transport(options: HttpOptions) {
     let response: Response;
     try {
       response = await fetchFn(
-        `${options.origin}/api/ticket-landia/github/${path}${search ? `?${search}` : ""}`,
+        `${options.origin}/api/issueyard/github/${path}${search ? `?${search}` : ""}`,
         {
           method,
           headers: await headers(),
@@ -331,7 +331,7 @@ export function httpGitHubApi(options: HttpOptions): GitHubApi {
     refuseWhenOutdated();
     let response: Response;
     try {
-      response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {
+      response = await fetchFn(`${options.origin}/graphql/issueyard`, {
         method: "POST",
         headers: await headers(),
         body: JSON.stringify({ query: MUTATIONS[name], variables }),

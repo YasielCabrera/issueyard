@@ -4,7 +4,7 @@ import { TicketV1 } from "../../index.js";
 export const { actions, reducer, utils } = TicketV1;
 export type TicketDocument = ReturnType<typeof utils.createDocument>;
 
-export const PROJECT = "project-tl";
+export const PROJECT = "project-iy";
 export const OTHER_PROJECT = "project-ops";
 export const TODO = "status-todo";
 

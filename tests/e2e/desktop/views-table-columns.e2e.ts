@@ -7,7 +7,7 @@ test(
   "the Priority column shows No priority whole",
   { tag: "@slow" },
   async ({ page, world }) => {
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     await page.keyboard.press("2");
     // Every third ticket is High, so the second in Backlog has no priority.
     const label = row(page, "Collect feedback on filters").getByText(

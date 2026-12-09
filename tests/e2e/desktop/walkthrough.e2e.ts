@@ -30,17 +30,17 @@ test(
     await page.waitForURL(/\/acme$/);
     await expect(page.getByText(t("project.first.title"))).toBeVisible();
 
-    // Two projects: TL from the empty state, OPS from Settings → Projects.
+    // Two projects: IY from the empty state, OPS from Settings → Projects.
     await page.getByRole("button", { name: t("project.first.action") }).click();
-    await createProject(page, "Tracker", "TL");
-    await page.waitForURL(/\/acme\/TL$/);
+    await createProject(page, "Tracker", "IY");
+    await page.waitForURL(/\/acme\/IY$/);
     await page.goto("/acme/settings/projects");
     await page.getByRole("button", { name: t("project.create.open") }).click();
     await createProject(page, "Operations", "OPS");
     await expect(page.getByText("Operations")).toBeVisible();
 
     // A label to pick later, from Project → Labels.
-    await page.goto("/acme/TL/settings/labels");
+    await page.goto("/acme/IY/settings/labels");
     await page
       .getByRole("button", { name: t("settings.project.labels.newLabel") })
       .click();
@@ -50,14 +50,14 @@ test(
     await expect(page.getByText(t("settings.saved"))).toBeVisible();
 
     // A ticket from the header's New ticket, with only a title and Enter.
-    await page.goto("/acme/TL");
+    await page.goto("/acme/IY");
     await openNewTicket(page);
     await screen(page, "new-ticket-dialog");
     await newTicket(page, "Fix login redirect");
     const toast = page.locator("[data-created-toast]");
-    await expect(toast.locator("[data-ticket-key=TL-1]")).toBeVisible();
+    await expect(toast.locator("[data-ticket-key=IY-1]")).toBeVisible();
     await toast.getByRole("button", { name: t("ticket.new.open") }).click();
-    await expect(page).toHaveURL(/[?&]ticket=TL-1/);
+    await expect(page).toHaveURL(/[?&]ticket=IY-1/);
     const detail = panel(page);
     await expect(detail).toBeVisible();
     // The panel slides in, so its width is read once it has settled.
@@ -169,15 +169,15 @@ test(
     await expect(
       page
         .getByRole("dialog")
-        .getByText(t("ticket.new.subTicketOf", { key: "TL-1" })),
+        .getByText(t("ticket.new.subTicketOf", { key: "IY-1" })),
     ).toBeVisible();
     await newTicket(page, "Write the redirect test");
     const subTickets = detail.getByRole("region", {
       name: t("ticket.section.subTickets"),
     });
-    await expect(subTickets.locator("[data-ticket-row=TL-2]")).toBeVisible();
+    await expect(subTickets.locator("[data-ticket-row=IY-2]")).toBeVisible();
 
-    // A relation: related to TL-2.
+    // A relation: related to IY-2.
     await detail
       .getByRole("button", { name: t("ticket.add.relation") })
       .click();
@@ -196,10 +196,10 @@ test(
     await relationDialog
       .getByRole("button", { name: t("ticket.relation.chooseTicket") })
       .click();
-    await page.getByRole("option", { name: /TL-2/ }).click();
+    await page.getByRole("option", { name: /IY-2/ }).click();
     await expect(
       detail.getByRole("region", { name: t("ticket.section.relations") }),
-    ).toContainText("TL-2");
+    ).toContainText("IY-2");
 
     // A link.
     await detail
@@ -298,7 +298,7 @@ test(
     await expect(
       detail.locator("[data-ticket-key^=OPS-]").first(),
     ).toHaveAttribute("data-ticket-key", /^OPS-\d+$/);
-    await page.goto("/acme/ticket/TL-1");
+    await page.goto("/acme/ticket/IY-1");
     await expect(page).toHaveURL(/\/acme\/ticket\/OPS-\d+$/);
     await screen(page, "ticket-page-moved");
 

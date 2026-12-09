@@ -22,7 +22,7 @@ export type ProcessorSighting = {
  * Node's own loader, so it doesn't share module instances with the spike
  * script. It reports through a process-wide array instead.
  */
-const LOG_KEY = "__ticketLandiaQ18ProcessorLog";
+const LOG_KEY = "__issueyardQ18ProcessorLog";
 
 export function processorLog(): ProcessorSighting[] {
   const holder = globalThis as unknown as Record<string, ProcessorSighting[]>;
@@ -62,7 +62,7 @@ export const processorFactory =
     {
       processor: new SignerSightingProcessor(),
       filter: {
-        documentType: ["ticket-landia/spike"],
+        documentType: ["issueyard/spike"],
         scope: ["global"],
         branch: ["main"],
         documentId: ["*"],

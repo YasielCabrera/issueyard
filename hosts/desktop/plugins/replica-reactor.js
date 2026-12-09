@@ -172,7 +172,7 @@ export default () => {
     if (api) await (apiDrained ??= Promise.resolve(api.dispose()));
   };
   return {
-    name: "ticket-landia-replica-reactor",
+    name: "issueyard-replica-reactor",
     appliesTo: "switchboard",
     hooks: {
       transformServerOptions: async (options, ctx) => {

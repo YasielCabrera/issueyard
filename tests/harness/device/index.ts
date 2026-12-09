@@ -75,7 +75,7 @@ export async function startDevice(
       requireAuthenticatedCallerExemptPaths: [
         "/health",
         "/ready",
-        "/graphql/ticket-landia-public",
+        "/graphql/issueyard-public",
       ],
       documentPermissions: { enabled: true },
       defaultProtection: false,
@@ -190,7 +190,7 @@ export async function ownerStatusFor(
  */
 export function forgetRefusal(address: string, deviceKey: string): void {
   const holder = globalThis as Record<symbol, Set<string> | undefined>;
-  holder[Symbol.for("ticket-landia.refused-device-keys")]?.delete(
+  holder[Symbol.for("issueyard.refused-device-keys")]?.delete(
     `${address.toLowerCase()}|${deviceKey}`,
   );
 }

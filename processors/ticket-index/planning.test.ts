@@ -86,7 +86,7 @@ describe("ticket-index cycles", () => {
     const { store, deliver } = await openIndex(docs);
     const setup = [
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initProject("p2", "TW"),
       docs.initTicket("t1", "p1", { at: day(1) }),
     ];
@@ -127,7 +127,7 @@ describe("ticket-index cycles", () => {
     const { store, deliver } = await openIndex(docs);
     await deliver(
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1", { at: day(1) }),
     );
     docs.tickets.get("t1")!.cycleId = "c1";
@@ -148,7 +148,7 @@ describe("ticket-index cycles", () => {
     const docs = documents();
     const { store, deliver } = await openIndex(docs);
     const cycles = () => docs.projects.get("p1")!.cycles as Cycle[];
-    await deliver(docs.initWorkspace(), docs.initProject("p1", "TL"));
+    await deliver(docs.initWorkspace(), docs.initProject("p1", "IY"));
     await deliver(
       docs.projectOp("p1", "ADD_CYCLE", () =>
         cycles().push(cycle("c1", "Sprint 1")),
@@ -223,7 +223,7 @@ function initiativeOp(
 ) {
   return fixture({
     documentId: "i1",
-    documentType: "ticket-landia/initiative",
+    documentType: "issueyard/initiative",
     type,
     index: options.index,
     signer: { address: ALICE, appKey: ALICE_KEY },
@@ -309,7 +309,7 @@ describe("ticket-index initiatives", () => {
     await deliver(
       fixture({
         documentId: "i1",
-        documentType: "ticket-landia/initiative",
+        documentType: "issueyard/initiative",
         type: "DELETE_DOCUMENT",
         scope: "document",
         input: { documentId: "i1" },

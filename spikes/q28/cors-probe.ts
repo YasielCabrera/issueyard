@@ -22,7 +22,7 @@ if (!switchboard) {
   process.exit(2);
 }
 const foreign = `http://127.0.0.1:${pagePortArg}`;
-const targets = ["/graphql", "/api/ticket-landia/bootstrap/claim"];
+const targets = ["/graphql", "/api/issueyard/bootstrap/claim"];
 const corsHeaders = (response: Response) =>
   [...response.headers]
     .filter(([name]) => name.startsWith("access-control-"))

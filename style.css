@@ -8,165 +8,165 @@
 
 /* The package's own tokens and rules, for its editors and routes: ph build
      ships them in the package's stylesheet. Theme Connect in ui/style.css.
-   Tokens are namespaced --tl-*, so a stock Connect that loads the package
+   Tokens are namespaced --iy-*, so a stock Connect that loads the package
    keeps its own theme (12 §2.1). A token whose dark value is the same
-   formula, such as --tl-rail, is set on :root only. */
+   formula, such as --iy-rail, is set on :root only. */
 :root {
-  --tl-destructive-text: var(--destructive);
-  --tl-rail: color-mix(in oklab, var(--background) 55%, var(--sidebar));
-  --tl-kanban-column: oklch(0.945 0 0);
-  --tl-kanban-column-raised: oklch(0.958 0 0);
-  --tl-kanban-card: oklch(0.972 0 0);
-  --tl-kanban-card-hover: oklch(0.995 0 0);
-  --tl-kanban-card-blocked: oklch(0.968 0.013 15);
-  --tl-kanban-card-blocked-hover: oklch(0.984 0.008 15);
-  --tl-kanban-card-selected: oklch(0.925 0.04 265);
-  --tl-row-blocked: oklch(0.978 0.01 15);
-  --tl-row-blocked-hover: oklch(0.963 0.014 15);
-  --tl-overdue: color-mix(
+  --iy-destructive-text: var(--destructive);
+  --iy-rail: color-mix(in oklab, var(--background) 55%, var(--sidebar));
+  --iy-kanban-column: oklch(0.945 0 0);
+  --iy-kanban-column-raised: oklch(0.958 0 0);
+  --iy-kanban-card: oklch(0.972 0 0);
+  --iy-kanban-card-hover: oklch(0.995 0 0);
+  --iy-kanban-card-blocked: oklch(0.968 0.013 15);
+  --iy-kanban-card-blocked-hover: oklch(0.984 0.008 15);
+  --iy-kanban-card-selected: oklch(0.925 0.04 265);
+  --iy-row-blocked: oklch(0.978 0.01 15);
+  --iy-row-blocked-hover: oklch(0.963 0.014 15);
+  --iy-overdue: color-mix(
     in oklab,
     var(--destructive) 9%,
-    var(--tl-kanban-card)
+    var(--iy-kanban-card)
   );
-  --tl-priority-urgent: #f2683c;
-  --tl-priority-high: #f97316;
-  --tl-priority-medium: #eab308;
-  --tl-priority-low: #6b7280;
-  --tl-priority-none: var(--muted-foreground);
-  --tl-health-on-track: oklch(0.56 0.14 150);
-  --tl-health-at-risk: var(--warning);
-  --tl-health-off-track: var(--destructive);
+  --iy-priority-urgent: #f2683c;
+  --iy-priority-high: #f97316;
+  --iy-priority-medium: #eab308;
+  --iy-priority-low: #6b7280;
+  --iy-priority-none: var(--muted-foreground);
+  --iy-health-on-track: oklch(0.56 0.14 150);
+  --iy-health-at-risk: var(--warning);
+  --iy-health-off-track: var(--destructive);
 
-  --tl-shadow-overlay:
+  --iy-shadow-overlay:
     0 12px 28px -8px rgb(0 0 0 / 0.18), 0 4px 10px -4px rgb(0 0 0 / 0.1);
-  --tl-shadow-modal:
+  --iy-shadow-modal:
     0 32px 64px -16px rgb(0 0 0 / 0.28), 0 12px 24px -12px rgb(0 0 0 / 0.16);
-  --tl-shadow-side-panel: 0 0 28px 6px rgb(0 0 0 / 0.16);
-  --tl-shadow-pinned-column: 0 0 18px 2px rgb(0 0 0 / 0.16);
-  --tl-shadow-tile:
+  --iy-shadow-side-panel: 0 0 28px 6px rgb(0 0 0 / 0.16);
+  --iy-shadow-pinned-column: 0 0 18px 2px rgb(0 0 0 / 0.16);
+  --iy-shadow-tile:
     0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px -10px rgb(0 0 0 / 0.14);
-  --tl-shadow-tile-hover:
+  --iy-shadow-tile-hover:
     0 2px 4px rgb(0 0 0 / 0.05), 0 16px 32px -14px rgb(0 0 0 / 0.22);
 }
 
 :root.dark {
-  --tl-destructive-text: oklch(0.82 0.13 20);
-  --tl-kanban-column: oklch(0.16 0 0);
-  --tl-kanban-column-raised: oklch(0.19 0 0);
-  --tl-kanban-card: oklch(0.215 0 0);
-  --tl-kanban-card-hover: oklch(0.25 0 0);
-  --tl-kanban-card-blocked: oklch(0.215 0.03 10);
-  --tl-kanban-card-blocked-hover: oklch(0.25 0.034 10);
-  --tl-kanban-card-selected: oklch(0.31 0.07 266);
-  --tl-row-blocked: oklch(0.2 0.024 10);
-  --tl-row-blocked-hover: oklch(0.235 0.03 10);
-  --tl-overdue: color-mix(
+  --iy-destructive-text: oklch(0.82 0.13 20);
+  --iy-kanban-column: oklch(0.16 0 0);
+  --iy-kanban-column-raised: oklch(0.19 0 0);
+  --iy-kanban-card: oklch(0.215 0 0);
+  --iy-kanban-card-hover: oklch(0.25 0 0);
+  --iy-kanban-card-blocked: oklch(0.215 0.03 10);
+  --iy-kanban-card-blocked-hover: oklch(0.25 0.034 10);
+  --iy-kanban-card-selected: oklch(0.31 0.07 266);
+  --iy-row-blocked: oklch(0.2 0.024 10);
+  --iy-row-blocked-hover: oklch(0.235 0.03 10);
+  --iy-overdue: color-mix(
     in oklab,
     var(--destructive) 12%,
-    var(--tl-kanban-card)
+    var(--iy-kanban-card)
   );
-  --tl-priority-low: #9ca3af;
-  --tl-health-on-track: oklch(0.76 0.16 150);
+  --iy-priority-low: #9ca3af;
+  --iy-health-on-track: oklch(0.76 0.16 150);
 
-  --tl-shadow-overlay:
+  --iy-shadow-overlay:
     0 18px 40px -12px rgb(0 0 0 / 0.7), 0 6px 16px -6px rgb(0 0 0 / 0.55);
-  --tl-shadow-modal:
+  --iy-shadow-modal:
     0 40px 80px -20px rgb(0 0 0 / 0.85), 0 16px 32px -16px rgb(0 0 0 / 0.7);
-  --tl-shadow-side-panel: 0 0 28px 8px rgb(0 0 0 / 0.65);
-  --tl-shadow-pinned-column: 0 0 20px 4px rgb(0 0 0 / 0.6);
-  --tl-shadow-tile:
+  --iy-shadow-side-panel: 0 0 28px 8px rgb(0 0 0 / 0.65);
+  --iy-shadow-pinned-column: 0 0 20px 4px rgb(0 0 0 / 0.6);
+  --iy-shadow-tile:
     inset 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 20px -12px rgb(0 0 0 / 0.6);
-  --tl-shadow-tile-hover:
+  --iy-shadow-tile-hover:
     inset 0 1px 0 rgb(255 255 255 / 0.06), 0 18px 36px -14px rgb(0 0 0 / 0.75);
 }
 
 @theme inline {
-  --color-destructive-text: var(--tl-destructive-text);
-  --color-rail: var(--tl-rail);
-  --color-kanban-column: var(--tl-kanban-column);
-  --color-kanban-column-raised: var(--tl-kanban-column-raised);
-  --color-kanban-card: var(--tl-kanban-card);
-  --color-kanban-card-hover: var(--tl-kanban-card-hover);
-  --color-kanban-card-blocked: var(--tl-kanban-card-blocked);
-  --color-kanban-card-blocked-hover: var(--tl-kanban-card-blocked-hover);
-  --color-kanban-card-selected: var(--tl-kanban-card-selected);
-  --color-row-blocked: var(--tl-row-blocked);
-  --color-row-blocked-hover: var(--tl-row-blocked-hover);
-  --color-overdue: var(--tl-overdue);
-  --color-priority-urgent: var(--tl-priority-urgent);
-  --color-priority-high: var(--tl-priority-high);
-  --color-priority-medium: var(--tl-priority-medium);
-  --color-priority-low: var(--tl-priority-low);
-  --color-priority-none: var(--tl-priority-none);
-  --color-health-on-track: var(--tl-health-on-track);
-  --color-health-at-risk: var(--tl-health-at-risk);
-  --color-health-off-track: var(--tl-health-off-track);
+  --color-destructive-text: var(--iy-destructive-text);
+  --color-rail: var(--iy-rail);
+  --color-kanban-column: var(--iy-kanban-column);
+  --color-kanban-column-raised: var(--iy-kanban-column-raised);
+  --color-kanban-card: var(--iy-kanban-card);
+  --color-kanban-card-hover: var(--iy-kanban-card-hover);
+  --color-kanban-card-blocked: var(--iy-kanban-card-blocked);
+  --color-kanban-card-blocked-hover: var(--iy-kanban-card-blocked-hover);
+  --color-kanban-card-selected: var(--iy-kanban-card-selected);
+  --color-row-blocked: var(--iy-row-blocked);
+  --color-row-blocked-hover: var(--iy-row-blocked-hover);
+  --color-overdue: var(--iy-overdue);
+  --color-priority-urgent: var(--iy-priority-urgent);
+  --color-priority-high: var(--iy-priority-high);
+  --color-priority-medium: var(--iy-priority-medium);
+  --color-priority-low: var(--iy-priority-low);
+  --color-priority-none: var(--iy-priority-none);
+  --color-health-on-track: var(--iy-health-on-track);
+  --color-health-at-risk: var(--iy-health-at-risk);
+  --color-health-off-track: var(--iy-health-off-track);
 }
 
 /* Tailwind inlines --shadow-* theme values at build time, so a dark value
    would never apply: shadows are custom properties read by these utilities. */
 @utility elevation-overlay {
-  box-shadow: var(--tl-shadow-overlay);
+  box-shadow: var(--iy-shadow-overlay);
 }
 @utility elevation-modal {
-  box-shadow: var(--tl-shadow-modal);
+  box-shadow: var(--iy-shadow-modal);
 }
 @utility elevation-side-panel {
-  box-shadow: var(--tl-shadow-side-panel);
+  box-shadow: var(--iy-shadow-side-panel);
 }
 @utility elevation-pinned-column {
-  box-shadow: var(--tl-shadow-pinned-column);
+  box-shadow: var(--iy-shadow-pinned-column);
 }
 @utility elevation-tile {
-  box-shadow: var(--tl-shadow-tile);
+  box-shadow: var(--iy-shadow-tile);
 }
 @utility elevation-tile-hover {
-  box-shadow: var(--tl-shadow-tile-hover);
+  box-shadow: var(--iy-shadow-tile-hover);
 }
 
 /* Editor content (12 §3.5). */
 @layer components {
-  .tl-md {
+  .iy-md {
     font-size: var(--text-sm);
     line-height: 1.857;
   }
-  .tl-md > * + * {
+  .iy-md > * + * {
     margin-top: 1em;
   }
-  .tl-md :is(h1, h2, h3) {
+  .iy-md :is(h1, h2, h3) {
     margin-top: 1.75em;
     margin-bottom: 0.4em;
     font-weight: 600;
     line-height: 1.25;
   }
-  .tl-md h1 {
+  .iy-md h1 {
     font-size: 1.25em;
   }
-  .tl-md h2 {
+  .iy-md h2 {
     font-size: 1.125em;
   }
-  .tl-md h3 {
+  .iy-md h3 {
     font-size: 1em;
   }
-  .tl-md li + li {
+  .iy-md li + li {
     margin-top: 0.25em;
   }
-  .tl-md table {
+  .iy-md table {
     border-collapse: collapse;
   }
-  .tl-md :is(th, td) {
+  .iy-md :is(th, td) {
     border: 1px solid var(--border);
     line-height: 1.667;
   }
-  .tl-md th {
+  .iy-md th {
     background: var(--muted);
   }
-  .tl-md .is-empty::before {
+  .iy-md .is-empty::before {
     color: var(--muted-foreground);
   }
   /* 12 §5.4: on the plan page the body is text-base at 28 px, and the
      passages of open comments sit on secondary (07 "Document"). */
-  [data-plan-document] .tl-md {
+  [data-plan-document] .iy-md {
     font-size: var(--text-base);
     line-height: 1.75;
   }

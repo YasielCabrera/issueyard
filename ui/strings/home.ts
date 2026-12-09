@@ -15,18 +15,18 @@ export const homeStrings = {
   "home.change.working": "Moving your account…",
   "home.change.cancel": "Cancel",
   "home.change.tooOld":
-    "That Switchboard needs ticket-landia {minimum} or later. Update this app first.",
+    "That Switchboard needs Issueyard {minimum} or later. Update this app first.",
   "home.change.notAllowed":
     "This Switchboard doesn't accept new accounts. Ask its operator to add your address.",
   "home.change.done": "Your home is now {url}.",
   "home.change.oldUnreachable":
     "The old home couldn't be reached, so your other devices don't know about the new one yet. Point each of them at it below.",
   "home.change.ownersUnreached":
-    "{hosts} couldn't be reached. Your workspace list is checked again the next time ticket-landia starts.",
+    "{hosts} couldn't be reached. Your workspace list is checked again the next time Issueyard starts.",
   "home.offline": "Connect to {host} to change this.",
   "home.pointHere.title": "Use a different home on this device",
   "home.pointHere.body":
-    "For a device whose old home is gone. Reload ticket-landia afterwards.",
+    "For a device whose old home is gone. Reload Issueyard afterwards.",
   "home.pointHere.submit": "Use this home",
-  "home.pointHere.done": "Reload ticket-landia to use {url}.",
+  "home.pointHere.done": "Reload Issueyard to use {url}.",
 } as const;

@@ -7,7 +7,7 @@
 //
 // Fixture 4 is a document whose state grows with every operation, the shape
 // the ticket-number registry had on the project document before README D9
-// moved it off (2026-12-02). No ticket-landia document grows that way now, so
+// moved it off (2026-12-02). No issueyard document grows that way now, so
 // the fixture tracks the platform limit: it merges at 1,000 operations (the
 // default run) and is dead-lettered at 10,000 (TL_SYNC_FULL=1, about 8 more
 // minutes).

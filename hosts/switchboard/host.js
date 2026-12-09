@@ -4,9 +4,9 @@ import config from "../../powerhouse.config.json" with { type: "json" };
 // The one declared drive. Its id is fixed so protect-drives can protect it in
 // the permission tables before the runner creates it (spec 14 §3).
 const SYSTEM_DRIVE = {
-  id: "ticket-landia-system",
+  id: "issueyard-system",
   slug: "system",
-  name: "ticket-landia system",
+  name: "issueyard system",
 };
 
 const HOSTED_GUARD = "./hosts/switchboard/plugins/hosted-guard.js";
@@ -25,7 +25,7 @@ export function withoutHostedGuard(plugins) {
 
 /** @satisfies {PHHost} */
 export default {
-  name: "ticket-landia-switchboard",
+  name: "issueyard-switchboard",
 
   runner: {
     module: "@powerhousedao/ph-cli/runners/switchboard",
@@ -69,7 +69,7 @@ export default {
   reactor: {
     protocol: config.connect?.reactor ?? {},
     // One declared drive keeps the default drive away: with none declared,
-    // Switchboard creates its own. `system` holds no documents; ticket-landia
+    // Switchboard creates its own. `system` holds no documents; issueyard
     // creates its workspace drives at runtime.
     drives: [SYSTEM_DRIVE],
   },

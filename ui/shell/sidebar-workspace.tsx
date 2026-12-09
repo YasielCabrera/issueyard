@@ -50,7 +50,7 @@ import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { t } from "../strings/index.js";
 import { SidebarFavorites } from "./sidebar-favorites.js";
 
-const EXPANDED = "ticket-landia:expanded-projects";
+const EXPANDED = "issueyard:expanded-projects";
 
 function useExpanded() {
   const [expanded, setExpanded] = useState<string[]>(() => {

@@ -6,7 +6,7 @@ import { keepVerified } from "./kept-credentials.js";
 import { desktopCredentialKeep } from "./renown-read-model.js";
 
 /** The key the bootstrap plugin publishes the Switchboard's Renown instance under (hosts/desktop/plugins/bootstrap.js). */
-const HOST_RENOWN = Symbol.for("ticket-landia.host-renown");
+const HOST_RENOWN = Symbol.for("issueyard.host-renown");
 
 /** The Switchboard's own Renown instance, or undefined off a desktop or when its identity failed to load. */
 export function hostRenown(): Renown | undefined {
@@ -175,7 +175,7 @@ function errorResponse(status: number, code: string, message: string) {
 }
 
 /**
- * `GET` and `POST /api/ticket-landia/bootstrap/host-key` (spec 15, step 8).
+ * `GET` and `POST /api/issueyard/bootstrap/host-key` (spec 15, step 8).
  * Only the install's owner may call them, from the Connect origin. `GET`
  * reports the delegation; `POST` starts an approval and is idempotent:
  * with a valid delegation it does nothing, and while an approval is under

@@ -553,7 +553,7 @@ describe("bot writes", () => {
     await w.redeliver(
       fixture({
         documentId: w.ticketId,
-        documentType: "ticket-landia/ticket",
+        documentType: "issueyard/ticket",
         type: "APPLY_REMOTE",
         input: { title: { value: "Renamed", ifLocal: "Issue" } },
         state: { ...w.ticketState(), title: "Renamed" },

@@ -12,7 +12,7 @@ This spec covers the inbox, watchers, mentions and desktop notifications; dashbo
 | N4 | An agent is its own actor. The human it acts for is treated as the actor too, except for `plan_ready` and `mentioned`. | People aren't told about their own agents' routine work, but are called back when the agent needs them. |
 | N5 | Mentions are stored as Markdown links, `[@Name](mention:0x…)`. `@handle` and `@0x…` text also counts. | Reads as "@Name" in any Markdown renderer, and survives renames. GitHub gets the form in [GitHub sync](08-github-sync.md#body-rendering). |
 | N6 | Dashboards query the index at read time; nothing is pre-aggregated. | Same as It's a Plan. `status_history`, `ticket_cycles` and `activity` already hold the history. |
-| N7 | Widgets are placed with `x, y, w, h` on a 12-column grid. | A single `width` and `position` can't express a resizable grid ([03](03-domain-model.md#view-ticket-landiaview-and-dashboard-ticket-landiadashboard)). |
+| N7 | Widgets are placed with `x, y, w, h` on a 12-column grid. | A single `width` and `position` can't express a resizable grid ([03](03-domain-model.md#view-issueyardview-and-dashboard-issueyarddashboard)). |
 | N8 | Personal auto-watch is stored per workspace, in `MemberProfile.autoWatch` (P37). | The notifier runs on the workspace's owner, which can't read an account document. An exception to "per-person state lives in the account" (P28). |
 
 ## Notifications
@@ -26,14 +26,14 @@ This spec covers the inbox, watchers, mentions and desktop notifications; dashbo
 | `commented` | `ADD_COMMENT`, including replies and internal comments; `IMPORT_REMOTE_COMMENT` for a comment from GitHub | Effective watchers | "Alice commented: first line…" |
 | `status_changed` | `SET_STATUS` or `APPLY_REMOTE` that changes `statusId` | Effective watchers | "Alice changed status: Todo → In Progress" |
 | `reacted` | `ADD_REACTION` on a comment written by a person | The comment's author, once per reacting person per comment | "Alice reacted 👍 to your comment" |
-| `plan_ready` | `UPDATE_PLAN` that moves `reviewStatus` to `READY` | Effective watchers and member assignees of the ticket, and the human the signing agent acts for | "Claude Code (for Alice) marked TL-42/P1 ready for review" |
-| `plan_commented` | `ADD_PLAN_COMMENT` | The plan's author (a person, or the human an agent acts for) and, for a reply, everyone who commented in that thread | "Bob commented on TL-42/P1" |
-| `agent_started` | `SET_AGENT` that sets `agent` to a different agent than before | Effective watchers and member assignees | "Claude Code (for Alice) started working on TL-42" |
+| `plan_ready` | `UPDATE_PLAN` that moves `reviewStatus` to `READY` | Effective watchers and member assignees of the ticket, and the human the signing agent acts for | "Claude Code (for Alice) marked IY-42/P1 ready for review" |
+| `plan_commented` | `ADD_PLAN_COMMENT` | The plan's author (a person, or the human an agent acts for) and, for a reply, everyone who commented in that thread | "Bob commented on IY-42/P1" |
+| `agent_started` | `SET_AGENT` that sets `agent` to a different agent than before | Effective watchers and member assignees | "Claude Code (for Alice) started working on IY-42" |
 | `github_conflict` | `SET_CONFLICT` | Member assignees; if none, effective watchers; if none, workspace admins | "Title and labels changed on GitHub and here" |
 | `sync_error` | `SET_SYNC_STATUS` where a repository's `lastError` goes from empty to set | Workspace owners and admins who can read the project | "Sync with acme/api failed: Bad credentials" |
-| `edit_not_applied` | A stored `UPDATE_PLAN` or `SET_DESCRIPTION` that carries a `StaleRevision` error after sync (offline edit that lost the merge). Depends on open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify); see [How the notifier works](#how-the-notifier-works). | Its author, or the human the signing agent acts for | "Your edit to TL-42/P1 didn't apply because the plan changed" |
-| `forged_operation` | A bot-only operation that the workspace's bot key didn't sign, an applied roster operation the bot didn't sign ([How the notifier works](#how-the-notifier-works)), or a document whose policy, when the bot adopts it, isn't the template or names a `creator` ([14 §4](14-security.md#4-authorization-invariants)) | Workspace owners and admins | "A forged system operation on TL-42 was ignored" |
-| `sync_stuck` | The notifier's hourly sync watch, for each document that has been in sync `ERROR` for over an hour ([02](02-architecture.md#side-effects), [14 §10](14-security.md#10-sync-safety)). No operation produces it. | Workspace owners and admins who can read the document | "TL-42 can't sync: a change is stuck" |
+| `edit_not_applied` | A stored `UPDATE_PLAN` or `SET_DESCRIPTION` that carries a `StaleRevision` error after sync (offline edit that lost the merge). Depends on open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify); see [How the notifier works](#how-the-notifier-works). | Its author, or the human the signing agent acts for | "Your edit to IY-42/P1 didn't apply because the plan changed" |
+| `forged_operation` | A bot-only operation that the workspace's bot key didn't sign, an applied roster operation the bot didn't sign ([How the notifier works](#how-the-notifier-works)), or a document whose policy, when the bot adopts it, isn't the template or names a `creator` ([14 §4](14-security.md#4-authorization-invariants)) | Workspace owners and admins | "A forged system operation on IY-42 was ignored" |
+| `sync_stuck` | The notifier's hourly sync watch, for each document that has been in sync `ERROR` for over an hour ([02](02-architecture.md#side-effects), [14 §10](14-security.md#10-sync-safety)). No operation produces it. | Workspace owners and admins who can read the document | "IY-42 can't sync: a change is stuck" |
 
 A reaction notifies once per reacting person per comment: more emoji, or one removed and added again, stay quiet. If the author deleted that notification, the next new reaction notifies again. Plan comments have no reactions.
 
@@ -61,7 +61,7 @@ The effective watchers of a ticket come from one pure function, shared by Connec
 4. Add everyone with a `Watcher {subscribed: true}` entry.
 5. Keep only eligible people (recipient rule 4).
 
-`WATCH {address}` and `UNWATCH {address}` write the explicit entries. The ticket header's **Watching** toggle shows the user's effective state and writes the opposite entry for them. **Manage watchers** lists effective watchers with the reason (Creator, Assignee, Commented, Mentioned, Added). Admins and owners add or remove anyone there. Members and guests see the list and change only themselves: `WATCH` and `UNWATCH` for another address are admin-only operations ([03](03-domain-model.md#ticket-ticket-landiaticket), [14 §4](14-security.md#4-authorization-invariants)). The UI and the `watchAction` helper refuse another address for a member or guest. The ticket policy can't compare an operation's input with its signer, so a raw client can still write one. The `ticket_watchers` index table keeps the explicit entries.
+`WATCH {address}` and `UNWATCH {address}` write the explicit entries. The ticket header's **Watching** toggle shows the user's effective state and writes the opposite entry for them. **Manage watchers** lists effective watchers with the reason (Creator, Assignee, Commented, Mentioned, Added). Admins and owners add or remove anyone there. Members and guests see the list and change only themselves: `WATCH` and `UNWATCH` for another address are admin-only operations ([03](03-domain-model.md#ticket-issueyardticket), [14 §4](14-security.md#4-authorization-invariants)). The UI and the `watchAction` helper refuse another address for a member or guest. The ticket policy can't compare an operation's input with its signer, so a raw client can still write one. The `ticket_watchers` index table keeps the explicit entries.
 
 Because auto-watch is computed, changing the workspace default or a member's own setting applies to every ticket of that workspace, including past activity. It's a Plan stores a row at the time of the action instead; we accept the difference for a simpler model.
 
@@ -85,7 +85,7 @@ Forms recognized in Markdown (ticket descriptions, comments, plan bodies, plan c
 Rules:
 
 - The link text is a snapshot. Renderers show the member's current display name and fall back to the snapshot.
-- `@handle` resolves against `MemberProfile.handle` first, then `githubLogin`, ignoring case ([03](03-domain-model.md#workspace-ticket-landiaworkspace)). Text that resolves to no one stays plain.
+- `@handle` resolves against `MemberProfile.handle` first, then `githubLogin`, ignoring case ([03](03-domain-model.md#workspace-issueyardworkspace)). Text that resolves to no one stays plain.
 - Nothing inside code spans, code blocks or another link's text is a mention, nor is `@` after a letter, digit, `.`, `_` or `-`, so `a@b.com` is not one.
 - Agent mentions notify nobody. They are recorded in the `activity` row's summary so the [agent API](10-agent-api.md) can show an agent where it was mentioned.
 - The editor warns when a mentioned member can't read the project ("Bob can't see this project"); no notification is created for them.
@@ -163,7 +163,7 @@ A workspace page with two panes: the list (at most 384 px) and the detail. Below
 
 **Shortcuts** on the inbox page only: `J`/`K` or arrows move, `Enter` opens the full page, `U` toggles read, `H` opens Snooze, `Backspace` deletes. The global set is in [views](06-views-and-navigation.md).
 
-**Badges:** the sidebar's Inbox item shows the unread count (unread, not snoozed, not deleted, still visible), capped at "99+". The workspace switcher marks other workspaces that have unread items. The document title becomes "(3) ticket-landia". The app icon badge shows the total across the workspaces this Connect is attached to; a workspace whose Switchboard can't be reached contributes its last known count. Whether a platform has an icon badge is [Q13](13-open-questions.md#powerhouse-behavior-to-verify); where it doesn't, there is none.
+**Badges:** the sidebar's Inbox item shows the unread count (unread, not snoozed, not deleted, still visible), capped at "99+". The workspace switcher marks other workspaces that have unread items. The document title becomes "(3) Issueyard". The app icon badge shows the total across the workspaces this Connect is attached to; a workspace whose Switchboard can't be reached contributes its last known count. Whether a platform has an icon badge is [Q13](13-open-questions.md#powerhouse-behavior-to-verify); where it doesn't, there is none.
 
 Items are hidden when their ticket or plan was deleted, or when the user can no longer read it. Items for archived tickets stay, with an Archived tag.
 
@@ -192,7 +192,7 @@ Neither shows anything while the app isn't running; background delivery is Later
 
 - **When:** Connect receives new unread items through `inboxChanged`. It shows a notification for each item whose type is enabled, that was created in the last 5 minutes, and that this device hasn't shown before (it keeps the newest shown `created_at` in local storage). Open tabs elect one tab through a `BroadcastChannel`, so each item shows once. Nothing shows while the window has focus on the inbox page.
 - **Bursts:** more than 3 items within 10 seconds become one notification, "5 new notifications in Acme".
-- **Content:** title "TL-42 · Fix login redirect"; body is the inbox line, plus the first 100 characters of the comment for `commented` and `mentioned`.
+- **Content:** title "IY-42 · Fix login redirect"; body is the inbox line, plus the first 100 characters of the comment for `commented` and `mentioned`.
 - **Click:** focuses the app and opens `/$workspace/inbox?item=<id>`, which selects the item and marks it read. A burst notification opens `/$workspace/inbox`.
 - **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Account settings → Desktop notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it; the app never asks again on its own.
 - **Settings:** the on/off switch is per device (local storage), because permission is per device. Per-type toggles are per person and account-wide, in `account.preferences` (`notifications.desktop.types`). Auto-watch is not on this page: it is per workspace ([Watchers and auto-watch](#watchers-and-auto-watch)).
@@ -216,7 +216,7 @@ The inbox always receives every type; the toggles only control desktop notificat
 
 ### Model
 
-A dashboard is a `ticket-landia/dashboard` document. `scope` is `WORKSPACE` or `PROJECT`. Workspace dashboards live in the workspace drive; a project's dashboards live in the drive that holds the project, so a restricted project's dashboards sync only to its roster ([02](02-architecture.md#drives)).
+A dashboard is a `issueyard/dashboard` document. `scope` is `WORKSPACE` or `PROJECT`. Workspace dashboards live in the workspace drive; a project's dashboards live in the drive that holds the project, so a restricted project's dashboards sync only to its roster ([02](02-architecture.md#drives)).
 
 | Field | Rules |
 |---|---|

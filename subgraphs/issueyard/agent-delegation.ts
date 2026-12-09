@@ -4,9 +4,9 @@
  */
 import { DEFAULT_RENOWN_URL } from "@renown/sdk/node";
 
-/** The Renown the desktop bootstrap published (`TICKET_LANDIA_RENOWN_URL`), else the public service. */
+/** The Renown the desktop bootstrap published (`ISSUEYARD_RENOWN_URL`), else the public service. */
 export function renownUrl(): string {
-  return process.env.TICKET_LANDIA_RENOWN_URL || DEFAULT_RENOWN_URL;
+  return process.env.ISSUEYARD_RENOWN_URL || DEFAULT_RENOWN_URL;
 }
 
 export async function delegationHeld(

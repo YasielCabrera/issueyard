@@ -6,7 +6,7 @@
  * `globalThis` because the plugin and the package load separate module
  * instances in one process.
  */
-const KEY = Symbol.for("ticket-landia.revoked-agent-keys");
+const KEY = Symbol.for("issueyard.revoked-agent-keys");
 
 export function revokedAgentKeys(): Set<string> {
   const holder = globalThis as { [KEY]?: Set<string> };

@@ -291,7 +291,7 @@ export async function startDesktopStack(
     ],
     readyUrls: [`${switchboardUrl}/ready`, `${connectUrl}/`],
     env: {
-      TICKET_LANDIA_CONNECT_PORT: String(options.connectPort),
+      ISSUEYARD_CONNECT_PORT: String(options.connectPort),
       RENOWN_URL: options.renownUrl,
       ...options.env,
     },

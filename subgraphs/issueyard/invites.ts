@@ -163,7 +163,7 @@ async function issueInvite(
     revokedAt: null,
   };
   await insertInvite(await sharing(), invite);
-  const origin = (process.env.TICKET_LANDIA_CONNECT_URL ?? ctx.url).replace(
+  const origin = (process.env.ISSUEYARD_CONNECT_URL ?? ctx.url).replace(
     /\/+$/,
     "",
   );
@@ -207,7 +207,7 @@ export async function invitePreview(
   const document = await ctx.botRead
     .get(invite.workspaceId)
     .catch(() => undefined);
-  if (document?.header.documentType !== "ticket-landia/workspace")
+  if (document?.header.documentType !== "issueyard/workspace")
     return { state: "REVOKED" };
   const workspace = (
     document.state as unknown as { global: WorkspaceView & { name: string } }

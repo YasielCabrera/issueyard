@@ -1,7 +1,7 @@
 /** Settings → Agents and the pairing dialog (10 "Pairing", "Expiry and revocation"). */
 export const agentStrings = {
   "settings.agents.description":
-    "Agents act for a member with a key of their own. Pair one machine per workspace with ticket-landia-mcp.",
+    "Agents act for a member with a key of their own. Pair one machine per workspace with issueyard-mcp.",
   "settings.agents.list": "Your workspace's agents",
   "settings.agents.empty": "No agent is paired with this workspace.",
   "settings.agents.authorize": "Authorize agent",
@@ -15,14 +15,14 @@ export const agentStrings = {
   "settings.agents.project.none": "None",
   "settings.agents.github": "May post to GitHub",
   "settings.agents.githubHint":
-    "Off keeps the agent's comments and edits of synced tickets inside ticket-landia.",
+    "Off keeps the agent's comments and edits of synced tickets inside Issueyard.",
   "settings.agents.create": "Create pairing code",
   "settings.agents.cancel": "Cancel",
   "settings.agents.code": "Pairing code",
   "settings.agents.command":
     "Run this where the agent runs, then type the code:",
   "settings.agents.pairCommand":
-    "npx ticket-landia-mcp pair {server} --workspace {slug}",
+    "npx issueyard-mcp pair {server} --workspace {slug}",
   "settings.agents.waiting": "Waiting for the command to run…",
   "settings.agents.request":
     "{label} (…{fingerprint}) wants to act for you in {workspace}.",

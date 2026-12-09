@@ -1,4 +1,4 @@
-// The ticket-landia-mcp binary (10 "The bridge") against an in-process
+// The issueyard-mcp binary (10 "The bridge") against an in-process
 // Switchboard: `pair` approved the way Connect approves, then `serve` driven
 // by a scripted MCP client over stdio.
 import { mkdtempSync, rmSync, statSync } from "node:fs";
@@ -28,7 +28,7 @@ let tracker: Tracker;
 let restore: () => void;
 let alice: TestIdentity;
 let workspace: TrackerWorkspace;
-const configDir = mkdtempSync(join(tmpdir(), "tl-bridge-"));
+const configDir = mkdtempSync(join(tmpdir(), "iy-bridge-"));
 const bridges: ReturnType<typeof runBridge>[] = [];
 let session: ReturnType<typeof mcpSession>;
 
@@ -59,7 +59,7 @@ beforeAll(async () => {
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "acme");
   await tracker.createProject(alice, workspace, "OPS");
-  await tracker.createProject(alice, workspace, "TL");
+  await tracker.createProject(alice, workspace, "IY");
 }, 60_000);
 
 afterAll(async () => {
@@ -71,7 +71,7 @@ afterAll(async () => {
   await tracker?.renown.stop();
 }, 30_000);
 
-describe("ticket-landia-mcp pair", () => {
+describe("issueyard-mcp pair", () => {
   // AC 10-15
   it("ends with a stored key and an MCP configuration once the member approves the matching fingerprint", async () => {
     const { pairingId, code } = await openPairing(tracker, workspace, alice, {
@@ -110,15 +110,10 @@ describe("ticket-landia-mcp pair", () => {
     await approve(tracker, workspace, alice, pairingId, view.did!);
     expect(await pair.exited).toBe(0);
     const config = JSON.parse(pair.stdout()) as {
-      mcpServers: { "ticket-landia": { command: string; args: string[] } };
+      mcpServers: { issueyard: { command: string; args: string[] } };
     };
-    expect(config.mcpServers["ticket-landia"].args).toEqual(
-      expect.arrayContaining([
-        "ticket-landia-mcp",
-        "serve",
-        "--workspace",
-        "acme",
-      ]),
+    expect(config.mcpServers["issueyard"].args).toEqual(
+      expect.arrayContaining(["issueyard-mcp", "serve", "--workspace", "acme"]),
     );
     const stored = join(configDir, "agents", "acme.json");
     expect(statSync(stored).mode & 0o777).toBe(0o600);
@@ -127,37 +122,37 @@ describe("ticket-landia-mcp pair", () => {
   // AC 10-15
   // AC 10-4
   it("serves the tools of the agent's access level, without the protocol tools", async () => {
-    session = serve("--project", "TL", "--label", "fix-login session");
+    session = serve("--project", "IY", "--label", "fix-login session");
     await session.initialize();
     const names = (await session.tools()).map((tool) => tool.name);
     const expected = catalog.tools
       .map((tool) => tool.name)
       .filter(
-        (name) => name !== "tl_commit" && name !== "tl_attachment_upload",
+        (name) => name !== "iy_commit" && name !== "iy_attachment_upload",
       );
     expect(names).toEqual(expected);
-    expect(names).not.toContain("tl_commit");
-    expect(names).not.toContain("tl_attachment_upload");
+    expect(names).not.toContain("iy_commit");
+    expect(names).not.toContain("iy_attachment_upload");
   });
 });
 
-describe("ticket-landia-mcp serve", () => {
+describe("issueyard-mcp serve", () => {
   // AC 10-2
   // AC 10-4
   it("creates in the --project project, and labels the session's comments", async () => {
-    const created = (await session.call("tl_ticket_create", {
+    const created = (await session.call("iy_ticket_create", {
       title: "Made by the bridge",
     })) as ToolAnswer;
     expect(created.isError).toBeFalsy();
     expect(created._meta).toBeUndefined();
-    expect(JSON.stringify(created)).not.toContain("ticket-landia/sign");
+    expect(JSON.stringify(created)).not.toContain("issueyard/sign");
     const ticket = created.structuredContent.ticket as {
       id: string;
       ref: string;
       project: { key: string };
     };
-    expect(ticket.project.key).toBe("TL");
-    const commented = (await session.call("tl_comment_add", {
+    expect(ticket.project.key).toBe("IY");
+    const commented = (await session.call("iy_comment_add", {
       ticket: ticket.ref,
       body: "Looking",
     })) as ToolAnswer;
@@ -169,7 +164,7 @@ describe("ticket-landia-mcp serve", () => {
       };
     };
     expect(state.global.comments[0].author.label).toBe("fix-login session");
-    const got = (await session.call("tl_ticket_get", {
+    const got = (await session.call("iy_ticket_get", {
       ticket: ticket.ref,
     })) as ToolAnswer;
     const activity = got.structuredContent.activity as {
@@ -185,7 +180,7 @@ describe("ticket-landia-mcp serve", () => {
 
   // AC 10-22
   it("refuses an attachment path outside the working and temp directories and uploads nothing", async () => {
-    const result = (await session.call("tl_ticket_create", {
+    const result = (await session.call("iy_ticket_create", {
       title: "With a file",
       attachments: [{ path: "/etc/hosts" }],
     })) as ToolAnswer;
@@ -194,8 +189,8 @@ describe("ticket-landia-mcp serve", () => {
       code: "invalid_input",
       details: { field: "attachments", index: 0 },
     });
-    const listed = (await session.call("tl_ticket_list", {
-      project: "TL",
+    const listed = (await session.call("iy_ticket_list", {
+      project: "IY",
     })) as ToolAnswer;
     const titles = (
       listed.structuredContent.tickets as { title: string }[]

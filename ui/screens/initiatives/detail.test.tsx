@@ -55,7 +55,7 @@ function initiative(input: Record<string, unknown> = {}): InitiativeDocument {
       actions.initInitiative({
         title: "Launch",
         revisionId: "rev-1",
-        projectIds: ["project-tl", "project-ops"],
+        projectIds: ["project-iy", "project-ops"],
         at: AT,
         ...input,
       }),
@@ -84,13 +84,13 @@ function setup(
       health: "AT_RISK",
       noHealth: null,
       elapsed: 0.5,
-      projectIds: ["project-tl", "project-ops"],
+      projectIds: ["project-iy", "project-ops"],
       progress: progress({ total: 4, completed: 1, started: 2, canceled: 1 }),
     }),
   ];
   api.feed = options.feed ?? [];
   api.byProject = [
-    { projectId: "project-tl", progress: progress({ total: 3, completed: 1 }) },
+    { projectId: "project-iy", progress: progress({ total: 3, completed: 1 }) },
     { projectId: "project-ops", progress: progress({ total: 1, canceled: 1 }) },
   ];
   const index = new FakeIndexApi();
@@ -238,7 +238,7 @@ describe("the initiative detail", () => {
       const feed = Array.from({ length: 25 }, (_, i) => ({
         id: `f${i}`,
         ticketId: `t${i}`,
-        ticketKey: `TL-${i}`,
+        ticketKey: `IY-${i}`,
         ticketTitle: `Ticket ${i}`,
         type: "status_changed",
         family: "STATUS",
@@ -247,7 +247,7 @@ describe("the initiative detail", () => {
         summary: {},
       }));
       const view = setup({ path: "/acme/initiatives/i1?tab=progress", feed });
-      await screen.findByText("TL-0 Ticket 0");
+      await screen.findByText("IY-0 Ticket 0");
       expect(
         screen.getByRole("img", {
           name: t("initiatives.progress.total", { total: 4 }),
@@ -255,10 +255,10 @@ describe("the initiative detail", () => {
       ).toBeTruthy();
       const rows = document.querySelectorAll("[data-project]");
       expect([...rows].map((row) => row.getAttribute("data-project"))).toEqual([
-        "project-tl",
+        "project-iy",
         "project-ops",
       ]);
-      expect(rows[0].textContent).toContain("Ticket Landia");
+      expect(rows[0].textContent).toContain("Issueyard");
       expect(rows[0].textContent).toContain("33%");
       expect(document.querySelector("[data-meter-fill]")?.className).toContain(
         "bg-health-at-risk",
@@ -375,7 +375,7 @@ describe("the initiative detail", () => {
           linked("t1", "project-ops", "i1"),
           linked("t2", "project-ops", "i1"),
           linked("t3", "project-ops", null),
-          linked("t4", "project-tl", "i1"),
+          linked("t4", "project-iy", "i1"),
         ],
       });
       await userEvent.click(
@@ -399,7 +399,7 @@ describe("the initiative detail", () => {
         }),
       );
       await waitFor(() =>
-        expect(h.document().state.global.projectIds).toEqual(["project-tl"]),
+        expect(h.document().state.global.projectIds).toEqual(["project-iy"]),
       );
       expect(reactor.writes).toHaveLength(0);
     });
@@ -409,7 +409,7 @@ describe("the initiative detail", () => {
         tickets: [
           linked("t1", "project-ops", "i1"),
           linked("t2", "project-ops", "i1"),
-          linked("t4", "project-tl", "i1"),
+          linked("t4", "project-iy", "i1"),
         ],
       });
       await userEvent.click(
@@ -436,11 +436,11 @@ describe("the initiative detail", () => {
         type: "SET_INITIATIVE",
         input: { initiativeId: null },
       });
-      expect(h.document().state.global.projectIds).toEqual(["project-tl"]);
+      expect(h.document().state.global.projectIds).toEqual(["project-iy"]);
     });
 
     it("links another project from the pill", async () => {
-      const document = initiative({ projectIds: ["project-tl"] });
+      const document = initiative({ projectIds: ["project-iy"] });
       const h = setup({ document });
       await userEvent.click(
         await screen.findByRole("button", {
@@ -453,7 +453,7 @@ describe("the initiative detail", () => {
       );
       await waitFor(() =>
         expect(h.document().state.global.projectIds).toEqual([
-          "project-tl",
+          "project-iy",
           "project-ops",
         ]),
       );

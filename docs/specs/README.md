@@ -1,21 +1,21 @@
-# ticket-landia specifications
+# Issueyard specifications
 
-ticket-landia is a ticket tracker for people and coding agents. It looks and works like [It's a Plan](https://itsaplan.dev), syncs both ways with GitHub issues, supports native tickets, gives agents an MCP server, and is built on Powerhouse `6.3.0-dev.17` with Renown as the identity provider.
+Issueyard is a ticket tracker for people and coding agents. It looks and works like [It's a Plan](https://itsaplan.dev), syncs both ways with GitHub issues, supports native tickets, gives agents an MCP server, and is built on Powerhouse `6.3.0-dev.17` with Renown as the identity provider.
 
 This folder holds the product and technical specs for v1 and the backlog after it. v1 ships in two steps: the desktop release (M7), for one person on one machine, and the hosted release (M9), which adds accounts on several devices, teams and sharing (D28). Read this page first, then the feature inventory, then the architecture and domain model. Every other spec builds on those two. Specs 14 to 17 hold the cross-cutting rules: security, deployment and operations, testing, engineering conventions. Spec 18 holds the index subgraph's API, which the other specs cite for signatures. Every feature spec opens with a Summary or Decisions table and ends with Acceptance criteria and Later.
 
 ## Goals
 
-- **A system of record for agents.** Agents create tickets, write plans and read reviews through an MCP server. Any MCP client connects to it: a project names the `ticket-landia-mcp` bridge in its MCP configuration (D24).
-- **Two-way GitHub sync.** GitHub issues import as tickets. Edits made in ticket-landia (title, body, labels, state, assignees, comments) go back to GitHub. Native tickets stay local until someone publishes them as GitHub issues.
+- **A system of record for agents.** Agents create tickets, write plans and read reviews through an MCP server. Any MCP client connects to it: a project names the `issueyard-mcp` bridge in its MCP configuration (D24).
+- **Two-way GitHub sync.** GitHub issues import as tickets. Edits made in Issueyard (title, body, labels, state, assignees, comments) go back to GitHub. Native tickets stay local until someone publishes them as GitHub issues.
 - **Native tickets.** Tickets that never touch GitHub are first-class.
-- **Many projects per workspace.** Each project has its own key (`TL-42`), workflow statuses, labels and GitHub repositories.
+- **Many projects per workspace.** Each project has its own key (`IY-42`), workflow statuses, labels and GitHub repositories.
 - **Local first, on every device.** The app runs on the user's machine and keeps working offline. A solo user needs nothing else: the desktop's own Switchboard is the account's home and owns its workspaces. One account uses several desktops through a cloud home: a hosted Switchboard that the user or their team runs themselves (D19) owns the workspaces, and each desktop's Switchboard keeps a synced replica. A team shares a workspace the same way, through the team's hosted Switchboard. A workspace that started on one desktop can move to a cloud home later (D20).
 - **It's a Plan's look and interaction model**, rebuilt on Powerhouse.
 
 ## Non-goals for v1
 
-- Running AI agents inside ticket-landia. Agents run in their own tools and reach ticket-landia over MCP. It's a Plan's hosted agents, schedules and agent chat are out of scope.
+- Running AI agents inside Issueyard. Agents run in their own tools and reach Issueyard over MCP. It's a Plan's hosted agents, schedules and agent chat are out of scope.
 - Changes to any MCP client. Vetra Code and every other client connect through the bridge, and what a client builds around the tools is its own project (D24).
 - Importing tickets from Vetra Code (D25).
 - Docs pages and sticky-note boards (backlog).
@@ -44,24 +44,24 @@ This folder holds the product and technical specs for v1 and the backlog after i
 | D16 | Per-person preferences, favorites, recent tickets and tab order live in the account document and follow the account to every device and workspace. Personal auto-watch is the one exception (D22). | [13 P28](13-open-questions.md#product-questions) |
 | D17 | Telemetry is off. D27 withdraws the opt-in crash reports this decision first allowed. | [13 P29](13-open-questions.md#product-questions) |
 | D18 | Access control is built first. M0 runs the final enforcement flags and the desktop settings of [14 §3](14-security.md#3-settings-per-shape). M1 adds the account model with a solo home drive, onboarding's create-workspace page, rosters with the creator as owner, the index subgraph skeleton with the administrative mutations, a minimal `ticket-index` and one plain project ticket list. M8 keeps hosted homes, replicas, devices, invitations, restricted projects, roster sync and the workspace move. No flag is ever turned on over existing data. | [13 P33](13-open-questions.md#product-questions) |
-| D19 | The cloud home is self-hosted in v1. Each multi-device user or team runs their own hosted Switchboard (Postgres, S3, TLS, their own GitHub App). The desktop build ships no prefilled home URL. A hosted Switchboard has an account allowlist (`TICKET_LANDIA_ALLOWED_ACCOUNTS`; empty means any authenticated account may create an account and workspaces). There is no first-party service. | [13 P34](13-open-questions.md#product-questions) |
+| D19 | The cloud home is self-hosted in v1. Each multi-device user or team runs their own hosted Switchboard (Postgres, S3, TLS, their own GitHub App). The desktop build ships no prefilled home URL. A hosted Switchboard has an account allowlist (`ISSUEYARD_ALLOWED_ACCOUNTS`; empty means any authenticated account may create an account and workspaces). There is no first-party service. | [13 P34](13-open-questions.md#product-questions) |
 | D20 | A workspace owned by a desktop can move one way to a cloud home ("Move workspace to a cloud home", M8). The cloud Switchboard replicates the drive, an owner-signed `SET_SWITCHBOARD` operation hands over ownership, the private tables rebuild from documents, and GitHub connections and agents are authorized again. The same operation rotates a lost or changed bot key. Cloud-to-desktop and cloud-to-cloud moves stay in the backlog. | [13 P35](13-open-questions.md#product-questions) |
 | D21 | If the authorization spikes fail (Q2, Q3, Q20), shared workspaces still ship in **trusted-team mode**: the drive gate decides who is in, every member can write everything, roles are advisory and the UI says so, there are no guests and no restricted projects, and the bot uses a dedicated signer granted per drive. Neither the bot nor a member ever goes into `ADMINS`. | [13 P36](13-open-questions.md#product-questions) |
 | D22 | Personal auto-watch is per workspace: `MemberProfile.autoWatch` (null follows `WorkspaceSettings.autoWatch`), written by the `setAutoWatch` mutation. The `notifications.autoWatch` key leaves `account.preferences`. A stated exception to D16. | [13 P37](13-open-questions.md#product-questions) |
 | D23 | The agent switch "may post to GitHub" (D14) also gates an agent's edits to the synced fields (title, description, labels, assignees, state) of a tracked `TWO_WAY` ticket. With the switch off the MCP route returns `denied: github_posting`. Native tickets and internal comments are unaffected. | [13 P38](13-open-questions.md#product-questions) |
-| D24 | ticket-landia is a standalone product. Any MCP client connects to its MCP server per project, through the `ticket-landia-mcp` bridge, and Vetra Code is one such client. The specs describe no change to a client application and no hook that only one client could call: no hidden host tools, no thread links, no deep links into another application, no embed mode. | [13 P39](13-open-questions.md#product-questions) |
-| D25 | ticket-landia doesn't import tickets from Vetra Code. There is no importer, no import operation and no legacy `T-n` ref. | [13 P40](13-open-questions.md#product-questions) |
+| D24 | Issueyard is a standalone product. Any MCP client connects to its MCP server per project, through the `issueyard-mcp` bridge, and Vetra Code is one such client. The specs describe no change to a client application and no hook that only one client could call: no hidden host tools, no thread links, no deep links into another application, no embed mode. | [13 P39](13-open-questions.md#product-questions) |
+| D25 | Issueyard doesn't import tickets from Vetra Code. There is no importer, no import operation and no legacy `T-n` ref. | [13 P40](13-open-questions.md#product-questions) |
 | D26 | v1 signs people in with an Ethereum wallet through Renown's redirect sign-in. Every node reads credentials from Renown. Sign-in with email or Google and in-page sign-in are in the backlog. | [13 P41](13-open-questions.md#product-questions) |
 | D27 | v1 sends no crash reports and has no switch for them. Opt-in crash reports are in the backlog. | [13 P42](13-open-questions.md#product-questions) |
 | D28 | The desktop release comes before sharing. M7 releases the local-only desktop app; M8 adds hosted homes, devices, invitations and sharing; M9 hardens and releases the hosted images. | [13 P43](13-open-questions.md#product-questions) |
-| D29 | An automation move that an agent's operation set off (linking an already-merged pull request, closing a native parent of tracked sub-tickets) happens in ticket-landia but is not sent to GitHub until a member sends it. It applies to every agent, like the closed line. | [13 P45](13-open-questions.md#product-questions) |
+| D29 | An automation move that an agent's operation set off (linking an already-merged pull request, closing a native parent of tracked sub-tickets) happens in Issueyard but is not sent to GitHub until a member sends it. It applies to every agent, like the closed line. | [13 P45](13-open-questions.md#product-questions) |
 
 ## Specs
 
 | File | Covers |
 |---|---|
 | [01-feature-inventory.md](01-feature-inventory.md) | Every feature from Vetra Code and It's a Plan, plus new ones, with its release and owning spec |
-| [02-architecture.md](02-architecture.md) | How ticket-landia maps onto Powerhouse: hosts, drives, document models, processors, subgraphs, sync, deployment |
+| [02-architecture.md](02-architecture.md) | How Issueyard maps onto Powerhouse: hosts, drives, document models, processors, subgraphs, sync, deployment |
 | [03-domain-model.md](03-domain-model.md) | Document models, fields, enums, operations, identifiers, index tables |
 | [04-identity-and-access.md](04-identity-and-access.md) | Renown sign-in, members, roles, project access, agent identities, enforcement |
 | [05-tickets.md](05-tickets.md) | Ticket fields, lifecycle, statuses, comments, relations, attachments, archive, move |
@@ -69,7 +69,7 @@ This folder holds the product and technical specs for v1 and the backlog after i
 | [07-plans.md](07-plans.md) | Plans with revisions, review status and anchored comments |
 | [08-github-sync.md](08-github-sync.md) | Two-way GitHub issue sync, PR linking and PR-driven automation |
 | [09-planning.md](09-planning.md) | Cycles and initiatives |
-| [10-agent-api.md](10-agent-api.md) | MCP server and its tools, the `ticket-landia-mcp` bridge, agent identity and attribution, limits on agents |
+| [10-agent-api.md](10-agent-api.md) | MCP server and its tools, the `issueyard-mcp` bridge, agent identity and attribution, limits on agents |
 | [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md) | Inbox, watchers, mentions, dashboards and widgets |
 | [12-design-system.md](12-design-system.md) | Tokens, app shell, screens and routes |
 | [13-open-questions.md](13-open-questions.md) | Open product questions and Powerhouse behavior to verify on `6.3.0-dev.17` |
@@ -93,7 +93,7 @@ Every acceptance criterion starts with the milestone that delivers it, for examp
 | M1 Tickets | Account model, solo home drive and `account.preferences`; onboarding with create workspace; Workspace, Project and Ticket models; rosters with the creator as owner; index subgraph skeleton with the administrative mutations (`createAccount`, `createWorkspace`, `createProject`, `setProjectKey`, `deleteWorkspaceDocument`, `setHandle`) and `resolveRef`; minimal `ticket-index` (projects, statuses, labels, members, tickets, assignees, labels, relations) and one plain project ticket list; number allocator; workspace and project settings screens; attachment service; create and edit tickets; statuses, labels, priority, assignees, estimate, dates, sub-tickets, relations, links; comments; activity; archive, delete, move; undo; changes that didn't apply; automation cleanup after status, label and document deletion; approved reference screenshots of the ticket panel and the General settings page | 02, 03, 04, 05, 12, 18 |
 | M2 Views | The rest of `ticket-index` and the index queries of 18; board, table, filters, display options, saved views, search, command palette, shortcuts, bulk edit; the approved reference screenshot of the board | 06, 18 |
 | M3 GitHub | Device-flow sign-in, repository binding, import, two-way sync, publish, PR linking and automation (solo and user-token paths, which include installing the app and reading its installations with the user's token; installation tokens, that is `APP_INSTALLATION` connections, and webhooks are M8) | 08 |
-| M4 Agents | Plans, domain MCP server, the `ticket-landia-mcp` bridge, agent identities | 07, 10 |
+| M4 Agents | Plans, domain MCP server, the `issueyard-mcp` bridge, agent identities | 07, 10 |
 | M5 Planning | Cycles, initiatives, timeline and calendar views; the cycle and initiative parameters of the MCP tools | 09, 06, 10 |
 | M6 Inbox and dashboards | Notifications, watchers, mentions, desktop notifications, dashboards | 11 |
 | M7 Desktop release | The first release, local only: one person, one machine, the desktop's own Switchboard as home. Desktop installers, OS code signing and signed updates; the production GitHub App's client id in the build; the model upgrade path; the client version check; the release checklist | 03, 08, 14, 15, 16, 17 |
@@ -117,10 +117,10 @@ Several milestones wait on things outside this repository: a development GitHub 
 | Project | A group of tickets with one key, one workflow and zero or more GitHub repositories. |
 | Ticket | A unit of work. Native, or linked to one GitHub issue. |
 | Plan | A Markdown document attached to a ticket that an agent writes and a person reviews. |
-| Key | The project prefix in ticket identifiers, for example `TL` in `TL-42`. |
+| Key | The project prefix in ticket identifiers, for example `IY` in `IY-42`. |
 | Status | A workflow state of a project, belonging to one of five categories. |
 | Switchboard | Powerhouse's Node server. It owns drives, runs processors, serves GraphQL, MCP and HTTP routes. |
-| Connect | Powerhouse's browser app. ticket-landia ships its own Connect build. |
+| Connect | Powerhouse's browser app. Issueyard ships its own Connect build. |
 | Renown | Powerhouse's identity service. Users are Ethereum addresses; apps act for them with delegated keys. |
 | Processor | Switchboard code that reacts to document operations, for example to index tickets or push changes to GitHub. |
 | Signer | The identity recorded on every operation: the user's address plus the app key that signed it. |
@@ -131,7 +131,7 @@ Several milestones wait on things outside this repository: a development GitHub 
 | Allocator | The owner's processor that assigns ticket and plan numbers and reserves project keys. |
 | Bot | The owner Switchboard acting as a signer. A signer is the bot when its app key equals `workspace.switchboard.appKey`; the address never identifies it. |
 | Trusted-team mode | The feature set that ships when the authorization spikes fail (D21): the drive gate decides who is in, every member can write everything, roles are advisory, and there are no guests or restricted projects. |
-| Provisional key | `TL-·k3f9`: the key shown until the allocator assigns a number. |
+| Provisional key | `IY-·k3f9`: the key shown until the allocator assigns a number. |
 
 ## Sources
 
@@ -143,4 +143,4 @@ The specs are based on these research notes, kept outside the repository:
 
 For Powerhouse APIs and project conventions, the docs installed with the project are authoritative: `node_modules/@powerhousedao/ph-cli/dist/docs/README.md` and the pages it lists. Where a spec disagrees with them, follow the docs and update the spec.
 
-It's a Plan is AGPL-3.0. ticket-landia copies its look and feature set, not its code. Do not paste It's a Plan source into this repository.
+It's a Plan is AGPL-3.0. Issueyard copies its look and feature set, not its code. Do not paste It's a Plan source into this repository.

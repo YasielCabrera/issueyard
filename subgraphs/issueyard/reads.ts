@@ -965,7 +965,7 @@ export async function searchTickets(
 ) {
   limit("text", args.text.length, 200);
   limit("first", args.first, 50);
-  // One bucket with `tl_search` and `tl_ticket_list` with `query` (14 §9).
+  // One bucket with `iy_search` and `iy_ticket_list` with `query` (14 §9).
   const searchSlot = consumeSearch(scope.viewer, 1);
   if (!searchSlot.ok)
     fail("RATE_LIMITED", "Too many calls; try again shortly.", {

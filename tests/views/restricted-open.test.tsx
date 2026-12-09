@@ -32,7 +32,7 @@ describe("a key of a restricted project the viewer isn't in", () => {
         <TicketPanelHost />
       </>
     );
-    renderView({ index, around, path: "/acme/TL?ticket=SEC-7" });
+    renderView({ index, around, path: "/acme/IY?ticket=SEC-7" });
 
     expect(await screen.findByText(t("ticket.notFound"))).toBeTruthy();
     expect(screen.getByText(t("ticket.notFound.body"))).toBeTruthy();

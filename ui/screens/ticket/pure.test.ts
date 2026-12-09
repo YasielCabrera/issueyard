@@ -6,15 +6,15 @@ import { keyAtTop, smallestKey } from "./sort-keys.js";
 
 describe("copy branch name", () => {
   // AC 05-21
-  it("gives alice/tl-42-fix-login-redirect for Fix login redirect! by alice", () => {
-    expect(branchName("alice", "TL-42", "Fix login redirect!")).toBe(
-      "alice/tl-42-fix-login-redirect",
+  it("gives alice/iy-42-fix-login-redirect for Fix login redirect! by alice", () => {
+    expect(branchName("alice", "IY-42", "Fix login redirect!")).toBe(
+      "alice/iy-42-fix-login-redirect",
     );
   });
 
   it("drops an empty handle and an empty slug, and cuts the slug at 50", () => {
-    expect(branchName("", "TL-1", "!!!")).toBe("tl-1");
-    expect(branchName("Al Ice_", "TL-1", "Ünïcode")).toBe("alice/tl-1-unicode");
+    expect(branchName("", "IY-1", "!!!")).toBe("iy-1");
+    expect(branchName("Al Ice_", "IY-1", "Ünïcode")).toBe("alice/iy-1-unicode");
     expect(slugOfTitle(`${"a".repeat(49)} bcd`)).toBe("a".repeat(49));
   });
 });

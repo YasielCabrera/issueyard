@@ -32,15 +32,15 @@ export default {
     // 2. PREBUILT/HAND-MAINTAINED shell: point `shell.project` at a checkout.
     // shell: {
     //   project: "../ph-win-desktop",
-    //   window: { title: "ticket-landia", width: 1440, height: 900 },
+    //   window: { title: "issueyard", width: 1440, height: 900 },
     //   tray: true,
     //   fileAssociations: [".phd"],
     // },
   },
 
   profile: {
-    appId: "com.cabyas.ticketlandia",
-    name: "TicketLandia",
+    appId: "com.cabyas.issueyard",
+    name: "Issueyard",
   },
 
   config: {
@@ -82,7 +82,7 @@ export default {
             requireAuthenticatedCallerExemptPaths: [
               "/health",
               "/ready",
-              "/graphql/ticket-landia-public",
+              "/graphql/issueyard-public",
               // Connect's trust policy and Renown client read credentials
               // here without a token (desktop-connect below).
               "/graphql/renown-read-model",

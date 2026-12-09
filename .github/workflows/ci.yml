@@ -26,7 +26,7 @@ env:
   # for a real deployment (roadmap, chunk 6).
   MILESTONE: 9
   # Every job below but `slow` and `nightly` skips the tests tagged slow.
-  TICKET_LANDIA_SKIP_SLOW: "1"
+  ISSUEYARD_SKIP_SLOW: "1"
   BUDGET_SECONDS: 120
 
 jobs:
@@ -202,7 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      TICKET_LANDIA_SKIP_SLOW: ""
+      ISSUEYARD_SKIP_SLOW: ""
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup

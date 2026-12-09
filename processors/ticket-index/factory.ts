@@ -74,11 +74,11 @@ export const ticketIndexFactoryBuilder: ProcessorFactoryBuilder =
       branch: ["main"],
       documentId: ["*"],
       documentType: [
-        "ticket-landia/workspace",
-        "ticket-landia/project",
-        "ticket-landia/ticket",
-        "ticket-landia/plan",
-        "ticket-landia/initiative",
+        "issueyard/workspace",
+        "issueyard/project",
+        "issueyard/ticket",
+        "issueyard/plan",
+        "issueyard/initiative",
       ],
       scope: ["global", "document"],
     };

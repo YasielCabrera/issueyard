@@ -63,10 +63,10 @@ describe("configuration keys", () => {
       ...spec,
       "processors/sync/index.ts": [
         'import config from "../../powerhouse.config.json" with { type: "json" };',
-        "const port = process.env.TICKET_LANDIA_SWITCHBOARD_PORT ?? config.reactor.port;",
+        "const port = process.env.ISSUEYARD_SWITCHBOARD_PORT ?? config.reactor.port;",
         'const level = process.env["LOG_LEVEL"] ?? process.env.OTEL_EXPORTER;',
         "const flag = config.connect?.reactor?.featureFlags?.documentDecisions;",
-        "const secret = process.env.TICKET_LANDIA_SECRET;",
+        "const secret = process.env.ISSUEYARD_SECRET;",
         "const { TOKEN } = process.env;",
         "const mode = import.meta.env.MODE + import.meta.env.VITE_API;",
         "const drives = config.connect.drives.sections;",
@@ -77,7 +77,7 @@ describe("configuration keys", () => {
     });
     expect(checkConfigKeys(root).failures).toEqual([
       expect.stringMatching(
-        /^processors\/sync\/index\.ts:5: reads the environment variable TICKET_LANDIA_SECRET;/,
+        /^processors\/sync\/index\.ts:5: reads the environment variable ISSUEYARD_SECRET;/,
       ),
       expect.stringMatching(
         /^processors\/sync\/index\.ts:6: reads the environment variable TOKEN;/,
@@ -109,15 +109,15 @@ describe("import boundaries", () => {
       "document-models/ticket/v1/reducer.ts": [
         'import { a } from "../../../ui/strings/en.ts";',
         'import { b } from "processors/allocator";',
-        'export { c } from "../../../subgraphs/ticket-landia/schema.ts";',
+        'export { c } from "../../../subgraphs/issueyard/schema.ts";',
         'import { d } from "../../../scalars/json-text/index.ts";',
-        'import { e } from "@ticket-landia/filters";',
+        'import { e } from "@issueyard/filters";',
         'import { f } from "document-model";',
       ].join("\n"),
       "packages/filters/src/index.ts": [
         'import { g } from "../../../document-models/ticket/index.ts";',
-        'import { h } from "ticket-landia/document-models";',
-        'import { i } from "@ticket-landia/activity";',
+        'import { h } from "issueyard/document-models";',
+        'import { i } from "@issueyard/activity";',
         'import { j } from "../../activity/src/index.ts";',
       ].join("\n"),
     });
@@ -164,7 +164,7 @@ describe("import boundaries", () => {
         "export default { port: process.env.PORT };",
       ].join("\n"),
       "hosts/desktop/plugins/bootstrap.js":
-        'process.env.TICKET_LANDIA_DESKTOP = "1";',
+        'process.env.ISSUEYARD_DESKTOP = "1";',
     });
     expect(checkImportBoundaries(root).failures).toEqual([
       expect.stringMatching(

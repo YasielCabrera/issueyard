@@ -1,5 +1,5 @@
 /**
- * `ticket-landia-mcp` (10 "The bridge"): `pair` authorizes this machine for
+ * `issueyard-mcp` (10 "The bridge"): `pair` authorizes this machine for
  * one workspace, `serve` is a stdio MCP server any MCP client starts.
  */
 import { createInterface } from "node:readline";
@@ -49,8 +49,8 @@ const text = (flags: Flags, name: string) => {
 };
 
 const USAGE = `Usage:
-  ticket-landia-mcp pair <server URL> [--workspace <slug>]
-  ticket-landia-mcp serve [--workspace <slug>] [--project <key>] [--label <text>]`;
+  issueyard-mcp pair <server URL> [--workspace <slug>]
+  issueyard-mcp serve [--workspace <slug>] [--project <key>] [--label <text>]`;
 
 async function ask(question: string): Promise<string> {
   const lines = createInterface({ input: process.stdin, terminal: false });
@@ -85,11 +85,11 @@ async function pair(
   }
   process.stderr.write(`Pairing with ${new URL(base).origin}\n`);
   const code = (
-    text(flags, "code") ?? (await ask("Pairing code from ticket-landia: "))
+    text(flags, "code") ?? (await ask("Pairing code from issueyard: "))
   ).toUpperCase();
   const { crypto, keys } = await agentCrypto();
   process.stderr.write(
-    `This agent's key fingerprint is ${fingerprint(crypto.did)}. Check that ticket-landia shows the same before you approve.\n`,
+    `This agent's key fingerprint is ${fingerprint(crypto.did)}. Check that issueyard shows the same before you approve.\n`,
   );
   const claimed = await claimPairing(url, {
     code,
@@ -102,7 +102,7 @@ async function pair(
     return 1;
   }
   process.stderr.write(
-    "Waiting for approval in ticket-landia (Settings → Agents)…\n",
+    "Waiting for approval in issueyard (Settings → Agents)…\n",
   );
   const interval = Number(text(flags, "poll-ms") ?? 2000);
   const deadline = Date.now() + 10 * 60 * 1000;
@@ -136,11 +136,11 @@ async function pair(
       const project = poll.projects[0]?.key;
       const config = {
         mcpServers: {
-          "ticket-landia": {
+          issueyard: {
             command: "npx",
             args: [
               "-y",
-              "ticket-landia-mcp",
+              "issueyard-mcp",
               "serve",
               "--workspace",
               poll.workspace.slug,
@@ -163,7 +163,7 @@ async function pair(
       process.stderr.write(
         poll.status === "rejected"
           ? "The member rejected this pairing.\n"
-          : "The pairing code expired. Start a new pairing in ticket-landia.\n",
+          : "The pairing code expired. Start a new pairing in issueyard.\n",
       );
       return 1;
     }
@@ -178,7 +178,7 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
   if (!slug) {
     process.stderr.write(
       paired.length === 0
-        ? "This machine isn't paired with a workspace. Run ticket-landia-mcp pair first.\n"
+        ? "This machine isn't paired with a workspace. Run issueyard-mcp pair first.\n"
         : `Paired with ${paired.join(", ")}: name one with --workspace.\n`,
     );
     return 2;
@@ -186,7 +186,7 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
   const connection = loadConnection(options, slug);
   if (!connection) {
     process.stderr.write(
-      `This machine isn't paired with ${slug}. Run ticket-landia-mcp pair.\n`,
+      `This machine isn't paired with ${slug}. Run issueyard-mcp pair.\n`,
     );
     return 2;
   }

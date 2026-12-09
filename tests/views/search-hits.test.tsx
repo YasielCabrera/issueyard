@@ -89,7 +89,7 @@ describe("search results in the palette", () => {
   // AC 06-37
   it("with degraded search, keeps the title match first, shows the snippet, and marks the query's words itself", async () => {
     const index = new FakeIndexApi();
-    // The degraded path (subgraphs/ticket-landia/degraded-search.test.ts)
+    // The degraded path (subgraphs/issueyard/degraded-search.test.ts)
     // ranks title matches first and returns no marks.
     index.hits = [
       {

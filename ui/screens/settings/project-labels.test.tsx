@@ -14,7 +14,7 @@ afterEach(cleanup);
 const AT = "2026-12-01T10:00:00.000Z";
 
 function labelled() {
-  return apply(Project, project({ key: "TL" }), [
+  return apply(Project, project({ key: "IY" }), [
     Project.actions.createLabelGroup({
       id: "g1",
       name: "Area",

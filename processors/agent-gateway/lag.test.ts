@@ -53,7 +53,7 @@ describe("the index lag a list checks", () => {
         },
         context: {
           documentId: "ticket-1",
-          documentType: "ticket-landia/ticket",
+          documentType: "issueyard/ticket",
           scope: "global",
         },
       }) as unknown as OperationWithContext;

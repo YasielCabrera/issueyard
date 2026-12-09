@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-/** `${userData}/.ph/ticket-landia/install.json`, the file the bootstrap plugin reads at start. */
+/** `${userData}/.ph/issueyard/install.json`, the file the bootstrap plugin reads at start. */
 export type InstallRecord = {
   address: string;
   claimedAt: string;
@@ -21,11 +21,7 @@ export type ClaimOutcome =
   | { kind: "other"; record: InstallRecord };
 
 export function installDir(env: NodeJS.ProcessEnv = process.env): string {
-  return path.join(
-    env.PH_USER_DATA_DIR || process.cwd(),
-    ".ph",
-    "ticket-landia",
-  );
+  return path.join(env.PH_USER_DATA_DIR || process.cwd(), ".ph", "issueyard");
 }
 
 function readRecord(file: string): InstallRecord {
@@ -93,7 +89,7 @@ function errorResponse(
 }
 
 /**
- * `POST /api/ticket-landia/bootstrap/claim` (spec 15, step 6). The route is
+ * `POST /api/issueyard/bootstrap/claim` (spec 15, step 6). The route is
  * registered with `auth: "renown"`, so the Switchboard has verified the
  * bearer token before this runs and `caller` is `ctx.user`.
  *

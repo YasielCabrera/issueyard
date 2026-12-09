@@ -1,6 +1,6 @@
 # GitHub sync
 
-This spec covers how ticket-landia connects to GitHub, binds repositories to projects, imports GitHub issues, keeps tickets and GitHub issues in step in both directions, publishes native tickets as GitHub issues, and links pull requests to tickets. Types and operation names come from [03-domain-model.md](03-domain-model.md). Ticket fields, statuses and comments are in [05-tickets.md](05-tickets.md).
+This spec covers how Issueyard connects to GitHub, binds repositories to projects, imports GitHub issues, keeps tickets and GitHub issues in step in both directions, publishes native tickets as GitHub issues, and links pull requests to tickets. Types and operation names come from [03-domain-model.md](03-domain-model.md). Ticket fields, statuses and comments are in [05-tickets.md](05-tickets.md).
 
 ## Summary
 
@@ -21,10 +21,10 @@ This spec covers how ticket-landia connects to GitHub, binds repositories to pro
 
 The product owner creates two things ([13](13-open-questions.md#prerequisites)):
 
-- A development GitHub App with the settings in [The ticket-landia GitHub App](#the-ticket-landia-github-app-local-default), whose client id the development builds ship.
+- A development GitHub App with the settings in [The Issueyard GitHub App](#the-issueyard-github-app-local-default), whose client id the development builds ship.
 - A sandbox GitHub organization with the app installed, for the nightly suite ([16](16-testing-and-verification.md#shared-harnesses)).
 
-Neither blocks M3 (decided 2026-12-03). Until the app exists, `github.appClientId` is empty, device flow is hidden, and development and recordings use the `GH_CLI` token source ([Token sources](#token-sources)). Until the organization exists, the private repository `YasielCabrera/ticket-landia-sandbox` is the sandbox.
+Neither blocks M3 (decided 2026-12-03). Until the app exists, `github.appClientId` is empty, device flow is hidden, and development and recordings use the `GH_CLI` token source ([Token sources](#token-sources)). Until the organization exists, the private repository `YasielCabrera/issueyard-sandbox` is the sandbox.
 
 The production app, its owner and its client id are needed before M7, because the desktop release ships that client id.
 
@@ -34,12 +34,12 @@ A `GitHubConnection` in the workspace document names an account and points at a 
 
 | `GitHubAuthKind` | How it is obtained | Refresh | Typical use |
 |---|---|---|---|
-| `APP_USER` | Device flow against the ticket-landia GitHub App (default) | Every 8 h, automatic | Desktop sync; a member's own comments everywhere |
+| `APP_USER` | Device flow against the Issueyard GitHub App (default) | Every 8 h, automatic | Desktop sync; a member's own comments everywhere |
 | `GH_CLI` | `gh auth token --hostname <host> [--user <login>]`, run by the Switchboard when needed | Re-read every 5 min and after a 401 | Desktop fallback when the app can't be installed on an org |
 | `PERSONAL_TOKEN` | Pasted fine-grained or classic token, or `GH_TOKEN` / `GITHUB_TOKEN` in the Switchboard's environment | None; replaced by hand | GitHub Enterprise; orgs that block apps |
 | `APP_INSTALLATION` | The team's own GitHub App: JWT signed with its private key, exchanged for a 1 h installation token | Before expiry, automatic | Hosted Switchboards: background sync and webhooks (M8) |
 
-`GH_CLI` and environment tokens only make sense where the Switchboard runs on the user's machine; the hosted Switchboard hides them. `host` is `github.com` unless `TICKET_LANDIA_GITHUB_HOSTS` allowlists it, `env:` refs come from an allowlist, `gh` runs through `execFile` with an argument array, and redirects are followed only on the same host ([14 §7](14-security.md#7-github-integration-hardening)).
+`GH_CLI` and environment tokens only make sense where the Switchboard runs on the user's machine; the hosted Switchboard hides them. `host` is `github.com` unless `ISSUEYARD_GITHUB_HOSTS` allowlists it, `env:` refs come from an allowlist, `gh` runs through `execFile` with an argument array, and redirects are followed only on the same host ([14 §7](14-security.md#7-github-integration-hardening)).
 
 ### Token sources
 
@@ -53,9 +53,9 @@ The **Connect GitHub** dialog offers the sources this Switchboard can use, in th
 
 A hosted Switchboard has no local `gh` and offers only the last two, plus app installations in M8.
 
-### The ticket-landia GitHub App (local default)
+### The Issueyard GitHub App (local default)
 
-The ticket-landia maintainers register one public GitHub App on github.com with these settings. Who owns it is an open prerequisite ([Prerequisites](#prerequisites)).
+The Issueyard maintainers register one public GitHub App on github.com with these settings. Who owns it is an open prerequisite ([Prerequisites](#prerequisites)).
 
 | Setting | Value |
 |---|---|
@@ -65,22 +65,22 @@ The ticket-landia maintainers register one public GitHub App on github.com with 
 | Repository permissions | Issues: read and write. Pull requests: read. Metadata: read (mandatory). |
 | Where it can be installed | Any account |
 
-The Switchboard config ships `github.appClientId` and `github.appSlug` (for install links); `TICKET_LANDIA_GITHUB_CLIENT_ID` and `TICKET_LANDIA_GITHUB_APP_SLUG` override them, for example to point a hosted deployment at the team's own app. Device flow sign-in is offered for `github.com` only in v1.
+The Switchboard config ships `github.appClientId` and `github.appSlug` (for install links); `ISSUEYARD_GITHUB_CLIENT_ID` and `ISSUEYARD_GITHUB_APP_SLUG` override them, for example to point a hosted deployment at the team's own app. Device flow sign-in is offered for `github.com` only in v1.
 
 **Grants.** Every way of obtaining a token ends in a grant: the token store's record that one caller may turn one stored secret into a connection. A grant holds `{grantId, callerAddress, secretRef, host, kind, accountLogin, githubUserId}`, lasts 10 minutes and is spent by one `addGitHubConnection`. The client sees only `grantId` and `accountLogin`, so a `secretRef` never comes from a client.
 
-**Device flow**, run by the routes under `/api/ticket-landia/github/device` ([Routes and mutations](#routes-and-mutations); the caller must be a workspace member). The routes store the token and answer a grant. They write no document: the connection is recorded by the `addGitHubConnection` mutation in step 5.
+**Device flow**, run by the routes under `/api/issueyard/github/device` ([Routes and mutations](#routes-and-mutations); the caller must be a workspace member). The routes store the token and answer a grant. They write no document: the connection is recorded by the `addGitHubConnection` mutation in step 5.
 
 1. **Connect GitHub** calls `POST …/device/start`. The Switchboard posts `client_id` to `https://github.com/login/device/code` and returns `{attemptId, userCode, verificationUri, expiresAt, interval}`. Codes last 15 min.
 2. The dialog shows the code with **Copy and open**, which copies it and opens `https://github.com/login/device`.
 3. The Switchboard polls `https://github.com/login/oauth/access_token` with `client_id`, `device_code` and `grant_type=urn:ietf:params:oauth:grant-type:device_code` at the returned `interval` (default 5 s), adding 5 s on `slow_down`. `access_denied` and `expired_token` end the attempt with a message. Starting again cancels an earlier attempt for the same caller. Meanwhile the dialog polls `GET …/device/<attemptId>`, which answers `{status: pending | denied | expired | done}`.
 4. On success the Switchboard calls `GET /user` and writes `{accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, login, userId}` to the token store under a new `secretRef` owned by the caller's address, and makes a grant for it. The poll route then answers `{status: done, grantId, accountLogin}`. The token itself never leaves the Switchboard.
 5. Connect calls the `addGitHubConnection {workspaceId, id, grantId}` mutation ([18](18-index-api.md#administrative-mutations)) with a new connection `id`. The mutation checks that the caller is a member and completed that grant, and dispatches as the bot `ADD_GITHUB_CONNECTION {connection: {id, host, kind: APP_USER, accountLogin, ownerAddress: caller, secretRef, createdAt}}` with the values of the grant. Connect then calls `setMemberGitHub {workspaceId, connectionId: id}`, which dispatches `SET_MEMBER_GITHUB {address: caller, githubLogin, githubUserId}` with the login and user id GitHub reported for that token. Neither value comes from an argument.
-6. The dialog lists the installations the token reaches (`GET /user/installations`) and their repositories, through the picker routes. If none is installed, the dialog ends with **Install ticket-landia on GitHub** (`https://github.com/apps/<slug>/installations/new`) and a **Check again** button, which calls the same picker route with `refresh=true`.
+6. The dialog lists the installations the token reaches (`GET /user/installations`) and their repositories, through the picker routes. If none is installed, the dialog ends with **Install Issueyard on GitHub** (`https://github.com/apps/<slug>/installations/new`) and a **Check again** button, which calls the same picker route with `refresh=true`.
 
 A member who already has a token for the same host on this Switchboard, from another workspace, gets a connection that reuses the same `secretRef` without a new device flow: the dialog lists the caller's stored secrets (`GET …/github/secrets`), asks for a grant on the chosen one (`POST …/github/grants`) and calls `addGitHubConnection` with it. The token store counts how many `GitHubConnection`s, across the Switchboard's workspaces, reference each `secretRef`.
 
-**Who adds and removes connections.** `ADD_GITHUB_CONNECTION` and `REMOVE_GITHUB_CONNECTION` are bot-only. Both run through mutations that check the caller first ([03](03-domain-model.md#workspace-ticket-landiaworkspace)):
+**Who adds and removes connections.** `ADD_GITHUB_CONNECTION` and `REMOVE_GITHUB_CONNECTION` are bot-only. Both run through mutations that check the caller first ([03](03-domain-model.md#workspace-issueyardworkspace)):
 
 | Mutation | Caller | Effect |
 |---|---|---|
@@ -99,9 +99,9 @@ Removing a connection is never refused because a repository uses it. A repositor
 
 **What shipping only a client id means:**
 
-- The client id is public by design. Anyone can start a device flow with it, and GitHub shows "ticket-landia" on the approval page. The dialog says: "Only enter a code that ticket-landia showed you just now."
+- The client id is public by design. Anyone can start a device flow with it, and GitHub shows "Issueyard" on the approval page. The dialog says: "Only enter a code that Issueyard showed you just now."
 - The refresh token alone can mint access tokens for 6 months, so it is as sensitive as a password. The secret store file is readable only by the Switchboard's OS user, and tokens are never logged.
-- The app can't revoke a token itself: GitHub's revoke endpoints require the client secret. **Disconnect** calls `removeGitHubConnection`, which removes the connection in this workspace only. The token store deletes the secret when no connection references it any more; while others do, the dialog names the workspaces that still use the token. The dialog links to `https://github.com/settings/apps/authorizations` with "To revoke access on GitHub too, click Revoke next to ticket-landia."
+- The app can't revoke a token itself: GitHub's revoke endpoints require the client secret. **Disconnect** calls `removeGitHubConnection`, which removes the connection in this workspace only. The token store deletes the secret when no connection references it any more; while others do, the dialog names the workspaces that still use the token. The dialog links to `https://github.com/settings/apps/authorizations` with "To revoke access on GitHub too, click Revoke next to Issueyard."
 - A user token reaches only repositories where the app is installed **and** the user has access. Org owners may have to approve the installation. Members of orgs that won't install it use `GH_CLI` or a personal token.
 - A user token shares the user's own limit of 5,000 requests per hour with every other app and token of that user. The [rate budget](#rate-limits-and-backoff) is sized for that.
 
@@ -117,7 +117,7 @@ The first two come from `GET …/github/local-accounts`, which a hosted Switchbo
 
 ### Hosted Switchboards
 
-This section ships in M8. A hosted Switchboard uses the team's own GitHub App, because installation tokens need the app's private key and webhook deliveries go to the one URL in the app's settings. The admin registers an app with the permissions above, device flow enabled, webhook on, and subscriptions to **Issues**, **Issue comment**, **Pull request** and **Repository**, then sets `TICKET_LANDIA_GITHUB_APP_ID`, `TICKET_LANDIA_GITHUB_CLIENT_ID`, `TICKET_LANDIA_GITHUB_PRIVATE_KEY` and `TICKET_LANDIA_GITHUB_WEBHOOK_SECRET` on the Switchboard.
+This section ships in M8. A hosted Switchboard uses the team's own GitHub App, because installation tokens need the app's private key and webhook deliveries go to the one URL in the app's settings. The admin registers an app with the permissions above, device flow enabled, webhook on, and subscriptions to **Issues**, **Issue comment**, **Pull request** and **Repository**, then sets `ISSUEYARD_GITHUB_APP_ID`, `ISSUEYARD_GITHUB_CLIENT_ID`, `ISSUEYARD_GITHUB_PRIVATE_KEY` and `ISSUEYARD_GITHUB_WEBHOOK_SECRET` on the Switchboard.
 
 - **Settings → GitHub → Add installation** lists the app's installations (`GET …/github/app/installations`, which calls GitHub's `GET /app/installations`). An admin picks one, Connect asks for a grant on it (`POST …/github/grants`) and calls `addGitHubConnection`, which dispatches `ADD_GITHUB_CONNECTION` with `kind: APP_INSTALLATION` and `accountLogin: <org>`. Its `secretRef` names the installation id; the private key stays in the environment.
 - Background sync, field pushes and publishing use the installation token, which has its own limit (5,000 per hour, rising with repositories and users up to 12,500). Changes appear on GitHub as `<app>[bot]`.
@@ -129,7 +129,7 @@ Members' tokens on a hosted Switchboard live on that server. The Connect GitHub 
 
 A GitHub App has one webhook URL, so the team's app has **one endpoint per Switchboard**, and the Switchboard routes each delivery to the workspaces and repositories it concerns.
 
-1. **Register.** The github-sync factory calls `module.http.webhooks.register` for one family, `github`, with `methods: ["POST"]`, `verify: { scheme: "hmac-prefixed", secret: TICKET_LANDIA_GITHUB_WEBHOOK_SECRET }` (`x-hub-signature-256`, `sha256=<digest>`, failing closed), `dedupe: { field: { header: "x-github-delivery" } }` with the default 300 s window, and the default 1 MiB body cap. `register` replaces a family of the same name, so the call is safe each time the factory runs.
+1. **Register.** The github-sync factory calls `module.http.webhooks.register` for one family, `github`, with `methods: ["POST"]`, `verify: { scheme: "hmac-prefixed", secret: ISSUEYARD_GITHUB_WEBHOOK_SECRET }` (`x-hub-signature-256`, `sha256=<digest>`, failing closed), `dedupe: { field: { header: "x-github-delivery" } }` with the default 300 s window, and the default 1 MiB body cap. `register` replaces a family of the same name, so the call is safe each time the factory runs.
 2. **The app's endpoint** is `endpointFor("app")`. Settings → GitHub shows its URL (`PUBLIC_URL` + `/webhooks/<token>`) for the admin to paste into the app's settings. **Rotate** revokes the endpoint and makes a new one, and the admin pastes the new URL.
 3. **Route a delivery.** The handler reads `installation.id` and `repository.id` from the payload:
    1. Find the `APP_INSTALLATION` connections on this Switchboard whose installation id equals `installation.id`. None: answer `200` and drop the delivery.
@@ -191,7 +191,7 @@ Tickets stopped for the reason `USER` stay stopped. The initial import of the ne
 
 `SyncMode` covers GitHub issues and comments. Pull request linking runs for every bound repository whatever the mode.
 
-| Mode | GitHub → ticket-landia | ticket-landia → GitHub |
+| Mode | GitHub → Issueyard | Issueyard → GitHub |
 |---|---|---|
 | `OFF` | Nothing. Linked tickets keep their link and show "Sync off". | Nothing |
 | `IMPORT` | New GitHub issues become tickets; title, description, labels, assignees, state and comments follow GitHub | Nothing. `IMPORT` never sends a write request. Title and description are read-only in the UI and MCP; local label, assignee and status changes stay local and survive the set merge. |
@@ -319,7 +319,7 @@ The reducer applies it in this order:
 5. Set `state`, `stateReason` and, when present, `owner`, `name` and `url`. They show what GitHub says and take part in no merge.
 6. Set `github.remoteUpdatedAt` and `syncedAt` only when every guard in the input held. When one failed, `remoteUpdatedAt` keeps its old value, so the GitHub issue still counts as newer and the merge procedure handles it again.
 
-Applying a description sets `descriptionRevisionId` to the input's `revisionId`, which github-sync makes because reducers never create revision ids, and bumps the `descriptionRevision` counter ([03](03-domain-model.md#ticket-ticket-landiaticket)), so an open editor shows its Reload / Keep mine banner. An inbound reopen of an archived ticket also dispatches `RESTORE`.
+Applying a description sets `descriptionRevisionId` to the input's `revisionId`, which github-sync makes because reducers never create revision ids, and bumps the `descriptionRevision` counter ([03](03-domain-model.md#ticket-issueyardticket)), so an open editor shows its Reload / Keep mine banner. An inbound reopen of an archived ticket also dispatches `RESTORE`.
 
 ### Comments inbound
 
@@ -331,9 +331,9 @@ Applying a description sets `descriptionRevisionId` to the input's `revisionId`,
 | Unknown | `IMPORT_REMOTE_COMMENT {id, body, internal: false, at: created_at, github}` where `id` is a UUID v5 of `<githubRepoId>:<commentId>`, so a repeated dispatch is a no-op |
 | Deleted (webhook, deep check, or ticket Refresh) | `APPLY_REMOTE_COMMENT_DELETE {id}` |
 
-The body hash is the SHA-256 of the comment body exactly as GitHub holds it, with line endings normalized to `\n`. For a comment ticket-landia posted, that is the decorated body as sent, with its attribution line, reply quote and marker ([Comments outbound](#comments-outbound)); `syncedBodyHash` stores the same hash, so an untouched comment always compares equal. `parseComment()` turns a remote body back into the local one: it strips the attribution line, the reply quote and the marker, then applies `parse()` ([Body rendering](#body-rendering)). A body that someone edited on GitHub so that a decoration no longer matches keeps that text.
+The body hash is the SHA-256 of the comment body exactly as GitHub holds it, with line endings normalized to `\n`. For a comment Issueyard posted, that is the decorated body as sent, with its attribution line, reply quote and marker ([Comments outbound](#comments-outbound)); `syncedBodyHash` stores the same hash, so an untouched comment always compares equal. `parseComment()` turns a remote body back into the local one: it strips the attribution line, the reply quote and the marker, then applies `parse()` ([Body rendering](#body-rendering)). A body that someone edited on GitHub so that a decoration no longer matches keeps that text.
 
-These three operations are bot-only ([03](03-domain-model.md#ticket-ticket-landiaticket)); `ADD_COMMENT`, `EDIT_COMMENT` and `DELETE_COMMENT` stay with comment authors. `IMPORT_REMOTE_COMMENT` sets `author` to the bot actor with `githubLogin` set to the comment's GitHub author; the UI shows the member mapped to that login, else `@login`. Replies don't exist on GitHub, so inbound comments are always top level.
+These three operations are bot-only ([03](03-domain-model.md#ticket-issueyardticket)); `ADD_COMMENT`, `EDIT_COMMENT` and `DELETE_COMMENT` stay with comment authors. `IMPORT_REMOTE_COMMENT` sets `author` to the bot actor with `githubLogin` set to the comment's GitHub author; the UI shows the member mapped to that login, else `@login`. Replies don't exist on GitHub, so inbound comments are always top level.
 
 Comment deletions don't show in the comments list. They are found by webhooks on hosted Switchboards, by **Refresh** on a ticket (lists that GitHub issue's comments), and by a deep check that re-lists the comments of each tracked open GitHub issue at most once a day, at most one request per second, all conditional.
 
@@ -375,7 +375,7 @@ Processors and timers deliver at least once. Every inbound effect is safe to rep
 - Ticket creation is keyed by the link row and checked against the index.
 - Watermarks only move after the item is applied. The PR watermark moves only after a full pass.
 - A merge that changes nothing writes no operation; it only moves `seenUpdatedAt` in the cursor table. Losing that table costs one repeated merge per GitHub issue, which again changes nothing.
-- `SET_SYNC_STATUS` is dispatched only when a repository's `lastError` appears, changes or clears, with `lastSyncedAt` and `openGitHubIssueCount` as of that moment, so the project document grows neither with polls nor with time ([03](03-domain-model.md#project-ticket-landiaproject), D9). The live "Synced 40 s ago" and the live open-issue count come from `GET /api/ticket-landia/github/status`.
+- `SET_SYNC_STATUS` is dispatched only when a repository's `lastError` appears, changes or clears, with `lastSyncedAt` and `openGitHubIssueCount` as of that moment, so the project document grows neither with polls nor with time ([03](03-domain-model.md#project-issueyardproject), D9). The live "Synced 40 s ago" and the live open-issue count come from `GET /api/issueyard/github/status`.
 
 ## Outbound sync
 
@@ -417,7 +417,7 @@ The route's check is the main one. github-sync repeats it, because an agent's ke
 3. Otherwise, for a non-internal `ADD_COMMENT`, `EDIT_COMMENT` or `DELETE_COMMENT`: don't post, edit or delete on GitHub. For `REQUEST_PUBLISH`: don't publish.
 4. The ticket shows "Not sent to GitHub: changed by an agent that may not post" with **Send to GitHub**. A hold on a field ends when a member's operation changes that field, or when a member clicks **Send to GitHub**, which calls the Retry route.
 
-**Automation that an agent sets off (D29).** An agent can't move a tracked ticket across the closed line itself, but two automations can do it on the back of an agent's operation: the merge move, when an agent links a pull request that is already merged ([Automation](#automation)), and the sub-ticket rules, when an agent closes a native parent whose children are tracked ([05](05-tickets.md#sub-tickets)). The automation still moves the ticket in ticket-landia. When the operation that set the move off was signed by an agent's key, the automation calls `enqueuePush` with the state held: `state` goes into `heldFields` with `holdReason: AGENT_AUTOMATION`, nothing is sent, and the ticket shows "Not sent to GitHub: closed by automation after an agent's change" with **Send to GitHub**. The hold follows a cascade, so a move set off by a held move is held too. This applies to every agent, whatever its switch says, like the closed line itself. Automation tells the two merge cases apart by the link's first snapshot: an agent's `tl_ticket_link` adds the link with no snapshot state, and when github-sync's first `UPDATE_LINK_SNAPSHOT` of that link already says `merged`, the PR merged before the agent linked it. A merge move that follows a later change on GitHub (the pull request merges after the agent linked it) was set off by github-sync's snapshot update and not by the agent, and pushes as usual.
+**Automation that an agent sets off (D29).** An agent can't move a tracked ticket across the closed line itself, but two automations can do it on the back of an agent's operation: the merge move, when an agent links a pull request that is already merged ([Automation](#automation)), and the sub-ticket rules, when an agent closes a native parent whose children are tracked ([05](05-tickets.md#sub-tickets)). The automation still moves the ticket in Issueyard. When the operation that set the move off was signed by an agent's key, the automation calls `enqueuePush` with the state held: `state` goes into `heldFields` with `holdReason: AGENT_AUTOMATION`, nothing is sent, and the ticket shows "Not sent to GitHub: closed by automation after an agent's change" with **Send to GitHub**. The hold follows a cascade, so a move set off by a held move is held too. This applies to every agent, whatever its switch says, like the closed line itself. Automation tells the two merge cases apart by the link's first snapshot: an agent's `iy_ticket_link` adds the link with no snapshot state, and when github-sync's first `UPDATE_LINK_SNAPSHOT` of that link already says `merged`, the PR merged before the agent linked it. A merge move that follows a later change on GitHub (the pull request merges after the agent linked it) was set off by github-sync's snapshot update and not by the agent, and pushes as usual.
 
 ### Push queue
 
@@ -478,13 +478,13 @@ Only non-internal comments on tracked `TWO_WAY` tickets go out.
 | Agent that may post to GitHub ([Agents and GitHub](#agents-and-github)) | The token of the human it acts for; body ends with "*Posted by Claude Code for Alice*" (agent label and member name). If that human has no connection, the rows below apply. | As for that human |
 | Agent that may not | Not posted | Local only |
 | Member without a connection, repository connection is `APP_INSTALLATION` | Posted as the app, first line "**Alice Smith** wrote:" | Same token |
-| Member without a connection, other cases | Not posted. The comment shows "Only in ticket-landia · Connect GitHub to post it". After the author connects, their unposted comments from the last 7 days are offered for posting. | Local only |
+| Member without a connection, other cases | Not posted. The comment shows "Only in Issueyard · Connect GitHub to post it". After the author connects, their unposted comments from the last 7 days are offered for posting. | Local only |
 
 Rules:
 
 - Comment operations queue one row per comment, due 2 s later; edits within 10 s coalesce. A ticket's pending publish goes first.
 - The body sent is the **decorated body**, built in this order: the attribution line "**Alice Smith** wrote:" when the app posts for a member; the reply quote; `render(body)`; the agent attribution line; the marker.
-- Every pushed comment ends with the marker `<!-- ticket-landia:comment=<workspaceId>/<commentId> -->`.
+- Every pushed comment ends with the marker `<!-- issueyard:comment=<workspaceId>/<commentId> -->`.
 - **Posting once.** Before the `POST`, the worker records the attempt time on the comment's queue row. When a row already has an attempt time (the last try failed, timed out or was cut by a crash), the worker first lists the GitHub issue's comments with `GET …/issues/{n}/comments?since=<attempt time − 1 min>` and looks for this comment's marker. Found: it adopts that comment with `MARK_PUSHED` and sends no `POST`. Not found: it records a new attempt time and posts. Inbound sync adopts by marker too ([Comments inbound](#comments-inbound)), so whichever sees the comment first links it.
 - `MARK_PUSHED {comment: {id, github: {commentId, url, authorLogin, syncedBodyHash}}}` records the link. `syncedBodyHash` is the SHA-256 of the decorated body as sent, marker included, with line endings normalized to `\n`. It is the hash inbound sync computes for the same comment, and `parseComment()` removes the decorations when a remote edit comes back.
 - Replies post as top-level comments starting with "> Replying to @bob: <first line>".
@@ -494,26 +494,26 @@ Rules:
 
 ### Body rendering
 
-Descriptions and comments are Markdown on both sides. `render()` turns local Markdown into what GitHub gets; `parse()` turns it back. Parts that only make sense in ticket-landia are wrapped so a round trip restores them exactly:
+Descriptions and comments are Markdown on both sides. `render()` turns local Markdown into what GitHub gets; `parse()` turns it back. Parts that only make sense in Issueyard are wrapped so a round trip restores them exactly:
 
 ```text
-<!-- ticket-landia:file=k3JxQ9… -->[design.png](https://tl.acme.dev/file/k3JxQ9…)<!-- /ticket-landia -->
+<!-- issueyard:file=k3JxQ9… -->[design.png](https://iy.acme.dev/file/k3JxQ9…)<!-- /issueyard -->
 ```
 
-- Attachment images and links, and member and agent mentions, are wrapped. GitHub keeps HTML comments in the body source. A mention's wrapper (`ticket-landia:md`) holds the mention's own Markdown. An attachment's wrapper (`ticket-landia:file`) holds only an opaque id. The visible stand-in is:
+- Attachment images and links, and member and agent mentions, are wrapped. GitHub keeps HTML comments in the body source. A mention's wrapper (`issueyard:md`) holds the mention's own Markdown. An attachment's wrapper (`issueyard:file`) holds only an opaque id. The visible stand-in is:
   - for an attachment, a link named after the file (see below);
   - for a member mention, `@githubLogin` when the member has a linked GitHub login, so GitHub notifies them; otherwise the display name without `@`;
   - for an agent mention, the agent's label without `@`.
 - **An attachment ref never goes to GitHub.** `attachment://v1:<sha256>` holds the file's hash, and the hash is a capability: anyone who learns it can put it in a document of their own and read the bytes through that document ([14](14-security.md)). `render()` therefore writes an opaque id in both the wrapper and the stand-in:
   1. For each attachment image or link in the body, github-sync looks up, or creates, a row in its private `attachment_links` table: a random 128-bit id, the workspace, the ticket, the attachment ref and the Markdown fragment it replaces.
   2. The wrapper holds that id and nothing else.
-  3. The stand-in is a link to `<TICKET_LANDIA_CONNECT_URL>/file/<opaque id>`, named after the file. That Connect route ([12 §6](12-design-system.md#6-route-map)) asks the owner which ticket the id belongs to (`GET files/<opaque id>` in [Routes and mutations](#routes-and-mutations), with the reader's token) and opens that ticket, where a signed-in reader sees the file. The id alone serves no bytes, and no route answers it without a token. A Switchboard without `TICKET_LANDIA_CONNECT_URL`, which is every desktop, writes the file name and "(attachment in ticket-landia)" in place of the link, so the link form arrives with the hosted shape in M8.
+  3. The stand-in is a link to `<ISSUEYARD_CONNECT_URL>/file/<opaque id>`, named after the file. That Connect route ([12 §6](12-design-system.md#6-route-map)) asks the owner which ticket the id belongs to (`GET files/<opaque id>` in [Routes and mutations](#routes-and-mutations), with the reader's token) and opens that ticket, where a signed-in reader sees the file. The id alone serves no bytes, and no route answers it without a token. A Switchboard without `ISSUEYARD_CONNECT_URL`, which is every desktop, writes the file name and "(attachment in Issueyard)" in place of the link, so the link form arrives with the hosted shape in M8.
   4. `parse()` puts the row's Markdown fragment back in place of the wrapper. An id the table doesn't know keeps the visible stand-in as plain text.
 
   `attachment_links` can't be rebuilt from documents, so it belongs in the Switchboard database backup ([03](03-domain-model.md#switchboard-private-tables)). The same rule and table serve comment bodies.
 - The [three-way merge](#three-way-merge) compares this rewritten text, through `bodyHash` below, not the stored Markdown. [Notifications](11-notifications-and-dashboards.md#mentions) points here for the mention rule.
 - If someone edits the stand-in on GitHub, `parse()` keeps the edited text and drops the wrapper.
-- Ticket refs (`TL-42`) are plain text. `#123` and `@login` from GitHub stay as written.
+- Ticket refs (`IY-42`) are plain text. `#123` and `@login` from GitHub stay as written.
 - Image URLs on GitHub stay remote URLs. Images in private repositories need a GitHub session to load.
 - **`SyncBase.bodyHash`** is the SHA-256 of the description's **hash form**, a text that depends on neither a member's GitHub login nor the Switchboard's URL:
   1. Start from the local Markdown. For a remote body, that is `parse(body)`.
@@ -542,7 +542,7 @@ The publish worker:
 1. Waits until the ticket has had no edits for 30 s, at most 2 min after the request. A ticket that has been quiet for 30 s when the request arrives publishes at once.
 2. Creates missing labels.
 3. If an earlier attempt started and didn't finish, lists GitHub issues of the repository updated since that attempt and looks for this ticket's marker; if found, adopts that GitHub issue and skips to step 6.
-4. Records the attempt, then `POST /repos/{o}/{r}/issues` with `title`, `render(description)` plus `<!-- ticket-landia:ticket=<workspaceId>/<ticketId> -->`, `labels` and `assignees` (mapped logins, at most 10).
+4. Records the attempt, then `POST /repos/{o}/{r}/issues` with `title`, `render(description)` plus `<!-- issueyard:ticket=<workspaceId>/<ticketId> -->`, `labels` and `assignees` (mapped logins, at most 10).
 5. If the ticket's status is in a closed category, `PATCH` the state and reason.
 6. Dispatches `LINK_GITHUB_ISSUE` (bot, keep `LOCAL`) with the GitHub issue's snapshot and `base` set to the values sent. This clears the publish request.
 
@@ -688,22 +688,22 @@ A PR references a ticket through its head branch or through words in its title a
 
 | Source | Pattern | Kind |
 |---|---|---|
-| Branch name (`head.ref`) | `(?<=^\|/)([A-Za-z][A-Za-z0-9]*-\d+)(?=$\|[-_/])`, for example `alice/tl-42-fix-login` | Closing |
+| Branch name (`head.ref`) | `(?<=^\|/)([A-Za-z][A-Za-z0-9]*-\d+)(?=$\|[-_/])`, for example `alice/iy-42-fix-login` | Closing |
 | Closing words | close, closes, closed, closing, fix, fixes, fixed, fixing, resolve, resolves, resolved, resolving, complete, completes, completed, completing, implement, implements, implemented, implementing | Closing |
 | Non-closing words | ref, refs, references, part of, related to, relates to, contributes to, toward, towards | Non-closing |
 | Skip words | skip, ignore | Removes the automation link and suppresses automation for that ticket and PR ([Automation](#automation)) |
 | GitHub issue refs | Closing word + `#123` or `owner/repo#123` that resolves to a tracked ticket | Closing |
 
-Word matching follows It's a Plan: `(?<=^|[^A-Za-z0-9])(<words>)\s*:?\s+(<KEY-n list>)(?![A-Za-z0-9-])`, case-insensitive, longest words first, lists such as `TL-1, TL-2 and TL-3`. A key that appears with no magic word and not in the branch is not linked.
+Word matching follows It's a Plan: `(?<=^|[^A-Za-z0-9])(<words>)\s*:?\s+(<KEY-n list>)(?![A-Za-z0-9-])`, case-insensitive, longest words first, lists such as `IY-1, IY-2 and IY-3`. A key that appears with no magic word and not in the branch is not linked.
 
-For `Fixes #123` on a tracked GitHub issue, GitHub itself closes the GitHub issue when the PR merges into the default branch, and inbound sync then moves the ticket. The PR link and the PR-opened move come from ticket-landia.
+For `Fixes #123` on a tracked GitHub issue, GitHub itself closes the GitHub issue when the PR merges into the default branch, and inbound sync then moves the ticket. The PR link and the PR-opened move come from Issueyard.
 
 ### Links and snapshots
 
 - Each reference creates `ADD_LINK {id, kind: PULL_REQUEST, key: "github.com/acme/api#30", url, title, state, source: AUTOMATION, closing}` on the ticket, signed by the bot.
 - Snapshot state is `draft`, `open`, `merged` (`merged_at` set) or `closed`. Changes go through `UPDATE_LINK_SNAPSHOT {id, title?, state?, closing?, mergedIntoDefaultBranch?}`. A `merged` snapshot never changes back.
-- **`closing` is stored on the link** (`Link.closing`, [03](03-domain-model.md#ticket-ticket-landiaticket)). It says whether the PR closes the ticket, and the merge rule reads it from state.
-  - Whoever adds the link sets it. The UI and `tl_ticket_link` send `closing: true`: a person or an agent who links a PR to a ticket means that the PR does the ticket's work. github-sync sends the result of its parse: true for a branch match or a closing word, false for a non-closing word.
+- **`closing` is stored on the link** (`Link.closing`, [03](03-domain-model.md#ticket-issueyardticket)). It says whether the PR closes the ticket, and the merge rule reads it from state.
+  - Whoever adds the link sets it. The UI and `iy_ticket_link` send `closing: true`: a person or an agent who links a PR to a ticket means that the PR does the ticket's work. github-sync sends the result of its parse: true for a branch match or a closing word, false for a non-closing word.
   - github-sync corrects it after each parse of the PR. On a link it added, `closing` follows the latest parse. On a link someone else added, it raises `closing` to true when the parse finds a closing reference and never lowers it for a non-closing word. A skip word sets it to false on any link.
   - A PR link with no `closing` value counts as non-closing.
 - **Who updates a PR snapshot.** github-sync is authoritative whenever it can read the PR's repository, whoever added the link. Otherwise nobody updates it: the link keeps the snapshot it was added with, and automation doesn't fire for it. Nobody but github-sync rewrites a PR snapshot.
@@ -726,7 +726,7 @@ github-sync discovers pull requests, adds links and updates snapshots; it doesn'
 | To `merged` | The link's `closing` is true, the PR merged into the repository's default branch, no **other** `PULL_REQUEST` link of the ticket with `closing: true` is `open` or `draft`, `prMergedStatusId` set | Move the ticket to `prMergedStatusId` |
 | To `closed` or `draft`, a title change, or a change of `closing` | — | No move of its own; it may release a waiting merge (below) |
 
-A null target turns that move off. New projects start with In Review and Done ([03](03-domain-model.md#project-ticket-landiaproject)).
+A null target turns that move off. New projects start with In Review and Done ([03](03-domain-model.md#project-issueyardproject)).
 
 `closing` is read from the link in ticket state ([Links and snapshots](#links-and-snapshots)), so the rule doesn't depend on which operation touched the link last. Which branch a merge went into isn't in state: the `UPDATE_LINK_SNAPSHOT` that sets `merged` carries `mergedIntoDefaultBranch` in its input, and automation records it in its fired-events table. It comes from the snapshot's writer: github-sync compares the PR's base with the repository's default branch. `ADD_LINK` has no such field, so github-sync adds a link to a PR that is already merged with `ADD_LINK` followed by an `UPDATE_LINK_SNAPSHOT {state: merged, mergedIntoDefaultBranch}`, and automation evaluates the merge on the second.
 
@@ -761,7 +761,7 @@ Rules:
 - Moves are `SET_STATUS` signed by the bot with `reason: PR_OPENED` or `PR_MERGED`, followed by `enqueuePush`; a merge move on a tracked ticket closes its GitHub issue if GitHub hasn't already. A merge move that an agent's `ADD_LINK` set off holds the state instead ([Agents and GitHub](#agents-and-github), D29).
 - A missing target status falls back to its category's default.
 
-**Stacked PRs:** a PR merged into another PR's branch moves nothing. A merge into the default branch moves the ticket only when no other closing PR linked to it is still open or draft, so in a stack the last merge into the default branch moves it. A PR linked with a non-closing word ("Refs TL-7") never blocks a merge move.
+**Stacked PRs:** a PR merged into another PR's branch moves nothing. A merge into the default branch moves the ticket only when no other closing PR linked to it is still open or draft, so in a stack the last merge into the default branch moves it. A PR linked with a non-closing word ("Refs IY-7") never blocks a merge move.
 
 ## Routes and mutations
 
@@ -773,7 +773,7 @@ Connect reaches GitHub features in three ways: operations it dispatches itself, 
 
 **Tokens travel only in a route body, and only inward.** No route and no mutation returns a token, and no GraphQL argument carries one ([14 §6](14-security.md#6-secrets)).
 
-Paths are relative to `/api/ticket-landia/github`. "Member" means member or above; guests reach only the routes whose role is "Anyone who can read the ticket".
+Paths are relative to `/api/issueyard/github`. "Member" means member or above; guests reach only the routes whose role is "Anyone who can read the ticket".
 
 | Method and path, or field | Role | Does | Result | From |
 |---|---|---|---|---|
@@ -842,7 +842,7 @@ The GitHub line (12) shows the mark, `owner/repo#123` (opens the GitHub issue), 
 | Stopped | "Not syncing · *reason*", with Resume when allowed |
 | Repository `OFF` or `IMPORT` | "Sync off" / "Imported from GitHub · read-only title and description" |
 
-The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for native tickets Publish to GitHub and Link GitHub issue. A **GitHub** tab shows the GitHub issue's live timeline and milestone, read through the repository connection with a 60 s cache. Linked PRs appear in the links section with their state pill. Per-ticket push state comes from `GET /api/ticket-landia/github/tickets/:id`; conflicts and links come from the document.
+The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for native tickets Publish to GitHub and Link GitHub issue. A **GitHub** tab shows the GitHub issue's live timeline and milestone, read through the repository connection with a 60 s cache. Linked PRs appear in the links section with their state pill. Per-ticket push state comes from `GET /api/issueyard/github/tickets/:id`; conflicts and links come from the document.
 
 ### Elsewhere
 
@@ -858,7 +858,7 @@ The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for n
 | Refresh token rejected or expired | `bad_refresh_token` | Every connection using that token "Reconnect needed"; their repositories pause |
 | Authorization revoked on GitHub | `401` after a refresh | Same as above |
 | Connection removed, or its owner left the workspace | `Repository.connectionId` names no connection of the workspace | "Needs a connection" on the repository; it pauses, pending pushes stay queued, tickets untouched, until an admin picks a connection |
-| App not installed on the repository's owner | `404` or "not accessible by integration" | "Install ticket-landia on acme" with the install link; other connections can be chosen |
+| App not installed on the repository's owner | `404` or "not accessible by integration" | "Install Issueyard on acme" with the install link; other connections can be chosen |
 | Repository renamed or transferred | `301` / Repository webhook | `UPDATE_REPOSITORY` with the new owner and name; tickets get new URLs through `APPLY_REMOTE` |
 | Repository deleted or access lost | `404` on the repository | Repository error, polling backs off to 30 min, tickets untouched |
 | Repository archived | `403` on writes | "acme/api is archived on GitHub"; pushes stop, inbound continues |
@@ -909,25 +909,25 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 26. [M3] Switching a repository from `IMPORT` to `TWO_WAY` with "Replace local values with GitHub's" sends no `PATCH`; with "Send local changes to GitHub" it pushes each differing ticket once; with no recorded answer it pushes nothing and the repository row shows the question.
 27. [M3] Publishing a native ticket creates one GitHub issue with its title, rendered description, labels and mapped assignees, and links the ticket. Killing the Switchboard between the `POST` and `LINK_GITHUB_ISSUE` and restarting still leaves exactly one GitHub issue.
 28. [M3] A member who isn't an admin links a native ticket to a GitHub issue that carries a label the project lacks. The label is created by the bot, and the ticket has it after `LINK_GITHUB_ISSUE`.
-29. [M3] An attachment image in a description pushes as a stand-in with a wrapper that holds an opaque id. The GitHub issue body contains no `attachment://` ref and no SHA-256 of the file, and a GitHub edit elsewhere in the body round-trips the attachment ref unchanged. On a desktop the stand-in is the file name with "(attachment in ticket-landia)" and no link.
+29. [M3] An attachment image in a description pushes as a stand-in with a wrapper that holds an opaque id. The GitHub issue body contains no `attachment://` ref and no SHA-256 of the file, and a GitHub edit elsewhere in the body round-trips the attachment ref unchanged. On a desktop the stand-in is the file name with "(attachment in Issueyard)" and no link.
 30. [M3] Deleting a GitHub issue on GitHub stops tracking with reason `DELETED` within 6 h. Transferring it to another repository of the same project re-points the ticket with `REPOINT_GITHUB_ISSUE` and keeps its `base` and its content; to an unbound repository, stops tracking with reason `TRANSFERRED` and adds an `GITHUB_ISSUE` link.
 31. [M3] With `x-ratelimit-remaining` below 1,000, polling pauses until reset while a local title edit still pushes.
 32. [M3] In `IMPORT` mode, the request log shows only `GET` requests, and title and description are read-only in the UI. The MCP side is criterion 41.
 33. [M3] Stop tracking leaves the GitHub issue unchanged, stops all sync for the ticket, and later polls don't import the GitHub issue again.
 34. [M3] Removing a repository stops tracking its tickets with reason `REPOSITORY_REMOVED` and sends nothing to GitHub. Binding it again, under a new `Repository.id`, offers to resume them, matched on `githubRepoId`. Accepting sets each ticket's `github.repositoryId` to the new binding, and the new binding's import creates no second ticket for those GitHub issues.
-35. [M3] A PR from branch `alice/tl-42-login` adds a PR link to TL-42 with state `draft` or `open` and `closing: true`. Marking it ready moves TL-42 to `prOpenedStatusId`. Merging it into the default branch moves TL-42 to `prMergedStatusId`. If the user then moves TL-42 back, it stays.
-36. [M3] With two closing PRs linked to TL-42, merging the first leaves the status unchanged and merging the second moves it. Closing the second without merging also moves it, for the first PR's merge. A PR merged into a non-default branch moves nothing, and an open PR that only says "Refs TL-42" doesn't hold the move back.
-37. [M3] "Refs TL-7" links without moving TL-7. "skip TL-7" removes that link, and a later report of that PR as merged moves nothing. "Fixes #123" on a tracked GitHub issue links the PR to its ticket.
+35. [M3] A PR from branch `alice/iy-42-login` adds a PR link to IY-42 with state `draft` or `open` and `closing: true`. Marking it ready moves IY-42 to `prOpenedStatusId`. Merging it into the default branch moves IY-42 to `prMergedStatusId`. If the user then moves IY-42 back, it stays.
+36. [M3] With two closing PRs linked to IY-42, merging the first leaves the status unchanged and merging the second moves it. Closing the second without merging also moves it, for the first PR's merge. A PR merged into a non-default branch moves nothing, and an open PR that only says "Refs IY-42" doesn't hold the move back.
+37. [M3] "Refs IY-7" links without moving IY-7. "skip IY-7" removes that link, and a later report of that PR as merged moves nothing. "Fixes #123" on a tracked GitHub issue links the PR to its ticket.
 38. [M3] With 120 PRs updated since the watermark, one pass reads three pages, applies the PRs oldest first and advances the watermark once, after the last one. Killing the Switchboard halfway through the apply and restarting applies every PR and adds no link twice.
 39. [M3] A linked PR in a repository no project binds, readable through a connection of the workspace, has its snapshot updated within 5 minutes of its merge. With the token's remaining requests under the background threshold, no such read is sent.
 40. [M3] A `PULL_REQUEST` link to a repository no workspace connection can read keeps the snapshot it was added with and moves no ticket, and github-sync sends no request for it.
-41. [M4] With "may post to GitHub" off, an agent's `tl_ticket_update` of the title of a tracked `TWO_WAY` ticket returns `denied: github_posting` and writes nothing. The same call succeeds on a native ticket and on a tracked ticket of an `OFF` repository; on a tracked ticket of an `IMPORT` repository it returns `denied: import_read_only`, and a label change succeeds. `tl_ticket_create` without `publish` creates the ticket and answers `published: false` with a reason; with `publish: true` it returns `denied: github_posting`.
+41. [M4] With "may post to GitHub" off, an agent's `iy_ticket_update` of the title of a tracked `TWO_WAY` ticket returns `denied: github_posting` and writes nothing. The same call succeeds on a native ticket and on a tracked ticket of an `OFF` repository; on a tracked ticket of an `IMPORT` repository it returns `denied: import_read_only`, and a label change succeeds. `iy_ticket_create` without `publish` creates the ticket and answers `published: false` with a reason; with `publish: true` it returns `denied: github_posting`.
 42. [M4] An operation that an agent's key signed without passing the route, and that changes the title of a tracked `TWO_WAY` ticket while the agent may not post, is not pushed. The ticket shows "Not sent to GitHub", and **Send to GitHub** by a member pushes it.
 43. [M8] On a hosted Switchboard with the team's app, one webhook endpoint serves every repository. A recorded delivery sent by the test with a valid `X-Hub-Signature-256` triggers a sync within 5 s of the repository whose `githubRepoId` equals the payload's `repository.id`, in every workspace that binds it. An invalid signature is rejected, a repeated `X-GitHub-Delivery` is ignored, and a delivery about an unbound repository or an unknown installation changes nothing and gets `200`.
 44. [M8] Webhook health is per repository: a repository with a delivery in the last 24 h is polled every 10 min, and another repository of the same installation with no delivery keeps the normal interval.
 45. [M8] An `issues.deleted` delivery stops tracking the ticket at once, without waiting for the 6 h check.
 46. [M4] An agent links an already-merged pull request to a tracked ticket: the ticket moves to the merged status, no request reaches GitHub, and the ticket shows the hold with **Send to GitHub**; a member's click closes the GitHub issue. An agent closes a native parent with `closeChildrenWhenParentCloses` on: its tracked children move, and their GitHub issues stay open until a member sends them. A pull request that merges after an agent linked it closes the GitHub issue with no hold.
-47. [M8] On a hosted Switchboard with `TICKET_LANDIA_CONNECT_URL` set, an attachment's stand-in links to `<that origin>/file/<opaque id>`. `GET files/<opaque id>` answers `401` without a token and `404` to a caller who can't read the ticket, and the Connect route opens the ticket for one who can.
+47. [M8] On a hosted Switchboard with `ISSUEYARD_CONNECT_URL` set, an attachment's stand-in links to `<that origin>/file/<opaque id>`. `GET files/<opaque id>` answers `401` without a token and `404` to a caller who can't read the ticket, and the Connect route opens the ticket for one who can.
 
 ## Later
 

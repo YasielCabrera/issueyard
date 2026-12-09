@@ -15,7 +15,7 @@ export async function requireOwnedWorkspace(
   const document = await context.botRead
     .get(workspaceId)
     .catch(() => undefined);
-  if (document?.header.documentType !== "ticket-landia/workspace") return;
+  if (document?.header.documentType !== "issueyard/workspace") return;
   const { switchboard } = (
     document.state as unknown as {
       global: { switchboard: { appKey: string; url?: string | null } };

@@ -14,12 +14,12 @@ test(
       timeout: 60_000,
     });
 
-    // `I` opens New initiative; the initiative starts on Ticket Landia.
+    // `I` opens New initiative; the initiative starts on Issueyard.
     await page.keyboard.press("i");
     await page
       .getByLabel(t("initiatives.create.name"))
       .fill("Reliability push");
-    await page.getByRole("checkbox", { name: "Ticket Landia" }).click();
+    await page.getByRole("checkbox", { name: "Issueyard" }).click();
     await page
       .getByRole("button", { name: t("initiatives.create.submit") })
       .click();

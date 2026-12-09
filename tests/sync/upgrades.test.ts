@@ -229,7 +229,7 @@ describe("a store that holds v2 documents", () => {
     const double = await RenownDouble.start();
     renown = double;
     const alice = await double.identity("alice", "user");
-    const dir = mkdtempSync(join(tmpdir(), "tl-upgrades-"));
+    const dir = mkdtempSync(join(tmpdir(), "iy-upgrades-"));
     storeDir = dir;
     const openStore = (models: object[], manifests: unknown[]) =>
       startClientPeer({

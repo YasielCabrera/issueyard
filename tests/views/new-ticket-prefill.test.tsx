@@ -46,7 +46,7 @@ const condition = (field: string, values: unknown[], id = field) => ({
 const filtered = (match: "all" | "any", conditions: unknown[]) =>
   ({ version: 1, match, conditions }) as unknown as FilterSet;
 
-/** Renders the TL board with `filters`, the dialog's host and the shell's shortcuts. */
+/** Renders the IY board with `filters`, the dialog's host and the shell's shortcuts. */
 function setup(filters: FilterSet) {
   const created: TicketAction[][] = [];
   const writer: TicketWriter = {
@@ -63,7 +63,7 @@ function setup(filters: FilterSet) {
     row({ title: "Todo one" }),
     row({
       title: "Review one",
-      statusId: "tl-review",
+      statusId: "iy-review",
       statusCategory: "STARTED",
     }),
   ];
@@ -120,8 +120,8 @@ describe("the new-ticket prefill in a view", () => {
     const { create, router } = setup(
       filtered("all", [
         condition("priority", ["HIGH"]),
-        condition("labels", ["tl-bug"]),
-        condition("status", ["tl-todo"]),
+        condition("labels", ["iy-bug"]),
+        condition("status", ["iy-todo"]),
       ]),
     );
     await screen.findByRole("button", { name: /Review one/ });
@@ -133,27 +133,27 @@ describe("the new-ticket prefill in a view", () => {
     );
     expect(await create("From the filters")).toMatchObject({
       priority: "HIGH",
-      labelIds: ["tl-bug"],
-      statusId: "tl-todo",
+      labelIds: ["iy-bug"],
+      statusId: "iy-todo",
     });
 
     // `+` on In Review sets that status, overriding the status filter.
     fireEvent.click(
-      within(column("tl-review")).getByRole("button", {
+      within(column("iy-review")).getByRole("button", {
         name: t("views.board.newTicket"),
       }),
     );
     expect(await create("From the column")).toMatchObject({
       priority: "HIGH",
-      labelIds: ["tl-bug"],
-      statusId: "tl-review",
+      labelIds: ["iy-bug"],
+      statusId: "iy-review",
     });
     cleanup();
 
     const any = setup(
       filtered("any", [
         condition("priority", ["HIGH"]),
-        condition("labels", ["tl-bug"]),
+        condition("labels", ["iy-bug"]),
       ]),
     );
     await screen.findByRole("button", { name: /Review one/ });
@@ -161,7 +161,7 @@ describe("the new-ticket prefill in a view", () => {
     expect(await any.create("Any match")).toMatchObject({
       priority: "NONE",
       labelIds: [],
-      statusId: "tl-todo",
+      statusId: "iy-todo",
     });
   });
 });

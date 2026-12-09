@@ -23,12 +23,12 @@ const PNG = Buffer.from(
 /** Creates a ticket from the header and returns its key once numbered. */
 async function newTicket(title: string) {
   // From the project page, where no ticket panel covers the header.
-  await page.goto("/acme/TL");
+  await page.goto("/acme/IY");
   await openNewTicket(page);
   await submitNewTicket(title);
   const toast = page.locator("[data-created-toast]").last();
-  const key = toast.locator("[data-ticket-key^=TL-]").first();
-  await expect(key).toHaveAttribute("data-ticket-key", /^TL-\d+$/);
+  const key = toast.locator("[data-ticket-key^=IY-]").first();
+  await expect(key).toHaveAttribute("data-ticket-key", /^IY-\d+$/);
   return (await key.getAttribute("data-ticket-key"))!;
 }
 
@@ -40,7 +40,7 @@ async function submitNewTicket(title: string) {
 }
 
 async function open(key: string) {
-  await page.goto(`/acme/TL?ticket=${key}`);
+  await page.goto(`/acme/IY?ticket=${key}`);
   await expect(
     panel().locator(`[data-ticket-key=${key}]`).first(),
   ).toBeVisible();
@@ -62,7 +62,7 @@ function operationTypes(title: string) {
     };
     const client = (window as unknown as { ph: { reactorClient: Client } }).ph
       .reactorClient;
-    const found = await client.find({ type: "ticket-landia/ticket" });
+    const found = await client.find({ type: "issueyard/ticket" });
     const ticket = found.results.find((d) => d.state.global.title === title);
     if (!ticket) return [];
     const operations = await client.getOperations(ticket.header.id);
@@ -82,9 +82,9 @@ test.beforeAll(async ({ browser, desktop }) => {
   await seedWorld(page, desktop, {
     name: "Acme",
     slug: "acme",
-    projects: [{ key: "TL", name: "Tracker" }],
+    projects: [{ key: "IY", name: "Tracker" }],
   });
-  await page.goto("/acme/TL");
+  await page.goto("/acme/IY");
 });
 
 test.afterAll(async () => {
@@ -218,9 +218,9 @@ test(
     await submitNewTicket("Move the last customers off it");
     const childRow = detail
       .getByRole("region", { name: t("ticket.section.subTickets") })
-      .locator("[data-ticket-row^=TL-]")
+      .locator("[data-ticket-row^=IY-]")
       .first();
-    await expect(childRow).toHaveAttribute("data-ticket-row", /^TL-\d+$/);
+    await expect(childRow).toHaveAttribute("data-ticket-row", /^IY-\d+$/);
     const child = (await childRow.getAttribute("data-ticket-row"))!;
 
     const related = await newTicket("Document the new importer");
@@ -267,7 +267,7 @@ test(
     await expect(confirm).toHaveCount(0);
 
     // The old key resolves to DELETED on the Switchboard, which the panel says.
-    await page.goto(`/acme/TL?ticket=${parent}`);
+    await page.goto(`/acme/IY?ticket=${parent}`);
     await expect(
       panel().getByText(t("ticket.deleted", { key: parent })),
     ).toBeVisible();

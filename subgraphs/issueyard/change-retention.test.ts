@@ -41,7 +41,7 @@ describe("indexChanges cursors", () => {
     await index.initAndUpgrade();
     await index.onOperations([
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1"),
     ]);
     const scope = await reads.scopeOf(store, "w1", ALICE, () =>

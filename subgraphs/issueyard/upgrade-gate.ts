@@ -27,7 +27,7 @@ export type UpgradeDeps = {
  * devices read it.
  */
 export const MODEL_RELEASES: Record<string, Record<number, string>> = {
-  "ticket-landia/account": { 2: "1.0.0" },
+  "issueyard/account": { 2: "1.0.0" },
 };
 
 /** The devices that stop an upgrade, with the version each last reported. */

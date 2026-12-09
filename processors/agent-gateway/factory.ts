@@ -436,7 +436,7 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
       branch: ["main"],
       documentId: ["*"],
       // Ticket operations feed the index-lag check of the list tools.
-      documentType: ["ticket-landia/workspace", "ticket-landia/ticket"],
+      documentType: ["issueyard/workspace", "issueyard/ticket"],
       scope: ["global", "document"],
     };
     const processor = new AgentGateway(

@@ -1,11 +1,11 @@
 {
-  "name": "ticket-landia-mcp",
+  "name": "issueyard-mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "ticket-landia's stdio MCP server: pairs a machine with a workspace and serves the tl_* tools to any MCP client.",
+  "description": "issueyard's stdio MCP server: pairs a machine with a workspace and serves the iy_* tools to any MCP client.",
   "license": "AGPL-3.0-only",
   "bin": {
-    "ticket-landia-mcp": "./bin.mjs"
+    "issueyard-mcp": "./bin.mjs"
   },
   "files": [
     "bin.mjs",

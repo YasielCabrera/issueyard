@@ -9,7 +9,7 @@
 ## Run it
 
 ```sh
-COMPOSE_PROJECT_NAME=tl-topology tests/topology/run.sh tests/topology/replica-attachments.test.ts
+COMPOSE_PROJECT_NAME=iy-topology tests/topology/run.sh tests/topology/replica-attachments.test.ts
 ```
 
 The run on the date above printed one `Q35 RESULT` line and asserted nothing. The test now asserts the fallback below.

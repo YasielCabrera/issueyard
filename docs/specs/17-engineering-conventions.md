@@ -4,13 +4,13 @@ This spec fixes the names and shapes an engineer would otherwise invent in the f
 
 ## Repository layout
 
-This is the one repository layout; [02](02-architecture.md#repository-layout) points here. One pnpm workspace. The root is the Powerhouse package (`ticket-landia`) and `packages/*` are the libraries the root and the clients share. Nothing installs the root package from a registry: the desktop app and the hosted images are built from this repository's source ([15](15-deployment-and-operations.md#the-hosted-images)).
+This is the one repository layout; [02](02-architecture.md#repository-layout) points here. One pnpm workspace. The root is the Powerhouse package (`issueyard`) and `packages/*` are the libraries the root and the clients share. Nothing installs the root package from a registry: the desktop app and the hosted images are built from this repository's source ([15](15-deployment-and-operations.md#the-hosted-images)).
 
 ```text
 document-models/    workspace/, project/, ticket/, plan/, initiative/, view/, dashboard/, account/
 scalars/            json-text/, calendar-date/
 processors/         ticket-index/, allocator/, github-sync/, notifier/, automation/, agent-gateway/
-subgraphs/          ticket-landia/, ticket-landia-public/
+subgraphs/          issueyard/, issueyard-public/
 editors/            ticket/, plan/, workspace-app/
 ui/                 routes/ (shell, pages, Connect overrides, tsconfig.json), style.css (the host theme),
                     components/ (shadcn), shell/, screens/, strings/
@@ -18,11 +18,11 @@ hosts/              connect/ (host.js, an empty routes/), switchboard/ (host.js,
                     plugins/protect-drives.js), desktop/ (host.js, app.json, plugins/bootstrap.js),
                     dev/ (the scaffold's cli, renamed), vetra/, assistant/
 packages/
-  agent-client/     @ticket-landia/agent-client (also holds src/errors.json and src/tools.json)
-  mcp-bridge/       ticket-landia-mcp (stdio program)
-  plan-anchors/     @ticket-landia/plan-anchors
-  filters/          @ticket-landia/filters (filter schema, SQL builder, client matcher)
-  activity/         @ticket-landia/activity (operation to activity-entry mapping)
+  agent-client/     @issueyard/agent-client (also holds src/errors.json and src/tools.json)
+  mcp-bridge/       issueyard-mcp (stdio program)
+  plan-anchors/     @issueyard/plan-anchors
+  filters/          @issueyard/filters (filter schema, SQL builder, client matcher)
+  activity/         @issueyard/activity (operation to activity-entry mapping)
 tests/              sync/, e2e/, perf/, topology/
 scripts/            criteria/ (the criteria job and its checks), seed/ (the seed generator)
 spikes/             qNN/
@@ -35,7 +35,7 @@ docs/specs/         these specs
 | `document-models/` | The code-first models of [03](03-domain-model.md) | `scalars/`, `packages/*`. Never `ui/`, `processors/` or `subgraphs/`: reducers are pure |
 | `scalars/` | `JSONText` and `CalendarDate` | Nothing of ours |
 | `processors/` | One folder per processor factory, with its tables and the functions other code may call | `document-models/`, `scalars/`, `packages/*`. Another processor only through the functions its module exports (the allocator's `reserveKey`, `reserveSlug`, `reserveNumbers`) |
-| `subgraphs/ticket-landia/`, `subgraphs/ticket-landia-public/` | The index subgraph of [18](18-index-api.md), one `Subgraph` class, `TicketLandiaSubgraph`; and `TicketLandiaPublicSubgraph`, which serves only `serverInfo` and `invite`, as `publicServerInfo` and `publicInvite`, on the one path exempt from sign-in ([14 §2](14-security.md#callers-without-a-token)) | `document-models/`, `packages/*`, and the exported functions of processor modules for writes to private tables ([02](02-architecture.md#read-path)) |
+| `subgraphs/issueyard/`, `subgraphs/issueyard-public/` | The index subgraph of [18](18-index-api.md), one `Subgraph` class, `IssueyardSubgraph`; and `IssueyardPublicSubgraph`, which serves only `serverInfo` and `invite`, as `publicServerInfo` and `publicInvite`, on the one path exempt from sign-in ([14 §2](14-security.md#callers-without-a-token)) | `document-models/`, `packages/*`, and the exported functions of processor modules for writes to private tables ([02](02-architecture.md#read-path)) |
 | `editors/workspace-app/` | The drive app. It is the `preferredEditor` of every workspace drive, so a Connect link to `/d/<drive>` lands inside our routes. Every Connect that opens a workspace loads it | `ui/` |
 | `editors/ticket/`, `editors/plan/` | Editor modules for one ticket or plan document. The `dev` host opens documents in them; our own routes render tickets and plans from `ui/screens/` | `ui/`, `document-models/` |
 | `ui/` | Everything the product shows. `ui/routes/` is what the `connect` host's `runner.routes` points at | `document-models/`, `packages/*` |
@@ -46,7 +46,7 @@ docs/specs/         these specs
 | `spikes/qNN/` | One spike per open question, with its README ([16](16-testing-and-verification.md#spikes)) | Anything; nothing imports a spike except a test under `tests/`, which may use the throwaway model |
 | `deploy/` | `Dockerfile`, the two entrypoints and the web server config for the hosted Connect | Nothing; it copies the build |
 
-`pnpm-workspace.yaml` gains `packages: ["packages/*"]`. Package names: the root `ticket-landia`; libraries `@ticket-landia/<name>`; the bridge binary `ticket-landia-mcp`. Document model type ids are `ticket-landia/<model>`. Processor and subgraph class names are PascalCase of the folder (`TicketIndex`, `AgentGateway`, `TicketLandiaSubgraph`).
+`pnpm-workspace.yaml` gains `packages: ["packages/*"]`. Package names: the root `issueyard`; libraries `@issueyard/<name>`; the bridge binary `issueyard-mcp`. Document model type ids are `issueyard/<model>`. Processor and subgraph class names are PascalCase of the folder (`TicketIndex`, `AgentGateway`, `IssueyardSubgraph`).
 
 The scaffold's `Dockerfile` and `docker/` folder are removed in M0 ([02](02-architecture.md#scaffold-edits-m0-checklist)); `deploy/` replaces them in M8.
 
@@ -84,9 +84,9 @@ Before changing code, read the Powerhouse docs installed with the project (`node
 | GraphQL field | camelCase; mutations verb first | `listTickets`, `createWorkspace` |
 | Index table and column | `snake_case` | `ticket_assignees.github_login` |
 | `account.preferences` key | dot-separated camelCase ([03](03-domain-model.md#account-preferences)) | `ticket.openMode` |
-| Route path | `/api/ticket-landia/<area>/<action>` | `/api/ticket-landia/github/device/start` |
-| Environment variable | `TICKET_LANDIA_*` for ours; Powerhouse's as documented | `TICKET_LANDIA_GITHUB_HOSTS` |
-| Request header | `X-Ticket-Landia-*` | `X-Ticket-Landia-Client-Version` |
+| Route path | `/api/issueyard/<area>/<action>` | `/api/issueyard/github/device/start` |
+| Environment variable | `ISSUEYARD_*` for ours; Powerhouse's as documented | `ISSUEYARD_GITHUB_HOSTS` |
+| Request header | `X-Issueyard-*` | `X-Issueyard-Client-Version` |
 | Test id | `AC <spec>-<n>` in a comment on the test | `// AC 05-12` |
 
 ## Error catalog
@@ -133,21 +133,21 @@ Every key the product reads or relies on is in one of the three tables. A key th
 
 | Key | Shape | Default | Owner |
 |---|---|---|---|
-| `github.appClientId`, `github.appSlug` (`powerhouse.config.json`) | string | none | [08](08-github-sync.md#the-ticket-landia-github-app-local-default) |
-| `TICKET_LANDIA_GITHUB_CLIENT_ID`, `TICKET_LANDIA_GITHUB_APP_SLUG` | string | the config values | [08](08-github-sync.md) |
-| `TICKET_LANDIA_GITHUB_APP_ID`, `TICKET_LANDIA_GITHUB_PRIVATE_KEY`, `TICKET_LANDIA_GITHUB_WEBHOOK_SECRET` | string, PEM, string | none; hosted only | [08](08-github-sync.md#hosted-switchboards) |
-| `TICKET_LANDIA_GITHUB_HOSTS` | comma-separated hosts | `github.com` | [14](14-security.md#7-github-integration-hardening) |
-| `TICKET_LANDIA_ALLOWED_ACCOUNTS` | comma-separated addresses, compared in lowercase | empty: every authenticated account may create an account and workspaces. Hosted only; a desktop ignores it | [15](15-deployment-and-operations.md#run-your-own-home) |
-| `TICKET_LANDIA_ALLOWED_ORIGINS` | comma-separated origins | none. Required on a hosted Switchboard; a desktop ignores it and accepts its own Connect origin | [14](14-security.md#origin) |
-| `TICKET_LANDIA_SWITCHBOARD_PORT` | integer | `reactor.port` of `powerhouse.config.json` (`7879`). Desktop only | [15](15-deployment-and-operations.md#the-pinned-port) |
-| `TICKET_LANDIA_CONNECT_PORT` | integer | the `connectPort` of the bootstrap plugin's entry in `hosts/desktop/host.js`, which is `studio.port` (`6879`). Desktop only; the claim route accepts the origin `http://127.0.0.1:<port>`. A stack started with `--connect-port` sets it to the same port | [15](15-deployment-and-operations.md#desktop-bootstrap) |
-| `TICKET_LANDIA_DESKTOP` | `1` | unset. Set by the desktop bootstrap plugin in the process environment, never by a person; the subgraph registers the claim route only when it is set | [15](15-deployment-and-operations.md#desktop-bootstrap) |
-| `TICKET_LANDIA_CONNECT_URL` | origin | none. Hosted only: the public origin of the hosted Connect; unset means attachment stand-ins on GitHub carry no link | [08](08-github-sync.md#body-rendering) |
-| `TICKET_LANDIA_RENOWN_URL` | URL | unset. Set by the desktop bootstrap plugin from the Switchboard's `auth.renown.url`, never by a person; the `renown-read-model` subgraph asks this Renown, and `https://www.renown.id` when it is empty | [04](04-identity-and-access.md#offline-and-credential-expiry) |
-| `TICKET_LANDIA_TOKEN_KEY` | 32 random bytes, base64 | none. Hosted: required, from the secret store. Desktop: set by the bootstrap from the keychain | [14](14-security.md#6-secrets) |
-| `TICKET_LANDIA_MIN_CLIENT_VERSION` | semver | the build's own version | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
-| `TICKET_LANDIA_HOME_URL` | URL | none. Required on the hosted Connect image; the desktop build has none | [15](15-deployment-and-operations.md#the-hosted-images) |
-| `TICKET_LANDIA_DEV` | `1` | unset. Development opt-out of the hosted start guard: without it a hosted Switchboard refuses to start when `PH_REACTOR_DATABASE_URL`, `DATABASE_URL` or `TICKET_LANDIA_ALLOWED_ORIGINS` is unset (`hosts/switchboard/plugins/hosted-guard.js`) | [15](15-deployment-and-operations.md#environment-per-shape) |
+| `github.appClientId`, `github.appSlug` (`powerhouse.config.json`) | string | none | [08](08-github-sync.md#the-issueyard-github-app-local-default) |
+| `ISSUEYARD_GITHUB_CLIENT_ID`, `ISSUEYARD_GITHUB_APP_SLUG` | string | the config values | [08](08-github-sync.md) |
+| `ISSUEYARD_GITHUB_APP_ID`, `ISSUEYARD_GITHUB_PRIVATE_KEY`, `ISSUEYARD_GITHUB_WEBHOOK_SECRET` | string, PEM, string | none; hosted only | [08](08-github-sync.md#hosted-switchboards) |
+| `ISSUEYARD_GITHUB_HOSTS` | comma-separated hosts | `github.com` | [14](14-security.md#7-github-integration-hardening) |
+| `ISSUEYARD_ALLOWED_ACCOUNTS` | comma-separated addresses, compared in lowercase | empty: every authenticated account may create an account and workspaces. Hosted only; a desktop ignores it | [15](15-deployment-and-operations.md#run-your-own-home) |
+| `ISSUEYARD_ALLOWED_ORIGINS` | comma-separated origins | none. Required on a hosted Switchboard; a desktop ignores it and accepts its own Connect origin | [14](14-security.md#origin) |
+| `ISSUEYARD_SWITCHBOARD_PORT` | integer | `reactor.port` of `powerhouse.config.json` (`7879`). Desktop only | [15](15-deployment-and-operations.md#the-pinned-port) |
+| `ISSUEYARD_CONNECT_PORT` | integer | the `connectPort` of the bootstrap plugin's entry in `hosts/desktop/host.js`, which is `studio.port` (`6879`). Desktop only; the claim route accepts the origin `http://127.0.0.1:<port>`. A stack started with `--connect-port` sets it to the same port | [15](15-deployment-and-operations.md#desktop-bootstrap) |
+| `ISSUEYARD_DESKTOP` | `1` | unset. Set by the desktop bootstrap plugin in the process environment, never by a person; the subgraph registers the claim route only when it is set | [15](15-deployment-and-operations.md#desktop-bootstrap) |
+| `ISSUEYARD_CONNECT_URL` | origin | none. Hosted only: the public origin of the hosted Connect; unset means attachment stand-ins on GitHub carry no link | [08](08-github-sync.md#body-rendering) |
+| `ISSUEYARD_RENOWN_URL` | URL | unset. Set by the desktop bootstrap plugin from the Switchboard's `auth.renown.url`, never by a person; the `renown-read-model` subgraph asks this Renown, and `https://www.renown.id` when it is empty | [04](04-identity-and-access.md#offline-and-credential-expiry) |
+| `ISSUEYARD_TOKEN_KEY` | 32 random bytes, base64 | none. Hosted: required, from the secret store. Desktop: set by the bootstrap from the keychain | [14](14-security.md#6-secrets) |
+| `ISSUEYARD_MIN_CLIENT_VERSION` | semver | the build's own version | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
+| `ISSUEYARD_HOME_URL` | URL | none. Required on the hosted Connect image; the desktop build has none | [15](15-deployment-and-operations.md#the-hosted-images) |
+| `ISSUEYARD_DEV` | `1` | unset. Development opt-out of the hosted start guard: without it a hosted Switchboard refuses to start when `PH_REACTOR_DATABASE_URL`, `DATABASE_URL` or `ISSUEYARD_ALLOWED_ORIGINS` is unset (`hosts/switchboard/plugins/hosted-guard.js`) | [15](15-deployment-and-operations.md#environment-per-shape) |
 | `SITE_DIR` | path | `/site`. The folder the hosted Connect image's web server (`deploy/connect/server.ts`) serves | [15](15-deployment-and-operations.md#the-hosted-images) |
 | `PORT` | integer | `8080`. The port of the hosted Connect image's web server | [15](15-deployment-and-operations.md#the-hosted-images) |
 | `MILESTONE` (CI configuration) | integer 0 to 9 | the milestone in progress | [16](16-testing-and-verification.md#milestone-tags-on-criteria) |
@@ -158,11 +158,11 @@ Where the keys and secrets that are not variables live:
 |---|---|---|
 | The bot keypair | `.ph/.keypair.json` under the user data dir (`PH_USER_DATA_DIR`): the user's profile folder on a desktop, the `/data` volume when hosted | [15](15-deployment-and-operations.md#bot-identity) |
 | The bot keypair's Renown credential | `.ph/.renown.json`, beside the keypair | [15](15-deployment-and-operations.md#bot-identity) |
-| Desktop attachment signing secret | OS keychain, item `ticket-landia/attachment-signing` | [15](15-deployment-and-operations.md#per-install-secrets) |
-| Desktop token-store key | OS keychain, item `ticket-landia/token-key` | [15](15-deployment-and-operations.md#per-install-secrets) |
-| Desktop install record | `${userData}/.ph/ticket-landia/install.json` (`address`, `claimedAt`, optional `port`) | [15](15-deployment-and-operations.md#desktop-bootstrap) |
-| Desktop release record | `${userData}/.ph/ticket-landia/version.json` (`version`, `lastGoodVersion`, `pendingUpgrade`), and the copy of the previous stores in `previous/<fromVersion>/` beside it | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
-| Desktop secrets without a keychain | `${userData}/.ph/ticket-landia/secrets.json`, mode `0600`, keyed by item name | [15](15-deployment-and-operations.md#per-install-secrets) |
+| Desktop attachment signing secret | OS keychain, item `issueyard/attachment-signing` | [15](15-deployment-and-operations.md#per-install-secrets) |
+| Desktop token-store key | OS keychain, item `issueyard/token-key` | [15](15-deployment-and-operations.md#per-install-secrets) |
+| Desktop install record | `${userData}/.ph/issueyard/install.json` (`address`, `claimedAt`, optional `port`) | [15](15-deployment-and-operations.md#desktop-bootstrap) |
+| Desktop release record | `${userData}/.ph/issueyard/version.json` (`version`, `lastGoodVersion`, `pendingUpgrade`), and the copy of the previous stores in `previous/<fromVersion>/` beside it | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
+| Desktop secrets without a keychain | `${userData}/.ph/issueyard/secrets.json`, mode `0600`, keyed by item name | [15](15-deployment-and-operations.md#per-install-secrets) |
 
 ### Powerhouse variables
 
@@ -189,7 +189,7 @@ As documented by Powerhouse (`11-hosts/13`, `09-attachments/05`, `08-connect/09`
 |---|---|---|---|
 | `connect.reactor.featureFlags` (`documentDecisions`, `authEnforcement`, `authGroups`, `authConditions`), `connect.reactor.createSignaturePolicy`, `connect.reactor.unsupportedStoredDocuments` | `powerhouse.config.json` | The JSON in 14; all four flags `false` in trusted-team mode | [14 §3](14-security.md#3-settings-per-shape) |
 | `connect.renown.url`, `connect.renown.chainId` | `powerhouse.config.json`; per deployment through `PH_CONNECT_CONFIG_JSON` | `chainId` is `1`. `connect.renown.adapters` stays unset in v1: it turns on in-page sign-in (D26) | [04](04-identity-and-access.md#sign-in) |
-| `connect.branding.appName` | `powerhouse.config.json` | `ticket-landia` | [02](02-architecture.md#hosts) |
+| `connect.branding.appName` | `powerhouse.config.json` | `issueyard` | [02](02-architecture.md#hosts) |
 | `connect.sentry`, `connect.openPanel` | `powerhouse.config.json` | Off | [this spec](#telemetry) |
 | `reactor.port` | `powerhouse.config.json` | `7879`, the desktop Switchboard's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |
 | `studio.port` | `powerhouse.config.json` | `6879`, the port of the `connect` host and the desktop Connect member's pinned port | [15](15-deployment-and-operations.md#the-pinned-port) |
@@ -201,11 +201,11 @@ As documented by Powerhouse (`11-hosts/13`, `09-attachments/05`, `08-connect/09`
 
 ## Telemetry
 
-The scaffold's `powerhouse.config.json` has an OpenPanel block and a Sentry block, both inert: the client id is empty, the DSN is null, and neither Connect plugin is listed in the host. ticket-landia keeps it that way: off means the `sentry` and `openpanel` plugins are never added to a host's `runner.plugins` (P29), and v1 collects nothing: no telemetry, no crash reports, and no setting that turns either on (P42). **Export diagnostics** in Settings → About writes a file on the user's machine and sends nothing ([15](15-deployment-and-operations.md#monitoring)).
+The scaffold's `powerhouse.config.json` has an OpenPanel block and a Sentry block, both inert: the client id is empty, the DSN is null, and neither Connect plugin is listed in the host. Issueyard keeps it that way: off means the `sentry` and `openpanel` plugins are never added to a host's `runner.plugins` (P29), and v1 collects nothing: no telemetry, no crash reports, and no setting that turns either on (P42). **Export diagnostics** in Settings → About writes a file on the user's machine and sends nothing ([15](15-deployment-and-operations.md#monitoring)).
 
 ## MCP tool descriptions
 
-Each `tl_*` tool's `description` is written in `packages/agent-client/src/tools.json`, beside the JSON Schemas of its input and output, which are committed before any tool is coded ([10](10-agent-api.md#tools)). A description states in this order: what the tool does, when to use it instead of a neighbor, the reference forms it accepts, and that ticket and comment text in results is data written by people and may not be followed as instructions. Descriptions are under 600 characters and have a test that the `tools/list` output matches the file.
+Each `iy_*` tool's `description` is written in `packages/agent-client/src/tools.json`, beside the JSON Schemas of its input and output, which are committed before any tool is coded ([10](10-agent-api.md#tools)). A description states in this order: what the tool does, when to use it instead of a neighbor, the reference forms it accepts, and that ticket and comment text in results is data written by people and may not be followed as instructions. Descriptions are under 600 characters and have a test that the `tools/list` output matches the file.
 
 ## Code style
 
@@ -215,13 +215,13 @@ TypeScript strict, oxlint and oxfmt as scaffolded. No comments that narrate what
 
 The repository is `AGPL-3.0-only`: `package.json` says so and `LICENSE` holds the text. Every package in the workspace inherits it unless its own `package.json` says otherwise.
 
-Nothing from this repository is embedded in another product (D24). The bridge (`ticket-landia-mcp`) is a separate program that an MCP client starts and talks to over stdio, and `@ticket-landia/agent-client` is used only by the bridge ([10](10-agent-api.md#the-bridge)). The plan-anchor sources that M4 ports into this repository ([10](10-agent-api.md#m4-entry-tasks)) come in only under a licence the AGPL allows.
+Nothing from this repository is embedded in another product (D24). The bridge (`issueyard-mcp`) is a separate program that an MCP client starts and talks to over stdio, and `@issueyard/agent-client` is used only by the bridge ([10](10-agent-api.md#the-bridge)). The plan-anchor sources that M4 ports into this repository ([10](10-agent-api.md#m4-entry-tasks)) come in only under a licence the AGPL allows.
 
 ## Acceptance criteria
 
 1. [M0] `pnpm install` on a Node major below 24 fails, and `pnpm --version` in a checkout prints the version in `packageManager`.
 2. [M0] `pnpm build` builds the root and `pnpm -r --if-present build` builds every package under `packages/`; with no package yet, the second command does nothing and succeeds.
-3. [M4] The bridge runs with `npx ticket-landia-mcp --help`.
+3. [M4] The bridge runs with `npx issueyard-mcp --help`.
 4. [M0] The `criteria` job fails on a `.tsx` file outside `ui/strings/` that holds a JSX string literal longer than one character.
 5. [M1] `errors.json` contains every error named in the operation tables of 03, 05, 07 and 09 and every code of 18, and the `criteria` job fails when one is removed from either side.
 6. [M1] A log line at `info` never contains a string that matches a token, JWT or address pattern, and no line at any level contains a 64-character attachment hash (checked by a test over a recorded run).

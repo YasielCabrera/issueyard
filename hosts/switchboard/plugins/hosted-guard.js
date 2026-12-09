@@ -4,16 +4,16 @@
 // marks required. Without the two database URLs it would keep its documents
 // in a PGlite folder inside the container, which a replaced container loses;
 // without the origin list the origin check (14 §2) would check nothing.
-// Development opts out with TICKET_LANDIA_DEV=1. The desktop, dev and vetra
+// Development opts out with ISSUEYARD_DEV=1. The desktop, dev and vetra
 // hosts take this plugin out of their composition.
 
-export const DEV_OPT_OUT = "TICKET_LANDIA_DEV";
+export const DEV_OPT_OUT = "ISSUEYARD_DEV";
 
 /** What the environment table of spec 15 requires on a hosted start. */
 export const REQUIRED = /** @type {const} */ ([
   "PH_REACTOR_DATABASE_URL",
   "DATABASE_URL",
-  "TICKET_LANDIA_ALLOWED_ORIGINS",
+  "ISSUEYARD_ALLOWED_ORIGINS",
 ]);
 
 /**
@@ -41,7 +41,7 @@ export function assertHostedEnvironment(env) {
 
 /** @type {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown) => unknown }>} */
 export default {
-  name: "ticket-landia-hosted-guard",
+  name: "issueyard-hosted-guard",
   appliesTo: "switchboard",
   enforce: "pre",
   hooks: {

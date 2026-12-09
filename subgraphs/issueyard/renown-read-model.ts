@@ -54,14 +54,14 @@ type Profile = {
 
 /**
  * Renown's profile of `address`, from the URL this Switchboard was given
- * (`TICKET_LANDIA_RENOWN_URL`). Null when that URL is unset, Renown has no
+ * (`ISSUEYARD_RENOWN_URL`). Null when that URL is unset, Renown has no
  * profile, or Renown can't be reached.
  */
 export async function lookupRenownProfile(address: string): Promise<{
   username: string | null;
   userImage: string | null;
 } | null> {
-  const renownUrl = process.env.TICKET_LANDIA_RENOWN_URL;
+  const renownUrl = process.env.ISSUEYARD_RENOWN_URL;
   if (!renownUrl) return null;
   const profile = await fetchProfile(renownUrl, address);
   if (!profile) return null;
@@ -213,14 +213,13 @@ export class RenownReadModelSubgraph extends Subgraph {
   #deps: ReadModelDeps | undefined;
 
   deps(): ReadModelDeps {
-    if (process.env.TICKET_LANDIA_DESKTOP !== "1") {
+    if (process.env.ISSUEYARD_DESKTOP !== "1") {
       throw new GraphQLError(
         "The Renown read model serves the desktop Switchboard only.",
         { extensions: { code: "NOT_A_DESKTOP" } },
       );
     }
-    const renownUrl =
-      process.env.TICKET_LANDIA_RENOWN_URL || DEFAULT_RENOWN_URL;
+    const renownUrl = process.env.ISSUEYARD_RENOWN_URL || DEFAULT_RENOWN_URL;
     this.#deps ??= {
       renownUrl,
       upstream: renownUpstream(renownUrl),

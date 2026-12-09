@@ -350,7 +350,7 @@ async function runVariant(variant: Variant) {
       replica: summaryOf(logOf(replicaKey), documents),
       hostKeysSeen: Object.keys(
         (globalThis as unknown as Record<string, { logs: object }>)
-          .__ticketLandiaQ27?.logs ?? {},
+          .__issueyardQ27?.logs ?? {},
       ),
     };
     result.indexRows = {

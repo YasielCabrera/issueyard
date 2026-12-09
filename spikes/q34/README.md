@@ -59,4 +59,4 @@ From the installed source of `@powerhousedao/reactor-api`:
 ## Decision
 
 - **Passes. The fallback of 13 doesn't apply**: no route path joins the exempt list, and the pairing poll keeps its id in the path, `GET …/agents/pair/<pairingId>`.
-- **The protection of a route is its own `auth`.** 14 §2 is changed to say that `REQUIRE_AUTHENTICATED_CALLER` covers GraphQL only, that every ticket-landia route needing a caller keeps `auth: "renown"`, that no route uses `renown-optional`, and that drive endpoints rely on every drive being protected. 10, 08, 02 and 15 drop their conditional text.
+- **The protection of a route is its own `auth`.** 14 §2 is changed to say that `REQUIRE_AUTHENTICATED_CALLER` covers GraphQL only, that every Issueyard route needing a caller keeps `auth: "renown"`, that no route uses `renown-optional`, and that drive endpoints rely on every drive being protected. 10, 08, 02 and 15 drop their conditional text.

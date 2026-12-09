@@ -1,4 +1,4 @@
 Copied from Vetra Code, packages/shared/src/, at commit 18b1945357
 (chore(sync): merge T3 Code through 2c019f21ec) on 2026-12-03.
 Files: ticketPlanAnchors.ts, ticketPlanAnchors.test.ts, quoteMatch.ts, quoteMatch.test.ts.
-These are reference sources for @ticket-landia/plan-anchors (spec 07, "Anchors"); nothing imports them.
+These are reference sources for @issueyard/plan-anchors (spec 07, "Anchors"); nothing imports them.

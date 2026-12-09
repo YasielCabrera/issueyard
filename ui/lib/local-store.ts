@@ -2,7 +2,7 @@
 // reach a document: the unsaved changes of a view (06 "Saved views"). Where
 // IndexedDB is missing (tests, private modes) it keeps values in memory.
 
-const DB = "ticket-landia";
+const DB = "issueyard";
 const STORE = "kv";
 const memory = new Map<string, unknown>();
 

@@ -20,13 +20,13 @@ export const SeenSigner = ph.object("SeenSigner", {
 });
 
 export const spikeModel = defineDocumentModel({
-  id: "ticket-landia/spike",
+  id: "issueyard/spike",
   name: "Spike",
   description:
     "Throwaway model for the M0 spikes. Never ships: only spikes/ and tests import it.",
   extension: ".spike",
   version: 1,
-  author: { name: "ticket-landia", website: null },
+  author: { name: "issueyard", website: null },
   scopes: {
     global: {
       schema: ph.object("SpikeState", {

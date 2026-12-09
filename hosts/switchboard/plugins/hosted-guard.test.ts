@@ -7,7 +7,7 @@ import plugin, {
 const hosted = {
   PH_REACTOR_DATABASE_URL: "postgres://db/reactor",
   DATABASE_URL: "postgres://db/readmodel",
-  TICKET_LANDIA_ALLOWED_ORIGINS: "https://app.example",
+  ISSUEYARD_ALLOWED_ORIGINS: "https://app.example",
 };
 
 describe("the hosted start guard", () => {
@@ -40,16 +40,16 @@ describe("the hosted start guard", () => {
   });
 
   // AC 15-1
-  it("opts out only on an explicit TICKET_LANDIA_DEV=1", () => {
-    expect(missingVariables({ TICKET_LANDIA_DEV: "1" })).toEqual([]);
-    expect(missingVariables({ TICKET_LANDIA_DEV: "true" })).toHaveLength(3);
+  it("opts out only on an explicit ISSUEYARD_DEV=1", () => {
+    expect(missingVariables({ ISSUEYARD_DEV: "1" })).toEqual([]);
+    expect(missingVariables({ ISSUEYARD_DEV: "true" })).toHaveLength(3);
   });
 
   // AC 15-1
   it("fails the start from its first hook", () => {
     const before = { ...process.env };
     for (const name of Object.keys(hosted)) delete process.env[name];
-    delete process.env.TICKET_LANDIA_DEV;
+    delete process.env.ISSUEYARD_DEV;
     try {
       const hook = plugin.hooks?.transformServerOptions as (
         o: unknown,

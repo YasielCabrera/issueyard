@@ -13,7 +13,7 @@ import {
 } from "../../packages/planning/src/index.js";
 import { systemClock, type Clock } from "../../processors/shared/index.js";
 import { invalid, limit, notFound } from "./errors.js";
-import type { TicketLandiaSubgraph } from "./index.js";
+import type { IssueyardSubgraph } from "./index.js";
 import { readable, type IndexReader, type Scope } from "./reads.js";
 import { OrderDirection } from "./schema.js";
 import {
@@ -369,8 +369,8 @@ export async function initiative(
 }
 
 export function initiativeEntries(
-  schema: SchemaBuilder<TicketLandiaSubgraph>,
-): SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+  schema: SchemaBuilder<IssueyardSubgraph>,
+): SubgraphSchemaEntry<IssueyardSubgraph>[] {
   const workspaceId = ph.PHID(required);
   return [
     schema.query("initiatives", {

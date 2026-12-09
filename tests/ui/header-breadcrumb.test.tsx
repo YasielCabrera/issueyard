@@ -39,13 +39,13 @@ import {
 } from "../../ui/shell/route-crumbs.js";
 import { t } from "../../ui/strings/index.js";
 
-const tl = project({ key: "TL", name: "Ticket landia" });
-const root12 = ticket({ projectId: tl.header.id, number: 12, id: "tk-root" });
-const mid20 = ticket({ projectId: tl.header.id, number: 20, id: "tk-mid" });
+const iy = project({ key: "IY", name: "Issueyard" });
+const root12 = ticket({ projectId: iy.header.id, number: 12, id: "tk-root" });
+const mid20 = ticket({ projectId: iy.header.id, number: 20, id: "tk-mid" });
 mid20.state.global.parentId = root12.header.id;
-const leaf42 = ticket({ projectId: tl.header.id, number: 42, id: "tk-leaf" });
+const leaf42 = ticket({ projectId: iy.header.id, number: 42, id: "tk-leaf" });
 leaf42.state.global.parentId = mid20.header.id;
-const waiting = ticket({ projectId: tl.header.id, id: "k3f9waiting" });
+const waiting = ticket({ projectId: iy.header.id, id: "k3f9waiting" });
 
 function savedView(id: string, name: string, projectId: string | null) {
   return {
@@ -70,7 +70,7 @@ function savedView(id: string, name: string, projectId: string | null) {
 }
 
 const views = [
-  savedView("view-bugs", "Bugs", tl.header.id),
+  savedView("view-bugs", "Bugs", iy.header.id),
   savedView("view-urgent", "Urgent everywhere", null),
 ];
 
@@ -79,7 +79,7 @@ function data(tickets = [root12, mid20, leaf42, waiting]): WorkspaceData {
     driveId: "drive-1",
     slug: "acme",
     workspace: workspace({ name: "Acme", slug: "acme" }),
-    projects: [tl],
+    projects: [iy],
     tickets,
     plans: [],
     me: ALICE,
@@ -168,13 +168,13 @@ afterEach(() => {
 
 describe("the header breadcrumb", () => {
   it("shows Project › All on a project's list and board", async () => {
-    renderAt("/acme/tl");
-    expect(await readTrail()).toEqual(["Ticket landia </acme/TL>", "All"]);
+    renderAt("/acme/iy");
+    expect(await readTrail()).toEqual(["Issueyard </acme/IY>", "All"]);
   });
 
   it("shows the active saved view's name on a project's saved view", async () => {
-    renderAt("/acme/TL/view/view-bugs");
-    expect(await readTrail()).toEqual(["Ticket landia </acme/TL>", "Bugs"]);
+    renderAt("/acme/IY/view/view-bugs");
+    expect(await readTrail()).toEqual(["Issueyard </acme/IY>", "Bugs"]);
   });
 
   it("names the workspace-level views", async () => {
@@ -191,23 +191,23 @@ describe("the header breadcrumb", () => {
     ]);
   });
 
-  it("shows Project › parent keys › TL-42 on the ticket page, each ancestor a link", async () => {
-    renderAt("/acme/ticket/TL-42");
+  it("shows Project › parent keys › IY-42 on the ticket page, each ancestor a link", async () => {
+    renderAt("/acme/ticket/IY-42");
     expect(await readTrail()).toEqual([
-      "Ticket landia </acme/TL>",
-      "TL-12 </acme/ticket/TL-12>",
-      "TL-20 </acme/ticket/TL-20>",
-      "TL-42",
+      "Issueyard </acme/IY>",
+      "IY-12 </acme/ticket/IY-12>",
+      "IY-20 </acme/ticket/IY-20>",
+      "IY-42",
     ]);
     const current = (await trail()).querySelector("[aria-current=page]");
-    expect(current?.textContent).toBe("TL-42");
+    expect(current?.textContent).toBe("IY-42");
   });
 
   it("shows a provisional key as the panel does and changes it in place when the number arrives", async () => {
     renderAt("/acme/ticket/k3f9waiting");
-    expect(await readTrail()).toEqual(["Ticket landia </acme/TL>", "TL-·k3f9"]);
+    expect(await readTrail()).toEqual(["Issueyard </acme/IY>", "IY-·k3f9"]);
     const shown = (await trail()).querySelector("[data-provisional]");
-    expect(shown?.textContent).toBe("TL-·k3f9");
+    expect(shown?.textContent).toBe("IY-·k3f9");
     expect(shown?.className).toContain("text-muted-foreground");
     await userEvent.hover(shown!);
     expect(
@@ -219,7 +219,7 @@ describe("the header breadcrumb", () => {
     const nav = await trail();
     act(() => setWorkspace(data([root12, numbered])));
     expect(await trail()).toBe(nav);
-    expect(await readTrail()).toEqual(["Ticket landia </acme/TL>", "TL-43"]);
+    expect(await readTrail()).toEqual(["Issueyard </acme/IY>", "IY-43"]);
     expect((await trail()).querySelector("[data-provisional]")).toBeNull();
   });
 
@@ -238,10 +238,10 @@ describe("the header breadcrumb", () => {
   });
 
   it("shows Project › Settings › page on project settings", async () => {
-    renderAt("/acme/TL/settings/labels");
+    renderAt("/acme/IY/settings/labels");
     expect(await readTrail()).toEqual([
-      "Ticket landia </acme/TL>",
-      "Settings </acme/TL/settings/general>",
+      "Issueyard </acme/IY>",
+      "Settings </acme/IY/settings/general>",
       "Labels",
     ]);
   });
@@ -306,13 +306,8 @@ describe("truncation from the start", () => {
 
   it("shows every segment when they fit", async () => {
     stubLayout(400);
-    renderAt("/acme/ticket/TL-42");
-    expect(await visible()).toEqual([
-      "Ticket landia",
-      "TL-12",
-      "TL-20",
-      "TL-42",
-    ]);
+    renderAt("/acme/ticket/IY-42");
+    expect(await visible()).toEqual(["Issueyard", "IY-12", "IY-20", "IY-42"]);
     expect(
       screen.queryByRole("button", { name: t("breadcrumb.earlier") }),
     ).toBeNull();
@@ -320,23 +315,23 @@ describe("truncation from the start", () => {
 
   it("folds the project first, then the earliest ancestors, and keeps the current key", async () => {
     // Ruler: ellipsis 0, separator 30, project 50 (104 wide), separator 160,
-    // TL-12 180, separator 226, TL-20 246, separator 292, TL-42 312 to 352.
+    // IY-12 180, separator 226, IY-20 246, separator 292, IY-42 312 to 352.
     stubLayout(250);
-    renderAt("/acme/ticket/TL-42");
-    expect(await visible()).toEqual(["More", "TL-12", "TL-20", "TL-42"]);
+    renderAt("/acme/ticket/IY-42");
+    expect(await visible()).toEqual(["More", "IY-12", "IY-20", "IY-42"]);
     cleanup();
     stubLayout(180);
-    renderAt("/acme/ticket/TL-42");
-    expect(await visible()).toEqual(["More", "TL-20", "TL-42"]);
+    renderAt("/acme/ticket/IY-42");
+    expect(await visible()).toEqual(["More", "IY-20", "IY-42"]);
     cleanup();
     stubLayout(60);
-    renderAt("/acme/ticket/TL-42");
-    expect(await visible()).toEqual(["More", "TL-42"]);
+    renderAt("/acme/ticket/IY-42");
+    expect(await visible()).toEqual(["More", "IY-42"]);
   });
 
   it("lists the folded segments as links in the ellipsis menu", async () => {
     stubLayout(180);
-    renderAt("/acme/ticket/TL-42");
+    renderAt("/acme/ticket/IY-42");
     await userEvent.click(
       await screen.findByRole("button", { name: t("breadcrumb.earlier") }),
     );
@@ -345,6 +340,6 @@ describe("truncation from the start", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((a) => `${a.textContent} <${a.getAttribute("href")}>`),
-    ).toEqual(["Ticket landia </acme/TL>", "TL-12 </acme/ticket/TL-12>"]);
+    ).toEqual(["Issueyard </acme/IY>", "IY-12 </acme/ticket/IY-12>"]);
   });
 });

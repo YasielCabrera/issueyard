@@ -5,7 +5,7 @@
  * `replay.test.ts`. It runs only under `pnpm test:staging`; CI's other
  * jobs never reach github.com. Locally `gh` must be logged in to an account
  * that can write to the sandbox; the nightly job passes the
- * `TICKET_LANDIA_SANDBOX_TOKEN` secret instead.
+ * `ISSUEYARD_SANDBOX_TOKEN` secret instead.
  */
 import { lookup } from "node:dns/promises";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ import { execFileText, type ExecFile } from "../sources.js";
 import { World, type WorldClock } from "../../../tests/harness/github/world.js";
 
 const OWNER = "YasielCabrera";
-const NAME = "ticket-landia-sandbox";
+const NAME = "issueyard-sandbox";
 const API = "https://api.github.com";
 const SANDBOX_RECORDING = join(REPO_ROOT, "tests/fixtures/github/sandbox.json");
 
@@ -54,7 +54,7 @@ async function github<T>(path: string, init: RequestInit = {}): Promise<T> {
       accept: "application/vnd.github+json",
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
-      "user-agent": "ticket-landia-staging",
+      "user-agent": "issueyard-staging",
     },
   });
   if (!response.ok)
@@ -68,7 +68,7 @@ const rateUsed = async () =>
 
 beforeAll(async () => {
   token =
-    process.env.TICKET_LANDIA_SANDBOX_TOKEN ??
+    process.env.ISSUEYARD_SANDBOX_TOKEN ??
     (await execFileText("gh", ["auth", "token"])).stdout.trim();
   login = (await github<{ login: string }>("/user")).login;
   const repo = await github<{ id: number }>(`/repos/${OWNER}/${NAME}`);
@@ -120,7 +120,7 @@ beforeAll(async () => {
   }
 
   // The GH_CLI source runs `gh auth token`; the nightly job has no `gh` login, so it answers the secret.
-  const exec: ExecFile = process.env.TICKET_LANDIA_SANDBOX_TOKEN
+  const exec: ExecFile = process.env.ISSUEYARD_SANDBOX_TOKEN
     ? async () => ({ stdout: `${token}\n`, stderr: "" })
     : execFileText;
   recording = newRecording();

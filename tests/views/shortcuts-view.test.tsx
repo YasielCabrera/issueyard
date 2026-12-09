@@ -53,7 +53,7 @@ async function setup(): Promise<Rendered & { index: FakeIndexApi }> {
     row({ title: "Second", sortKey: "a2" }),
     row({
       title: "Done one",
-      statusId: "tl-done",
+      statusId: "iy-done",
       statusCategory: "COMPLETED",
     }),
   ];
@@ -110,10 +110,10 @@ describe("keyboard shortcuts in a view", () => {
 
     press("k", { ...mod, altKey: true });
     await waitFor(() => expect(search(r).newTicket).toBe("1"));
-    await act(() => r.router.navigate({ to: "/acme/TL" } as never));
+    await act(() => r.router.navigate({ to: "/acme/IY" } as never));
     press("n");
     await waitFor(() => expect(search(r).newTicket).toBe("1"));
-    await act(() => r.router.navigate({ to: "/acme/TL" } as never));
+    await act(() => r.router.navigate({ to: "/acme/IY" } as never));
 
     press("b", mod);
     expect(document.cookie).toContain("sidebar_state=false");
@@ -151,9 +151,9 @@ describe("keyboard shortcuts in a view", () => {
 
     press("s");
     await waitFor(() =>
-      expect(r.router.state.location.pathname).toBe("/acme/TL/settings"),
+      expect(r.router.state.location.pathname).toBe("/acme/IY/settings"),
     );
-    await act(() => r.router.navigate({ to: "/acme/TL" } as never));
+    await act(() => r.router.navigate({ to: "/acme/IY" } as never));
     press("b");
     await waitFor(() =>
       expect(r.router.state.location.pathname).toBe("/acme/settings/projects"),

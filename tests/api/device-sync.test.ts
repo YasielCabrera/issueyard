@@ -111,7 +111,7 @@ describe("workspace mutations on a replica", () => {
   const CREATE_INVITE = `mutation ($id: PHID!) { createInvite(input: { workspaceId: $id, role: MEMBER, expiresInDays: 7, maxUses: 1 }) { id } }`;
   const LIST_INVITES = `query ($id: PHID!) { invites(workspaceId: $id) { id } }`;
   const onDevice = (query: string) =>
-    post(`${device.url}/graphql/ticket-landia`, device.owner, query, {
+    post(`${device.url}/graphql/issueyard`, device.owner, query, {
       id: first.workspace.workspaceId,
     });
 

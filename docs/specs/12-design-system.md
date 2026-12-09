@@ -1,6 +1,6 @@
 # Design system
 
-This spec says how ticket-landia looks: the principles, the tokens, how they are wired into our Connect host, the app shell, the layout of each screen, and the URL map. Behavior (what a control does, what data a list shows) belongs to the feature specs: [05-tickets.md](05-tickets.md), [06-views-and-navigation.md](06-views-and-navigation.md), [07-plans.md](07-plans.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
+This spec says how Issueyard looks: the principles, the tokens, how they are wired into our Connect host, the app shell, the layout of each screen, and the URL map. Behavior (what a control does, what data a list shows) belongs to the feature specs: [05-tickets.md](05-tickets.md), [06-views-and-navigation.md](06-views-and-navigation.md), [07-plans.md](07-plans.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
 
 The target look is It's a Plan's default palette (decision D7). Values below are taken from It's a Plan `1.13.0` (`DESIGN.md`, `apps/web/src/app/globals.css` and component sizes). It's a Plan is AGPL-3.0: we record token values and describe layouts; we never copy its component code or CSS rules.
 
@@ -22,7 +22,7 @@ The register is a calm, dense, monochrome product UI, in the style of Linear, Ve
 
 ## 2. Implementation in Powerhouse
 
-ticket-landia runs as our own Connect host ([architecture](02-architecture.md#hosts)). The `connect` host selects `ui/routes/` with `runner.routes`; `ui/routes/_app.tsx` is the shell, importing only from `@powerhousedao/connect/layout` so the generic plugin's UI never loads, and our pages and Connect overrides live in `ui/routes/_app/`. The `generic` plugin is left out of the host, which drops its drive chrome and lets core modals take our `modalFrame`. `hosts/connect/routes/` stays empty, because `ph build` offers every non-override file in it to other Connects. Connect's root (`__root.tsx`) can't be overridden: it renders the page, the title and the loading shell. Connect has two sign-in gates. The drive route has one, which our `_app/d/$driveSlug` override replaces. Core's root has the other: when the Switchboard refuses the caller (401 or 403), the root shows core's "Sign in to continue" card in place of every route, ours included. The desktop Switchboard refuses anonymous callers from M0, but the card shows only when the app's own backend refuses the caller, and the desktop's backend is Connect's worker reactor, so a signed-out desktop shows our `/onboarding` (Q33). Our tokens style that root, its gate and core's modals too.
+Issueyard runs as our own Connect host ([architecture](02-architecture.md#hosts)). The `connect` host selects `ui/routes/` with `runner.routes`; `ui/routes/_app.tsx` is the shell, importing only from `@powerhousedao/connect/layout` so the generic plugin's UI never loads, and our pages and Connect overrides live in `ui/routes/_app/`. The `generic` plugin is left out of the host, which drops its drive chrome and lets core modals take our `modalFrame`. `hosts/connect/routes/` stays empty, because `ph build` offers every non-override file in it to other Connects. Connect's root (`__root.tsx`) can't be overridden: it renders the page, the title and the loading shell. Connect has two sign-in gates. The drive route has one, which our `_app/d/$driveSlug` override replaces. Core's root has the other: when the Switchboard refuses the caller (401 or 403), the root shows core's "Sign in to continue" card in place of every route, ours included. The desktop Switchboard refuses anonymous callers from M0, but the card shows only when the app's own backend refuses the caller, and the desktop's backend is Connect's worker reactor, so a signed-out desktop shows our `/onboarding` (Q33). Our tokens style that root, its gate and core's modals too.
 
 ### 2.1 Files
 
@@ -30,7 +30,7 @@ There is one Tailwind v4 build per page. It is made from two files.
 
 | File | Ships with the package | Holds |
 |---|---|---|
-| `style.css` (package root) | Yes, as `dist/style.css` in the `external-packages` layer | Connect's layer order; `@import "tailwindcss"`; `@import "@powerhousedao/connect/tailwind.css"`; `@import "tw-animate-css"` (shadcn's enter/exit classes; the design system has no animation plugin). Our own tokens, namespaced `--tl-*`, with light values on `:root` and dark values on `:root.dark`. An `@theme inline` block that maps each `--tl-*` color to a Tailwind color (`--color-kanban-card: var(--tl-kanban-card)`). `@utility elevation-*` classes for shadows. Editor content typography (`.tl-md`) in `@layer components`. |
+| `style.css` (package root) | Yes, as `dist/style.css` in the `external-packages` layer | Connect's layer order; `@import "tailwindcss"`; `@import "@powerhousedao/connect/tailwind.css"`; `@import "tw-animate-css"` (shadcn's enter/exit classes; the design system has no animation plugin). Our own tokens, namespaced `--iy-*`, with light values on `:root` and dark values on `:root.dark`. An `@theme inline` block that maps each `--iy-*` color to a Tailwind color (`--color-kanban-card: var(--iy-kanban-card)`). `@utility elevation-*` classes for shadows. Editor content typography (`.iy-md`) in `@layer components`. |
 | `ui/style.css` | No; this Connect only | The theme. The build reads a host's stylesheet from the folder that holds its routes folder, so with `runner.routes` at `ui/routes/` the file is `ui/style.css`, and the scaffold's `hosts/connect/style.css` is deleted ([02](02-architecture.md#scaffold-edits-m0-checklist)). `@import "inter-ui/inter-variable.css"`. `@theme static` with `--font-sans`, the `--radius-*` scale and the `--text-*--line-height` overrides. `:root` and `:root.dark` values for the shadcn token names the design system already uses, plus `--radius`. Global rules outside any `@layer`: `html` font features, scrollbars, floating-surface shadows, dialog shadows, alert borders. |
 | `components.json` | No | shadcn config: style `new-york`, base color `neutral`, CSS variables on, icon library `lucide`, CSS file `style.css`, aliases into `ui/`. |
 | `ui/components/` | Yes | shadcn components, kept as the CLI generates them except for the import rewrite the Powerhouse docs require (relative paths that end in `.js`; the project has no `@/` alias), which `node ui/components/shadcn-imports.mjs` applies after every `shadcn add`. The CLI writes into a literal `@/ui/` folder; the script moves the files into `ui/`, splits inline `type` imports, and imports Radix from the `@radix-ui/react-*` packages the design system uses instead of the CLI's `radix-ui`. Lint skips `ui/components/ui/` and `ui/hooks/`, the CLI's output. Theming happens through tokens and the global `[data-slot=…]` rules, so components can be re-added without merging. |
@@ -44,7 +44,7 @@ Rules:
 - **Set every semantic token twice**, on `:root` and on `:root.dark`. A `:root` value alone ties with the design system's `.dark` block, comes later, and wins in dark mode too. `:root.dark` (specificity 0,2,0) beats the design system's `.dark` (0,1,0).
 - **Theme variables go in `@theme static`** in the host file. Without `static`, Tailwind drops a theme variable that only the package's classes use, and those classes fall back to the defaults.
 - **Use semantic tokens only.** The design system redefines Tailwind's palette (`--color-gray-*`, `--color-red-*`), so classes like `bg-gray-100` do not mean what Tailwind's docs say. Components use `bg-background`, `text-muted-foreground`, `bg-kanban-card` and so on.
-- **Shadows are custom properties plus `@utility` classes** (`elevation-overlay { box-shadow: var(--tl-shadow-overlay) }`). Tailwind inlines `--shadow-*` theme values at build time, so a dark override of a theme shadow would never apply.
+- **Shadows are custom properties plus `@utility` classes** (`elevation-overlay { box-shadow: var(--iy-shadow-overlay) }`). Tailwind inlines `--shadow-*` theme values at build time, so a dark override of a theme shadow would never apply.
 - **shadcn tokens map without changes.** The design system's `theme.css` already maps `--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`, `--chart-1..5` and `--sidebar-*` to `--color-*`. Connect core's tokens (`@powerhousedao/connect-core/theme.css`, classes `bg-core-bg`, `text-core-fg` and so on) derive from the same names: `--ph-core-bg`, `--ph-core-fg`, `--ph-core-muted`, `--ph-core-border`, `--ph-core-hover` and `--ph-core-danger` read `--background`, `--foreground`, `--muted-foreground`, `--border`, `--accent` and `--destructive`, so the root, the 404, the auth gate and core modals follow our theme. `--ph-core-link`, `--ph-core-string` and `--ph-core-number` are core's own fixed colors (checked in M0). Only `--radius` is missing; the host file adds it.
 - **Tokens we leave alone:** `--info`, `--success`, `--hover`, `--active`, `--disabled` and `--destructive-foreground` keep the design system's values. Our UI does not use them except `--destructive-foreground` (white label on a destructive button), which is correct as is.
 - **Remove `ph-default-styles`.** The codegen editor template wraps content in it, which restyles headings and inputs. Delete the wrapper from `editors/ticket`, `editors/plan` and `editors/workspace-app`.
@@ -110,30 +110,30 @@ Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". 
 
 | Token | Tailwind color | Light | Dark | Use |
 |---|---|---|---|---|
-| `--tl-destructive-text` | `destructive-text` | `var(--destructive)` | `oklch(0.82 0.13 20)` | Small red text: overdue date, error counts |
-| `--tl-rail` | `rail` | `color-mix(in oklab, var(--background) 55%, var(--sidebar))` | same formula | Secondary column: plan comment rail, inbox list |
-| `--tl-kanban-column` | `kanban-column` | `oklch(0.945 0 0)` | `oklch(0.16 0 0)` | Board column |
-| `--tl-kanban-column-raised` | `kanban-column-raised` | `oklch(0.958 0 0)` | `oklch(0.19 0 0)` | Pinned column (Later, [06](06-views-and-navigation.md#later)) |
-| `--tl-kanban-card` | `kanban-card` | `oklch(0.972 0 0)` | `oklch(0.215 0 0)` | Card |
-| `--tl-kanban-card-hover` | `kanban-card-hover` | `oklch(0.995 0 0)` | `oklch(0.25 0 0)` | Card hover (background only, never the border) |
-| `--tl-kanban-card-blocked` | `kanban-card-blocked` | `oklch(0.968 0.013 15)` | `oklch(0.215 0.03 10)` | Card of a ticket blocked by an open ticket (rose, same lightness) |
-| `--tl-kanban-card-blocked-hover` | `kanban-card-blocked-hover` | `oklch(0.984 0.008 15)` | `oklch(0.25 0.034 10)` | |
-| `--tl-kanban-card-selected` | `kanban-card-selected` | `oklch(0.925 0.04 265)` | `oklch(0.31 0.07 266)` | Multi-selected card or row (blue tint); overrides hover |
-| `--tl-row-blocked` | `row-blocked` | `oklch(0.978 0.01 15)` | `oklch(0.2 0.024 10)` | Blocked table row |
-| `--tl-row-blocked-hover` | `row-blocked-hover` | `oklch(0.963 0.014 15)` | `oklch(0.235 0.03 10)` | |
-| `--tl-overdue` | `overdue` | `color-mix(in oklab, var(--destructive) 9%, var(--tl-kanban-card))` | same with 12% | Overdue date pill fill |
-| `--tl-priority-urgent` | `priority-urgent` | `#f2683c` | `#f2683c` | |
-| `--tl-priority-high` | `priority-high` | `#f97316` | `#f97316` | |
-| `--tl-priority-medium` | `priority-medium` | `#eab308` | `#eab308` | |
-| `--tl-priority-low` | `priority-low` | `#6b7280` | `#9ca3af` | |
-| `--tl-priority-none` | `priority-none` | `var(--muted-foreground)` | same | Ours |
-| `--tl-health-on-track` | `health-on-track` | `oklch(0.56 0.14 150)` | `oklch(0.76 0.16 150)` | Ours. Health dot and meter: on track |
-| `--tl-health-at-risk` | `health-at-risk` | `var(--warning)` | same | Health dot and meter: at risk |
-| `--tl-health-off-track` | `health-off-track` | `var(--destructive)` | same | Health dot and meter: off track |
+| `--iy-destructive-text` | `destructive-text` | `var(--destructive)` | `oklch(0.82 0.13 20)` | Small red text: overdue date, error counts |
+| `--iy-rail` | `rail` | `color-mix(in oklab, var(--background) 55%, var(--sidebar))` | same formula | Secondary column: plan comment rail, inbox list |
+| `--iy-kanban-column` | `kanban-column` | `oklch(0.945 0 0)` | `oklch(0.16 0 0)` | Board column |
+| `--iy-kanban-column-raised` | `kanban-column-raised` | `oklch(0.958 0 0)` | `oklch(0.19 0 0)` | Pinned column (Later, [06](06-views-and-navigation.md#later)) |
+| `--iy-kanban-card` | `kanban-card` | `oklch(0.972 0 0)` | `oklch(0.215 0 0)` | Card |
+| `--iy-kanban-card-hover` | `kanban-card-hover` | `oklch(0.995 0 0)` | `oklch(0.25 0 0)` | Card hover (background only, never the border) |
+| `--iy-kanban-card-blocked` | `kanban-card-blocked` | `oklch(0.968 0.013 15)` | `oklch(0.215 0.03 10)` | Card of a ticket blocked by an open ticket (rose, same lightness) |
+| `--iy-kanban-card-blocked-hover` | `kanban-card-blocked-hover` | `oklch(0.984 0.008 15)` | `oklch(0.25 0.034 10)` | |
+| `--iy-kanban-card-selected` | `kanban-card-selected` | `oklch(0.925 0.04 265)` | `oklch(0.31 0.07 266)` | Multi-selected card or row (blue tint); overrides hover |
+| `--iy-row-blocked` | `row-blocked` | `oklch(0.978 0.01 15)` | `oklch(0.2 0.024 10)` | Blocked table row |
+| `--iy-row-blocked-hover` | `row-blocked-hover` | `oklch(0.963 0.014 15)` | `oklch(0.235 0.03 10)` | |
+| `--iy-overdue` | `overdue` | `color-mix(in oklab, var(--destructive) 9%, var(--iy-kanban-card))` | same with 12% | Overdue date pill fill |
+| `--iy-priority-urgent` | `priority-urgent` | `#f2683c` | `#f2683c` | |
+| `--iy-priority-high` | `priority-high` | `#f97316` | `#f97316` | |
+| `--iy-priority-medium` | `priority-medium` | `#eab308` | `#eab308` | |
+| `--iy-priority-low` | `priority-low` | `#6b7280` | `#9ca3af` | |
+| `--iy-priority-none` | `priority-none` | `var(--muted-foreground)` | same | Ours |
+| `--iy-health-on-track` | `health-on-track` | `oklch(0.56 0.14 150)` | `oklch(0.76 0.16 150)` | Ours. Health dot and meter: on track |
+| `--iy-health-at-risk` | `health-at-risk` | `var(--warning)` | same | Health dot and meter: at risk |
+| `--iy-health-off-track` | `health-off-track` | `var(--destructive)` | same | Health dot and meter: off track |
 
 ### 3.3 Status, priority and label colors
 
-Status colors are data on each `Status` ([domain model](03-domain-model.md#project-ticket-landiaproject)), used as stored in both themes. The seeded defaults are defined in [03](03-domain-model.md#project-ticket-landiaproject) and repeated here for the designer:
+Status colors are data on each `Status` ([domain model](03-domain-model.md#project-issueyardproject)), used as stored in both themes. The seeded defaults are defined in [03](03-domain-model.md#project-issueyardproject) and repeated here for the designer:
 
 | Status | Category | Color |
 |---|---|---|
@@ -155,12 +155,12 @@ Defined on `:root` and `:root.dark` in `style.css`, used through `elevation-*` u
 
 | Token / utility | Light | Dark | Used by |
 |---|---|---|---|
-| `--tl-shadow-overlay` / `elevation-overlay` | `0 12px 28px -8px rgb(0 0 0 / .18), 0 4px 10px -4px rgb(0 0 0 / .1)` | `0 18px 40px -12px rgb(0 0 0 / .7), 0 6px 16px -6px rgb(0 0 0 / .55)` | Dropdown and context menus, select, popover, combobox, tooltip |
-| `--tl-shadow-modal` / `elevation-modal` | `0 32px 64px -16px rgb(0 0 0 / .28), 0 12px 24px -12px rgb(0 0 0 / .16)` | `0 40px 80px -20px rgb(0 0 0 / .85), 0 16px 32px -16px rgb(0 0 0 / .7)` | Dialogs, sheets, command palette, core modal frame |
-| `--tl-shadow-side-panel` / `elevation-side-panel` | `0 0 28px 6px rgb(0 0 0 / .16)` | `0 0 28px 8px rgb(0 0 0 / .65)` | Ticket side panel, narrow sidebar sheet |
-| `--tl-shadow-pinned-column` / `elevation-pinned-column` | `0 0 18px 2px rgb(0 0 0 / .16)` | `0 0 20px 4px rgb(0 0 0 / .6)` | Pinned board column (Later) |
-| `--tl-shadow-tile` / `elevation-tile` | `0 1px 2px rgb(0 0 0 / .04), 0 6px 16px -10px rgb(0 0 0 / .14)` | `inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 20px -12px rgb(0 0 0 / .6)` | A card on the page: onboarding choices, empty states |
-| `--tl-shadow-tile-hover` / `elevation-tile-hover` | `0 2px 4px rgb(0 0 0 / .05), 0 16px 32px -14px rgb(0 0 0 / .22)` | `inset 0 1px 0 rgb(255 255 255 / .06), 0 18px 36px -14px rgb(0 0 0 / .75)` | Hover of the above |
+| `--iy-shadow-overlay` / `elevation-overlay` | `0 12px 28px -8px rgb(0 0 0 / .18), 0 4px 10px -4px rgb(0 0 0 / .1)` | `0 18px 40px -12px rgb(0 0 0 / .7), 0 6px 16px -6px rgb(0 0 0 / .55)` | Dropdown and context menus, select, popover, combobox, tooltip |
+| `--iy-shadow-modal` / `elevation-modal` | `0 32px 64px -16px rgb(0 0 0 / .28), 0 12px 24px -12px rgb(0 0 0 / .16)` | `0 40px 80px -20px rgb(0 0 0 / .85), 0 16px 32px -16px rgb(0 0 0 / .7)` | Dialogs, sheets, command palette, core modal frame |
+| `--iy-shadow-side-panel` / `elevation-side-panel` | `0 0 28px 6px rgb(0 0 0 / .16)` | `0 0 28px 8px rgb(0 0 0 / .65)` | Ticket side panel, narrow sidebar sheet |
+| `--iy-shadow-pinned-column` / `elevation-pinned-column` | `0 0 18px 2px rgb(0 0 0 / .16)` | `0 0 20px 4px rgb(0 0 0 / .6)` | Pinned board column (Later) |
+| `--iy-shadow-tile` / `elevation-tile` | `0 1px 2px rgb(0 0 0 / .04), 0 6px 16px -10px rgb(0 0 0 / .14)` | `inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 20px -12px rgb(0 0 0 / .6)` | A card on the page: onboarding choices, empty states |
+| `--iy-shadow-tile-hover` / `elevation-tile-hover` | `0 2px 4px rgb(0 0 0 / .05), 0 16px 32px -14px rgb(0 0 0 / .22)` | `inset 0 1px 0 rgb(255 255 255 / .06), 0 18px 36px -14px rgb(0 0 0 / .75)` | Hover of the above |
 
 Global rules in the host file, outside `@layer` so they beat utilities: elements with `data-slot` `dropdown-menu-content`, `dropdown-menu-sub-content`, `context-menu-content`, `context-menu-sub-content`, `select-content`, `popover-content` and `tooltip-content` get the overlay shadow and a border color of `color-mix(in oklab, var(--border) 55%, transparent)`; `dialog-content` and `sheet-content` get the modal shadow; `alert` gets `border-width: 0`; the Radix popper wrapper of a tooltip gets `pointer-events: none`.
 
@@ -180,9 +180,9 @@ Font sizes are Tailwind's; line heights replace Tailwind's defaults (set in `@th
 | `text-3xl` | 30 px | 1.15 | -0.02em | Dashboard numbers (`tabular-nums`) |
 | `text-4xl` | 36 px | 1.1 | -0.025em | Onboarding heading only |
 
-Weights: 400 body, 500 for buttons, active nav, column and section headings, 600 for titles. Identifiers (`TL-42`) are `text-xs text-muted-foreground tabular-nums`. Project key tiles use `font-mono` 10 px, weight 600, uppercase. Kbd: `font-mono text-[11px]` on `muted`, `rounded-sm`, `px-1.5 py-0.5`.
+Weights: 400 body, 500 for buttons, active nav, column and section headings, 600 for titles. Identifiers (`IY-42`) are `text-xs text-muted-foreground tabular-nums`. Project key tiles use `font-mono` 10 px, weight 600, uppercase. Kbd: `font-mono text-[11px]` on `muted`, `rounded-sm`, `px-1.5 py-0.5`.
 
-Editor content (`.tl-md`, Tiptap): `text-sm` with line height 1.857 (26 px), 1.667 inside table cells; 1em between blocks; 1.75em above and 0.4em below `h1`–`h3`; `h1` 1.25em, `h2` 1.125em, `h3` 1em, all weight 600 and line height 1.25; 0.25em between list items; tables with 1 px `border` cells and a `muted` header row; placeholder in `muted-foreground`; images at most 500×500 px in descriptions and 300×500 px in comments. On the plan page `.tl-md` is `text-base` with line height 1.75 (28 px).
+Editor content (`.iy-md`, Tiptap): `text-sm` with line height 1.857 (26 px), 1.667 inside table cells; 1em between blocks; 1.75em above and 0.4em below `h1`–`h3`; `h1` 1.25em, `h2` 1.125em, `h3` 1em, all weight 600 and line height 1.25; 0.25em between list items; tables with 1 px `border` cells and a `muted` header row; placeholder in `muted-foreground`; images at most 500×500 px in descriptions and 300×500 px in comments. On the plan page `.iy-md` is `text-base` with line height 1.75 (28 px).
 
 ### 3.6 Radius, buttons, sizes
 
@@ -263,16 +263,16 @@ The burn-up caption ("Projected Dec 18, 5 days after the cycle ends") is `text-x
 
 ```text
 ┌────────────────────┬────────────────────────────────────────────────────────────────────┐
-│ [▣] Acme        ⌄  │ [◧] │ ticket-landia › Bugs     [⌕ Search or run a command…  ⌘K] [+] [◐] (A) │ 48px
+│ [▣] Acme        ⌄  │ [◧] │ issueyard › Bugs     [⌕ Search or run a command…  ⌘K] [+] [◐] (A) │ 48px
 │────────────────────│────────────────────────────────────────────────────────────────────│
 │ Inbox            3 │ [!] You're offline. Lists show the last sync.              Retry   │ banner
 │ My tickets         │────────────────────────────────────────────────────────────────────│
 │ All tickets        │ All  Bugs  Mine  +                                 Filter  Display │ view row
 │ Dashboards         │────────────────────────────────────────────────────────────────────│
 │ Initiatives        │ ┌Backlog 4───┐ ┌Todo 2──────┐ ┌In Progress 3┐        ┌────────────┐
-│                    │ │ card       │ │ card       │ │ card        │        │ TL-42 ⋯ ⤢ ✕│
+│                    │ │ card       │ │ card       │ │ card        │        │ IY-42 ⋯ ⤢ ✕│
 │ Projects         + │ │ card       │ │            │ │ card        │        │ Title      │
-│ ▾ [TL] ticket-land │ │            │ │            │ │             │        │ Description│
+│ ▾ [IY] ticket-land │ │            │ │            │ │             │        │ Description│
 │     Board          │ │            │ │            │ │             │        │ Properties │
 │     ★ Bugs         │ │            │ │            │ │             │        │ Activity   │
 │     Cycles         │ └────────────┘ └────────────┘ └─────────────┘        │  720px     │
@@ -296,7 +296,7 @@ shadcn `Sidebar` on `--sidebar`, 16rem, collapsible to a 3rem icon rail with `Mo
 - **Footer**, top to bottom: sync status, account row, version.
   - Sync status: a 6 px dot and a `text-xs` line. "Synced" (dot `muted-foreground`), "Offline · changes saved on this device" (dot `warning`), "GitHub sync failed in 2 repositories" (dot `destructive`, clickable to the first failing project's Repositories settings), "Connecting…", and "3 changes didn't apply" (dot `warning`, clickable, lists the tickets, [05](05-tickets.md#changes-that-didnt-apply)). Errors come from `project.syncStatus` ([GitHub sync](08-github-sync.md)).
   - Account row: 24 px avatar, display name, chevron; opens the account menu: name and short address (`0x12ab…9f3c`) with copy, Renown profile (`openProfile`), Preferences, Desktop notifications, Devices, Sign out.
-  - Version: `ticket-landia 1.0.0` in `text-[11px] text-muted-foreground`.
+  - Version: `issueyard 1.0.0` in `text-[11px] text-muted-foreground`.
 - **Rail mode (3rem):** icons only, with tooltips; project rows become key tiles whose children open as a fly-out menu; the footer shows only the sync dot. The Projects group's New project action and its "No projects yet" line are not shown.
 - **Settings mode:** on any settings route the nav is replaced by "← Back to <workspace or project>" and the settings sections (§5.9). Header and footer stay.
 
@@ -305,12 +305,12 @@ shadcn `Sidebar` on `--sidebar`, 16rem, collapsible to a 3rem icon rail with `Mo
 48 px, `px-4`, hairline under it, left to right:
 
 1. Sidebar trigger (`icon-sm` ghost), then a 16 px vertical separator.
-2. Breadcrumb in `text-sm font-medium`, truncating from the start: `Project › View`, `Project › parent keys › TL-42`, `TL-42 › P1 Plan title`, `Project › Cycles › Cycle 12`, `Initiatives › Title`, `Settings › Members`.
+2. Breadcrumb in `text-sm font-medium`, truncating from the start: `Project › View`, `Project › parent keys › IY-42`, `IY-42 › P1 Plan title`, `Project › Cycles › Cycle 12`, `Initiatives › Title`, `Settings › Members`.
 3. At the end: the search button (`h-8`, outline, at most 20rem, `text-sm text-muted-foreground`, search icon, "Search or run a command…", kbd `⌘K` or `Ctrl K`); New ticket (`icon-sm` outline `+`, tooltip "New ticket · N"); theme menu (`icon-sm` ghost, sun, moon or monitor icon; radio items Light, Dark, System); avatar (24 px), which opens the same account menu as the sidebar footer.
 
 The command palette (cmdk in a shadcn `CommandDialog`) and global shortcuts are mounted in `_app.tsx`; their behavior is in [06-views-and-navigation.md](06-views-and-navigation.md).
 
-ticket-landia has no embed mode (D24). The shell doesn't read `useConnectChrome().embedded`, so Connect's `embed` parameter changes nothing.
+Issueyard has no embed mode (D24). The shell doesn't read `useConnectChrome().embedded`, so Connect's `embed` parameter changes nothing.
 
 **The shell by milestone.** Every sidebar item needs a workspace, and the first milestones have none or an empty one:
 
@@ -319,7 +319,7 @@ ticket-landia has no embed mode (D24). The shell doesn't read `useConnectChrome(
 
 ### 4.3 Ticket side panel and full page
 
-- **Side panel** (`?ticket=TL-42`): fixed to the end edge, full viewport height (over the header), 720 px, `bg-card`, `elevation-side-panel`, no border and no scrim. Sticky header with `bg-card/85` and `backdrop-blur-md`: breadcrumb (`Project › ancestors › TL-42`, `text-xs muted`), save note ("Saving…", "Saved"), actions bar, Expand (to the full page), Close. Content order: [05](05-tickets.md#ticket-detail-layout). Enters with the side-panel motion.
+- **Side panel** (`?ticket=IY-42`): fixed to the end edge, full viewport height (over the header), 720 px, `bg-card`, `elevation-side-panel`, no border and no scrim. Sticky header with `bg-card/85` and `backdrop-blur-md`: breadcrumb (`Project › ancestors › IY-42`, `text-xs muted`), save note ("Saving…", "Saved"), actions bar, Expand (to the full page), Close. Content order: [05](05-tickets.md#ticket-detail-layout). Enters with the side-panel motion.
 - **Full page** (`/$workspace/ticket/$ticketKey`): inside the shell; same content in a main column of at most 48rem. From 1280 px the properties move to a 340 px right sidebar (resizable 260–560 px, width per device); below that they show under the title as a row of pills, as in the panel.
 
 ### 4.4 Toasts and banners
@@ -345,7 +345,7 @@ All ticket views share the view row (tabs left: "All" plus saved views and `+`; 
 
 ```text
 ┌──────────────────────────────────────────┐
-│ [gh] TL-40 › TL-42                [prio] │  source mark (GitHub tickets), key with ancestors, priority icon
+│ [gh] IY-40 › IY-42                [prio] │  source mark (GitHub tickets), key with ancestors, priority icon
 │ Fix label sync when the repository is    │  title, text-sm leading-snug, 2-line clamp
 │ archived                                 │
 │ [3d] [Dec 4] [• bug] [P1 Ready] [PR #12] │  meta pills, min-height 22px, wrap
@@ -353,7 +353,7 @@ All ticket views share the view row (tabs left: "All" plus saved views and `+`; 
 └──────────────────────────────────────────┘
 ```
 
-- Meta pills: `h-5`, `px-1.5`, `rounded-sm`, `text-xs`, `bg-muted`, 10 px icon: time in status, start date, due date (`overdue` fill and `destructive-text` when past), labels, estimate, cycle, plan state, linked PR state. A provisional key (`TL-·k3f9`) is `muted-foreground` with the tooltip "Waiting for a number from the workspace server" ([05](05-tickets.md#provisional-key)). A GitHub sync conflict adds a 14 px alert icon in `destructive-text` after the key.
+- Meta pills: `h-5`, `px-1.5`, `rounded-sm`, `text-xs`, `bg-muted`, 10 px icon: time in status, start date, due date (`overdue` fill and `destructive-text` when past), labels, estimate, cycle, plan state, linked PR state. A provisional key (`IY-·k3f9`) is `muted-foreground` with the tooltip "Waiting for a number from the workspace server" ([05](05-tickets.md#provisional-key)). A GitHub sync conflict adds a 14 px alert icon in `destructive-text` after the key.
 - Blocked tickets use `kanban-card-blocked`; selected ones `kanban-card-selected`. The drag preview adds a large soft shadow. The bulk action bar floats at the bottom center: `bg-popover`, `rounded-lg`, `elevation-overlay`, count plus actions.
 
 **Table.** Sticky header row (`text-xs muted`, `bg-background`). Row 40 px with hover `accent`, selected `kanban-card-selected`, blocked `row-blocked`. Columns: selection checkbox (on hover or when selecting), status icon, key (`text-xs muted tabular-nums`) and title, then the view's `properties` ([06](06-views-and-navigation.md#display-schema); by default priority, labels, assignees, due date, updated). Group headers (32 px, sticky): status icon, name, count. A quick-add row ends each group.
@@ -364,7 +364,7 @@ All ticket views share the view row (tabs left: "All" plus saved views and `+`; 
 
 ### 5.2 New-ticket dialog
 
-640 px dialog (`elevation-modal`, `rounded-lg`, `p-6`). Header: "New ticket", a project pill (picker), and an origin crumb when relevant ("Sub-ticket of TL-12"). Title input (`text-lg font-semibold`, no border). Description editor (`.tl-md`). Pill row (`mt-4`, wrap, `gap-2`): Status, Priority, Assignees, Labels, Cycle, Initiative, Estimate, Start, Due, Parent; unset pills are `ghost` with a muted label. Footer with a hairline above (`mt-4 pt-3`): Attach (ghost) at the start, "Create ticket" (`primary`) at the end. An Expand control makes it full screen. Dropping a file anywhere shows a full-dialog drop overlay. Fields and defaults: [05-tickets.md](05-tickets.md).
+640 px dialog (`elevation-modal`, `rounded-lg`, `p-6`). Header: "New ticket", a project pill (picker), and an origin crumb when relevant ("Sub-ticket of IY-12"). Title input (`text-lg font-semibold`, no border). Description editor (`.iy-md`). Pill row (`mt-4`, wrap, `gap-2`): Status, Priority, Assignees, Labels, Cycle, Initiative, Estimate, Start, Due, Parent; unset pills are `ghost` with a muted label. Footer with a hairline above (`mt-4 pt-3`): Attach (ghost) at the start, "Create ticket" (`primary`) at the end. An Expand control makes it full screen. Dropping a file anywhere shows a full-dialog drop overlay. Fields and defaults: [05-tickets.md](05-tickets.md).
 
 With no open project the dialog replaces that form with an empty state (§4.5): "Create your first project", "Every ticket belongs to a project.", and, for an owner or admin, Create project. That button opens the create-project dialog over this one. Once the project exists, the draft returns with that project and its default status, and a title already saved in the draft stays. Any other role sees "Ask a workspace admin to create a project." and no button.
 
@@ -376,19 +376,19 @@ One content component in three containers. The order of the body and the propert
 - **Notices:** inline banners (§4.4).
 - **Title:** `text-lg font-semibold leading-snug`, auto-growing.
 - **GitHub line** (linked tickets): mark, `owner/repo#123`, GitHub issue state pill, sync state in `text-xs muted`.
-- **Description:** `.tl-md`.
+- **Description:** `.iy-md`.
 - **Add bar:** ghost `sm` buttons.
 - **Properties:** full page from 1280 px: rows of a `text-xs muted` label (96 px) and a ghost value control. Panel and narrow page: one wrapping row of pills.
 - **Sections:** each a `text-sm font-medium` heading with a count and a `+`, no box. Plan rows show `P1`, title, Draft or Ready pill, open comment count and updated by; sub-tickets show a progress bar; link rows end with a state pill.
 - **GitHub section** (linked tickets): the GitHub issue line again with Refresh and Open on GitHub, then the GitHub tab ([08](08-github-sync.md#ticket-detail)).
 - **Status history:** a section like the others; bar segments and lanes in the status colors ([11](11-notifications-and-dashboards.md#status-history-on-a-ticket)).
-- **Activity and comments:** compact activity lines (`text-xs muted`, actor and change); comments with 24 px avatar, author, time, body (`.tl-md`), reactions, one level of replies indented 32 px. Agents get a square avatar with a bot icon and "Claude Code (for Alice)"; GitHub-synced comments show the GitHub mark; internal comments show an "Internal" pill with a lock icon. The composer sits at the end with an Internal toggle.
+- **Activity and comments:** compact activity lines (`text-xs muted`, actor and change); comments with 24 px avatar, author, time, body (`.iy-md`), reactions, one level of replies indented 32 px. Agents get a square avatar with a bot icon and "Claude Code (for Alice)"; GitHub-synced comments show the GitHub mark; internal comments show an "Internal" pill with a lock icon. The composer sits at the end with an Internal toggle.
 
 Actions bar (panel header and page header): `icon-xs` ghost buttons, then a `⋯` menu. Which actions appear, and in what order: [05](05-tickets.md#ticket-detail-layout), [08](08-github-sync.md).
 
 ### 5.4 Plan page
 
-Full page inside the shell, two columns. Header row: breadcrumb `TL-42 › P1`, review pill (Draft on `secondary`; Ready with a check icon), revision `r7` (`text-xs muted`), updated by, and the actions listed in [07](07-plans.md#plan-page). Main column (at most 48rem): title (`text-lg font-semibold`) and body (`.tl-md` at `text-base`). Comment panel: 360 px by default on `rail`, no border; resizable to a minimum of 260 px, width per device; below 1024 px it stacks under the document. Its tabs (Open, Resolved, History), thread order and states are in [07](07-plans.md#plan-page). Look: tab counts in `text-xs muted`; thread cards without a box, 16 px apart; the quote or source excerpt in `text-xs muted-foreground` above the author line (`text-xs`); body `.tl-md`; the Outdated label as a `muted` pill. Highlighted anchors use `secondary` behind the quoted text. Behavior: [07-plans.md](07-plans.md).
+Full page inside the shell, two columns. Header row: breadcrumb `IY-42 › P1`, review pill (Draft on `secondary`; Ready with a check icon), revision `r7` (`text-xs muted`), updated by, and the actions listed in [07](07-plans.md#plan-page). Main column (at most 48rem): title (`text-lg font-semibold`) and body (`.iy-md` at `text-base`). Comment panel: 360 px by default on `rail`, no border; resizable to a minimum of 260 px, width per device; below 1024 px it stacks under the document. Its tabs (Open, Resolved, History), thread order and states are in [07](07-plans.md#plan-page). Look: tab counts in `text-xs muted`; thread cards without a box, 16 px apart; the quote or source excerpt in `text-xs muted-foreground` above the author line (`text-xs`); body `.iy-md`; the Outdated label as a `muted` pill. Highlighted anchors use `secondary` behind the quoted text. Behavior: [07-plans.md](07-plans.md).
 
 ### 5.5 Cycles
 
@@ -430,10 +430,10 @@ Every settings page uses one layout:
 | | Members | Member rows: avatar, name, address, GitHub login, role select, project access; Add member by address or ENS. On a workspace that a desktop owns, the page says "Move this workspace to a cloud home to invite people" ([04](04-identity-and-access.md#invitations)). In trusted-team mode the page opens with a banner (below). |
 | | Invites & roles | Invite links: role, projects, expiry, created by, revoke; Create invite, on a workspace with a hosted owner (M8); a short table of what each role can do |
 | | Notifications | **Auto-watch** for the signed-in member in this workspace: Workspace default, Always, Never (`setAutoWatch`; disabled without a connection to the owner). For admins, the workspace's auto-watch default. Behavior: [11](11-notifications-and-dashboards.md#watchers-and-auto-watch) |
-| | Agents | Authorized agents: label, on behalf of, access level, may post to GitHub (comments, publishing and edits to the synced fields of tracked tickets; P26, P38), created, last used, expiry with Renew, Revoke; Authorize agent opens a dialog with the pairing code and the `ticket-landia-mcp pair` command to run ([10](10-agent-api.md#pairing)). After a workspace move each agent shows "Pair again". |
+| | Agents | Authorized agents: label, on behalf of, access level, may post to GitHub (comments, publishing and edits to the synced fields of tracked tickets; P26, P38), created, last used, expiry with Renew, Revoke; Authorize agent opens a dialog with the pairing code and the `issueyard-mcp pair` command to run ([10](10-agent-api.md#pairing)). After a workspace move each agent shows "Pair again". |
 | | GitHub | Connections: account, kind, owner, Remove; Connect GitHub opens a dialog that shows the device-flow code and a Copy and open button. After a workspace move each connection shows "Reconnect". |
 | | Projects | All projects the viewer can read, including archived and restricted ones: key tile, name, restricted and archived pills. Owners and admins see every restricted project, because they are in every project roster; members see only those whose roster includes them. New project opens the create-project dialog: name, key, and a Restricted switch (from M8, and never in trusted-team mode). This dialog is the only place restriction is chosen; it can't change afterwards ([04](04-identity-and-access.md#project-restriction)). |
-| Account | Profile and preferences | The handle for this workspace (unique in it, [03](03-domain-model.md#workspace-ticket-landiaworkspace)), and the account-wide preferences (ticket open mode and the other keys in [03](03-domain-model.md#account-preferences)), which live in the account document and follow the account everywhere; the theme is per device, from the header menu |
+| Account | Profile and preferences | The handle for this workspace (unique in it, [03](03-domain-model.md#workspace-issueyardworkspace)), and the account-wide preferences (ticket open mode and the other keys in [03](03-domain-model.md#account-preferences)), which live in the account document and follow the account everywhere; the theme is per device, from the header menu |
 | | Desktop notifications | The desktop notifications switch (this device) and the per-type toggles (account-wide). Auto-watch is not here: it is per workspace, under Workspace → Notifications. Behavior: [11](11-notifications-and-dashboards.md#desktop-notifications) |
 | | Home | The account's home Switchboard: its URL, or "This device"; **Change home** with a URL field that is never prefilled. M8. Behavior: [04](04-identity-and-access.md#changing-home) |
 | | Devices | The account's registered devices, from the account document: label, Switchboard key, last seen; Sign out device. Under each device, one line per owner whose `devices` table doesn't match yet, read with `myDevices` on each owner ([18](18-index-api.md#schema)): "Sign-out hasn't reached *host* yet". M8. Behavior: [04](04-identity-and-access.md#devices) |
@@ -442,7 +442,7 @@ Every settings page uses one layout:
 | | Statuses | Grouped by category; rows: drag handle, status icon in its color, name, default radio, close reason (canceled only), collapsed by default; Add status per category |
 | | Labels | Groups with color; rows: color dot, name, description, ticket count |
 | | Repositories | Bound repositories: `owner/name`, sync mode, intake status, default publish target, last synced, error in `destructive-text`; Add repository |
-| | Automation | Agent started, PR opened and PR merged target statuses: status pickers, each with an Off option (null = off; defaults In Progress, In Review, Done, [03](03-domain-model.md#project-ticket-landiaproject)); auto-archive days; parent and sub-ticket rules |
+| | Automation | Agent started, PR opened and PR merged target statuses: status pickers, each with an Off option (null = off; defaults In Progress, In Review, Done, [03](03-domain-model.md#project-issueyardproject)); auto-archive days; parent and sub-ticket rules |
 | | Features | Toggles: cycles, initiatives, estimates, sub-tickets |
 
 Behavior: [04-identity-and-access.md](04-identity-and-access.md), [05-tickets.md](05-tickets.md), [08-github-sync.md](08-github-sync.md), [09-planning.md](09-planning.md), [11-notifications-and-dashboards.md](11-notifications-and-dashboards.md).
@@ -462,13 +462,13 @@ Full pages without the shell, centered at most 28rem: the product name, then the
 |---|---|---|
 | Where the account lives | Two tiles. **This device only**: "Your account and workspaces stay on this computer. You can connect a home later and move a workspace to it." **Connect to a home Switchboard**: a URL field that is always empty, since no build ships a home URL (P34), with the line "A home Switchboard is one you or your team run." The second tile appears from M8. A browser-only Connect has no Switchboard of its own, so it shows only the second tile. | M1 |
 | Sign in | "Sign in with Renown" (`primary`, `lg`). A home that refuses the account shows "This Switchboard doesn't accept new accounts. Ask its operator to add your address." under the URL field. | M0 |
-| No connection on first run | An empty state in place of the steps: "Sign-in needs a connection once", one line ("After the first sign-in, ticket-landia works offline."), and Retry (`primary`). Nothing else is offered. | M0 |
+| No connection on first run | An empty state in place of the steps: "Sign-in needs a connection once", one line ("After the first sign-in, Issueyard works offline."), and Retry (`primary`). Nothing else is offered. | M0 |
 | Create workspace | Name and slug; "Create workspace" (`primary`). The slug's pattern is checked as the user types; whether it is free is checked on submit, and `SLUG_TAKEN` shows under the field ([18](18-index-api.md#administrative-mutations)). Shown to an account with no membership. | M1 |
 | Join with an invite link | A field for the link, under Create workspace as a ghost link. | M8 |
 
 Core's root gate doesn't show on a signed-out desktop (§2, Q33), so the Sign in step is ours. A Connect whose backend is a Switchboard, such as the hosted one, can still show core's gate; it takes our tokens.
 
-The invite page (`/invite/$token`) shows the workspace tile, role, inviter, and Accept (`primary`) after sign-in. In a browser it also offers **Open in the desktop app**, which opens the deep link `ticket-landia://invite/<token>?owner=<owner URL>`. The desktop app shows the same page for that link, names the owner URL and asks before it contacts it ([04](04-identity-and-access.md#invitations)). An expired, spent or revoked link shows its state and no Accept. As built (2026-12-06), the desktop shell registers no `ticket-landia://` scheme (B10, [13](13-open-questions.md#platform-defects-found-on-630-dev17)), so the link does nothing at the OS level. The in-app route `/invite/$token`, with `?owner=<url>` for the desktop form, is built and tested; it accepts only an `https` or `127.0.0.1` owner URL.
+The invite page (`/invite/$token`) shows the workspace tile, role, inviter, and Accept (`primary`) after sign-in. In a browser it also offers **Open in the desktop app**, which opens the deep link `issueyard://invite/<token>?owner=<owner URL>`. The desktop app shows the same page for that link, names the owner URL and asks before it contacts it ([04](04-identity-and-access.md#invitations)). An expired, spent or revoked link shows its state and no Accept. As built (2026-12-06), the desktop shell registers no `issueyard://` scheme (B10, [13](13-open-questions.md#platform-defects-found-on-630-dev17)), so the link does nothing at the OS level. The in-app route `/invite/$token`, with `?owner=<url>` for the desktop form, is built and tested; it accepts only an `https` or `127.0.0.1` owner URL.
 
 ### 5.11 Member profile card
 
@@ -488,7 +488,7 @@ TanStack file routes under `ui/routes/`, the folder the `connect` host selects w
 |---|---|---|
 | `/` | `_app/index.tsx` (override) | Redirect to the last workspace, else `/onboarding`. Must not redirect during the build-time prerender; it renders the pending shell until drives arrive. |
 | `/onboarding` | `onboarding.tsx` | First run: where the account lives, sign in, create or join a workspace (§5.10) |
-| `/invite/$token` | `invite/$token.tsx` | Accept an invite. The desktop app registers the `ticket-landia://` scheme and opens `ticket-landia://invite/<token>?owner=<owner URL>` on this route, with the owner URL as `?owner=` ([04](04-identity-and-access.md#invitations)). |
+| `/invite/$token` | `invite/$token.tsx` | Accept an invite. The desktop app registers the `issueyard://` scheme and opens `issueyard://invite/<token>?owner=<owner URL>` on this route, with the owner URL as `?owner=` ([04](04-identity-and-access.md#invitations)). |
 | `/d/$driveSlug`, `/d/$driveSlug/$nodeSlug` | `_app/d/$driveSlug.tsx` (override, spreading Connect's `options`). Connect's node route stays mounted under it and never renders: the build can't override both (§6.3) | Redirect: a workspace drive to `/$workspace`, a restricted project drive to `/$workspace/$projectKey`, a ticket or plan node (`useDriveRouteData().documentId`) to its page; anything else is not found |
 | `/settings`, `/settings/*` | `_app/settings.tsx` (override, `beforeLoad` redirect) | Redirect to `/$workspace/settings/general` of the last workspace, else `/`. Connect's own settings tabs (the generic plugin's) stay available in the `dev` host. |
 | unknown paths | `_app/$.tsx` (override) | Not found, inside the shell |
@@ -516,13 +516,13 @@ TanStack file routes under `ui/routes/`, the folder the `connect` host selects w
 
 Parameters:
 
-- `$ticketKey` is canonical `KEY-n` (`TL-42`). The route also accepts a document id (provisional tickets) and a moved ticket's old key, and replaces the URL with the canonical key once resolved. `$planNumber` is the plan number (`1`); `P1` redirects to `1`.
+- `$ticketKey` is canonical `KEY-n` (`IY-42`). The route also accepts a document id (provisional tickets) and a moved ticket's old key, and replaces the URL with the canonical key once resolved. `$planNumber` is the plan number (`1`); `P1` redirects to `1`.
 - `?ticket=<key>` opens the side panel on any workspace screen.
 - `?newTicket=1` opens the new-ticket dialog on any workspace screen, with optional `project` (key), `title` and `description` ([05](05-tickets.md#prefill)).
 - View filters, layout and display are not URL parameters in v1 ([06](06-views-and-navigation.md#later)); a saved view's URL carries only its id.
 - `?item=<id>` on the inbox, `?tab=` on the cycle and initiative details and `?status=` on the initiative list belong to their own route. They are dropped on navigation to another route, and each route types them with `validateSearch`; an unknown value falls back to the default.
 - `overview` is a static segment, so it ranks above `$dashboardId`. Dashboard ids are document ids and never equal it.
-- Connect's global parameters (`theme`, `embed`, `driveUrl`, `LOG_LEVEL`, `reactorWorker`, `FEATURE_*`) pass through; our shell ignores `embed` (§4.2). Connect also owns `?modal=`, `?history`, `?historyPage` and `?devtools`; ticket-landia never uses those names. Only the global parameters survive navigation on their own: every `Link` carries `ticket` (and `newTicket`) in its `search` when it must persist ([06](06-views-and-navigation.md#ticket-open-mode)).
+- Connect's global parameters (`theme`, `embed`, `driveUrl`, `LOG_LEVEL`, `reactorWorker`, `FEATURE_*`) pass through; our shell ignores `embed` (§4.2). Connect also owns `?modal=`, `?history`, `?historyPage` and `?devtools`; Issueyard never uses those names. Only the global parameters survive navigation on their own: every `Link` carries `ticket` (and `newTicket`) in its `search` when it must persist ([06](06-views-and-navigation.md#ticket-open-mode)).
 
 ### 6.1 Reserved names
 
@@ -538,7 +538,7 @@ The research inferred, but did not test, that `_app/$workspace` at the root coex
 1. `/d/<slug>`, `/settings` and `/settings/packages` still reach Connect's routes or our overrides.
 2. `/nope` reaches `$workspace`, whose `notFound()` renders our not-found page in the shell; a deep unknown path reaches `_app/$.tsx`.
 3. `ph run connect build` passes (only identical URL strings fail it) and the prerendered loading screen at `/` still renders.
-4. A cold deep link to `/acme/TL` waits for drives (`context.arrivals.isPending()`) instead of showing not found.
+4. A cold deep link to `/acme/IY` waits for drives (`context.arrivals.isPending()`) instead of showing not found.
 5. Static-segment matching is case-insensitive (`/acme/MY` hits `my`), confirming the reserved keys.
 6. That nothing from `ui/routes/` reaches other Connects: `ph build` offers only `hosts/connect/routes/`, which stays empty, so the built package's manifest must list no routes. A root-level `$workspace` route offered to the `dev` host or a stock Connect would catch every single-segment path there.
 7. That the `_app.tsx` shell and the `_app/` overrides work from the `runner.routes` folder, not only from `hosts/connect/routes/`, and that the theme in `ui/style.css` reaches the page and the prerendered loading screen.
@@ -567,7 +567,7 @@ If check 1 or 2 fails, every workspace route moves under `_app/w/$workspace/` (U
 
 Each criterion starts with the milestone that delivers it ([build order](README.md#build-order)); `[manual]` marks one that can't run in CI.
 
-1. [M2] **Visual parity.** At 1440×900, in light and dark, screenshots of the board (3 columns, 6 cards), the ticket side panel and the workspace General settings page differ from the stored reference screenshots by at most 0.5% of pixels ([16](16-testing-and-verification.md#ci-jobs)). Each reference is captured at the exit of the milestone that builds its screen (the panel and the settings page in M1, the board in M2) and approved by the product owner against It's a Plan's work items board, issue panel and project General settings ([16](16-testing-and-verification.md#reference-screenshots)); the panel and settings comparisons run from M1. The test also reads from the DOM: header 48 px; sidebar 256 px on `--sidebar`; column 348 px on `--tl-kanban-column`; card padding 12 px, radius 8 px, no border; panel 720 px on `--card` with the side-panel shadow; settings measure 768 px with an 11rem control column. Differences beyond the threshold are limited to content and the brand, and need a reference the product owner approved again.
+1. [M2] **Visual parity.** At 1440×900, in light and dark, screenshots of the board (3 columns, 6 cards), the ticket side panel and the workspace General settings page differ from the stored reference screenshots by at most 0.5% of pixels ([16](16-testing-and-verification.md#ci-jobs)). Each reference is captured at the exit of the milestone that builds its screen (the panel and the settings page in M1, the board in M2) and approved by the product owner against It's a Plan's work items board, issue panel and project General settings ([16](16-testing-and-verification.md#reference-screenshots)); the panel and settings comparisons run from M1. The test also reads from the DOM: header 48 px; sidebar 256 px on `--sidebar`; column 348 px on `--iy-kanban-column`; card padding 12 px, radius 8 px, no border; panel 720 px on `--card` with the side-panel shadow; settings measure 768 px with an 11rem control column. Differences beyond the threshold are limited to content and the brand, and need a reference the product owner approved again.
 2. [M0] **Token coverage.** A test parses `style.css` and `ui/style.css` and fails if any token in §3.1, §3.2 or §3.4 lacks a `:root` value, lacks a `:root.dark` value where its dark value differs, or does not match the table; or if any `ui/` file uses a Tailwind palette color class.
 3. [M0] **Contrast.** A test computes APCA Lc for: `foreground` and `muted-foreground` on `background`, `card`, `popover`, `sidebar`, `kanban-card`; `primary-foreground` on `primary`; `destructive-text` on `background`, `card`, `kanban-card`, `overdue`; `warning` on `background`; `ring` on `background` and `card`; `health-on-track`, `health-at-risk` and `health-off-track` on `background` and `card`, as non-text UI. It fails below the §1 targets.
 4. [M0] **One build.** The built page has one `utilities` layer, and CI fails on an import of a compiled stylesheet.
@@ -579,7 +579,7 @@ Each criterion starts with the milestone that delivers it ([build order](README.
 10. [M0] **Loading screen.** The prerendered `index.html` shows the shell skeleton in our theme with no flash of Connect's default colors.
 11. [M1] **First run.** A fresh desktop install with a connection shows the **This device only** tile and, after sign-in, the create-workspace page; with no connection it shows "Sign-in needs a connection once" with Retry and nothing else.
 12. [M8] **Home choice.** The first-run page also offers **Connect to a home Switchboard**, and its URL field is empty in every build.
-13. [M8] **Invite link.** `/invite/<token>` in a browser and `ticket-landia://invite/<token>?owner=<owner URL>` in the desktop app show the same invite page; the desktop app names the owner URL and contacts it only after the user confirms.
+13. [M8] **Invite link.** `/invite/<token>` in a browser and `issueyard://invite/<token>?owner=<owner URL>` in the desktop app show the same invite page; the desktop app names the owner URL and contacts it only after the user confirms.
 14. [M8] **Trusted-team mode.** With `trustedTeamMode` reported, Workspace → Members shows the advisory banner, no role control offers Guest, and the create-project dialog has no Restricted switch. Without it, none of the three applies.
 15. [M6] **Auto-watch placement.** Workspace → Notifications holds Auto-watch and Account → Desktop notifications does not; the control is disabled while the owner can't be reached.
 16. [M1] **Workspace switcher.** A project opened from the switcher is first under Recently opened after a reload (`recentProjects`); a workspace row shows the role its rosters give the user; no row shows a last-active time.

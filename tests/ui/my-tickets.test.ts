@@ -4,7 +4,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
-import * as reads from "../../subgraphs/ticket-landia/reads.js";
+import * as reads from "../../subgraphs/issueyard/reads.js";
 import { documents } from "../harness/operations/documents.js";
 import { ALICE } from "../harness/operations/fixtures.js";
 import { buildQuery } from "../../ui/screens/views/model/query.js";
@@ -38,7 +38,7 @@ describe("My tickets", () => {
     await index.initAndUpgrade();
     await index.onOperations([
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initProject("p2", "OPS"),
       // Bob's ticket assigned to me, in another project.
       docs.initTicket("t1", "p2", { signer: BOB }),
@@ -84,8 +84,8 @@ describe("My tickets", () => {
         .map((row) => String(row.key))
         .sort((a, b) => a.localeCompare(b));
     };
-    expect(await tab("assigned")).toEqual(["OPS-1", "TL-4"]);
-    expect(await tab("created")).toEqual(["TL-2", "TL-4"]);
+    expect(await tab("assigned")).toEqual(["IY-4", "OPS-1"]);
+    expect(await tab("created")).toEqual(["IY-2", "IY-4"]);
     // No agent works for anyone before agents arrive (M4), so the tab is empty.
     expect(await tab("agent")).toEqual([]);
   });
@@ -107,7 +107,7 @@ describe("My tickets", () => {
     await index.initAndUpgrade();
     await index.onOperations([
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1", { signer: BOB }),
       docs.ticketOp("t1", "ADD_ASSIGNEE", (s) =>
         s.assignees.push({ githubLogin: "alice-gh" }),
@@ -133,6 +133,6 @@ describe("My tickets", () => {
       now: new Date("2026-06-01T12:00:00Z"),
     });
     const page = await reads.listTickets(store, scope, query, { first: 50 });
-    expect(page.rows.map((row) => String(row.key))).toEqual(["TL-1"]);
+    expect(page.rows.map((row) => String(row.key))).toEqual(["IY-1"]);
   });
 });

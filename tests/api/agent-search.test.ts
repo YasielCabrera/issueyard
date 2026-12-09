@@ -1,4 +1,4 @@
-// tl_search over tickets and plans (10 "Discovery", criterion 14). Plans
+// iy_search over tickets and plans (10 "Discovery", criterion 14). Plans
 // are found from the index's `plans` rows, by ref or title, never by body.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -28,14 +28,14 @@ let workspace: TrackerWorkspace;
 let agent: PairedAgent;
 
 const search = async (args: Record<string, unknown>) =>
-  structured<Search>(await callChecked(agent, "tl_search", args));
+  structured<Search>(await callChecked(agent, "iy_search", args));
 
 beforeAll(async () => {
   tracker = await startTracker();
   restore = useRenownDouble(tracker);
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "acme");
-  await tracker.createProject(alice, workspace, "TL");
+  await tracker.createProject(alice, workspace, "IY");
   agent = await pairAgent(tracker, workspace, alice);
 }, 60_000);
 
@@ -45,11 +45,11 @@ afterAll(async () => {
   await tracker?.stop();
 }, 30_000);
 
-describe("tl_search", () => {
+describe("iy_search", () => {
   it("ranks tickets by full text, with a snippet of the match", async () => {
-    await callChecked(agent, "tl_ticket_create", {
+    await callChecked(agent, "iy_ticket_create", {
       title: "Ship the importer",
-      project: "TL",
+      project: "IY",
       description: "Move every quokka record across before the freeze.",
     });
     const found = await until(
@@ -62,18 +62,18 @@ describe("tl_search", () => {
   }, 15_000);
 
   // AC 10-14
-  it("lists a ticket's plans for TL-n/, and finds a plan by a title word but not a body word", async () => {
+  it("lists a ticket's plans for IY-n/, and finds a plan by a title word but not a body word", async () => {
     const ticket = structured<{ ticket: { ref: string } }>(
-      await callChecked(agent, "tl_ticket_create", {
+      await callChecked(agent, "iy_ticket_create", {
         title: "Planned work",
-        project: "TL",
+        project: "IY",
       }),
     ).ticket;
     for (const [title, body] of [
       ["Rollout checklist", "Only the body says zebra."],
       ["Database migration", "Steps."],
     ])
-      await callChecked(agent, "tl_plan_create", {
+      await callChecked(agent, "iy_plan_create", {
         ticket: ticket.ref,
         title,
         body,

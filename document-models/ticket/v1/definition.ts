@@ -187,14 +187,14 @@ export const GitHubIssueLink = ph.object("GitHubIssueLink", {
 });
 
 export const ticketModel = defineDocumentModel({
-  id: "ticket-landia/ticket",
+  id: "issueyard/ticket",
   name: "Ticket",
   description:
     "One per ticket: its fields, relations, links, comments, attachments, watchers, plans and GitHub link.",
   extension: ".ticket",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

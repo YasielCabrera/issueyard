@@ -10,7 +10,7 @@ const supportedVersions = [1] as const;
 
 export const ticketUpgradeManifest: UpgradeManifest<typeof supportedVersions> =
   {
-    documentType: "ticket-landia/ticket",
+    documentType: "issueyard/ticket",
     latestVersion: latestVersionOf(supportedVersions),
     supportedVersions,
     upgrades: {},

@@ -8,7 +8,7 @@ import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import {
   OPS,
-  TL as TL_PROJECT,
+  IY as TL_PROJECT,
   workspace as views,
   workspaceDataOf,
 } from "../../../tests/views/fixture.js";
@@ -29,7 +29,7 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-const TL = TL_PROJECT.id;
+const IY = TL_PROJECT.id;
 
 function setup() {
   const api = new FakeInitiativesApi();
@@ -38,7 +38,7 @@ function setup() {
       id: "linked",
       title: "Launch",
       status: "ACTIVE",
-      projectIds: [TL],
+      projectIds: [IY],
     }),
     initiativeRow({
       id: "other",
@@ -96,7 +96,7 @@ describe("the New ticket dialog's Initiative pill", () => {
   // AC 09-13
   it("links nothing when an initiative is picked, so cancelling leaves no stray link", async () => {
     const h = setup();
-    h.render(TL);
+    h.render(IY);
     await pick("Platform");
     await waitFor(() =>
       expect(screen.getByLabelText("picked").textContent).toBe("other"),
@@ -107,7 +107,7 @@ describe("the New ticket dialog's Initiative pill", () => {
   // AC 09-13
   it("adds the final project to an initiative that doesn't list it when the ticket is created", async () => {
     const h = setup();
-    h.render(TL);
+    h.render(IY);
     await pick("Platform");
     await waitFor(() =>
       expect(screen.getByLabelText("picked").textContent).toBe("other"),
@@ -117,7 +117,7 @@ describe("the New ticket dialog's Initiative pill", () => {
     expect(h.execute).toHaveBeenCalledWith("other", [
       expect.objectContaining({
         type: "ADD_INITIATIVE_PROJECT",
-        input: expect.objectContaining({ projectId: TL }) as unknown,
+        input: expect.objectContaining({ projectId: IY }) as unknown,
       }),
     ]);
     expect(
@@ -133,7 +133,7 @@ describe("the New ticket dialog's Initiative pill", () => {
   // AC 09-13
   it("adds nothing when the initiative already lists the project", async () => {
     const h = setup();
-    h.render(TL);
+    h.render(IY);
     await pick("Launch");
     await waitFor(() =>
       expect(screen.getByLabelText("picked").textContent).toBe("linked"),

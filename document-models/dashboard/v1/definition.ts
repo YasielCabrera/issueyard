@@ -34,14 +34,14 @@ export const WidgetInput = ph.input("WidgetInput", {
 });
 
 export const dashboardModel = defineDocumentModel({
-  id: "ticket-landia/dashboard",
+  id: "issueyard/dashboard",
   name: "Dashboard",
   description:
     "A dashboard of widgets on a 12-column grid, for the workspace or one project.",
   extension: ".dashboard",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

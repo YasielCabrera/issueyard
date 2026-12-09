@@ -1,5 +1,5 @@
 {
-  "name": "ticket-landia",
+  "name": "issueyard",
   "version": "1.0.0",
   "license": "AGPL-3.0-only",
   "files": [
@@ -90,8 +90,8 @@
     "test:perf": "vitest run --passWithNoTests tests/perf/",
     "test:topology": "bash tests/topology/run.sh",
     "test:images": "vitest run tests/topology/images.test.ts",
-    "test:staging": "TICKET_LANDIA_STAGING=1 vitest run --passWithNoTests .staging.",
-    "test:desktop": "TICKET_LANDIA_STACK_TESTS=1 vitest run tests/desktop/",
+    "test:staging": "ISSUEYARD_STAGING=1 vitest run --passWithNoTests .staging.",
+    "test:desktop": "ISSUEYARD_STACK_TESTS=1 vitest run tests/desktop/",
     "desktop:ci": "node tests/desktop/stack.ts",
     "check:links": "node scripts/check-links.ts docs/specs",
     "criteria": "node scripts/criteria/main.ts",

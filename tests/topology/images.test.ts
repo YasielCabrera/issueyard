@@ -9,14 +9,14 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
-// TICKET_LANDIA_IMAGES_PREBUILT=<prefix> reuses images tagged <prefix>-build,
+// ISSUEYARD_IMAGES_PREBUILT=<prefix> reuses images tagged <prefix>-build,
 // <prefix>-switchboard and <prefix>-connect instead of building, for rerunning
 // the checks on images a person just built; the default always builds.
-const prebuilt = process.env.TICKET_LANDIA_IMAGES_PREBUILT;
+const prebuilt = process.env.ISSUEYARD_IMAGES_PREBUILT;
 const tag = (target: string) =>
   prebuilt
     ? `${prebuilt}-${target}`
-    : `ticket-landia-${target}:test-${process.pid}`;
+    : `issueyard-${target}:test-${process.pid}`;
 const containers: string[] = [];
 const networks: string[] = [];
 const images = ["build", "switchboard", "connect"] as const;
@@ -135,12 +135,12 @@ describe.skipIf(!dockerAvailable)("the hosted images", () => {
 
   // AC 15-5
   it("serves the Connect image's merged config and a home.json, and the desktop build has no home.json", () => {
-    const name = `tl-connect-${process.pid}`;
+    const name = `iy-connect-${process.pid}`;
     started(name, [
       "-e",
       `PH_CONNECT_CONFIG_JSON=${JSON.stringify({ connect: { renown: { url: "https://renown.example" }, app: { logLevel: "debug" } } })}`,
       "-e",
-      "TICKET_LANDIA_HOME_URL=https://home.example/",
+      "ISSUEYARD_HOME_URL=https://home.example/",
       tag("connect"),
     ]);
     let answered: { status: number; body: string } = { status: 0, body: "" };
@@ -188,9 +188,9 @@ describe.skipIf(!dockerAvailable)("the hosted images", () => {
 
   it("start the Switchboard image against Postgres as a non-root user on a read-only file system", async () => {
     const suffix = String(process.pid);
-    const network = `tl-images-${suffix}`;
-    const database = `tl-images-pg-${suffix}`;
-    const name = `tl-switchboard-${suffix}`;
+    const network = `iy-images-${suffix}`;
+    const database = `iy-images-pg-${suffix}`;
+    const name = `iy-switchboard-${suffix}`;
     docker(["network", "create", network]);
     networks.push(network);
     started(database, [
@@ -243,7 +243,7 @@ describe.skipIf(!dockerAvailable)("the hosted images", () => {
       "-e",
       `DATABASE_URL=${url("readmodel")}`,
       "-e",
-      "TICKET_LANDIA_ALLOWED_ORIGINS=https://app.images.test",
+      "ISSUEYARD_ALLOWED_ORIGINS=https://app.images.test",
       tag("switchboard"),
     ]);
     const ready = await waitFor(() => {

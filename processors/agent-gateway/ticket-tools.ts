@@ -138,7 +138,7 @@ async function workspaceGet(ctx: Ctx): Promise<Perform> {
   return ok({
     name: workspace.name,
     slug: workspace.slug,
-    url: `${(workspace.switchboard.url ?? ctx.deps.origin).replace(/\/$/, "")}/api/ticket-landia/mcp`,
+    url: `${(workspace.switchboard.url ?? ctx.deps.origin).replace(/\/$/, "")}/api/issueyard/mcp`,
     caller: {
       ...(member ? { memberName: member.displayName || member.handle } : {}),
       address: agent.onBehalfOf,
@@ -802,7 +802,7 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
   const { workspace } = ctx.session;
   const draft = await draftDocument(
     ctx,
-    "ticket-landia/ticket",
+    "issueyard/ticket",
     ticketPolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
   const id = draft.document.header.id;
@@ -849,7 +849,7 @@ async function ticketCreate(ctx: Ctx, args: Args): Promise<Perform> {
         ]
       : []),
   ];
-  return prepare(ctx, "tl_ticket_create", args, onDocument(id, actions), {
+  return prepare(ctx, "iy_ticket_create", args, onDocument(id, actions), {
     created: [draft],
     extra: {
       ticketId: id,
@@ -888,14 +888,14 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
       return fail(
         invalid(
           "expectedRevision",
-          "Pass the descriptionRevisionId that tl_ticket_get returned with the new description.",
+          "Pass the descriptionRevisionId that iy_ticket_get returned with the new description.",
         ),
       );
     if (expected !== state.descriptionRevisionId)
       return fail({
         code: "stale_revision",
         message:
-          "The description changed since you read it. Read the ticket again with tl_ticket_get and reapply your change.",
+          "The description changed since you read it. Read the ticket again with iy_ticket_get and reapply your change.",
         details: { expected, actual: state.descriptionRevisionId },
       });
     fields.push("description");
@@ -1075,7 +1075,7 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     }
   }
   const posting = postingDenial({
-    tool: "tl_ticket_update",
+    tool: "iy_ticket_update",
     agent: ctx.session.agent,
     ticket,
     project,
@@ -1091,7 +1091,7 @@ async function ticketUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     });
   return prepare(
     ctx,
-    "tl_ticket_update",
+    "iy_ticket_update",
     args,
     onDocument(ticket.id, actions),
     {
@@ -1138,7 +1138,7 @@ async function ticketMove(ctx: Ctx, args: Args): Promise<Perform> {
   if (target.archivedAt)
     return fail(denied("archived", "That project is archived."));
   const posting = postingDenial({
-    tool: "tl_ticket_move",
+    tool: "iy_ticket_move",
     agent: ctx.session.agent,
     ticket: context.ticket,
     project: context.project,
@@ -1191,7 +1191,7 @@ async function ticketMove(ctx: Ctx, args: Args): Promise<Perform> {
       }),
     });
   }
-  return prepare(ctx, "tl_ticket_move", args, sign, {
+  return prepare(ctx, "iy_ticket_move", args, sign, {
     extra: { ticketId: context.ticket.id, droppedLabels: [...dropped] },
   });
 }
@@ -1208,7 +1208,7 @@ async function ticketLink(ctx: Ctx, args: Args): Promise<Perform> {
   const link = linkTarget(args.target as Record<string, unknown>, hostsOf(ctx));
   if (isToolError(link)) return fail(link);
   const posting = postingDenial({
-    tool: "tl_ticket_link",
+    tool: "iy_ticket_link",
     agent: ctx.session.agent,
     ...context,
   });
@@ -1234,7 +1234,7 @@ async function ticketLink(ctx: Ctx, args: Args): Promise<Perform> {
   });
   return prepare(
     ctx,
-    "tl_ticket_link",
+    "iy_ticket_link",
     args,
     onDocument(context.ticket.id, [action]),
     {
@@ -1259,7 +1259,7 @@ async function ticketUnlink(ctx: Ctx, args: Args): Promise<Perform> {
     });
   return prepare(
     ctx,
-    "tl_ticket_unlink",
+    "iy_ticket_unlink",
     args,
     onDocument(context.ticket.id, [
       Ticket.actions.removeLink({ id: link.id, at: now() }),
@@ -1321,7 +1321,7 @@ async function ticketRelate(ctx: Ctx, args: Args): Promise<Perform> {
     });
   return prepare(
     ctx,
-    "tl_ticket_relate",
+    "iy_ticket_relate",
     args,
     onDocument(stored.source.id, [action]),
     {
@@ -1334,7 +1334,7 @@ async function ticketSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableTicket(ctx, args);
   if (isToolError(context)) return fail(context);
   const posting = postingDenial({
-    tool: "tl_ticket_set_agent",
+    tool: "iy_ticket_set_agent",
     agent: ctx.session.agent,
     ...context,
   });
@@ -1365,7 +1365,7 @@ async function ticketSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
     });
   return prepare(
     ctx,
-    "tl_ticket_set_agent",
+    "iy_ticket_set_agent",
     args,
     onDocument(context.ticket.id, [action]),
     {
@@ -1379,7 +1379,7 @@ async function commentAdd(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(context)) return fail(context);
   const internal = args.internal !== false;
   const posting = postingDenial({
-    tool: "tl_comment_add",
+    tool: "iy_comment_add",
     agent: ctx.session.agent,
     ...context,
     internal,
@@ -1405,7 +1405,7 @@ async function commentAdd(ctx: Ctx, args: Args): Promise<Perform> {
   });
   return prepare(
     ctx,
-    "tl_comment_add",
+    "iy_comment_add",
     args,
     onDocument(context.ticket.id, [action]),
     {
@@ -1438,7 +1438,7 @@ async function commentEdit(ctx: Ctx, args: Args): Promise<Perform> {
   });
   return prepare(
     ctx,
-    "tl_comment_edit",
+    "iy_comment_edit",
     args,
     onDocument(context.ticket.id, [action]),
     {
@@ -1448,7 +1448,7 @@ async function commentEdit(ctx: Ctx, args: Args): Promise<Perform> {
 }
 
 /**
- * `tl_attachment_upload` (10 "Attachments"): reserves an upload with the
+ * `iy_attachment_upload` (10 "Attachments"): reserves an upload with the
  * Switchboard's attachment service as the calling agent, whose token the
  * route forwards, and answers where the bridge puts the bytes. A file the
  * Switchboard already holds needs no upload.
@@ -1527,35 +1527,35 @@ export async function ticketTool(
   const refused = await memberToolDenial(ctx, name);
   if (refused) return fail(refused);
   switch (name) {
-    case "tl_workspace_get":
+    case "iy_workspace_get":
       return workspaceGet(ctx);
-    case "tl_project_get":
+    case "iy_project_get":
       return projectGet(ctx, args);
-    case "tl_search":
+    case "iy_search":
       return search(ctx, args);
-    case "tl_ticket_list":
+    case "iy_ticket_list":
       return ticketList(ctx, args);
-    case "tl_ticket_get":
+    case "iy_ticket_get":
       return ticketGet(ctx, args);
-    case "tl_ticket_create":
+    case "iy_ticket_create":
       return ticketCreate(ctx, args);
-    case "tl_ticket_update":
+    case "iy_ticket_update":
       return ticketUpdate(ctx, args);
-    case "tl_ticket_move":
+    case "iy_ticket_move":
       return ticketMove(ctx, args);
-    case "tl_ticket_link":
+    case "iy_ticket_link":
       return ticketLink(ctx, args);
-    case "tl_ticket_unlink":
+    case "iy_ticket_unlink":
       return ticketUnlink(ctx, args);
-    case "tl_ticket_relate":
+    case "iy_ticket_relate":
       return ticketRelate(ctx, args);
-    case "tl_ticket_set_agent":
+    case "iy_ticket_set_agent":
       return ticketSetAgent(ctx, args);
-    case "tl_comment_add":
+    case "iy_comment_add":
       return commentAdd(ctx, args);
-    case "tl_comment_edit":
+    case "iy_comment_edit":
       return commentEdit(ctx, args);
-    case "tl_attachment_upload":
+    case "iy_attachment_upload":
       return attachmentUpload(ctx, args);
     default:
       return undefined;
@@ -1568,13 +1568,13 @@ export async function ticketResult(
   body: BatchBody,
 ): Promise<Record<string, unknown> | ToolError | undefined> {
   if (
-    !body.tool.startsWith("tl_ticket_") &&
-    !body.tool.startsWith("tl_comment_")
+    !body.tool.startsWith("iy_ticket_") &&
+    !body.tool.startsWith("iy_comment_")
   )
     return undefined;
   const ticketId = str(body.extra?.ticketId) ?? "";
   let context = await ticketContext(ctx, ticketId);
-  if (body.tool === "tl_ticket_create") {
+  if (body.tool === "iy_ticket_create") {
     // Wait up to 2 seconds for the number; else the provisional key.
     const deadline = Date.now() + NUMBER_WAIT_MS;
     while (

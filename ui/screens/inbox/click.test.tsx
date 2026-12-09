@@ -59,7 +59,7 @@ const data = (): WorkspaceData => ({
   workspace: workspace({
     members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
   }),
-  projects: [project({ key: "TL" })],
+  projects: [project({ key: "IY" })],
   tickets: [],
   plans: [],
   me: ALICE,

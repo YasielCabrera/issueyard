@@ -36,7 +36,7 @@ function data(): WorkspaceData {
     workspace: workspace({
       members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
     }),
-    projects: [project({ key: "TL" })],
+    projects: [project({ key: "IY" })],
     tickets: [],
     plans: [],
     me: ALICE,
@@ -66,7 +66,7 @@ describe("the inbox page", () => {
   it("selects the item of ?item= and marks it read", async () => {
     const api = new FakeInboxApi([
       item({ id: "a" }),
-      item({ id: "b", ticketId: "t2", ticketKey: "TL-2" }),
+      item({ id: "b", ticketId: "t2", ticketKey: "IY-2" }),
     ]);
     page(api, "b");
     await waitFor(() => expect(api.calls).toContain("setRead:b:true"));
@@ -89,7 +89,7 @@ describe("the inbox page", () => {
   it("selects an item beyond the first page by fetching it by id", async () => {
     const api = new FakeInboxApi([
       item({ id: "a" }),
-      item({ id: "b", ticketId: "t2", ticketKey: "TL-2" }),
+      item({ id: "b", ticketId: "t2", ticketKey: "IY-2" }),
     ]);
     api.pageSize = 1;
     page(api, "b");
@@ -116,7 +116,7 @@ describe("the inbox page", () => {
     await screen.findAllByText(/assigned you/);
     fireEvent.keyDown(window, { key: "Enter" });
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe("/acme/ticket/TL-1"),
+      expect(view.router.state.location.pathname).toBe("/acme/ticket/IY-1"),
     );
   });
 

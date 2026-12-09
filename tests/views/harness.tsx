@@ -27,7 +27,7 @@ import {
   type FixedView,
 } from "../../ui/screens/views/view-screen.js";
 import type { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { TL, workspace, workspaceDataOf } from "./fixture.js";
+import { IY, workspace, workspaceDataOf } from "./fixture.js";
 
 export type Rendered = RenderResult & { router: AnyRouter };
 
@@ -79,7 +79,7 @@ export function renderView(options: {
     ...workspaceDataOf(options.data ?? workspace),
     ...(options.folders && { folders: options.folders }),
   };
-  const scope = options.scope ?? { kind: "project", projectId: TL.id };
+  const scope = options.scope ?? { kind: "project", projectId: IY.id };
   const tabScope =
     scope.kind === "project"
       ? { kind: "project" as const, projectId: scope.projectId }
@@ -130,7 +130,7 @@ export function renderView(options: {
   const router = createRouter({
     routeTree: root.addChildren([index, project, any]),
     history: createMemoryHistory({
-      initialEntries: [options.path ?? "/acme/TL"],
+      initialEntries: [options.path ?? "/acme/IY"],
     }),
   });
   const result = render(<RouterProvider router={router} />);

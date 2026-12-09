@@ -49,7 +49,7 @@ async function world() {
   await index.initAndUpgrade();
   await index.onOperations([
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
   ]);
   const scope = await reads.scopeOf(store, "w1", ALICE, ALL);
   const ticket = (
@@ -280,7 +280,7 @@ describe("burnup", () => {
     await w.deliver(
       fixture({
         documentId: "i1",
-        documentType: "ticket-landia/initiative",
+        documentType: "issueyard/initiative",
         type: "INIT_INITIATIVE",
         signer: { address: ALICE, appKey: ALICE_KEY },
         state,
@@ -392,7 +392,7 @@ describe("burnup", () => {
     await w.deliver(
       fixture({
         documentId: "i1",
-        documentType: "ticket-landia/initiative",
+        documentType: "issueyard/initiative",
         type: "INIT_INITIATIVE",
         signer: { address: ALICE, appKey: ALICE_KEY },
         state,
@@ -637,7 +637,7 @@ describe("ticketCount and ticketBreakdown", () => {
     ]);
     expect(
       (await workspace("PROJECT")).map((bar) => [bar.label, bar.value]),
-    ).toEqual([["Project TL", 3]]);
+    ).toEqual([["Project IY", 3]]);
     expect(
       (await workspace("PRIORITY")).map((bar) => [bar.key, bar.value]),
     ).toEqual([
@@ -1024,9 +1024,9 @@ describe("a viewer outside a restricted project", () => {
         String(a[0]).localeCompare(String(b[0])),
       ),
     ).toEqual([
+      ["Project IY", 1],
       ["Project RS", 1],
-      ["Project TL", 1],
     ]);
-    expect(await projects(limited)).toEqual([["Project TL", 1]]);
+    expect(await projects(limited)).toEqual([["Project IY", 1]]);
   });
 });

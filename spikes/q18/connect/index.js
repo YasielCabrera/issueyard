@@ -5,11 +5,11 @@ export const documentModels = [Spike];
 export const upgradeManifests = [spikeUpgradeManifest];
 export const editors = [];
 export const manifest = {
-  name: "ticket-landia-q18-spike",
+  name: "issueyard-q18-spike",
   description: "Q18 spike",
   category: "spike",
-  publisher: { name: "ticket-landia", url: "" },
-  documentModels: [{ id: "ticket-landia/spike", name: "Spike" }],
+  publisher: { name: "issueyard", url: "" },
+  documentModels: [{ id: "issueyard/spike", name: "Spike" }],
   editors: [],
   apps: [],
   subgraphs: [],

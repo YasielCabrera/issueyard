@@ -89,7 +89,7 @@ async function makePlan(
   title: string,
 ) {
   const policy = planPolicy(workspace.rosters, workspace.botAddress);
-  const draft = await client.read.newDocument("ticket-landia/plan", {
+  const draft = await client.read.newDocument("issueyard/plan", {
     initialState: { auth: policy },
   });
   (draft.state as { auth?: unknown }).auth = policy;
@@ -113,7 +113,7 @@ beforeAll(async () => {
   alice = await tracker.identity("alice");
   bob = await tracker.identity("bob");
   workspace = await tracker.createWorkspace(alice, "plans");
-  projectId = await tracker.createProject(alice, workspace, "TL");
+  projectId = await tracker.createProject(alice, workspace, "IY");
   await tracker.addMember(workspace, bob);
 }, 120_000);
 
@@ -149,7 +149,7 @@ describe("plan numbers", () => {
     second.peer.link.online = false;
     const left = await makePlan(first.peer.client, ticketId, "Left");
     const right = await makePlan(second.peer.client, ticketId, "Right");
-    expect(planRef(`TL-${number}`, null, left)).toMatch(/TL-\d+\/P·/);
+    expect(planRef(`IY-${number}`, null, left)).toMatch(/IY-\d+\/P·/);
     expect((await planOn(first.peer.client, left))?.number).toBeNull();
     expect((await planOn(second.peer.client, right))?.number).toBeNull();
 

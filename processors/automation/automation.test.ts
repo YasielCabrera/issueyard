@@ -98,7 +98,7 @@ const memberTicket = (
 ) =>
   fixture({
     documentId: id,
-    documentType: "ticket-landia/ticket",
+    documentType: "issueyard/ticket",
     type: "INIT_TICKET",
     signer: { address: ALICE, appKey: ALICE_KEY },
     state: { projectId: "p1" },
@@ -153,7 +153,7 @@ describe("automation", () => {
     const automation = await service();
     const deletion = fixture({
       documentId: "p1",
-      documentType: "ticket-landia/project",
+      documentType: "issueyard/project",
       type: "DELETE_STATUS",
       input: { id: "review", reassignTo: "progress" },
       signer: { address: ALICE, appKey: ALICE_KEY },
@@ -162,7 +162,7 @@ describe("automation", () => {
     });
     const label = fixture({
       documentId: "p1",
-      documentType: "ticket-landia/project",
+      documentType: "issueyard/project",
       type: "DELETE_LABEL",
       input: { id: "bug" },
       signer: { address: ALICE, appKey: ALICE_KEY },
@@ -192,7 +192,7 @@ describe("automation", () => {
     });
     const deleted = fixture({
       documentId: "t1",
-      documentType: "ticket-landia/ticket",
+      documentType: "issueyard/ticket",
       type: "DELETE_DOCUMENT",
       scope: "document",
       input: { documentId: "t1" },

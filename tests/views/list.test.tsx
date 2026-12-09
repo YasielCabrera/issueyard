@@ -9,7 +9,7 @@ import { row } from "./fixture.js";
 
 const query = (overrides: Partial<TicketQuery> = {}): TicketQuery => ({
   workspaceId: "workspace-1",
-  projectId: "project-tl",
+  projectId: "project-iy",
   filters: [],
   includeArchived: false,
   group: "STATUS",
@@ -36,9 +36,9 @@ describe("loading a board", () => {
     const index = new FakeIndexApi();
     index.rows = [
       ...Array.from({ length: 60 }, (_, i) =>
-        row({ statusId: "tl-todo", sortKey: keyAt(i) }),
+        row({ statusId: "iy-todo", sortKey: keyAt(i) }),
       ),
-      row({ statusId: "tl-done", statusCategory: "COMPLETED" }),
+      row({ statusId: "iy-done", statusCategory: "COMPLETED" }),
     ];
     const { result } = setup(index, query());
     await waitFor(() => expect(result.current.status.kind).toBe("ready"));
@@ -46,19 +46,19 @@ describe("loading a board", () => {
     expect(
       (index.calls[0].input as { firstPerGroup: number }).firstPerGroup,
     ).toBe(50);
-    const todo = result.current.groups.find((g) => g.key === "status:tl-todo")!;
+    const todo = result.current.groups.find((g) => g.key === "status:iy-todo")!;
     expect([todo.count, todo.rows.length, todo.hasMore]).toEqual([
       60,
       50,
       true,
     ]);
-    await act(() => result.current.loadMore("status:tl-todo", null));
+    await act(() => result.current.loadMore("status:iy-todo", null));
     expect(index.calls.at(-1)).toMatchObject({
       method: "listTickets",
-      input: { groupKey: "status:tl-todo", after: "50" },
+      input: { groupKey: "status:iy-todo", after: "50" },
     });
     expect(
-      result.current.groups.find((g) => g.key === "status:tl-todo")!.rows,
+      result.current.groups.find((g) => g.key === "status:iy-todo")!.rows,
     ).toHaveLength(60);
   });
 
@@ -101,7 +101,7 @@ describe("changing the grouping", () => {
       }
     }
     const index = new Held();
-    index.rows = [row({ statusId: "tl-todo", priority: "HIGH" })];
+    index.rows = [row({ statusId: "iy-todo", priority: "HIGH" })];
     const wrapper = ({ children }: { children: ReactNode }) => (
       <IndexApiProvider api={index}>{children}</IndexApiProvider>
     );
@@ -111,7 +111,7 @@ describe("changing the grouping", () => {
     );
     await waitFor(() =>
       expect(result.current.groups.map((g) => g.key)).toEqual([
-        "status:tl-todo",
+        "status:iy-todo",
       ]),
     );
     rerender(query({ group: "PRIORITY" }));
@@ -136,7 +136,7 @@ describe("live refresh", () => {
     index.rows = [
       {
         ...ticket,
-        statusId: "tl-done",
+        statusId: "iy-done",
         statusCategory: "COMPLETED",
         headOperationIndex: 9,
       },
@@ -144,13 +144,13 @@ describe("live refresh", () => {
     act(() =>
       index.push({
         cursor: "2",
-        changes: [{ kind: "TICKET", id: ticket.id, projectId: "project-tl" }],
+        changes: [{ kind: "TICKET", id: ticket.id, projectId: "project-iy" }],
         reset: false,
       }),
     );
     await waitFor(() =>
       expect(result.current.groups.map((g) => g.key)).toEqual([
-        "status:tl-done",
+        "status:iy-done",
       ]),
     );
   });

@@ -14,7 +14,7 @@ export type ViewsWorld = World & { context: BrowserContext; page: Page };
 
 /** Ticket titles per project and status, in board order. */
 export const TICKETS = {
-  TL: {
+  IY: {
     Backlog: [
       "Sketch the onboarding tour",
       "Collect feedback on filters",
@@ -40,7 +40,7 @@ export const TICKETS = {
 } as const;
 
 /** Every third ticket of a status is High. */
-function specs(key: "TL" | "OPS"): TicketSeed[] {
+function specs(key: "IY" | "OPS"): TicketSeed[] {
   const byStatus = TICKETS[key] as Record<string, readonly string[]>;
   return Object.entries(byStatus).flatMap(([status, titles]) =>
     titles.map((title, i) => ({
@@ -64,7 +64,7 @@ export const test = desktopTest.extend<{ page: Page }, { world: ViewsWorld }>({
         name: "Acme",
         slug: SLUG,
         projects: [
-          { key: "TL", name: "Ticket Landia", tickets: specs("TL") },
+          { key: "IY", name: "Issueyard", tickets: specs("IY") },
           // OPS has no In Review, for All tickets' merged column (06).
           {
             key: "OPS",
@@ -94,7 +94,7 @@ export async function openWorkspace(page: Page, _world: World, path = "") {
   await expect(
     page
       .getByRole("navigation", { name: t("sidebar.label") })
-      .getByText("Ticket Landia"),
+      .getByText("Issueyard"),
   ).toBeVisible({ timeout: 60_000 });
 }
 

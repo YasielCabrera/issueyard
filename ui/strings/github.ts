@@ -23,7 +23,7 @@ export const githubStrings = {
   "github.state.rateLimited": "Rate limited until {time}",
   "github.disconnect": "Disconnect",
   "github.revoke":
-    "To revoke access on GitHub too, open github.com/settings/apps/authorizations and click Revoke next to ticket-landia.",
+    "To revoke access on GitHub too, open github.com/settings/apps/authorizations and click Revoke next to Issueyard.",
   "github.connect": "Connect GitHub",
   "github.connect.description": "Choose how this Switchboard reaches GitHub.",
   "github.useCli": "Use GitHub CLI ({login})",
@@ -41,14 +41,14 @@ export const githubStrings = {
   "github.done": "Done",
   "github.cancel": "Cancel",
   "github.device.warning":
-    "Only enter a code that ticket-landia showed you just now.",
+    "Only enter a code that Issueyard showed you just now.",
   "github.device.copyAndOpen": "Copy and open",
   "github.device.waiting": "Waiting for GitHub… {minutes}:{seconds}",
   "github.device.denied": "The sign-in was declined on GitHub.",
   "github.device.expired": "The code expired. Start again.",
   "github.installations.none":
-    "ticket-landia isn't installed on any account this token reaches.",
-  "github.installations.install": "Install ticket-landia on GitHub",
+    "Issueyard isn't installed on any account this token reaches.",
+  "github.installations.install": "Install Issueyard on GitHub",
   "github.installations.checkAgain": "Check again",
 
   "github.repositories.description":
@@ -155,7 +155,7 @@ export const githubStrings = {
   "ticket.github.keepGitHub": "GitHub's",
   "ticket.github.keepTicket": "This ticket's",
   "ticket.github.linkSubmit": "Link",
-  "ticket.github.unposted": "Only in ticket-landia · Connect GitHub to post it",
+  "ticket.github.unposted": "Only in Issueyard · Connect GitHub to post it",
   "ticket.github.closes": "This closes {ref} on GitHub.",
   "ticket.github.reopens": "This reopens {ref} on GitHub.",
   "ticket.github.dontAsk": "Don't ask again",

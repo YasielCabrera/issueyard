@@ -7,7 +7,7 @@ import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { NewInitiativeHost } from "../../ui/screens/initiatives/new-initiative-host.js";
 import { renderInRouter } from "../../ui/screens/testing/render.js";
 import { t } from "../../ui/strings/index.js";
-import { OPS, TL, workspace, workspaceDataOf } from "./fixture.js";
+import { OPS, IY, workspace, workspaceDataOf } from "./fixture.js";
 import { resetReactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
@@ -41,7 +41,7 @@ const dialog = () =>
 
 async function mount(
   views = workspace,
-  path = "/acme/TL/initiatives",
+  path = "/acme/IY/initiatives",
   extra: React.ReactNode = null,
 ) {
   renderInRouter(
@@ -72,7 +72,7 @@ describe("the I shortcut", () => {
   it("doesn't fire while typing in a field", async () => {
     await mount(
       workspace,
-      "/acme/TL/initiatives",
+      "/acme/IY/initiatives",
       <input aria-label="Search" />,
     );
     const field = screen.getByLabelText("Search");
@@ -91,7 +91,7 @@ describe("the I shortcut", () => {
     const off = {
       ...workspace,
       projects: [
-        { ...TL, features: { ...TL.features, initiatives: false } },
+        { ...IY, features: { ...IY.features, initiatives: false } },
         { ...OPS, features: { ...OPS.features, initiatives: false } },
       ],
     };
@@ -116,7 +116,7 @@ describe("the I shortcut", () => {
     expect(operations.getAttribute("aria-checked")).toBe("true");
     expect(
       screen
-        .getByRole("checkbox", { name: TL.name })
+        .getByRole("checkbox", { name: IY.name })
         .getAttribute("aria-checked"),
     ).toBe("false");
   });

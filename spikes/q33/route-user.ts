@@ -26,7 +26,7 @@ const switchboard = await startTestSwitchboard({
   },
 });
 try {
-  const url = `${switchboard.url}/api/ticket-landia-test-package/whoami`;
+  const url = `${switchboard.url}/api/issueyard-test-package/whoami`;
   const anonymous = await fetch(url);
   const signed = await fetch(url, {
     headers: { authorization: `Bearer ${await alice.bearerToken()}` },

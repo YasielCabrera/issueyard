@@ -1,6 +1,6 @@
 /**
  * The MCP route (10 "MCP server"): Streamable HTTP at
- * `/api/ticket-landia/mcp`, answering each JSON-RPC request with one JSON
+ * `/api/issueyard/mcp`, answering each JSON-RPC request with one JSON
  * response. One session serves one workspace for one agent key.
  */
 import type { RouteUser } from "@powerhousedao/shared/processors";
@@ -102,7 +102,7 @@ async function readBody(req: IncomingMessage): Promise<string | undefined> {
 
 /** The per-call context the bridge sends (10 "Project context"): defaults and labels, never permissions. */
 function contextOf(meta: Record<string, unknown> | undefined) {
-  const context = meta?.["ticket-landia/context"] as
+  const context = meta?.["issueyard/context"] as
     | { project?: unknown; label?: unknown }
     | undefined;
   const project =
@@ -113,7 +113,7 @@ function contextOf(meta: Record<string, unknown> | undefined) {
     typeof context?.label === "string" && context.label.trim()
       ? context.label.trim().slice(0, 80)
       : undefined;
-  const revisionId = meta?.["ticket-landia/revisionId"];
+  const revisionId = meta?.["issueyard/revisionId"];
   return {
     projectHint: project,
     label,
@@ -178,7 +178,7 @@ async function resolveSession(
       reply: rpcError(
         null,
         -32001,
-        "This key isn't paired with a workspace on this server. Run ticket-landia-mcp pair.",
+        "This key isn't paired with a workspace on this server. Run issueyard-mcp pair.",
         403,
       ),
     };
@@ -276,7 +276,7 @@ async function answer(
     return rpcResult(message.id, {
       protocolVersion: message.params?.protocolVersion ?? PROTOCOL,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "ticket-landia", version: "1.0.0" },
+      serverInfo: { name: "issueyard", version: "1.0.0" },
     });
   if (message.method !== "tools/list" && message.method !== "tools/call")
     return rpcError(message.id, -32601, `Unknown method ${message.method}.`);
@@ -317,7 +317,7 @@ async function answer(
       ...contextOf(message.params?._meta),
       bearer: input.authorization,
     };
-    if (name === "tl_commit") return commit(deps, session, args, now);
+    if (name === "iy_commit") return commit(deps, session, args, now);
     if (isWriteTool(name) && session.access === "read-only")
       return fail(
         denied(
@@ -336,11 +336,11 @@ async function answer(
           details: { retryAfter: slot.retryAfter, bucket: "writes" },
         });
     }
-    if (name === "tl_search" || (name === "tl_ticket_list" && args.query)) {
+    if (name === "iy_search" || (name === "iy_ticket_list" && args.query)) {
       const limit = typeof args.limit === "number" ? args.limit : 10;
       const slot = consumeSearch(
         session.agent.onBehalfOf,
-        name === "tl_search" ? searchCost(limit) : 1,
+        name === "iy_search" ? searchCost(limit) : 1,
         now.getTime(),
       );
       if (!slot.ok)
@@ -369,7 +369,7 @@ async function answer(
     called = await call();
   } catch (error) {
     // A route bug shows as a retryable error, never as a stack trace.
-    console.error("ticket-landia MCP tool failed", error);
+    console.error("issueyard MCP tool failed", error);
     called = fail({
       code: "unavailable",
       message: "The server couldn't finish this call. Try again shortly.",
@@ -381,12 +381,12 @@ async function answer(
   if (called.kind === "sign")
     return rpcResult(message.id, {
       content: [],
-      _meta: { "ticket-landia/sign": called.sign },
+      _meta: { "issueyard/sign": called.sign },
     });
   const problems = outputErrors(called.tool, called.value);
   if (problems.length > 0)
     console.error(
-      `ticket-landia ${called.tool} result doesn't fit tools.json`,
+      `issueyard ${called.tool} result doesn't fit tools.json`,
       problems,
     );
   return rpcResult(message.id, toolResult(called.value));
@@ -404,7 +404,7 @@ async function commit(
   const fail = (error: ToolError) => ({ kind: "error" as const, error });
   if (session.access === "read-only")
     return fail(denied("access_level", "This agent is read-only."));
-  const shape = inputError("tl_commit", args);
+  const shape = inputError("iy_commit", args);
   if (shape) return fail(invalid(shape.field, shape.message));
   const committed = await commitBatch(deps.db, deps, {
     prepareId: String(args.prepareId),

@@ -357,7 +357,7 @@ export function orderPlanCommentThreads<C extends PlanThreadComment>(
 
 /**
  * The ordered threads of one plan, with each comment current, moved or
- * outdated against `body`. The plan page and `tl_plan_get` both call this,
+ * outdated against `body`. The plan page and `iy_plan_get` both call this,
  * so people and agents agree on the order and the state.
  */
 export function planThreads<C extends PlanThreadComment>(plan: {

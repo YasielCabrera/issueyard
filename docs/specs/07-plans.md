@@ -1,12 +1,12 @@
 # Plans
 
-A plan is a Markdown document attached to a ticket that says how to do the work. Agents write plans, people review them, comment on passages and mark them Ready, and agents revise them. The `ticket-landia/plan` model, its fields and its operations are in [03-domain-model.md](03-domain-model.md#plan-ticket-landiaplan). The agent tools are in [10-agent-api.md](10-agent-api.md#tools).
+A plan is a Markdown document attached to a ticket that says how to do the work. Agents write plans, people review them, comment on passages and mark them Ready, and agents revise them. The `issueyard/plan` model, its fields and its operations are in [03-domain-model.md](03-domain-model.md#plan-issueyardplan). The agent tools are in [10-agent-api.md](10-agent-api.md#tools).
 
-The plan rules come from Vetra Code's ticket plans. New in ticket-landia: per-person attribution, revision history with restore, and defined behavior for an edit that loses a merge after offline work.
+The plan rules come from Vetra Code's ticket plans. New in Issueyard: per-person attribution, revision history with restore, and defined behavior for an edit that loses a merge after offline work.
 
 ## Summary
 
-- One Powerhouse document per plan, tied to its ticket by `ticketId`. A ticket has any number of plans, numbered `P1`, `P2`, … within the ticket. `TL-42/P1` names one.
+- One Powerhouse document per plan, tied to its ticket by `ticketId`. A ticket has any number of plans, numbered `P1`, `P2`, … within the ticket. `IY-42/P1` names one.
 - `revision` counts content versions. It bumps only when the title or body changes.
 - Content changes are compare-and-set. `UPDATE_PLAN` carries `expectedRevision` and `expectedRevisionId`, and the reducer refuses a content change made against an older revision.
 - Agents edit with find/replace `edits`. People edit in the editor, which autosaves.
@@ -46,16 +46,16 @@ Plan numbers use the same allocator as ticket numbers ([architecture](02-archite
 3. The plan reducer refuses a second `ASSIGN_PLAN_NUMBER`. The ticket reducer refuses a number that `plans` already holds.
 4. Numbers start at 1 per ticket and are never reused, including after a plan is deleted.
 
-Until the number arrives, the UI and the API show a provisional ref built from the plan's document id: `TL-42/P·a1b2`, or `TL-·k3f9/P·a1b2` when the ticket has no number either. A provisional ref is accepted wherever a plan ref is. On the owner the number arrives within a second. A plan created on a device offline from the owner keeps its provisional ref until it reconnects.
+Until the number arrives, the UI and the API show a provisional ref built from the plan's document id: `IY-42/P·a1b2`, or `IY-·k3f9/P·a1b2` when the ticket has no number either. A provisional ref is accepted wherever a plan ref is. On the owner the number arrives within a second. A plan created on a device offline from the owner keeps its provisional ref until it reconnects.
 
 A plan can be named by:
 
 | Form | Example | Resolves through |
 |---|---|---|
-| Ticket key and plan number | `TL-42/P1` | The ticket, then `PlanEntry.number`. `P` is case-insensitive. |
+| Ticket key and plan number | `IY-42/P1` | The ticket, then `PlanEntry.number`. `P` is case-insensitive. |
 | GitHub issue and plan number | `acme/api#123/P1` | The ticket linked to that GitHub issue |
 | Plan document id | `kM2…` | The document |
-| Provisional ref | `TL-42/P·a1b2` | The document id fragment |
+| Provisional ref | `IY-42/P·a1b2` | The document id fragment |
 
 The ref is never stored. It is formatted from the ticket's current key and the plan number, so it changes when the ticket moves to another project. The ticket's old key keeps resolving through its `MOVED_OUT` number, so an old `OLD-7/P2` still finds the plan.
 
@@ -67,7 +67,7 @@ The ref is never stored. It is formatted from the ticket's current key and the p
 | Edit title or body | `UPDATE_PLAN` | Members, agents | [Revisions](#revisions-and-concurrency). |
 | Archive | `UPDATE_PLAN {status: ARCHIVED}` | Members, agents | Locks title and body. Review status and comments can still change. |
 | Restore | `UPDATE_PLAN {status: ACTIVE}` | Members, agents | The same operation may also change content. |
-| Delete | The `deleteWorkspaceDocument` mutation checks the caller (a member or admin, P18) and deletes the plan document; the allocator then dispatches `UNREGISTER_PLAN` to the ticket ([02](02-architecture.md#allocator-protocol)). | Members and admins | Confirm dialog: "Delete TL-42/P1? Its comments are deleted too. Files it uses stay on the ticket." Agents cannot delete plans. |
+| Delete | The `deleteWorkspaceDocument` mutation checks the caller (a member or admin, P18) and deletes the plan document; the allocator then dispatches `UNREGISTER_PLAN` to the ticket ([02](02-architecture.md#allocator-protocol)). | Members and admins | Confirm dialog: "Delete IY-42/P1? Its comments are deleted too. Files it uses stay on the ticket." Agents cannot delete plans. |
 
 An archived plan refuses `title`, `body` and `edits` with `PlanArchived` unless the same operation sets `status: ACTIVE`. Comments can be added to an archived plan.
 
@@ -100,7 +100,7 @@ Then it applies, in this order: content (`revision + 1`, `revisionId` from the i
 
 The counter alone cannot detect every conflict after a merge. An offline editor autosaves revision 3 → 4 → 5. Meanwhile someone else's edit with an earlier timestamp takes revision 4. After the merge the first offline save fails, and the second save, which expects revision 4, would apply on top of the other person's content and erase it.
 
-So each content-changing operation carries a client-generated `revisionId` (an OID) that becomes `PlanState.revisionId`, and `UPDATE_PLAN` carries `expectedRevisionId` next to `expectedRevision`. A chain of saves fails together when its first save loses. Agents pass the `revisionId` they read as `expectedRevision`. The MCP route fills the operation's two fields from it: `expectedRevisionId` is that id, and `expectedRevision` is the plan's current `revision` when the id is the current one, else the number `plan_revisions` holds for that id, or 0 when it holds none. A stale id therefore fails checks 4, 5 and 7 and still lets a resolve-only update apply. The bridge generates the new `revisionId` ([10](10-agent-api.md#plans)). The fields are defined in [03](03-domain-model.md#plan-ticket-landiaplan).
+So each content-changing operation carries a client-generated `revisionId` (an OID) that becomes `PlanState.revisionId`, and `UPDATE_PLAN` carries `expectedRevisionId` next to `expectedRevision`. A chain of saves fails together when its first save loses. Agents pass the `revisionId` they read as `expectedRevision`. The MCP route fills the operation's two fields from it: `expectedRevisionId` is that id, and `expectedRevision` is the plan's current `revision` when the id is the current one, else the number `plan_revisions` holds for that id, or 0 when it holds none. A stale id therefore fails checks 4, 5 and 7 and still lets a resolve-only update apply. The bridge generates the new `revisionId` ([10](10-agent-api.md#plans)). The fields are defined in [03](03-domain-model.md#plan-issueyardplan).
 
 ### Edits that lose after sync
 
@@ -112,7 +112,7 @@ When an operation of yours fails after sync:
 - **Compare** shows a line diff between the failed version and the current body.
 - **Apply mine again** sends `UPDATE_PLAN` with the failed version's title and body against the current revision. Comments the failed operation would have resolved are listed with checkboxes, checked by default.
 - Nothing is lost. The failed operation stays in the history with its input: a `body`, or `edits` that are replayed on the revision they were based on.
-- The ticket activity shows "Bob's edit to P1 didn't apply". The author gets an inbox notification ([11](11-notifications-and-dashboards.md)). An agent sees its own failed writes of the last 24 hours in `tl_plan_get` (`failedWrites`).
+- The ticket activity shows "Bob's edit to P1 didn't apply". The author gets an inbox notification ([11](11-notifications-and-dashboards.md)). An agent sees its own failed writes of the last 24 hours in `iy_plan_get` (`failedWrites`).
 - The activity entry, the notification and `failedWrites` need processors to receive operations stored with an error, which is open question [Q6](13-open-questions.md#powerhouse-behavior-to-verify). Q17 confirmed the ordering this section assumes: of two edits from the same revision, the one with the earlier timestamp applies and the other is stored with `StaleRevision`, whichever synced first ([02](02-architecture.md#concurrency)). An edit a peer can't apply at all goes to a dead letter instead and shows under [changes that didn't apply](05-tickets.md#changes-that-didnt-apply). If they don't, a failed edit shows only to its writer, from the writing client's local list of its own failed writes: the banner in Connect ([tickets](05-tickets.md#changes-that-didnt-apply)), and `failedWrites` from the agent client.
 
 ### Editor autosave
@@ -168,7 +168,7 @@ Resolving is part of `UPDATE_PLAN` so that an agent's revision and the comments 
 
 A `PlanAnchor` holds two views of the passage. `quote` is the rendered text (with up to 32 characters of prefix and suffix) so the UI can find and highlight it; it is absent for a comment on a whole code block, diagram or image. `source` is the Markdown of the enclosing block or blocks, which is what agents read. `sourceContext` disambiguates a `source` that repeats in the body. `revision` is the plan revision the comment was written against.
 
-The UI and the MCP route share one package, `@ticket-landia/plan-anchors`, ported from Vetra Code's `packages/shared/src/ticketPlanAnchors.ts` and `quoteMatch.ts` together with their tests. Sharing it keeps people and agents in agreement on which comments are outdated. Reducers never compute anchors: the client computes them against the body and revision it shows.
+The UI and the MCP route share one package, `@issueyard/plan-anchors`, ported from Vetra Code's `packages/shared/src/ticketPlanAnchors.ts` and `quoteMatch.ts` together with their tests. Sharing it keeps people and agents in agreement on which comments are outdated. Reducers never compute anchors: the client computes them against the body and revision it shows.
 
 #### Block scanner
 
@@ -203,7 +203,7 @@ A selection longer than 8,000 characters can't be quoted. The popover says "Sele
 
 `anchorFromSourceQuote(body, quote, revision)`:
 
-- `quote` must contain a non-whitespace character and occur exactly once in the raw body, counting overlapping occurrences. Otherwise the call fails with the count: "The quote is not in TL-42/P1. Quote its Markdown source exactly, as tl_plan_get returns it." or "The quote matches 3 places in TL-42/P1. Quote more of the passage so it matches once."
+- `quote` must contain a non-whitespace character and occur exactly once in the raw body, counting overlapping occurrences. Otherwise the call fails with the count: "The quote is not in IY-42/P1. Quote its Markdown source exactly, as iy_plan_get returns it." or "The quote matches 3 places in IY-42/P1. Quote more of the passage so it matches once."
 - The span is the quote's range extended to the whole blocks it touches.
 - The stored `quote.text` is the rendered text of the quote's range (masked, collapsed, trimmed) with empty prefix and suffix. It is omitted when the quote is only markup.
 - `source` is the source window of the span around the quote's range.
@@ -224,7 +224,7 @@ Current means the passage's Markdown is unchanged, not that the plan's revision 
 
 #### Thread order
 
-`orderPlanCommentThreads(body, comments)` drops deleted comments, groups replies under their top-level comment (oldest first), locates each top-level comment, and sorts threads by the start of their located passage. Outdated and whole-plan comments follow in creation order. The plan page and `tl_plan_get` use this one order.
+`orderPlanCommentThreads(body, comments)` drops deleted comments, groups replies under their top-level comment (oldest first), locates each top-level comment, and sorts threads by the start of their located passage. Outdated and whole-plan comments follow in creation order. The plan page and `iy_plan_get` use this one order.
 
 ### Renderer requirement
 
@@ -250,11 +250,11 @@ Rules:
 
 ## Revision history and restore
 
-ticket-landia lists every revision from the plan's operation history.
+Issueyard lists every revision from the plan's operation history.
 
 - A revision is an `INIT_PLAN` or a successful `UPDATE_PLAN` that changed the title or body. Failed operations are not revisions; they appear in the [lost-edit banner](#edits-that-lose-after-sync).
 - The body at a revision is `INIT_PLAN`'s body, then each content operation's `body`, or its `edits` applied to the previous body.
-- The `ticket-index` processor (registered with `replayState: "exact"`, so a replay carries each operation's own state) stores each revision's title and body in a `plan_revisions` table, so the UI and `tl_plan_history` don't replay operations ([03](03-domain-model.md#index-tables)).
+- The `ticket-index` processor (registered with `replayState: "exact"`, so a replay carries each operation's own state) stores each revision's title and body in a `plan_revisions` table, so the UI and `iy_plan_history` don't replay operations ([03](03-domain-model.md#index-tables)).
 - The **History** tab lists revisions newest first: number, author ("Claude Code (for Alice)"), time, title if changed, characters added and removed, and "Restored from revision 3" where it applies.
 - Opening a revision shows it rendered and read-only, with **Compare with current** (a line diff) and **Restore this version**.
 - Restore sends `UPDATE_PLAN {expectedRevision, expectedRevisionId, revisionId, title, body, restoredFromRevision}`, with the current revision and its id as expected and a new `revisionId`, and creates a new revision. Nothing is deleted. Review status doesn't change. An archived plan must be restored before restoring a version.
@@ -267,11 +267,11 @@ Layout: the document on the left and the comment panel on the right at 1024 px a
 
 Header:
 
-- Breadcrumb `Project › TL-42 Ticket title › P1` followed by the inline-editable plan title. The title is read-only while archived and for guests.
+- Breadcrumb `Project › IY-42 Ticket title › P1` followed by the inline-editable plan title. The title is read-only while archived and for guests.
 - Byline: "Created by Claude Code (for Alice) · Updated 5 min ago by Bob · Revision 7".
 - Review badge (Draft, or green Ready) and the button **Mark Ready** or **Return to Draft**.
 - **Edit** / **Done**. Edit replaces the rendered plan with the editor (Tiptap with Write and Markdown modes, as for ticket descriptions in [05](05-tickets.md)). Done saves and returns to the rendered plan. Comments can't be added while editing.
-- Menu: Copy ref (`TL-42/P1`), Copy link, Copy agent prompt (implement or revise), History, Archive or Restore, Delete.
+- Menu: Copy ref (`IY-42/P1`), Copy link, Copy agent prompt (implement or revise), History, Archive or Restore, Delete.
 - Archived banner: "This plan is archived. Restore it to edit." with **Restore**.
 - The lost-edit banner, when one of the viewer's operations failed.
 
@@ -300,8 +300,8 @@ Creating or editing a plan never changes the ticket's `descriptionRevision`, so 
 
 - A plan has no attachments of its own. Files a plan uses are ticket attachments (`ADD_ATTACHMENT` on the ticket), referenced from the plan body by their `AttachmentRef` in the same Markdown form as ticket descriptions ([05](05-tickets.md)). The attachment service serves bytes only for a document whose history holds the ref in an `AttachmentRef` field, which the ticket does and a plan body string doesn't.
 - Pasting or dropping a file in the plan editor uploads it, adds it to the ticket and inserts an embed for images and videos or a link for other files.
-- Agents pass `attachments` to `tl_plan_create` and `tl_plan_update`. Images and videos the body doesn't reference are appended as embeds and other files as links; that counts as a content change and needs the current revision.
-- The `plan_attachments` index table ([03](03-domain-model.md#index-tables)) records which plans reference each attachment. The ticket's file list shows "Used by TL-42/P1". Removing a file used by an active or archived plan is refused with that message. Deleting a plan leaves its files on the ticket.
+- Agents pass `attachments` to `iy_plan_create` and `iy_plan_update`. Images and videos the body doesn't reference are appended as embeds and other files as links; that counts as a content change and needs the current revision.
+- The `plan_attachments` index table ([03](03-domain-model.md#index-tables)) records which plans reference each attachment. The ticket's file list shows "Used by IY-42/P1". Removing a file used by an active or archived plan is refused with that message. Deleting a plan leaves its files on the ticket.
 
 ## Activity on the ticket
 
@@ -352,7 +352,7 @@ Agents act for a human and never exceed that human's role ([identity](04-identit
 
 Each criterion carries the milestone that delivers it ([README](README.md#build-order)).
 
-1. [M4] Creating a plan shows `TL-42/P·xxxx` at once and `TL-42/P<n>` within a second on the owner. Two plans created on two offline devices get different numbers after sync, and a deleted plan's number is never handed out again.
+1. [M4] Creating a plan shows `IY-42/P·xxxx` at once and `IY-42/P<n>` within a second on the owner. Two plans created on two offline devices get different numbers after sync, and a deleted plan's number is never handed out again.
 2. [M4] Changing review status, archiving, commenting or resolving leaves `revision` unchanged. Changing title or body raises it by exactly one.
 3. [M4] An `UPDATE_PLAN` that changes content with an old `expectedRevision` fails with `StaleRevision` and changes nothing, including its `resolveCommentIds` and `reviewStatus`.
 4. [M4] With a stale revision, Draft → Ready fails, while Ready → Draft, archive, restore and a resolve-only update succeed.
@@ -361,7 +361,7 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 7. [M4] An offline chain of three autosaves whose first save lost applies none of the three ([Revision identity](#revision-identity)).
 8. [M4] Selecting text in a paragraph, a heading, a list, a table and a code block each creates a comment whose anchor is current; the margin button on a code block, a diagram and an image creates a quote-less anchor.
 9. [M4] After an edit that moves a passage, its comment shows as moved and is highlighted in its new place; after an edit that deletes it, the comment shows as outdated with its stored source.
-10. [M4] The plan page and `tl_plan_get` list the same threads in the same order, with the same current, moved or outdated state, for every fixture in the ported anchor tests ([10](10-agent-api.md#m4-entry-tasks)).
+10. [M4] The plan page and `iy_plan_get` list the same threads in the same order, with the same current, moved or outdated state, for every fixture in the ported anchor tests ([10](10-agent-api.md#m4-entry-tasks)).
 11. [M4] An agent quote that occurs twice fails with "matches 2 places"; a reply with a quote is refused; a reply to a reply joins the top-level thread.
 12. [M4] Resolving keeps the first resolver of an already-resolved comment; reopening an open comment succeeds; deleting a top-level comment hides its replies; `DELETE_PLAN_COMMENT` signed by someone other than the author fails with `NotCommentAuthor`.
 13. [M4] The History tab lists every content revision; restoring revision 3 of a revision-7 plan creates revision 8 with revision 3's title and body and leaves the review status unchanged.

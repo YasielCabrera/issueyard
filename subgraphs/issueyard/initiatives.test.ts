@@ -41,7 +41,7 @@ async function seeded() {
   const world = initiativeWorld();
   await index.onOperations([
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
     docs.initProject("p2", "OP"),
     docs.initProject("pr", "RS"),
     docs.projectOp("pr", "SET_RESTRICTED", (s) => (s.restricted = true)),
@@ -194,12 +194,12 @@ describe("initiatives", () => {
       at("2026-02-01"),
     );
     expect(early.initiative.health).toBe("ON_TRACK");
-    expect(read.byProject.map((row) => row.projectId)).toEqual(["p2", "p1"]);
-    expect(read.byProject[0].progress).toMatchObject({ total: 2, canceled: 1 });
-    expect(read.byProject[1].progress).toMatchObject({
+    expect(read.byProject.map((row) => row.projectId)).toEqual(["p1", "p2"]);
+    expect(read.byProject[0].progress).toMatchObject({
       total: 2,
       completed: 1,
     });
+    expect(read.byProject[1].progress).toMatchObject({ total: 2, canceled: 1 });
   });
 
   // AC 09-11

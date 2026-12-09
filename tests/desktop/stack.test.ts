@@ -1,7 +1,7 @@
 // The desktop host in CI mode, started for real through ./stack.ts. Opt-in:
-// `pnpm test:desktop` sets TICKET_LANDIA_STACK_TESTS=1. The suite builds once,
+// `pnpm test:desktop` sets ISSUEYARD_STACK_TESTS=1. The suite builds once,
 // then starts the stack several times, one at a time, on 17879 and 16879, or
-// on TICKET_LANDIA_TEST_SWITCHBOARD_PORT and TICKET_LANDIA_TEST_CONNECT_PORT.
+// on ISSUEYARD_TEST_SWITCHBOARD_PORT and ISSUEYARD_TEST_CONNECT_PORT.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -32,11 +32,9 @@ import {
 } from "./switchboard-client.ts";
 
 const switchboardPort = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
 );
-const connectPort = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
-);
+const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const ports = { switchboardPort, connectPort };
 const START = 180_000;
 
@@ -125,7 +123,7 @@ async function systemDriveStatus(switchboardUrl: string, token: string) {
 }
 
 function claim(stack: DesktopStack, token: string, origin = stack.connectUrl) {
-  return fetch(`${stack.switchboardUrl}/api/ticket-landia/bootstrap/claim`, {
+  return fetch(`${stack.switchboardUrl}/api/issueyard/bootstrap/claim`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, origin },
   });
@@ -158,7 +156,7 @@ async function delegateHostKey(
   return status;
 }
 
-describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
+describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
   "the desktop host in CI mode",
   () => {
     let renown: RenownDouble;
@@ -232,10 +230,10 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         );
         expect(log).toContain("policy: DOCUMENT_PERMISSIONS");
         expect(log).toContain(
-          "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/ticket-landia-public",
+          "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/issueyard-public",
         );
         expect(log).toMatch(
-          /composition: 9 plugin\(s\) in order — ticket-landia-bootstrap, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives, ticket-landia-replica-reactor/,
+          /composition: 9 plugin\(s\) in order — issueyard-bootstrap, issueyard-attachment-guard, switchboard-attachments, switchboard-privacy, issueyard-reactor-writes, issueyard-origin-check, issueyard-agent-revocation, issueyard-protect-drives, issueyard-replica-reactor/,
         );
       });
 
@@ -256,16 +254,13 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         const ph = path.join(running().dataDir, ".ph");
         expect(existsSync(path.join(ph, "reactor-storage"))).toBe(true);
         expect(existsSync(path.join(ph, "read-storage"))).toBe(true);
-        const secrets = path.join(ph, "ticket-landia", "secrets.json");
+        const secrets = path.join(ph, "issueyard", "secrets.json");
         expect(statSync(secrets).mode & 0o777).toBe(0o600);
         expect(
           Object.keys(
             JSON.parse(readFileSync(secrets, "utf8")) as Record<string, string>,
           ).sort(),
-        ).toEqual([
-          "ticket-landia/attachment-signing",
-          "ticket-landia/token-key",
-        ]);
+        ).toEqual(["issueyard/attachment-signing", "issueyard/token-key"]);
         expect(running().log()).toContain(
           '"event":"secrets_ready","store":"file","fresh":true',
         );
@@ -279,7 +274,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
 
       it("serves the claim route, which needs a token", async () => {
         const claim = await fetch(
-          `${running().switchboardUrl}/api/ticket-landia/bootstrap/claim`,
+          `${running().switchboardUrl}/api/issueyard/bootstrap/claim`,
           {
             method: "POST",
             headers: { origin: running().connectUrl },
@@ -336,12 +331,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         expect(await claimed.json()).toEqual({ restart: false });
         const record = JSON.parse(
           readFileSync(
-            path.join(
-              running().dataDir,
-              ".ph",
-              "ticket-landia",
-              "install.json",
-            ),
+            path.join(running().dataDir, ".ph", "issueyard", "install.json"),
             "utf8",
           ),
         ) as { address: string };
@@ -445,12 +435,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         const dataDir = freshDataDir("second-start");
         const first = await startDesktopStack({ ...ports, dataDir });
         await first.stop();
-        const secrets = path.join(
-          dataDir,
-          ".ph",
-          "ticket-landia",
-          "secrets.json",
-        );
+        const secrets = path.join(dataDir, ".ph", "issueyard", "secrets.json");
         const before = readFileSync(secrets, "utf8");
         const second = await startDesktopStack({ ...ports, dataDir });
         try {
@@ -471,7 +456,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       { tags: ["slow"], timeout: START },
       async () => {
         const dataDir = freshDataDir("record");
-        const dir = path.join(dataDir, ".ph", "ticket-landia");
+        const dir = path.join(dataDir, ".ph", "issueyard");
         mkdirSync(dir, { recursive: true });
         writeFileSync(
           path.join(dir, "install.json"),
@@ -609,16 +594,15 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             "--strictPort",
           ],
           readyUrls: [`${url}/ready`],
-          env: { TICKET_LANDIA_DEV: "1" },
+          env: { ISSUEYARD_DEV: "1" },
         });
         try {
           expect(host.log()).toMatch(
-            /composition: 8 plugin\(s\) in order — ticket-landia-hosted-guard, ticket-landia-attachment-guard, switchboard-attachments, switchboard-privacy, ticket-landia-reactor-writes, ticket-landia-origin-check, ticket-landia-agent-revocation, ticket-landia-protect-drives\n/,
+            /composition: 8 plugin\(s\) in order — issueyard-hosted-guard, issueyard-attachment-guard, switchboard-attachments, switchboard-privacy, issueyard-reactor-writes, issueyard-origin-check, issueyard-agent-revocation, issueyard-protect-drives\n/,
           );
-          const claim = await fetch(
-            `${url}/api/ticket-landia/bootstrap/claim`,
-            { method: "POST" },
-          );
+          const claim = await fetch(`${url}/api/issueyard/bootstrap/claim`, {
+            method: "POST",
+          });
           expect(claim.status).toBe(404);
         } finally {
           await host.stop();
@@ -641,17 +625,17 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             ],
             readyUrls: [`http://127.0.0.1:${switchboardPort}/ready`],
             env: {
-              TICKET_LANDIA_DEV: undefined,
+              ISSUEYARD_DEV: undefined,
               PH_REACTOR_DATABASE_URL: undefined,
               DATABASE_URL: undefined,
-              TICKET_LANDIA_ALLOWED_ORIGINS: undefined,
+              ISSUEYARD_ALLOWED_ORIGINS: undefined,
             },
           }),
         );
         for (const name of [
           "PH_REACTOR_DATABASE_URL",
           "DATABASE_URL",
-          "TICKET_LANDIA_ALLOWED_ORIGINS",
+          "ISSUEYARD_ALLOWED_ORIGINS",
         ]) {
           expect(error.output).toContain(name);
         }

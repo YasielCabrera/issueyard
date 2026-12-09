@@ -18,7 +18,7 @@ import {
 } from "../../packages/planning/src/index.js";
 import { serverToday } from "../../processors/shared/index.js";
 import { invalid, limit, notFound } from "./errors.js";
-import type { TicketLandiaSubgraph } from "./index.js";
+import type { IssueyardSubgraph } from "./index.js";
 import { readable, type IndexReader, type Scope } from "./reads.js";
 import {
   AssigneeProgress,
@@ -510,8 +510,8 @@ export async function ticketCycles(
 const required = { required: true } as const;
 
 export function cycleEntries(
-  schema: SchemaBuilder<TicketLandiaSubgraph>,
-): SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+  schema: SchemaBuilder<IssueyardSubgraph>,
+): SubgraphSchemaEntry<IssueyardSubgraph>[] {
   const workspaceId = ph.PHID(required);
   const projectId = ph.PHID(required);
   return [

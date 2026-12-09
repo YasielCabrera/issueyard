@@ -4,17 +4,17 @@ import { BOB, OPS, row, workspace } from "./fixture.js";
 describe("bulk edit", () => {
   // AC 06-16
   it("skips tickets whose project lacks the label when adding it in workspace scope, and lists them", () => {
-    const tl = row();
+    const iy = row();
     const ops = row({ projectId: OPS.id, statusId: "ops-todo" });
     const plan = planBulk(
-      [tl, ops],
+      [iy, ops],
       { kind: "addLabel", value: "name:bug" },
       true,
       workspace,
     );
     expect(
       plan.edits.map((e) => [e.ticketId, e.actions.map((a) => a.input)]),
-    ).toEqual([[tl.id, [expect.objectContaining({ labelId: "tl-bug" })]]]);
+    ).toEqual([[iy.id, [expect.objectContaining({ labelId: "iy-bug" })]]]);
     expect(plan.skipped).toEqual([
       {
         row: ops,

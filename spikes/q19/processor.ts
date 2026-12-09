@@ -48,7 +48,7 @@ export type Q19State = {
   db?: IRelationalDb<DB>;
 };
 
-const KEY = "__ticketLandiaQ19";
+const KEY = "__issueyardQ19";
 export function q19State(): Q19State {
   const holder = globalThis as unknown as Record<string, Q19State | undefined>;
   holder[KEY] ??= {
@@ -135,7 +135,7 @@ class Q19Instance extends RelationalDbProcessor<DB> {
   }
   private readonly driveId: string;
   constructor(db: IRelationalDb<DB>, driveId: string) {
-    super(NAMESPACE, { documentType: ["ticket-landia/spike"] }, db);
+    super(NAMESPACE, { documentType: ["issueyard/spike"] }, db);
     this.driveId = driveId;
   }
   override async initAndUpgrade(): Promise<void> {

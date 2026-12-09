@@ -838,7 +838,7 @@ async function installations(service: GithubSyncService, call: Call) {
     installations: list,
     installLink: list.length
       ? null
-      : `https://github.com/apps/${appSlug() || "ticket-landia"}/installations/new`,
+      : `https://github.com/apps/${appSlug() || "issueyard"}/installations/new`,
   };
   installationsCache.set(key, { at: now, value });
   return value;

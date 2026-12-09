@@ -10,7 +10,7 @@ import { useTicketList } from "../../ui/screens/views/data/use-ticket-list.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
-import { TL, row, workspace } from "../views/fixture.js";
+import { IY, row, workspace } from "../views/fixture.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
@@ -39,7 +39,7 @@ function setup() {
       useViewEdits({
         data: workspace,
         list: useTicketList(null),
-        scope: { kind: "project", projectId: TL.id },
+        scope: { kind: "project", projectId: IY.id },
       }),
     { wrapper },
   );

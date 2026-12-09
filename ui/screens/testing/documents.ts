@@ -31,7 +31,7 @@ export function signed<A>(action: A, address = ALICE): A {
       signer: {
         user: { address, networkId: "eip155", chainId: 1 },
         app: {
-          name: "ticket-landia-user",
+          name: "issueyard-user",
           key: `did:key:${address.slice(2, 8)}`,
         },
         signatures: [],
@@ -97,7 +97,7 @@ export function workspace(
 export function project(
   options: { key?: string; name?: string; workspaceId?: string } = {},
 ): ProjectDocument {
-  const key = options.key ?? "TL";
+  const key = options.key ?? "IY";
   const document = Project.utils.createDocument();
   document.header.id = nextId("pr");
   const defaults = projectDefaults(
@@ -146,7 +146,7 @@ export function ticket(
         title: options.title ?? "Fix login redirect",
         description: options.description ?? "",
         revisionId: "rev-1",
-        statusId: options.statusId ?? "tl-todo",
+        statusId: options.statusId ?? "iy-todo",
         sortKey: options.sortKey ?? "a0",
         priority: options.priority ?? "NONE",
         source: "NATIVE",

@@ -3,10 +3,10 @@
 # the background, the runner container runs Vitest on their network, and the
 # stack is stopped afterwards. Nothing publishes a host port.
 #
-#   COMPOSE_PROJECT_NAME=tl-topology tests/topology/run.sh [vitest filter ...]
+#   COMPOSE_PROJECT_NAME=iy-topology tests/topology/run.sh [vitest filter ...]
 #
 # COMPOSE_PROJECT_NAME scopes containers, network and volumes (default
-# tl-topology). The data volumes are removed at the end; node_modules, dist,
+# iy-topology). The data volumes are removed at the end; node_modules, dist,
 # .ph and the home volume stay, so the next run skips the install and build.
 # `docker compose -p <name> down -v` removes those too.
 # TOPOLOGY_NM, TOPOLOGY_DIST and TOPOLOGY_PH name host directories to mount
@@ -20,7 +20,7 @@ case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) root=$(cd "$root" && pwd -W) ;;
 esac
 export MSYS_NO_PATHCONV=1
-export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-tl-topology}
+export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-iy-topology}
 export TOPOLOGY_ROOT=$root
 
 playwright=$(sed -n "s/^  '@playwright\/test@\([0-9][0-9.]*\)':.*/\1/p" "$root/pnpm-lock.yaml" | head -1)
@@ -36,9 +36,9 @@ export TOPOLOGY_VITEST_ARGS="$*"
 compose=(docker compose -f "$root/tests/topology/compose.yaml")
 
 # The topology run takes minutes, past the pull-request budget, so its tests
-# are tagged slow. With TICKET_LANDIA_SKIP_SLOW set, as in CI's pull-request
+# are tagged slow. With ISSUEYARD_SKIP_SLOW set, as in CI's pull-request
 # jobs, only the compose file is checked; the nightly `slow` job runs it all.
-if [[ -n "${TICKET_LANDIA_SKIP_SLOW:-}" ]]; then
+if [[ -n "${ISSUEYARD_SKIP_SLOW:-}" ]]; then
   "${compose[@]}" config --quiet
   echo "The topology tests are tagged slow: checked the compose file and skipped the run."
   exit 0

@@ -35,7 +35,7 @@ beforeAll(async () => {
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "drive");
   projectIds = [
-    await tracker.createProject(alice, workspace, "TL"),
+    await tracker.createProject(alice, workspace, "IY"),
     await tracker.createProject(alice, workspace, "OPS"),
   ];
   // The models Connect registers: the drive and group models with the
@@ -105,13 +105,13 @@ describe("a workspace drive on a Connect-shaped peer", () => {
       30_000,
     );
     const types = new Map(files.map((f) => [f.id, f.documentType]));
-    expect(types.get(workspace.workspaceId)).toBe("ticket-landia/workspace");
+    expect(types.get(workspace.workspaceId)).toBe("issueyard/workspace");
     for (const name of ["owners", "admins", "members", "guests"] as const)
       expect(types.get(workspace.rosters[name])).toBe(
         "powerhouse/reactor-group",
       );
     for (const projectId of projectIds)
-      expect(types.get(projectId)).toBe("ticket-landia/project");
+      expect(types.get(projectId)).toBe("issueyard/project");
   }, 60_000);
 
   it("finds none of them through find({ parentId }), which follows only document-drive child edges", async () => {

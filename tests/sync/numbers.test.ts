@@ -33,7 +33,7 @@ import {
 let tracker: Tracker;
 let alice: TestIdentity;
 let workspace: TrackerWorkspace;
-let tl: string;
+let iy: string;
 let ops: string;
 const peers: ClientPeer[] = [];
 
@@ -77,7 +77,7 @@ beforeAll(async () => {
   tracker = await startTracker();
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "devices");
-  tl = await tracker.createProject(alice, workspace, "TL");
+  iy = await tracker.createProject(alice, workspace, "IY");
   ops = await tracker.createProject(alice, workspace, "OPS");
 }, 120_000);
 
@@ -95,7 +95,7 @@ describe("numbers across devices", () => {
     const statuses = await until(
       async () => {
         pull();
-        const project = await peer.client.read.get(tl).catch(() => null);
+        const project = await peer.client.read.get(iy).catch(() => null);
         return (
           (project?.state as unknown as { global?: Statuses } | undefined)
             ?.global?.statuses ?? []
@@ -108,7 +108,7 @@ describe("numbers across devices", () => {
 
     peer.link.online = false;
     const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
-    const draft = await peer.client.read.newDocument("ticket-landia/ticket", {
+    const draft = await peer.client.read.newDocument("issueyard/ticket", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;
@@ -120,7 +120,7 @@ describe("numbers across devices", () => {
     ticketId = added.documentId;
     const created = await peer.client.write.execute(ticketId, "main", [
       Ticket.actions.initTicket({
-        projectId: tl,
+        projectId: iy,
         title: "Written on a plane",
         description: "",
         revisionId: generateId(),
@@ -179,7 +179,7 @@ describe("numbers across devices", () => {
       15_000,
     );
     expect(owner.formerNumbers).toEqual([
-      { projectId: tl, number: 1, reason: "MOVED" },
+      { projectId: iy, number: 1, reason: "MOVED" },
     ]);
     expect(owner).toMatchObject({ projectId: ops, number: 1 });
 
@@ -193,13 +193,13 @@ describe("numbers across devices", () => {
       30_000,
     );
     expect(received?.formerNumbers).toEqual([
-      { projectId: tl, number: 1, reason: "MOVED" },
+      { projectId: iy, number: 1, reason: "MOVED" },
     ]);
 
     // Offline from here: the phone answers from the documents it holds.
     peer.link.online = false;
     const projects = await Promise.all(
-      [tl, ops].map(async (id) => ({
+      [iy, ops].map(async (id) => ({
         id,
         key: (
           (await peer.client.read.get(id)).state as unknown as {
@@ -209,7 +209,7 @@ describe("numbers across devices", () => {
       })),
     );
     const tickets = [{ ...received!, id: ticketId }];
-    expect(resolveKeyLocally("TL-1", projects, tickets)).toEqual({
+    expect(resolveKeyLocally("IY-1", projects, tickets)).toEqual({
       kind: "MOVED",
       ticketId,
       projectId: ops,
@@ -218,7 +218,7 @@ describe("numbers across devices", () => {
       kind: "TICKET",
       ticketId,
     });
-    expect(resolveKeyLocally("TL-2", projects, tickets)).toEqual({
+    expect(resolveKeyLocally("IY-2", projects, tickets)).toEqual({
       kind: "NOT_FOUND",
     });
   }, 90_000);

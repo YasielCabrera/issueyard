@@ -1,4 +1,4 @@
-// A workspace of two projects for the view model's tests: TL has an In
+// A workspace of two projects for the view model's tests: IY has an In
 // Review status and a "bug" label; OPS has neither. The screens read it as
 // documents through ui/lib/workspace-context.tsx; workspaceDataOf builds
 // those documents from the list screens' reading of them.
@@ -39,28 +39,28 @@ const features = {
   subTickets: true,
 };
 
-export const TL: ProjectInfo = {
-  id: "project-tl",
-  key: "TL",
-  name: "Ticket Landia",
+export const IY: ProjectInfo = {
+  id: "project-iy",
+  key: "IY",
+  name: "Issueyard",
   color: null,
   archived: false,
   restricted: false,
   features,
   statuses: [
-    status("tl-backlog", "Backlog", "BACKLOG", { isDefault: true }),
-    status("tl-todo", "Todo", "UNSTARTED", { isDefault: true }),
-    status("tl-progress", "In Progress", "STARTED", { isDefault: true }),
-    status("tl-review", "In Review", "STARTED"),
-    status("tl-done", "Done", "COMPLETED", { isDefault: true }),
-    status("tl-canceled", "Canceled", "CANCELED", {
+    status("iy-backlog", "Backlog", "BACKLOG", { isDefault: true }),
+    status("iy-todo", "Todo", "UNSTARTED", { isDefault: true }),
+    status("iy-progress", "In Progress", "STARTED", { isDefault: true }),
+    status("iy-review", "In Review", "STARTED"),
+    status("iy-done", "Done", "COMPLETED", { isDefault: true }),
+    status("iy-canceled", "Canceled", "CANCELED", {
       isDefault: true,
       collapsedByDefault: true,
     }),
   ],
   labels: [
     {
-      id: "tl-bug",
+      id: "iy-bug",
       name: "Bug",
       color: "#ef4444",
       groupId: null,
@@ -71,7 +71,7 @@ export const TL: ProjectInfo = {
 };
 
 export const OPS: ProjectInfo = {
-  ...TL,
+  ...IY,
   id: "project-ops",
   key: "OPS",
   name: "Operations",
@@ -91,7 +91,7 @@ export const workspace: ViewsWorkspace = {
   workspaceId: "workspace-1",
   slug: "acme",
   name: "Acme",
-  projects: [TL, OPS],
+  projects: [IY, OPS],
   members: [
     {
       address: ALICE,
@@ -174,14 +174,14 @@ export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
 let counter = 0;
 export function row(overrides: Partial<TicketRow> = {}): TicketRow {
   counter += 1;
-  const project = overrides.projectId === OPS.id ? "OPS" : "TL";
+  const project = overrides.projectId === OPS.id ? "OPS" : "IY";
   return {
     id: `ticket-${counter}`,
-    projectId: TL.id,
+    projectId: IY.id,
     number: counter,
     key: `${project}-${counter}`,
     title: `Ticket ${counter}`,
-    statusId: "tl-todo",
+    statusId: "iy-todo",
     statusCategory: "UNSTARTED",
     priority: "NONE",
     sortKey: "a0",

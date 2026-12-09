@@ -7,8 +7,8 @@ import { TicketV1 } from "../../document-models/ticket/index.js";
 import { ticketPolicy } from "../../document-models/ticket/policy.js";
 import { forecast } from "../../packages/planning/src/forecast.js";
 import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
-import * as reads from "../../subgraphs/ticket-landia/reads.js";
-import * as widgets from "../../subgraphs/ticket-landia/widgets.js";
+import * as reads from "../../subgraphs/issueyard/reads.js";
+import * as widgets from "../../subgraphs/issueyard/widgets.js";
 import {
   ROSTERS,
   documents,
@@ -111,8 +111,8 @@ describe("burn-up fixtures", () => {
       ProjectV1.utils.createDocument(),
       ProjectV1.actions.initProject({
         workspaceId: "w1",
-        key: "TL",
-        name: "Ticket Landia",
+        key: "IY",
+        name: "Issueyard",
         restricted: false,
         ...(
           await import("../../document-models/project/defaults.js")
@@ -126,7 +126,7 @@ describe("burn-up fixtures", () => {
     }[];
     born(
       "p1",
-      "ticket-landia/project",
+      "issueyard/project",
       ProjectV1.reducer,
       projectPolicy(ROSTERS, BOT_ADDRESS),
       project,
@@ -150,7 +150,7 @@ describe("burn-up fixtures", () => {
       });
       born(
         id,
-        "ticket-landia/ticket",
+        "issueyard/ticket",
         TicketV1.reducer,
         ticketPolicy(ROSTERS, BOT_ADDRESS),
         TicketV1.reducer(TicketV1.utils.createDocument(), {

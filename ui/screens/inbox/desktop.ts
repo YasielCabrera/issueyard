@@ -19,8 +19,8 @@ export const DEFAULT_TYPES: readonly NotificationType[] = [
 export const RECENT_MS = 5 * 60 * 1000;
 export const BURST = { count: 3, windowMs: 10_000 };
 
-const DEVICE_KEY = "ticket-landia.desktop-notifications";
-const SHOWN_KEY = "ticket-landia.desktop-shown";
+const DEVICE_KEY = "issueyard.desktop-notifications";
+const SHOWN_KEY = "issueyard.desktop-shown";
 
 const store = (): Storage | undefined => {
   try {
@@ -111,7 +111,7 @@ export function remember(workspaceId: string, newest: string | null) {
 
 // One open tab shows each item: tabs announce themselves on a BroadcastChannel
 // and the one with the lowest id among those heard lately is the leader.
-const CHANNEL = "ticket-landia-inbox";
+const CHANNEL = "issueyard-inbox";
 const HEARTBEAT_MS = 2000;
 const tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const peers = new Map<string, number>();

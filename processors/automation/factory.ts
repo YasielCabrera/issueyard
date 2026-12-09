@@ -166,11 +166,11 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
       documentId: ["*"],
       // Rosters feed the roster sync job of the index subgraph.
       documentType: [
-        "ticket-landia/project",
-        "ticket-landia/ticket",
-        "ticket-landia/plan",
-        "ticket-landia/initiative",
-        "ticket-landia/dashboard",
+        "issueyard/project",
+        "issueyard/ticket",
+        "issueyard/plan",
+        "issueyard/initiative",
+        "issueyard/dashboard",
         "powerhouse/reactor-group",
       ],
       scope: ["global", "document"],

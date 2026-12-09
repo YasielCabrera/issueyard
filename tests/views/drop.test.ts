@@ -39,13 +39,13 @@ describe("dropping cards on the board", () => {
   const b = row({ sortKey: "a1" });
   const c = row({ sortKey: "a2" });
   const done = row({
-    statusId: "tl-done",
+    statusId: "iy-done",
     statusCategory: "COMPLETED",
     sortKey: "a0",
   });
   const groups = [
-    group("status:tl-todo", [a, b, c]),
-    group("status:tl-done", [done]),
+    group("status:iy-todo", [a, b, c]),
+    group("status:iy-done", [done]),
   ];
   const plan = (
     moving: (typeof a)[],
@@ -64,21 +64,21 @@ describe("dropping cards on the board", () => {
 
   // AC 06-14
   it("reorders within a column only in manual ordering, and moves across columns in any ordering", () => {
-    const reorder = plan([c], "status:tl-todo", a.id, manual)!;
+    const reorder = plan([c], "status:iy-todo", a.id, manual)!;
     expect(types(reorder.edits[0].actions)).toEqual(["SET_SORT_KEY"]);
     expect(reorder.edits[0].patch.sortKey! < a.sortKey).toBe(true);
-    expect(plan([c], "status:tl-todo", a.id, byPriority)).toBeNull();
-    const across = plan([a], "status:tl-done", undefined, byPriority)!;
+    expect(plan([c], "status:iy-todo", a.id, byPriority)).toBeNull();
+    const across = plan([a], "status:iy-done", undefined, byPriority)!;
     expect(types(across.edits[0].actions)).toEqual(["SET_STATUS"]);
     expect(across.edits[0].actions[0].input).toMatchObject({
-      statusId: "tl-done",
+      statusId: "iy-done",
       sortKey: a.sortKey,
     });
   });
 
   // AC 06-15
   it("moves three selected cards to Done with ordered keys in one undo unit", () => {
-    const moved = plan([a, b, c], "status:tl-done", done.id, manual)!;
+    const moved = plan([a, b, c], "status:iy-done", done.id, manual)!;
     expect(moved.edits).toHaveLength(3);
     const keys = moved.edits.map(
       (e) => (e.actions[0].input as { sortKey: string }).sortKey,
@@ -90,7 +90,7 @@ describe("dropping cards on the board", () => {
     expect(keys.at(-1)! < done.sortKey).toBe(true);
     expect(moved.edits.map((e) => e.undo[0].input)).toEqual(
       [a, b, c].map((r): unknown =>
-        expect.objectContaining({ statusId: "tl-todo", sortKey: r.sortKey }),
+        expect.objectContaining({ statusId: "iy-todo", sortKey: r.sortKey }),
       ),
     );
   });
@@ -100,12 +100,12 @@ describe("dropping cards on the board", () => {
     const lanes = { ...manual, subGroup: "priority" } as const;
     const high = row({ priority: "HIGH" });
     const cells = [
-      group("status:tl-todo", [high], "priority:HIGH"),
-      group("status:tl-done", [], "priority:LOW"),
+      group("status:iy-todo", [high], "priority:HIGH"),
+      group("status:iy-done", [], "priority:LOW"),
     ];
     const moved = planBoardDrop({
       moving: [high],
-      target: { cell: cellId("status:tl-done", "priority:LOW") },
+      target: { cell: cellId("status:iy-done", "priority:LOW") },
       groups: cells,
       display: lanes,
       workspaceScope: false,
@@ -129,13 +129,13 @@ describe("workspace scope", () => {
       (s) => s.status.name === "In Review",
     );
     expect(review.map((s) => s.value)).toEqual(["STARTED:in review"]);
-    const tl = row({ statusId: "tl-progress", statusCategory: "STARTED" });
+    const iy = row({ statusId: "iy-progress", statusCategory: "STARTED" });
     const ops = row({
       projectId: OPS.id,
       statusId: "ops-progress",
       statusCategory: "STARTED",
     });
-    expect(groupKeysOf(tl, "status", workspace, scope)).toEqual(
+    expect(groupKeysOf(iy, "status", workspace, scope)).toEqual(
       groupKeysOf(ops, "status", workspace, scope),
     );
     expect(
@@ -143,11 +143,11 @@ describe("workspace scope", () => {
         .label,
     ).toBe("In Review");
     const groups = [
-      group("status:STARTED:in progress", [tl, ops]),
+      group("status:STARTED:in progress", [iy, ops]),
       group("status:STARTED:in review", []),
     ];
     const moved = planBoardDrop({
-      moving: [tl, ops],
+      moving: [iy, ops],
       target: { cell: "status:STARTED:in review" },
       groups,
       display: byPriority,
@@ -155,7 +155,7 @@ describe("workspace scope", () => {
       data: workspace,
     })!;
     expect(moved.edits.map((e) => e.actions[0].input)).toEqual([
-      expect.objectContaining({ statusId: "tl-review" }),
+      expect.objectContaining({ statusId: "iy-review" }),
     ]);
     expect(moved.skipped).toEqual([
       {

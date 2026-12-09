@@ -56,12 +56,12 @@ function linked(document: TicketDocument): TicketDocument {
   };
 }
 
-const tl = project({ key: "TL" });
+const iy = project({ key: "IY" });
 
 async function menuItems(document: TicketDocument) {
   renderTicket({
     ticket: document,
-    projects: [tl],
+    projects: [iy],
     workspace: workspace(),
     role: "owner",
     me: ALICE,
@@ -76,12 +76,12 @@ async function menuItems(document: TicketDocument) {
 describe("Delete in the ticket menu", () => {
   // AC 05-19
   it("is offered for a native ticket and not for one linked to GitHub, even to its creator and an owner", async () => {
-    const native = ticket({ projectId: tl.header.id, number: 41, by: ALICE });
+    const native = ticket({ projectId: iy.header.id, number: 41, by: ALICE });
     expect(await menuItems(native)).toContain(t("ticket.delete.open"));
     cleanup();
 
     const githubIssue = linked(
-      ticket({ projectId: tl.header.id, number: 42, by: ALICE }),
+      ticket({ projectId: iy.header.id, number: 42, by: ALICE }),
     );
     const items = await menuItems(githubIssue);
     expect(items).not.toContain(t("ticket.delete.open"));

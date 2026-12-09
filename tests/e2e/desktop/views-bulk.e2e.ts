@@ -7,7 +7,7 @@ test(
   "edits a selection from the bulk bar and from the context menu",
   { tag: "@slow" },
   async ({ page, world }) => {
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     const picks = ["Todo item 05", "Todo item 06", "Todo item 08"];
     for (const title of picks)
       await card(page, title).click({ modifiers: ["ControlOrMeta"] });

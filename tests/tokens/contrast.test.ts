@@ -16,9 +16,9 @@ function theme(dark: boolean): Declarations {
   return tokens;
 }
 
-/** The token behind a Tailwind color name: ours are --tl-*, Connect's aren't. */
+/** The token behind a Tailwind color name: ours are --iy-*, Connect's aren't. */
 const token = (name: string, tokens: Declarations) =>
-  tokens.has(`--tl-${name}`) ? `--tl-${name}` : `--${name}`;
+  tokens.has(`--iy-${name}`) ? `--iy-${name}` : `--${name}`;
 
 // Body text 75, small state text 60, non-text UI 30 (12 §1).
 const pairs: [string[], string[], number][] = [

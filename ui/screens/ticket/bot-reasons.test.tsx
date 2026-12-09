@@ -64,8 +64,8 @@ describe("the bot's reasons in the ticket's timeline", () => {
   // The screen half of 05 criterion 8, whose sync half
   // tests/sync/parent-loop.test.ts claims.
   it("says a parent was removed for a loop or for depth, and that an archive was automatic", async () => {
-    const tl = project({ key: "TL" });
-    const base = ticket({ projectId: tl.header.id, number: 7 });
+    const iy = project({ key: "IY" });
+    const base = ticket({ projectId: iy.header.id, number: 7 });
     const document = run(base, [
       [parent("tk-a"), ALICE],
       [parent(null, "LOOP"), "bot"],
@@ -73,7 +73,7 @@ describe("the bot's reasons in the ticket's timeline", () => {
       [parent(null, "DEPTH"), "bot"],
       [
         Ticket.actions.setStatus({
-          statusId: "tl-done",
+          statusId: "iy-done",
           sortKey: "a1",
           at: AT,
         }),
@@ -86,7 +86,7 @@ describe("the bot's reasons in the ticket's timeline", () => {
     ]);
     renderTicket({
       ticket: document,
-      projects: [tl],
+      projects: [iy],
       workspace: workspace(),
     });
     const rows = await timeline();
@@ -107,12 +107,12 @@ describe("the bot's reasons in the ticket's timeline", () => {
   });
 
   it("ignores a reason on a member's operation", async () => {
-    const tl = project({ key: "TL" });
-    const document = run(ticket({ projectId: tl.header.id, number: 8 }), [
+    const iy = project({ key: "IY" });
+    const document = run(ticket({ projectId: iy.header.id, number: 8 }), [
       [parent("tk-a"), ALICE],
       [parent(null, "LOOP"), BOB],
     ]);
-    renderTicket({ ticket: document, projects: [tl], workspace: workspace() });
+    renderTicket({ ticket: document, projects: [iy], workspace: workspace() });
     const rows = (await timeline()).join("\n");
     expect(rows).not.toContain("Parent removed");
     expect(rows).toContain(t("ticket.activity.cleared", { field: "parent" }));

@@ -59,7 +59,7 @@ describe("the bot after SET_SWITCHBOARD", () => {
   const botsOf = async () => {
     const document = handedOver();
     const directory = new WorkspaceDirectory(async () => ({
-      header: { id: "ws", documentType: "ticket-landia/workspace" },
+      header: { id: "ws", documentType: "issueyard/workspace" },
       state: { global: document.state.global },
     }));
     return (await directory.botKeys("ws"))!;

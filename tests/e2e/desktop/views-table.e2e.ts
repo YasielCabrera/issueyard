@@ -8,7 +8,7 @@ test(
   "sorts and groups the table, and switching back to the board keeps each layout's settings",
   { tag: "@slow" },
   async ({ page, world }) => {
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     await page.keyboard.press("2");
     await expect(page.getByTestId("ticket-table")).toBeVisible();
     await expect(row(page, "Sketch the onboarding tour")).toBeVisible();

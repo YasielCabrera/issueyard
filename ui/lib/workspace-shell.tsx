@@ -28,7 +28,7 @@ import {
 } from "./workspace.js";
 import { WorkspaceProvider } from "./workspace-context.js";
 
-export const VIEW_TYPE = "ticket-landia/view";
+export const VIEW_TYPE = "issueyard/view";
 
 type Loaded = {
   /** The drive the data was read from. */

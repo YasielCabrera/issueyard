@@ -94,7 +94,7 @@ test(
     ]);
 
     // AC 06-23
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     // The world is shared, so an earlier file may have left the table open.
     await page
       .getByRole("radiogroup", { name: t("views.toolbar.layout") })

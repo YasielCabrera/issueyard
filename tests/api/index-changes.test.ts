@@ -125,8 +125,7 @@ describe("indexStatus", () => {
       await tracker.switchboard.client.read.drives.listNodes(workspace.driveId)
     ).results.filter(
       (node) =>
-        (node as { documentType?: string }).documentType ===
-        "ticket-landia/ticket",
+        (node as { documentType?: string }).documentType === "issueyard/ticket",
     ).length;
     expect(tickets).toBeGreaterThan(0);
     expect(status.data!.indexStatus.total).toBe(tickets);

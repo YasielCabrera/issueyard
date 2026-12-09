@@ -23,7 +23,7 @@ export const REACTOR_WRITE_CHECKS = /** @type {const} */ ([
 export const REFUSAL =
   "to write through the reactor subgraph: only the Switchboard's ADMINS may, and members write through sync";
 
-const CLOSED = Symbol.for("ticket-landia.reactor-writes-closed");
+const CLOSED = Symbol.for("issueyard.reactor-writes-closed");
 
 /**
  * The fields of the reactor subgraph the gate reads.
@@ -73,7 +73,7 @@ export function closeReactorWrites(reactor) {
 
 /** @type {import("@powerhousedao/host-core").HostPlugin<{ onReactorReady: (ctx: ReactorWritesContext) => Promise<void> }>} */
 export default {
-  name: "ticket-landia-reactor-writes",
+  name: "issueyard-reactor-writes",
   appliesTo: "switchboard",
   hooks: {
     onReactorReady: async (ctx) => {

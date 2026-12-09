@@ -86,7 +86,7 @@ export async function startReplica(
       requireAuthenticatedCallerExemptPaths: [
         "/health",
         "/ready",
-        "/graphql/ticket-landia-public",
+        "/graphql/issueyard-public",
       ],
       documentPermissions: { enabled: true },
       defaultProtection: false,
@@ -181,7 +181,7 @@ export async function listRows(
   caller: TestIdentity,
   workspaceId: string,
 ) {
-  const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

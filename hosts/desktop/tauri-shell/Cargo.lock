@@ -4242,7 +4242,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ticket-landia"
+name = "issueyard"
 version = "0.1.0"
 dependencies = [
  "ph-desktop-shell",

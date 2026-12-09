@@ -777,7 +777,7 @@ export class AutomationService {
     if (!auth) return;
     // Most operations come after adoption to the current version, and a
     // grant id names its version, so those stop here without a lookup.
-    const prefix = `tl${this.currentVersion}-`;
+    const prefix = `iy${this.currentVersion}-`;
     if (
       authRevision > 0 &&
       (auth.grants ?? []).every((grant) =>

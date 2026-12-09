@@ -30,14 +30,14 @@ export const Device = ph.object("Device", {
 });
 
 export const accountModel = defineDocumentModel({
-  id: "ticket-landia/account",
+  id: "issueyard/account",
   name: "Account",
   description:
     "One per account, in its home drive: home, workspace memberships, devices and per-person preferences.",
   extension: ".account",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

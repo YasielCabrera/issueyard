@@ -25,7 +25,7 @@ vi.setConfig({ testTimeout: 30_000 });
 let world: World;
 
 afterEach(async () => {
-  delete process.env.TICKET_LANDIA_DESKTOP;
+  delete process.env.ISSUEYARD_DESKTOP;
   await world?.close();
 });
 
@@ -373,7 +373,7 @@ describe("routes", () => {
 
   it("is hosted only: a desktop answers 404 to the installation and webhook routes", async () => {
     await hosted();
-    process.env.TICKET_LANDIA_DESKTOP = "1";
+    process.env.ISSUEYARD_DESKTOP = "1";
     const query = { workspaceId: WORKSPACE_ID };
     for (const [method, path] of [
       ["GET", "github/app/installations"],

@@ -84,7 +84,7 @@ export function fingerprint({ definition, version }: ModelVersion): string {
     .digest("hex");
 }
 
-/** Every ticket-landia model version the package exports, newest last. */
+/** Every issueyard model version the package exports, newest last. */
 export function currentVersions(): ModelVersion[] {
   const found: ModelVersion[] = [];
   for (const [exported, value] of Object.entries(models)) {
@@ -95,7 +95,7 @@ export function currentVersions(): ModelVersion[] {
       documentModel?: { global: { id: string; name: string } };
     };
     const model = module.documentModel?.global;
-    if (!model?.id.startsWith("ticket-landia/")) continue;
+    if (!model?.id.startsWith("issueyard/")) continue;
     found.push({
       documentType: model.id,
       name: model.name,

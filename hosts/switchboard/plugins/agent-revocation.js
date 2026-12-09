@@ -10,8 +10,8 @@
 // origin-check, it wraps the HTTP server's `emit`, so it runs before every
 // listener.
 
-const KEY = Symbol.for("ticket-landia.revoked-agent-keys");
-const DEVICE_KEY = Symbol.for("ticket-landia.refused-device-keys");
+const KEY = Symbol.for("issueyard.revoked-agent-keys");
+const DEVICE_KEY = Symbol.for("issueyard.refused-device-keys");
 
 /** The MCP route of any package scope, which refuses revoked keys itself. */
 const MCP = /^\/api\/[^?]+\/mcp(\?|$)/;
@@ -149,7 +149,7 @@ export function refuseRevokedAgents(server) {
 
 /** @type {import("@powerhousedao/host-core").HostPlugin<{ onHttpMounting: (ctx: RevocationContext) => void }>} */
 export default {
-  name: "ticket-landia-agent-revocation",
+  name: "issueyard-agent-revocation",
   appliesTo: "switchboard",
   hooks: {
     onHttpMounting: (ctx) => {

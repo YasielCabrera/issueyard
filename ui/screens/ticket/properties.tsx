@@ -815,7 +815,7 @@ export function DetailsGroup(props: {
   );
 }
 
-/** The breadcrumb's ancestor keys (05 "Sub-tickets"): `Project › TL-12 › TL-42`. */
+/** The breadcrumb's ancestor keys (05 "Sub-tickets"): `Project › IY-12 › IY-42`. */
 export function ancestorKeys(scope: TicketScope) {
   return ancestorsOf(scope.ticket.header.id, scope.tickets)
     .reverse()

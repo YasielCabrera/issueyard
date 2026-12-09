@@ -18,13 +18,13 @@ afterEach(async () => {
   await world?.close();
 });
 
-/** Project TL bound to acme/api, with tickets TL-1 to TL-`count`. */
+/** Project IY bound to acme/api, with tickets IY-1 to IY-`count`. */
 async function setup(
   count = 3,
 ): Promise<{ repo: RepoState; tickets: string[] }> {
   world = await World.start();
   await world.workspace();
-  await world.project("TL");
+  await world.project("IY");
   await world.connectGhCli();
   const repo = world.github.addRepo({ owner: "acme", name: "api" });
   await world.bind(repo);
@@ -71,16 +71,16 @@ describe("references", () => {
   it("reads branch keys, magic-word lists, GitHub issue refs and skip words", () => {
     expect(
       parseReferences({
-        head: "alice/tl-42-fix-login",
-        text: "Fixes TL-1, TL-2 and TL-3\nRefs: TL-7\nskip TL-9\nCloses acme/api#12 and #4\nrefs #5",
+        head: "alice/iy-42-fix-login",
+        text: "Fixes IY-1, IY-2 and IY-3\nRefs: IY-7\nskip IY-9\nCloses acme/api#12 and #4\nrefs #5",
       }),
     ).toEqual([
-      { kind: "closing", type: "key", projectKey: "tl", number: 42 },
-      { kind: "closing", type: "key", projectKey: "TL", number: 1 },
-      { kind: "closing", type: "key", projectKey: "TL", number: 2 },
-      { kind: "closing", type: "key", projectKey: "TL", number: 3 },
-      { kind: "nonclosing", type: "key", projectKey: "TL", number: 7 },
-      { kind: "skip", type: "key", projectKey: "TL", number: 9 },
+      { kind: "closing", type: "key", projectKey: "iy", number: 42 },
+      { kind: "closing", type: "key", projectKey: "IY", number: 1 },
+      { kind: "closing", type: "key", projectKey: "IY", number: 2 },
+      { kind: "closing", type: "key", projectKey: "IY", number: 3 },
+      { kind: "nonclosing", type: "key", projectKey: "IY", number: 7 },
+      { kind: "skip", type: "key", projectKey: "IY", number: 9 },
       {
         kind: "closing",
         type: "githubIssue",
@@ -96,7 +96,7 @@ describe("references", () => {
         number: 4,
       },
     ]);
-    expect(parseReferences({ head: "main", text: "TL-5 mentioned" })).toEqual(
+    expect(parseReferences({ head: "main", text: "IY-5 mentioned" })).toEqual(
       [],
     );
   });
@@ -109,7 +109,7 @@ describe("pull-request automation", () => {
     const ticket = tickets[0];
     const pr = world.github.addPull(repo, {
       title: "Fix login",
-      head: "alice/tl-1-login",
+      head: "alice/iy-1-login",
       draft: true,
     });
     await poll();
@@ -148,23 +148,23 @@ describe("pull-request automation", () => {
   it("moves on the last closing PR's merge into the default branch, and not for other branches or non-closing PRs", async () => {
     const { repo, tickets } = await setup(4);
     const [both, closed, branch, refs] = tickets;
-    const first = world.github.addPull(repo, { title: "A", head: "tl-1-a" });
-    const second = world.github.addPull(repo, { title: "B", head: "tl-1-b" });
-    const merges = world.github.addPull(repo, { title: "C", head: "tl-2-c" });
+    const first = world.github.addPull(repo, { title: "A", head: "iy-1-a" });
+    const second = world.github.addPull(repo, { title: "B", head: "iy-1-b" });
+    const merges = world.github.addPull(repo, { title: "C", head: "iy-2-c" });
     const abandoned = world.github.addPull(repo, {
       title: "D",
-      head: "tl-2-d",
+      head: "iy-2-d",
     });
-    const release = world.github.addPull(repo, { title: "E", head: "tl-3-e" });
+    const release = world.github.addPull(repo, { title: "E", head: "iy-3-e" });
     const fixes = world.github.addPull(repo, {
       title: "F",
       head: "work",
-      body: "Fixes TL-4",
+      body: "Fixes IY-4",
     });
     world.github.addPull(repo, {
       title: "G",
       head: "other",
-      body: "Refs TL-4",
+      body: "Refs IY-4",
     });
     await poll();
     for (const id of tickets) expect(status(id)).toBe("status-in-review");
@@ -192,9 +192,9 @@ describe("pull-request automation", () => {
     const { repo, tickets } = await setup(1);
     const ticket = tickets[0];
     const pr = world.github.addPull(repo, {
-      title: "Touches TL-1",
+      title: "Touches IY-1",
       head: "feature",
-      body: "Refs TL-1",
+      body: "Refs IY-1",
     });
     await poll();
     expect(pullLinks(ticket)).toEqual([
@@ -202,12 +202,12 @@ describe("pull-request automation", () => {
     ]);
     expect(status(ticket)).toBe("status-todo");
 
-    pr.body = "skip TL-1";
+    pr.body = "skip IY-1";
     touch(pr);
     await poll();
     expect(pullLinks(ticket)).toEqual([]);
 
-    pr.body = "Fixes TL-1";
+    pr.body = "Fixes IY-1";
     merge(pr);
     await poll();
     expect(pullLinks(ticket)).toEqual([
@@ -237,7 +237,7 @@ describe("pull-request automation", () => {
     const pr = world.github.addPull(repo, {
       title: "Work",
       head: "feature",
-      body: "Fixes TL-1",
+      body: "Fixes IY-1",
     });
     await poll();
     expect(pullLinks(ticket)).toEqual([
@@ -250,7 +250,7 @@ describe("pull-request automation", () => {
     expect(pullLinks(ticket)).toEqual([]);
     expect(world.ticket(ticket).linkTombstones).toEqual([]);
 
-    pr.body = "Fixes TL-1 after all";
+    pr.body = "Fixes IY-1 after all";
     touch(pr);
     await poll();
     expect(pullLinks(ticket)).toEqual([
@@ -262,7 +262,7 @@ describe("pull-request automation", () => {
   it("doesn't add back an auto-linked PR the user removed, and lets the user add it by hand", async () => {
     const { repo, tickets } = await setup(1);
     const ticket = tickets[0];
-    const pr = world.github.addPull(repo, { title: "Work", head: "tl-1-work" });
+    const pr = world.github.addPull(repo, { title: "Work", head: "iy-1-work" });
     await poll();
     const link = pullLinks(ticket)[0];
     await world.as(ALICE, ticket, [
@@ -302,7 +302,7 @@ describe("the pull-request pass", () => {
       world.clock.advance(1_000);
       world.github.addPull(repo, {
         title: `PR ${i + 1}`,
-        head: `tl-${(i % 6) + 1}-work-${i}`,
+        head: `iy-${(i % 6) + 1}-work-${i}`,
       });
     }
     const pages = () =>

@@ -219,14 +219,14 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
       PH_SWITCHBOARD_PUBLIC_URL: homeUrl,
       ADMINS: identities.operator.address,
       PH_ATTACHMENT_S3_ENDPOINT: `https://${DOMAINS[2]}`,
-      PH_ATTACHMENT_S3_BUCKET: "ticket-landia",
+      PH_ATTACHMENT_S3_BUCKET: "issueyard",
       PH_ATTACHMENT_S3_ACCESS_KEY_ID: "rehearsal",
       PH_ATTACHMENT_S3_SECRET_ACCESS_KEY: randomBytes(12).toString("hex"),
       PH_PRIVACY_DEPLOYMENT_SECRET: secret(32),
-      TICKET_LANDIA_ALLOWED_ACCOUNTS: identities.allowed.address,
-      TICKET_LANDIA_ALLOWED_ORIGINS: `https://${DOMAINS[1]}`,
-      TICKET_LANDIA_TOKEN_KEY: secret(32),
-      TICKET_LANDIA_CONNECT_URL: `https://${DOMAINS[1]}`,
+      ISSUEYARD_ALLOWED_ACCOUNTS: identities.allowed.address,
+      ISSUEYARD_ALLOWED_ORIGINS: `https://${DOMAINS[1]}`,
+      ISSUEYARD_TOKEN_KEY: secret(32),
+      ISSUEYARD_CONNECT_URL: `https://${DOMAINS[1]}`,
     },
     {
       S3_DOMAIN: DOMAINS[2],
@@ -270,7 +270,7 @@ export async function startRehearsal(): Promise<RehearsalWorld> {
 
   const botKey = await signInBot("staging-bot", false);
   // A double that started after the login has no credential for the key the volume holds.
-  await renown.issue(testWallet("staging-bot"), botKey, "ticket-landia-bot");
+  await renown.issue(testWallet("staging-bot"), botKey, "issueyard-bot");
   mustSucceed(
     "compose up",
     await compose([

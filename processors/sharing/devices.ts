@@ -15,7 +15,7 @@ export type DeviceRecord = {
   clientVersion: string | null;
 };
 
-const KEY = Symbol.for("ticket-landia.refused-device-keys");
+const KEY = Symbol.for("issueyard.refused-device-keys");
 
 /**
  * The signed-out devices this process refuses on every path, sync included,

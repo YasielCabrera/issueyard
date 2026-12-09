@@ -133,7 +133,7 @@ describe("Workspace → Projects", () => {
         <WorkspaceProjects
           slug="acme"
           workspaceId="ws"
-          projects={[project({ key: "TL" })]}
+          projects={[project({ key: "IY" })]}
           role="admin"
           api={api}
         />
@@ -182,7 +182,7 @@ describe("Workspace → Projects", () => {
     await userEvent.type(key, "my");
     expect(screen.getByText(t("project.create.keyReserved"))).toBeTruthy();
     await userEvent.clear(key);
-    await userEvent.type(key, "TL");
+    await userEvent.type(key, "IY");
     await userEvent.click(
       screen.getByRole("button", { name: t("project.create.submit") }),
     );

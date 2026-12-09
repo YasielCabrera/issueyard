@@ -132,8 +132,7 @@ async function heldWorkspace(context: AdminContext, workspaceId: string) {
   const document = await context.botRead
     .get(workspaceId)
     .catch(() => undefined);
-  if (document?.header.documentType !== "ticket-landia/workspace")
-    return undefined;
+  if (document?.header.documentType !== "issueyard/workspace") return undefined;
   return (document.state as unknown as { global: WorkspaceState }).global;
 }
 

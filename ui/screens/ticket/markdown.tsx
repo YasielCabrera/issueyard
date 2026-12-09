@@ -89,7 +89,7 @@ export type MarkdownContext = {
   members?: { address: string; handle: string; displayName?: string | null }[];
 };
 
-/** Rendered Markdown (`.tl-md`) of descriptions and comments, read-only. */
+/** Rendered Markdown (`.iy-md`) of descriptions and comments, read-only. */
 export function Markdown(props: {
   text: string;
   context: MarkdownContext;
@@ -145,7 +145,7 @@ export function Markdown(props: {
       ) : null,
   };
   return (
-    <div className={cn("tl-md", props.className)}>
+    <div className={cn("iy-md", props.className)}>
       <ReactMarkdown
         remarkPlugins={[
           remarkGfm,

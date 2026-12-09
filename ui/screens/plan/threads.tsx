@@ -1,4 +1,4 @@
-import type { PlanCommentThread } from "@ticket-landia/plan-anchors";
+import type { PlanCommentThread } from "@issueyard/plan-anchors";
 import { useState, type KeyboardEvent } from "react";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";

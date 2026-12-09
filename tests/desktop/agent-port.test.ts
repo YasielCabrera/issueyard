@@ -2,7 +2,7 @@
 // 10 criterion 18 on the desktop host in CI mode: a paired bridge keeps its
 // stored URL because the Switchboard never moves off its pinned port. Three
 // stack starts, so it runs locally and in the nightly `slow` job. Opt-in like
-// stack.test.ts: `pnpm test:desktop` sets TICKET_LANDIA_STACK_TESTS=1.
+// stack.test.ts: `pnpm test:desktop` sets ISSUEYARD_STACK_TESTS=1.
 import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
@@ -31,11 +31,9 @@ import {
 import { hostKeyRoute } from "./switchboard-client.ts";
 
 const switchboardPort = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
 );
-const connectPort = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
-);
+const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const START = 180_000;
 
 /** Whether a TCP connection to `127.0.0.1:port` succeeds. */
@@ -60,31 +58,28 @@ async function graphql<T>(
   query: string,
   variables = {},
 ) {
-  const response = await fetch(
-    `${stack.switchboardUrl}/graphql/ticket-landia`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${token}`,
-        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-      },
-      body: JSON.stringify({ query, variables }),
+  const response = await fetch(`${stack.switchboardUrl}/graphql/issueyard`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
     },
-  );
+    body: JSON.stringify({ query, variables }),
+  });
   const body = (await response.json()) as { data?: T; errors?: unknown[] };
   if (!body.data || body.errors?.length)
     throw new Error(JSON.stringify(body.errors));
   return body.data;
 }
 
-describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
+describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
   "a paired bridge on the desktop",
   () => {
     let renown: RenownDouble;
     let owner: TestIdentity;
     const dataDir = freshDataDir("agent-port");
-    const configDir = mkdtempSync(path.join(tmpdir(), "tl-agent-port-"));
+    const configDir = mkdtempSync(path.join(tmpdir(), "iy-agent-port-"));
 
     beforeAll(async () => {
       buildDesktopStack();
@@ -116,7 +111,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         try {
           const token = await owner.bearerToken();
           const claimed = await fetch(
-            `${stack.switchboardUrl}/api/ticket-landia/bootstrap/claim`,
+            `${stack.switchboardUrl}/api/issueyard/bootstrap/claim`,
             {
               method: "POST",
               headers: {
@@ -159,7 +154,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             `,
           );
           const pairings = await fetch(
-            `${stack.switchboardUrl}/api/ticket-landia/agents/pairings`,
+            `${stack.switchboardUrl}/api/issueyard/agents/pairings`,
             {
               method: "POST",
               headers: {
@@ -184,14 +179,14 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           const claim = await claimPairing(stack.switchboardUrl, {
             code,
             did: generated.crypto.did,
-            client: "ticket-landia-mcp",
+            client: "issueyard-mcp",
             clientVersion: "test",
           });
           expect("pairingId" in claim).toBe(true);
           await renown.issue(
             owner.wallet,
             generated.crypto.did,
-            "ticket-landia-mcp",
+            "issueyard-mcp",
           );
           await graphql(
             stack,
@@ -253,7 +248,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
             { configDir },
             { ...connection, key: keys },
           );
-          const answer = await client.callTool("tl_workspace_get", {});
+          const answer = await client.callTool("iy_workspace_get", {});
           expect(answer.isError).toBeFalsy();
           expect(answer.structuredContent).toMatchObject({ slug: "acme" });
         } finally {

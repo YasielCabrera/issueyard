@@ -77,7 +77,7 @@ Two things follow for the work. CI never calls Renown and uses the Renown double
 
 Closes M0. It ends with a signed-in desktop app that shows the empty shell, a CI pipeline that enforces the criteria, and an answer to each question that shapes the rest.
 
-This chunk can't join chunk 2. No ticket-landia model may merge before the spikes have results ([16 criterion 6](specs/16-testing-and-verification.md#acceptance-criteria)), because Q17 and Q18 decide the shape of every reducer.
+This chunk can't join chunk 2. No Issueyard model may merge before the spikes have results ([16 criterion 6](specs/16-testing-and-verification.md#acceptance-criteria)), because Q17 and Q18 decide the shape of every reducer.
 
 Lanes:
 
@@ -86,7 +86,7 @@ Lanes:
 | Repository and CI | Root config, `hosts/`, `scripts/criteria/`, `.github/` | The twelve [scaffold edits](specs/02-architecture.md#scaffold-edits-m0-checklist), the toolchain pins and the folder layout of [17](specs/17-engineering-conventions.md#repository-layout), the CI jobs, the `criteria` job with its checks, `MILESTONE: 0` | None |
 | Harnesses and model spikes | `tests/sync/`, `scripts/seed/`, `spikes/` | The in-process Switchboard, the two-reactor harness, the Renown double, the clock seam, the seed generator with the spike datasets, the throwaway model in `spikes/q18/` | Q18, Q17, Q20, Q2, Q3, Q29, Q30, Q31, Q24, Q6 |
 | Shell and design system | `ui/` | The tokens in `ui/style.css`, the `_app.tsx` shell, the [route map](specs/12-design-system.md#6-route-map), the shadcn components, light and dark themes, the loading screen, `ui/strings/en.ts`, the token and contrast tests | Q1, Q14 |
-| Desktop host and sign-in | `hosts/desktop/`, `subgraphs/ticket-landia/`, `tests/e2e/` | The `desktop` host on loopback with the enforcement flags, run headless and opened in a browser, the [desktop bootstrap](specs/15-deployment-and-operations.md#desktop-bootstrap) with its claim route, Renown redirect sign-in, the offline start, the `desktop` host in CI mode | Q28, Q8, Q23, the browser parts of Q33, Q37, then Q26 and Q27 |
+| Desktop host and sign-in | `hosts/desktop/`, `subgraphs/issueyard/`, `tests/e2e/` | The `desktop` host on loopback with the enforcement flags, run headless and opened in a browser, the [desktop bootstrap](specs/15-deployment-and-operations.md#desktop-bootstrap) with its claim route, Renown redirect sign-in, the offline start, the `desktop` host in CI mode | Q28, Q8, Q23, the browser parts of Q33, Q37, then Q26 and Q27 |
 
 The Repository and CI lane goes first, because the other three build on the edited hosts. The harnesses come before the model spikes. The bootstrap comes after Q33, which decides its design. The Shell lane waits for no spike except Q1, which takes one hour.
 
@@ -127,7 +127,7 @@ Two decisions of 2026-12-02 shape this chunk. Ticket numbers follow README D9: t
 
 A third decision of 2026-12-02 sets this chunk's priorities: features first. The chunk builds every M1 and M2 feature with its functional tests, sized for one person working across several projects. Measuring and tuning wait until every feature of the specification exists. So the `perf` suites on 2,000 and 10,000 tickets, the Q16 measurement and any work on platform limits are deferred, and the acceptance criteria whose whole content is a budget are retagged to M10, the [tuning pass](#tuning-pass). A criterion that mixes a budget with behaviour keeps its milestone. Lanes still choose designs that scale in the obvious ways (an index per list query, one query per page), and the Data and budgets lane still builds the seed datasets, the second-member harness and the reference screenshots.
 
-The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs a ticket-landia model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
+The Later spikes lane is what lets chunks 3 and 4 start without a spike gate. Q7, Q19 and Q34 gate chunk 3, and Q5 gates chunk 4. None of them needs a Issueyard model, so they run beside this chunk. Q16 gates M2's search and budgets, and it needs the M1 index, so it runs in the middle of this chunk. Run it before the Views lane builds search.
 
 Entry: chunk 1 merged and the spike decisions recorded.
 
@@ -137,7 +137,7 @@ Walk-through: create a workspace and a project, create and edit tickets with sub
 
 ## Chunk 3: GitHub, plans and agents
 
-Closes M3 and M4. It ends with tickets that sync both ways with GitHub issues and with agents that create tickets and write plans through the `ticket-landia-mcp` bridge.
+Closes M3 and M4. It ends with tickets that sync both ways with GitHub issues and with agents that create tickets and write plans through the `issueyard-mcp` bridge.
 
 M3 and M4 share one chunk because they meet in one switch. An agent's "may post to GitHub" setting (D14, D23, D29) decides what an agent may do to a synced ticket. Three criteria of [08](specs/08-github-sync.md#acceptance-criteria) are tagged M4, and criteria 7 to 9 of [10](specs/10-agent-api.md#acceptance-criteria) need tracked tickets. In separate pull requests, the second one would reopen the first.
 
@@ -149,22 +149,22 @@ Lanes:
 |---|---|---|
 | GitHub sync | `processors/github-sync/`, its screens under `ui/screens/` | Device-flow sign-in and the token store, repository binding, import, polling with ETags, the push queue, the three-way merge with the conflict flag, publish, label sync, PR linking and PR-driven status moves, the recorded GitHub double, the `nightly` job |
 | Plans | `document-models/plan/`, `packages/plan-anchors/`, `editors/plan/`, its screens | The plan model, revisions and restore, find and replace edits, anchored comments with relocation, the plan page, plans on the ticket |
-| Agents | `processors/agent-gateway/`, `packages/agent-client/`, `packages/mcp-bridge/`, its screens | The MCP route with the `tl_*` tools, pairing, the bridge, agent identities and access levels, rate limits, **Settings → Agents**, the agent field with its status move, the bridge harness |
+| Agents | `processors/agent-gateway/`, `packages/agent-client/`, `packages/mcp-bridge/`, its screens | The MCP route with the `iy_*` tools, pairing, the bridge, agent identities and access levels, rate limits, **Settings → Agents**, the agent field with its status move, the bridge harness |
 | Posting switch | Crosses the first and third lanes | The `github_posting`, `github_closed_line` and `import_read_only` denials, and the rule that an agent-triggered move stays local until a member sends it |
 
-The first three lanes run in parallel. The Posting switch lane starts when the GitHub lane syncs a tracked ticket and the Agents lane serves `tl_ticket_update`.
+The first three lanes run in parallel. The Posting switch lane starts when the GitHub lane syncs a tracked ticket and the Agents lane serves `iy_ticket_update`.
 
 This chunk builds the user-token paths only. App installation tokens and webhooks are M8 and belong to chunk 6.
 
 Entry:
 
-- The development GitHub App and the sandbox organization exist. On 2026-12-03 the product owner chose not to wait for them: the GitHub lane records through the `GH_CLI` token source against the private repository `YasielCabrera/ticket-landia-sandbox` ([08 "Prerequisites"](specs/08-github-sync.md#prerequisites)).
+- The development GitHub App and the sandbox organization exist. On 2026-12-03 the product owner chose not to wait for them: the GitHub lane records through the `GH_CLI` token source against the private repository `YasielCabrera/issueyard-sandbox` ([08 "Prerequisites"](specs/08-github-sync.md#prerequisites)).
 - The plan-anchor sources and their tests are in `tests/fixtures/plan-anchors/` with a `SOURCE` file.
 - Q19, Q7 and Q34 have results. All three passed on 2026-12-02.
 
 Exit: the three `[M3][staging]` criteria pass in the `nightly` job against the sandbox organization, their recordings replay in CI without network access, and `MILESTONE` is 4.
 
-Walk-through: bind a sandbox repository, import its GitHub issues, edit a title on each side and see both arrive, publish a native ticket, and merge a pull request that names a ticket and see it move to Done. Then run `ticket-landia-mcp pair`, approve the agent in Connect, and let an agent create a ticket and a plan. Comment on a line of the plan and mark it Ready.
+Walk-through: bind a sandbox repository, import its GitHub issues, edit a title on each side and see both arrive, publish a native ticket, and merge a pull request that names a ticket and see it move to Done. Then run `issueyard-mcp pair`, approve the agent in Connect, and let an agent create a ticket and a plan. Comment on a line of the plan and mark it Ready.
 
 ## Chunk 4: planning, inbox and dashboards
 
@@ -269,9 +269,9 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites), with t
 | Start of chunk 3 | The development GitHub App and the sandbox organization | Not created; chunk 3 runs on `gh` and a sandbox repository meanwhile |
 | Start of chunk 3 | The plan-anchor sources, copied into this repository | Done on 2026-12-03 |
 | Start of chunk 5 | The production GitHub App: its client id and slug, for `powerhouse.config.json` | Not created; no M7 criterion waits on it |
-| Start of chunk 5 | The final desktop app identifier and product name, for `hosts/desktop/app.json` and `hosts/desktop/host.js` | Done on 2026-12-08: `com.cabyas.ticketlandia`, product name `TicketLandia`, in `app.json` and the desktop host profile |
+| Start of chunk 5 | The final desktop app identifier and product name, for `hosts/desktop/app.json` and `hosts/desktop/host.js` | Done on 2026-12-08: `com.cabyas.issueyard`, product name `Issueyard`, in `app.json` and the desktop host profile |
 | Start of chunk 5 | The Tauri update key pair: `pnpm exec tauri signer generate`, the public key in `app.json` `updates.pubkey`, the private key and its password in the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Done on 2026-12-08: the public key is in `app.json`; the private key and its password are in `~/.tauri/` on the lead's machine, outside the repository. Not yet in GitHub secrets: CI runs locally until publish |
-| Start of chunk 5 | The release feed: a public repository for `updates.github`, or an https host. Releases of this private repository can't feed the updater | Decided on 2026-12-08: this repository's releases (`updates.github` is `YasielCabrera/ticket-landia`). The feed works once the repository turns public at publish time |
+| Start of chunk 5 | The release feed: a public repository for `updates.github`, or an https host. Releases of this private repository can't feed the updater | Decided on 2026-12-08: this repository's releases (`updates.github` is `YasielCabrera/issueyard`). The feed works once the repository turns public at publish time |
 | Start of chunk 5 | Windows code signing: a certificate in a cloud signing service (Azure Trusted Signing is wired, and swappable), and its credentials as secrets | Out of scope until publish (2026-12-08). Gates 14-23 and the exit |
 | Start of chunk 5 | An Apple Developer ID Application certificate and notarization credentials, as the `APPLE_*` secrets | Out of scope until publish (2026-12-08). Gates 14-23, 15-15 on macOS and the exit |
 | Exit of chunk 5 | A person with a browser wallet to sign in on the real Renown in the installed window, then 15-15 on a clean Windows machine and a clean macOS machine | Open. Closes the real-Renown rows of Q33 and Q26, and 15-15 |
@@ -284,12 +284,12 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites), with t
 | Exit of chunk 6 | B2: a domain and DNS for the reference deployment, and a host that runs containers with a public IP. Caddy fetches the certificate | Open. Gates 15-1, 15-6, 15-7, 15-12, 14-22, 06-28, 15-13 |
 | Exit of chunk 6 | B3: Postgres for the hosted home, and hourly backups | Open. Gates 15-1, 15-7, 15-8 |
 | Exit of chunk 6 | B4: a private S3 bucket with CORS for the Connect origin, and a key limited to it | Open. The topology uses filesystem attachments |
-| Exit of chunk 6 | B5: the operator addresses for `ADMINS`, the list for `TICKET_LANDIA_ALLOWED_ACCOUNTS`, and a destination for the alerts | Open. Gates 15-1, 15-6, 15-11, 14-22 |
+| Exit of chunk 6 | B5: the operator addresses for `ADMINS`, the list for `ISSUEYARD_ALLOWED_ACCOUNTS`, and a destination for the alerts | Open. Gates 15-1, 15-6, 15-11, 14-22 |
 | Exit of chunk 6 | B6: the production GitHub App with its webhook URL, secret, App ID, client id and private key, plus a sandbox organization with the App installed | Open (carried from chunk 5). The webhook tests use recorded payloads and an HMAC the test computes |
 | Exit of chunk 6 | B7: two people with browser wallets and two devices, for invite and accept on the real Renown, device sign-out, 06-28, 06-29 on a real 50 Mbit link, and the 15-13 walk-through from a clean machine | Open. Gates 06-28, 06-29, 15-13 and the real-Renown rows of [spikes/open-parts.md](../spikes/open-parts.md) |
 | Exit of chunk 6 | B8: a container registry and authorization to push images and branches, so the nightly and staging jobs run on GitHub | Open |
 | Exit of chunk 6 | B9: allow Account v1 to change in place instead of shipping v2 | Not needed: Account v2 shipped with an `upgrades/` transition |
-| Exit of chunk 6 | B10: the OS deep link `ticket-landia://`, a `tauri-plugin-deep-link` in the desktop shell (an upstream request, or a forked shell) | Open. The in-app `/invite/<token>` route works; the OS half of 12-13 doesn't |
+| Exit of chunk 6 | B10: the OS deep link `issueyard://`, a `tauri-plugin-deep-link` in the desktop shell (an upstream request, or a forked shell) | Open. The in-app `/invite/<token>` route works; the OS half of 12-13 doesn't |
 | Exit of chunk 6 | B11: the chunk 5 items that stop the installed app from starting its stack, for the desktop-side manual checks on an installed build | Open, see the chunk 5 rows |
 | Exit of chunk 6 | Upstream fix: a workspace move to a Postgres-backed cloud applies the workspace's `CREATE_DOCUMENT` twice | Open. Blocks the cross-process half of 02-11 and 04-16 and 15-12 |
 | Exit of chunk 6 | Q22 and Q25, which were not run: several owners in one browser Connect, and the 10,000-ticket first sync | Open. A quiet machine and a day each, or the reference deployment |

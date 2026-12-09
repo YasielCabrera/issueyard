@@ -112,7 +112,7 @@ export async function startTracker(
       requireAuthenticatedCallerExemptPaths: [
         "/health",
         "/ready",
-        "/graphql/ticket-landia-public",
+        "/graphql/issueyard-public",
       ],
       documentPermissions: { enabled: true },
       defaultProtection: false,
@@ -152,7 +152,7 @@ export async function startTracker(
       ...headers,
     };
     if (caller) all.authorization = `Bearer ${await caller.bearerToken()}`;
-    const response = await fetch(`${switchboard.url}/graphql/ticket-landia`, {
+    const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
       method: "POST",
       headers: all,
       body: JSON.stringify({ query, variables }),
@@ -222,7 +222,7 @@ export async function startTracker(
       ).global.statuses.find((status) => status.category === "UNSTARTED")!;
       const policy = ticketPolicy(workspace.rosters, workspace.botAddress);
       const ticket = await switchboard.client.read.newDocument(
-        "ticket-landia/ticket",
+        "issueyard/ticket",
         { initialState: { auth: policy } },
       );
       (ticket.state as { auth?: unknown }).auth = policy;

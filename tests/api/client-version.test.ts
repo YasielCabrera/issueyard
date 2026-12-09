@@ -1,5 +1,5 @@
 // The server half of the client version gate (15 "Upgrades and version
-// skew"): with TICKET_LANDIA_MIN_CLIENT_VERSION=2.0.0, an older or unlabelled
+// skew"): with ISSUEYARD_MIN_CLIENT_VERSION=2.0.0, an older or unlabelled
 // client can't write through the index subgraph, the GitHub routes or the
 // pairing routes, and the MCP route turns away only clients that say they
 // are old.
@@ -16,18 +16,18 @@ const MINIMUM = "2.0.0";
 
 let tracker: Tracker;
 let alice: TestIdentity;
-const before = process.env.TICKET_LANDIA_MIN_CLIENT_VERSION;
+const before = process.env.ISSUEYARD_MIN_CLIENT_VERSION;
 
 beforeAll(async () => {
-  process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = MINIMUM;
+  process.env.ISSUEYARD_MIN_CLIENT_VERSION = MINIMUM;
   tracker = await startTracker();
   alice = await tracker.identity("alice");
 }, 120_000);
 
 afterAll(async () => {
   await tracker?.stop();
-  if (before === undefined) delete process.env.TICKET_LANDIA_MIN_CLIENT_VERSION;
-  else process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = before;
+  if (before === undefined) delete process.env.ISSUEYARD_MIN_CLIENT_VERSION;
+  else process.env.ISSUEYARD_MIN_CLIENT_VERSION = before;
 });
 
 type Answer = {
@@ -60,7 +60,7 @@ async function send(
 
 const graphql = async (query: string, version: string | undefined) =>
   (await (
-    await send("/graphql/ticket-landia", version, { body: { query } })
+    await send("/graphql/issueyard", version, { body: { query } })
   ).json()) as Answer;
 
 const MUTATION = "mutation { createAccount { address } }";
@@ -152,7 +152,7 @@ describe("client version gate", () => {
   it("refuses every mutation of the schema without the header or below the minimum", async () => {
     const schema = (
       (await (
-        await send("/graphql/ticket-landia", MINIMUM, {
+        await send("/graphql/issueyard", MINIMUM, {
           body: { query: INTROSPECTION },
         })
       ).json()) as { data: Introspected }
@@ -173,7 +173,7 @@ describe("client version gate", () => {
       );
       for (const version of [undefined, "1.9.9"]) {
         const answer = (await (
-          await send("/graphql/ticket-landia", version, {
+          await send("/graphql/issueyard", version, {
             body: { query, variables },
           })
         ).json()) as Answer;
@@ -241,14 +241,14 @@ describe("client version gate", () => {
 
   // AC 15-9
   it("refuses every versioned request when the minimum isn't a semver version", async () => {
-    process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = "v2.0.0";
+    process.env.ISSUEYARD_MIN_CLIENT_VERSION = "v2.0.0";
     try {
       const answer = await graphql(MUTATION, "3.0.0");
       expect(answer.errors?.[0]?.extensions).toMatchObject({
         code: "CLIENT_TOO_OLD",
       });
     } finally {
-      process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = MINIMUM;
+      process.env.ISSUEYARD_MIN_CLIENT_VERSION = MINIMUM;
     }
   });
 
@@ -267,7 +267,7 @@ describe("client version gate", () => {
 
   // AC 15-9
   it("takes the build's own version as the minimum when the environment doesn't set one", async () => {
-    delete process.env.TICKET_LANDIA_MIN_CLIENT_VERSION;
+    delete process.env.ISSUEYARD_MIN_CLIENT_VERSION;
     try {
       const answer = await graphql(
         "query { serverInfo { version minimumClientVersion } }",
@@ -279,7 +279,7 @@ describe("client version gate", () => {
       });
       expect((await graphql(MUTATION, CLIENT_VERSION)).errors).toBeUndefined();
     } finally {
-      process.env.TICKET_LANDIA_MIN_CLIENT_VERSION = MINIMUM;
+      process.env.ISSUEYARD_MIN_CLIENT_VERSION = MINIMUM;
     }
   });
 });

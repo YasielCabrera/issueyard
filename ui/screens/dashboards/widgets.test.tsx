@@ -3,7 +3,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  TL,
+  IY,
   workspace,
   workspaceDataOf,
 } from "../../../tests/views/fixture.js";
@@ -182,7 +182,7 @@ describe("widget bodies", () => {
       {
         id: "1",
         ticketId: "t1",
-        ticketKey: "TL-1",
+        ticketKey: "IY-1",
         ticketTitle: "A",
         type: "comment_added",
         family: "COMMENT",
@@ -199,7 +199,7 @@ describe("widget bodies", () => {
     show(api, "activity_feed", { types: ["COMMENT"] });
     expect(
       await screen.findByText(
-        t("dashboards.activity.COMMENT", { actor: "Alice", ticket: "TL-1" }),
+        t("dashboards.activity.COMMENT", { actor: "Alice", ticket: "IY-1" }),
       ),
     ).toBeTruthy();
     expect(api.callsOf("activityFeed")[0].input).toMatchObject({
@@ -259,7 +259,7 @@ describe("widget bodies", () => {
 describe("github_sync_health", () => {
   function data() {
     const view = workspaceDataOf(workspace);
-    const project = view.projects.find((p) => p.header.id === TL.id)!;
+    const project = view.projects.find((p) => p.header.id === IY.id)!;
     Object.assign(project.state.global, {
       repositories: [
         {
@@ -270,7 +270,7 @@ describe("github_sync_health", () => {
           githubRepoId: 1,
           connectionId: "c1",
           syncMode: "TWO_WAY",
-          intakeStatusId: "tl-todo",
+          intakeStatusId: "iy-todo",
           importClosedSince: null,
           isDefault: true,
           publishNewTickets: false,
@@ -291,7 +291,7 @@ describe("github_sync_health", () => {
   it("lists each bound repository with mode, error, GitHub issues and conflicts", async () => {
     const api = new FakeDashboardsApi();
     api.conflicts = [
-      { projectId: TL.id, githubRepo: "acme/api", linked: 5, conflicts: 2 },
+      { projectId: IY.id, githubRepo: "acme/api", linked: 5, conflicts: 2 },
     ];
     show(api, "github_sync_health", {}, { data: data() });
     const row = await waitFor(() => {
@@ -316,7 +316,7 @@ describe("github_sync_health", () => {
           repositories: [
             {
               repositoryId: "r1",
-              projectId: TL.id,
+              projectId: IY.id,
               lastRunAt: null,
               lastSyncedAt: new Date().toISOString(),
               nextRunAt: null,

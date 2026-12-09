@@ -18,7 +18,7 @@ export const POLICY_VERSION = 1;
  * template change.
  */
 export const AUTH_LANGUAGE_VERSION = 1;
-const id = (name: string) => `tl${POLICY_VERSION}-${name}`;
+const id = (name: string) => `iy${POLICY_VERSION}-${name}`;
 
 /** The PHIDs of a workspace's five `powerhouse/reactor-group` rosters. */
 export type RosterIds = {

@@ -80,7 +80,7 @@ test.beforeAll(async ({ browser, desktop }) => {
     slug: "acme",
     projects: [
       {
-        key: "TL",
+        key: "IY",
         name: "Tracker",
         labels: ["bug"],
         tickets: [
@@ -125,7 +125,7 @@ for (const theme of ["light", "dark"] as const) {
     });
 
     await page.goto(
-      `/${world.slug}/TL?ticket=${key("Fix label sync when the repository is archived")}`,
+      `/${world.slug}/IY?ticket=${key("Fix label sync when the repository is archived")}`,
     );
     await expect(panel().getByLabel(t("ticket.title"), exact)).toHaveValue(
       "Fix label sync when the repository is archived",
@@ -152,7 +152,7 @@ test(
   "the panel opens from ?ticket=, is 720 px, closes on Escape, and Expand opens the page with the properties sidebar",
   { tag: "@slow" },
   async () => {
-    await page.goto(`/${world.slug}/TL?ticket=${key("Fix login redirect")}`);
+    await page.goto(`/${world.slug}/IY?ticket=${key("Fix login redirect")}`);
     const detail = panel();
     await expect(detail.getByLabel(t("ticket.title"), exact)).toHaveValue(
       "Fix login redirect",
@@ -166,10 +166,10 @@ test(
     await expect(detail).toHaveCount(0);
     await expect(page).not.toHaveURL(/ticket=/);
 
-    await page.goto(`/${world.slug}/TL?ticket=${key("Fix login redirect")}`);
-    await expect(page).toHaveURL(/ticket=TL-/);
+    await page.goto(`/${world.slug}/IY?ticket=${key("Fix login redirect")}`);
+    await expect(page).toHaveURL(/ticket=IY-/);
     await detail.getByRole("button", { name: t("ticket.expand") }).click();
-    await expect(page).toHaveURL(/\/ticket\/TL-/);
+    await expect(page).toHaveURL(/\/ticket\/IY-/);
     const sidebar = page.locator("[data-slot=ticket-properties]");
     await expect(sidebar).toBeVisible();
     await expect
@@ -185,7 +185,7 @@ test(
   "a ticket is edited in the panel: fields, sub-ticket, relation, comment with a reply and a reaction, undo, archive and move",
   { tag: "@slow" },
   async () => {
-    await page.goto(`/${world.slug}/TL?ticket=${key("Write the docs")}`);
+    await page.goto(`/${world.slug}/IY?ticket=${key("Write the docs")}`);
     const detail = panel();
     await expect(detail.getByLabel(t("ticket.title"), exact)).toHaveValue(
       "Write the docs",
@@ -233,7 +233,7 @@ test(
       }),
     ).toContainText(t("priority.high"));
 
-    // TL-1 as a sub-ticket, and blocked by TL-3.
+    // IY-1 as a sub-ticket, and blocked by IY-3.
     await detail
       .getByRole("button", { name: t("ticket.add.subTicket") })
       .click();
@@ -259,7 +259,7 @@ test(
       .getByRole("button", { name: t("ticket.relation.chooseTicket") })
       .click();
     await page.getByRole("option", { name: /Fix label sync/ }).click();
-    await expect(detail.getByText(/Blocked by TL-/)).toBeVisible();
+    await expect(detail.getByText(/Blocked by IY-/)).toBeVisible();
 
     // A comment, a reply and a reaction.
     await detail
@@ -345,11 +345,11 @@ test(
       ["settings/projects", t("settings.projects")],
       ["settings/preferences", t("settings.preferences")],
       ["settings/about", t("settings.about")],
-      ["TL/settings/general", t("settings.general")],
-      ["TL/settings/statuses", t("settings.statuses")],
-      ["TL/settings/labels", t("settings.labels")],
-      ["TL/settings/features", t("settings.features")],
-      ["TL/settings/automation", t("settings.automation")],
+      ["IY/settings/general", t("settings.general")],
+      ["IY/settings/statuses", t("settings.statuses")],
+      ["IY/settings/labels", t("settings.labels")],
+      ["IY/settings/features", t("settings.features")],
+      ["IY/settings/automation", t("settings.automation")],
     ] as const) {
       await page.goto(`/${world.slug}/${path}`);
       await expect(

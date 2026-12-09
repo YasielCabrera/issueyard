@@ -27,7 +27,7 @@ import { Spike, spikeDocumentType } from "../q18/model/index.js";
 
 const PROCESSOR = join(REPO_ROOT, "spikes/q07/processor.ts");
 const MODEL = join(REPO_ROOT, "spikes/q18/model/index.ts");
-const PACKAGE = "ticket-landia-test-package";
+const PACKAGE = "issueyard-test-package";
 const REACTOR_WRITES = "./hosts/switchboard/plugins/reactor-writes.js";
 const reactorWrites = (
   (await import(join(REPO_ROOT, REACTOR_WRITES))) as { default: HostPlugin }

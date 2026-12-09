@@ -256,7 +256,7 @@ export function guardAttachmentRoutes(adapter, options = {}) {
 
 /** @type {import("@powerhousedao/host-core").HostPlugin<{ onHttpMounting: (ctx: AttachmentGuardContext) => void }>} */
 export default {
-  name: "ticket-landia-attachment-guard",
+  name: "issueyard-attachment-guard",
   appliesTo: "switchboard",
   hooks: {
     onHttpMounting: (ctx) => {

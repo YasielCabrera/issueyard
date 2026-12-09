@@ -11,7 +11,7 @@ import { sharing } from "../../../processors/sharing/index.ts";
 import {
   UpgradeBlockedError,
   upgradeWorkspaceDocuments,
-} from "../../../subgraphs/ticket-landia/upgrade-gate.ts";
+} from "../../../subgraphs/issueyard/upgrade-gate.ts";
 
 const required = { required: true } as const;
 

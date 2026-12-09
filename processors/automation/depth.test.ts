@@ -99,7 +99,7 @@ async function setup() {
     changes.set(id, { id: `${id}@${at}`, timestampUtcMs: at, parentId });
     return fixture({
       documentId: id,
-      documentType: "ticket-landia/ticket",
+      documentType: "issueyard/ticket",
       type: "SET_PARENT",
       input: { parentId },
       at,

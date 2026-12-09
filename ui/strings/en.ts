@@ -1,10 +1,10 @@
 // Every user-visible string of the app, in ICU message syntax. Components read
 // them through `t()` from ./index.ts, never as literals (17 "UI strings").
 export const en = {
-  "app.name": "ticket-landia",
-  "app.version": "ticket-landia {version}",
+  "app.name": "Issueyard",
+  "app.version": "Issueyard {version}",
 
-  "loading.label": "Loading ticket-landia",
+  "loading.label": "Loading Issueyard",
 
   "sidebar.label": "Main navigation",
   "sidebar.switcher.label": "Workspaces",
@@ -54,20 +54,20 @@ export const en = {
   "onboarding.claiming": "Setting up this device…",
   "onboarding.offline.title": "Sign-in needs a connection once",
   "onboarding.offline.body":
-    "After the first sign-in, ticket-landia works offline.",
+    "After the first sign-in, Issueyard works offline.",
   "onboarding.retry": "Retry",
   "onboarding.taken.title": "This install belongs to {owner}",
   "onboarding.taken.body":
     "Sign out and sign in with that account, or reset this install to start over.",
   "onboarding.claimFailed.title": "This device couldn't be set up",
   "onboarding.claimFailed.body": "The local Switchboard answered: {reason}",
-  "onboarding.restart.title": "Restart ticket-landia to finish",
+  "onboarding.restart.title": "Restart Issueyard to finish",
   "onboarding.restart.body":
     "Your account is recorded. It takes effect the next time the app starts.",
   "onboarding.hostKey.checking": "Checking this device's key…",
   "onboarding.hostKey.title": "Let this device act for you",
   "onboarding.hostKey.body":
-    "ticket-landia on this computer numbers your tickets and makes other changes for you. Approve its key on Renown with the wallet you signed in with, {address}.",
+    "Issueyard on this computer numbers your tickets and makes other changes for you. Approve its key on Renown with the wallet you signed in with, {address}.",
   "onboarding.hostKey.approve": "Approve on Renown",
   "onboarding.hostKey.waiting": "Waiting for your approval…",
   "onboarding.hostKey.startOver": "Start over",

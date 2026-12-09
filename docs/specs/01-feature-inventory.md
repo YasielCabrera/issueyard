@@ -1,6 +1,6 @@
 # Feature inventory
 
-This is the full list of features found in Vetra Code's tickets and in It's a Plan, plus the features ticket-landia adds. Each row says whether it ships in v1, goes to the backlog (Later), or is out of scope (Out), and which spec owns it.
+This is the full list of features found in Vetra Code's tickets and in It's a Plan, plus the features Issueyard adds. Each row says whether it ships in v1, goes to the backlog (Later), or is out of scope (Out), and which spec owns it.
 
 **From:** `VC` = Vetra Code tickets, `IaP` = It's a Plan, `New` = neither has it.
 **Release:** `v1`, `Later`, `Out`. Out means we do not plan to build it. Backlog rows with no spec in the Spec column (project templates, custom roles, REST API, outgoing webhooks, importers) are tracked only here.
@@ -14,7 +14,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | One account on several devices and a cloud reactor, with offline replicas | New | v1 | M8 | [02](02-architecture.md#deployment-shapes), [04](04-identity-and-access.md#devices) | A home Switchboard that the user or their team runs (D19), the account registry, and device Switchboards that replicate the drives. |
 | Run your own home Switchboard | New | v1 | M8 | [15](15-deployment-and-operations.md#run-your-own-home) | The cloud home is self-hosted: Postgres, S3, TLS and the team's own GitHub App. There is no first-party service, and no build ships a home URL (D19). The image is hardened in M9. |
 | Multiple projects per workspace | VC, IaP | v1 | M1 | [03](03-domain-model.md) | |
-| Project key (`TL`), fixed once the first ticket is numbered | IaP | v1 | M1 | [03](03-domain-model.md) | Pattern `^[A-Z][A-Z0-9]{0,9}$`. |
+| Project key (`IY`), fixed once the first ticket is numbered | IaP | v1 | M1 | [03](03-domain-model.md) | Pattern `^[A-Z][A-Z0-9]{0,9}$`. |
 | Per-project workflow statuses with categories | VC, IaP | v1 | M1 | [05](05-tickets.md) | Five categories from IaP; VC's close reasons map onto them. Per-status close reason and collapsed-by-default. |
 | Per-project labels with colors and groups | IaP | v1 | M1 | [05](05-tickets.md) | VC labels were free strings. |
 | Project switcher (recent, starred, hidden) | IaP | v1 | M1 | [12](12-design-system.md) | |
@@ -61,7 +61,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 | Emoji reactions on comments | IaP | v1 | M1 | [05](05-tickets.md) | |
 | Internal (not synced) comments | New | v1 | M1 | [05](05-tickets.md) | Agent notes default to internal, as in VC. |
 | @mentions of members and agents | IaP | v1 | M6 | [11](11-notifications-and-dashboards.md) | The editor's `@` picker and the notification ship together. |
-| Ticket references (`TL-42`) render as links | IaP | v1 | M1 | [05](05-tickets.md) | VC did not auto-link bare refs. |
+| Ticket references (`IY-42`) render as links | IaP | v1 | M1 | [05](05-tickets.md) | VC did not auto-link bare refs. |
 | Activity timeline from operation history | VC, IaP | v1 | M1 | [05](05-tickets.md) | Built from Powerhouse operation signers. |
 | Attachments (paste, drop, upload) | VC, IaP | v1 | M1 | [05](05-tickets.md) | Bytes live on the Switchboard. |
 | Links to PRs, branches, GitHub issues, URLs | VC | v1 | M1 | [05](05-tickets.md) | People and agents add every kind; GitHub polling adds PR links only. |
@@ -91,7 +91,7 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 
 | Feature | From | Release | Milestone | Spec | Notes |
 |---|---|---|---|---|---|
-| Many plans per ticket, numbered `TL-42/P1` | VC | v1 | M4 | [07](07-plans.md) | |
+| Many plans per ticket, numbered `IY-42/P1` | VC | v1 | M4 | [07](07-plans.md) | |
 | Draft / Ready review status | VC | v1 | M4 | [07](07-plans.md) | |
 | Optimistic revisions (`expectedRevision`) | VC | v1 | M4 | [07](07-plans.md) | |
 | Find/replace `edits` for agents | VC | v1 | M4 | [07](07-plans.md) | |
@@ -167,14 +167,14 @@ This is the full list of features found in Vetra Code's tickets and in It's a Pl
 
 | Feature | From | Release | Milestone | Spec | Notes |
 |---|---|---|---|---|---|
-| Domain MCP server with the `tl_*` tools | VC | v1 | M4 | [10](10-agent-api.md) | |
-| `ticket-landia-mcp` bridge, so any MCP client connects per project | New | v1 | M4 | [10](10-agent-api.md#the-bridge) | D24. |
+| Domain MCP server with the `iy_*` tools | VC | v1 | M4 | [10](10-agent-api.md) | |
+| `issueyard-mcp` bridge, so any MCP client connects per project | New | v1 | M4 | [10](10-agent-api.md#the-bridge) | D24. |
 | Agent identity and attribution | VC | v1 | M4 | [10](10-agent-api.md) | Delegated Renown keys. |
 | Read-only and tickets access levels for agents | VC | v1 | M4 | [10](10-agent-api.md#sessions-and-access-levels) | |
-| Agent field and status auto-advance | VC | v1 | M4 | [10](10-agent-api.md#tickets) | An agent sets the agent field with `tl_ticket_set_agent`; the automation processor moves the ticket (D11). |
+| Agent field and status auto-advance | VC | v1 | M4 | [10](10-agent-api.md#tickets) | An agent sets the agent field with `iy_ticket_set_agent`; the automation processor moves the ticket (D11). |
 | Links from a ticket to an agent thread, with the thread's live state | VC | Out | — | — | No hooks for one client (D24). An agent can add its session as a URL link. |
-| `#TL-42` ticket chips in an agent tool's composer | VC | Out | — | — | Belongs to the client (D24). |
-| "Create with agent" ticket drafting | VC | Out | — | — | Belongs to the client (D24). An agent creates tickets with `tl_ticket_create`. |
+| `#IY-42` ticket chips in an agent tool's composer | VC | Out | — | — | Belongs to the client (D24). |
+| "Create with agent" ticket drafting | VC | Out | — | — | Belongs to the client (D24). An agent creates tickets with `iy_ticket_create`. |
 | Import of Vetra Code tickets, plans and statuses | New | Out | — | — | D25. |
 | GraphQL API (index subgraph) | New | v1 | M1 | [18](18-index-api.md) | For our own clients. The skeleton and the administrative mutations in M1, the full read side in M2. The generated per-model subgraphs stay off ([14 §3](14-security.md#3-settings-per-shape)). |
 | REST API with OpenAPI | IaP | Later | — | — | |

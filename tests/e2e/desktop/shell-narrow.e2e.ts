@@ -26,7 +26,7 @@ test(
   { tag: "@slow" },
   async ({ page }) => {
     await onboard(page, "owner", "Acme");
-    await firstProject(page, "Tracker", "TL");
+    await firstProject(page, "Tracker", "IY");
     const sheet = page.locator("[data-mobile=true][data-sidebar=sidebar]");
 
     // A window narrowed after the app loaded.

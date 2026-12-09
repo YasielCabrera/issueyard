@@ -10,7 +10,7 @@ const now = new Date(2026, 11, 1, 12, 0);
 
 describe("t()", () => {
   it("fills ICU arguments", () => {
-    expect(t("app.version", { version: "1.0.0" })).toBe("ticket-landia 1.0.0");
+    expect(t("app.version", { version: "1.0.0" })).toBe("Issueyard 1.0.0");
     expect(t("header.searchShortcut", { mod: "⌘" })).toBe("⌘ K");
   });
 });

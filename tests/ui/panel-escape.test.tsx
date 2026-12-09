@@ -62,9 +62,9 @@ afterEach(() => {
 });
 
 function renderPanel() {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const document = ticket({
-    projectId: tl.header.id,
+    projectId: iy.header.id,
     number: 1,
     title: "Fix login redirect",
   });
@@ -73,7 +73,7 @@ function renderPanel() {
     driveId: "drive",
     slug: "acme",
     workspace: ws,
-    projects: [tl],
+    projects: [iy],
     tickets: [document],
     plans: [],
     me: ALICE,
@@ -95,7 +95,7 @@ function renderPanel() {
     routeTree: root.addChildren([
       createRoute({ getParentRoute: () => root, path: "$", component: page }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/acme/TL?ticket=TL-1"] }),
+    history: createMemoryHistory({ initialEntries: ["/acme/IY?ticket=IY-1"] }),
   });
   render(<RouterProvider router={router} />);
   return router;

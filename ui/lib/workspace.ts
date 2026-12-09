@@ -19,10 +19,10 @@ import type { Ticket } from "document-models/ticket";
 import type { Workspace } from "document-models/workspace";
 import { useEffect, useMemo, useState } from "react";
 
-export const WORKSPACE_TYPE = "ticket-landia/workspace";
-export const PROJECT_TYPE = "ticket-landia/project";
-export const TICKET_TYPE = "ticket-landia/ticket";
-export const PLAN_TYPE = "ticket-landia/plan";
+export const WORKSPACE_TYPE = "issueyard/workspace";
+export const PROJECT_TYPE = "issueyard/project";
+export const TICKET_TYPE = "issueyard/ticket";
+export const PLAN_TYPE = "issueyard/plan";
 export const ROSTER_TYPE = "powerhouse/reactor-group";
 
 export type WorkspaceDocument = DocumentOf<typeof Workspace>;
@@ -67,8 +67,8 @@ export function roleOf(
 }
 
 /**
- * A ticket's key (05 "Provisional key"): `TL-42` once numbered, else
- * `TL-·k3f9` from the first four characters of its document id.
+ * A ticket's key (05 "Provisional key"): `IY-42` once numbered, else
+ * `IY-·k3f9` from the first four characters of its document id.
  */
 export function ticketKey(
   projectKey: string | null | undefined,

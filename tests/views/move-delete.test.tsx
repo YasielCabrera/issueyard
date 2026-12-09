@@ -30,11 +30,11 @@ afterEach(() => {
 
 describe("planning a move", () => {
   it("maps statuses by name or to the default of the category, drops unknown labels, and moves children after parents", () => {
-    const parent = row({ statusId: "tl-review", labelIds: ["tl-bug"] });
+    const parent = row({ statusId: "iy-review", labelIds: ["iy-bug"] });
     const child = row({
       parentId: parent.id,
       parentChain: [{ id: parent.id, key: parent.key, title: parent.title }],
-      statusId: "tl-todo",
+      statusId: "iy-todo",
     });
     const plan = planMove([parent], [child], OPS, workspace);
     expect(plan.tickets.map((r) => r.id)).toEqual([parent.id, child.id]);

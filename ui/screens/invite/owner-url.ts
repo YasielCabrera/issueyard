@@ -17,6 +17,6 @@ export function ownerOrigin(value: string | undefined): string | undefined {
   return url.protocol === "https:" || loopback ? url.origin : undefined;
 }
 
-/** `ticket-landia://invite/<token>?owner=<owner URL>`, which the desktop app opens (04 "Invitations", step 2). */
+/** `issueyard://invite/<token>?owner=<owner URL>`, which the desktop app opens (04 "Invitations", step 2). */
 export const desktopLink = (token: string, owner: string) =>
-  `ticket-landia://invite/${encodeURIComponent(token)}?owner=${encodeURIComponent(owner)}`;
+  `issueyard://invite/${encodeURIComponent(token)}?owner=${encodeURIComponent(owner)}`;

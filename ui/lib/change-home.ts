@@ -8,7 +8,7 @@ import type { AccountInfo, IndexApi } from "./index-api.js";
 /** The new home refuses this build: `minimumClientVersion` is above its own version. */
 export class HomeTooNewError extends Error {
   constructor(readonly minimum: string) {
-    super(`The new home needs ticket-landia ${minimum} or later.`);
+    super(`The new home needs issueyard ${minimum} or later.`);
   }
 }
 

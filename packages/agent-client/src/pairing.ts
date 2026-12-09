@@ -27,7 +27,7 @@ export function fingerprintOf(did: string): string {
 
 /**
  * The package's API root on a server URL, which must be `https` or
- * `127.0.0.1` (14 §5). A bare origin uses `/api/ticket-landia`; a URL that
+ * `127.0.0.1` (14 §5). A bare origin uses `/api/issueyard`; a URL that
  * already names `/api/<package>` keeps it.
  */
 export function apiBase(serverUrl: string): string {
@@ -37,7 +37,7 @@ export function apiBase(serverUrl: string): string {
       `${serverUrl} is neither https nor 127.0.0.1. Pair only with a server you reach that way.`,
     );
   const path = url.pathname.replace(/\/$/, "");
-  return `${url.origin}${path.startsWith("/api/") ? path : "/api/ticket-landia"}`;
+  return `${url.origin}${path.startsWith("/api/") ? path : "/api/issueyard"}`;
 }
 
 export type PairPoll =
@@ -111,7 +111,7 @@ export async function updateRequired(
 ): Promise<string | undefined> {
   try {
     const response = await fetch(
-      `${new URL(apiBase(serverUrl)).origin}/graphql/ticket-landia-public`,
+      `${new URL(apiBase(serverUrl)).origin}/graphql/issueyard-public`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -126,7 +126,7 @@ export async function updateRequired(
     };
     const minimum = body.data?.publicServerInfo?.minimumClientVersion;
     return minimum && isBelow(CLIENT_VERSION, minimum)
-      ? `Update required: ${serverUrl} needs ticket-landia-mcp ${minimum} or newer and this is ${CLIENT_VERSION}. Update ticket-landia-mcp and run it again.`
+      ? `Update required: ${serverUrl} needs issueyard-mcp ${minimum} or newer and this is ${CLIENT_VERSION}. Update issueyard-mcp and run it again.`
       : undefined;
   } catch {
     return undefined;

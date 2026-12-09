@@ -124,7 +124,7 @@ export function renderPlan(options: {
       </AttachmentServiceProvider>
     );
   }
-  renderInRouter(<Host />, "/acme/ticket/TL-42/plans/1");
+  renderInRouter(<Host />, "/acme/ticket/IY-42/plans/1");
   return {
     plan: () => document,
     dispatched,

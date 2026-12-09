@@ -4,7 +4,7 @@ This spec covers where tickets are listed and how people move around them: works
 
 ## Where tickets are listed
 
-Every list is a **view**: a scope, a layout, a filter set and display settings. Fixed views have no document; saved views are `ticket-landia/view` documents ([03](03-domain-model.md#view-ticket-landiaview-and-dashboard-ticket-landiadashboard)).
+Every list is a **view**: a scope, a layout, a filter set and display settings. Fixed views have no document; saved views are `issueyard/view` documents ([03](03-domain-model.md#view-issueyardview-and-dashboard-issueyarddashboard)).
 
 ### Workspace views
 
@@ -71,18 +71,18 @@ All four layouts are v1 and work in both scopes; board and table ship in M2, tim
 - **Unsaved changes stay local.** Changing filters, display or layout on a saved view stores an overlay in the browser (IndexedDB, keyed by view id) and never writes to the view document. The tab shows a dot while the overlay differs from the saved view, and an edit bar appears: "Unsaved changes · Save · Save as new view · Discard". Save writes the overlay into the document; only people who can write the view see Save. On fixed tabs (All, All tickets, My tickets) changes persist locally with no Save button, plus "Save as new view".
 - **Overlay rules**: the filter overlay is a full copy of the filter set, and it replaces the saved set. The first filter edit copies the saved set into the overlay and every later edit changes the copy, so a saved condition can be edited or removed locally. The effective filter set is the overlay when there is one, else the saved set; the two are never combined. An overlay equal to the saved view is dropped, and the dot with it. Display overlay values replace saved values key by key, and the layout overlay replaces `view.layout`.
 - **Fixed and locked filters** are a separate set the user can't edit: a My tickets tab's fixed filter, the cycle filter of a cycle's Tickets tab, the initiative filter of an initiative's Tickets tab. The query sends that set and the effective set, and a ticket must match both ([Index queries](#index-queries)).
-- **Shared or private**: shared views can be edited by members and above; a private view only by its owner. A private view's name and filters still sync to everyone who can read the drive ([03](03-domain-model.md#view-ticket-landiaview-and-dashboard-ticket-landiadashboard)), and the share dialog says so. "Make shared" is one-way; to get a private copy, duplicate it as private.
+- **Shared or private**: shared views can be edited by members and above; a private view only by its owner. A private view's name and filters still sync to everyone who can read the drive ([03](03-domain-model.md#view-issueyardview-and-dashboard-issueyarddashboard)), and the share dialog says so. "Make shared" is one-way; to get a private copy, duplicate it as private.
 - **Tab menu**: Rename, Change icon, Duplicate, Make shared (private views), Favorite, Hide, Delete (with confirmation; through the `deleteWorkspaceDocument` mutation, which allows the owner of a private view and members for a shared one, P18).
 - **Favorites** are per user (`account.preferences` key `favorites`) and appear in the sidebar under their project, or under the workspace views for workspace-scoped views.
 - **Remote edits**: when someone else saves a view the viewer has open, it updates in place if the viewer has no overlay. With an overlay, the edit bar shows "Alice changed this view · Reload". Reload drops the overlay.
 - **Guests** use filters and display locally but can't create, save or delete views.
 - **URL**: in v1 a view's URL carries only its route and view id, plus `?ticket=` ([Ticket open mode](#ticket-open-mode)) and `?newTicket=1` ([05](05-tickets.md#prefill)). Filters, layout and display are not URL parameters ([Later](#later)).
 
-The view operations are `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SET_VIEW_FILTERS`, `SET_VIEW_DISPLAY`, `SET_VIEW_POSITION` and `SHARE_VIEW` ([03](03-domain-model.md#view-ticket-landiaview-and-dashboard-ticket-landiadashboard)).
+The view operations are `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT`, `SET_VIEW_FILTERS`, `SET_VIEW_DISPLAY`, `SET_VIEW_POSITION` and `SHARE_VIEW` ([03](03-domain-model.md#view-issueyardview-and-dashboard-issueyarddashboard)).
 
 ## Filter schema
 
-`view.filters` holds one filter set. The same JSON is an entry of `TicketQuery.filters` in the [index queries](#index-queries), the `filters` of a dashboard widget ([11](11-notifications-and-dashboards.md#widget-catalog)), and what the client matches for [local overlays](#live-refresh), all from one shared definition (`@ticket-landia/filters`).
+`view.filters` holds one filter set. The same JSON is an entry of `TicketQuery.filters` in the [index queries](#index-queries), the `filters` of a dashboard widget ([11](11-notifications-and-dashboards.md#widget-catalog)), and what the client matches for [local overlays](#live-refresh), all from one shared definition (`@issueyard/filters`).
 
 ```json
 {
@@ -246,7 +246,7 @@ The index orders groups, and sub-groups inside a group, by the rule below. It re
 
 ## Index queries
 
-Lists never load ticket documents. Every list, count and search goes to the index subgraph ([architecture](02-architecture.md#read-path)), which takes the caller's address from the verified request and limits every result to projects the caller can read. Signatures, result types, argument limits and errors are in [18](18-index-api.md#schema). Which Switchboard answers, and what happens offline, is in [18](18-index-api.md#endpoint-routing). The filter-to-SQL builder and the client-side matcher are generated from one schema package (`@ticket-landia/filters`), with tests that run the same cases through both. Rate limits are in [14 §9](14-security.md#9-api-limits).
+Lists never load ticket documents. Every list, count and search goes to the index subgraph ([architecture](02-architecture.md#read-path)), which takes the caller's address from the verified request and limits every result to projects the caller can read. Signatures, result types, argument limits and errors are in [18](18-index-api.md#schema). Which Switchboard answers, and what happens offline, is in [18](18-index-api.md#endpoint-routing). The filter-to-SQL builder and the client-side matcher are generated from one schema package (`@issueyard/filters`), with tests that run the same cases through both. Rate limits are in [14 §9](14-security.md#9-api-limits).
 
 ### How a view builds its query
 
@@ -331,7 +331,7 @@ On the board, cards drag with the pointer after 6 px of movement (dnd-kit). Drag
 - **Undo unit.** One drop is one undo unit, however many operations it dispatched: a lane change sends the group field's operation and the sub-group field's, and an assignee move sends `REMOVE_ASSIGNEE` and `ADD_ASSIGNEE`. Undo inverts the unit's operations in reverse order, and is offered only while they are a contiguous run of the user's own operations and still the newest on the ticket ([undo rules](05-tickets.md#undo)).
 - A move that would close or reopen GitHub issues shows the confirmation from [05](05-tickets.md#editing), listing the GitHub issues; Cancel puts the cards back.
 - The local reactor applies the operation at once, so the card stays where it was dropped. If dispatch throws, the card returns and a toast explains why.
-- After a drop, a toast shows "Moved TL-42 to Done · Undo" ([undo rules](05-tickets.md#undo)).
+- After a drop, a toast shows "Moved IY-42 to Done · Undo" ([undo rules](05-tickets.md#undo)).
 - Table rows drag between groups with the same rules, and within a group in manual ordering. Timeline and calendar drags are described in their layouts.
 
 ## Selection and bulk edit
@@ -364,7 +364,7 @@ Full-text search needs `tsvector` on the read model: PGlite on a desktop, Postgr
 - **Match**: each word must appear, ignoring case, as a substring (`ILIKE`) of the key, the title, a label name, the description or the comment text (`tickets.key`, `ticket_search_text`, `labels.name`). Words are AND-ed, a quoted phrase matches as one substring, and `-word` excludes. A word matches anywhere, not only at the start: `log` also finds "catalog".
 - **Rank**: by the best tier a ticket reaches, in the order key, title, labels, description, comments. Inside a tier, the most recently updated comes first (`tickets.updated_at`). An exact key match is still first.
 - **Marking**: the server returns no marks. `titleMarked` is null and `snippet` is a plain excerpt of 160 characters around the first match in the description or a comment. The client marks the query's words in both.
-- **Detection**: the index tries `to_tsvector` when it migrates. Without it, `tickets` has no `search` column and no GIN index, and `searchTickets` answers in this mode. `markHits` and `parseSearch` in `@ticket-landia/filters` are the client's marking and the shared query reading.
+- **Detection**: the index tries `to_tsvector` when it migrates. Without it, `tickets` has no `search` column and no GIN index, and `searchTickets` answers in this mode. `markHits` and `parseSearch` in `@issueyard/filters` are the client's marking and the shared query reading.
 - **Scope**: the mode belongs to the Switchboard that answers, so a desktop and a hosted owner can differ. The view search field and the palette behave the same in both modes.
 - **Criteria and budgets**: criterion 19 holds in both modes. The `searchTickets` server budget applies to full-text search only; degraded search has p95 ≤ 300 ms on 10,000 tickets, and results appear ≤ 500 ms after the last keystroke.
 
@@ -422,11 +422,11 @@ Rules that keep shortcuts clear of the browser's:
 
 ## Ticket open mode
 
-- The user preference `ticket.openMode` is `panel` (default) or `page`, set in Account → Preferences (stored in the account document, so it follows the account to every device and workspace, [03](03-domain-model.md#account-ticket-landiaaccount)).
-- **Panel**: opening a ticket adds `?ticket=TL-42` to the current route; the view stays mounted underneath. The router drops a route's own params on navigation, so every `Link` in the app carries `ticket` in its `search`, and the workspace layout types it with `validateSearch`. Opening adds one history entry; switching to another ticket while the panel is open replaces it, so Back closes the panel instead of stepping through tickets. Closing removes the parameter.
+- The user preference `ticket.openMode` is `panel` (default) or `page`, set in Account → Preferences (stored in the account document, so it follows the account to every device and workspace, [03](03-domain-model.md#account-issueyardaccount)).
+- **Panel**: opening a ticket adds `?ticket=IY-42` to the current route; the view stays mounted underneath. The router drops a route's own params on navigation, so every `Link` in the app carries `ticket` in its `search`, and the workspace layout types it with `validateSearch`. Opening adds one history entry; switching to another ticket while the panel is open replaces it, so Back closes the panel instead of stepping through tickets. Closing removes the parameter.
 - **Page**: navigates to the ticket route ([12](12-design-system.md)). Escape returns to the view it came from, or to the project's All tab.
 - Middle-click and "Open in new tab" always open the full page in a new tab. `⌘`-click is selection, not open.
-- `?ticket=` accepts current keys, moved keys (the URL is rewritten to the current key), provisional keys and document ids. A ticket that doesn't exist or that the viewer can't read shows the same "Ticket not found", so restricted tickets aren't revealed. A key whose number is `DELETED` shows "TL-42 was deleted".
+- `?ticket=` accepts current keys, moved keys (the URL is rewritten to the current key), provisional keys and document ids. A ticket that doesn't exist or that the viewer can't read shows the same "Ticket not found", so restricted tickets aren't revealed. A key whose number is `DELETED` shows "IY-42 was deleted".
 - The panel reads the ticket from the local reactor ([architecture](02-architecture.md#read-path)), so it opens without waiting for the index.
 
 ## Empty and loading states
@@ -492,7 +492,7 @@ Each criterion starts with the milestone that delivers it ([build order](README.
 15. [M2] Dragging three selected cards to Done dispatches three `SET_STATUS` operations with ordered keys and offers a single Undo.
 16. [M2] Bulk adding a label in workspace scope skips tickets whose project lacks that label and lists them.
 17. [M2] The context menu on a selection applies to every selected ticket.
-18. [M2] Typing `TL-42`, `tl-42` or a moved key in the palette shows that ticket first.
+18. [M2] Typing `IY-42`, `iy-42` or a moved key in the palette shows that ticket first.
 19. [M2] Search ranks a title match above a comment-only match and shows a snippet with hits marked.
 20. [M2] Every shortcut in the table works where stated, except `3`, `4` and `I`, which arrive with the timeline, the calendar and initiatives in M5 (criterion 39); no single-key shortcut fires while typing in a field, and the key handler does not call `preventDefault` for `⌘N`, `⌘T` or `⌘W`.
 21. [M2] With `ticket.openMode: panel`, opening a ticket sets `?ticket=`, Back closes the panel, and ↑/↓ step through the view's tickets.

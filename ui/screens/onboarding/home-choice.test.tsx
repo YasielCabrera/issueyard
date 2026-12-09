@@ -58,7 +58,7 @@ describe("where the account lives", () => {
     ) as { connect: { drives: { defaultDrives: unknown[] } } };
     expect(config.connect.drives.defaultDrives).toEqual([]);
     const desktop = readFileSync("hosts/desktop/host.js", "utf8");
-    expect(desktop).not.toMatch(/TICKET_LANDIA_HOME_URL|home\.json/);
+    expect(desktop).not.toMatch(/ISSUEYARD_HOME_URL|home\.json/);
     expect(readFileSync("ui/lib/home-store.ts", "utf8")).not.toMatch(
       /https?:\/\/(?!127\.0\.0\.1)/,
     );

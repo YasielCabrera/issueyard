@@ -23,9 +23,9 @@ describe("inboxLine", () => {
       inboxLine(
         "plan_ready",
         {},
-        { actor: "Claude Code", human: "Alice", plan: "TL-42/P1" },
+        { actor: "Claude Code", human: "Alice", plan: "IY-42/P1" },
       ),
-    ).toBe("Claude Code (for Alice) marked TL-42/P1 ready for review");
+    ).toBe("Claude Code (for Alice) marked IY-42/P1 ready for review");
     expect(
       inboxLine(
         "sync_error",
@@ -33,8 +33,8 @@ describe("inboxLine", () => {
         {},
       ),
     ).toBe("Sync with acme/api failed: Bad credentials");
-    expect(inboxLine("forged_operation", {}, { ticket: "TL-42" })).toBe(
-      "A forged system operation on TL-42 was ignored",
+    expect(inboxLine("forged_operation", {}, { ticket: "IY-42" })).toBe(
+      "A forged system operation on IY-42 was ignored",
     );
   });
 });

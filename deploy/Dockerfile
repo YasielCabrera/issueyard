@@ -1,10 +1,10 @@
 # The hosted images of docs/specs/15-deployment-and-operations.md, "The hosted
 # images". Build both from the repository root:
 #
-#   docker build -f deploy/Dockerfile --target switchboard -t ticket-landia-switchboard .
-#   docker build -f deploy/Dockerfile --target connect -t ticket-landia-connect .
+#   docker build -f deploy/Dockerfile --target switchboard -t issueyard-switchboard .
+#   docker build -f deploy/Dockerfile --target connect -t issueyard-connect .
 #
-# Both run the commit they were built from; neither installs ticket-landia from
+# Both run the commit they were built from; neither installs issueyard from
 # a registry.
 ARG NODE_IMAGE=node:26-slim
 
@@ -16,10 +16,10 @@ WORKDIR /app
 # The lockfile alone fills the store, so a source change doesn't redo the
 # download; the cache mount keeps the store between builds.
 COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-RUN --mount=type=cache,id=ticket-landia-pnpm,target=/root/.local/share/pnpm/store \
+RUN --mount=type=cache,id=issueyard-pnpm,target=/root/.local/share/pnpm/store \
     pnpm fetch
 COPY . .
-RUN --mount=type=cache,id=ticket-landia-pnpm,target=/root/.local/share/pnpm/store \
+RUN --mount=type=cache,id=issueyard-pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --offline --frozen-lockfile
 # A Connect build empties dist/, so it runs first.
 RUN NODE_ENV=production pnpm exec ph-cli run connect build \

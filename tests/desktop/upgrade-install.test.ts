@@ -8,7 +8,7 @@
 // builds the last `v*` tag starts once a second release exists, and
 // installer-over-installer is on the release checklist. Five stack starts, so
 // it runs locally and in the nightly `slow` job. Opt-in like stack.test.ts:
-// `pnpm test:desktop` sets TICKET_LANDIA_STACK_TESTS=1.
+// `pnpm test:desktop` sets ISSUEYARD_STACK_TESTS=1.
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,11 +27,9 @@ import {
 import { hostKeyRoute } from "./switchboard-client.ts";
 
 const switchboardPort = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
 );
-const connectPort = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
-);
+const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const START = 180_000;
 
 const running = (
@@ -67,14 +65,14 @@ async function waitFor<T>(
   }
 }
 
-describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
+describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
   "installing a release over the previous one",
   () => {
     let renown: RenownDouble;
     let owner: TestIdentity;
     const dataDir = freshDataDir("upgrade-install");
-    const ticketLandia = path.join(dataDir, ".ph", "ticket-landia");
-    const copy = path.join(ticketLandia, "previous", PREVIOUS);
+    const issueyard = path.join(dataDir, ".ph", "issueyard");
+    const copy = path.join(issueyard, "previous", PREVIOUS);
     const options = () => ({
       switchboardPort,
       connectPort,
@@ -82,7 +80,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       keepDataDir: true,
       renownUrl: renown.url,
     });
-    const versionFile = path.join(ticketLandia, "version.json");
+    const versionFile = path.join(issueyard, "version.json");
     const record = () =>
       JSON.parse(readFileSync(versionFile, "utf8")) as Record<string, unknown>;
 
@@ -122,7 +120,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
     async function claimAndDelegate(stack: DesktopStack) {
       const token = await owner.bearerToken();
       const claimed = await fetch(
-        `${stack.switchboardUrl}/api/ticket-landia/bootstrap/claim`,
+        `${stack.switchboardUrl}/api/issueyard/bootstrap/claim`,
         {
           method: "POST",
           headers: {
@@ -248,7 +246,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
       projectId: string,
     ) {
       const response = await fetch(
-        `${stack.switchboardUrl}/graphql/ticket-landia`,
+        `${stack.switchboardUrl}/graphql/issueyard`,
         {
           method: "POST",
           headers: {
@@ -327,7 +325,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           version: running,
           lastGoodVersion: running,
         });
-        expect(existsSync(path.join(ticketLandia, "previous"))).toBe(false);
+        expect(existsSync(path.join(issueyard, "previous"))).toBe(false);
 
         // The previous release's last start.
         writeFileSync(
@@ -347,7 +345,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
           readyUrls: [],
           dataDir,
           env: {
-            TICKET_LANDIA_CONNECT_PORT: String(connectPort),
+            ISSUEYARD_CONNECT_PORT: String(connectPort),
             RENOWN_URL: renown.url,
           },
         });
@@ -389,7 +387,7 @@ describe.skipIf(!process.env.TICKET_LANDIA_STACK_TESTS)(
         stack = await startDesktopStack(options());
         try {
           expect(stack.log()).toContain('"event":"previous_stores_removed"');
-          expect(existsSync(path.join(ticketLandia, "previous"))).toBe(false);
+          expect(existsSync(path.join(issueyard, "previous"))).toBe(false);
           await expectDataIntact(stack, seeded);
         } finally {
           await stack.stop();

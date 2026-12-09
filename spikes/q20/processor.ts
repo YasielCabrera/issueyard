@@ -26,7 +26,7 @@ type Q20Log = { host: ProcessorHostInfo | null; dispatches: DispatchRecord[] };
  * module instance with the spike script. It reports through a process-wide
  * value instead.
  */
-const LOG_KEY = "__ticketLandiaQ20ProcessorLog";
+const LOG_KEY = "__issueyardQ20ProcessorLog";
 
 export function q20Log(): Q20Log {
   const holder = globalThis as unknown as Record<string, Q20Log>;
@@ -84,7 +84,7 @@ export const processorFactory =
       {
         processor: new DispatchingProcessor(module.dispatch),
         filter: {
-          documentType: ["ticket-landia/spike"],
+          documentType: ["issueyard/spike"],
           scope: ["global"],
           branch: ["main"],
           documentId: ["*"],

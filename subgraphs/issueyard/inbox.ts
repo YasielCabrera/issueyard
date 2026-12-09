@@ -32,7 +32,7 @@ import {
 } from "../../processors/notifier/index.js";
 import * as admin from "./admin.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
-import type { TicketLandiaSubgraph } from "./index.js";
+import type { IssueyardSubgraph } from "./index.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import { readable, type Scope } from "./reads.js";
 import {
@@ -90,7 +90,7 @@ const excerptOf = (summary: unknown): string | null => {
 };
 
 async function itemsOf(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   scope: Scope,
   rows: Selectable<NotificationsTable>[],
 ) {
@@ -189,7 +189,7 @@ async function itemsOf(
 }
 
 export async function inbox(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   args: {
     workspaceId: string;
@@ -215,7 +215,7 @@ export async function inbox(
 
 /** One of the caller's own items by id, for `?item=` beyond the first page; null when it isn't theirs, is deleted or hidden. */
 export async function inboxItem(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   args: { workspaceId: string; id: string },
 ) {
@@ -229,7 +229,7 @@ export async function inboxItem(
 }
 
 export async function count(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   workspaceId: string,
 ) {
@@ -248,7 +248,7 @@ const openInbox = new WeakSet<Connection>();
  * one subscription per connection (14 §9). The scope is checked once.
  */
 export function changed(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   workspaceId: string,
 ): AsyncIterableIterator<unknown> {
@@ -332,7 +332,7 @@ function checkIds(ids: readonly string[]) {
 }
 
 async function viewerOf(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   workspaceId: string,
 ) {
@@ -341,7 +341,7 @@ async function viewerOf(
 
 /** The ticket ids among the caller's own rows that are now completed or canceled. */
 async function completedTicketsOf(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   workspaceId: string,
   caller: string,
 ): Promise<string[]> {
@@ -373,7 +373,7 @@ async function completedTicketsOf(
 
 /** `setAutoWatch`: the member's own profile, written through the bot like `setHandle` (D22). */
 export async function setAutoWatch(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   args: { workspaceId: string; autoWatch?: boolean | null },
 ): Promise<boolean | null> {
@@ -397,7 +397,7 @@ export async function setAutoWatch(
 
 /** The notifier's failed jobs for an owner or admin, else null. */
 export async function status(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   workspaceId: string,
 ) {
@@ -407,7 +407,7 @@ export async function status(
 
 /** Retry of "Notifications are paused": reprocesses the failed jobs and returns how many got through. */
 export async function retry(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   workspaceId: string,
 ): Promise<number> {
@@ -436,7 +436,7 @@ type DeadLetters = {
  * notifier records when it first saw each. Idempotent: the notifier keeps the
  * last lister.
  */
-export function watchSync(subgraph: TicketLandiaSubgraph): void {
+export function watchSync(subgraph: IssueyardSubgraph): void {
   setStuckDocumentLister(async () => {
     const manager = subgraph.syncManager as unknown as DeadLetters | undefined;
     if (!manager?.listDeadLetters) return [];
@@ -459,7 +459,7 @@ export function watchSync(subgraph: TicketLandiaSubgraph): void {
 }
 
 type Mutation<A> = (
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   args: A,
 ) => Promise<number>;
@@ -534,7 +534,7 @@ export const deleteNotificationsWhere: Mutation<{
 
 /** Notifications are rows of the owner's notifier: a mutation on another Switchboard answers `NOT_OWNER`. */
 function owned(
-  subgraph: TicketLandiaSubgraph,
+  subgraph: IssueyardSubgraph,
   request: unknown,
   workspaceId: string,
 ) {
@@ -542,8 +542,8 @@ function owned(
 }
 
 export function inboxEntries(
-  schema: SchemaBuilder<TicketLandiaSubgraph>,
-): SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+  schema: SchemaBuilder<IssueyardSubgraph>,
+): SubgraphSchemaEntry<IssueyardSubgraph>[] {
   const workspaceId = ph.PHID(required);
   const ids = ph.list(ph.ID(required), required);
   return [

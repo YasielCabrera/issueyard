@@ -64,7 +64,7 @@ export async function runTrackerSeed(
   });
   try {
     const claim = await fetch(
-      `${stack.switchboardUrl}/api/ticket-landia/bootstrap/claim`,
+      `${stack.switchboardUrl}/api/issueyard/bootstrap/claim`,
       {
         method: "POST",
         headers: {

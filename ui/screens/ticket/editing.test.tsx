@@ -49,8 +49,8 @@ async function setup() {
       { address: BOB, handle: "bob" },
     ],
   });
-  let tl = project({ key: "TL" });
-  tl = apply(Project, tl, [
+  let iy = project({ key: "IY" });
+  iy = apply(Project, iy, [
     Project.actions.createLabel({
       id: "bug",
       name: "bug",
@@ -68,20 +68,20 @@ async function setup() {
     }),
   ]);
   const parent = ticket({
-    projectId: tl.header.id,
+    projectId: iy.header.id,
     title: "Parent work",
     number: 1,
   });
   const subject = ticket({
-    projectId: tl.header.id,
+    projectId: iy.header.id,
     title: "Fix login redirect",
     number: 42,
-    statusId: "tl-todo",
+    statusId: "iy-todo",
   });
   const harness = renderTicket({
     ticket: subject,
     tickets: [parent],
-    projects: [tl],
+    projects: [iy],
     workspace: ws,
   });
   await screen.findByRole("region", { name: t("ticket.activity.title") });
@@ -204,9 +204,9 @@ const ROWS: Row[] = [
           name: t("ticket.property.parent"),
         }),
       );
-      await pick(t("ticket.property.parent"), /TL-1 Parent work/);
+      await pick(t("ticket.property.parent"), /IY-1 Parent work/);
     },
-    entry: t("ticket.activity.set", { field: "parent", value: "TL-1" }),
+    entry: t("ticket.activity.set", { field: "parent", value: "IY-1" }),
   },
 ];
 

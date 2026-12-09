@@ -35,14 +35,14 @@ describe("a hostile description", () => {
     async (container) => {
       const alert = vi.fn();
       vi.stubGlobal("alert", alert);
-      const tl = project({ key: "TL" });
+      const iy = project({ key: "IY" });
       renderTicket({
         ticket: ticket({
-          projectId: tl.header.id,
+          projectId: iy.header.id,
           number: 1,
           description: HOSTILE,
         }),
-        projects: [tl],
+        projects: [iy],
         workspace: workspace(),
         container,
       });
@@ -52,7 +52,7 @@ describe("a hostile description", () => {
         }),
       );
       const body = (await screen.findByText(/onerror=alert/)).closest(
-        ".tl-md",
+        ".iy-md",
       )!;
       expect(body.textContent).toContain("<img src=x onerror=alert(1)>");
       expect(body.textContent).toContain('<iframe src="https://evil.example">');
@@ -78,7 +78,7 @@ describe("images in Markdown", () => {
       attachments: [
         { ref: "attachment://v1:abc", name: "a.png", mimeType: "image/png" },
       ],
-      keyOf: () => "TL-1",
+      keyOf: () => "IY-1",
     };
     const { container } = renderInRouter(
       <Markdown

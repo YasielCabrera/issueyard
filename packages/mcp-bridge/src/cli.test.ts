@@ -6,15 +6,15 @@ import { describe, expect, it } from "vitest";
 
 const BIN = join(import.meta.dirname, "../bin.mjs");
 
-describe("ticket-landia-mcp", () => {
+describe("issueyard-mcp", () => {
   // AC 17-3
   it("runs with --help and names its two commands", () => {
     const run = spawnSync(process.execPath, [BIN, "--help"], {
       encoding: "utf8",
     });
     expect(run.status).toBe(0);
-    expect(run.stderr).toContain("ticket-landia-mcp pair <server URL>");
-    expect(run.stderr).toContain("ticket-landia-mcp serve");
+    expect(run.stderr).toContain("issueyard-mcp pair <server URL>");
+    expect(run.stderr).toContain("issueyard-mcp serve");
   });
 
   // AC 10-24
@@ -31,7 +31,7 @@ describe("ticket-landia-mcp", () => {
   });
 });
 
-describe("ticket-landia-mcp against a server above its version", () => {
+describe("issueyard-mcp against a server above its version", () => {
   async function runAgainst(minimum: string, args: string[]) {
     const server = createServer((request, response) => {
       response.setHeader("content-type", "application/json");

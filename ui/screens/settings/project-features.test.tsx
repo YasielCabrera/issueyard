@@ -25,7 +25,7 @@ afterEach(cleanup);
 describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
   // AC 09-15
   it("keeps the cycles and a ticket's cycleId when turned off, hides the Cycles page and filter, and shows them again", async () => {
-    const base = project({ key: "TL" });
+    const base = project({ key: "IY" });
     const features = base.state.global.features;
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
@@ -127,7 +127,7 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
 
   // AC 09-15
   it("hides a ticket's Cycle property while cycles are off and shows the kept cycle when they are on", async () => {
-    const base = project({ key: "TL" });
+    const base = project({ key: "IY" });
     const features = base.state.global.features;
     const withFeature = (cycles: boolean) =>
       apply(Project, base, [

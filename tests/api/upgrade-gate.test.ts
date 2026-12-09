@@ -17,7 +17,7 @@ let documentId: string;
 
 const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
 const REVOKE = `mutation ($key: String!) { revokeDevice(switchboardKey: $key) }`;
-const UPGRADE = `mutation ($id: PHID!) { harnessUpgradeWorkspaceDocuments(workspaceId: $id, documentType: "ticket-landia/account", toVersion: 2) }`;
+const UPGRADE = `mutation ($id: PHID!) { harnessUpgradeWorkspaceDocuments(workspaceId: $id, documentType: "issueyard/account", toVersion: 2) }`;
 
 const register = (who: TestIdentity, device: TestIdentity, version: string) =>
   owner.call(

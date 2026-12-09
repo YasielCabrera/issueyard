@@ -1,5 +1,5 @@
 /**
- * The `tl_*` tools (10 "Tools"). Reads answer at once; writes validate,
+ * The `iy_*` tools (10 "Tools"). Reads answer at once; writes validate,
  * resolve references, check revisions and build a batch the bridge signs
  * ([Signing writes](writes.ts)). `finish` turns a committed batch into the
  * tool's result.
@@ -51,7 +51,7 @@ export type Session = {
   agent: AgentRecord;
   workspace: WorkspaceRecord;
   access: "read-only" | "tickets";
-  /** From `_meta["ticket-landia/context"]`: defaults and labels, never permissions. */
+  /** From `_meta["issueyard/context"]`: defaults and labels, never permissions. */
   projectHint?: string;
   label?: string;
   /** The fresh `revisionId` the bridge adds to a content change. */
@@ -179,7 +179,7 @@ export async function indexBehind(
   return {
     code: "unavailable",
     message:
-      "The ticket index is catching up with recent changes, so a list could miss some. Call again in a few seconds, or read single tickets with tl_ticket_get.",
+      "The ticket index is catching up with recent changes, so a list could miss some. Call again in a few seconds, or read single tickets with iy_ticket_get.",
     details: { retryAfter: 5 },
   };
 }
@@ -405,7 +405,7 @@ export function attachmentActions(
     if (!isAttachmentRef(file.attachmentRef))
       return invalid(
         "attachments",
-        "Attachments reach this server through the ticket-landia-mcp bridge, which uploads each path and sends its ref. Call the tool through the bridge.",
+        "Attachments reach this server through the issueyard-mcp bridge, which uploads each path and sends its ref. Call the tool through the bridge.",
         { index },
       );
     if (known.has(file.attachmentRef)) continue;

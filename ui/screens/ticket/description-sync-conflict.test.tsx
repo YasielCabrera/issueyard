@@ -64,9 +64,9 @@ function merged(base: TicketDocument) {
 
 describe("a description edit that lost the merge", () => {
   it("is matched by its last record only", () => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     const { document, mine } = merged(
-      ticket({ projectId: tl.header.id, number: 4 }),
+      ticket({ projectId: iy.header.id, number: 4 }),
     );
     journal.record(document.header.id, [mine]);
     const [init, first, other, refused] = document.operations.global;
@@ -78,15 +78,15 @@ describe("a description edit that lost the merge", () => {
   });
 
   it("is offered back to its author through the banner and the pill, and Keep mine applies their text", async () => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     const { document, mine } = merged(
-      ticket({ projectId: tl.header.id, number: 4 }),
+      ticket({ projectId: iy.header.id, number: 4 }),
     );
     // The author's screen journaled the edit when they made it offline.
     journal.record(document.header.id, [mine]);
     const h = renderTicket({
       ticket: document,
-      projects: [tl],
+      projects: [iy],
       workspace: workspace(),
       me: ALICE,
     });
@@ -117,14 +117,14 @@ describe("a description edit that lost the merge", () => {
   });
 
   it("is dropped by Reload, which keeps the merged text", async () => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     const { document, mine } = merged(
-      ticket({ projectId: tl.header.id, number: 5 }),
+      ticket({ projectId: iy.header.id, number: 5 }),
     );
     journal.record(document.header.id, [mine]);
     const h = renderTicket({
       ticket: document,
-      projects: [tl],
+      projects: [iy],
       workspace: workspace(),
       me: ALICE,
     });

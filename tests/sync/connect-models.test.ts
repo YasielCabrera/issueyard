@@ -12,5 +12,5 @@ it("ships the group model in the project's document-models bundle", () => {
     return typeof id === "string" ? [id] : [];
   });
   expect(types).toContain("powerhouse/reactor-group");
-  expect(types).toContain("ticket-landia/workspace");
+  expect(types).toContain("issueyard/workspace");
 });

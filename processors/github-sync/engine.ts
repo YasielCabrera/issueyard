@@ -114,7 +114,7 @@ export type EnginePorts = {
   hostKey(): string | undefined;
   sources: TokenSources;
   attachmentFragments(ids: string[]): Promise<Map<string, string>>;
-  /** The ticket a key such as `TL-42` names in the workspace (08 "References"). */
+  /** The ticket a key such as `IY-42` names in the workspace (08 "References"). */
   ticketByKey(
     workspaceId: string,
     projectKey: string,
@@ -729,9 +729,7 @@ export class Engine {
   ): Promise<BodyContext> {
     const ids = bodies.flatMap((body) =>
       [
-        ...(body ?? "").matchAll(
-          /<!-- ticket-landia:file=([A-Za-z0-9_-]+) -->/g,
-        ),
+        ...(body ?? "").matchAll(/<!-- issueyard:file=([A-Za-z0-9_-]+) -->/g),
       ].map((match) => match[1]),
     );
     const fragments = ids.length

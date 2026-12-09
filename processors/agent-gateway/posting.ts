@@ -17,7 +17,7 @@ import type {
 
 export type PostingCheck =
   | {
-      tool: "tl_ticket_update";
+      tool: "iy_ticket_update";
       agent: AgentRecord;
       ticket: TicketRecord;
       project: ProjectRecord;
@@ -27,14 +27,14 @@ export type PostingCheck =
       status?: StatusRecord;
     }
   | {
-      tool: "tl_comment_add";
+      tool: "iy_comment_add";
       agent: AgentRecord;
       ticket: TicketRecord;
       project: ProjectRecord;
       internal: boolean;
     }
   | {
-      tool: "tl_ticket_move" | "tl_ticket_set_agent" | "tl_ticket_link";
+      tool: "iy_ticket_move" | "iy_ticket_set_agent" | "iy_ticket_link";
       agent: AgentRecord;
       ticket: TicketRecord;
       project: ProjectRecord;
@@ -67,7 +67,7 @@ const closed = (status: StatusRecord | undefined) =>
 export function postingDenial(check: PostingCheck): ToolError | undefined {
   const repository = trackedRepository(check.ticket, check.project);
   if (!repository) return undefined;
-  if (check.tool === "tl_comment_add") {
+  if (check.tool === "iy_comment_add") {
     if (check.internal || repository.syncMode !== "TWO_WAY") return undefined;
     if (mayPost(check.agent)) return undefined;
     return denied(
@@ -75,7 +75,7 @@ export function postingDenial(check: PostingCheck): ToolError | undefined {
       'This agent may not post to GitHub, so it can only add internal comments to this ticket. Leave out internal: false, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
     );
   }
-  if (check.tool !== "tl_ticket_update") return undefined;
+  if (check.tool !== "iy_ticket_update") return undefined;
   if (check.fields.includes("status")) {
     const current = check.project.statuses.find(
       (status) => status.id === check.ticket.state.statusId,
@@ -109,7 +109,7 @@ export function postingDenial(check: PostingCheck): ToolError | undefined {
   );
 }
 
-/** 10 "The publish default": whether `tl_ticket_create` adds `REQUEST_PUBLISH`. */
+/** 10 "The publish default": whether `iy_ticket_create` adds `REQUEST_PUBLISH`. */
 export type PublishDecision = {
   publish: boolean;
   repositoryId?: string;

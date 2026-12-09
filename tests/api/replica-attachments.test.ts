@@ -121,7 +121,7 @@ beforeAll(async () => {
       requireAuthenticatedCallerExemptPaths: [
         "/health",
         "/ready",
-        "/graphql/ticket-landia-public",
+        "/graphql/issueyard-public",
       ],
       documentPermissions: { enabled: true },
       defaultProtection: false,

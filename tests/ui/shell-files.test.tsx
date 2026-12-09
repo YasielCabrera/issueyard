@@ -41,7 +41,7 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
           {
             targetId: ws.header.id,
             relationshipType: "drive/child",
-            metadata: { documentType: "ticket-landia/workspace" },
+            metadata: { documentType: "issueyard/workspace" },
           },
           ...["owners", "admins", "members", "guests"].map((name) => ({
             targetId: `roster-${name}`,

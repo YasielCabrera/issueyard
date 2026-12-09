@@ -45,11 +45,11 @@ const ws = workspace({
 });
 
 async function open(role: Role, options: { restricted?: boolean } = {}) {
-  const tl = project({ key: "TL" });
-  if (options.restricted) tl.state.global.restricted = true;
+  const iy = project({ key: "IY" });
+  if (options.restricted) iy.state.global.restricted = true;
   const subject = apply(
     Ticket,
-    ticket({ projectId: tl.header.id, number: 7, title: "Rotate the key" }),
+    ticket({ projectId: iy.header.id, number: 7, title: "Rotate the key" }),
     [
       Ticket.actions.addComment({
         id: "c1",
@@ -62,7 +62,7 @@ async function open(role: Role, options: { restricted?: boolean } = {}) {
   );
   const harness = renderTicket({
     ticket: subject,
-    projects: [tl],
+    projects: [iy],
     workspace: ws,
     role,
     me: BOB,
@@ -134,9 +134,9 @@ describe("a guest on a ticket", () => {
 
 describe("a refused field operation", () => {
   const scopeOf = (role: Role): TicketScope => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     return {
-      ticket: ticket({ projectId: tl.header.id, number: 7 }),
+      ticket: ticket({ projectId: iy.header.id, number: 7 }),
       dispatch: (_actions: unknown, onErrors?: (errors: unknown[]) => void) =>
         onErrors?.([{ kind: "denied" }]),
       role,
@@ -185,21 +185,21 @@ describe("a restricted project's ticket", () => {
 
   // AC 05-27
   it("leaves the key of a restricted project the reader can't see as plain text", async () => {
-    const tl = project({ key: "TL" });
+    const iy = project({ key: "IY" });
     const context: MarkdownContext = {
       slug: "acme",
       ticketId: "x",
-      projects: [tl],
-      tickets: [ticket({ projectId: tl.header.id, number: 42 })],
+      projects: [iy],
+      tickets: [ticket({ projectId: iy.header.id, number: 42 })],
       attachments: [],
-      keyOf: () => "TL-42",
+      keyOf: () => "IY-42",
     };
     const { container } = renderInRouter(
-      <Markdown text="Blocked by SEC-1 and TL-42." context={context} />,
+      <Markdown text="Blocked by SEC-1 and IY-42." context={context} />,
     );
     await screen.findByText(/Blocked by SEC-1/);
     const chips = [...container.querySelectorAll("[data-ticket-chip]")];
-    expect(chips.map((chip) => chip.textContent)).toEqual(["TL-42"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["IY-42"]);
     expect(container.textContent).toContain("Blocked by SEC-1 and ");
     expect(within(container).queryByRole("link", { name: "SEC-1" })).toBeNull();
   });

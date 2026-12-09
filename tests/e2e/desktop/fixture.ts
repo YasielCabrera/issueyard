@@ -14,12 +14,12 @@ import {
 } from "../../desktop/stack.js";
 import { RenownDouble } from "../../harness/renown/index.js";
 
-/** The stack's ports, which TICKET_LANDIA_TEST_SWITCHBOARD_PORT and TICKET_LANDIA_TEST_CONNECT_PORT move. */
+/** The stack's ports, which ISSUEYARD_TEST_SWITCHBOARD_PORT and ISSUEYARD_TEST_CONNECT_PORT move. */
 export const SWITCHBOARD_PORT = Number(
-  process.env.TICKET_LANDIA_TEST_SWITCHBOARD_PORT ?? 17879,
+  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
 );
 export const CONNECT_PORT = Number(
-  process.env.TICKET_LANDIA_TEST_CONNECT_PORT ?? 16879,
+  process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879,
 );
 
 /** The accounts the double's sign-in page offers. */

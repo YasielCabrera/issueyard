@@ -67,7 +67,7 @@ async function claimed() {
   const claim = await claimPairing(serverUrl(tracker), {
     code,
     did: crypto.did,
-    client: "ticket-landia-mcp",
+    client: "issueyard-mcp",
     clientVersion: "test",
   });
   if ("error" in claim) throw new Error(claim.error);
@@ -96,7 +96,7 @@ beforeAll(async () => {
   restore = useRenownDouble(tracker);
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "solo");
-  await tracker.createProject(alice, workspace, "TL");
+  await tracker.createProject(alice, workspace, "IY");
 }, 60_000);
 
 afterAll(async () => {
@@ -124,7 +124,7 @@ describe("approval", () => {
   // AC 14-15
   it("needs the matching fingerprint, and five wrong ones lock the pairing", async () => {
     const { pairingId, did } = await claimed();
-    await tracker.renown.issue(alice.wallet, did, "ticket-landia-mcp");
+    await tracker.renown.issue(alice.wallet, did, "issueyard-mcp");
     for (let attempt = 1; attempt <= 5; attempt++) {
       const wrong = await approve(pairingId, "00000000");
       expect(wrong.errors[0]?.extensions?.code, `attempt ${attempt}`).toBe(
@@ -178,9 +178,9 @@ describe("revocation", () => {
     });
     agents.push(agent);
     const created = structured<{ ticket: { id: string; ref: string } }>(
-      await callChecked(agent, "tl_ticket_create", {
+      await callChecked(agent, "iy_ticket_create", {
         title: "Before revoke",
-        project: "TL",
+        project: "IY",
       }),
     ).ticket;
     const graphql = async (path: string, query: string) =>
@@ -192,9 +192,9 @@ describe("revocation", () => {
         },
         body: JSON.stringify({ query }),
       });
-    expect(
-      (await graphql("/graphql/ticket-landia", "{ __typename }")).status,
-    ).toBe(200);
+    expect((await graphql("/graphql/issueyard", "{ __typename }")).status).toBe(
+      200,
+    );
     const pushBefore = await graphql(
       "/graphql/r",
       "mutation { pushSyncEnvelopes(envelopes: []) }",
@@ -212,16 +212,16 @@ describe("revocation", () => {
     );
     expect(revoked.errors).toEqual([]);
 
-    const next = await agent.client.callTool("tl_ticket_get", {
+    const next = await agent.client.callTool("iy_ticket_get", {
       ticket: created.ref,
     });
     expect(errorOf(next)).toMatchObject({
       code: "denied",
       details: { reason: "revoked" },
     });
-    expect(
-      (await graphql("/graphql/ticket-landia", "{ __typename }")).status,
-    ).toBe(401);
+    expect((await graphql("/graphql/issueyard", "{ __typename }")).status).toBe(
+      401,
+    );
     const push = await graphql(
       "/graphql/r",
       "mutation { pushSyncEnvelopes(envelopes: []) }",
@@ -235,7 +235,7 @@ describe("revocation", () => {
     const seen = structured<{
       createdBy: string;
       activity: { summary: string }[];
-    }>(await callChecked(witness, "tl_ticket_get", { ticket: created.ref }));
+    }>(await callChecked(witness, "iy_ticket_get", { ticket: created.ref }));
     expect(seen.createdBy).toContain("Claude Code on old-laptop");
     expect(seen.createdBy).toContain("revoked");
     expect(seen.activity[0].summary).toContain("Claude Code on old-laptop");

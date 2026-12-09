@@ -138,7 +138,7 @@ it("restarts an approval under way when asked", async () => {
 });
 
 function routeDeps(claimedBy?: string): HostKeyRouteDeps {
-  const dir = path.join(root, claimedBy ?? "unclaimed", "ticket-landia");
+  const dir = path.join(root, claimedBy ?? "unclaimed", "issueyard");
   mkdirSync(dir, { recursive: true });
   if (claimedBy) {
     writeFileSync(

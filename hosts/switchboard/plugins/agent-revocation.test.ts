@@ -3,8 +3,8 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { refuseRevokedAgents } from "./agent-revocation.js";
 
-const AGENT_KEYS = Symbol.for("ticket-landia.revoked-agent-keys");
-const DEVICE_KEYS = Symbol.for("ticket-landia.refused-device-keys");
+const AGENT_KEYS = Symbol.for("issueyard.revoked-agent-keys");
+const DEVICE_KEYS = Symbol.for("issueyard.refused-device-keys");
 const ALICE = "0xa11ce00000000000000000000000000000000001";
 const BOB = "0xb0b0000000000000000000000000000000000002";
 
@@ -58,7 +58,7 @@ describe("the revocation plugin", () => {
     const refused = await get("/graphql", agent);
     expect(refused.status).toBe(401);
     expect(refused.body).toContain("This agent was revoked");
-    expect((await get("/api/ticket-landia/mcp", agent)).status).toBe(200);
+    expect((await get("/api/issueyard/mcp", agent)).status).toBe(200);
   });
 
   // AC 04-12
@@ -67,8 +67,8 @@ describe("the revocation plugin", () => {
     const laptop = token(ALICE, "did:key:laptop");
     for (const path of [
       "/graphql",
-      "/graphql/ticket-landia",
-      "/api/ticket-landia/mcp",
+      "/graphql/issueyard",
+      "/api/issueyard/mcp",
     ]) {
       const refused = await get(path, laptop);
       expect(refused.status, path).toBe(401);

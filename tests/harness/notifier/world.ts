@@ -30,7 +30,7 @@ export const CAROL = "0xca40100000000000000000000000000000000003";
 export const DAVE = "0xda7e000000000000000000000000000000000004";
 export const AGENT_KEY = "did:key:claude";
 export const WORKSPACE = "ws-1";
-export const PROJECT = "project-tl";
+export const PROJECT = "project-iy";
 export const DRIVE = "drive-ws-1";
 
 const ROSTERS = {
@@ -92,8 +92,8 @@ export async function world(
     repositories: [{ id: "repo-1", owner: "acme", name: "api" }],
   };
   const states = new Map<string, { type: string; state: unknown }>([
-    [WORKSPACE, { type: "ticket-landia/workspace", state: workspace }],
-    [PROJECT, { type: "ticket-landia/project", state: project }],
+    [WORKSPACE, { type: "issueyard/workspace", state: workspace }],
+    [PROJECT, { type: "issueyard/project", state: project }],
     [
       ROSTERS.owners,
       { type: "powerhouse/reactor-group", state: { members: [ALICE] } },
@@ -197,16 +197,16 @@ export async function world(
         ticketDoc as never,
         signed,
       ) as unknown as Doc;
-      const entry = entryOf("ticket-landia/ticket", ticketDoc);
-      publish(ticketDoc.header.id, "ticket-landia/ticket", ticketDoc);
+      const entry = entryOf("issueyard/ticket", ticketDoc);
+      publish(ticketDoc.header.id, "issueyard/ticket", ticketDoc);
       if (!unseen) await engine.onOperations([entry]);
       return entry;
     },
     async plan(action: unknown, signer: string, appKey?: string) {
       const signed = signedBy(action as never, signer, appKey);
       planDoc = PlanV1.reducer(planDoc as never, signed) as unknown as Doc;
-      const entry = entryOf("ticket-landia/plan", planDoc);
-      publish(planDoc.header.id, "ticket-landia/plan", planDoc);
+      const entry = entryOf("issueyard/plan", planDoc);
+      publish(planDoc.header.id, "issueyard/plan", planDoc);
       if (!unseen) await engine.onOperations([entry]);
       return entry;
     },

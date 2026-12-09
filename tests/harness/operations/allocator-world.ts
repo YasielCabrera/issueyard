@@ -17,8 +17,8 @@ import type {
 
 type DispatchedInput = { number: number; projectId: string; replaces?: number };
 
-export const TICKET = "ticket-landia/ticket";
-export const PROJECT = "ticket-landia/project";
+export const TICKET = "issueyard/ticket";
+export const PROJECT = "issueyard/project";
 
 // One database per test file, booted once: a PGlite boot costs about a
 // second of CPU, and inside a test's timeout it is time the allocator under

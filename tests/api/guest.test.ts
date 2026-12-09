@@ -235,7 +235,7 @@ describe("a guest's own client on a plan", () => {
   it("comments, replies and deletes its own comment, and is denied the edit, the review status, a resolve and a reopen", async () => {
     const bot = tracker.switchboard.client;
     const policy = planPolicy(workspace.rosters, workspace.botAddress);
-    const draft = await bot.read.newDocument("ticket-landia/plan", {
+    const draft = await bot.read.newDocument("issueyard/plan", {
       initialState: { auth: policy },
     });
     (draft.state as { auth?: unknown }).auth = policy;
@@ -377,11 +377,11 @@ describe("a guest's agent", () => {
     await tracker.addMember(workspace, dora, "guests");
     expect(
       structured<{ id: string }>(
-        await callChecked(agent, "tl_ticket_get", { ticket: ticketId }),
+        await callChecked(agent, "iy_ticket_get", { ticket: ticketId }),
       ).id,
     ).toBe(ticketId);
 
-    await callChecked(agent, "tl_comment_add", {
+    await callChecked(agent, "iy_comment_add", {
       ticket: ticketId,
       body: "From a guest's agent",
       internal: true,
@@ -390,10 +390,10 @@ describe("a guest's agent", () => {
     expect(comments).toContain("From a guest's agent");
 
     const refusals = [
-      ["tl_ticket_update", { ticket: ticketId, title: "Renamed by agent" }],
-      ["tl_ticket_create", { title: "New by agent", project: "GU" }],
-      ["tl_ticket_move", { ticket: ticketId, project: "GU" }],
-      ["tl_plan_create", { ticket: ticketId, title: "A plan by agent" }],
+      ["iy_ticket_update", { ticket: ticketId, title: "Renamed by agent" }],
+      ["iy_ticket_create", { title: "New by agent", project: "GU" }],
+      ["iy_ticket_move", { ticket: ticketId, project: "GU" }],
+      ["iy_plan_create", { ticket: ticketId, title: "A plan by agent" }],
     ] as const;
     for (const [tool, args] of refusals)
       expect(

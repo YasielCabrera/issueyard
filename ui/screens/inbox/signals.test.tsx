@@ -43,14 +43,14 @@ describe("the count", () => {
     const api = new FakeInboxApi([item({ id: "a" }), item({ id: "b" })]);
     render(effects(api));
     await act(async () => api.push("ws1"));
-    expect(document.title).toBe("(2) ticket-landia");
+    expect(document.title).toBe("(2) Issueyard");
     expect(
       screen.getByLabelText(t("inbox.unreadCount", { count: 2 })).textContent,
     ).toBe("2");
     await act(async () =>
       api.push("ws1", { unread: 120, newestCreatedAt: null }),
     );
-    expect(document.title).toBe("(120) ticket-landia");
+    expect(document.title).toBe("(120) Issueyard");
     expect(
       screen.getByLabelText(t("inbox.unreadCount", { count: 120 })).textContent,
     ).toBe("99+");
@@ -83,10 +83,10 @@ describe("the count", () => {
       </InboxApiProvider>,
     );
     await act(async () => vi.advanceTimersByTimeAsync(10));
-    expect(document.title).toBe("(3) ticket-landia");
+    expect(document.title).toBe("(3) Issueyard");
     unread = 5;
     await act(async () => vi.advanceTimersByTimeAsync(POLL_MS));
-    expect(document.title).toBe("(5) ticket-landia");
+    expect(document.title).toBe("(5) Issueyard");
     expect(
       screen.getByLabelText(t("inbox.unreadCount", { count: 5 })).textContent,
     ).toBe("5");
@@ -135,7 +135,7 @@ describe("desktop notifications", () => {
     );
     expect(FakeNotification.shown).toHaveLength(1);
     const [shown] = FakeNotification.shown;
-    expect(shown.title).toBe("TL-1 · Fix login redirect");
+    expect(shown.title).toBe("IY-1 · Fix login redirect");
     expect(shown.options?.body).toContain("assigned you");
     shown.onclick!();
     expect(go).toHaveBeenCalledWith("/acme/inbox?item=mine");
@@ -156,7 +156,7 @@ describe("desktop notifications", () => {
     );
     expect(FakeNotification.shown).toHaveLength(0);
     unmount();
-    localStorage.removeItem("ticket-landia.desktop-shown");
+    localStorage.removeItem("issueyard.desktop-shown");
     const go = vi.fn();
     render(effects(api, go));
     await act(async () =>

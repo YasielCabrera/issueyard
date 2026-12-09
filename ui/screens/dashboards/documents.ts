@@ -25,7 +25,7 @@ import { useWorkspaceFiles } from "../../lib/workspace-shell.js";
 import { reactorWriter } from "../ticket/writer.js";
 import type { Widget } from "./overview.js";
 
-export const DASHBOARD_TYPE = "ticket-landia/dashboard";
+export const DASHBOARD_TYPE = "issueyard/dashboard";
 
 export type DashboardScopeRef =
   | { kind: "WORKSPACE" }

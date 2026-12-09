@@ -70,8 +70,8 @@ export type InstanceLog = {
   disconnected: boolean;
 };
 
-const LOG_KEY = "__ticketLandiaQ31Instances";
-const DB_KEY = "__ticketLandiaQ31Db";
+const LOG_KEY = "__issueyardQ31Instances";
+const DB_KEY = "__issueyardQ31Db";
 
 /** The namespace handle the factory opened, for the spike script to read. */
 export function namespaceHandle(): IRelationalDb<DB> | undefined {
@@ -129,7 +129,7 @@ export class Q31Work extends RelationalDbProcessor<DB> {
   ) {
     super(
       namespace,
-      { documentType: ["ticket-landia/spike"], branch: ["main"] },
+      { documentType: ["issueyard/spike"], branch: ["main"] },
       db,
       driveId,
     );
@@ -198,7 +198,7 @@ export class Q31Work extends RelationalDbProcessor<DB> {
         return;
       }
       for (const { operation, context } of operations) {
-        if (context.documentType !== "ticket-landia/spike") continue;
+        if (context.documentType !== "issueyard/spike") continue;
         const drive = await this.driveOf(context.documentId);
         const claimed = await this.relationalDb
           .transaction()

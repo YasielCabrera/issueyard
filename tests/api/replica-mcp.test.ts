@@ -21,7 +21,7 @@ let alice: TestIdentity;
 let workspace: TrackerWorkspace;
 
 const mcp = async () =>
-  fetch(`${tracker.switchboard.url}/api/ticket-landia-test-package/mcp`, {
+  fetch(`${tracker.switchboard.url}/api/issueyard-test-package/mcp`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

@@ -11,16 +11,16 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       "tests/fixtures/plan-anchors/**",
-      ...(process.env.TICKET_LANDIA_STAGING ? [] : ["**/*.staging.*"]),
+      ...(process.env.ISSUEYARD_STAGING ? [] : ["**/*.staging.*"]),
     ],
     tags: [
       {
         name: "slow",
         description:
-          'Too long for CI\'s two-minute budget (AGENTS.md, "CI under two minutes"). TICKET_LANDIA_SKIP_SLOW=1 skips it.',
+          'Too long for CI\'s two-minute budget (AGENTS.md, "CI under two minutes"). ISSUEYARD_SKIP_SLOW=1 skips it.',
       },
     ],
-    ...(process.env.TICKET_LANDIA_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
+    ...(process.env.ISSUEYARD_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
     // GitHub's runners have two cores, where Vitest's default is one worker.
     // Two workers share them, so a test that does real work runs at half
     // speed there. `pnpm test` also runs two workers next to the stacks the

@@ -59,7 +59,7 @@ export function httpAgentsApi(options: {
   openWindow?: (url: string) => void;
 }): AgentsApi {
   const fetchFn = options.fetch ?? ((...args) => fetch(...args));
-  const routes = `${options.origin}/api/ticket-landia`;
+  const routes = `${options.origin}/api/issueyard`;
   const headers = async () => {
     const token = await options.token();
     return {
@@ -97,7 +97,7 @@ export function httpAgentsApi(options: {
     refuseWhenOutdated(query);
     let response: Response;
     try {
-      response = await fetchFn(`${options.origin}/graphql/ticket-landia`, {
+      response = await fetchFn(`${options.origin}/graphql/issueyard`, {
         method: "POST",
         headers: await headers(),
         body: JSON.stringify({ query, variables }),

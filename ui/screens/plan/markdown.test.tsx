@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, screen } from "@testing-library/react";
-import { locatePlanAnchor, planThreads } from "@ticket-landia/plan-anchors";
+import { locatePlanAnchor, planThreads } from "@issueyard/plan-anchors";
 import { afterEach, describe, expect, it } from "vitest";
 import { ticketKey } from "../../lib/workspace.js";
 import { project, ticket } from "../testing/documents.js";
@@ -14,14 +14,14 @@ afterEach(cleanup);
 const REF = "attachment://v1:abc";
 
 function context(): MarkdownContext {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   return {
     slug: "acme",
     ticketId: "x",
-    projects: [tl],
-    tickets: [ticket({ projectId: tl.header.id, number: 42 })],
+    projects: [iy],
+    tickets: [ticket({ projectId: iy.header.id, number: 42 })],
     attachments: [{ ref: REF, name: "a.png", mimeType: "image/png" }],
-    keyOf: (t) => ticketKey("TL", t.state.global.number, t.header.id),
+    keyOf: (t) => ticketKey("IY", t.state.global.number, t.header.id),
   };
 }
 

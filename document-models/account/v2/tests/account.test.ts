@@ -55,9 +55,9 @@ describe("INIT_ACCOUNT and SET_HOME", () => {
   it("changes the home", () => {
     const document = reducer(
       initialized(),
-      actions.setHome({ homeUrl: "https://tl.example.com", at }),
+      actions.setHome({ homeUrl: "https://iy.example.com", at }),
     );
-    expect(document.state.global.homeUrl).toBe("https://tl.example.com");
+    expect(document.state.global.homeUrl).toBe("https://iy.example.com");
   });
 });
 
@@ -85,7 +85,7 @@ describe("memberships", () => {
         workspaceId: "acme",
         slug: "acme-inc",
         name: "Acme Inc",
-        ownerUrl: "https://tl.example.com",
+        ownerUrl: "https://iy.example.com",
         at,
       }),
       actions.updateMembership({ workspaceId: "acme", at }),
@@ -93,7 +93,7 @@ describe("memberships", () => {
     expect(document.state.global.memberships[0]).toMatchObject({
       slug: "acme-inc",
       name: "Acme Inc",
-      ownerUrl: "https://tl.example.com",
+      ownerUrl: "https://iy.example.com",
     });
     document = reducer(
       document,

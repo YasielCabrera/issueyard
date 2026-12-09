@@ -29,10 +29,10 @@ const NOW = new Date("2026-12-01T13:00:00.000Z");
 function show(
   members: { address: string; handle: string; displayName?: string | null }[],
 ) {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const document = apply(
     Ticket,
-    ticket({ projectId: tl.header.id, number: 7, by: ALICE }),
+    ticket({ projectId: iy.header.id, number: 7, by: ALICE }),
     [
       Ticket.actions.addComment({
         id: "c1",
@@ -45,7 +45,7 @@ function show(
   );
   renderTicket({
     ticket: document,
-    projects: [tl],
+    projects: [iy],
     workspace: workspace({ members }),
     wide: true,
     now: NOW,

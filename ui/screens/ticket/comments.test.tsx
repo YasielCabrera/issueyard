@@ -32,10 +32,10 @@ async function setup(role: "owner" | "member" = "owner") {
       { address: BOB, handle: "bob" },
     ],
   });
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const harness = renderTicket({
-    ticket: ticket({ projectId: tl.header.id, number: 7 }),
-    projects: [tl],
+    ticket: ticket({ projectId: iy.header.id, number: 7 }),
+    projects: [iy],
     workspace: ws,
     role,
   });

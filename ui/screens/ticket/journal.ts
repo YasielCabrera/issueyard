@@ -20,7 +20,7 @@ export type JournalEntry = {
   dismissed?: boolean;
 };
 
-const KEY = "ticket-landia:journal";
+const KEY = "issueyard:journal";
 const KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 let entries: JournalEntry[] | undefined;
 const listeners = new Set<() => void>();

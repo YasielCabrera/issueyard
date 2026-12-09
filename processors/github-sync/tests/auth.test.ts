@@ -243,11 +243,11 @@ describe("connections", () => {
         world.github.resolveHost,
       ),
     ).rejects.toMatchObject({ code: "HOST_NOT_ALLOWED" });
-    process.env.TICKET_LANDIA_DESKTOP = "1";
+    process.env.ISSUEYARD_DESKTOP = "1";
     try {
       await expect(
         assertSecretRefAllowed(
-          "env:TICKET_LANDIA_GITHUB_PRIVATE_KEY",
+          "env:ISSUEYARD_GITHUB_PRIVATE_KEY",
           "github.com",
           world.github.resolveHost,
         ),
@@ -260,7 +260,7 @@ describe("connections", () => {
         ),
       ).resolves.toBeUndefined();
     } finally {
-      delete process.env.TICKET_LANDIA_DESKTOP;
+      delete process.env.ISSUEYARD_DESKTOP;
     }
     const store = world.service.sources.store;
     await expect(
@@ -275,7 +275,7 @@ describe("connections", () => {
     ).rejects.toBeInstanceOf(GitHubError);
     // A grant row that names a refused reference never becomes a connection.
     for (const [secretRef, host, code] of [
-      ["env:TICKET_LANDIA_GITHUB_PRIVATE_KEY", "github.com", "ENV_NOT_ALLOWED"],
+      ["env:ISSUEYARD_GITHUB_PRIVATE_KEY", "github.com", "ENV_NOT_ALLOWED"],
       ["anything", "169.254.169.254", "HOST_NOT_ALLOWED"],
     ]) {
       const grantId = `grant-${code}`;

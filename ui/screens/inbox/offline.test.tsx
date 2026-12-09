@@ -29,7 +29,7 @@ const shared: WorkspaceData = {
   driveId: "drive",
   slug: "acme",
   workspace: workspace({ members: [] }),
-  projects: [project({ key: "TL" })],
+  projects: [project({ key: "IY" })],
   tickets: [],
   plans: [],
   me: ALICE,
@@ -57,10 +57,10 @@ describe("the inbox when the owner can't be reached", () => {
   it("shows the list it loaded last, read-only under a banner, also after a reload, and works again once reconnected", async () => {
     const api = new FakeInboxApi([
       item({ id: "a" }),
-      item({ id: "b", ticketId: "t2", ticketKey: "TL-2", ticketTitle: "Two" }),
+      item({ id: "b", ticketId: "t2", ticketKey: "IY-2", ticketTitle: "Two" }),
     ]);
     const first = page(api);
-    await screen.findByText(/TL-2 Two/);
+    await screen.findByText(/IY-2 Two/);
     await waitFor(async () =>
       expect(await loadInbox(ALICE, workspaceId)).toBeDefined(),
     );
@@ -71,7 +71,7 @@ describe("the inbox when the owner can't be reached", () => {
     api.calls.length = 0;
     page(api, "a");
     expect(await screen.findByText(t("inbox.offline"))).toBeTruthy();
-    expect(screen.getByText(/TL-2 Two/)).toBeTruthy();
+    expect(screen.getByText(/IY-2 Two/)).toBeTruthy();
     expect(document.querySelector('[data-item="a"]')).toBeTruthy();
     for (const button of screen.getAllByRole("button", {
       name: t("inbox.action.markRead"),

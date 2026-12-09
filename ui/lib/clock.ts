@@ -1,5 +1,5 @@
 /**
- * The time every non-reducer piece of ticket-landia reads (16 "Shared
+ * The time every non-reducer piece of issueyard reads (16 "Shared
  * harnesses"). Product code takes a `Clock`; tests pass the harness's
  * `TestClock` (tests/harness/clock), which has the same shape.
  */

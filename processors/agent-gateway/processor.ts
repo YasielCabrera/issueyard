@@ -34,7 +34,7 @@ export class AgentGateway extends RelationalDbProcessor<DB> {
   ): Promise<void> {
     this.watch.onOperations(
       operations.filter(
-        (entry) => entry.context.documentType === "ticket-landia/ticket",
+        (entry) => entry.context.documentType === "issueyard/ticket",
       ),
     );
     for (const entry of operations) {

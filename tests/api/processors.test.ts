@@ -100,7 +100,7 @@ describe("processors", () => {
     const index = records[0].processor as TicketIndex;
     const history = [
       docs.initWorkspace(),
-      docs.initProject("p1", "TL"),
+      docs.initProject("p1", "IY"),
       docs.initTicket("t1", "p1"),
       docs.ticketOp("t1", "SET_TITLE", (s) => (s.title = "Renamed")),
       docs.assignNumber("t1", 1),
@@ -170,7 +170,7 @@ describe("processors", () => {
       for (const processor of [...indexes, ...allocators])
         await processor.onOperations(entries);
     };
-    await deliver([docs.initWorkspace(), docs.initProject("p1", "TL")]);
+    await deliver([docs.initWorkspace(), docs.initProject("p1", "IY")]);
     await deliver([docs.initTicket("t1", "p1")]);
     const assigned = dispatched.filter(
       (action) => action.type === "ASSIGN_NUMBER",
@@ -211,7 +211,7 @@ describe("processors", () => {
       [...spec.matchAll(/^\| `([a-z_]+)` \| /gm)].map((match) => match[1]),
     );
     const read = new Set<string>();
-    const resolverFiles = readdirSync(join(REPO, "subgraphs/ticket-landia"))
+    const resolverFiles = readdirSync(join(REPO, "subgraphs/issueyard"))
       .filter((file) => file.endsWith(".ts") && !/\.test\.ts$/.test(file))
       .sort();
     expect(resolverFiles).toEqual(
@@ -219,7 +219,7 @@ describe("processors", () => {
     );
     for (const file of resolverFiles) {
       const source = readFileSync(
-        join(REPO, "subgraphs/ticket-landia", file),
+        join(REPO, "subgraphs/issueyard", file),
         "utf8",
       );
       for (const match of source.matchAll(
@@ -235,7 +235,7 @@ describe("processors", () => {
     const moveModules = ["move-forget.ts", "move-transfer.ts"];
     for (const file of resolverFiles.filter((f) => !moveModules.includes(f))) {
       const source = readFileSync(
-        join(REPO, "subgraphs/ticket-landia", file),
+        join(REPO, "subgraphs/issueyard", file),
         "utf8",
       );
       expect(source, file).not.toMatch(/insertInto|updateTable|deleteFrom/);

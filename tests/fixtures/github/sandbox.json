@@ -3,7 +3,7 @@
   "exchanges": [
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues?direction=asc&page=1&per_page=100&sort=created&state=open",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues?direction=asc&page=1&per_page=100&sort=created&state=open",
       "bodyHash": "",
       "status": 200,
       "headers": {
@@ -12,12 +12,12 @@
       },
       "body": [
         {
-          "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1",
-          "repository_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox",
-          "labels_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/labels{/name}",
-          "comments_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/comments",
-          "events_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/events",
-          "html_url": "https://github.com/YasielCabrera/ticket-landia-sandbox/issues/1",
+          "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1",
+          "repository_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox",
+          "labels_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/labels{/name}",
+          "comments_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/comments",
+          "events_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/events",
+          "html_url": "https://github.com/YasielCabrera/issueyard-sandbox/issues/1",
           "id": 6783881962,
           "node_id": "I_kwDOWGM9zc8AAAABlFnS6g",
           "number": 1,
@@ -47,7 +47,7 @@
             {
               "id": 13336058000,
               "node_id": "LA_kwDOWGM9zc8AAAADGuQYkA",
-              "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/labels/staging",
+              "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/labels/staging",
               "name": "staging",
               "color": "ededed",
               "default": false,
@@ -87,7 +87,7 @@
           "body": "An open issue the nightly suite imports.",
           "closed_by": null,
           "reactions": {
-            "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/reactions",
+            "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/reactions",
             "total_count": 0,
             "+1": 0,
             "-1": 0,
@@ -98,18 +98,18 @@
             "rocket": 0,
             "eyes": 0
           },
-          "timeline_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/timeline",
+          "timeline_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/timeline",
           "performed_via_github_app": null,
           "state_reason": null,
           "pinned_comment": null
         },
         {
-          "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6",
-          "repository_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox",
-          "labels_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/labels{/name}",
-          "comments_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/comments",
-          "events_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/events",
-          "html_url": "https://github.com/YasielCabrera/ticket-landia-sandbox/issues/6",
+          "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6",
+          "repository_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox",
+          "labels_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/labels{/name}",
+          "comments_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/comments",
+          "events_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/events",
+          "html_url": "https://github.com/YasielCabrera/issueyard-sandbox/issues/6",
           "id": 6784460071,
           "node_id": "I_kwDOWGM9zc8AAAABlGKlJw",
           "number": 6,
@@ -167,7 +167,7 @@
           "body": "Its title is edited on GitHub by the nightly suite.",
           "closed_by": null,
           "reactions": {
-            "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/reactions",
+            "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/reactions",
             "total_count": 0,
             "+1": 0,
             "-1": 0,
@@ -178,7 +178,7 @@
             "rocket": 0,
             "eyes": 0
           },
-          "timeline_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/timeline",
+          "timeline_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/timeline",
           "performed_via_github_app": null,
           "state_reason": null,
           "pinned_comment": null
@@ -187,7 +187,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues?direction=asc&page=1&per_page=100&sort=updated&state=all",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues?direction=asc&page=1&per_page=100&sort=updated&state=all",
       "bodyHash": "",
       "status": 200,
       "headers": {
@@ -196,12 +196,12 @@
       },
       "body": [
         {
-          "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6",
-          "repository_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox",
-          "labels_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/labels{/name}",
-          "comments_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/comments",
-          "events_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/events",
-          "html_url": "https://github.com/YasielCabrera/ticket-landia-sandbox/issues/6",
+          "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6",
+          "repository_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox",
+          "labels_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/labels{/name}",
+          "comments_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/comments",
+          "events_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/events",
+          "html_url": "https://github.com/YasielCabrera/issueyard-sandbox/issues/6",
           "id": 6784460071,
           "node_id": "I_kwDOWGM9zc8AAAABlGKlJw",
           "number": 6,
@@ -259,7 +259,7 @@
           "body": "Its title is edited on GitHub by the nightly suite.",
           "closed_by": null,
           "reactions": {
-            "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/reactions",
+            "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/reactions",
             "total_count": 0,
             "+1": 0,
             "-1": 0,
@@ -270,7 +270,7 @@
             "rocket": 0,
             "eyes": 0
           },
-          "timeline_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/timeline",
+          "timeline_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/timeline",
           "performed_via_github_app": null,
           "state_reason": null,
           "pinned_comment": null
@@ -279,7 +279,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues/comments?direction=asc&page=1&per_page=100&sort=updated",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues/comments?direction=asc&page=1&per_page=100&sort=updated",
       "bodyHash": "",
       "status": 200,
       "headers": {
@@ -290,7 +290,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/pulls?direction=desc&page=1&per_page=50&sort=updated&state=all",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/pulls?direction=desc&page=1&per_page=50&sort=updated&state=all",
       "bodyHash": "",
       "status": 200,
       "headers": {
@@ -301,7 +301,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues?page=1&per_page=100&state=open",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues?page=1&per_page=100&state=open",
       "bodyHash": "",
       "status": 200,
       "headers": {
@@ -310,12 +310,12 @@
       },
       "body": [
         {
-          "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6",
-          "repository_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox",
-          "labels_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/labels{/name}",
-          "comments_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/comments",
-          "events_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/events",
-          "html_url": "https://github.com/YasielCabrera/ticket-landia-sandbox/issues/6",
+          "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6",
+          "repository_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox",
+          "labels_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/labels{/name}",
+          "comments_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/comments",
+          "events_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/events",
+          "html_url": "https://github.com/YasielCabrera/issueyard-sandbox/issues/6",
           "id": 6784460071,
           "node_id": "I_kwDOWGM9zc8AAAABlGKlJw",
           "number": 6,
@@ -373,7 +373,7 @@
           "body": "Its title is edited on GitHub by the nightly suite.",
           "closed_by": null,
           "reactions": {
-            "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/reactions",
+            "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/reactions",
             "total_count": 0,
             "+1": 0,
             "-1": 0,
@@ -384,18 +384,18 @@
             "rocket": 0,
             "eyes": 0
           },
-          "timeline_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/timeline",
+          "timeline_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/timeline",
           "performed_via_github_app": null,
           "state_reason": null,
           "pinned_comment": null
         },
         {
-          "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1",
-          "repository_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox",
-          "labels_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/labels{/name}",
-          "comments_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/comments",
-          "events_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/events",
-          "html_url": "https://github.com/YasielCabrera/ticket-landia-sandbox/issues/1",
+          "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1",
+          "repository_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox",
+          "labels_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/labels{/name}",
+          "comments_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/comments",
+          "events_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/events",
+          "html_url": "https://github.com/YasielCabrera/issueyard-sandbox/issues/1",
           "id": 6783881962,
           "node_id": "I_kwDOWGM9zc8AAAABlFnS6g",
           "number": 1,
@@ -425,7 +425,7 @@
             {
               "id": 13336058000,
               "node_id": "LA_kwDOWGM9zc8AAAADGuQYkA",
-              "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/labels/staging",
+              "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/labels/staging",
               "name": "staging",
               "color": "ededed",
               "default": false,
@@ -465,7 +465,7 @@
           "body": "An open issue the nightly suite imports.",
           "closed_by": null,
           "reactions": {
-            "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/reactions",
+            "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/reactions",
             "total_count": 0,
             "+1": 0,
             "-1": 0,
@@ -476,7 +476,7 @@
             "rocket": 0,
             "eyes": 0
           },
-          "timeline_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/1/timeline",
+          "timeline_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/1/timeline",
           "performed_via_github_app": null,
           "state_reason": null,
           "pinned_comment": null
@@ -485,7 +485,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues?direction=asc&page=1&per_page=100&sort=updated&state=all",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues?direction=asc&page=1&per_page=100&sort=updated&state=all",
       "bodyHash": "",
       "status": 304,
       "headers": {
@@ -494,7 +494,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues/comments?direction=asc&page=1&per_page=100&sort=updated",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues/comments?direction=asc&page=1&per_page=100&sort=updated",
       "bodyHash": "",
       "status": 304,
       "headers": {
@@ -503,7 +503,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/pulls?direction=desc&page=1&per_page=50&sort=updated&state=all",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/pulls?direction=desc&page=1&per_page=50&sort=updated&state=all",
       "bodyHash": "",
       "status": 304,
       "headers": {
@@ -512,7 +512,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues?direction=asc&page=1&per_page=100&sort=updated&state=all",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues?direction=asc&page=1&per_page=100&sort=updated&state=all",
       "bodyHash": "",
       "status": 200,
       "headers": {
@@ -521,12 +521,12 @@
       },
       "body": [
         {
-          "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6",
-          "repository_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox",
-          "labels_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/labels{/name}",
-          "comments_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/comments",
-          "events_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/events",
-          "html_url": "https://github.com/YasielCabrera/ticket-landia-sandbox/issues/6",
+          "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6",
+          "repository_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox",
+          "labels_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/labels{/name}",
+          "comments_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/comments",
+          "events_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/events",
+          "html_url": "https://github.com/YasielCabrera/issueyard-sandbox/issues/6",
           "id": 6784460071,
           "node_id": "I_kwDOWGM9zc8AAAABlGKlJw",
           "number": 6,
@@ -584,7 +584,7 @@
           "body": "Its title is edited on GitHub by the nightly suite.",
           "closed_by": null,
           "reactions": {
-            "url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/reactions",
+            "url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/reactions",
             "total_count": 0,
             "+1": 0,
             "-1": 0,
@@ -595,7 +595,7 @@
             "rocket": 0,
             "eyes": 0
           },
-          "timeline_url": "https://api.github.com/repos/YasielCabrera/ticket-landia-sandbox/issues/6/timeline",
+          "timeline_url": "https://api.github.com/repos/YasielCabrera/issueyard-sandbox/issues/6/timeline",
           "performed_via_github_app": null,
           "state_reason": null,
           "pinned_comment": null
@@ -604,7 +604,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/issues/comments?direction=asc&page=1&per_page=100&sort=updated",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/issues/comments?direction=asc&page=1&per_page=100&sort=updated",
       "bodyHash": "",
       "status": 304,
       "headers": {
@@ -613,7 +613,7 @@
     },
     {
       "method": "GET",
-      "key": "/repos/YasielCabrera/ticket-landia-sandbox/pulls?direction=desc&page=1&per_page=50&sort=updated&state=all",
+      "key": "/repos/YasielCabrera/issueyard-sandbox/pulls?direction=desc&page=1&per_page=50&sort=updated&state=all",
       "bodyHash": "",
       "status": 304,
       "headers": {
@@ -623,7 +623,7 @@
   ],
   "meta": {
     "owner": "YasielCabrera",
-    "name": "ticket-landia-sandbox",
+    "name": "issueyard-sandbox",
     "githubRepoId": 1482898893,
     "runGitHubIssue": 6,
     "editedTitle": "staging: edit renamed 1796357470313"

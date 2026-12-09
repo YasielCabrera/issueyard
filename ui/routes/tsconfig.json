@@ -23,9 +23,7 @@
       "scalars/*": ["../../scalars/*/index.ts"],
       "subgraphs": ["../../subgraphs/index.ts"],
       "subgraphs/*": ["../../subgraphs/*/index.ts"],
-      "@ticket-landia/plan-anchors": [
-        "../../packages/plan-anchors/src/index.ts"
-      ],
+      "@issueyard/plan-anchors": ["../../packages/plan-anchors/src/index.ts"],
       "@powerhousedao/connect/route-tree": ["../../.ph/ui/routes.gen.ts"],
       "@powerhousedao/connect-core/route-tree": ["../../.ph/ui/routes.gen.ts"]
     }

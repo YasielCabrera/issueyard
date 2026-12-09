@@ -1,7 +1,7 @@
 // @ts-check
 // The desktop bootstrap (spec 15 "Desktop bootstrap"): per-install secrets,
-// the admin from the install record, the TICKET_LANDIA_DESKTOP signal the
-// ticket-landia subgraph registers its claim route on, and the Switchboard's
+// the admin from the install record, the ISSUEYARD_DESKTOP signal the
+// issueyard subgraph registers its claim route on, and the Switchboard's
 // own Renown instance, which that subgraph's host-key route signs in.
 //
 // Powerhouse parses the Switchboard config from the environment before any
@@ -32,12 +32,12 @@ import { z } from "zod";
  * login on this instance changes the user its signer signs as while the
  * Switchboard runs (spec 15 "Desktop bootstrap", step 8).
  */
-export const HOST_RENOWN = Symbol.for("ticket-landia.host-renown");
+export const HOST_RENOWN = Symbol.for("issueyard.host-renown");
 
 /** The two per-install secrets, by keychain item. */
 export const SECRETS = {
-  attachmentSigning: { item: "ticket-landia/attachment-signing", bytes: 48 },
-  tokenKey: { item: "ticket-landia/token-key", bytes: 32 },
+  attachmentSigning: { item: "issueyard/attachment-signing", bytes: 48 },
+  tokenKey: { item: "issueyard/token-key", bytes: 32 },
 };
 
 /**
@@ -55,7 +55,7 @@ export const SECRETS = {
  */
 
 /**
- * `${userData}/.ph/ticket-landia/version.json`: which release last started
+ * `${userData}/.ph/issueyard/version.json`: which release last started
  * on these stores, kept apart from the install record because the claim
  * route creates that file exclusively.
  * @typedef {object} ReleaseRecord
@@ -70,13 +70,9 @@ export const SECRETS = {
  * @property {(message: string) => void} warn
  */
 
-/** `${userData}/.ph/ticket-landia`, the folder of the install record and the fallback secrets file. */
+/** `${userData}/.ph/issueyard`, the folder of the install record and the fallback secrets file. */
 export function installDir(env = process.env) {
-  return path.join(
-    env.PH_USER_DATA_DIR || process.cwd(),
-    ".ph",
-    "ticket-landia",
-  );
+  return path.join(env.PH_USER_DATA_DIR || process.cwd(), ".ph", "issueyard");
 }
 
 /**
@@ -345,19 +341,19 @@ export function ensureSecrets(store, fresh) {
 }
 
 /**
- * The port an override asks for: `TICKET_LANDIA_SWITCHBOARD_PORT`, else
+ * The port an override asks for: `ISSUEYARD_SWITCHBOARD_PORT`, else
  * `port` in the install record.
  * @param {NodeJS.ProcessEnv} env
  * @param {InstallRecord | null} record
  * @returns {number | undefined}
  */
 export function requestedPort(env, record) {
-  const fromEnv = env.TICKET_LANDIA_SWITCHBOARD_PORT;
+  const fromEnv = env.ISSUEYARD_SWITCHBOARD_PORT;
   if (fromEnv !== undefined && fromEnv !== "") {
     const port = Number(fromEnv);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error(
-        `TICKET_LANDIA_SWITCHBOARD_PORT must be a port number, not "${fromEnv}"`,
+        `ISSUEYARD_SWITCHBOARD_PORT must be a port number, not "${fromEnv}"`,
       );
     }
     return port;
@@ -412,11 +408,11 @@ export function bootstrap({
   }
 
   config.attachments.urlSigningSecret = secrets.attachmentSigning;
-  env.TICKET_LANDIA_TOKEN_KEY = secrets.tokenKey;
-  env.TICKET_LANDIA_DESKTOP = "1";
+  env.ISSUEYARD_TOKEN_KEY = secrets.tokenKey;
+  env.ISSUEYARD_DESKTOP = "1";
   // The Renown the read model asks before it falls back to the credentials
-  // it kept (subgraphs/ticket-landia/renown-read-model.ts).
-  env.TICKET_LANDIA_RENOWN_URL = config.auth.renown?.url ?? "";
+  // it kept (subgraphs/issueyard/renown-read-model.ts).
+  env.ISSUEYARD_RENOWN_URL = config.auth.renown?.url ?? "";
 
   const record = readInstallRecord(dir);
   if (record?.address) {
@@ -480,20 +476,20 @@ export const configSchema = z.strictObject({
 
 /**
  * The entry's `config.connectPort` is the Connect member's pinned port, the
- * origin the claim route accepts. `TICKET_LANDIA_CONNECT_PORT` wins, for a
+ * origin the claim route accepts. `ISSUEYARD_CONNECT_PORT` wins, for a
  * stack started with `--connect-port`.
  * @param {BootstrapPluginConfig} config
  * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: BootstrapLogger }) => Promise<void> }, BootstrapPluginConfig>}
  */
 export default (config) => ({
-  name: "ticket-landia-bootstrap",
+  name: "issueyard-bootstrap",
   appliesTo: "switchboard",
   enforce: "pre",
   configSchema,
   hooks: {
     transformServerOptions: async (options, ctx) => {
       const dir = installDir();
-      process.env.TICKET_LANDIA_CONNECT_PORT ||= String(config.connectPort);
+      process.env.ISSUEYARD_CONNECT_PORT ||= String(config.connectPort);
       bootstrap({
         dir,
         env: process.env,

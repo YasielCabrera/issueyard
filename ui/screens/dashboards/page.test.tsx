@@ -306,7 +306,7 @@ describe("Overview", () => {
 
   // AC 11-28
   it("lays a project's Overview out with and without cycles", async () => {
-    renderDashboards({ dashboardId: "overview", projectKey: "TL" });
+    renderDashboards({ dashboardId: "overview", projectKey: "IY" });
     await screen.findByRole("region", { name: t("dashboards.overview.open") });
     let by = byId();
     expect(by["overview-breakdown"]).toBeDefined();
@@ -317,11 +317,11 @@ describe("Overview", () => {
     const data = (await import("../../../tests/views/fixture.js")).workspace;
     renderDashboards({
       dashboardId: "overview",
-      projectKey: "TL",
+      projectKey: "IY",
       data: {
         ...data,
         projects: data.projects.map((p) =>
-          p.key === "TL"
+          p.key === "IY"
             ? { ...p, features: { ...p.features, cycles: true } }
             : p,
         ),
@@ -580,7 +580,7 @@ describe("Tabs", () => {
         dashboardDocument("d1", { name: "First", position: 1 }),
         dashboardDocument("p1", {
           name: "Elsewhere",
-          scope: { kind: "PROJECT", projectId: "project-tl" },
+          scope: { kind: "PROJECT", projectId: "project-iy" },
         }),
       ],
       dashboardId: "d1",

@@ -8,7 +8,7 @@ import { createRng } from "./rng.js";
 export const SEED_EPOCH_MS = Date.parse("2026-01-01T00:00:00.000Z");
 
 /** The M0 throwaway model, by type id. The seed never imports the model itself. */
-export const SPIKE_DOCUMENT_TYPE = "ticket-landia/spike";
+export const SPIKE_DOCUMENT_TYPE = "issueyard/spike";
 
 /**
  * Gives a new v2-required document this creation time and nonce, and the id

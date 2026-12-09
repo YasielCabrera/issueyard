@@ -1,27 +1,27 @@
 {
-  "ticket-landia/account": {
+  "issueyard/account": {
     "1": "e289576591890bbd0ba6ce93419f58c20bd956b73a7718a4ee9e2ee2d6e18997",
     "2": "bc77e60c4c58bfcb5a2ce9b35bbf95f112f985760bbe8c4d388097b484cde636"
   },
-  "ticket-landia/dashboard": {
+  "issueyard/dashboard": {
     "1": "b3ea3e3dfa47697a5189b60ce3aa684ad770286a3b76c442ee0f9c5342043c75"
   },
-  "ticket-landia/initiative": {
+  "issueyard/initiative": {
     "1": "758fe833c00b0894426fd539e73af803f7f73d0b29b0bd657e5ca06d1a0edb01"
   },
-  "ticket-landia/plan": {
+  "issueyard/plan": {
     "1": "fffd9e03511c0b3baf72b3d4ad5acbe6f938318e2970312e801ec9e59bdfe5dd"
   },
-  "ticket-landia/project": {
-    "1": "17c0dc503f4bd01fc8f28bf70ca55cb3e07cbf6b13a59b46372c1255d6dbeda6"
+  "issueyard/project": {
+    "1": "5f434254d787bcdd734121c63d25f3d6bbb46f0c7c298fbd9496701e56b6d6b1"
   },
-  "ticket-landia/ticket": {
-    "1": "31b2017c61516b074570b7b5d96ce3584f4183962dcb8e1e0e9425b39c915311"
+  "issueyard/ticket": {
+    "1": "239be0a42b231cae48b702bef42ee82d6ba9c88613d324132ed7f2e1abf33c58"
   },
-  "ticket-landia/view": {
+  "issueyard/view": {
     "1": "02eddac3f690b038cc3aff0565ffd8be3d1ae3aa3bd78ccdb0e1d192c8e01b04"
   },
-  "ticket-landia/workspace": {
+  "issueyard/workspace": {
     "1": "b1f3e726be960210e59b4e5d85016fb86257ca7c7c15f847a2384dae08ab3d50"
   }
 }

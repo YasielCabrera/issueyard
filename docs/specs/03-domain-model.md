@@ -69,7 +69,7 @@ type Assignee {
 
 **The workspace's bot key** is `workspace.switchboard.appKey`. An operation timestamped before the `replacedAt` of a `workspace.formerSwitchboards` entry is also the bot's when it carries that entry's `appKey`, so operations signed before a workspace move or a key rotation keep their meaning. Every check that asks "did the bot sign this" uses this rule: `ActorKind`, the forged-operation check ([14 §4](14-security.md#4-authorization-invariants)) and the ownership check of the authoritative processors, which compares only the current key ([02](02-architecture.md#roles-a-switchboard-plays)).
 
-## Workspace (`ticket-landia/workspace`)
+## Workspace (`issueyard/workspace`)
 
 One per workspace drive.
 
@@ -108,7 +108,7 @@ type AgentEntry {
   id: OID! label: String! appKey: String! onBehalfOf: EthereumAddress!
   access: AgentAccess!          # READ_ONLY | TICKETS
   mayPostToGitHub: Boolean!     # non-internal comments, publishing, and edits to the synced fields of a tracked TWO_WAY ticket; default false (P26, P38)
-  client: String                # e.g. "ticket-landia-mcp"
+  client: String                # e.g. "issueyard-mcp"
   defaultProjectId: PHID
   createdAt: DateTime! expiresAt: DateTime revokedAt: DateTime
 }
@@ -130,7 +130,7 @@ Operations marked bot run through index-subgraph mutations that check the caller
 
 Agent operations are specified in [10](10-agent-api.md); creation flows in [02](02-architecture.md#creating-workspaces-and-projects).
 
-## Project (`ticket-landia/project`)
+## Project (`issueyard/project`)
 
 One per project.
 
@@ -220,7 +220,7 @@ Deletions that leave references behind are cleaned up by the automation job, whi
 
 `SET_SYNC_STATUS` is written only when a repository's `lastError` changes: it appears, its text changes, or it clears. `lastSyncedAt` and `openGitHubIssueCount` are recorded with it, as of that moment. The live last sync and open-issue count come from the github-sync status route ([08](08-github-sync.md#idempotency)). The project document's state has nothing that grows with its tickets, and no operation is written per ticket created or per poll, so its growth budget holds for any number of tickets (D9).
 
-## Ticket (`ticket-landia/ticket`)
+## Ticket (`issueyard/ticket`)
 
 One per ticket. Validation limits and error names are in [05](05-tickets.md#fields-and-validation).
 
@@ -322,14 +322,14 @@ Rules that cross operations:
 - `EDIT_COMMENT` and `DELETE_COMMENT` are allowed only when the signer's address equals the comment's `author.address`. GitHub-originated comments, edits and deletions use the bot-only `IMPORT_REMOTE_COMMENT`, `APPLY_REMOTE_COMMENT_EDIT` and `APPLY_REMOTE_COMMENT_DELETE`; an imported comment's `author` is the bot actor with `githubLogin` set. Admin moderation of other people's comments is a backlog item.
 - `MOVE_TO_PROJECT` works only between projects in the same drive. It moves `number`, when set, into `formerNumbers` with reason `MOVED`, clears `number` and `cycleId`, keeps `initiativeId`, sets `parentId` from the input (the client passes the parent's id when the parent moves in the same batch, else null), and the allocator assigns a new number and marks its row for the old one `MOVED_OUT`. Restricted projects have their own drive, so tickets can't move into or out of them in v1. GitHub-linked tickets cannot move in v1 ([05](05-tickets.md)).
 
-## Plan (`ticket-landia/plan`)
+## Plan (`issueyard/plan`)
 
 One per plan. Behavior is in the [plans spec](07-plans.md).
 
 ```graphql
 type PlanState {
   ticketId: PHID!
-  number: Int                          # assigned by the allocator; ref is TL-42/P1
+  number: Int                          # assigned by the allocator; ref is IY-42/P1
   title: String!
   body: String!                        # Markdown, max 100,000 chars
   revision: Int!                       # display counter; bumps on title or body change only
@@ -361,7 +361,7 @@ Operations:
 
 Why a revision id and not only a number: two people can each turn revision 5 into "revision 6" offline. After the merge, the later one's next save would carry `expectedRevision: 6` and pass, overwriting text its author never saw. A fresh `revisionId` per change can't collide. The MCP tools return `revisionId` and take it as `expectedRevision` ([10](10-agent-api.md#plans)).
 
-## Initiative (`ticket-landia/initiative`)
+## Initiative (`issueyard/initiative`)
 
 Workspace-level; may span projects. Behavior is in the [planning spec](09-planning.md). Health (on track, at risk, off track) is computed in the index from progress and dates; it is not stored.
 
@@ -382,7 +382,7 @@ Operations: `INIT_INITIATIVE`, `SET_INITIATIVE_TITLE`, `SET_INITIATIVE_DESCRIPTI
 
 `INIT_INITIATIVE` and `SET_INITIATIVE_DESCRIPTION` carry a client-made `revisionId`.
 
-## View (`ticket-landia/view`) and Dashboard (`ticket-landia/dashboard`)
+## View (`issueyard/view`) and Dashboard (`issueyard/dashboard`)
 
 ```graphql
 type ViewState {
@@ -412,7 +412,7 @@ View operations: `INIT_VIEW`, `SET_VIEW_NAME`, `SET_VIEW_ICON`, `SET_VIEW_LAYOUT
 
 Project-scoped views and dashboards live in their project's drive, so a restricted project's views don't reach people outside it. A private view is a document only its owner may write: every view operation after `INIT_VIEW` throws `NotViewOwner` when the view is private and the signer isn't `ownerAddress`. It still syncs to everyone who can read its drive, so its name and filters are not secret.
 
-## Account (`ticket-landia/account`)
+## Account (`issueyard/account`)
 
 One per account, in the account's home drive on its home Switchboard ([02](02-architecture.md#the-account-registry)). Only the account's address may read or write the drive, so this document never syncs to anyone else. The home is where this document lives; it says nothing about where credentials come from, which is Renown ([04](04-identity-and-access.md#home-and-the-credential-source)).
 
@@ -528,11 +528,11 @@ Ticket core, comment, link, attachment and watcher operations are defined with t
 
 | Reference | Example | Resolves to |
 |---|---|---|
-| Ticket key | `TL-42` | The ticket that carries number 42 in project `TL`, or carried it before a move or a renumber. A deleted ticket's number resolves to "deleted". The order of the lookup is `resolveRef`'s ([18](18-index-api.md#schema)) |
-| Plan key | `TL-42/P1` | Plan number 1 of `TL-42` |
+| Ticket key | `IY-42` | The ticket that carries number 42 in project `IY`, or carried it before a move or a renumber. A deleted ticket's number resolves to "deleted". The order of the lookup is `resolveRef`'s ([18](18-index-api.md#schema)) |
+| Plan key | `IY-42/P1` | Plan number 1 of `IY-42` |
 | GitHub issue | `acme/api#123` | The ticket linked to that GitHub issue, case-insensitive |
 | Document id | `kM2…` | Any ticket or plan |
-| Provisional key | `TL-·k3f9` | Display only, from the document id; accepted in references as the id |
+| Provisional key | `IY-·k3f9` | Display only, from the document id; accepted in references as the id |
 
 Keys are unique per workspace because project keys are unique per workspace. Keys are matched case-insensitively. The allocator never reuses a number, even after deletion ([02](02-architecture.md#identifiers-and-the-allocator)). A ticket never changes workspace: `MOVE_TO_PROJECT` stays inside one drive, so a ticket's numbers all come from one allocator. Moving a workspace to a cloud home keeps every number. Project keys exclude the reserved list in [12 §6.1](12-design-system.md).
 
@@ -583,7 +583,7 @@ Column rules that more than one spec depends on:
 
 ### Account preferences
 
-Per-person state is not an index table: it lives in the account document's `preferences` ([Account](#account-ticket-landiaaccount), P28), so it follows the account to every device and workspace and works offline wherever the home drive is replicated. Personal auto-watch is the one exception: it is per workspace, in `MemberProfile.autoWatch` (P37).
+Per-person state is not an index table: it lives in the account document's `preferences` ([Account](#account-issueyardaccount), P28), so it follows the account to every device and workspace and works offline wherever the home drive is replicated. Personal auto-watch is the one exception: it is per workspace, in `MemberProfile.autoWatch` (P37).
 
 `preferences` is one JSON object. An account-wide key holds its value directly. A key nested under a workspace or a project holds an object keyed by that id, and `SET_PREFERENCE` names the id in `scope`. The reducer accepts only the keys below, with a value of the listed shape, and answers `PreferenceInvalid` otherwise.
 

@@ -78,7 +78,7 @@ async function operationsOn(client: ClientPeer["client"], id: string) {
 
 async function makeInitiative(client: ClientPeer["client"], title: string) {
   const policy = initiativePolicy(workspace.rosters, workspace.botAddress);
-  const draft = await client.read.newDocument("ticket-landia/initiative", {
+  const draft = await client.read.newDocument("issueyard/initiative", {
     initialState: { auth: policy },
   });
   (draft.state as { auth?: unknown }).auth = policy;

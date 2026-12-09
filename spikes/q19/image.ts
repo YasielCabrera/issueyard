@@ -10,9 +10,9 @@ import { REPO_ROOT } from "../../tests/harness/switchboard/index.js";
 import { powerhouseVersion, shorten } from "../q02/enforced.js";
 import { waitFor } from "../q03/lib.js";
 
-const IMAGE = "ticket-landia-q19-switchboard:spike";
-const VOLUME = `ticket-landia-q19-data-${process.pid}`;
-const CONTAINER = `ticket-landia-q19-${process.pid}`;
+const IMAGE = "issueyard-q19-switchboard:spike";
+const VOLUME = `issueyard-q19-data-${process.pid}`;
+const CONTAINER = `issueyard-q19-${process.pid}`;
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {

@@ -23,10 +23,10 @@ exec docker run --rm -i --platform "$platform" --ipc=host --init --user root \
   -e npm_config_cache=/home/dev/npm \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
   -v "$root:/work" \
-  -v tl-e2e-nm:/work/node_modules \
-  -v tl-e2e-dist:/work/dist \
-  -v tl-e2e-ph:/work/.ph \
-  -v tl-e2e-home:/home/dev \
+  -v iy-e2e-nm:/work/node_modules \
+  -v iy-e2e-dist:/work/dist \
+  -v iy-e2e-ph:/work/.ph \
+  -v iy-e2e-home:/home/dev \
   -w /work \
   "$image" \
   bash -s -- "$@" <<'EOS'

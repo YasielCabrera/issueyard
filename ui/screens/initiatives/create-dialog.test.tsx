@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OPS, TL, workspace } from "../../../tests/views/fixture.js";
+import { OPS, IY, workspace } from "../../../tests/views/fixture.js";
 import { t } from "../../strings/index.js";
 import { CreateInitiativeDialog } from "./create-dialog.js";
 import type { NewInitiative } from "./documents.js";
@@ -24,8 +24,8 @@ function open(
       open
       onOpenChange={onOpenChange}
       members={workspace.members}
-      projects={[TL, OPS]}
-      defaultProjectIds={[TL.id]}
+      projects={[IY, OPS]}
+      defaultProjectIds={[IY.id]}
       onCreate={onCreate}
     />,
   );
@@ -70,7 +70,7 @@ describe("the New initiative dialog", () => {
       ownerAddress: workspace.members[1].address,
       startDate: null,
       targetDate: "2026-12-31",
-      projectIds: [TL.id, OPS.id],
+      projectIds: [IY.id, OPS.id],
     });
   });
 

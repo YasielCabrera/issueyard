@@ -64,7 +64,7 @@ try {
   }
 
   // 1. The installed exe, as a person launches it.
-  const exe = path.join(installedDir, "ticket-landia.exe");
+  const exe = path.join(installedDir, "issueyard.exe");
   const shell = spawn(exe, [], { stdio: "ignore", detached: true });
   shell.unref();
   const healthy = await waitFor(
@@ -103,7 +103,7 @@ try {
     shellLogNamesStack: /sidecar|run project|data dir/.test(log),
     dataFolderCreated: existsSync(path.join(userData, ".ph")),
   };
-  killByImage("ticket-landia.exe");
+  killByImage("issueyard.exe");
   await sleep(2000);
 
   // 2. The staged stack alone, as `stack_command` starts it.
@@ -143,7 +143,7 @@ try {
     () => false,
   );
   const claimStatus = up
-    ? await httpStatus(`${SWITCHBOARD}/api/ticket-landia/bootstrap/claim`, {
+    ? await httpStatus(`${SWITCHBOARD}/api/issueyard/bootstrap/claim`, {
         method: "POST",
       })
     : undefined;

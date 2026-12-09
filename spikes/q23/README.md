@@ -18,7 +18,7 @@ pnpm e2e --project=desktop offline-bot-write  # the bot's write, on the real Con
 pnpm spike:q23                             # the Node-peer runs, about ten minutes
 ```
 
-`TICKET_LANDIA_TEST_SWITCHBOARD_PORT`, `TICKET_LANDIA_TEST_CONNECT_PORT` and, for `pnpm e2e`, `TICKET_LANDIA_TEST_STANDALONE_PORT` move the stack off 17879, 16879 and 6879. The spike prints its report and writes it to [`last-run.json`](last-run.json).
+`ISSUEYARD_TEST_SWITCHBOARD_PORT`, `ISSUEYARD_TEST_CONNECT_PORT` and, for `pnpm e2e`, `ISSUEYARD_TEST_STANDALONE_PORT` move the stack off 17879, 16879 and 6879. The spike prints its report and writes it to [`last-run.json`](last-run.json).
 
 ## Setup
 

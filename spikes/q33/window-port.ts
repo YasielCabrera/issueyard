@@ -1,6 +1,6 @@
 // Q33 item 3, in the native window: can the shell start the stack with the
 // Switchboard on a port the user asks for? Two starts of `ph run desktop dev`
-// under the shell, one with TICKET_LANDIA_SWITCHBOARD_PORT in the
+// under the shell, one with ISSUEYARD_SWITCHBOARD_PORT in the
 // environment, one with `port` in install.json, each asking for 17979. The
 // shell passes no `--switchboard-port`, so the bootstrap can only log
 // `port_override_not_applied`.
@@ -53,7 +53,7 @@ let failure: string | undefined;
 try {
   runs.push(
     await start("environment", {
-      TICKET_LANDIA_SWITCHBOARD_PORT: String(ASKED),
+      ISSUEYARD_SWITCHBOARD_PORT: String(ASKED),
     }),
   );
   runs.push(await start("install-record", {}, { port: ASKED }));

@@ -49,7 +49,7 @@ const NAMESPACE = GithubSync.getNamespace("");
  * and the GitHub CLI at the recorded GitHub double through this hook
  * (tests/harness/github). Production never sets it.
  */
-const DOUBLE_HOOK = Symbol.for("ticket-landia.github-double");
+const DOUBLE_HOOK = Symbol.for("issueyard.github-double");
 type DoubleHook = {
   fetch?: typeof fetch;
   exec?: ExecFile;
@@ -127,9 +127,9 @@ function portsOf(
     ticketsWithLink: (kind, key) => indexLookups.ticketsWithLink(kind, key),
     openPullLinks: (workspaceId) => indexLookups.openPullLinks(workspaceId),
     suppressPr,
-    workspaces: () => documentsOfType(module.read, "ticket-landia/workspace"),
-    tickets: () => documentsOfType(module.read, "ticket-landia/ticket"),
-    projects: () => documentsOfType(module.read, "ticket-landia/project"),
+    workspaces: () => documentsOfType(module.read, "issueyard/workspace"),
+    tickets: () => documentsOfType(module.read, "issueyard/ticket"),
+    projects: () => documentsOfType(module.read, "issueyard/project"),
   };
 }
 
@@ -197,9 +197,9 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
       branch: ["main"],
       documentId: ["*"],
       documentType: [
-        "ticket-landia/project",
-        "ticket-landia/ticket",
-        "ticket-landia/workspace",
+        "issueyard/project",
+        "issueyard/ticket",
+        "issueyard/workspace",
       ],
       scope: ["global"],
     };

@@ -15,7 +15,7 @@ test("a first run without a network offers only Retry, and creates nothing", asy
   const record = path.join(
     desktop.stack.dataDir,
     ".ph",
-    "ticket-landia",
+    "issueyard",
     "install.json",
   );
   await page.goto("/");

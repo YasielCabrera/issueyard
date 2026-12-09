@@ -89,11 +89,11 @@ const FILLED: Record<Priority, number> = {
   NONE: 0,
 };
 const COLOR: Record<Priority, string> = {
-  URGENT: "var(--tl-priority-urgent)",
-  HIGH: "var(--tl-priority-high)",
-  MEDIUM: "var(--tl-priority-medium)",
-  LOW: "var(--tl-priority-low)",
-  NONE: "var(--tl-priority-none)",
+  URGENT: "var(--iy-priority-urgent)",
+  HIGH: "var(--iy-priority-high)",
+  MEDIUM: "var(--iy-priority-medium)",
+  LOW: "var(--iy-priority-low)",
+  NONE: "var(--iy-priority-none)",
 };
 
 export function PriorityIcon(props: {

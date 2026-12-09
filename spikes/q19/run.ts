@@ -20,7 +20,7 @@ import { INTERVAL_MS, q19State } from "./processor.js";
 
 const PROCESSOR = join(REPO_ROOT, "spikes/q19/processor.ts");
 const MODEL = join(REPO_ROOT, "spikes/q18/model/index.ts");
-const ROUTE = "/api/ticket-landia-test-package/q19/status";
+const ROUTE = "/api/issueyard-test-package/q19/status";
 
 async function route(sb: TestSwitchboard, body: Record<string, unknown> = {}) {
   const res = await fetch(`${sb.url}${ROUTE}`, {

@@ -88,7 +88,7 @@ describe("ticket actions in the palette", () => {
     renderView({
       index,
       around: withPalette,
-      path: `/acme/TL?ticket=${open.key}`,
+      path: `/acme/IY?ticket=${open.key}`,
     });
     await screen.findByRole("button", { name: /Other/ });
     const palette = await openPalette();
@@ -121,15 +121,15 @@ describe("ticket actions in the palette", () => {
 
 describe("finding a ticket by key", () => {
   // AC 06-18
-  it("shows the ticket first for TL-42, tl-42 and a moved key", async () => {
+  it("shows the ticket first for IY-42, iy-42 and a moved key", async () => {
     const index = new FakeIndexApi();
-    const wanted = row({ title: "Wanted ticket", key: "TL-42" });
-    const other = row({ title: "Mentions TL-42" });
+    const wanted = row({ title: "Wanted ticket", key: "IY-42" });
+    const other = row({ title: "Mentions IY-42" });
     index.rows = [other, wanted];
     index.hits = [{ row: other, rank: 1, titleMarked: null }];
     renderView({ index, around: withPalette });
     await screen.findByRole("button", { name: /Wanted ticket/ });
-    for (const typed of ["TL-42", "tl-42"]) {
+    for (const typed of ["IY-42", "iy-42"]) {
       const palette = await openPalette();
       fireEvent.change(within(palette).getByRole("combobox"), {
         target: { value: typed },
@@ -147,7 +147,7 @@ describe("finding a ticket by key", () => {
       kind: "MOVED",
       ticketId: wanted.id,
       projectId: wanted.projectId,
-      key: "TL-42",
+      key: "IY-42",
     });
     const palette = await openPalette();
     fireEvent.change(within(palette).getByRole("combobox"), {

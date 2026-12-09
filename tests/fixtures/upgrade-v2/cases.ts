@@ -22,7 +22,7 @@ export type UpgradeCase = {
  */
 export const upgradeCases: UpgradeCase[] = [
   {
-    documentType: "ticket-landia/dashboard",
+    documentType: "issueyard/dashboard",
     init: [
       "initDashboard",
       {
@@ -39,14 +39,14 @@ export const upgradeCases: UpgradeCase[] = [
     touches: ["position"],
   },
   {
-    documentType: "ticket-landia/initiative",
+    documentType: "issueyard/initiative",
     init: ["initInitiative", { title: "Launch", revisionId: "rev-1", at: AT }],
     next: ["setInitiativeTitle", { title: "Launch v2", at: LATER }],
     after: ["setInitiativeTitle", { title: "Launch v3", at: LATER }],
     touches: ["title"],
   },
   {
-    documentType: "ticket-landia/plan",
+    documentType: "issueyard/plan",
     init: [
       "initPlan",
       {
@@ -80,28 +80,28 @@ export const upgradeCases: UpgradeCase[] = [
     touches: ["title", "revision", "revisionId"],
   },
   {
-    documentType: "ticket-landia/project",
+    documentType: "issueyard/project",
     init: [
       "initProject",
       {
         workspaceId: "workspace-1",
-        key: "TL",
-        name: "Ticket Landia",
+        key: "IY",
+        name: "Issueyard",
         restricted: false,
         ...projectDefaults((name) => `status-${name}`),
         at: AT,
       },
     ],
-    next: ["setProjectDetails", { name: "Ticket Landia 2", at: LATER }],
-    after: ["setProjectDetails", { name: "Ticket Landia 3", at: LATER }],
+    next: ["setProjectDetails", { name: "Issueyard 2", at: LATER }],
+    after: ["setProjectDetails", { name: "Issueyard 3", at: LATER }],
     touches: ["name"],
   },
   {
-    documentType: "ticket-landia/ticket",
+    documentType: "issueyard/ticket",
     init: [
       "initTicket",
       {
-        projectId: "project-tl",
+        projectId: "project-iy",
         title: "Fix login redirect",
         description: "",
         revisionId: "rev-1",
@@ -117,7 +117,7 @@ export const upgradeCases: UpgradeCase[] = [
     touches: ["title"],
   },
   {
-    documentType: "ticket-landia/view",
+    documentType: "issueyard/view",
     init: [
       "initView",
       {
@@ -137,7 +137,7 @@ export const upgradeCases: UpgradeCase[] = [
     touches: ["name"],
   },
   {
-    documentType: "ticket-landia/workspace",
+    documentType: "issueyard/workspace",
     init: [
       "initWorkspace",
       {

@@ -33,7 +33,7 @@ describe("credential renewal", () => {
   beforeEach(async () => {
     double = await RenownDouble.start({ lifetimeDays: 7 });
     alice = await double.identity("alice", "user");
-    renown = await new BaseRenownBuilder("ticket-landia")
+    renown = await new BaseRenownBuilder("issueyard")
       .withBaseUrl(double.url)
       .withCrypto(alice.crypto)
       .withStorage(new RenownMemoryStorage())

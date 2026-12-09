@@ -28,8 +28,8 @@ function world() {
       { address: BOB, handle: "bob", displayName: "Bob" },
     ],
   });
-  const tl = project({ key: "TL" });
-  const tk = ticket({ projectId: tl.header.id, number: 42 });
+  const iy = project({ key: "IY" });
+  const tk = ticket({ projectId: iy.header.id, number: 42 });
   let doc = plan(tk.header.id, {
     number: 1,
     body: "Intro.",
@@ -57,7 +57,7 @@ function world() {
     [Plan.actions.addPlanComment({ id: "b1", body: "Bob's note", at: AT })],
     BOB,
   );
-  return { ws, tl, tk, doc };
+  return { ws, iy, tk, doc };
 }
 
 const card = (text: string) =>
@@ -72,11 +72,11 @@ const within = (element: HTMLElement) => ({
 describe("a guest on a plan", () => {
   // AC 07-19
   it("comments, replies and deletes their own comment, and sees no edit, review status, resolve or reopen", async () => {
-    const { ws, tl, tk, doc } = world();
+    const { ws, iy, tk, doc } = world();
     const h = renderPlan({
       plan: doc,
       ticket: tk,
-      project: tl,
+      project: iy,
       workspace: ws,
       role: "guest",
       me: BOB,
@@ -149,11 +149,11 @@ describe("a guest on a plan", () => {
   });
 
   it("gives a member the controls a guest lacks", async () => {
-    const { ws, tl, tk, doc } = world();
+    const { ws, iy, tk, doc } = world();
     renderPlan({
       plan: doc,
       ticket: tk,
-      project: tl,
+      project: iy,
       workspace: ws,
       role: "member",
       me: BOB,

@@ -301,7 +301,7 @@ describe("allocator", () => {
       handle,
       {
         workspaces: [{ id: "w1", slug: "acme" }],
-        projects: [{ id: "p1", workspaceId: "w1", key: "TL", numberFloor: 3 }],
+        projects: [{ id: "p1", workspaceId: "w1", key: "IY", numberFloor: 3 }],
         tickets: [...world.tickets].map(([id, ticket]) => ({
           id,
           projectId: ticket.projectId,
@@ -318,7 +318,7 @@ describe("allocator", () => {
     await world.drain(service);
     expect(world.tickets.get("d")!.number).toBe(4);
     await expect(
-      store.reserveKey(handle, "w1", "tl", "p2", new Date()),
+      store.reserveKey(handle, "w1", "iy", "p2", new Date()),
     ).rejects.toMatchObject({
       code: "DUPLICATE_KEY",
     });
@@ -342,7 +342,7 @@ describe("allocator", () => {
       handle,
       {
         workspaces: [],
-        projects: [{ id: "p1", workspaceId: "w1", key: "TL", numberFloor: 1 }],
+        projects: [{ id: "p1", workspaceId: "w1", key: "IY", numberFloor: 1 }],
         tickets: [ticket("late", 2000), ticket("early", 1000)],
         deletedKeys: [],
       },
@@ -385,16 +385,16 @@ describe("allocator", () => {
 
   it("reserves keys case-insensitively and fixes a key once a number is taken", async () => {
     const handle = await openDb();
-    await store.reserveKey(handle, "w1", "TL", "p1", new Date());
-    await store.reserveKey(handle, "w1", "TL", "p1", new Date());
+    await store.reserveKey(handle, "w1", "IY", "p1", new Date());
+    await store.reserveKey(handle, "w1", "IY", "p1", new Date());
     await expect(
-      store.reserveKey(handle, "w1", "tl", "p2", new Date()),
+      store.reserveKey(handle, "w1", "iy", "p2", new Date()),
     ).rejects.toMatchObject({
       code: "DUPLICATE_KEY",
     });
-    await store.reserveKey(handle, "w2", "TL", "p3", new Date());
+    await store.reserveKey(handle, "w2", "IY", "p3", new Date());
     await store.reserveKey(handle, "w1", "API", "p1", new Date());
-    await store.reserveKey(handle, "w1", "TL", "p2", new Date());
+    await store.reserveKey(handle, "w1", "IY", "p2", new Date());
     await store.takeNumber(handle, "t", "p1", new Date());
     await expect(
       store.reserveKey(handle, "w1", "WEB", "p1", new Date()),

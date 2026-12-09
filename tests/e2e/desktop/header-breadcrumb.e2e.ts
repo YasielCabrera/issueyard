@@ -39,9 +39,9 @@ async function createTicket(page: Page, title: string) {
   const key = page
     .locator("[data-created-toast]")
     .last()
-    .locator("[data-ticket-key^=TL-]")
+    .locator("[data-ticket-key^=IY-]")
     .first();
-  await expect(key).toHaveAttribute("data-ticket-key", /^TL-\d+$/);
+  await expect(key).toHaveAttribute("data-ticket-key", /^IY-\d+$/);
   return (await key.getAttribute("data-ticket-key"))!;
 }
 
@@ -51,18 +51,18 @@ test(
   async ({ page }) => {
     mkdirSync(SHOTS, { recursive: true });
     await onboard(page, "owner", "Acme");
-    await firstProject(page, PROJECT, "TL");
+    await firstProject(page, PROJECT, "IY");
     // The New ticket dialog takes its project when it opens, so wait for the
     // project to come back from the Switchboard first.
     await page.goto("/acme/settings/projects");
     await expect(page.getByText(PROJECT)).toBeVisible();
 
     // Project › All on the project's list and board.
-    await page.goto("/acme/TL");
+    await page.goto("/acme/IY");
     await expect(segments(page)).toHaveText([PROJECT, "All"]);
     await expect(
       trail(page).getByRole("link", { name: PROJECT }),
-    ).toHaveAttribute("href", "/acme/TL");
+    ).toHaveAttribute("href", "/acme/IY");
     await shoot(page, "project-view");
 
     // Project › Bugs on a saved view.
@@ -72,14 +72,14 @@ test(
       .getByRole("textbox", { name: t("views.save.name") })
       .fill("Bugs");
     await save.getByRole("button", { name: t("views.save.create") }).click();
-    await expect(page).toHaveURL(/\/acme\/TL\/view\//);
+    await expect(page).toHaveURL(/\/acme\/IY\/view\//);
     await expect(segments(page)).toHaveText([PROJECT, "Bugs"]);
     await shoot(page, "saved-view");
 
-    // Project › TL-1 › TL-2 on the page of a sub-ticket.
-    await page.goto("/acme/TL");
+    // Project › IY-1 › IY-2 on the page of a sub-ticket.
+    await page.goto("/acme/IY");
     const parent = await createTicket(page, "Retire the old importer");
-    await page.goto(`/acme/TL?ticket=${parent}`);
+    await page.goto(`/acme/IY?ticket=${parent}`);
     const panel = page.locator("[data-slot=ticket-panel]");
     await panel
       .getByRole("button", { name: t("ticket.add.subTicket") })
@@ -90,9 +90,9 @@ test(
     await newTicket(page, "Move the last customers off it");
     const childRow = panel
       .getByRole("region", { name: t("ticket.section.subTickets") })
-      .locator("[data-ticket-row^=TL-]")
+      .locator("[data-ticket-row^=IY-]")
       .first();
-    await expect(childRow).toHaveAttribute("data-ticket-row", /^TL-\d+$/);
+    await expect(childRow).toHaveAttribute("data-ticket-row", /^IY-\d+$/);
     const child = (await childRow.getAttribute("data-ticket-row"))!;
 
     await page.goto(`/acme/ticket/${child}`);
@@ -153,7 +153,7 @@ test(
     ]);
 
     // Project › Settings › Labels.
-    await page.goto("/acme/TL/settings/labels");
+    await page.goto("/acme/IY/settings/labels");
     await expect(segments(page)).toHaveText([
       PROJECT,
       t("breadcrumb.settings"),

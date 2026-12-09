@@ -18,7 +18,7 @@ It takes about a minute, prints the report and writes it to [`last-run.json`](la
 
 - An in-process Switchboard ([harness](../../tests/harness/switchboard/)) with PGlite, `auth.enabled` false, the four flags on, signed in as `q31-bot`. It loads the throwaway model of [`spikes/q18/model/`](../q18/model/) and [`processor.ts`](processor.ts). No drive is declared, and the Switchboard had no other drive, so it ran exactly three processor instances.
 - Three drives created at runtime: two `powerhouse/document-drive` (`write.drives.create`) and one `powerhouse/reactor-drive` (`newDocument` and `write.create`, as [Q29](../q29/README.md) found).
-- [`processor.ts`](processor.ts): one factory, one record per drive, filter `ticket-landia/spike` on `main`, `startFrom: "beginning"`. Every instance writes to one namespace, `Q31Work` (`getNamespace` override), with three tables:
+- [`processor.ts`](processor.ts): one factory, one record per drive, filter `issueyard/spike` on `main`, `startFrom: "beginning"`. Every instance writes to one namespace, `Q31Work` (`getNamespace` override), with three tables:
   - `processor_locks` (name, holder, heartbeat): the lock row of [02 "Processor instances"](../../docs/specs/02-architecture.md#processor-instances). An instance takes it when the row is free, already its own, or older than the 2-second TTL, in one `INSERT … ON CONFLICT DO UPDATE … WHERE`. It refreshes the heartbeat on each `onOperations` call it holds the lock for.
   - `claims` (operation id primary key, holder): the claim by operation id.
   - `work`: the work itself, one row per claimed operation. It has no unique constraint, so a duplicate would show.

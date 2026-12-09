@@ -20,7 +20,7 @@ test(
     await empty
       .getByRole("button", { name: t("project.first.action") })
       .click();
-    await createProject(page, "Tracker", "TL");
+    await createProject(page, "Tracker", "IY");
 
     const dialog = page.getByRole("dialog", { name: t("ticket.new.title") });
     await expect(
@@ -28,7 +28,7 @@ test(
     ).toBeVisible();
     await expect(
       dialog.getByRole("button", { name: t("ticket.new.project") }),
-    ).toContainText("TL");
+    ).toContainText("IY");
     await dialog
       .getByLabel(t("ticket.title"), { exact: true })
       .fill("Ship the board");
@@ -36,6 +36,6 @@ test(
     await expect(dialog).toHaveCount(0);
     await expect(
       page.locator("[data-created-toast]").last().locator("[data-ticket-key]"),
-    ).toHaveAttribute("data-ticket-key", /^TL-\d+$/);
+    ).toHaveAttribute("data-ticket-key", /^IY-\d+$/);
   },
 );

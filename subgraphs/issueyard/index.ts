@@ -73,11 +73,11 @@ import {
 } from "./schema.js";
 
 export { RenownReadModelSubgraph } from "./renown-read-model.js";
-export { TicketLandiaPublicSubgraph } from "./public.js";
+export { IssueyardPublicSubgraph } from "./public.js";
 
 const required = { required: true } as const;
 
-type Request = Parameters<TicketLandiaSubgraph["clientsOf"]>[0] & {
+type Request = Parameters<IssueyardSubgraph["clientsOf"]>[0] & {
   user?: { address?: string };
   headers?: Record<string, string | string[] | undefined> | Headers;
 };
@@ -137,12 +137,12 @@ let rosterSync:
  * M1 to M6. The M5 and M6 entries come from cycles.ts, initiatives.ts,
  * inbox.ts and widgets.ts.
  */
-export class TicketLandiaSubgraph extends Subgraph {
-  static override readonly subgraphName = "ticket-landia";
+export class IssueyardSubgraph extends Subgraph {
+  static override readonly subgraphName = "issueyard";
 
   static override getSchema(
-    builder: SchemaBuilder<TicketLandiaSubgraph>,
-  ): readonly SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+    builder: SchemaBuilder<IssueyardSubgraph>,
+  ): readonly SubgraphSchemaEntry<IssueyardSubgraph>[] {
     const schema = withClientGate(builder);
     const workspaceId = ph.PHID(required);
     return [
@@ -591,7 +591,7 @@ export class TicketLandiaSubgraph extends Subgraph {
             (node) =>
               node.kind === "file" &&
               (node as { documentType?: string }).documentType ===
-                "ticket-landia/ticket",
+                "issueyard/ticket",
           ).length;
           if (!page.nextCursor) break;
           cursor = page.nextCursor;
@@ -617,9 +617,9 @@ export class TicketLandiaSubgraph extends Subgraph {
       index: this.index(),
       host,
       url:
-        process.env.TICKET_LANDIA_HOME_URL ??
+        process.env.ISSUEYARD_HOME_URL ??
         (hostHeader ? `http://${hostHeader}` : ""),
-      allowedAccounts: (process.env.TICKET_LANDIA_ALLOWED_ACCOUNTS ?? "")
+      allowedAccounts: (process.env.ISSUEYARD_ALLOWED_ACCOUNTS ?? "")
         .split(",")
         .map((address) => address.trim().toLowerCase())
         .filter(Boolean),
@@ -769,8 +769,8 @@ export class TicketLandiaSubgraph extends Subgraph {
     assertMinimumClientVersion();
     this.startRosterSync();
     watchSync(this);
-    if (process.env.TICKET_LANDIA_DESKTOP !== "1") return Promise.resolve();
-    const allowedOrigin = `http://127.0.0.1:${process.env.TICKET_LANDIA_CONNECT_PORT}`;
+    if (process.env.ISSUEYARD_DESKTOP !== "1") return Promise.resolve();
+    const allowedOrigin = `http://127.0.0.1:${process.env.ISSUEYARD_CONNECT_PORT}`;
     this.routes.push(
       this.http.post(
         "bootstrap/claim",

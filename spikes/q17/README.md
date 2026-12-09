@@ -146,7 +146,7 @@ So on this machine the project document fits the P19 budget up to roughly 2,000 
 The alternatives the evidence supports, each with its cost. The product owner chooses; D9 stands until then.
 
 1. **Keep the registry on the project document and state the ceiling.** Cost: a project's ticket count is capped near the numbers above, new devices wait minutes for large projects, and replicas need a Powerhouse change for the timeout.
-2. **Keep the registry only in the allocator's private table and on each ticket (`ASSIGN_NUMBER`).** The project document keeps tombstones at most (`MOVED_OUT`, `DELETED`, P32's alternative), so its state no longer grows with tickets. Cost: the second guard against duplicate numbers (the project reducer) goes away and the SQL unique constraint is the only one; resolving `TL-42` reads the index, so a device offline from the index resolves only the tickets it holds.
+2. **Keep the registry only in the allocator's private table and on each ticket (`ASSIGN_NUMBER`).** The project document keeps tombstones at most (`MOVED_OUT`, `DELETED`, P32's alternative), so its state no longer grows with tickets. Cost: the second guard against duplicate numbers (the project reducer) goes away and the SQL unique constraint is the only one; resolving `IY-42` reads the index, so a device offline from the index resolves only the tickets it holds.
 3. **Move the registry to its own documents, one per block of numbers (for example 1,000).** Cost: more documents per project, and the allocator must route each number to its block document; each block stays small.
 4. **Wait for Powerhouse to sync a long document faster or by snapshot.** Cost: a dependency on an upstream change, with no date.
 

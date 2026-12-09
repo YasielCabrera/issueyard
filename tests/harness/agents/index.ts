@@ -2,7 +2,7 @@
  * The bridge harness (16 "Test doubles"): pairs agents with members of a
  * tracker's workspace through the real pairing routes and `approveAgent`,
  * with the member's delegation issued by the Renown double, and starts the
- * `ticket-landia-mcp` binary against the in-process Switchboard. No key is
+ * `issueyard-mcp` binary against the in-process Switchboard. No key is
  * registered without a delegation (10 criterion 16).
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -27,7 +27,7 @@ import { REPO_ROOT } from "../switchboard/index.js";
 import type { Tracker, TrackerWorkspace } from "../tracker/index.js";
 
 /** The package name the test Switchboard serves its routes under. */
-export const TEST_PACKAGE = "ticket-landia-test-package";
+export const TEST_PACKAGE = "issueyard-test-package";
 
 export function serverUrl(tracker: Tracker): string {
   return `${tracker.switchboard.url}/api/${TEST_PACKAGE}`;
@@ -87,15 +87,15 @@ const APPROVE = `mutation ($input: ApproveAgentInput!) {
 /**
  * Points `approveAgent`'s delegation check at the tracker's Renown double,
  * as the desktop bootstrap does from `auth.renown.url`
- * (`TICKET_LANDIA_RENOWN_URL`, 17). The Switchboard runs in this process.
+ * (`ISSUEYARD_RENOWN_URL`, 17). The Switchboard runs in this process.
  * Returns the restore.
  */
 export function useRenownDouble(tracker: Tracker): () => void {
-  const before = process.env.TICKET_LANDIA_RENOWN_URL;
-  process.env.TICKET_LANDIA_RENOWN_URL = tracker.renown.url;
+  const before = process.env.ISSUEYARD_RENOWN_URL;
+  process.env.ISSUEYARD_RENOWN_URL = tracker.renown.url;
   return () => {
-    if (before === undefined) delete process.env.TICKET_LANDIA_RENOWN_URL;
-    else process.env.TICKET_LANDIA_RENOWN_URL = before;
+    if (before === undefined) delete process.env.ISSUEYARD_RENOWN_URL;
+    else process.env.ISSUEYARD_RENOWN_URL = before;
   };
 }
 
@@ -107,7 +107,7 @@ export async function approve(
   pairingId: string,
   did: string,
 ): Promise<{ id: string }> {
-  await tracker.renown.issue(member.wallet, did, "ticket-landia-mcp");
+  await tracker.renown.issue(member.wallet, did, "issueyard-mcp");
   const result = await tracker.call<{ approveAgent: { id: string } }>(
     APPROVE,
     {
@@ -153,7 +153,7 @@ export async function pairAgent(
   const claimed = await claimPairing(url, {
     code,
     did: crypto.did,
-    client: "ticket-landia-mcp",
+    client: "issueyard-mcp",
     clientVersion: "test",
   });
   if ("error" in claimed) throw new Error(`pair: ${claimed.error}`);
@@ -166,7 +166,7 @@ export async function pairAgent(
   );
   const poll = await pollPairing(url, claimed.pairingId);
   if (poll.status !== "approved") throw new Error(`pair poll: ${poll.status}`);
-  const configDir = mkdtempSync(join(tmpdir(), "tl-agent-"));
+  const configDir = mkdtempSync(join(tmpdir(), "iy-agent-"));
   const connection = {
     serverUrl: url,
     workspace: poll.workspace,
@@ -251,7 +251,7 @@ export function errorOf(result: ToolResult): {
 
 const BIN = join(REPO_ROOT, "packages/mcp-bridge/bin.mjs");
 
-/** Runs `ticket-landia-mcp` with arguments; `input` is written to its stdin. */
+/** Runs `issueyard-mcp` with arguments; `input` is written to its stdin. */
 export function runBridge(
   args: string[],
   options: { cwd?: string; input?: string } = {},
@@ -306,7 +306,7 @@ export function runBridge(
   };
 }
 
-/** A scripted MCP client over a running `ticket-landia-mcp serve`. */
+/** A scripted MCP client over a running `issueyard-mcp serve`. */
 export function mcpSession(bridge: ReturnType<typeof runBridge>) {
   let next = 1;
   let buffer = "";

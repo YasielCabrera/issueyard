@@ -7,7 +7,7 @@ import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { TicketIndex, type DB } from "../../processors/ticket-index/index.js";
-import * as reads from "../../subgraphs/ticket-landia/reads.js";
+import * as reads from "../../subgraphs/issueyard/reads.js";
 import { documents } from "../harness/operations/documents.js";
 import { ALICE as INDEX_ALICE } from "../harness/operations/fixtures.js";
 import type { TicketRow } from "../../ui/lib/index-api.js";
@@ -19,7 +19,7 @@ import {
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { renderTicket } from "../../ui/screens/testing/ticket-harness.js";
 import { t } from "../../ui/strings/index.js";
-import { TL, row } from "./fixture.js";
+import { IY, row } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
 
@@ -36,19 +36,19 @@ afterEach(async () => {
   db = undefined;
 });
 
-/** Adds "Blocked by TL-9" on TL-42 in the panel; returns what was dispatched. */
+/** Adds "Blocked by IY-9" on IY-42 in the panel; returns what was dispatched. */
 async function blockInPanel() {
-  const tl = project({ key: "TL" });
+  const iy = project({ key: "IY" });
   const tl42 = ticket({
-    projectId: tl.header.id,
+    projectId: iy.header.id,
     number: 42,
     title: "Blocked one",
   });
-  const tl9 = ticket({ projectId: tl.header.id, number: 9, title: "Blocker" });
+  const tl9 = ticket({ projectId: iy.header.id, number: 9, title: "Blocker" });
   const h = renderTicket({
     ticket: tl42,
     tickets: [tl9],
-    projects: [tl],
+    projects: [iy],
     workspace: workspaceDocument(),
     role: "member",
   });
@@ -71,7 +71,7 @@ async function blockInPanel() {
   return { dispatched: h.dispatched, tl9: tl9.header.id, tl42: tl42.header.id };
 }
 
-/** The index of a project holding TL-42 and TL-9, as the Switchboard keeps it. */
+/** The index of a project holding IY-42 and IY-9, as the Switchboard keeps it. */
 async function index() {
   db = createTestRelationalDb();
   const store = await db.createNamespace<DB>(TicketIndex.getNamespace("d"));
@@ -86,7 +86,7 @@ async function index() {
   await ticketIndex.initAndUpgrade();
   await ticketIndex.onOperations([
     docs.initWorkspace(),
-    docs.initProject("p1", "TL"),
+    docs.initProject("p1", "IY"),
     docs.initTicket("t42", "p1", { title: "Blocked one" }),
     docs.assignNumber("t42", 42),
     docs.initTicket("t9", "p1", { title: "Blocker" }),
@@ -106,9 +106,9 @@ const tinted = () =>
 
 describe("a blocked ticket", () => {
   // AC 05-9
-  it("stores Blocked by TL-9 on TL-9, and tints TL-42's card until TL-9 is completed or canceled", async () => {
+  it("stores Blocked by IY-9 on IY-9, and tints IY-42's card until IY-9 is completed or canceled", async () => {
     const panel = await blockInPanel();
-    // The relation is written to the blocker, pointing at TL-42.
+    // The relation is written to the blocker, pointing at IY-42.
     expect(panel.dispatched[0]).toMatchObject({
       id: panel.tl9,
       action: {
@@ -143,12 +143,12 @@ describe("a blocked ticket", () => {
     states.push(await blocked());
     expect(states).toEqual([true, false, true, false]);
 
-    // The board shows the index's answer: tinted, then plain once TL-9 is done.
+    // The board shows the index's answer: tinted, then plain once IY-9 is done.
     const api = new FakeIndexApi();
     const blockedRow: TicketRow = row({
       title: "Blocked one",
-      key: "TL-42",
-      projectId: TL.id,
+      key: "IY-42",
+      projectId: IY.id,
       blocked: true,
       relationCount: 1,
     });

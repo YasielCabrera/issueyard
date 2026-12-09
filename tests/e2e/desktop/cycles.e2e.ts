@@ -63,7 +63,7 @@ async function showsInList(
   text: string,
 ) {
   await expect(async () => {
-    await openWorkspace(page, world, "/TL/cycles");
+    await openWorkspace(page, world, "/IY/cycles");
     await expect(rowOf(page, name).getByTestId(/^cycle-tickets-/)).toHaveText(
       text,
       { timeout: 5_000 },
@@ -75,7 +75,7 @@ test(
   "creates a cycle from the defaults, finishes it with a transfer and keeps the Progress tab on reload",
   { tag: "@slow" },
   async ({ page, world, desktop }) => {
-    await execute(desktop, world.projects.TL.id, [
+    await execute(desktop, world.projects.IY.id, [
       Project.actions.setFeatures({
         features: {
           cycles: true,
@@ -86,7 +86,7 @@ test(
         at: new Date().toISOString(),
       }),
     ]);
-    await openWorkspace(page, world, "/TL/cycles");
+    await openWorkspace(page, world, "/IY/cycles");
     await expect(
       page.getByRole("heading", { name: t("cycles.title") }),
     ).toBeVisible({ timeout: 60_000 });
@@ -95,7 +95,7 @@ test(
     const second = await newCycle(page);
     expect([first, second]).toEqual(["Cycle 1", "Cycle 2"]);
 
-    await openWorkspace(page, world, "/TL");
+    await openWorkspace(page, world, "/IY");
     const picks = ["Todo item 01", "Todo item 02", "Todo item 03"];
     for (const title of picks)
       await card(page, title).click({ modifiers: ["ControlOrMeta"] });

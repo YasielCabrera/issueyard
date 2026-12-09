@@ -17,7 +17,7 @@ import { emptyBodyContext, encodeWrapped, parseComment } from "../body.js";
 let world: World;
 
 afterEach(async () => {
-  delete process.env.TICKET_LANDIA_CONNECT_URL;
+  delete process.env.ISSUEYARD_CONNECT_URL;
   await world?.close();
 });
 
@@ -58,7 +58,7 @@ describe("conflicts", () => {
   it("holds a title changed on both sides, and Keep GitHub's, Keep mine and Merge each end with one title on both sides", async () => {
     const { repo } = await imported({ count: 3 });
     const mention = `[@Alice](mention:${ALICE})`;
-    const wrapped = `<!-- ticket-landia:md=${encodeWrapped(mention)} -->Alice<!-- /ticket-landia --> please look`;
+    const wrapped = `<!-- issueyard:md=${encodeWrapped(mention)} -->Alice<!-- /issueyard --> please look`;
     for (const number of [1, 2, 3]) {
       const ticket = world.ticketOfGitHubIssue(number)!;
       await world.as(ALICE, ticket.id, [
@@ -136,7 +136,7 @@ describe("comments", () => {
     const posted = repo.comments[0];
     expect(posted.user.login).toBe("alice-gh");
     expect(posted.body).toBe(
-      `Public note\n\n<!-- ticket-landia:comment=${WORKSPACE_ID}/c-public -->`,
+      `Public note\n\n<!-- issueyard:comment=${WORKSPACE_ID}/c-public -->`,
     );
     const local = world.ticket(ticket.id).comments;
     expect(local.find((c) => c.id === "c-public")!.github!.commentId).toBe(
@@ -156,7 +156,7 @@ describe("comments", () => {
     ]);
     await world.advance(15_000, 1_000);
     expect(posted.body).toBe(
-      `Edited\n\n<!-- ticket-landia:comment=${WORKSPACE_ID}/c-public -->`,
+      `Edited\n\n<!-- issueyard:comment=${WORKSPACE_ID}/c-public -->`,
     );
     await world.as(ALICE, ticket.id, [
       Ticket.actions.deleteComment({ id: "c-public", at: at() }),
@@ -238,7 +238,7 @@ describe("comments", () => {
     const reply = world.ticket(ticket.id).comments[1];
     expect(reply.github!.commentId).toBe(repo.comments[0].id);
     expect(repo.comments[0].body).toBe(
-      `> Replying to @alice: First line\n\nMy reply\n\n<!-- ticket-landia:comment=${WORKSPACE_ID}/c-reply -->`,
+      `> Replying to @alice: First line\n\nMy reply\n\n<!-- issueyard:comment=${WORKSPACE_ID}/c-reply -->`,
     );
 
     const count = () =>
@@ -260,7 +260,7 @@ describe("comments", () => {
     expect(world.ticket(ticket.id).comments[1].body).toBe("Edited on GitHub");
     expect(
       parseComment(
-        `**Alice Smith** wrote:\n\nHello\n\n*Posted by Claude Code for Alice*\n\n<!-- ticket-landia:comment=w/c -->`,
+        `**Alice Smith** wrote:\n\nHello\n\n*Posted by Claude Code for Alice*\n\n<!-- issueyard:comment=w/c -->`,
         emptyBodyContext,
       ),
     ).toBe("Hello");
@@ -443,7 +443,7 @@ describe("publishing", () => {
     const githubIssue = repo.issues[0];
     expect(githubIssue.title).toBe("Publish me");
     expect(githubIssue.body).toBe(
-      `Hello <!-- ticket-landia:md=${encodeWrapped(`[@Alice](mention:${ALICE})`)} -->@alice-gh<!-- /ticket-landia -->\n\n<!-- ticket-landia:ticket=${WORKSPACE_ID}/${ticketId} -->`,
+      `Hello <!-- issueyard:md=${encodeWrapped(`[@Alice](mention:${ALICE})`)} -->@alice-gh<!-- /issueyard -->\n\n<!-- issueyard:ticket=${WORKSPACE_ID}/${ticketId} -->`,
     );
     expect(githubIssue.labels.map((l) => l.name)).toEqual(["bug"]);
     expect(githubIssue.assignees.map((a) => a.login)).toEqual(["alice-gh"]);
@@ -523,9 +523,9 @@ describe("attachments", () => {
     const body = repo.issues[0].body!;
     expect(body).not.toContain("attachment://");
     expect(body).not.toMatch(/[0-9a-f]{64}/i);
-    const id = /ticket-landia:file=([A-Za-z0-9_-]+)/.exec(body)![1];
+    const id = /issueyard:file=([A-Za-z0-9_-]+)/.exec(body)![1];
     expect(body).toContain(
-      `<!-- ticket-landia:file=${id} -->design.png (attachment in ticket-landia)<!-- /ticket-landia -->`,
+      `<!-- issueyard:file=${id} -->design.png (attachment in issueyard)<!-- /issueyard -->`,
     );
     expect(body).not.toContain("](http");
 
@@ -561,9 +561,7 @@ describe("attachments", () => {
       Ticket.actions.requestPublish({ repositoryId, at: at() }),
     ]);
     await world.advance(35_000, 5_000);
-    const id = /ticket-landia:file=([A-Za-z0-9_-]+)/.exec(
-      repo.issues[0].body!,
-    )![1];
+    const id = /issueyard:file=([A-Za-z0-9_-]+)/.exec(repo.issues[0].body!)![1];
     const file = (caller: string) =>
       world.route("GET", "github/files/:opaqueId", caller, {
         params: { opaqueId: id },
@@ -591,7 +589,7 @@ describe("attachments", () => {
   // AC 14-12
   // AC 08-47
   it("links a stand-in to the hosted Connect by opaque id when the origin is set", async () => {
-    process.env.TICKET_LANDIA_CONNECT_URL = "https://tl.acme.dev";
+    process.env.ISSUEYARD_CONNECT_URL = "https://iy.acme.dev";
     const { repo, repositoryId } = await imported({ count: 0 });
     const ticketId = await world.nativeTicket({
       description: `[spec.pdf](${ref})`,
@@ -602,7 +600,7 @@ describe("attachments", () => {
     await world.advance(35_000, 5_000);
     const body = repo.issues[0].body!;
     expect(body).toMatch(
-      /-->\[spec\.pdf\]\(https:\/\/tl\.acme\.dev\/file\/[A-Za-z0-9_-]{22}\)<!--/,
+      /-->\[spec\.pdf\]\(https:\/\/iy\.acme\.dev\/file\/[A-Za-z0-9_-]{22}\)<!--/,
     );
     expect(body).not.toMatch(/[0-9a-f]{64}/i);
   });

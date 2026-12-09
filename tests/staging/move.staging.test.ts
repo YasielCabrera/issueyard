@@ -6,7 +6,7 @@
 // Not written yet: it needs `moveWorkspace` (L7b, merged after this lane) and
 // a desktop Switchboard beside the deployment, which the topology layer builds
 // (tests/topology/move.test.ts). The move's own topology test covers the same
-// phases against the stand-in; this file takes them to TICKET_LANDIA_STAGING_URL
+// phases against the stand-in; this file takes them to ISSUEYARD_STAGING_URL
 // once a desktop can be pointed at it.
 import { describe, it } from "vitest";
 import { stagingEnabled } from "./env.ts";

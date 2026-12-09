@@ -10,7 +10,7 @@ import {
 } from "../../ui/screens/initiatives/testing/fake-initiatives-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { viewPrefill } from "../../ui/screens/ticket/prefill-source.js";
-import { OPS, TL } from "./fixture.js";
+import { OPS, IY } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { resetReactor } from "./reactor-mock.js";
 
@@ -32,7 +32,7 @@ describe("the Tickets tab of an initiative", () => {
   // AC 09-13
   it("opens New ticket in the initiative's first linked project, with the initiative", async () => {
     const api = new FakeInitiativesApi();
-    api.rows = [initiativeRow({ id: "launch", projectIds: [OPS.id, TL.id] })];
+    api.rows = [initiativeRow({ id: "launch", projectIds: [OPS.id, IY.id] })];
     renderView({
       index: new FakeIndexApi(),
       scope: { kind: "workspace" },

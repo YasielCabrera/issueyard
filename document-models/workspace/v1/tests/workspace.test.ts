@@ -183,7 +183,7 @@ describe("SET_SWITCHBOARD", () => {
     const next = {
       address: ALICE,
       appKey: "did:key:cloud",
-      url: "https://tl.example.com",
+      url: "https://iy.example.com",
     };
     const document = reducer(
       initialized(),
@@ -236,7 +236,7 @@ describe("project registry", () => {
   });
   const registered = () =>
     [
-      actions.registerProject({ entry: entry("e1", "TL"), at }),
+      actions.registerProject({ entry: entry("e1", "IY"), at }),
       actions.registerProject({ entry: entry("e2", null, true), at }),
     ].reduce((d, a) => reducer(d, a), initialized());
 
@@ -246,7 +246,7 @@ describe("project registry", () => {
       actions.registerProject({ entry: { ...entry("e3", "SEC", true) }, at }),
     );
     expect(document.state.global.projects.map((p) => p.key)).toStrictEqual([
-      "TL",
+      "IY",
       null,
       null,
     ]);
@@ -273,7 +273,7 @@ describe("project registry", () => {
     expectRejected(
       reducer,
       registered(),
-      actions.registerProject({ entry: entry("e3", "tl"), at }),
+      actions.registerProject({ entry: entry("e3", "iy"), at }),
       "DuplicateKey",
     );
   });
@@ -309,7 +309,7 @@ describe("project registry", () => {
     expectRejected(
       reducer,
       document,
-      actions.updateProjectEntry({ id: "e3", key: "TL", at }),
+      actions.updateProjectEntry({ id: "e3", key: "IY", at }),
       "DuplicateKey",
     );
   });

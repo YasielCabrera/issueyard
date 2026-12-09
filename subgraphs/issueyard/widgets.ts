@@ -20,7 +20,7 @@ import { forecast } from "../../packages/planning/src/forecast.js";
 import { cycleState, utcDay } from "../../packages/planning/src/cycles.js";
 import { serverToday } from "../../processors/shared/index.js";
 import { invalid, limit, notFound } from "./errors.js";
-import type { TicketLandiaSubgraph } from "./index.js";
+import type { IssueyardSubgraph } from "./index.js";
 import {
   matchingTickets,
   readable,
@@ -1022,8 +1022,8 @@ export async function burnup(
 const required = { required: true } as const;
 
 export function widgetEntries(
-  schema: SchemaBuilder<TicketLandiaSubgraph>,
-): SubgraphSchemaEntry<TicketLandiaSubgraph>[] {
+  schema: SchemaBuilder<IssueyardSubgraph>,
+): SubgraphSchemaEntry<IssueyardSubgraph>[] {
   const query = ph.ref(WidgetQuery, required);
   const measure = ph.ref(Measure, { required: true, defaultValue: "COUNT" });
   return [

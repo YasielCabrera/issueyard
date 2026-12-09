@@ -29,14 +29,14 @@ const noActor = {
 };
 
 export const initiativeModel = defineDocumentModel({
-  id: "ticket-landia/initiative",
+  id: "issueyard/initiative",
   name: "Initiative",
   description:
     "A workspace-level goal with a time frame that groups tickets across projects, with status updates.",
   extension: ".initiative",
   version: 1,
   author: {
-    name: "ticket-landia",
+    name: "issueyard",
     website: null,
   },
   scopes: {

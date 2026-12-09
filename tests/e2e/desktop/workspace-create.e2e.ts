@@ -26,7 +26,7 @@ test(
   { tag: "@slow" },
   async ({ page }) => {
     await onboard(page, "owner", "Acme");
-    await firstProject(page, "Tracker", "TL");
+    await firstProject(page, "Tracker", "IY");
     await anotherProject(page, "acme", "Operations", "OPS");
     await (
       await openSwitcher(page)
@@ -54,7 +54,7 @@ test(
       popover
         .getByRole("region", { name: t("switcher.group.all") })
         .locator("[data-project-row]"),
-    ).toHaveText([/OPS/, /TL/]);
+    ).toHaveText([/OPS/, /IY/]);
     await page.screenshot({
       path: path.join(SCREENS, "switcher-two-workspaces.png"),
     });

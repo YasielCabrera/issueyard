@@ -23,9 +23,9 @@ type Actor = {
 
 /** Where Connect shows a workspace: the hosted Connect, the desktop's, or this Switchboard. */
 export function connectBase(origin: string): string {
-  const hosted = process.env.TICKET_LANDIA_CONNECT_URL;
+  const hosted = process.env.ISSUEYARD_CONNECT_URL;
   if (hosted) return hosted.replace(/\/$/, "");
-  const port = process.env.TICKET_LANDIA_CONNECT_PORT;
+  const port = process.env.ISSUEYARD_CONNECT_PORT;
   if (port) return `http://127.0.0.1:${port}`;
   return new URL(origin).origin;
 }

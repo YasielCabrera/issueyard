@@ -156,7 +156,7 @@ describe("registering a device", () => {
     ["myDevices", MINE, () => ({})],
   ])("answers %s without a token with 401", async (_, query, variables) => {
     const result = await post(
-      `${owner.switchboard.url}/graphql/ticket-landia`,
+      `${owner.switchboard.url}/graphql/issueyard`,
       null,
       query,
       variables(),

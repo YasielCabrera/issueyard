@@ -56,7 +56,7 @@ export type ClaimResult =
   | { kind: "taken"; owner: string | undefined }
   | { kind: "failed"; reason: string };
 
-/** `POST /api/ticket-landia/bootstrap/claim` with the user's bearer token. */
+/** `POST /api/issueyard/bootstrap/claim` with the user's bearer token. */
 export async function claimInstall(
   switchboardOrigin: string,
   token: string,
@@ -65,7 +65,7 @@ export async function claimInstall(
   let response: Response;
   try {
     response = await fetchFn(
-      `${switchboardOrigin}/api/ticket-landia/bootstrap/claim`,
+      `${switchboardOrigin}/api/issueyard/bootstrap/claim`,
       { method: "POST", headers: { authorization: `Bearer ${token}` } },
     );
   } catch (error) {
@@ -85,7 +85,7 @@ export async function claimInstall(
   };
 }
 
-const CLAIMED_KEY = "ticket-landia:claimed";
+const CLAIMED_KEY = "issueyard:claimed";
 
 /**
  * Whether this browser already saw `address` claim the install at
@@ -131,7 +131,7 @@ export type HostKeyResult =
   | { kind: "failed"; reason: string };
 
 /**
- * `/api/ticket-landia/bootstrap/host-key` with the user's bearer token:
+ * `/api/issueyard/bootstrap/host-key` with the user's bearer token:
  * `status` reads the delegation of the Switchboard's own key, `start`
  * starts an approval unless one is under way or done, `restart` replaces an
  * abandoned one (15 "Desktop bootstrap", step 8).
@@ -142,7 +142,7 @@ export async function hostKey(
   action: "status" | "start" | "restart",
   fetchFn: typeof fetch = fetch,
 ): Promise<HostKeyResult> {
-  const url = `${switchboardOrigin}/api/ticket-landia/bootstrap/host-key${action === "restart" ? "?restart=1" : ""}`;
+  const url = `${switchboardOrigin}/api/issueyard/bootstrap/host-key${action === "restart" ? "?restart=1" : ""}`;
   let response: Response;
   try {
     response = await fetchFn(url, {
@@ -183,7 +183,7 @@ export async function hostKey(
   }
 }
 
-const DELEGATED_KEY = "ticket-landia:host-key-delegated";
+const DELEGATED_KEY = "issueyard:host-key-delegated";
 
 /**
  * Whether this browser already saw the Switchboard's key delegated to

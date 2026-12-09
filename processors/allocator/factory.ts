@@ -252,11 +252,7 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      documentType: [
-        "ticket-landia/project",
-        "ticket-landia/ticket",
-        "ticket-landia/plan",
-      ],
+      documentType: ["issueyard/project", "issueyard/ticket", "issueyard/plan"],
       scope: ["global", "document"],
     };
     const processor = new Allocator(NAMESPACE, filter, db, driveHeader.id);

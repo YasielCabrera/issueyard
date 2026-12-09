@@ -22,7 +22,7 @@ export type FavoritesScope =
   | { kind: "WORKSPACE" }
   | { kind: "PROJECT"; projectId: string; projectKey: string };
 
-const INITIATIVE_TYPE = "ticket-landia/initiative";
+const INITIATIVE_TYPE = "issueyard/initiative";
 
 type Item = {
   id: string;

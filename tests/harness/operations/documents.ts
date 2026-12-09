@@ -155,7 +155,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
     initWorkspace(): OperationWithContext {
       return fixture({
         documentId: workspaceId,
-        documentType: "ticket-landia/workspace",
+        documentType: "issueyard/workspace",
         type: "INIT_WORKSPACE",
         state: structuredClone(workspace),
         scopes: auth(workspacePolicy(ROSTERS, BOT_ADDRESS)),
@@ -197,7 +197,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       projects.set(id, state);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/project",
+        documentType: "issueyard/project",
         type: "INIT_PROJECT",
         index: options.index,
         state: structuredClone(state),
@@ -216,7 +216,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       change(state);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/project",
+        documentType: "issueyard/project",
         type,
         input,
         state: structuredClone(state),
@@ -279,7 +279,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       tickets.set(id, state);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/ticket",
+        documentType: "issueyard/ticket",
         type: "INIT_TICKET",
         input: { projectId, title: state.title, ...options.input },
         signer,
@@ -305,7 +305,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       if (!options.error) change(state);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/ticket",
+        documentType: "issueyard/ticket",
         type,
         input: options.input ?? {},
         signer:
@@ -359,7 +359,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       plans.set(id, state);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/plan",
+        documentType: "issueyard/plan",
         type: "INIT_PLAN",
         input: {
           ticketId,
@@ -391,7 +391,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       if (!options.error) change(state);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/plan",
+        documentType: "issueyard/plan",
         type,
         input: options.input ?? {},
         signer: options.signer ?? member,
@@ -406,7 +406,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       plans.delete(id);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/plan",
+        documentType: "issueyard/plan",
         type: "DELETE_DOCUMENT",
         scope: "document",
         input: { documentId: id },
@@ -418,7 +418,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       tickets.delete(id);
       return fixture({
         documentId: id,
-        documentType: "ticket-landia/ticket",
+        documentType: "issueyard/ticket",
         type: "DELETE_DOCUMENT",
         scope: "document",
         input: { documentId: id },

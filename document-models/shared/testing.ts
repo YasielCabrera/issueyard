@@ -23,7 +23,7 @@ export function signedBy<A>(
     context: {
       signer: {
         user: { address, networkId: "eip155", chainId: 1 },
-        app: { name: "ticket-landia-user", key: appKey },
+        app: { name: "issueyard-user", key: appKey },
         signatures: [],
       },
     },

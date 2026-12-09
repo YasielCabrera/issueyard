@@ -112,7 +112,7 @@ async function seededRun() {
       () => history(client, drives),
       (documents: History) => {
         const tickets = documents.filter(
-          (d) => d.documentType === "ticket-landia/ticket",
+          (d) => d.documentType === "issueyard/ticket",
         );
         const done =
           tickets.length === OPTIONS.tickets &&

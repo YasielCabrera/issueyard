@@ -15,7 +15,7 @@ export async function addV1Account(
 ): Promise<string> {
   const client = owner.switchboard.client;
   const policy = accountPolicy(address, owner.switchboard.identity.address!);
-  const document = await client.read.newDocument("ticket-landia/account", {
+  const document = await client.read.newDocument("issueyard/account", {
     documentModelVersion: 1,
     initialState: { auth: policy },
   });

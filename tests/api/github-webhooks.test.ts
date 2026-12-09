@@ -56,7 +56,7 @@ const ADD = `mutation ($input: AddGitHubConnectionInput!) {
   addGitHubConnection(input: $input) { id kind }
 }`;
 
-const base = () => `${tracker.switchboard.url}/api/ticket-landia-test-package/`;
+const base = () => `${tracker.switchboard.url}/api/issueyard-test-package/`;
 
 async function route<T = { grantId: string; url: string }>(
   method: "GET" | "POST",
@@ -172,12 +172,10 @@ async function site(key: string): Promise<Site> {
 }
 
 beforeAll(async () => {
-  process.env.TICKET_LANDIA_TOKEN_KEY ??= Buffer.alloc(32, 5).toString(
-    "base64",
-  );
-  process.env.TICKET_LANDIA_GITHUB_APP_ID = APP_ID;
-  process.env.TICKET_LANDIA_GITHUB_PRIVATE_KEY = KEYS.privateKey;
-  process.env.TICKET_LANDIA_GITHUB_WEBHOOK_SECRET = SECRET;
+  process.env.ISSUEYARD_TOKEN_KEY ??= Buffer.alloc(32, 5).toString("base64");
+  process.env.ISSUEYARD_GITHUB_APP_ID = APP_ID;
+  process.env.ISSUEYARD_GITHUB_PRIVATE_KEY = KEYS.privateKey;
+  process.env.ISSUEYARD_GITHUB_WEBHOOK_SECRET = SECRET;
   github = new GitHubDouble();
   github.registerApp(APP_ID, KEYS.publicKey);
   repo = github.addRepo({ owner: "acme", name: "api" });
@@ -201,9 +199,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   uninstall?.();
-  delete process.env.TICKET_LANDIA_GITHUB_APP_ID;
-  delete process.env.TICKET_LANDIA_GITHUB_PRIVATE_KEY;
-  delete process.env.TICKET_LANDIA_GITHUB_WEBHOOK_SECRET;
+  delete process.env.ISSUEYARD_GITHUB_APP_ID;
+  delete process.env.ISSUEYARD_GITHUB_PRIVATE_KEY;
+  delete process.env.ISSUEYARD_GITHUB_WEBHOOK_SECRET;
   await tracker?.stop();
 });
 

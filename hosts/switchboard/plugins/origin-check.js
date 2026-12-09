@@ -1,6 +1,6 @@
 // @ts-check
 // The Origin check of spec 14 §2: a request to the index subgraph, to a
-// ticket-landia route, or a WebSocket upgrade for subscriptions, that
+// issueyard route, or a WebSocket upgrade for subscriptions, that
 // carries an `Origin` outside the accepted list is refused with 403. A
 // request without `Origin` comes from a program, not a page, and only its
 // token is checked. Switchboard answers every origin with
@@ -10,8 +10,8 @@
 
 /** Paths the check covers: the index subgraph and its stream, and our routes. */
 export const GUARDED = [
-  /^\/graphql\/ticket-landia(\/|$|\?)/,
-  /^\/api\/ticket-landia\//,
+  /^\/graphql\/issueyard(\/|$|\?)/,
+  /^\/api\/issueyard\//,
   /^\/graphql\/subscriptions(\/|$|\?)/,
 ];
 
@@ -22,11 +22,11 @@ export const GUARDED = [
  * @returns {string[] | null}
  */
 export function acceptedOrigins(env) {
-  if (env.TICKET_LANDIA_DESKTOP === "1")
-    return env.TICKET_LANDIA_CONNECT_PORT
-      ? [`http://127.0.0.1:${env.TICKET_LANDIA_CONNECT_PORT}`]
+  if (env.ISSUEYARD_DESKTOP === "1")
+    return env.ISSUEYARD_CONNECT_PORT
+      ? [`http://127.0.0.1:${env.ISSUEYARD_CONNECT_PORT}`]
       : [];
-  const list = (env.TICKET_LANDIA_ALLOWED_ORIGINS ?? "")
+  const list = (env.ISSUEYARD_ALLOWED_ORIGINS ?? "")
     .split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
@@ -101,13 +101,13 @@ export function guardOrigins(server, env = process.env) {
 
 /** @type {import("@powerhousedao/host-core").HostPlugin<{ onHttpMounting: (ctx: OriginCheckContext) => void }>} */
 export default {
-  name: "ticket-landia-origin-check",
+  name: "issueyard-origin-check",
   appliesTo: "switchboard",
   hooks: {
     onHttpMounting: (ctx) => {
       guardOrigins(ctx.api.httpServer);
       ctx.logger.info(
-        "Requests to the index subgraph and ticket-landia routes from a page outside the accepted origins are refused",
+        "Requests to the index subgraph and issueyard routes from a page outside the accepted origins are refused",
       );
     },
   },

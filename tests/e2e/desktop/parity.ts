@@ -48,12 +48,12 @@ export async function expectShell(page: Page) {
   await surface(page, page.locator("[data-slot=sidebar-inner]"), "--sidebar");
 }
 
-/** Columns 348 px on `--tl-kanban-column`; cards 12 px padding, 8 px radius, no border. */
+/** Columns 348 px on `--iy-kanban-column`; cards 12 px padding, 8 px radius, no border. */
 export async function expectBoard(page: Page) {
   await expectShell(page);
   const column = page.getByTestId("board-column").first();
   expect((await measure(column)).width).toBe(348);
-  await surface(page, column, "--tl-kanban-column");
+  await surface(page, column, "--iy-kanban-column");
   for (const card of await page
     .getByTestId("ticket-card")
     .locator("article")
@@ -74,7 +74,7 @@ export async function expectPanel(page: Page) {
   await surface(page, panel, "--card");
   const shadow = await page.evaluate(() => {
     const probe = document.createElement("div");
-    probe.style.boxShadow = "var(--tl-shadow-side-panel)";
+    probe.style.boxShadow = "var(--iy-shadow-side-panel)";
     document.body.append(probe);
     const value = getComputedStyle(probe).boxShadow;
     probe.remove();

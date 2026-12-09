@@ -181,7 +181,7 @@ export const views = {
   "views.value.statusCategory.STARTED": "Started",
   "views.value.statusCategory.COMPLETED": "Completed",
   "views.value.statusCategory.CANCELED": "Canceled",
-  "views.value.source.NATIVE": "ticket-landia",
+  "views.value.source.NATIVE": "Issueyard",
   "views.value.source.GITHUB": "GitHub",
   "views.value.githubState.OPEN": "Open",
   "views.value.githubState.CLOSED": "Closed",

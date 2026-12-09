@@ -28,7 +28,7 @@ vi.mock("../../processors/sharing/index.js", () => ({
 }));
 
 const { exportAll, exportChunk, importChunk, TRANSFER_TABLES } =
-  await import("../../subgraphs/ticket-landia/move-transfer.js");
+  await import("../../subgraphs/issueyard/move-transfer.js");
 
 const WORKSPACE = "ws-1";
 const AT = new Date("2026-12-01T10:00:00.000Z");
