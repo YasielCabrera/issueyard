@@ -4,7 +4,6 @@ import {
   Ban,
   Bot,
   Copy,
-  GitBranch,
   Link2,
   Maximize2,
   MoreHorizontal,
@@ -58,7 +57,7 @@ import {
   attachFiles,
   useAttachmentService,
 } from "./attachments.js";
-import { agentPrompt, branchName } from "./copy-text.js";
+import { agentPrompt } from "./copy-text.js";
 import { plansOfTicket } from "../plan/documents.js";
 import { planRef } from "../plan/model.js";
 import {
@@ -229,14 +228,9 @@ function TicketDetailBody(props: DetailProps) {
   const copy = (text: string, message: MessageKey = "ticket.copied") =>
     void navigator.clipboard.writeText(text).then(() => toast(t(message)));
   const ticketUrl = `${window.location.origin}${paths.ticket(slug, key)}`;
-  const handle = scope.workspace.state.global.members.find(
-    (m) => m.address.toLowerCase() === scope.me,
-  );
-  const branch = branchName(
-    handle?.githubLogin ?? handle?.handle,
-    key,
-    state.title,
-  );
+  const canPublish = !!publishTo && !state.publishRequest;
+  const canLinkIssue =
+    (scope.project?.state.global.repositories.length ?? 0) > 0 && !!githubApi;
   const archive = () =>
     void edit.edit(
       state.archivedAt
@@ -281,8 +275,10 @@ function TicketDetailBody(props: DetailProps) {
   const header = (
     <header
       className={cn(
-        "sticky top-0 z-10 flex h-12 items-center gap-2 bg-card/85 backdrop-blur-md",
-        props.container === "panel" ? "-mx-8 px-8" : "",
+        "sticky top-0 z-10 flex h-12 items-center gap-2 backdrop-blur-md",
+        props.container === "panel"
+          ? "-mx-8 bg-card/85 px-8"
+          : "bg-background/85",
       )}
     >
       {crumbs}
@@ -299,17 +295,6 @@ function TicketDetailBody(props: DetailProps) {
           onClick={() => copy(ticketUrl)}
         >
           <Link2 aria-hidden />
-        </IconButton>
-        <IconButton
-          label={
-            provisional
-              ? t("ticket.copyBranch.waiting")
-              : t("ticket.copyBranch")
-          }
-          disabled={provisional}
-          onClick={() => copy(branch)}
-        >
-          <GitBranch aria-hidden />
         </IconButton>
         <IconButton
           label={t("ticket.copyPrompt")}
@@ -376,9 +361,9 @@ function TicketDetailBody(props: DetailProps) {
             <DropdownMenuItem onSelect={() => copy(state.title)}>
               {t("ticket.copyTitle")}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
             {state.github && (
               <>
+                <DropdownMenuSeparator />
                 {state.github.tracking === "TRACKED" && githubApi && (
                   <DropdownMenuItem
                     onSelect={() =>
@@ -417,12 +402,12 @@ function TicketDetailBody(props: DetailProps) {
                     {t("ticket.github.resume")}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator />
               </>
             )}
-            {!state.github && can.edit && (
+            {!state.github && can.edit && (canPublish || canLinkIssue) && (
               <>
-                {publishTo && !state.publishRequest && (
+                <DropdownMenuSeparator />
+                {canPublish && (
                   <DropdownMenuItem
                     onSelect={() =>
                       void edit.edit(
@@ -437,14 +422,15 @@ function TicketDetailBody(props: DetailProps) {
                     {t("ticket.github.publish")}
                   </DropdownMenuItem>
                 )}
-                {(scope.project?.state.global.repositories.length ?? 0) > 0 &&
-                  githubApi && (
-                    <DropdownMenuItem onSelect={() => setDialog("linkIssue")}>
-                      {t("ticket.github.link")}
-                    </DropdownMenuItem>
-                  )}
-                <DropdownMenuSeparator />
+                {canLinkIssue && (
+                  <DropdownMenuItem onSelect={() => setDialog("linkIssue")}>
+                    {t("ticket.github.link")}
+                  </DropdownMenuItem>
+                )}
               </>
+            )}
+            {(can.edit || can.archive || can.remove) && (
+              <DropdownMenuSeparator />
             )}
             {can.edit && (
               <DropdownMenuItem
@@ -547,7 +533,7 @@ function TicketDetailBody(props: DetailProps) {
             />
             {can.edit && (
               <div
-                className="flex flex-wrap gap-1"
+                className="-ms-2.5 flex flex-wrap gap-1"
                 aria-label={t("ticket.addBar")}
               >
                 <input

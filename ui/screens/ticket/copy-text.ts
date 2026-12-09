@@ -1,29 +1,5 @@
 // The text of the copy actions (05 "Copy actions").
 
-/** ASCII, lowercase, runs of other characters as one `-`, trimmed, at most 50 characters. */
-export function slugOfTitle(title: string) {
-  return title
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50)
-    .replace(/-+$/, "");
-}
-
-/** `<handle>/<key-lowercase>-<slug>`; an empty handle or slug drops its part. */
-export function branchName(
-  handle: string | null | undefined,
-  key: string,
-  title: string,
-) {
-  const owner = (handle ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "");
-  const slug = slugOfTitle(title);
-  const tail = slug ? `${key.toLowerCase()}-${slug}` : key.toLowerCase();
-  return owner ? `${owner}/${tail}` : tail;
-}
-
 export type PromptTicket = {
   key: string;
   title: string;

@@ -32,9 +32,6 @@ export const ticketStrings = {
   "ticket.copyId.provisional":
     "Copied. This ID changes when the ticket gets its number.",
   "ticket.copyTitle": "Copy title",
-  "ticket.copyBranch": "Copy branch name",
-  "ticket.copyBranch.waiting":
-    "Copy branch name works once the ticket has its number",
   "ticket.copyPrompt": "Copy agent prompt",
   "ticket.archive": "Archive",
   "ticket.restore": "Restore",
@@ -281,6 +278,8 @@ export const ticketStrings = {
   "ticket.move.subtree":
     "{count, plural, one {Its # sub-ticket moves with it.} other {Its # sub-tickets move with it.}}",
   "ticket.move.target": "Target project",
+  "ticket.move.noTargets":
+    "There's no other project to move to. Create one first.",
   "ticket.move.byDefault": "{status} (default)",
   "ticket.move.dropped": "Labels the target doesn't have are dropped: {labels}",
   "ticket.move.createMissing": "Create missing labels in {key}",
