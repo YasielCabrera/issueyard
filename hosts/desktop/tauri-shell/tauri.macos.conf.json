@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "macOS": {
+      "dmg": {
+        "background": "../dmg/background.tiff",
+        "windowSize": { "width": 720, "height": 500 },
+        "appPosition": { "x": 200, "y": 335 },
+        "applicationFolderPosition": { "x": 520, "y": 335 }
+      }
+    }
+  }
+}

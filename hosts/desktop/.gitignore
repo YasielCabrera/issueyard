@@ -1,4 +1,7 @@
 # Generated tauri shell: `ph run desktop` rewrites it on every run.
-# Only Cargo.lock is tracked, so crate versions stay repeatable.
+# Only Cargo.lock is tracked, so crate versions stay repeatable, and
+# tauri.macos.conf.json, which Tauri merges over the generated tauri.conf.json
+# on macOS: app.json has no field for the installer window's layout.
 /tauri-shell/*
 !/tauri-shell/Cargo.lock
+!/tauri-shell/tauri.macos.conf.json
