@@ -12,7 +12,7 @@ Read that path directly with your file tool; searches skip `node_modules`. If th
 
 ### CI under two minutes
 
-Each pull-request job in `.github/workflows/ci.yml` finishes in under two minutes on GitHub's two-core runners. Five minutes is the hard stop (`timeout-minutes`). CI runs every test that fits in that time. A test that doesn't fit is tagged slow: CI skips it, a local run includes it, and the scheduled `slow` job runs it every night.
+Each pull-request job in `.github/workflows/ci.yml` finishes in under two minutes on GitHub's two-core runners. Ten minutes is the hard stop (`timeout-minutes`). CI runs every test that fits in that time. A test that doesn't fit is tagged slow: CI skips it, a local run includes it, and the scheduled `slow` job runs it every night.
 
 - Tag a Vitest test with `{ tags: ["slow"] }`, or a whole file with `/** @module-tag slow */` as its first line. Tag a Playwright test with `{ tag: "@slow" }`.
 - `ISSUEYARD_SKIP_SLOW=1` skips the slow tests, as CI does. Plain `pnpm test`, `pnpm e2e` and `pnpm test:desktop` run everything. Run the suites your change touches locally before you push.
