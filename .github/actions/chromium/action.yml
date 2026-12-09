@@ -11,7 +11,7 @@ runs:
       shell: bash
       run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
     - id: chromium
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/ms-playwright
         key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
@@ -19,7 +19,7 @@ runs:
       shell: bash
       run: pnpm exec playwright install chromium --no-shell
     - if: steps.chromium.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ~/.cache/ms-playwright
         key: ${{ steps.chromium.outputs.cache-primary-key }}
