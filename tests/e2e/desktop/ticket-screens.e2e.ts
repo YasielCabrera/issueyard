@@ -140,6 +140,20 @@ for (const theme of ["light", "dark"] as const) {
       )
       .toBe(720);
     await expectPanel(page);
+    // The parts that load after the panel: the first theme's capture
+    // otherwise caught the screen without them, the second one with them.
+    await expect(
+      page.getByRole("link", {
+        name: t("sidebar.nav.initiatives"),
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      panel().getByText(t("ticket.watch.watching"), exact),
+    ).toBeVisible();
+    await expect(
+      panel().getByText(t("initiatives.picker.none"), exact),
+    ).toBeVisible();
     await expect(page).toHaveScreenshot(`ticket-panel-${theme}.png`, {
       animations: "disabled",
       mask: await panelMasks(page),

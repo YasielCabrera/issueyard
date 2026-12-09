@@ -166,7 +166,8 @@ function watchCount(
       current.send(
         JSON.stringify({
           type: "connection_init",
-          payload: token ? { Authorization: `Bearer ${token}` } : {},
+          // reactor-api reads `connectionParams.authorization`, lowercase.
+          payload: token ? { authorization: `Bearer ${token}` } : {},
         }),
       );
     current.onmessage = (event) => {

@@ -1,0 +1,363 @@
+{
+  "question": "Q16",
+  "at": "2026-12-08T22:31:51.228Z",
+  "powerhouse": "6.3.0-dev.17",
+  "machine": {
+    "cpu": "Apple M4 Max",
+    "cpus": 14,
+    "memoryGb": 36,
+    "loadAtStart": [
+      10.4,
+      18.2,
+      20.1
+    ],
+    "node": "v24.14.0",
+    "loadAtEnd": [
+      20.6,
+      17.9,
+      19.7
+    ]
+  },
+  "tickets": 10000,
+  "samplesPerQuery": 20,
+  "budgets": {
+    "fullTextP95Ms": 50,
+    "degradedP95Ms": 300
+  },
+  "stores": [
+    {
+      "store": "PGlite",
+      "version": "PostgreSQL 17.5 on aarch64-unknown-linux-gnu, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+      "toTsvector": true,
+      "searchColumnFilled": 10000,
+      "ginIndexUsed": true,
+      "fullText": {
+        "deploy": {
+          "samples": 20,
+          "p50": 18.3,
+          "p95": 19.3,
+          "max": 19.4,
+          "hits": 20
+        },
+        "palette": {
+          "samples": 20,
+          "p50": 17.7,
+          "p95": 19.2,
+          "max": 19.7,
+          "hits": 20
+        },
+        "bil": {
+          "samples": 20,
+          "p50": 18,
+          "p95": 19.3,
+          "max": 19.5,
+          "hits": 20
+        },
+        "login cache": {
+          "samples": 20,
+          "p50": 27.1,
+          "p95": 32,
+          "max": 37.5,
+          "hits": 20
+        },
+        "\"server timeout\"": {
+          "samples": 20,
+          "p50": 10.7,
+          "p95": 11.6,
+          "max": 13.1,
+          "hits": 20
+        },
+        "sync -board": {
+          "samples": 20,
+          "p50": 12.3,
+          "p95": 12.8,
+          "max": 12.9,
+          "hits": 20
+        },
+        "SC-120": {
+          "samples": 20,
+          "p50": 1.3,
+          "p95": 2,
+          "max": 2.5,
+          "hits": 0
+        },
+        "webhook (in p2)": {
+          "samples": 20,
+          "p50": 8.4,
+          "p95": 9.1,
+          "max": 9.2,
+          "hits": 20
+        }
+      },
+      "degraded": {
+        "deploy": {
+          "samples": 20,
+          "p50": 137,
+          "p95": 152,
+          "max": 163.7,
+          "hits": 20
+        },
+        "palette": {
+          "samples": 20,
+          "p50": 151.3,
+          "p95": 158.9,
+          "max": 160.2,
+          "hits": 20
+        },
+        "bil": {
+          "samples": 20,
+          "p50": 140,
+          "p95": 143.9,
+          "max": 158.7,
+          "hits": 20
+        },
+        "login cache": {
+          "samples": 20,
+          "p50": 174.9,
+          "p95": 183.8,
+          "max": 203.8,
+          "hits": 20
+        },
+        "\"server timeout\"": {
+          "samples": 20,
+          "p50": 92.7,
+          "p95": 94.4,
+          "max": 95.5,
+          "hits": 20
+        },
+        "sync -board": {
+          "samples": 20,
+          "p50": 116.5,
+          "p95": 124,
+          "max": 131.6,
+          "hits": 20
+        },
+        "SC-120": {
+          "samples": 20,
+          "p50": 86.2,
+          "p95": 93.5,
+          "max": 97.6,
+          "hits": 11
+        },
+        "webhook (in p2)": {
+          "samples": 20,
+          "p50": 23.8,
+          "p95": 24.7,
+          "max": 24.8,
+          "hits": 20
+        }
+      },
+      "fullTextAll": {
+        "samples": 160,
+        "p50": 13.1,
+        "p95": 27.2,
+        "max": 37.5
+      },
+      "degradedAll": {
+        "samples": 160,
+        "p50": 131.6,
+        "p95": 175.9,
+        "max": 203.8
+      },
+      "roundTrip": {
+        "samples": 50,
+        "p50": 0.1,
+        "p95": 0.2,
+        "max": 0.3
+      },
+      "rankPlan": [
+        "Limit (actual time=27.882..27.905 rows=20 loops=1)",
+        "  ->  Sort (actual time=27.790..27.802 rows=20 loops=1)",
+        "        Sort Key: (CASE WHEN (upper(key) = 'DEPLOY'::text) THEN 0 ELSE 1 END), (ts_rank_cd('{0.1,0.2,0.4,1}'::real[], search, '''deploy'':*'::tsquery)) DESC, updated_at DESC",
+        "        Sort Method: top-N heapsort  Memory: 19kB",
+        "        ->  Bitmap Heap Scan on tickets (actual time=5.567..23.627 rows=8141 loops=1)",
+        "              Recheck Cond: (search @@ '''deploy'':*'::tsquery)",
+        "              Filter: ((archived_at IS NULL) AND ((drive_id)::text = 'drive-w1'::text))",
+        "              Heap Blocks: exact=1267",
+        "              ->  Bitmap Index Scan on tickets_search_idx (actual time=4.731..4.731 rows=10509 loops=1)",
+        "                    Index Cond: (search @@ '''deploy'':*'::tsquery)",
+        "Planning Time: 0.458 ms",
+        "Execution Time: 28.091 ms"
+      ],
+      "ticketGroupsWorkspaceBoard": {
+        "samples": 20,
+        "p50": 60.3,
+        "p95": 61.9,
+        "max": 62
+      },
+      "listTicketsAllTickets": {
+        "samples": 20,
+        "p50": 19.1,
+        "p95": 19.8,
+        "max": 20.2
+      }
+    },
+    {
+      "store": "Postgres",
+      "version": "PostgreSQL 17.11 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "toTsvector": true,
+      "searchColumnFilled": 10000,
+      "ginIndexUsed": true,
+      "fullText": {
+        "deploy": {
+          "samples": 20,
+          "p50": 59.8,
+          "p95": 102.3,
+          "max": 150.8,
+          "hits": 20
+        },
+        "palette": {
+          "samples": 20,
+          "p50": 62,
+          "p95": 92,
+          "max": 97.8,
+          "hits": 20
+        },
+        "bil": {
+          "samples": 20,
+          "p50": 63.5,
+          "p95": 71.8,
+          "max": 75.1,
+          "hits": 20
+        },
+        "login cache": {
+          "samples": 20,
+          "p50": 105.2,
+          "p95": 155.7,
+          "max": 162.3,
+          "hits": 20
+        },
+        "\"server timeout\"": {
+          "samples": 20,
+          "p50": 27.1,
+          "p95": 36.1,
+          "max": 40.4,
+          "hits": 20
+        },
+        "sync -board": {
+          "samples": 20,
+          "p50": 66,
+          "p95": 98.2,
+          "max": 116.4,
+          "hits": 20
+        },
+        "SC-120": {
+          "samples": 20,
+          "p50": 1.9,
+          "p95": 3.3,
+          "max": 3.4,
+          "hits": 0
+        },
+        "webhook (in p2)": {
+          "samples": 20,
+          "p50": 34.5,
+          "p95": 56.6,
+          "max": 70.8,
+          "hits": 20
+        }
+      },
+      "degraded": {
+        "deploy": {
+          "samples": 20,
+          "p50": 271.2,
+          "p95": 345.7,
+          "max": 509.6,
+          "hits": 20
+        },
+        "palette": {
+          "samples": 20,
+          "p50": 261.7,
+          "p95": 364.7,
+          "max": 400.5,
+          "hits": 20
+        },
+        "bil": {
+          "samples": 20,
+          "p50": 251.8,
+          "p95": 397.1,
+          "max": 527.2,
+          "hits": 20
+        },
+        "login cache": {
+          "samples": 20,
+          "p50": 310.3,
+          "p95": 337.5,
+          "max": 353,
+          "hits": 20
+        },
+        "\"server timeout\"": {
+          "samples": 20,
+          "p50": 236.7,
+          "p95": 399,
+          "max": 413.1,
+          "hits": 20
+        },
+        "sync -board": {
+          "samples": 20,
+          "p50": 310.2,
+          "p95": 698,
+          "max": 715.4,
+          "hits": 20
+        },
+        "SC-120": {
+          "samples": 20,
+          "p50": 223.3,
+          "p95": 428.6,
+          "max": 710.3,
+          "hits": 11
+        },
+        "webhook (in p2)": {
+          "samples": 20,
+          "p50": 87.4,
+          "p95": 152.6,
+          "max": 184,
+          "hits": 20
+        }
+      },
+      "fullTextAll": {
+        "samples": 160,
+        "p50": 58.4,
+        "p95": 112.6,
+        "max": 162.3
+      },
+      "degradedAll": {
+        "samples": 160,
+        "p50": 260,
+        "p95": 428.6,
+        "max": 715.4
+      },
+      "roundTrip": {
+        "samples": 50,
+        "p50": 0.3,
+        "p95": 0.3,
+        "max": 0.5
+      },
+      "rankPlan": [
+        "Limit (actual time=51.363..51.365 rows=20 loops=1)",
+        "  ->  Sort (actual time=51.362..51.363 rows=20 loops=1)",
+        "        Sort Key: (CASE WHEN (upper(key) = 'DEPLOY'::text) THEN 0 ELSE 1 END), (ts_rank_cd('{0.1,0.2,0.4,1}'::real[], search, '''deploy'':*'::tsquery)) DESC, updated_at DESC",
+        "        Sort Method: top-N heapsort  Memory: 27kB",
+        "        ->  Bitmap Heap Scan on tickets (actual time=0.836..50.573 rows=8141 loops=1)",
+        "              Recheck Cond: (search @@ '''deploy'':*'::tsquery)",
+        "              Filter: ((archived_at IS NULL) AND ((drive_id)::text = 'drive-w1'::text))",
+        "              Heap Blocks: exact=1156",
+        "              ->  Bitmap Index Scan on tickets_search_idx (actual time=0.717..0.717 rows=8141 loops=1)",
+        "                    Index Cond: (search @@ '''deploy'':*'::tsquery)",
+        "Planning Time: 0.122 ms",
+        "Execution Time: 51.414 ms"
+      ],
+      "ticketGroupsWorkspaceBoard": {
+        "samples": 20,
+        "p50": 122.2,
+        "p95": 320.6,
+        "max": 485.2
+      },
+      "listTicketsAllTickets": {
+        "samples": 20,
+        "p50": 107.1,
+        "p95": 224.2,
+        "max": 230.3
+      }
+    }
+  ]
+}

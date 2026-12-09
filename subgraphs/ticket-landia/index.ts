@@ -15,6 +15,7 @@ import {
   fullTextAvailable,
   indexErrors,
   onIndexChanged,
+  queryLatency,
   TicketIndex,
 } from "../../processors/ticket-index/index.js";
 import {
@@ -152,13 +153,17 @@ export class TicketLandiaSubgraph extends Subgraph {
           firstPerGroup: ph.Int({ required: true, defaultValue: 0 }),
         },
         type: ph.list(ph.ref(TicketGroup, required), required),
-        resolve: async ({ args, request, subgraph }) =>
-          reads.ticketGroups(
-            subgraph.index(),
-            await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.TicketQueryInput,
-            args.firstPerGroup,
-          ) as never,
+        resolve: ({ args, request, subgraph }) =>
+          queryLatency.time(
+            "ticketGroups",
+            async () =>
+              reads.ticketGroups(
+                subgraph.index(),
+                await subgraph.scope(request, args.query.workspaceId),
+                args.query as reads.TicketQueryInput,
+                args.firstPerGroup,
+              ) as never,
+          ),
       }),
       schema.query("listTickets", {
         args: {
@@ -169,13 +174,17 @@ export class TicketLandiaSubgraph extends Subgraph {
           after: ph.String(),
         },
         type: ph.ref(TicketPage, required),
-        resolve: async ({ args, request, subgraph }) =>
-          reads.listTickets(
-            subgraph.index(),
-            await subgraph.scope(request, args.query.workspaceId),
-            args.query as reads.TicketQueryInput,
-            args,
-          ) as never,
+        resolve: ({ args, request, subgraph }) =>
+          queryLatency.time(
+            "listTickets",
+            async () =>
+              reads.listTickets(
+                subgraph.index(),
+                await subgraph.scope(request, args.query.workspaceId),
+                args.query as reads.TicketQueryInput,
+                args,
+              ) as never,
+          ),
       }),
       schema.query("listTicketIds", {
         args: {
@@ -210,13 +219,19 @@ export class TicketLandiaSubgraph extends Subgraph {
           first: ph.Int({ required: true, defaultValue: 20 }),
         },
         type: ph.list(ph.ref(SearchHit, required), required),
-        resolve: async ({ args, request, subgraph }) =>
-          reads.searchTickets(
-            subgraph.index(),
-            await subgraph.scope(request, args.workspaceId),
-            args,
-            fullTextAvailable() ? "full-text" : "degraded",
-          ) as never,
+        resolve: ({ args, request, subgraph }) => {
+          const mode = fullTextAvailable() ? "full-text" : "degraded";
+          return queryLatency.time(
+            mode === "full-text" ? "searchTickets" : "searchTicketsDegraded",
+            async () =>
+              reads.searchTickets(
+                subgraph.index(),
+                await subgraph.scope(request, args.workspaceId),
+                args,
+                mode,
+              ) as never,
+          );
+        },
       }),
       schema.query("resolveRef", {
         args: { workspaceId, ref: ph.String(required) },

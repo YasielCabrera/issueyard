@@ -816,7 +816,8 @@ function watchChanges(options: WatchOptions): () => void {
       ws.send(
         JSON.stringify({
           type: "connection_init",
-          payload: token ? { Authorization: `Bearer ${token}` } : {},
+          // reactor-api reads `connectionParams.authorization`, lowercase.
+          payload: token ? { authorization: `Bearer ${token}` } : {},
         }),
       );
     };

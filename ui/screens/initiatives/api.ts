@@ -15,6 +15,7 @@ import type { Priority } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import { useIndexGraphql, type IndexGraphql } from "../../lib/index-graphql.js";
 import { INITIATIVES_OPERATIONS } from "./operations.js";
+import { coalesce } from "../../lib/coalesce.js";
 
 export type InitiativeStatus =
   | "PROPOSED"
@@ -249,13 +250,10 @@ export function useInitiativeRead<T>(
   }, [api, key, changed]);
   useEffect(() => {
     if (!api || !workspaceId) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = api.watch(workspaceId, () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => setChanged((n) => n + 1), REFRESH_MS);
-    });
+    const feed = coalesce(() => setChanged((n) => n + 1), REFRESH_MS);
+    const stop = api.watch(workspaceId, () => feed.change());
     return () => {
-      clearTimeout(timer);
+      feed.stop();
       stop();
     };
   }, [api, workspaceId]);

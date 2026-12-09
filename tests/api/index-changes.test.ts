@@ -1,6 +1,8 @@
 // The indexChanges subscription over graphql-ws at /graphql/subscriptions,
 // as Connect opens it, and indexStatus.total.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { graphqlIndexApi } from "../../ui/lib/index-api.js";
+import type { ChangeBatch } from "../../ui/lib/index-api.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   openSubscriptions,
@@ -74,6 +76,43 @@ describe("indexChanges", () => {
       });
     } finally {
       connection.close();
+    }
+  }, 30_000);
+
+  // AC 02-7
+  it("delivers a ticket change to Connect's own change feed over the socket", async () => {
+    // A minute's poll interval: only the socket can deliver within 2 seconds,
+    // and only the socket names the changed ticket (a poll reports a reset).
+    const api = graphqlIndexApi({
+      origin: tracker.switchboard.url,
+      token: () => alice.bearerToken(),
+      pollMs: 60_000,
+    });
+    const batches: ChangeBatch[] = [];
+    const stop = api.watchChanges(
+      { workspaceId: workspace.workspaceId },
+      (batch) => batches.push(batch),
+    );
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const started = Date.now();
+      const ticketId = await tracker.createTicket(
+        workspace,
+        projectId,
+        "Seen by Connect",
+      );
+      await expect
+        .poll(
+          () =>
+            batches.some((batch) =>
+              batch.changes.some((change) => change.id === ticketId),
+            ),
+          { timeout: 2_000, interval: 20 },
+        )
+        .toBe(true);
+      expect(Date.now() - started).toBeLessThanOrEqual(2_000);
+    } finally {
+      stop();
     }
   }, 30_000);
 

@@ -312,6 +312,9 @@ importers:
       '@types/node':
         specifier: ^24.9.2
         version: 24.19.4
+      '@types/pg':
+        specifier: 8.15.6
+        version: 8.15.6
       '@types/react':
         specifier: ^19.2.3
         version: 19.3.3
@@ -366,6 +369,9 @@ importers:
       kysely:
         specifier: 0.28.16
         version: 0.28.16
+      kysely-pglite-dialect:
+        specifier: 1.2.0
+        version: 1.2.0(@electric-sql/pglite@0.3.15)(kysely@0.28.16)
       lucide-react:
         specifier: 1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.2.6)
@@ -378,6 +384,9 @@ importers:
       oxlint-tsgolint:
         specifier: 7.0.2001
         version: 7.0.2001
+      pg:
+        specifier: 8.18.0
+        version: 8.18.0
       playwright-core:
         specifier: 1.64.1
         version: 1.64.1

@@ -9,6 +9,7 @@ import { messageOf } from "../shared/index.js";
 import { up } from "./migrations.js";
 import { NO_RESOLVER, Projection, type IndexResolver } from "./projection.js";
 import type { DB } from "./schema.js";
+import { analyzeAfter } from "./statistics.js";
 
 export type { DB } from "./schema.js";
 
@@ -94,6 +95,7 @@ export class TicketIndex extends RelationalDbProcessor<DB> {
     } catch {
       // Pruning is retried with the next batch.
     }
+    await analyzeAfter(this.relationalDb, operations.length);
   }
 
   private async recordError(

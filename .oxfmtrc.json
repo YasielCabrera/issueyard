@@ -5,6 +5,7 @@
     "AGENTS.md",
     "CLAUDE.md",
     "docs/**",
+    "hosts/desktop/shell/**",
     "ui/components/ui/**",
     "ui/hooks/**",
     "spikes/**/last-run*.json",

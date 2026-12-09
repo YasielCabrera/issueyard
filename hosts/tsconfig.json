@@ -27,5 +27,10 @@
     "types.d.ts",
     "plugin-configs.d.ts"
   ],
-  "exclude": ["**/outputs.js", "desktop/tauri-shell", "**/node_modules"]
+  "exclude": [
+    "**/outputs.js",
+    "desktop/tauri-shell",
+    "desktop/shell",
+    "**/node_modules"
+  ]
 }

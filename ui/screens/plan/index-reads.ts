@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IndexApi } from "../../lib/index-api.js";
+import { coalesce } from "../../lib/coalesce.js";
 
 const COALESCE_MS = 250;
 /** How often, and how many times, a read that is behind the local plan loads again. */
@@ -55,14 +56,13 @@ export function usePlanRead<T>(
   // the very change that moved the key.
   useEffect(() => {
     if (!api) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const feed = coalesce(() => setChanged((n) => n + 1), COALESCE_MS);
     const stop = api.watchChanges({ workspaceId }, (batch) => {
       if (!batch.reset && !batch.changes.some((c) => c.kind === "PLAN")) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => setChanged((n) => n + 1), COALESCE_MS);
+      feed.change();
     });
     return () => {
-      clearTimeout(timer);
+      feed.stop();
       stop();
     };
   }, [api, workspaceId]);
