@@ -1,4 +1,3 @@
-import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { paths, useGo } from "../../lib/links.js";
@@ -21,7 +20,7 @@ export function FirstProject() {
   return (
     <>
       <EmptyState
-        icon={FolderPlus}
+        art="start"
         title={t("project.first.title")}
         description={t("project.first.body")}
         action={

@@ -331,7 +331,35 @@ Issueyard has no embed mode (D24). The shell doesn't read `useConnectChrome().em
 
 ### 4.5 Loading screen and empty states
 
-The build prerenders the `_app.tsx` layout at `/` in Node and inlines it into `index.html`, so the layout must render without `window` and without drives: while `useDrives()` is undefined its sidebar shows skeleton rows and its header is empty. In that render the layout's content area shows the route's `pendingComponent`, which is the content-area skeleton only, not a second shell. Empty states are centered in the page: a 32 px lucide icon in `muted-foreground`, a `text-sm font-medium` line, one `text-xs` line, and at most one button (the screen's main action, `primary`).
+The build prerenders the `_app.tsx` layout at `/` in Node and inlines it into `index.html`, so the layout must render without `window` and without drives: while `useDrives()` is undefined its sidebar shows skeleton rows and its header is empty. In that render the layout's content area shows the route's `pendingComponent`, which is the content-area skeleton only, not a second shell. Empty states are centered in the page: a spot illustration (§4.6), a `text-sm font-medium` line, one `text-xs` line, and at most one button (the screen's main action, `primary`). The same layout shows a screen's error, offline, permission and not-found states. The spot is 168 px (`lg`) for a screen's own state, 120 px (`md`) inside a card, panel or pane and for not found, and 80 px (`sm`) in a dashboard widget, a settings list and the command palette. A state that has no spot, such as an unfinished screen, keeps a 32 px lucide icon in `muted-foreground`.
+
+### 4.6 Artwork
+
+The art style is **Low-poly Courtyard**: a low-poly, hand-painted harbor courtyard in warm light, with a night version for the dark theme. Art marks the moments where a person arrives, waits, or has nothing left to do, and the dead ends where something didn't load. It never goes where work happens.
+
+There are two kinds:
+
+- **Wallpaper:** a 16:9 scene. It covers the first run and the invite page: full-bleed from 700 px, with the step's card at the start over the open sky from 900 px; below 700 px it is a band across the top that fades into `background`. The card is translucent `background` with a backdrop blur. The 404 shows it as a faded vignette above its text, Account → About as a banner above the title, and the desktop loading page behind its status line.
+- **Spot:** a 1:1 prop group in an empty, error, offline, permission or not-found state (§4.5). The meaning picks the spot:
+
+| Spot | Shown for |
+|---|---|
+| start | Create your first project |
+| done | Inbox zero |
+| mail | An invitation, and the inbox's reading pane before an item is picked |
+| cycles | No cycles yet, cycles turned off |
+| initiatives | No initiatives yet |
+| rest | My issues with nothing assigned, created or running |
+| search | No match for filters or a search, too many groups, the command palette with no result |
+| lost | Not found: an issue, plan, initiative, inbox item or attachment |
+| empty | A dashboard widget or a settings list with no rows |
+| offline | No connection, a Switchboard out of reach |
+| locked | Denied, not allowed, no account, a client too old, an approval to give |
+| error | Any other failure, and states that offer Retry or a restart |
+
+No art on boards, tables, issue cards, the issue panel's content, pickers, the content-area skeleton, the 150 ms list skeleton (art there would flash) and the placeholder of an unfinished screen. A widget too short for its spot drops the spot, never the text.
+
+The images live in `ui/assets/art/` as WebP: `spot-<name>-<light|dark>.webp` at 336 px square (2× of `lg`), at most 15 KB each, and `wall-<light|dark>-<1280|2560>.webp`, at most 200 KB each. They are decorative: `alt=""`, `aria-hidden`, not draggable, and the text beside them carries the meaning. Spots load lazily; the first run's wallpaper loads first (`fetchpriority="high"`). A spot's ground is solid white (light) or near-black (dark) and is drawn with `mix-blend-mode: multiply` or `lighten`, so it drops into any surface behind it; nothing between the spot and that surface may start a new stacking context. `ui/shell/art.tsx` holds the image map, `<Spot>`, `<Scenery>` and the wallpaper page.
 
 ## 5. Screens
 
@@ -457,7 +485,7 @@ Behavior: [04-identity-and-access.md](04-identity-and-access.md), [05-issues.md]
 
 ### 5.10 Onboarding and invite
 
-Full pages without the shell, centered at most 28rem: the product name, then the step's content. Tiles are `elevation-tile`, `rounded-xl`. The steps follow [04](04-identity-and-access.md#first-run).
+Full pages without the shell over the courtyard wallpaper (§4.6), in a card at most 28rem wide: the product name, then the step's content. Error and permission states show their spot at `md`. Tiles are `elevation-tile`, `rounded-xl`. The steps follow [04](04-identity-and-access.md#first-run).
 
 | Step | Content | From |
 |---|---|---|

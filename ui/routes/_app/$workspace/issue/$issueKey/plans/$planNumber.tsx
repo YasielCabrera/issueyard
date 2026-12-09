@@ -1,6 +1,5 @@
 import { useDispatch } from "../../../../../../lib/reactor.js";
 import { createFileRoute } from "@tanstack/react-router";
-import { SearchX } from "lucide-react";
 import { useOptionalWorkspace } from "../../../../../../lib/workspace-context.js";
 import {
   findIssue,
@@ -36,7 +35,8 @@ function PlanRoute() {
   if (!issue || !plan)
     return (
       <EmptyState
-        icon={SearchX}
+        art="lost"
+        size="md"
         title={t("plan.notFound")}
         description={t("plan.notFound.body")}
       />

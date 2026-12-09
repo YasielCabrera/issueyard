@@ -1,5 +1,4 @@
 import { useDispatch, useDocumentById } from "../../lib/reactor.js";
-import { SearchX } from "lucide-react";
 import { Suspense } from "react";
 import { useWorkspaceFiles } from "../../lib/workspace-shell.js";
 import { filesOfType } from "../../lib/workspace.js";
@@ -38,7 +37,8 @@ export function InitiativeRoute(props: { initiativeId: string }) {
   if (!known)
     return (
       <EmptyState
-        icon={SearchX}
+        art="lost"
+        size="md"
         title={t("initiatives.detail.notFound")}
         description=""
       />

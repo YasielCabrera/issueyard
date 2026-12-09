@@ -51,6 +51,8 @@ export function SettingsPage(props: {
   description: string;
   save?: SaveState;
   action?: ReactNode;
+  /** Above the title: the About page's courtyard. */
+  banner?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -58,6 +60,7 @@ export function SettingsPage(props: {
       data-slot="settings-page"
       className="mx-auto w-full max-w-3xl px-8 py-10"
     >
+      {props.banner}
       <header className="mb-10 flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">

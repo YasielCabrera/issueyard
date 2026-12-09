@@ -1,6 +1,6 @@
 import { useDispatch } from "../../lib/reactor.js";
 import { useRouterState } from "@tanstack/react-router";
-import { SearchX, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
@@ -75,7 +75,8 @@ export function IssueMissing(props: {
 }) {
   return (
     <EmptyState
-      icon={SearchX}
+      art="lost"
+      size="md"
       title={
         props.deleted
           ? t("issue.deleted", { key: props.refText })

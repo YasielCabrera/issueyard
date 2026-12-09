@@ -3,7 +3,7 @@ import type { IssueRow } from "../../../lib/index-api.js";
 import { useOpenIssue } from "../../../lib/links.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
 import { formatRelative, t } from "../../../strings/index.js";
-import { StateView } from "../state-view.js";
+import { StateView, WidgetNote } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
 import { keyOf, type WidgetProps } from "./shared.js";
 
@@ -45,9 +45,7 @@ export function RecentIssuesWidget(props: WidgetProps) {
     <StateView state={state} retry={retry}>
       {(rows) =>
         rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboards.empty")}
-          </p>
+          <WidgetNote art="empty">{t("dashboards.empty")}</WidgetNote>
         ) : (
           <ul className="flex flex-col overflow-auto text-sm">
             {rows.map((row) => (

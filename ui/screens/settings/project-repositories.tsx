@@ -43,6 +43,7 @@ import {
 import { useProject, useWorkspace } from "../../lib/workspace-context.js";
 import { formatRelative, t, type MessageKey } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, useSaveState } from "./layout.js";
+import { CompactEmpty } from "../../shell/empty-state.js";
 
 type SyncMode = "OFF" | "IMPORT" | "TWO_WAY";
 const MODES: [SyncMode, MessageKey][] = [
@@ -130,11 +131,11 @@ export function ProjectRepositories(props: {
         title={t("github.repositories.bound", { count: p.repositories.length })}
       >
         {p.repositories.length === 0 && (
-          <p className="py-4 text-sm text-muted-foreground">
+          <CompactEmpty art="empty">
             {connections.length
               ? t("github.repositories.none")
               : t("github.repositories.connectFirst")}
-          </p>
+          </CompactEmpty>
         )}
         <ul className="flex flex-col divide-y">
           {p.repositories.map((repository) => {

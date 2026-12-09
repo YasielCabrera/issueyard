@@ -3,7 +3,7 @@ import { useOpenIssue } from "../../../lib/links.js";
 import { formatRelative, t, type MessageKey } from "../../../strings/index.js";
 import { useViewsWorkspace } from "../../views/data/use-workspace.js";
 import { useDashboardsApi, type ActivityRow } from "../api.js";
-import { StateView } from "../state-view.js";
+import { StateView, WidgetNote } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
 import { keyOf, queryOf, type WidgetProps } from "./shared.js";
 
@@ -44,9 +44,7 @@ export function ActivityFeedWidget(props: WidgetProps) {
     <StateView state={state} retry={retry}>
       {(rows) =>
         rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboards.empty")}
-          </p>
+          <WidgetNote art="empty">{t("dashboards.empty")}</WidgetNote>
         ) : (
           <ul className="flex flex-col overflow-auto text-sm">
             {rows.map((row) => (

@@ -1,4 +1,4 @@
-import { Bell, Check, Clock, Ellipsis, ListFilter, Trash2 } from "lucide-react";
+import { Check, Clock, Ellipsis, ListFilter, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
@@ -467,7 +467,7 @@ export function InboxPage(props: {
             )}
             {status === "ready" && rows.length === 0 && (
               <EmptyState
-                icon={Bell}
+                art={offline ? "offline" : "done"}
                 title={offline ? t("inbox.offline.none") : t("inbox.empty")}
                 description={offline ? "" : t("inbox.empty.body")}
               />
@@ -533,6 +533,13 @@ export function InboxPage(props: {
                 <InboxDetail item={selected} />
               </div>
             </div>
+          ) : rows.length > 0 ? (
+            <EmptyState
+              art="mail"
+              size="md"
+              title={t("inbox.select.empty")}
+              description=""
+            />
           ) : (
             <p className="p-8 text-center text-sm text-muted-foreground">
               {t("inbox.select.empty")}

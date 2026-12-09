@@ -44,6 +44,7 @@ import {
 } from "./palette-issues.js";
 import { ShortcutsDialog } from "./shortcuts-dialog.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "./shortcuts.js";
+import { CompactEmpty } from "./empty-state.js";
 
 const listeners = new Set<() => void>();
 /** Opens the palette from anywhere, such as the header's search button. */
@@ -355,7 +356,9 @@ function Palette(props: {
       <CommandList className="max-h-[420px]">
         {/* cmdk counts only the items it scored, not the index's hits. */}
         {!hits.ref && hits.here.length === 0 && hits.elsewhere.length === 0 && (
-          <CommandEmpty>{t("palette.empty")}</CommandEmpty>
+          <CommandEmpty className="py-2">
+            <CompactEmpty art="search">{t("palette.empty")}</CompactEmpty>
+          </CommandEmpty>
         )}
         {page && target && (
           <IssueActionPage target={target} page={page} close={props.close} />
