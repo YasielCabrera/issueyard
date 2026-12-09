@@ -102,8 +102,9 @@ jobs:
   # Playwright (16 "Layers"), after one Connect build and `ph build` per job,
   # from the cache when no input changed. One worker per job: each test boots
   # Connect in its browser, which is CPU-bound, and a second worker gained
-  # nothing on 2 cores. The first `connect` shard also runs the other suites
-  # that read the build: the tokens suite and the desktop host in CI mode.
+  # nothing on 2 cores. The second `connect` shard, the lighter half of its
+  # tests, also runs the other suites that read the build: the tokens suite
+  # and the desktop host in CI mode.
   # Each `desktop` file starts a desktop stack of its own, so that project
   # splits by file, and each shard gets at most one parity-screen file.
   e2e:
@@ -127,10 +128,10 @@ jobs:
       - uses: ./.github/actions/chromium
       - uses: ./.github/actions/connect-build
         with:
-          save: ${{ matrix.shard == '1/2' }}
-      - if: matrix.shard == '1/2'
+          save: ${{ matrix.shard == '2/2' }}
+      - if: matrix.shard == '2/2'
         run: pnpm tokens
-      - if: matrix.shard == '1/2'
+      - if: matrix.shard == '2/2'
         run: pnpm test:desktop
       - run: pnpm e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v7
