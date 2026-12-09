@@ -124,6 +124,10 @@ export function MoveDialog(props: {
           <p role="alert" className="text-sm text-destructive-text">
             {t("ticket.move.linked")}
           </p>
+        ) : targets.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("ticket.move.noTargets")}
+          </p>
         ) : (
           <>
             <Select value={targetId} onValueChange={setTargetId}>

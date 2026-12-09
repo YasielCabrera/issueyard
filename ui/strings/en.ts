@@ -2,7 +2,7 @@
 // them through `t()` from ./index.ts, never as literals (17 "UI strings").
 export const en = {
   "app.name": "ticket-landia",
-  "app.version": "ticket-landia {version}",
+  "app.version": "Ticketlandia {version}",
 
   "loading.label": "Loading ticket-landia",
 

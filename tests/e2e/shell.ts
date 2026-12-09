@@ -21,10 +21,15 @@ export async function chooseTheme(
   page: Page,
   choice: "light" | "dark" | "system",
 ) {
-  await page.getByRole("button", { name: t("header.theme") }).click();
+  await page
+    .getByRole("button", { name: t("account.menu") })
+    .first()
+    .click();
   await page
     .getByRole("menuitemradio", { name: t(`header.theme.${choice}`) })
     .click();
+  // Picking a theme keeps the account menu open.
+  await page.keyboard.press("Escape");
 }
 
 export const backgroundOf = (page: Page, selector: string) =>

@@ -17,9 +17,13 @@ import { errorCode, type IndexApi } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
 import { keyFromName, keyProblem } from "./project-key.js";
 
+/** The color project settings shows for a project without one. */
+const DEFAULT_COLOR = "#6b7280";
+
 /**
- * Create project (12 §5.9): name, key and the Restricted switch, which
- * trusted-team mode doesn't offer (04 "Project restriction").
+ * Create project (12 §5.9): name, key, icon and color as in project
+ * settings, and the Restricted switch, which trusted-team mode doesn't offer
+ * (04 "Project restriction").
  */
 export function CreateProjectDialog(props: {
   open: boolean;
@@ -31,6 +35,8 @@ export function CreateProjectDialog(props: {
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);
+  const [icon, setIcon] = useState("");
+  const [color, setColor] = useState<string | null>(null);
   const [restricted, setRestricted] = useState(false);
   const trustedTeam = useTrustedTeam(props.api);
   const [busy, setBusy] = useState(false);
@@ -57,9 +63,13 @@ export function CreateProjectDialog(props: {
         workspaceId: props.workspaceId,
         key: shownKey,
         name: name.trim(),
+        ...(icon.trim() ? { icon: icon.trim() } : {}),
+        ...(color ? { color } : {}),
         ...(restricted && !trustedTeam ? { restricted: true } : {}),
       });
       setName("");
+      setIcon("");
+      setColor(null);
       setRestricted(false);
       setKey("");
       setKeyEdited(false);
@@ -135,6 +145,27 @@ export function CreateProjectDialog(props: {
                 {t("project.create.keyHint")}
               </p>
             )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="project-icon">
+              {t("settings.project.appearance")}
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="project-icon"
+                maxLength={2}
+                value={icon}
+                placeholder={shownKey.slice(0, 2)}
+                onChange={(e) => setIcon(e.target.value)}
+              />
+              <input
+                type="color"
+                aria-label={t("settings.project.color")}
+                value={color ?? DEFAULT_COLOR}
+                className="size-7 shrink-0 cursor-pointer rounded-sm border bg-transparent p-0.5"
+                onChange={(e) => setColor(e.target.value)}
+              />
+            </div>
           </div>
           {!trustedTeam && (
             <div className="flex items-start gap-3">

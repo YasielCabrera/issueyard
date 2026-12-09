@@ -16,6 +16,7 @@ import type { IndexApi, IndexRole } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   atLeast,
+  isLastOwner,
   type MemberProfile,
   type Role,
   type WorkspaceDocument,
@@ -112,7 +113,13 @@ export function WorkspaceMembers(props: {
         <ul className="flex flex-col">
           {members.map((member) => {
             const role = props.roleFor(member.address);
-            const locked = role === "owner" && props.role !== "owner";
+            const lastOwner = isLastOwner(
+              members,
+              props.roleFor,
+              member.address,
+            );
+            const locked =
+              lastOwner || (role === "owner" && props.role !== "owner");
             return (
               <MemberRow
                 key={member.address}
@@ -120,6 +127,9 @@ export function WorkspaceMembers(props: {
                 role={role}
                 roles={canManage && role ? offered : undefined}
                 locked={locked}
+                lockedReason={
+                  lastOwner ? t("members.lastOwner") : t("members.ownerOnly")
+                }
                 onRole={(next) =>
                   void save(() =>
                     props.api!.setRole({
@@ -160,6 +170,8 @@ function MemberRow(props: {
   /** The roles the caller may give; omitted, the role is only shown. */
   roles?: Role[];
   locked: boolean;
+  /** Why the role can't change, shown on the locked control. */
+  lockedReason: string;
   onRole: (role: Role) => void;
   onRemove?: () => void;
 }) {
@@ -178,7 +190,7 @@ function MemberRow(props: {
       {props.roles && role ? (
         <select
           aria-label={t("members.roleOf", { name })}
-          title={props.locked ? t("members.ownerOnly") : undefined}
+          title={props.locked ? props.lockedReason : undefined}
           disabled={props.locked}
           value={role}
           onChange={(event) => props.onRole(event.target.value as Role)}

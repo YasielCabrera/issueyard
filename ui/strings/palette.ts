@@ -34,7 +34,6 @@ export const palette = {
   "palette.action.due": "Set due date…",
   "palette.action.copyId": "Copy ID",
   "palette.action.copyLink": "Copy link",
-  "palette.action.copyBranch": "Copy branch name",
   "palette.action.copyPrompt": "Copy agent prompt",
 
   "shortcuts.title": "Keyboard shortcuts",

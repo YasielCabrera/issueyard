@@ -11,9 +11,12 @@ test("at phone width the header keeps its buttons inside the page", async ({
   await page.goto(`${WORKSPACE}/inbox`);
   await expect(main(page).getByText(t("sidebar.nav.inbox"))).toBeVisible();
 
-  const theme = page.getByRole("button", { name: t("header.theme") });
-  await expect(theme).toBeVisible();
-  const box = await theme.boundingBox();
+  const account = page
+    .locator("header")
+    .first()
+    .getByRole("button", { name: t("account.menu") });
+  await expect(account).toBeVisible();
+  const box = await account.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(WIDTH);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

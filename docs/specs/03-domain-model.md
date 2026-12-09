@@ -94,7 +94,7 @@ type FormerSwitchboard { appKey: String! address: EthereumAddress url: URL repla
 type ProjectEntry { id: OID! projectId: PHID! key: String driveId: PHID! restricted: Boolean! rosterId: PHID archived: Boolean! }   # rosterId set only for restricted projects; key is null for them, because the workspace document syncs to every member and the key would reveal the project (14 §4)
 type MemberProfile {
   id: OID! address: EthereumAddress!
-  handle: String!               # ^[a-z0-9][a-z0-9-]{0,38}$, unique per workspace; used by @mentions and branch names.
+  handle: String!               # ^[a-z0-9][a-z0-9-]{0,38}$, unique per workspace; used by @mentions.
                                 # Assigned at join from the Renown username, else the short address; a taken handle gets -2, -3, …;
                                 # changed in Account → Profile through the `setHandle` mutation (P21)
   displayName: String avatarUrl: URL

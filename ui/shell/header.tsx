@@ -8,7 +8,6 @@ import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { HeaderBreadcrumb } from "./breadcrumb.js";
 import { openPalette } from "./command-palette.js";
-import { ThemeMenu } from "./theme-menu.js";
 import { NewTicketButton } from "../screens/ticket/new-ticket-button.js";
 
 /** The 48 px header (12 §4.2). Empty until drives arrive, so the prerendered
@@ -56,7 +55,6 @@ function HeaderItems() {
         </kbd>
       </Button>
       <NewTicketButton />
-      <ThemeMenu />
       <AccountMenu
         align="end"
         trigger={

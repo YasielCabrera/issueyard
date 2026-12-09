@@ -346,7 +346,7 @@ On the board, cards drag with the pointer after 6 px of movement (dnd-kit). Drag
 
 ## Context menu
 
-Right-clicking a card or row, its "…" button, or Shift+F10 on the focused one opens: Open, Open full page, Open in new tab, Status ›, Priority ›, Assignees ›, Assign to me, Labels ›, Cycle ›, Initiative ›, Due date ›, Copy › (ID, link, title, branch name, agent prompt), Watch or Unwatch, Move to project…, Archive or Restore, and Delete… for native tickets or Stop tracking… for GitHub-linked ones. With a selection, the menu acts on all selected tickets and leaves out the single-ticket items (Open, Copy link, Copy branch name, Copy agent prompt). Guests see Open, Copy and Watch.
+Right-clicking a card or row, its "…" button, or Shift+F10 on the focused one opens: Open, Open full page, Open in new tab, Status ›, Priority ›, Assignees ›, Assign to me, Labels ›, Cycle ›, Initiative ›, Due date ›, Copy › (ID, link, title, agent prompt), Watch or Unwatch, Move to project…, Archive or Restore, and Delete… for native tickets or Stop tracking… for GitHub-linked ones. With a selection, the menu acts on all selected tickets and leaves out the single-ticket items (Open, Copy link, Copy branch name, Copy agent prompt). Guests see Open, Copy and Watch.
 
 ## Search
 
@@ -374,7 +374,7 @@ Full-text search needs `tsvector` on the read model: PGlite on a desktop, Postgr
 
 | Section | Contents | When |
 |---|---|---|
-| Ticket actions | Change status…, Set priority…, Assign to…, Assign to me, Add label…, Set due date…, Move to project…, Copy ID / link / branch name / agent prompt, Watch, Archive, Delete… | A ticket is open or tickets are selected |
+| Ticket actions | Change status…, Set priority…, Assign to…, Assign to me, Add label…, Set due date…, Move to project…, Copy ID / link / agent prompt, Watch, Archive, Delete… | A ticket is open or tickets are selected |
 | Tickets | Refs resolved by `resolveRef`, then up to 8 `searchTickets` results in the current scope | Input of 2+ characters, or a ref |
 | Tickets in other projects | Up to 5 results from the rest of the workspace | Scope is This project |
 | Views and projects | Views, project names and keys that match | Input present |

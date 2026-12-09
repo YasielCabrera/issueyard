@@ -193,6 +193,43 @@ describe("Workspace → Members roles", () => {
       }),
     );
   });
+
+  it("locks the only owner's role and offers no Remove for them, until a second owner exists", () => {
+    const api = new FakeIndexApi();
+    const ws = team();
+    render(
+      <WorkspaceMembers
+        workspace={ws}
+        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
+        role="owner"
+        me={ALICE}
+        api={api}
+      />,
+    );
+    const alice = screen.getByLabelText(t("members.roleOf", { name: "alice" }));
+    expect(alice).toHaveProperty("disabled", true);
+    expect(alice.getAttribute("title")).toBe(t("members.lastOwner"));
+    expect(
+      screen.queryByRole("button", { name: `${t("members.remove")} alice` }),
+    ).toBeNull();
+    cleanup();
+
+    render(
+      <WorkspaceMembers
+        workspace={ws}
+        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "owner" })}
+        role="owner"
+        me={ALICE}
+        api={api}
+      />,
+    );
+    expect(
+      screen.getByLabelText(t("members.roleOf", { name: "alice" })),
+    ).toHaveProperty("disabled", false);
+    expect(
+      screen.getByRole("button", { name: `${t("members.remove")} alice` }),
+    ).toBeTruthy();
+  });
 });
 
 describe("trusted-team mode in the UI", () => {
@@ -374,6 +411,31 @@ describe("Workspace → General: leaving and deleting", () => {
     ).toBeNull();
     expect(
       screen.getByRole("button", { name: t("workspace.leave.open") }),
+    ).toBeTruthy();
+  });
+
+  it("disables Leave for the only owner and says why", () => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace({ name: "Acme", slug: "acme" }),
+    );
+    render(
+      <WorkspaceProvider data={workspaceData(store.document, "owner")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role="owner"
+          lastOwner
+          dispatch={store.dispatch}
+          api={new FakeIndexApi()}
+        />
+      </WorkspaceProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: t("workspace.leave.open") }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      screen.getByText(t("workspace.leave.lastOwner", { name: "Acme" })),
     ).toBeTruthy();
   });
 });
