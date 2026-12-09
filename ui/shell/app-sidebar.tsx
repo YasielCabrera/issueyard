@@ -145,7 +145,7 @@ function Footer() {
           <AccountMenu
             trigger={
               <SidebarMenuButton aria-label={t("account.menu")}>
-                <Avatar label={account?.name} />
+                <Avatar address={account?.address} />
                 <span className="truncate">
                   {account?.name ?? t("account.signedOut")}
                 </span>

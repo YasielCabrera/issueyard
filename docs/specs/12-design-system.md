@@ -56,6 +56,7 @@ Rules:
 - After `shadcn add`, review the diff to `style.css`: the CLI may append token blocks. Tokens belong in the host file; delete what it adds.
 - Use the same Radix, `cmdk`, `class-variance-authority`, `tailwind-merge` and `lucide-react` versions as `@powerhousedao/design-system` where they overlap, so the page loads one copy.
 - Icons are `lucide-react`, 16 px in chrome (`size-4`), 14 px in rows and pills (`size-3.5`), 10 px inside meta pills (`size-2.5`), stroke width default. Status and priority icons are our own small SVG components (below), not lucide. The GitHub mark is our own SVG, since lucide's brand icons are deprecated.
+- **Person avatars** are the member's `avatarUrl` when set, else the blockies identicon of their address (`ui/components/identicon.tsx`): the 8×8 mirrored pattern wallets such as MetaMask draw, so an address looks the same here as in the wallet. A GitHub-only person is drawn from `gh:<login>`. Agents keep the square bot avatar.
 - `@powerhousedao/design-system` is optional; use it only for `RevisionHistory` (plan and ticket history).
 
 ### 2.3 Fonts
