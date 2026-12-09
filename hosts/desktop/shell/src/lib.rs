@@ -9,6 +9,7 @@
 // (`ph run desktop` under uniform-runners, or a legacy bundled sidecar), and
 // points the webview at Connect once the stack answers on its port.
 
+pub mod backup;
 pub mod diag;
 pub mod external;
 pub mod gate;
@@ -411,6 +412,8 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
             launch::read_launch_file,
             diag::log_from_webview,
             external::open_external,
+            backup::pick_backup_folder,
+            backup::restart_stack,
             gate::desktop_state,
             gate::pick_root,
             gate::save_renown_url,
@@ -598,6 +601,14 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
                         .expect("sidecar 'node' is declared in externalBin")
                         .spawn()
                         .expect("failed to spawn ph run desktop");
+                    // Issueyard: the desktop backup restarts this stack.
+                    app.manage(Arc::new(backup::Restartable {
+                        project: project.clone(),
+                        cli: cli.clone(),
+                        port,
+                        ready_timeout: options.ready_timeout,
+                        restarting: AtomicBool::new(false),
+                    }));
                     (
                         rx,
                         Held {

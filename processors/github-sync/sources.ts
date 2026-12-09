@@ -291,14 +291,16 @@ class AppUserSource implements TokenSource {
 
   private async stored() {
     const row = await this.store.getSecret(this.ref);
-    if (!row?.access_token || !row.refresh_token) {
+    const access = row?.access_token && readableToken(row.access_token);
+    const refresh = row?.refresh_token && readableToken(row.refresh_token);
+    if (!access || !refresh) {
       await this.lost();
       throw new Unauthorized();
     }
     return {
-      access: decryptToken(row.access_token),
+      access,
       expiresAt: row.access_token_expires_at?.getTime() ?? 0,
-      refresh: decryptToken(row.refresh_token),
+      refresh,
     };
   }
 
@@ -440,7 +442,10 @@ class PersonalTokenSource implements TokenSource {
     }
     const row = await this.store.getSecret(this.ref);
     if (!row?.access_token) throw new Unauthorized();
-    return decryptToken(row.access_token);
+    const token = readableToken(row.access_token);
+    if (token) return token;
+    await this.lost();
+    throw new Unauthorized();
   }
 
   async unauthorized(): Promise<boolean> {
@@ -498,5 +503,18 @@ export async function ghAccounts(
     return [...text.matchAll(/Logged in to (\S+) account (\S+)/g)].map(
       (match) => ({ host: match[1].toLowerCase(), login: match[2] }),
     );
+  }
+}
+
+/**
+ * The token, or null when the store's key can't read it: a data folder
+ * restored from a backup gets a new key (15 "Desktop backup"), and its
+ * tokens then count as lost, like a refused refresh.
+ */
+function readableToken(stored: string): string | null {
+  try {
+    return decryptToken(stored);
+  } catch {
+    return null;
   }
 }

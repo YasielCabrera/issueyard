@@ -25,6 +25,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { runRequestedBackup } from "./backup.js";
 
 /**
  * Where the plugin publishes the Switchboard's own Renown instance (the host
@@ -454,6 +455,7 @@ export function requestedPort(env, record) {
  * @property {{ attachmentServiceUrl?: string | undefined }} options
  * @property {BootstrapLogger} logger
  * @property {string | null} version The running release; null skips the stores' copy.
+ * @property {Date} [now]
  */
 
 /**
@@ -469,6 +471,7 @@ export function bootstrap({
   options,
   logger,
   version,
+  now = new Date(),
 }) {
   const fresh = !existsSync(dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -476,6 +479,10 @@ export function bootstrap({
   const store = secretStore({ dir, keychain, fresh, logger });
   const secrets = ensureSecrets(store, fresh);
   log(logger, "info", "secrets_ready", { store: store.kind, fresh });
+
+  // Before the pre-update copy, which may start a migration's bookkeeping:
+  // the backup is of the stores as the last start closed them.
+  runRequestedBackup({ dir, now, version, logger });
 
   if (version === null) {
     log(logger, "warn", "version_unknown", {});

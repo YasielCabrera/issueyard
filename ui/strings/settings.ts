@@ -78,6 +78,28 @@ export const settingsStrings = {
   "settings.account.about.diagnostics.description":
     "Writes a file on this computer with the versions above. Nothing is sent anywhere.",
   "settings.account.about.export": "Export diagnostics",
+  "settings.account.about.backup": "Backup",
+  "settings.account.about.backup.description":
+    "A copy of this computer's Issueyard data in a folder you choose. Pick one on another disk or in a synced folder.",
+  "settings.account.about.backup.dataDir": "Data folder",
+  "settings.account.about.backup.last": "Last backup",
+  "settings.account.about.backup.never": "None yet",
+  "settings.account.about.backup.made": "{when} · {size}",
+  "settings.account.about.backup.failed": "Failed {when}: {reason}",
+  "settings.account.about.backup.pending":
+    "Waiting for the app to restart: {destination}",
+  "settings.account.about.backup.unavailable": "Can't be read",
+  "settings.account.about.backup.now": "Back up now",
+  "settings.account.about.backup.confirm.title": "Back up this computer?",
+  "settings.account.about.backup.confirm.restart":
+    "Issueyard restarts its local server to copy the data with its stores closed, so sync and agents pause for a moment. There is {size} to copy.",
+  "settings.account.about.backup.confirm.private":
+    "The backup holds this app's signing key, so keep it as private as this computer. It doesn't hold the GitHub token key, which stays in this computer's keychain: restored on another computer, GitHub is connected again.",
+  "settings.account.about.backup.confirm.choose": "Choose folder…",
+  "settings.account.about.backup.restarting":
+    "Backing up. Issueyard is restarting its local server…",
+  "settings.account.about.backup.notRestarted":
+    "The backup is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
 
   "settings.project.general.description": "The details of {name}.",
   "settings.project.details": "Project",

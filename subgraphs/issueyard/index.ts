@@ -44,6 +44,7 @@ import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
+import { handleBackup } from "./desktop-backup.js";
 import { agentLastUsed } from "../../processors/agent-gateway/index.js";
 import { delegationHeld } from "./agent-delegation.js";
 import {
@@ -829,6 +830,38 @@ export class IssueyardSubgraph extends Subgraph {
             request.headers.get("origin"),
             ctx.user,
             hostKey,
+          ),
+      ),
+    );
+    const backup = {
+      dir: installDir(),
+      allowedOrigin,
+      now: () => new Date(),
+      warn: (line: string) => console.warn(line),
+    };
+    this.routes.push(
+      this.http.get(
+        "bootstrap/backup",
+        { auth: "renown", body: "none" },
+        (request, ctx) =>
+          handleBackup(
+            "status",
+            request.headers.get("origin"),
+            ctx.user,
+            undefined,
+            backup,
+          ),
+      ),
+      this.http.post(
+        "bootstrap/backup",
+        { auth: "renown" },
+        async (request, ctx) =>
+          handleBackup(
+            "request",
+            request.headers.get("origin"),
+            ctx.user,
+            await request.json().catch(() => undefined),
+            backup,
           ),
       ),
     );
