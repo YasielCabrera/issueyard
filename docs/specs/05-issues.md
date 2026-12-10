@@ -276,7 +276,7 @@ Relations are stored on the source issue. The UI always writes to the source: ad
 | `RELATES` → B | Related to B | Related to A |
 | `DUPLICATES` → B | Duplicate of B | Duplicated by A |
 
-- A target can be any issue in the workspace the user can read, including other projects. Before adding, the UI checks the index for an existing relation of that kind in either direction and doesn't add a second.
+- A target can be any issue in the workspace the user can read, including other projects. MCP refuses an archived issue, or one in an archived project, as a target ([10](10-agent-api.md#tools)); the Add relation picker doesn't leave them out yet. Before adding, the UI checks the index for an existing relation of that kind in either direction and doesn't add a second.
 - Inverse relations ("Blocked by", "Duplicated by", `RELATES` stored on the other issue) come from the index (`issue_relations` is queried in both directions). On a browser-only Connect offline they may be stale.
 - "Mark as duplicate of…" has a "Close as duplicate" checkbox, on by default. It also dispatches `SET_STATUS` to the project's first `CANCELED` status with close reason Duplicate, or to the default `CANCELED` status.
 - An issue is **blocked** while any issue that blocks it is outside `COMPLETED` and `CANCELED`. Blocked cards and rows get the rose tint ([12](12-design-system.md)), and the detail view shows "Blocked by IY-9, IY-15" under the title. The index computes it at query time ([06](06-views-and-navigation.md#index-queries)).
@@ -413,6 +413,7 @@ Filter tabs: All, Comments, History. Order is oldest first with the composer at 
 - **Manual**: `ARCHIVE` from the detail menu, context menu, bulk bar or palette; `RESTORE` from the archived banner or the menu. Members and above.
 - An archived issue is hidden from views and search unless the view shows archived issues ([06](06-views-and-navigation.md#display-schema)). Its key still resolves. The detail view shows "Archived on 3 Dec · Restore" and is read-only except for Restore, comments and reactions; the UI and MCP enforce this, and the issue reducer keeps accepting field operations so inbound changes apply. GitHub inbound sync still applies ([08](08-github-sync.md)); archiving never changes the GitHub issue.
 - **Auto-archive**: the automation's daily timer archives an issue once its status category has been `COMPLETED` for `autoArchive.completedDays` or `CANCELED` for `autoArchive.canceledDays` (defaults 28 and 7; 0 turns it off). The time counts from the later of entering its current status (`status_history`) and its last `RESTORE`, so a restored issue isn't archived again the next morning. Set in Project settings → Automation.
+- From an active issue's view, Remove writes `REMOVE_RELATION` on the issue that holds the relation, even when that one or its project is archived ([10](10-agent-api.md#tools)).
 - Sub-issues are archived and restored independently of their parent.
 
 ## Delete
