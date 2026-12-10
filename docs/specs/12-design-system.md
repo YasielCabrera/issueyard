@@ -66,7 +66,7 @@ Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". 
 ### 2.4 Dark mode
 
 - The `.dark` class on `<html>` switches themes. Connect's root calls `initTheme()`; we only read and write it.
-- `useTheme()` returns `{ theme, isSystem, setTheme }`; `setTheme("light" | "dark" | "system")` changes Connect's theme. The header's theme menu uses it. Persistence and cross-tab sync are checked in M0 (acceptance 5). The `?theme=` global query parameter still works.
+- `useTheme()` returns `{ theme, isSystem, setTheme }`; `setTheme("light" | "dark" | "system")` changes Connect's theme. The account menu's theme row uses it. Persistence and cross-tab sync are checked in M0 (acceptance 5). The `?theme=` global query parameter still works.
 - Pass the resolved theme to `sonner`'s `Toaster`. The charts read theme tokens, so they follow it without a prop.
 - The theme is per device, through `useTheme()`; nothing about it is stored on the Switchboard.
 
@@ -307,7 +307,7 @@ shadcn `Sidebar` on `--sidebar`, 16rem, collapsible to a 3rem icon rail with `Mo
 
 1. Sidebar trigger (`icon-sm` ghost), then a 16 px vertical separator.
 2. Breadcrumb in `text-sm font-medium`, truncating from the start: `Project › View`, `Project › parent keys › IY-42`, `IY-42 › P1 Plan title`, `Project › Cycles › Cycle 12`, `Initiatives › Title`, `Settings › Members`.
-3. At the end: the search button (`h-8`, outline, at most 20rem, `text-sm text-muted-foreground`, search icon, "Search or run a command…", kbd `⌘K` or `Ctrl K`); New issue (`icon-sm` outline `+`, tooltip "New issue · N"); theme menu (`icon-sm` ghost, sun, moon or monitor icon; radio items Light, Dark, System); avatar (24 px), which opens the same account menu as the sidebar footer.
+3. At the end: the search button (`h-8`, outline, at most 20rem, `text-sm text-muted-foreground`, search icon, "Search or run a command…", kbd `⌘K` or `Ctrl K`); New issue (`icon-sm` outline `+`, tooltip "New issue · N"). The header has no avatar: the account menu, with its theme row, opens only from the sidebar footer's account row.
 
 The command palette (cmdk in a shadcn `CommandDialog`) and global shortcuts are mounted in `_app.tsx`; their behavior is in [06-views-and-navigation.md](06-views-and-navigation.md).
 
@@ -315,7 +315,7 @@ Issueyard has no embed mode (D24). The shell doesn't read `useConnectChrome().em
 
 **The shell by milestone.** Every sidebar item needs a workspace, and the first milestones have none or an empty one:
 
-- **M0.** There is no workspace model yet. After sign-in, `/onboarding` shows a placeholder empty state ("No workspace yet", no button). The shell itself renders on a stub `/$workspace` route and on the not-found page: the switcher shows the product name, the nav items are disabled, and the header's theme menu and account menu work. `/` redirects to `/onboarding`.
+- **M0.** There is no workspace model yet. After sign-in, `/onboarding` shows a placeholder empty state ("No workspace yet", no button). The shell itself renders on a stub `/$workspace` route and on the not-found page: the switcher shows the product name, the nav items are disabled, and the account menu and its theme row work. `/` redirects to `/onboarding`.
 - **M1.** `/$workspace` with no project shows the empty state "Create your first project" with its button. With a project it redirects to `/$workspace/$projectKey`, the plain issue list. My issues, the board and the last-project redirect arrive in M2.
 
 ### 4.3 Issue side panel and full page

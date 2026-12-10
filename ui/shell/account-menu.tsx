@@ -58,17 +58,14 @@ export function Avatar(props: {
   );
 }
 
-/** The account menu, opened from the sidebar footer and the header avatar. */
-export function AccountMenu(props: {
-  trigger: ReactNode;
-  align?: "start" | "end";
-}) {
+/** The account menu, opened from the account row in the sidebar footer. */
+export function AccountMenu(props: { trigger: ReactNode }) {
   const account = useAccount();
   const { openProfile } = useRenownAuth();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{props.trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align={props.align ?? "start"} className="w-56">
+      <DropdownMenuContent align="start" className="w-56">
         {account ? (
           <>
             <DropdownMenuLabel className="flex flex-col">
