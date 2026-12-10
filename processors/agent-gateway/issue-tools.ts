@@ -8,7 +8,9 @@ import { sql, type SqlBool } from "kysely";
 import { Issue } from "../../document-models/issue/index.js";
 import { issuePolicy } from "../../document-models/issue/policy.js";
 import { fullTextAvailable, tsQuery } from "../issue-index/index.js";
+import { workspaceMoving } from "../shared/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
+import { accessName, grantDenial, ownedWorkspaces } from "./grants.js";
 import { linkTarget } from "./links.js";
 import {
   activeCycles,
@@ -128,6 +130,47 @@ function dateOf(value: unknown, field: string): string | null | ToolError {
 
 // ---- Discovery ----
 
+/**
+ * The session's workspace, then by slug every other workspace of this
+ * Switchboard where a session of the agent's key would open now, each with
+ * the unarchived projects that session would see. Lists no grant a call
+ * there would refuse. The bridge's own list (`bridgeWorkspaces`) is looser:
+ * it keeps every unrevoked grant, so the bridge can say why a session there
+ * is refused.
+ */
+async function grantedWorkspaces(ctx: Ctx) {
+  const { workspace: current, agent: self } = ctx.session;
+  const entry = async (session: Ctx["session"]) => ({
+    slug: session.workspace.slug,
+    name: session.workspace.name,
+    access: session.access,
+    current: session.workspace.id === current.id,
+    projects: (await workspaceProjects({ deps: ctx.deps, session }))
+      .filter((row) => !row.archived)
+      .map((row) => ({ key: row.key, name: row.name })),
+  });
+  const listed = [await entry(ctx.session)];
+  const now = new Date();
+  const owned = await ownedWorkspaces(ctx.deps, current.switchboard.appKey);
+  owned.sort((a, b) => a.slug.localeCompare(b.slug));
+  for (const workspace of owned) {
+    if (workspace.id === current.id || workspaceMoving(workspace.id)) continue;
+    const agent = workspace.agents.find(
+      (candidate) => candidate.appKey === self.appKey,
+    );
+    if (
+      !agent ||
+      agent.onBehalfOf !== self.onBehalfOf ||
+      (await grantDenial(ctx.deps, workspace, agent, now))
+    )
+      continue;
+    listed.push(
+      await entry({ agent, workspace, access: accessName(agent.access) }),
+    );
+  }
+  return listed;
+}
+
 async function workspaceGet(ctx: Ctx): Promise<Perform> {
   const { workspace, agent } = ctx.session;
   const projects = await workspaceProjects(ctx);
@@ -164,6 +207,7 @@ async function workspaceGet(ctx: Ctx): Promise<Perform> {
       name: row.name,
       archived: row.archived,
     })),
+    workspaces: await grantedWorkspaces(ctx),
   });
 }
 

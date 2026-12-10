@@ -21,6 +21,7 @@ import {
 } from "../shared/index.js";
 import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
+import { accessName, grantDenial } from "./grants.js";
 import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
 import { commitBatch } from "./writes.js";
 import { loadWorkspace, type WorkspaceRecord } from "./world.js";
@@ -225,33 +226,10 @@ async function resolveSession(
         details: { retryAfter: 60 },
       },
     };
-  if (agent.revokedAt)
-    return {
-      error: denied(
-        "revoked",
-        "This agent was revoked. Ask the member to pair it again in Settings → Agents.",
-      ),
-    };
-  if (agent.expiresAt && Date.parse(agent.expiresAt) <= now.getTime())
-    return {
-      error: denied(
-        "expired",
-        "This agent's delegation expired. Renew it in Settings → Agents, then call again.",
-      ),
-    };
-  if (!(await deps.isMember(workspace, address)))
-    return {
-      error: denied(
-        "revoked",
-        "The member this agent acts for left the workspace.",
-      ),
-    };
+  const refusal = await grantDenial(deps, workspace, agent, now);
+  if (refusal) return { error: refusal };
   return {
-    session: {
-      agent,
-      workspace,
-      access: agent.access === "READ_ONLY" ? "read-only" : "issues",
-    },
+    session: { agent, workspace, access: accessName(agent.access) },
   };
 }
 

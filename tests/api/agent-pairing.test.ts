@@ -4,7 +4,10 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Action } from "document-model";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Project } from "../../document-models/project/index.js";
+import { Workspace } from "../../document-models/workspace/index.js";
 import {
   agentCrypto,
   AgentClient,
@@ -12,6 +15,7 @@ import {
   CLIENT_VERSION_HEADER,
   claimPairing,
   fingerprint,
+  outputErrors,
   pollPairing,
   refreshWorkspaces,
   WORKSPACE_HEADER,
@@ -886,6 +890,165 @@ describe("project scope", () => {
     const foreign = await tracker.createProject(alice, workspace, "FX");
     const elsewhere = await scope(agent.agentId, scoped, [beta, foreign]);
     expect(elsewhere.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
+  });
+});
+
+describe("the workspaces an agent may use", () => {
+  type Listed = {
+    workspaces: {
+      slug: string;
+      name: string;
+      access: string;
+      current: boolean;
+      projects: { key: string; name: string }[];
+    }[];
+  };
+  let home: TrackerWorkspace;
+  let away: TrackerWorkspace;
+  let agent: PairedAgent;
+
+  const listedFrom = async (target: TrackerWorkspace) => {
+    // The bridge's refresh drops a revoked workspace; its stored entry still opens one.
+    const connection = await refreshWorkspaces(
+      { configDir: agent.configDir },
+      agent.connection,
+    );
+    const granted = (entries: typeof connection.workspaces) =>
+      entries.find((entry) => entry.id === target.workspaceId);
+    const session = await AgentClient.open(
+      { configDir: agent.configDir },
+      connection,
+      (granted(connection.workspaces) ?? granted(agent.connection.workspaces))!,
+    );
+    const result = await session.callTool("iy_workspace_get", {});
+    if (result.isError) return { error: errorOf(result) };
+    expect(outputErrors("iy_workspace_get", result.structuredContent)).toEqual(
+      [],
+    );
+    return {
+      slugs: structured<Listed>(result).workspaces.map((entry) => entry.slug),
+      listed: structured<Listed>(result).workspaces,
+    };
+  };
+  const run = async (documentId: string, actions: Action[]) =>
+    (
+      await tracker.switchboard.client.write.execute(
+        documentId,
+        "main",
+        actions,
+      )
+    ).readable;
+  const expireIn = (target: TrackerWorkspace, expiresAt: string | null) =>
+    run(target.workspaceId, [
+      Workspace.actions.updateAgent({
+        id: agent.agentId,
+        expiresAt,
+        at: new Date().toISOString(),
+      }),
+    ]);
+  const ownersRoster = async (
+    target: TrackerWorkspace,
+    change: "addMember" | "removeMember",
+  ) => {
+    const group = await tracker.switchboard.client.read.getDocumentModelModule(
+      "powerhouse/reactor-group",
+    );
+    const action = (group.actions as Record<string, (input: object) => Action>)[
+      change
+    ];
+    await run(target.rosters.owners, [
+      action({ address: alice.address.toLowerCase() }),
+    ]);
+  };
+
+  beforeAll(async () => {
+    home = await tracker.createWorkspace(alice, "home");
+    const ha = await tracker.createProject(alice, home, "HA");
+    await tracker.createProject(alice, home, "HB");
+    away = await tracker.createWorkspace(alice, "away");
+    await tracker.createProject(alice, away, "AW");
+    const archived = await tracker.createProject(alice, away, "AX");
+    await run(archived, [
+      Project.actions.archiveProject({ at: new Date().toISOString() }),
+    ]);
+    agent = await pairAgent(tracker, home, alice, {
+      label: "Claude Code on migrating",
+      projectIds: [ha],
+      also: [away],
+    });
+    agents.push(agent);
+    const readOnly = await tracker.call(
+      GRANT,
+      {
+        agentId: agent.agentId,
+        grant: {
+          workspaceId: away.workspaceId,
+          access: "READ_ONLY",
+          mayPostToGitHub: false,
+        },
+      },
+      alice,
+    );
+    expect(readOnly.errors).toEqual([]);
+  }, 60_000);
+
+  // AC 10-35
+  it("lists every granted workspace from either session, with its own access and granted unarchived projects", async () => {
+    const entries = (current: TrackerWorkspace) => [
+      {
+        slug: "away",
+        name: "away",
+        access: "read-only",
+        current: current === away,
+        projects: [{ key: "AW", name: "AW" }],
+      },
+      {
+        slug: "home",
+        name: "home",
+        access: "issues",
+        current: current === home,
+        projects: [{ key: "HA", name: "HA" }],
+      },
+    ];
+    for (const current of [home, away]) {
+      const { listed } = await listedFrom(current);
+      expect(listed![0].slug).toBe(current.slug);
+      expect([...listed!].sort((a, b) => a.slug.localeCompare(b.slug))).toEqual(
+        entries(current),
+      );
+    }
+  });
+
+  // AC 10-35
+  it("leaves out a workspace whose grant expired or was revoked, or whose member left", async () => {
+    await expireIn(away, new Date(Date.now() - 60_000).toISOString());
+    expect(await listedFrom(away)).toMatchObject({
+      error: { code: "denied", details: { reason: "expired" } },
+    });
+    expect((await listedFrom(home)).slugs).toEqual(["home"]);
+    await expireIn(away, null);
+
+    await ownersRoster(away, "removeMember");
+    expect(await listedFrom(away)).toMatchObject({
+      error: { code: "denied", details: { reason: "revoked" } },
+    });
+    expect((await listedFrom(home)).slugs).toEqual(["home"]);
+    await ownersRoster(away, "addMember");
+    expect((await listedFrom(home)).slugs?.sort()).toEqual(["away", "home"]);
+
+    expect(
+      (
+        await tracker.call(
+          REVOKE,
+          { workspaceId: away.workspaceId, agentId: agent.agentId },
+          alice,
+        )
+      ).errors,
+    ).toEqual([]);
+    expect(await listedFrom(away)).toMatchObject({
+      error: { code: "denied", details: { reason: "revoked" } },
+    });
+    expect((await listedFrom(home)).slugs).toEqual(["home"]);
   });
 });
 
