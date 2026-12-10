@@ -14,8 +14,11 @@ type Handle = Awaited<
 >;
 const dbs = vi.hoisted((): Record<string, unknown> => ({}));
 
-vi.mock("../../processors/agent-gateway/index.js", () => ({
+vi.mock("../../processors/agent-gateway/index.js", async () => ({
   gateway: async () => ({ db: dbs.gateway }),
+  movesWithWorkspace: (
+    await import("../../processors/agent-gateway/external-refs.js")
+  ).movesWithWorkspace,
 }));
 vi.mock("../../processors/github-sync/index.js", () => ({
   githubSync: async () => ({ tables: { db: dbs.github } }),
@@ -105,8 +108,65 @@ async function seed(handles: Record<string, Handle>) {
         markdown: "![a](b)",
       })
       .execute();
+    await db("gateway")
+      .insertInto("agent_external_refs")
+      .values({
+        workspace_id,
+        external_ref: `vetra-code:T-${n}`,
+        issue_id: `issue-${id}`,
+        project_id: "p1",
+        agent_id: "agent-1",
+        state: n % 10 === 9 ? "pending" : "final",
+        prepare_id: `prep-${id}`,
+        origin_json: JSON.stringify({ url: `https://example.test/T-${n}` }),
+        created_at: AT,
+      })
+      .execute();
+    if (n % 10 === 9)
+      await db("gateway")
+        .insertInto("prepared_writes")
+        .values({
+          prepare_id: `prep-${id}`,
+          workspace_id,
+          agent_app_key: "key",
+          expires_at: AT,
+          items: "[]",
+          heads: "{}",
+          // T-9, the last ref in key order, has a batch never committed;
+          // the others' INIT_ISSUE outcome is unknown.
+          committed_at: n === 9 ? null : AT,
+        })
+        .execute();
   }
 }
+
+const sorted = (refs: unknown[]) =>
+  refs.map(String).sort((a, b) => a.localeCompare(b));
+
+/** The same ref in another workspace, which doesn't move with this one. */
+async function seedOtherRef(handles: Record<string, Handle>) {
+  await loose(handles.gateway)
+    .insertInto("agent_external_refs")
+    .values({
+      workspace_id: "ws-other",
+      external_ref: "vetra-code:T-0",
+      issue_id: "issue-other",
+      project_id: "p9",
+      agent_id: "agent-1",
+      state: "final",
+      prepare_id: null,
+      origin_json: null,
+      created_at: AT,
+    })
+    .execute();
+}
+
+/** The refs of the workspace that move: final ones and committed batches'. */
+const MOVED_REFS = sorted(
+  Array.from({ length: 30 }, (_, n) => `vetra-code:T-${n}`).filter(
+    (ref) => ref !== "vetra-code:T-9",
+  ),
+);
 
 let from: Record<string, Handle>;
 let to: Record<string, Handle>;
@@ -117,6 +177,8 @@ beforeAll(async () => {
   from = await open(source);
   to = await open(target);
   await seed(from);
+  await seedOtherRef(from);
+  await seedOtherRef(to);
 });
 
 afterAll(async () => {
@@ -126,6 +188,7 @@ afterAll(async () => {
 
 async function transfer(maxBytes: number) {
   let chunks = 0;
+  let added = 0;
   for await (const chunk of exportAll(WORKSPACE, maxBytes)) {
     Object.assign(dbs, {
       gateway: to.gateway,
@@ -133,7 +196,7 @@ async function transfer(maxBytes: number) {
       notifier: to.notifier,
       sharing: to.sharing,
     });
-    await importChunk(chunk.table, WORKSPACE, chunk.rows);
+    added += await importChunk(chunk.table, WORKSPACE, chunk.rows);
     Object.assign(dbs, {
       gateway: from.gateway,
       github: from.github,
@@ -142,7 +205,7 @@ async function transfer(maxBytes: number) {
     });
     chunks += 1;
   }
-  return chunks;
+  return { chunks, added };
 }
 
 describe("the tables the move copies", () => {
@@ -159,9 +222,9 @@ describe("the tables the move copies", () => {
       expect(Buffer.byteLength(JSON.stringify(chunk.rows))).toBeLessThanOrEqual(
         limit,
       );
-    const chunks = await transfer(limit);
+    const { chunks } = await transfer(limit);
     expect(chunks).toBeGreaterThan(TRANSFER_TABLES.length);
-    expect(await transfer(limit)).toBe(chunks);
+    expect(await transfer(limit)).toEqual({ chunks, added: 0 });
     for (const [name, table] of [
       ["gateway", "agent_calls"],
       ["sharing", "invites"],
@@ -175,6 +238,24 @@ describe("the tables the move copies", () => {
       expect(rows).toHaveLength(30);
       expect(rows.every((r) => r.workspace_id === WORKSPACE)).toBe(true);
     }
+    // Refs are keyed by (workspace_id, external_ref) and arrive final.
+    const refs = await loose(to.gateway)
+      .selectFrom("agent_external_refs")
+      .selectAll()
+      .where("workspace_id", "=", WORKSPACE)
+      .execute();
+    expect(sorted(refs.map((r) => r.external_ref))).toEqual(MOVED_REFS);
+    expect(refs.every((r) => r.state === "final")).toBe(true);
+    const ref = refs.find((r) => r.external_ref === "vetra-code:T-0");
+    expect(ref?.issue_id).toBe("issue-row-000");
+    expect(ref?.origin_json).toEqual({ url: "https://example.test/T-0" });
+    // The other workspace's row with the same ref is still its own, and alone.
+    const other = await loose(to.gateway)
+      .selectFrom("agent_external_refs")
+      .select("issue_id")
+      .where("workspace_id", "=", "ws-other")
+      .execute();
+    expect(other).toEqual([{ issue_id: "issue-other" }]);
     const note = await loose(to.notifier)
       .selectFrom("notifications")
       .select("payload")
@@ -196,6 +277,51 @@ describe("the tables the move copies", () => {
         { id: "x", workspace_id: "ws-other" },
       ]),
     ).rejects.toThrow();
+  });
+
+  it("pages external refs by their key, each once", async () => {
+    Object.assign(dbs, { gateway: from.gateway });
+    const sent: string[] = [];
+    let chunks = 0;
+    let cursor: string | null = null;
+    do {
+      const chunk = await exportChunk(
+        "agent_external_refs",
+        WORKSPACE,
+        cursor,
+        1_000,
+      );
+      // The last page says there's no more, so no page comes back empty.
+      expect(chunk.rows.length).toBeGreaterThan(0);
+      sent.push(...chunk.rows.map((row) => String(row.external_ref)));
+      chunks += 1;
+      cursor = chunk.next;
+    } while (cursor);
+    expect(chunks).toBeGreaterThan(1);
+    expect(sorted(sent)).toEqual(MOVED_REFS);
+  });
+
+  it("refuses a pending external ref", async () => {
+    Object.assign(dbs, { gateway: to.gateway });
+    const row = {
+      workspace_id: WORKSPACE,
+      external_ref: "vetra-code:T-pending",
+      issue_id: "issue-x",
+      project_id: "p1",
+      agent_id: "agent-1",
+      state: "pending",
+      prepare_id: null,
+      origin_json: null,
+      created_at: AT,
+    };
+    await expect(
+      importChunk("agent_external_refs", WORKSPACE, [row]),
+    ).rejects.toThrow("doesn't move");
+    expect(
+      await importChunk("agent_external_refs", WORKSPACE, [
+        { ...row, state: "final" },
+      ]),
+    ).toBe(1);
   });
 
   it("sends a row larger than the limit alone", async () => {
