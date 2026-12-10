@@ -157,9 +157,12 @@ jobs:
 
       # The installers, the feed, the Switchboard's serverInfo and the
       # bootstrap plugin all read the root package.json version, and the
-      # runner's feed points at the GitHub release v<that version>.
+      # runner's feed points at the GitHub release v<that version>. Connect,
+      # the bridge and the server's default minimum read CLIENT_VERSION
+      # (packages/agent-client/src/version.ts), which the script stamps too,
+      # so every build below carries the same version.
       - name: Stamp the version
-        run: npm pkg set "version=$VERSION"
+        run: node scripts/stamp-version.ts "$VERSION"
       - run: pnpm exec ph-cli run connect build
       - run: pnpm exec ph-cli build
       # The agent bridge, bundled into hosts/desktop/bridge/, which the

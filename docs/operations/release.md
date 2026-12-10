@@ -39,7 +39,7 @@ pnpm exec ph-cli run desktop build
 ## Cut a release
 
 1. Merge what ships to `main`. Optional: build `main` without publishing first, and install each system's build.
-2. Optional: raise `version` in the root `package.json` to start a minor or major line, for example `1.1.0` or `2.0.0`. Without that, the release is the patch after the highest published `vX.Y.Z` release. The first release is `1.0.0`.
+2. Optional: raise the version to start a minor or major line, for example `1.1.0` or `2.0.0`, with `node scripts/stamp-version.ts 1.1.0`, a plain `X.Y.Z` version as the workflow requires. It writes the root `package.json` `version` and `CLIENT_VERSION` in `packages/agent-client/src/version.ts`, which a test holds equal. Without that, the release is the patch after the highest published `vX.Y.Z` release. The first release is `1.0.0`.
 3. Start the workflow on `main` with **Publish** on, either from the Actions tab (**desktop release**, **Run workflow**, tick **Publish**) or with:
 
    ```sh
@@ -50,9 +50,19 @@ pnpm exec ph-cli run desktop build
 4. Wait for the run. It takes as long as the slowest of the three builds, up to the 60-minute timeout. When every build passes, the last job publishes release `v<version>`, tagged at the commit that was built. It holds each installer and one `latest-<os>-<arch>.json` per system.
 5. Installed apps find the update at their next check: 20 seconds after they start, then every 4 hours while they stay open.
 
+The workflow stamps the release's version with the same script before it builds, so the installers, Connect and the agent bridge all carry it. Connect and the bridge send it in the `X-Issueyard-Client-Version` header. A server refuses a client below its minimum: Connect can't write, and the bridge's every call fails, reads included.
+
 If any build fails, nothing is published and no version is used, so fix the cause and run the workflow again.
 
 GitHub's macOS arm64 runners are sometimes all busy. The macOS job then fails after about 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts", and nothing is published. Rerun only that job, from the run's page (**Re-run failed jobs**) or with `gh run rerun <run id> --failed`. The rerun keeps the version and the other builds, and it publishes when the macOS build passes. Don't create a `vX.Y.Z` release or tag by hand: the next run would number its release after it. A draft release doesn't count.
+
+## The minimum client version
+
+The minimum is `MIN_CLIENT_VERSION` in `packages/agent-client/src/version.ts`, not the release's own version, so a release that doesn't raise it refuses no one. A server's `ISSUEYARD_MIN_CLIENT_VERSION` overrides it ([15, Upgrades and version skew](../specs/15-deployment-and-operations.md#upgrades-and-version-skew)). It is 1.0.5, the first release whose bridge signs `iy_issue_create_many`'s batches; v1.0.4 shipped before that.
+
+Raise it in the release whose server older clients can't use: a tool or route that needs new bridge behavior, as sign-many did, a request older Connects send that the server no longer accepts, or a change older clients would misread. The workflow numbers a release when it runs, so fix the number in the change that needs it: run `node scripts/stamp-version.ts <version>` with the next release's version (the patch after the highest published release, or a minor or major line), and set `MIN_CLIENT_VERSION` to the same version. `packages/agent-client/src/version.test.ts` fails when `MIN_CLIENT_VERSION` is above the root `package.json` version, so both move together. If another release ships first, its number is taken: stamp the next one and raise the minimum again. Don't raise it for a change older clients can live with.
+
+After a release that raises it, an agent whose MCP client still runs an older bridge is refused until the client restarts the `issueyard` MCP server. A bridge from 1.0.5 on tells the agent "The server needs a newer issueyard-mcp". Bridges up to v1.0.4 all report `1.0.0`, so 1.0.5 refuses them, and they answer the refusal as `unavailable`, "Update the app to make changes.", with a retry. Every Connect up to v1.0.4 reports `1.0.0` too, so a 1.0.5 server refuses its writes, including a teammate's older desktop that uses a 1.0.5 home and its device registration, until that desktop updates.
 
 ## Unsigned installers
 

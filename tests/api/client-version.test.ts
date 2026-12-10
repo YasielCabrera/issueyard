@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
+  MIN_CLIENT_VERSION,
 } from "../../packages/agent-client/src/version.js";
 import { serverUrl } from "../harness/agents/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -266,7 +267,8 @@ describe("client version gate", () => {
   });
 
   // AC 15-9
-  it("takes the build's own version as the minimum when the environment doesn't set one", async () => {
+  // AC 10-59
+  it("takes MIN_CLIENT_VERSION as the minimum when the environment doesn't set one", async () => {
     delete process.env.ISSUEYARD_MIN_CLIENT_VERSION;
     try {
       const answer = await graphql(
@@ -275,9 +277,16 @@ describe("client version gate", () => {
       );
       expect(answer.data?.serverInfo).toEqual({
         version: CLIENT_VERSION,
-        minimumClientVersion: CLIENT_VERSION,
+        minimumClientVersion: MIN_CLIENT_VERSION,
       });
-      expect((await graphql(MUTATION, CLIENT_VERSION)).errors).toBeUndefined();
+      expect(
+        (await graphql(MUTATION, MIN_CLIENT_VERSION)).errors,
+      ).toBeUndefined();
+      expect(
+        (await graphql(MUTATION, "1.0.4")).errors?.[0]?.extensions,
+      ).toMatchObject({
+        code: "CLIENT_TOO_OLD",
+      });
     } finally {
       process.env.ISSUEYARD_MIN_CLIENT_VERSION = MINIMUM;
     }
