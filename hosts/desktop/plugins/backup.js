@@ -63,10 +63,14 @@ export const OUTCOME_FILE = "last-backup.json";
  * @property {(message: string) => void} warn
  */
 
+/** `<yyyymmdd>-<hhmmss>`, in UTC. */
+export function timeStamp(/** @type {Date} */ now) {
+  return now.toISOString().replace(/[-:]/g, "").slice(0, 15).replace("T", "-");
+}
+
 /** `issueyard-backup-<yyyymmdd>-<hhmmss>`, in UTC. */
 export function backupName(/** @type {Date} */ now) {
-  const stamp = now.toISOString().replace(/[-:]/g, "").slice(0, 15);
-  return `issueyard-backup-${stamp.replace("T", "-")}`;
+  return `issueyard-backup-${timeStamp(now)}`;
 }
 
 /**
@@ -75,7 +79,7 @@ export function backupName(/** @type {Date} */ now) {
  * @param {string} root
  * @returns {Map<string, number>}
  */
-function filesUnder(root) {
+export function filesUnder(root) {
   /** @type {Map<string, number>} */
   const files = new Map();
   const visit = (/** @type {string} */ relative) => {
@@ -156,7 +160,7 @@ function restrict(root) {
  * @param {string} file
  * @param {unknown} value
  */
-function writeJson(file, value) {
+export function writeJson(file, value) {
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, {
     mode: 0o600,
@@ -175,6 +179,12 @@ stores closed. It holds the app's signing key: keep it as private as the
 app's own folder. It doesn't hold the GitHub token key, which stays in this
 computer's keychain: restored elsewhere, GitHub is connected again.
 
+Restore it in the app: Settings > Account > About lists the backups in the
+folders it backed up into, each with Restore. For a backup it doesn't list,
+such as one you moved, press Restore from a folder... and pick this folder.
+If the app doesn't start, or the backup is of another person's desktop,
+restore it by hand.
+
 Restore by hand (docs/specs/15-deployment-and-operations.md, "Desktop backup"):
 
 1. Quit Issueyard from the tray menu. Closing the window keeps it running.
@@ -192,6 +202,35 @@ Restore by hand (docs/specs/15-deployment-and-operations.md, "Desktop backup"):
 
 Start only one desktop from one backup: two would sign as one bot.
 `;
+}
+
+/**
+ * Writes `backup.json` and `RESTORE.txt` into `folder`, whose `.ph` holds
+ * `sources`.
+ * @param {string} folder
+ * @param {ReturnType<typeof backupSources>} sources
+ * @param {{ now: Date, version: string | null, storesVersion: string | null }} made
+ */
+export function writeBackupRecords(
+  folder,
+  sources,
+  { now, version, storesVersion },
+) {
+  writeJson(path.join(folder, "backup.json"), {
+    format: BACKUP_FORMAT,
+    app: "issueyard",
+    createdAt: now.toISOString(),
+    version,
+    storesVersion,
+    bytes: sources.bytes,
+    files: sources.files.size,
+    items: sources.items,
+  });
+  writeFileSync(
+    path.join(folder, "RESTORE.txt"),
+    restoreText({ version, storesVersion }),
+    { mode: 0o600 },
+  );
 }
 
 /**
@@ -237,20 +276,7 @@ export function makeBackup({
         throw new Error(`The copy of ${file} doesn't match the original.`);
       }
     }
-    writeJson(path.join(partial, "backup.json"), {
-      format: BACKUP_FORMAT,
-      app: "issueyard",
-      createdAt: now.toISOString(),
-      version,
-      storesVersion,
-      bytes: sources.bytes,
-      files: sources.files.size,
-      items: sources.items,
-    });
-    writeFileSync(
-      path.join(partial, "RESTORE.txt"),
-      restoreText({ version, storesVersion }),
-    );
+    writeBackupRecords(partial, sources, { now, version, storesVersion });
     restrict(partial);
     renameSync(partial, target);
   } catch (error) {
@@ -312,7 +338,7 @@ export function runRequestedBackup({ dir, now, version, logger }) {
 }
 
 /** @param {string} dir */
-function readStoresVersion(dir) {
+export function readStoresVersion(dir) {
   try {
     const record = JSON.parse(
       readFileSync(path.join(dir, "version.json"), "utf8"),

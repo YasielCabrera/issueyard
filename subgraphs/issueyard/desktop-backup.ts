@@ -34,6 +34,8 @@ export const BACKUP_ITEMS = [
 const SPACE_MARGIN = 1.1;
 const REQUEST_FILE = "backup-request.json";
 const OUTCOME_FILE = "last-backup.json";
+/** The folders the route accepted for a backup, which the restore lists. */
+export const PLACES_FILE = "backup-places.json";
 
 export type BackupRequest = {
   destination: string;
@@ -140,16 +142,27 @@ export function backupState(dir: string): BackupState {
   };
 }
 
-/** Writes the request the bootstrap plugin acts on at the next start. */
-export function requestBackup(dir: string, request: BackupRequest): void {
+function writeRecord(dir: string, name: string, value: unknown): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = path.join(dir, REQUEST_FILE);
+  const file = path.join(dir, name);
   const temporary = `${file}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(request, null, 2)}\n`, {
+  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, {
     mode: 0o600,
   });
   chmodSync(temporary, 0o600);
   renameSync(temporary, file);
+}
+
+/**
+ * Writes the request the bootstrap plugin acts on at the next start, and
+ * adds its folder to the places the restore lists backups from.
+ */
+export function requestBackup(dir: string, request: BackupRequest): void {
+  const places = readJson<unknown>(path.join(dir, PLACES_FILE));
+  const known: unknown[] = Array.isArray(places) ? places : [];
+  if (!known.includes(request.destination))
+    writeRecord(dir, PLACES_FILE, [...known, request.destination]);
+  writeRecord(dir, REQUEST_FILE, request);
 }
 
 function errorResponse(status: number, code: string, message: string) {
