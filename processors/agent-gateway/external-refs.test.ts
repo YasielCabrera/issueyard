@@ -52,6 +52,8 @@ const onOther: SignItem = {
 type Options = {
   /** How the reducer answers `INIT_ISSUE`. */
   init?: "applied" | "reducer-error";
+  /** How the reducer answers the operation on the other document. */
+  other?: "applied" | "reducer-error";
   createFails?: boolean;
   /** Holds every job until `finishJob`. */
   holdJobs?: boolean;
@@ -70,6 +72,7 @@ async function gateway(options: Options = {}) {
   let finishJob = () => {};
   const jobDone = new Promise<void>((resolve) => (finishJob = resolve));
   let created = 0;
+  const executed: string[] = [];
   const read = {
     get: options.get ?? (() => Promise.resolve(revision(3))),
     waitForJob: async (jobId: string) => {
@@ -82,7 +85,7 @@ async function gateway(options: Options = {}) {
           actions: [
             { actionId: "init-issue-new", kind: options.init ?? "applied" },
             { actionId: "init-issue-two", kind: "applied" },
-            { actionId: onOther.action.id, kind: "applied" },
+            { actionId: onOther.action.id, kind: options.other ?? "applied" },
           ].map((entry) =>
             entry.kind === "reducer-error"
               ? { ...entry, code: "INVALID_INPUT", message: "Refused." }
@@ -101,10 +104,12 @@ async function gateway(options: Options = {}) {
         documentId: document.header.id,
       });
     },
-    execute: () =>
-      options.execute === "throws"
+    execute: (documentId: string) => {
+      executed.push(documentId);
+      return options.execute === "throws"
         ? Promise.reject(new Error("The queue didn't answer."))
-        : Promise.resolve({ id: "job-execute" }),
+        : Promise.resolve({ id: "job-execute" });
+    },
   } as never;
 
   const prepare = (
@@ -185,6 +190,7 @@ async function gateway(options: Options = {}) {
     holder,
     finishJob,
     created: () => created,
+    executed: () => executed,
   };
 }
 
@@ -569,5 +575,78 @@ describe("an origin", () => {
         code: "invalid_input",
         details: { field: "origin" },
       });
+  });
+});
+
+describe("a create batch with an operation on another issue", () => {
+  /** A relation the create stores on its target, as `blocked_by` does. */
+  const relation: SignItem = {
+    documentId: onOther.documentId,
+    action: action(onOther.action.id, "ADD_RELATION"),
+  };
+
+  // AC 10-53
+  it("sends the other issue's operation after INIT_ISSUE applied, and the ref turns final when it fails", async () => {
+    const batch = await gateway({ other: "reducer-error" });
+    const prepareId = await prepared(batch, { extra: [relation] });
+    const committed = await batch.commit(prepareId, 2);
+    expect(committed).toMatchObject({
+      ok: true,
+      outcomes: [
+        { operation: "INIT_ISSUE", documentId: "issue-new" },
+        {
+          operation: "ADD_RELATION",
+          documentId: "issue-other",
+          code: "invalid_input",
+        },
+      ],
+    });
+    expect(batch.executed()).toEqual(["issue-new", "issue-other"]);
+    expect(await batch.refs()).toMatchObject([{ state: "final" }]);
+  });
+
+  // AC 10-53
+  it("doesn't send it when INIT_ISSUE is refused, and frees the ref", async () => {
+    const batch = await gateway({ init: "reducer-error" });
+    const prepareId = await prepared(batch, { extra: [relation] });
+    const committed = await batch.commit(prepareId, 2);
+    expect(committed).toMatchObject({
+      ok: true,
+      outcomes: [
+        { operation: "INIT_ISSUE", code: "invalid_input" },
+        {
+          operation: "ADD_RELATION",
+          documentId: "issue-other",
+          code: "unavailable",
+          message: "Not sent, because the issue's creation wasn't confirmed.",
+        },
+      ],
+    });
+    expect(batch.executed()).toEqual(["issue-new"]);
+    expect(await batch.refs()).toEqual([]);
+  });
+
+  // AC 10-53
+  it("doesn't send it when INIT_ISSUE's outcome is unknown, and keeps the ref pending", async () => {
+    const batch = await gateway({ execute: "throws" });
+    const prepareId = await prepared(batch, { extra: [relation] });
+    expect(await batch.commit(prepareId, 2)).toMatchObject({
+      ok: true,
+      outcomes: [
+        { operation: "INIT_ISSUE", code: "unavailable" },
+        { operation: "ADD_RELATION", code: "unavailable" },
+      ],
+    });
+    expect(batch.executed()).toEqual(["issue-new"]);
+    expect(await batch.refs()).toMatchObject([{ state: "pending" }]);
+  });
+
+  // AC 10-53
+  it("doesn't send it when the issue's document isn't created", async () => {
+    const batch = await gateway({ createFails: true });
+    const prepareId = await prepared(batch, { extra: [relation] });
+    await batch.commit(prepareId, 2);
+    expect(batch.executed()).toEqual([]);
+    expect(await batch.refs()).toEqual([]);
   });
 });

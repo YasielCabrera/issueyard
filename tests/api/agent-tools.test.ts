@@ -2333,7 +2333,10 @@ describe("external refs", () => {
           issue: "ext:vetra-code:T-304",
         }),
       ),
-    ).toMatchObject({ code: "not_found", details: { kind: "issue" } });
+    ).toMatchObject({
+      code: "not_found",
+      details: { kind: "externalRef", ref: "vetra-code:T-304" },
+    });
     expect(
       structured<{ issues: unknown[] }>(
         await scoped.client.callTool("iy_issue_list", {
@@ -2467,5 +2470,166 @@ describe("external refs", () => {
         }),
       ).issues.filter((issue) => issue.title === "Refused origin"),
     ).toEqual([]);
+  });
+
+  type Related = { relations: { kind: string; issue: { id: string } }[] };
+  /** The issue's relations as `[kind, issue id]`, once it has `count`. */
+  const relationsOf = async (issue: string, count: number) =>
+    (
+      await until(
+        async () =>
+          structured<{ issue: Related }>(
+            await importer.client.callTool("iy_issue_get", { issue }),
+          ).issue.relations,
+        (relations) => relations.length >= count,
+        10_000,
+      )
+    ).map((relation) => [relation.kind, relation.issue.id]);
+  const notFound = (result: Parameters<typeof errorOf>[0]) => {
+    const { code, details } = errorOf(result);
+    return { code, details };
+  };
+
+  // AC 10-51
+  it("relate two imported issues by ext:, and answer an ext: ref nobody can see as an externalRef", async () => {
+    const blocked = structured<Created>(
+      await createWith(importer, "vetra-code:T-310", "Imported, blocked"),
+    ).issue;
+    const blocker = structured<Created>(
+      await createWith(importer, "vetra-code:T-311", "Imported, blocking"),
+    ).issue;
+    const related = structured<WriteResult>(
+      await importer.client.callTool("iy_issue_relate", {
+        issue: "ext:vetra-code:T-310",
+        kind: "blocked_by",
+        target: "ext:vetra-code:T-311",
+      }),
+    );
+    expect(related.applied).toEqual([
+      { operation: "ADD_RELATION", documentId: blocker.id },
+    ]);
+    expect(await relationsOf(blocker.id, 1)).toEqual([["blocks", blocked.id]]);
+    expect(await relationsOf(blocked.id, 1)).toEqual([
+      ["blocked_by", blocker.id],
+    ]);
+
+    const unknown = {
+      code: "not_found",
+      details: { kind: "externalRef", ref: "vetra-code:T-399" },
+    };
+    for (const args of [
+      { issue: "ext:vetra-code:T-310", target: "ext:vetra-code:T-399" },
+      { issue: "ext:vetra-code:T-399", target: blocker.id },
+    ])
+      expect(
+        notFound(
+          await importer.client.callTool("iy_issue_relate", {
+            ...args,
+            kind: "blocked_by",
+          }),
+        ),
+        args.issue,
+      ).toEqual(unknown);
+    expect(
+      notFound(
+        await importer.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-399",
+        }),
+      ),
+    ).toEqual(unknown);
+    expect(
+      notFound(
+        await scoped.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-310",
+        }),
+      ),
+    ).toEqual({
+      ...unknown,
+      details: { kind: "externalRef", ref: "vetra-code:T-310" },
+    });
+  });
+
+  // AC 10-52
+  it("write a create's relations in the same call, and refuse a bad target before writing", async () => {
+    const blocker = structured<Created>(
+      await createWith(importer, "vetra-code:T-320", "Imported first"),
+    ).issue;
+    const key = (
+      await until(
+        async () =>
+          structured<{ issue: Summary }>(
+            await importer.client.callTool("iy_issue_get", {
+              issue: blocker.id,
+            }),
+          ).issue.ref,
+        (ref) => /^EX-\d+$/.test(ref),
+        10_000,
+      )
+    ).toString();
+
+    const spied = network(() => "send");
+    let made: Created;
+    const refused: ReturnType<typeof errorOf>[] = [];
+    try {
+      made = structured<Created>(
+        await importer.client.callTool("iy_issue_create", {
+          title: "Blocked from the start",
+          project: "EX",
+          externalRef: "vetra-code:T-321",
+          relations: [
+            { kind: "blocked_by", target: key },
+            { kind: "relates", target: "ext:vetra-code:T-320" },
+            { kind: "blocked_by", target: blocker.id },
+          ],
+        }),
+      );
+      expect(spied.count("iy_commit")).toBe(1);
+      for (const relations of [
+        [
+          { kind: "relates", target: key },
+          { kind: "blocks", target: "ext:vetra-code:T-398" },
+        ],
+        [{ kind: "relates", target: "ext:vetra-code:T-322" }],
+        [
+          { kind: "relates", target: key },
+          { kind: "parent_of", target: key },
+        ],
+      ])
+        refused.push(
+          errorOf(
+            await importer.client.callTool("iy_issue_create", {
+              title: "Never made",
+              project: "EX",
+              externalRef: "vetra-code:T-322",
+              relations,
+            }),
+          ),
+        );
+      expect(spied.count("iy_commit")).toBe(1);
+    } finally {
+      spied.restore();
+    }
+    expect(made.failed).toEqual([]);
+    expect(made.applied).toEqual([
+      { operation: "INIT_ISSUE", documentId: made.issue.id },
+      { operation: "ADD_RELATION", documentId: made.issue.id },
+      { operation: "ADD_RELATION", documentId: blocker.id },
+    ]);
+    expect(
+      (await relationsOf(made.issue.id, 2)).sort(([left], [right]) =>
+        left.localeCompare(right),
+      ),
+    ).toEqual([
+      ["blocked_by", blocker.id],
+      ["relates", blocker.id],
+    ]);
+    expect(refused).toMatchObject([
+      {
+        code: "not_found",
+        details: { kind: "externalRef", ref: "vetra-code:T-398", index: 1 },
+      },
+      { code: "invalid_input", details: { field: "relations", index: 0 } },
+      { code: "invalid_input", details: { field: "relations", index: 1 } },
+    ]);
   });
 });

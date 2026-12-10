@@ -99,6 +99,73 @@ async function prepared(get: () => Promise<unknown>) {
 
 const outcomes = [{ operation: "SET_PRIORITY", documentId: "issue-1" }];
 
+describe("commitBatch order", () => {
+  it("sends the documents in sign order, so a plan's attachments land on the issue before INIT_PLAN", async () => {
+    relational = createTestRelationalDb();
+    const db = (await relational.createNamespace(
+      "AgentGateway",
+    )) as unknown as Kysely<DB>;
+    await up(db as never);
+    const sent: string[] = [];
+    const attach = { ...action, id: "attach-1", type: "ADD_ATTACHMENT" };
+    const init = { ...action, id: "init-plan", type: "INIT_PLAN" };
+    const read = {
+      get: () => Promise.resolve(revision(3)),
+      waitForJob: () =>
+        Promise.resolve({
+          status: "COMPLETED",
+          result: {
+            actions: [attach.id, init.id].map((actionId) => ({
+              actionId,
+              kind: "applied",
+            })),
+          },
+        }),
+    } as unknown as ReadApi;
+    const dispatch = {
+      createInDrive: (_drive: string, document: { header: { id: string } }) =>
+        Promise.resolve({ id: "job-create", documentId: document.header.id }),
+      execute: (documentId: string) => {
+        sent.push(documentId);
+        return Promise.resolve({ id: `job-${documentId}` });
+      },
+    } as never;
+    const now = new Date();
+    const { prepareId } = await prepareBatch(db, read, {
+      workspaceId: "acme",
+      appKey: signer.appKey,
+      body: {
+        tool: "iy_plan_create",
+        args: {},
+        created: [
+          { driveId: "drive", document: { header: { id: "plan-new" } } },
+        ],
+        sign: [
+          { documentId: "issue-1", action: attach },
+          { documentId: "plan-new", action: init },
+        ],
+      },
+      now,
+    });
+    const result = await commitBatch(
+      db,
+      { read, dispatch },
+      {
+        prepareId,
+        workspaceId: "acme",
+        signer,
+        items: [attach, init].map((item) => ({
+          id: item.id,
+          signature: JSON.stringify(["sig"]),
+        })),
+        now,
+      },
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(sent).toEqual(["issue-1", "plan-new"]);
+  });
+});
+
 describe("commitBatch", () => {
   // AC 10-34
   it("answers a repeat unavailable while the first commit runs, and the first result after", async () => {

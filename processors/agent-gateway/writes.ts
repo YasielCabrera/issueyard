@@ -433,11 +433,34 @@ export async function commitBatch(
       ...(byDocument.get(item.documentId) ?? []),
       item,
     ]);
+  // Documents go in sign order: a plan create sends its issue's attachments
+  // before INIT_PLAN, and an issue create signs INIT_ISSUE before its
+  // relations. When an INIT_ISSUE didn't apply, the operations on other
+  // documents aren't sent (10 "Relations on create").
+  const isNew = (documentId: string) =>
+    body.created.some((entry) => entry.document.header.id === documentId);
+  // An INIT_ISSUE whose outcome isn't recorded yet counts as failed, so the
+  // guard holds whatever order a tool signs in.
+  const init = actions.find((item) => item.action.type === "INIT_ISSUE");
+  const initFailed = () =>
+    init !== undefined &&
+    (!byAction.has(init.action.id) || !!byAction.get(init.action.id)?.code);
   for (const [documentId, items] of byDocument) {
     if (failedCreate.has(documentId)) {
       record(
         items,
         outcomesOfJob(items, undefined, "The document couldn't be created."),
+      );
+      continue;
+    }
+    if (!isNew(documentId) && initFailed()) {
+      record(
+        items,
+        outcomesOfJob(
+          items,
+          undefined,
+          "Not sent, because the issue's creation wasn't confirmed.",
+        ),
       );
       continue;
     }

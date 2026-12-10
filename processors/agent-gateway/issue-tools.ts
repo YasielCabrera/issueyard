@@ -11,6 +11,7 @@ import { fullTextAvailable, tsQuery } from "../issue-index/index.js";
 import { workspaceMoving } from "../shared/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import {
+  EXT_PREFIX,
   issueOfRef,
   liveness,
   type Origin,
@@ -952,6 +953,20 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
       return fail({ ...link, details: { ...link.details, index } });
     links.push(link);
   }
+  // 10 "Relations on create": every target resolves before anything is written.
+  const related: { kind: string; targetId: string }[] = [];
+  for (const [index, item] of (Array.isArray(args.relations)
+    ? (args.relations as { kind: string; target: string }[])
+    : []
+  ).entries()) {
+    const atIndex = (error: ToolError) =>
+      fail({ ...error, details: { ...error.details, index } });
+    if (externalRef && item.target.trim() === `${EXT_PREFIX}${externalRef}`)
+      return atIndex(invalid("relations", "An issue can't relate to itself."));
+    const target = await issueContext(ctx, item.target);
+    if (isToolError(target)) return atIndex(target);
+    related.push({ kind: item.kind, targetId: target.issue.id });
+  }
   const publish = publishDecision(
     project,
     ctx.session.agent,
@@ -969,6 +984,14 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
     issuePolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
   const id = draft.document.header.id;
+  const relations = new Map<string, StoredRelation>();
+  for (const { kind, targetId } of related) {
+    const stored = storedRelation(kind, id, targetId);
+    relations.set(
+      `${stored.documentId} ${stored.kind} ${stored.targetIssueId}`,
+      stored,
+    );
+  }
   const actions: Action[] = [
     Issue.actions.initIssue({
       projectId: project.id,
@@ -1002,6 +1025,9 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
         at,
       }),
     ),
+    ...[...relations.values()]
+      .filter((stored) => stored.documentId === id)
+      .map((stored) => addRelation(stored, at)),
     ...files,
     ...(publish.publish && publish.repositoryId
       ? [
@@ -1012,7 +1038,14 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
         ]
       : []),
   ];
-  return prepare(ctx, "iy_issue_create", args, onDocument(id, actions), {
+  const onTargets = [...relations.values()]
+    .filter((stored) => stored.documentId !== id)
+    .map((stored) => ({
+      documentId: stored.documentId,
+      action: addRelation(stored, at),
+    }));
+  const sign = [...onDocument(id, actions), ...onTargets];
+  return prepare(ctx, "iy_issue_create", args, sign, {
     created: [draft],
     extra: {
       issueId: id,
@@ -1438,6 +1471,48 @@ async function issueUnlink(ctx: Ctx, args: Args): Promise<Perform> {
   );
 }
 
+type StoredRelation = {
+  documentId: string;
+  kind: "BLOCKS" | "DUPLICATES" | "RELATES";
+  targetIssueId: string;
+};
+
+/**
+ * Where a relation of `iy_issue_relate`'s `kind` lives: `blocked_by` and
+ * `duplicate_of` on the target, as its `BLOCKS` or `DUPLICATES`.
+ */
+function storedRelation(
+  kind: string,
+  issueId: string,
+  targetId: string,
+): StoredRelation {
+  if (kind === "blocked_by" || kind === "duplicate_of")
+    return {
+      documentId: targetId,
+      kind: kind === "blocked_by" ? "BLOCKS" : "DUPLICATES",
+      targetIssueId: issueId,
+    };
+  return {
+    documentId: issueId,
+    kind:
+      kind === "relates"
+        ? "RELATES"
+        : kind === "duplicates"
+          ? "DUPLICATES"
+          : "BLOCKS",
+    targetIssueId: targetId,
+  };
+}
+
+function addRelation(stored: StoredRelation, at: string): Action {
+  return Issue.actions.addRelation({
+    id: generateId(),
+    kind: stored.kind,
+    targetIssueId: stored.targetIssueId,
+    at,
+  });
+}
+
 async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableIssue(ctx, args);
   if (isToolError(context)) return fail(context);
@@ -1445,27 +1520,17 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(other)) return fail(other);
   if (other.issue.id === context.issue.id)
     return fail(invalid("target", "An issue can't relate to itself."));
-  const kind = str(args.kind)!;
-  const stored =
-    kind === "blocked_by" || kind === "duplicate_of"
-      ? {
-          source: other.issue,
-          target: context.issue.id,
-          kind: kind === "blocked_by" ? "BLOCKS" : "DUPLICATES",
-        }
-      : {
-          source: context.issue,
-          target: other.issue.id,
-          kind:
-            kind === "relates"
-              ? "RELATES"
-              : kind === "duplicates"
-                ? "DUPLICATES"
-                : "BLOCKS",
-        };
-  const existing = stored.source.state.relations.find(
+  const stored = storedRelation(
+    str(args.kind)!,
+    context.issue.id,
+    other.issue.id,
+  );
+  const source =
+    stored.documentId === context.issue.id ? context.issue : other.issue;
+  const existing = source.state.relations.find(
     (relation) =>
-      relation.kind === stored.kind && relation.targetIssueId === stored.target,
+      relation.kind === stored.kind &&
+      relation.targetIssueId === stored.targetIssueId,
   );
   const at = now();
   let action: Action | undefined;
@@ -1473,12 +1538,7 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
     if (existing)
       action = Issue.actions.removeRelation({ id: existing.id, at });
   } else if (!existing) {
-    action = Issue.actions.addRelation({
-      id: generateId(),
-      kind: stored.kind as never,
-      targetIssueId: stored.target,
-      at,
-    });
+    action = addRelation(stored, at);
   }
   if (!action)
     return ok({
@@ -1490,7 +1550,7 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
     ctx,
     "iy_issue_relate",
     args,
-    onDocument(stored.source.id, [action]),
+    onDocument(source.id, [action]),
     {
       extra: { issueId: context.issue.id },
     },

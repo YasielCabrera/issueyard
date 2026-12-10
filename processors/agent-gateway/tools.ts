@@ -41,6 +41,7 @@ import {
   loadIssue,
   projectsOf,
   resolveProject,
+  issueNotFound,
   resolveIssue,
   issueRef,
   type AgentRecord,
@@ -277,10 +278,9 @@ export async function issueContext(
   if (isToolError(issue)) return issue;
   const rows = await workspaceProjects(ctx);
   const row = rows.find((item) => item.id === issue.state.projectId);
-  if (!row) return toolError("NOT_FOUND", { kind: "issue", ref });
+  if (!row) return issueNotFound(ref);
   const project = await readableProject(ctx, row);
-  if (isToolError(project))
-    return toolError("NOT_FOUND", { kind: "issue", ref });
+  if (isToolError(project)) return issueNotFound(ref);
   return { issue, project };
 }
 
