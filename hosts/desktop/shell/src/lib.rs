@@ -465,6 +465,7 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
                 .initialization_script(include_str!("launch-queue.js"))
                 .initialization_script(include_str!("desktop-bridge.js"))
                 .initialization_script(include_str!("update-notice.js"))
+                .initialization_script(include_str!("no-service-worker.js"))
                 .build()?;
 
             if updates {

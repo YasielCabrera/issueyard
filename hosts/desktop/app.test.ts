@@ -28,3 +28,26 @@ describe("desktop app identity", () => {
       expect(existsSync(new URL(file, import.meta.url)), file).toBe(true);
   });
 });
+
+describe("the desktop window's Connect", () => {
+  // A service worker would serve its cached build after an update and offer
+  // "A new version of Connect is available" (15 "Upgrades and version skew").
+  it("runs no offline service worker, while a browser's Connect keeps it", async () => {
+    type Host = {
+      default: {
+        config: { app?: { offline?: boolean } };
+        children?: Record<string, { config: { app?: { offline?: boolean } } }>;
+      };
+    };
+    const desktop = (await import(
+      new URL("./host.js", import.meta.url).href
+    )) as Host;
+    const connect = (await import(
+      new URL("../connect/host.js", import.meta.url).href
+    )) as Host;
+    expect(
+      desktop.default.children?.["desktop-connect"]?.config.app?.offline,
+    ).toBe(false);
+    expect(connect.default.config.app?.offline).toBe(true);
+  });
+});

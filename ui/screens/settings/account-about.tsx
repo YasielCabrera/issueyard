@@ -10,10 +10,13 @@ import {
   FolderOpen,
   HardDriveDownload,
   History,
+  LoaderCircle,
+  RefreshCw,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import packageJson from "../../../package.json" with { type: "json" };
 import { Button } from "../../components/ui/button.js";
+import { Progress } from "../../components/ui/progress.js";
 import {
   Dialog,
   DialogContent,
@@ -37,9 +40,16 @@ import {
   restoreStatus,
   type RestoreState,
 } from "../../lib/desktop-backup.js";
+import {
+  type DesktopUpdates,
+  desktopUpdates,
+  downloadPercent,
+  useDesktopUpdate,
+} from "../../lib/desktop-update.js";
 import { localSwitchboardOrigin } from "../../lib/first-run.js";
 import type { IndexApi, ServerInfo } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
+import { cn } from "../../lib/utils.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { atLeast, type Role } from "../../lib/workspace.js";
 import { Scenery } from "../../shell/art.js";
@@ -76,7 +86,8 @@ export function AccountAboutRoute() {
         ),
     };
   }, [shell, origin, role, returnTo]);
-  return <AccountAbout api={api} backup={backup} />;
+  const [updates] = useState(() => desktopUpdates());
+  return <AccountAbout api={api} backup={backup} updates={updates} />;
 }
 
 /**
@@ -112,13 +123,15 @@ export type BackupAccess = {
 };
 
 /**
- * Account → About (12 §5.9): the version, the home's minimum client version
- * and Export diagnostics, which writes a file here and sends nothing (17
- * "Telemetry").
+ * Account → About (12 §5.9): the version, the home's minimum client version,
+ * the desktop app's "Check for updates", and Export diagnostics, which writes
+ * a file here and sends nothing (17 "Telemetry").
  */
 export function AccountAbout(props: {
   api: IndexApi | undefined;
   backup?: BackupAccess | undefined;
+  /** The desktop shell's updater; absent in a browser. */
+  updates?: DesktopUpdates | undefined;
 }) {
   const [server, setServer] = useState<ServerInfo | "unreachable">();
   useEffect(() => {
@@ -147,6 +160,7 @@ export function AccountAbout(props: {
         <SettingsRow label={t("settings.account.about.version")}>
           <p className="text-sm tabular-nums">{packageJson.version}</p>
         </SettingsRow>
+        {props.updates && <UpdatesRow updates={props.updates} />}
         <SettingsRow label={t("settings.account.about.server")}>
           <p className="text-sm text-muted-foreground tabular-nums">
             {server === "unreachable"
@@ -184,6 +198,124 @@ export function AccountAbout(props: {
       </SettingsGroup>
       {props.backup && <BackupGroup access={props.backup} />}
     </SettingsPage>
+  );
+}
+
+type ManualCheck =
+  | { kind: "idle" | "checking" | "current" }
+  | { kind: "unreachable"; error: string };
+
+/**
+ * Check for updates: asks the shell's release feed now, and installs what it
+ * finds. The notice at the top follows the same update.
+ */
+function UpdatesRow(props: { updates: DesktopUpdates }) {
+  const { updates } = props;
+  const view = useDesktopUpdate(updates);
+  const [check, setCheck] = useState<ManualCheck>({ kind: "idle" });
+  if (!view?.enabled) return null;
+  const ask = async () => {
+    setCheck({ kind: "checking" });
+    try {
+      const answer = await updates.check();
+      setCheck({ kind: answer.state === "idle" ? "current" : "idle" });
+    } catch (error) {
+      // Tauri rejects with the command's error string.
+      const reason = error instanceof Error ? error.message : String(error);
+      setCheck({ kind: "unreachable", error: reason });
+    }
+  };
+  const install = () => void updates.install().catch(() => undefined);
+  const percent = downloadPercent(view);
+
+  let status: string;
+  let bad = false;
+  let control: ReactNode = null;
+  switch (view.state) {
+    case "available":
+      status = t("update.about.available", {
+        product: view.product,
+        version: view.version,
+      });
+      control = (
+        <Button size="sm" className="w-full" onClick={install}>
+          <Download aria-hidden />
+          {t("update.about.install")}
+        </Button>
+      );
+      break;
+    case "downloading":
+      status =
+        percent === null
+          ? t("update.downloading")
+          : t("update.downloading.percent", { percent });
+      control = (
+        <Progress value={percent ?? 0} aria-label={status} className="h-1.5" />
+      );
+      break;
+    case "installing":
+      status = t("update.about.installing", { version: view.version });
+      break;
+    case "failed":
+      status = t("update.about.failed", {
+        version: view.version,
+        error: view.error,
+      });
+      bad = true;
+      control = (
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full"
+          onClick={install}
+        >
+          {t("update.tryAgain")}
+        </Button>
+      );
+      break;
+    case "idle":
+      status =
+        check.kind === "current"
+          ? t("update.about.current")
+          : check.kind === "unreachable"
+            ? t("update.about.unreachable", { error: check.error })
+            : t("update.about.never");
+      bad = check.kind === "unreachable";
+      control = (
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full"
+          disabled={check.kind === "checking"}
+          onClick={() => void ask()}
+        >
+          {check.kind === "checking" ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : (
+            <RefreshCw aria-hidden />
+          )}
+          {check.kind === "checking"
+            ? t("update.about.checking")
+            : t("update.about.check")}
+        </Button>
+      );
+  }
+  return (
+    <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:gap-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-sm">{t("update.about")}</p>
+        <p
+          role={bad ? "alert" : "status"}
+          className={cn(
+            "text-xs wrap-anywhere",
+            bad ? "text-destructive-text" : "text-muted-foreground",
+          )}
+        >
+          {status}
+        </p>
+      </div>
+      <div className="w-full sm:w-44 sm:shrink-0">{control}</div>
+    </div>
   );
 }
 

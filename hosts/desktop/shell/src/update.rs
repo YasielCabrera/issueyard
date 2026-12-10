@@ -120,12 +120,13 @@ fn tell(app: &AppHandle) {
 }
 
 /// Asks the feed. A newer version becomes the status; anything else — up to
-/// date, offline, a feed that is not there — changes nothing and is only
-/// logged: an update check must never bother anyone.
-async fn check(app: &AppHandle) {
+/// date, offline, a feed that is not there — changes nothing and is logged.
+/// The error goes back to whoever asked: the timer drops it, so a check made
+/// on its own never bothers anyone; About's "Check for updates" shows it.
+async fn check(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
     if updates.status().busy() {
-        return;
+        return Ok(());
     }
     let stops = app.clone();
     let updater = app
@@ -141,7 +142,7 @@ async fn check(app: &AppHandle) {
     match found {
         Ok(Some(update)) => {
             if updates.status().busy() {
-                return;
+                return Ok(());
             }
             diag::log(format!(
                 "update         : {} is available (running {})",
@@ -159,9 +160,16 @@ async fn check(app: &AppHandle) {
             if std::env::var("PH_UPDATE_AUTO_INSTALL").is_ok_and(|v| v == "1") {
                 tauri::async_runtime::spawn(install(app.clone()));
             }
+            Ok(())
         }
-        Ok(None) => diag::log("update         : up to date"),
-        Err(error) => diag::log(format!("update         : check failed: {error}")),
+        Ok(None) => {
+            diag::log("update         : up to date");
+            Ok(())
+        }
+        Err(error) => {
+            diag::log(format!("update         : check failed: {error}"));
+            Err(error.to_string())
+        }
     }
 }
 
@@ -181,7 +189,7 @@ pub fn watch(app: &AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(first);
         loop {
-            tauri::async_runtime::block_on(check(&app));
+            let _ = tauri::async_runtime::block_on(check(&app));
             std::thread::sleep(every);
         }
     });
@@ -280,11 +288,13 @@ pub fn update_state(app: AppHandle) -> View {
     view(&app)
 }
 
-/// Asks the feed now, as from a "Check for updates" button.
+/// Asks the feed now, as from a "Check for updates" button. A check that
+/// could not reach the feed is an error, so the button can say so instead of
+/// "up to date".
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<View, String> {
     if app.state::<Updates>().enabled.load(Ordering::Relaxed) {
-        check(&app).await;
+        check(&app).await?;
     }
     Ok(view(&app))
 }

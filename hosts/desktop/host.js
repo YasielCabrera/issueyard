@@ -143,8 +143,13 @@ export default {
       // reached, so the bot's writes made offline verify in Connect too
       // (spec 04 "Offline and credential expiry"). With no wallet adapters,
       // sign-in stays the redirect to Renown.
+      // No offline service worker: the window loads Connect from this
+      // stack, so a worker adds nothing, and after an update it serves the
+      // build it cached and offers "A new version of Connect is available".
+      // The shell drops one an earlier build registered (no-service-worker.js).
       config: {
         ...connect.config,
+        app: { ...connect.config.app, offline: false },
         renown: {
           ...connect.config.renown,
           switchboardUrl: {
