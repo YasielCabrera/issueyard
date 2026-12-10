@@ -27,6 +27,7 @@ export const ACCOUNT_SECTIONS: [string, MessageKey][] = [
   ["desktop-notifications", "settings.desktopNotifications"],
   ["home", "settings.home"],
   ["devices", "settings.devices"],
+  ["my-agents", "settings.myAgents"],
   ["about", "settings.about"],
 ];
 export const PROJECT_SECTIONS: [string, MessageKey][] = [

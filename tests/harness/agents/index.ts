@@ -16,9 +16,11 @@ import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
   fingerprint,
+  loadConnections,
   outputErrors,
   pollPairing,
   saveConnection,
+  WORKSPACE_HEADER,
   type Connection,
   type ToolResult,
 } from "../../../packages/agent-client/src/index.js";
@@ -57,23 +59,18 @@ export type PairingOptions = {
   access?: "read-only" | "issues";
   mayPostToGitHub?: boolean;
   defaultProjectId?: string;
+  /** More workspaces the agent works in, with the same access and GitHub switch. */
+  also?: TrackerWorkspace[];
 };
 
-/** `POST …/agents/pairings` as the member, as Connect's dialog does. */
+/** `POST …/agents/pairings` as the member, as Account → Your agents does. */
 export async function openPairing(
   tracker: Tracker,
-  workspace: TrackerWorkspace,
   member: TestIdentity,
-  options: PairingOptions = {},
+  options: Pick<PairingOptions, "label"> = {},
 ): Promise<{ pairingId: string; code: string }> {
   const response = await memberFetch(tracker, member, "agents/pairings", {
-    body: {
-      workspaceId: workspace.workspaceId,
-      label: options.label ?? "Claude Code on test-laptop",
-      access: options.access ?? "issues",
-      mayPostToGitHub: options.mayPostToGitHub ?? false,
-      defaultProjectId: options.defaultProjectId ?? null,
-    },
+    body: { label: options.label ?? "Claude Code on test-laptop" },
   });
   if (response.status !== 201)
     throw new Error(`pairings: ${response.status} ${await response.text()}`);
@@ -99,6 +96,20 @@ export function useRenownDouble(tracker: Tracker): () => void {
   };
 }
 
+/** The `approveAgent` grants for `workspace` and `options.also`. */
+export function grantsOf(
+  workspace: TrackerWorkspace,
+  options: PairingOptions = {},
+) {
+  return [workspace, ...(options.also ?? [])].map((entry) => ({
+    workspaceId: entry.workspaceId,
+    access: options.access === "read-only" ? "READ_ONLY" : "ISSUES",
+    mayPostToGitHub: options.mayPostToGitHub ?? false,
+    defaultProjectId:
+      entry === workspace ? (options.defaultProjectId ?? null) : null,
+  }));
+}
+
 /** The member delegates the key in Renown, then approves in Connect. */
 export async function approve(
   tracker: Tracker,
@@ -106,22 +117,23 @@ export async function approve(
   member: TestIdentity,
   pairingId: string,
   did: string,
+  options: PairingOptions = {},
 ): Promise<{ id: string }> {
   await tracker.renown.issue(member.wallet, did, "issueyard-mcp");
-  const result = await tracker.call<{ approveAgent: { id: string } }>(
+  const result = await tracker.call<{ approveAgent: { id: string }[] }>(
     APPROVE,
     {
       input: {
-        workspaceId: workspace.workspaceId,
         pairingId,
         fingerprint: fingerprint(did),
+        grants: grantsOf(workspace, options),
       },
     },
     member,
   );
   if (!result.data)
     throw new Error(`approveAgent: ${JSON.stringify(result.errors)}`);
-  return result.data.approveAgent;
+  return result.data.approveAgent[0];
 }
 
 export type PairedAgent = {
@@ -148,7 +160,7 @@ export async function pairAgent(
   options: PairingOptions = {},
 ): Promise<PairedAgent> {
   const url = serverUrl(tracker);
-  const { code } = await openPairing(tracker, workspace, member, options);
+  const { code } = await openPairing(tracker, member, options);
   const { crypto, keys } = await agentCrypto();
   const claimed = await claimPairing(url, {
     code,
@@ -163,28 +175,32 @@ export async function pairAgent(
     member,
     claimed.pairingId,
     crypto.did,
+    options,
   );
   const poll = await pollPairing(url, claimed.pairingId);
   if (poll.status !== "approved") throw new Error(`pair poll: ${poll.status}`);
   const configDir = mkdtempSync(join(tmpdir(), "iy-agent-"));
-  const connection = {
-    serverUrl: url,
-    workspace: poll.workspace,
-    agentId: poll.agentId,
-    address: poll.address,
-    access: poll.access,
-    projects: poll.projects,
-    pairedAt: new Date().toISOString(),
-  };
-  await saveConnection({ configDir }, connection, keys);
-  const client = await AgentClient.open(
+  await saveConnection(
     { configDir },
-    { ...connection, key: keys },
+    {
+      serverUrl: url,
+      agentId: poll.agentId,
+      address: poll.address,
+      workspaces: poll.workspaces,
+      pairedAt: new Date().toISOString(),
+    },
+    keys,
   );
+  const [connection] = loadConnections({ configDir });
+  const home = connection.workspaces.find(
+    (entry) => entry.id === workspace.workspaceId,
+  );
+  if (!home) throw new Error("pair poll: the workspace isn't granted");
+  const client = await AgentClient.open({ configDir }, connection, home);
   const bearer = () => crypto.getBearerToken(poll.address, { expiresIn: 3600 });
   return {
     client,
-    connection: { ...connection, key: keys },
+    connection,
     did: crypto.did,
     agentId: agent.id,
     configDir,
@@ -195,6 +211,7 @@ export async function pairAgent(
         headers: {
           "content-type": "application/json",
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+          [WORKSPACE_HEADER]: workspace.workspaceId,
           authorization: `Bearer ${await bearer()}`,
         },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),

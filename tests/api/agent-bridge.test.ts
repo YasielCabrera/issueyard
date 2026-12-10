@@ -74,15 +74,13 @@ afterAll(async () => {
 describe("issueyard-mcp pair", () => {
   // AC 10-15
   it("ends with a stored key and an MCP configuration once the member approves the matching fingerprint", async () => {
-    const { pairingId, code } = await openPairing(tracker, workspace, alice, {
+    const { pairingId, code } = await openPairing(tracker, alice, {
       label: LABEL,
     });
     const pair = runBridge(
       [
         "pair",
         serverUrl(tracker),
-        "--workspace",
-        "acme",
         "--config-dir",
         configDir,
         "--poll-ms",
@@ -115,7 +113,11 @@ describe("issueyard-mcp pair", () => {
     expect(config.mcpServers["issueyard"].args).toEqual(
       expect.arrayContaining(["issueyard-mcp", "serve", "--workspace", "acme"]),
     );
-    const stored = join(configDir, "agents", "acme.json");
+    const stored = join(
+      configDir,
+      "servers",
+      `${new URL(serverUrl(tracker)).host.replace(/[^a-z0-9]+/g, "-")}.json`,
+    );
     expect(statSync(stored).mode & 0o777).toBe(0o600);
   }, 30_000);
 

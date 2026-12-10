@@ -53,6 +53,7 @@ import {
   ActivityPage,
   AddGitHubConnectionInput,
   AgentInfo,
+  AgentGrantInput,
   ApproveAgentInput,
   ChangeBatch,
   CreateProjectInput,
@@ -525,13 +526,28 @@ export class IssueyardSubgraph extends Subgraph {
       }),
       schema.mutation("approveAgent", {
         args: { input: ph.ref(ApproveAgentInput, required) },
+        type: ph.list(ph.ref(AgentInfo, required), required),
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          const agents = await admin.approveAgent(
+            context,
+            args.input,
+            (address, appKey) => delegationHeld(address, appKey),
+          );
+          return agents.map((agent) => ({ ...agent, lastUsedAt: null }));
+        },
+      }),
+      schema.mutation("grantAgent", {
+        args: {
+          agentId: ph.OID(required),
+          grant: ph.ref(AgentGrantInput, required),
+        },
         type: ph.ref(AgentInfo, required),
         resolve: async ({ args, request, subgraph }) => {
           const context = subgraph.adminContext(request);
-          await requireOwnedWorkspace(context, args.input.workspaceId);
-          const agent = await admin.approveAgent(
+          const agent = await admin.grantAgent(
             context,
-            args.input,
+            args,
             (address, appKey) => delegationHeld(address, appKey),
           );
           return { ...agent, lastUsedAt: null };

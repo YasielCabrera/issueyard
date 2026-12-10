@@ -448,11 +448,20 @@ export const AgentInfo = ph.object("AgentInfo", {
   },
 });
 
-export const ApproveAgentInput = ph.input("ApproveAgentInput", {
+export const AgentGrantInput = ph.input("AgentGrantInput", {
   fields: {
     workspaceId: ph.PHID(required),
+    access: ph.ref(AgentAccess, required),
+    mayPostToGitHub: ph.Boolean(required),
+    defaultProjectId: ph.PHID(),
+  },
+});
+
+export const ApproveAgentInput = ph.input("ApproveAgentInput", {
+  fields: {
     pairingId: ph.ID(required),
     fingerprint: ph.String(required),
+    grants: ph.list(ph.ref(AgentGrantInput, required)),
   },
 });
 

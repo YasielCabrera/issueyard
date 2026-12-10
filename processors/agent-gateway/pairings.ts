@@ -1,8 +1,8 @@
 /**
  * Pairing (10 "Pairing", 14 §5): a member opens a pairing in Connect, the
  * bridge claims it with the code and its `did:key`, the member approves it
- * through `approveAgent` after matching the fingerprint, and the bridge
- * polls for the result.
+ * through `approveAgent` after matching the fingerprint and picking the
+ * workspaces it may work in, and the bridge polls for the result.
  */
 import type { Kysely } from "kysely";
 import {
@@ -19,8 +19,6 @@ const WRONG_CODES_PER_HOUR = 20;
 export const FINGERPRINT_TRIES = 5;
 const LABEL_MAX = 80;
 
-type Access = "READ_ONLY" | "ISSUES";
-
 /** What Connect sees while its dialog is open. */
 export type MemberView = {
   status: "waiting" | "requested" | "approved" | "rejected" | "expired";
@@ -31,16 +29,23 @@ export type MemberView = {
   clientVersion?: string;
 };
 
+/** A workspace an agent may work in, as the bridge stores it. */
+export type BridgeWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  access: "read-only" | "issues";
+  projects: { key: string; name: string }[];
+};
+
 /** What the bridge sees before approval, and the agent after it. */
 export type BridgeView =
   | { status: "pending" | "rejected" | "expired" }
   | {
       status: "approved";
       agentId: string;
-      access: "read-only" | "issues";
       address: string;
-      workspace: { id: string; name: string; slug: string };
-      projects: { key: string; name: string }[];
+      workspaces: BridgeWorkspace[];
     };
 
 type PairingCode =
@@ -62,28 +67,11 @@ function expired(row: { expires_at: Date | string }, now: Date): boolean {
   return new Date(row.expires_at).getTime() <= now.getTime();
 }
 
-function accessOf(value: unknown): Access | undefined {
-  if (value === "read-only" || value === "READ_ONLY") return "READ_ONLY";
-  if (value === "issues" || value === "ISSUES") return "ISSUES";
-  return undefined;
-}
-
 export type NewPairing = {
-  workspaceId: string;
   member: string;
   label?: unknown;
-  access?: unknown;
-  mayPostToGitHub?: unknown;
-  defaultProjectId?: unknown;
   /** Renewal: the agent whose key gets a new delegation. */
-  renew?: {
-    agentId: string;
-    appKey: string;
-    label: string;
-    access: Access;
-    mayPostToGitHub: boolean;
-    defaultProjectId: string | null;
-  };
+  renew?: { agentId: string; appKey: string; label: string };
 };
 
 /** `POST …/agents/pairings`: at most 20 per member per hour. */
@@ -110,14 +98,6 @@ export async function createPairing(
       "INVALID_INPUT",
       "Enter a label of 1 to 80 characters.",
     );
-  const access = renew?.access ?? accessOf(input.access ?? "issues");
-  if (!access)
-    throw new PairingError("INVALID_INPUT", "Pick read-only or issues.");
-  const defaultProjectId =
-    renew?.defaultProjectId ??
-    (typeof input.defaultProjectId === "string" && input.defaultProjectId
-      ? input.defaultProjectId
-      : null);
   const id = randomHex();
   const code = pairingCode();
   const expiresAt = new Date(now.getTime() + PAIRING_TTL_MS);
@@ -125,13 +105,8 @@ export async function createPairing(
     .insertInto("agent_pairings")
     .values({
       id,
-      workspace_id: input.workspaceId,
       member_address: input.member,
       label: label.trim(),
-      access,
-      may_post_to_github:
-        renew?.mayPostToGitHub ?? input.mayPostToGitHub === true,
-      default_project_id: defaultProjectId,
       code,
       expires_at: expiresAt,
       // A renewal names its key already, so it waits for approval only.
@@ -276,15 +251,14 @@ export async function claimCode(
   return { status: 200, body: { pairingId: claimed.id } };
 }
 
-/** `GET …/agents/pair/<id>`: nothing about the workspace before approval. */
+/** `GET …/agents/pair/<id>`: nothing about any workspace before approval. */
 export async function bridgeView(
   db: Kysely<DB>,
   pairingId: string,
   now: Date,
   approved: (row: {
-    workspace_id: string;
-    agent_id: string | null;
-    access: string;
+    agent_id: string;
+    did: string;
     member_address: string;
   }) => Promise<Extract<BridgeView, { status: "approved" }>>,
 ): Promise<BridgeView> {
@@ -294,7 +268,12 @@ export async function bridgeView(
     .where("id", "=", pairingId)
     .executeTakeFirst();
   if (!row) return { status: "expired" };
-  if (row.status === "approved" && row.agent_id) return approved(row);
+  if (row.status === "approved" && row.agent_id && row.did)
+    return approved({
+      agent_id: row.agent_id,
+      did: row.did,
+      member_address: row.member_address,
+    });
   if (row.status === "rejected" || row.status === "locked")
     return { status: "rejected" };
   if (expired(row, now)) return { status: "expired" };
@@ -304,14 +283,11 @@ export async function bridgeView(
 /** The pairing `approveAgent` may register, after the fingerprint check. */
 export type ApprovablePairing = {
   id: string;
-  workspaceId: string;
   member: string;
   did: string;
   label: string;
-  access: Access;
-  mayPostToGitHub: boolean;
-  defaultProjectId: string | null;
   client: string | null;
+  /** Set on a renewal: the agent whose key this pairing names. */
   agentId: string | null;
 };
 
@@ -322,12 +298,7 @@ export type ApprovablePairing = {
  */
 export async function checkApproval(
   db: Kysely<DB>,
-  input: {
-    workspaceId: string;
-    pairingId: string;
-    fingerprint: string;
-    caller: string;
-  },
+  input: { pairingId: string; fingerprint: string; caller: string },
   now: Date,
 ): Promise<ApprovablePairing> {
   const row = await db
@@ -335,11 +306,7 @@ export async function checkApproval(
     .selectAll()
     .where("id", "=", input.pairingId)
     .executeTakeFirst();
-  if (
-    !row ||
-    row.workspace_id !== input.workspaceId ||
-    row.member_address !== input.caller
-  )
+  if (!row || row.member_address !== input.caller)
     throw new PairingError(
       "PAIRING_NOT_FOUND",
       "This pairing doesn't exist. Start the pairing again.",
@@ -382,13 +349,9 @@ export async function checkApproval(
   }
   return {
     id: row.id,
-    workspaceId: row.workspace_id,
     member: row.member_address,
     did: row.did,
     label: row.label,
-    access: row.access === "READ_ONLY" ? "READ_ONLY" : "ISSUES",
-    mayPostToGitHub: row.may_post_to_github,
-    defaultProjectId: row.default_project_id,
     client: row.client,
     agentId: row.agent_id,
   };

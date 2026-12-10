@@ -18,7 +18,12 @@ import {
 } from "../shared/index.js";
 import { documentViewReader, globalOperations } from "../shared/index.js";
 import { IssueIndex } from "../issue-index/index.js";
-import { sentence } from "./errors.js";
+import {
+  bridgeWorkspaces,
+  keyRevokedIn,
+  myAgents,
+  ownedWorkspaces,
+} from "./grants.js";
 import { handleMcp } from "./mcp.js";
 import {
   bridgeView,
@@ -32,9 +37,10 @@ import {
 } from "./pairings.js";
 import { AgentGateway } from "./processor.js";
 import { revokedAgentKeys } from "./revoked.js";
+import { rosterRole } from "./roles.js";
 import type { DB } from "./schema.js";
 import type { GatewayDeps } from "./tools.js";
-import { loadWorkspace, projectsOf, type ReadApi } from "./world.js";
+import type { ReadApi } from "./world.js";
 
 const NAMESPACE = AgentGateway.getNamespace("");
 
@@ -59,6 +65,14 @@ export async function gateway(): Promise<Opened> {
 /** Whether this process runs the gateway; false on a Switchboard without it. */
 export function gatewayStarted(): boolean {
   return opened !== undefined;
+}
+
+/** See `keyRevokedIn`: for the index subgraph's revocations. */
+export async function agentRevokedIn(
+  appKey: string,
+  workspaceId: string,
+): Promise<void> {
+  await keyRevokedIn((await gateway()).deps, appKey, workspaceId);
 }
 
 /** For tests: forget the wrong codes counted so far. */
@@ -213,6 +227,49 @@ function register(
     },
   });
 
+  http.get(
+    "agents/mine",
+    current(async (_req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const { deps } = await ready;
+      return Response.json(
+        await myAgents(deps, hostKey(), ctx.user.address.toLowerCase()),
+      );
+    }, true),
+  );
+
+  // The bridge asks which workspaces its key works in now (10 "The bridge").
+  http.get(
+    "agents/workspaces",
+    current(async (_req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const { deps } = await ready;
+      const appKey = ctx.user.appKey;
+      const address = ctx.user.address.toLowerCase();
+      const agent = (await ownedWorkspaces(deps, hostKey()))
+        .flatMap((workspace) => workspace.agents)
+        .find(
+          (entry) =>
+            entry.appKey === appKey &&
+            entry.onBehalfOf === address &&
+            !entry.revokedAt,
+        );
+      if (!agent)
+        return Response.json(
+          {
+            error:
+              "This key isn't paired with a workspace on this server. Run issueyard-mcp pair.",
+          },
+          { status: 403 },
+        );
+      return Response.json({
+        agentId: agent.id,
+        address,
+        workspaces: await bridgeWorkspaces(deps, hostKey(), appKey),
+      });
+    }, true),
+  );
+
   http.post(
     "agents/pairings",
     current(async (req, ctx) => {
@@ -223,48 +280,40 @@ function register(
         string,
         unknown
       >;
-      const workspaceId =
-        typeof body.workspaceId === "string" ? body.workspaceId : "";
-      const workspace = await loadWorkspace(deps.read, deps.index, workspaceId);
-      if (!workspace || !(await deps.isMember(workspace, member)))
+      const owned = await ownedWorkspaces(deps, hostKey());
+      const roles = await Promise.all(
+        owned.map((workspace) => rosterRole(deps.read, workspace, member)),
+      );
+      if (!roles.some((role) => role !== null && role !== "guest"))
         return Response.json(
-          { error: "This workspace doesn't exist or you can't see it." },
-          { status: 404 },
-        );
-      if (workspace.switchboard.appKey !== hostKey())
-        return Response.json(
-          { error: sentence("NOT_OWNER"), code: "NOT_OWNER" },
+          {
+            error:
+              "This server owns no workspace you can let an agent work in.",
+            code: "NOT_OWNER",
+          },
           { status: 404 },
         );
       let renew: NewPairing["renew"];
       if (typeof body.agentId === "string") {
-        const agent = workspace.agents.find((item) => item.id === body.agentId);
-        if (!agent || agent.onBehalfOf !== member || agent.revokedAt)
+        const agent = owned
+          .flatMap((workspace) => workspace.agents)
+          .find(
+            (item) =>
+              item.id === body.agentId &&
+              item.onBehalfOf === member &&
+              !item.revokedAt,
+          );
+        if (!agent)
           return Response.json(
             { error: "This agent isn't yours, or it was revoked." },
             { status: 404 },
           );
-        renew = {
-          agentId: agent.id,
-          appKey: agent.appKey,
-          label: agent.label,
-          access: agent.access,
-          mayPostToGitHub: agent.mayPostToGitHub,
-          defaultProjectId: agent.defaultProjectId ?? null,
-        };
+        renew = { agentId: agent.id, appKey: agent.appKey, label: agent.label };
       }
       try {
         const created = await createPairing(
           db,
-          {
-            workspaceId: workspace.id,
-            member,
-            label: body.label,
-            access: body.access,
-            mayPostToGitHub: body.mayPostToGitHub,
-            defaultProjectId: body.defaultProjectId,
-            renew,
-          },
+          { member, label: body.label, renew },
           new Date(),
         );
         return Response.json(created, { status: 201 });
@@ -351,28 +400,12 @@ function register(
         db,
         ctx.params.id,
         new Date(),
-        async (row) => {
-          const workspace = await loadWorkspace(
-            deps.read,
-            deps.index,
-            row.workspace_id,
-          );
-          const projects = await projectsOf(deps.index, row.workspace_id);
-          return {
-            status: "approved",
-            agentId: row.agent_id as string,
-            access: row.access === "READ_ONLY" ? "read-only" : "issues",
-            address: row.member_address,
-            workspace: {
-              id: row.workspace_id,
-              name: workspace?.name ?? "",
-              slug: workspace?.slug ?? "",
-            },
-            projects: projects
-              .filter((project) => !project.archived)
-              .map((project) => ({ key: project.key, name: project.name })),
-          };
-        },
+        async (row) => ({
+          status: "approved",
+          agentId: row.agent_id,
+          address: row.member_address,
+          workspaces: await bridgeWorkspaces(deps, hostKey(), row.did),
+        }),
       );
       return Response.json(view);
     }),
@@ -393,14 +426,17 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
     await (await import("./migrations.js")).up(db as never);
     const index = IssueIndex.query("", module.relationalDb);
     const read = readApi(module);
-    // Keys revoked before this start; the processor adds later ones.
-    const revoked = await index
+    // Keys revoked in every workspace before this start; the processor adds later ones.
+    const rows = await index
       .selectFrom("agents")
-      .select("app_key")
-      .where("revoked_at", "is not", null)
+      .select(["app_key", "revoked_at"])
       .execute()
       .catch(() => []);
-    for (const row of revoked) revokedAgentKeys().add(row.app_key);
+    const granted = new Set(
+      rows.filter((row) => !row.revoked_at).map((row) => row.app_key),
+    );
+    for (const row of rows)
+      if (!granted.has(row.app_key)) revokedAgentKeys().add(row.app_key);
     return {
       db,
       deps: {
@@ -410,18 +446,8 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
         dispatch: module.dispatch,
         // The rosters themselves, which the index follows a moment later
         // (04 "Roles as rosters").
-        isMember: async (workspace, address) => {
-          const { owners, admins, members, guests } = workspace.rosters;
-          for (const id of [owners, admins, members, guests]) {
-            const roster = await read.get(id);
-            const held =
-              (roster?.state.global as { members?: string[] } | undefined)
-                ?.members ?? [];
-            if (held.some((entry) => entry.toLowerCase() === address))
-              return true;
-          }
-          return false;
-        },
+        isMember: async (workspace, address) =>
+          (await rosterRole(read, workspace, address)) !== null,
       },
     };
   })();
@@ -444,6 +470,8 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
       filter,
       db as never,
       driveHeader.id,
+      async (appKey, workspaceId) =>
+        keyRevokedIn((await opened!).deps, appKey, workspaceId),
     );
     await processor.initAndUpgrade();
     return [

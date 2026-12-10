@@ -32,13 +32,13 @@ ph run desktop
 
 Open http://localhost:6879.
 
-To connect an agent, open **Settings → Agents → Authorize agent** in the app, then run the bridge from this checkout:
+To connect an agent, open **Settings → Your agents → Authorize agent** in the app and pick the workspaces it may work in. Then run the bridge from this checkout:
 
 ```sh
-node packages/mcp-bridge/bin.mjs pair http://127.0.0.1:7879 --workspace <slug>
+node packages/mcp-bridge/bin.mjs pair http://127.0.0.1:7879
 ```
 
-The bridge isn't on npm yet. In the `.mcp.json` it prints, replace `npx -y issueyard-mcp` with `node <checkout>/packages/mcp-bridge/bin.mjs`.
+The bridge isn't on npm yet. In the `.mcp.json` it prints, set `--workspace` to the workspace the project uses and replace `npx -y issueyard-mcp` with `node <checkout>/packages/mcp-bridge/bin.mjs`.
 
 ## Develop
 

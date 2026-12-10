@@ -14,12 +14,8 @@ afterEach(async () => {
 const COLUMNS: Record<(typeof TABLES)[number], string[]> = {
   agent_pairings: [
     "id",
-    "workspace_id",
     "member_address",
     "label",
-    "access",
-    "may_post_to_github",
-    "default_project_id",
     "code",
     "expires_at",
     "status",
@@ -77,5 +73,38 @@ describe("agent gateway tables", () => {
         [...COLUMNS[table]].sort(),
       );
     }
+  });
+
+  it("drops the workspace and permission columns of a pairings table from before account-level agents", async () => {
+    db = createTestRelationalDb();
+    const store = await db.createNamespace("AgentGateway");
+    await store.schema
+      .createTable("agent_pairings")
+      .addColumn("id", "varchar(255)", (col) => col.primaryKey())
+      .addColumn("workspace_id", "varchar(255)", (col) => col.notNull())
+      .addColumn("member_address", "text", (col) => col.notNull())
+      .addColumn("label", "text", (col) => col.notNull())
+      .addColumn("access", "text", (col) => col.notNull())
+      .addColumn("may_post_to_github", "boolean", (col) => col.notNull())
+      .addColumn("default_project_id", "varchar(255)")
+      .addColumn("code", "text", (col) => col.notNull())
+      .addColumn("expires_at", "timestamptz", (col) => col.notNull())
+      .addColumn("status", "text", (col) => col.notNull())
+      .addColumn("did", "text")
+      .addColumn("fingerprint", "text")
+      .addColumn("client", "text")
+      .addColumn("client_version", "text")
+      .addColumn("agent_id", "varchar(255)")
+      .addColumn("failed_fingerprints", "integer", (col) => col.notNull())
+      .addColumn("created_at", "timestamptz", (col) => col.notNull())
+      .execute();
+    await up(store);
+
+    const { rows } = await sql<{ column_name: string }>`
+      select column_name from information_schema.columns
+      where table_name = 'agent_pairings'`.execute(store);
+    expect(rows.map((row) => row.column_name).sort()).toEqual(
+      [...COLUMNS.agent_pairings].sort(),
+    );
   });
 });

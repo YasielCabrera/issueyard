@@ -51,7 +51,7 @@ describe("a Switchboard that stops owning its workspace", () => {
       30_000,
     );
     expect((await mcp()).status).not.toBe(404);
-    const owned = await openPairing(tracker, workspace, alice);
+    const owned = await openPairing(tracker, alice);
     expect(owned.pairingId).toBeTruthy();
 
     const state = (
@@ -82,13 +82,7 @@ describe("a Switchboard that stops owning its workspace", () => {
     );
     expect(closed).toBe(404);
     const pairing = await memberFetch(tracker, alice, "agents/pairings", {
-      body: {
-        workspaceId: workspace.workspaceId,
-        label: "laptop",
-        access: "issues",
-        mayPostToGitHub: false,
-        defaultProjectId: null,
-      },
+      body: { label: "laptop" },
     });
     expect(pairing.status).toBe(404);
     expect(((await pairing.json()) as { code?: string }).code).toBe(

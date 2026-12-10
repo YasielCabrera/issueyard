@@ -201,7 +201,7 @@ describe("processor instances on a Switchboard with three drives", () => {
       });
       expect(await assignNumbers(early)).toBe(1);
 
-      const { pairingId } = await openPairing(tracker, third, alice);
+      const { pairingId } = await openPairing(tracker, alice);
       const pairing = await memberFetch(
         tracker,
         alice,
