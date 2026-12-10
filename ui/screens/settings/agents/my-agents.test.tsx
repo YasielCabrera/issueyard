@@ -31,7 +31,10 @@ const ACME: GrantableWorkspace = {
   name: "Acme",
   slug: "acme",
   role: "owner",
-  projects: [{ id: "project-iy", key: "IY", name: "Tracker" }],
+  projects: [
+    { id: "project-iy", key: "IY", name: "Tracker" },
+    { id: "project-ops", key: "OPS", name: "Operations" },
+  ],
 };
 const BETA: GrantableWorkspace = {
   id: "ws-beta",
@@ -61,6 +64,7 @@ function agent(overrides: Partial<MyAgent> = {}): MyAgent {
         access: "issues",
         mayPostToGitHub: false,
         defaultProjectId: null,
+        projectIds: null,
         revokedAt: null,
         lastUsedAt: null,
       },
@@ -69,6 +73,7 @@ function agent(overrides: Partial<MyAgent> = {}): MyAgent {
         access: "read-only",
         mayPostToGitHub: false,
         defaultProjectId: null,
+        projectIds: null,
         revokedAt: null,
         lastUsedAt: null,
       },
@@ -136,6 +141,23 @@ async function pick(trigger: HTMLElement, option: string) {
 
 const grantRow = (name: string) => screen.getByRole("group", { name });
 
+const projectsButton = (workspace: string) =>
+  within(grantRow(workspace)).getByRole("button", {
+    name: t("settings.agents.projects"),
+  });
+
+/** Opens the workspace's Projects menu, clicks each item, then closes it. */
+async function chooseProjects(workspace: string, items: string[]) {
+  await userEvent.click(projectsButton(workspace));
+  for (const item of items)
+    await userEvent.click(
+      await screen.findByRole("menuitemcheckbox", {
+        name: new RegExp(`^${item}`),
+      }),
+    );
+  await userEvent.keyboard("{Escape}");
+}
+
 describe("Account → Your agents", () => {
   it("names the server and shows the empty state", async () => {
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
@@ -173,12 +195,7 @@ describe("Account → Your agents", () => {
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
-    await pick(
-      within(grantRow("Acme")).getByRole("combobox", {
-        name: t("settings.agents.project"),
-      }),
-      "Tracker",
-    );
+    await chooseProjects("Acme", ["Tracker"]);
     await pick(
       within(grantRow("Beta")).getByRole("combobox", {
         name: t("settings.agents.access"),
@@ -246,13 +263,15 @@ describe("Account → Your agents", () => {
           workspaceId: ACME.id,
           access: "issues",
           mayPostToGitHub: false,
-          defaultProjectId: "project-iy",
+          defaultProjectId: null,
+          projectIds: ["project-iy"],
         },
         {
           workspaceId: BETA.id,
           access: "read-only",
           mayPostToGitHub: true,
           defaultProjectId: null,
+          projectIds: null,
         },
       ],
     });
@@ -302,6 +321,7 @@ describe("Account → Your agents", () => {
         access: "read-only",
         mayPostToGitHub: false,
         defaultProjectId: null,
+        projectIds: null,
       }),
     );
     await waitFor(() =>
@@ -312,6 +332,70 @@ describe("Account → Your agents", () => {
       ).toBe(t("settings.agents.access.readOnly")),
     );
     expect(api.mine).toHaveBeenCalledTimes(2);
+  });
+
+  it("defaults to all projects and saves a paired agent's projects once the menu closes", async () => {
+    const { api } = fakeApi({ workspaces: [ACME, BETA], agents: [agent()] });
+    show(api);
+    await screen.findByRole("group", { name: "Acme" });
+    expect(projectsButton("Acme").textContent).toBe(
+      t("settings.agents.projects.all"),
+    );
+
+    await chooseProjects("Acme", ["Tracker", "Operations"]);
+    await waitFor(() =>
+      expect(api.grant).toHaveBeenCalledWith("agent-1", {
+        workspaceId: ACME.id,
+        access: "issues",
+        mayPostToGitHub: false,
+        defaultProjectId: null,
+        projectIds: ["project-iy", "project-ops"],
+      }),
+    );
+    expect(api.grant).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(projectsButton("Acme").textContent).toBe(
+        t("settings.agents.projects.some", { count: 2 }),
+      ),
+    );
+
+    await chooseProjects("Acme", ["Operations"]);
+    await waitFor(() =>
+      expect(projectsButton("Acme").textContent).toBe("Tracker"),
+    );
+    await chooseProjects("Acme", [t("settings.agents.projects.all")]);
+    await waitFor(() =>
+      expect(api.grant).toHaveBeenLastCalledWith(
+        "agent-1",
+        expect.objectContaining({ workspaceId: ACME.id, projectIds: null }),
+      ),
+    );
+    expect(api.grant).toHaveBeenCalledTimes(3);
+  });
+
+  it("goes back to all projects when the last project is unchecked", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show(api);
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: t("settings.agents.authorize"),
+      }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(projectsButton("Acme"));
+    const all = await screen.findByRole("menuitemcheckbox", {
+      name: t("settings.agents.projects.all"),
+    });
+    const tracker = screen.getByRole("menuitemcheckbox", { name: /^Tracker/ });
+    await userEvent.click(tracker);
+    expect(all.getAttribute("aria-checked")).toBe("false");
+    expect(tracker.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(tracker);
+    expect(all.getAttribute("aria-checked")).toBe("true");
+    await userEvent.keyboard("{Escape}");
+    expect(projectsButton("Acme").textContent).toBe(
+      t("settings.agents.projects.all"),
+    );
   });
 
   it("removes the agent from one workspace", async () => {
@@ -350,6 +434,7 @@ describe("Account → Your agents", () => {
       access: "issues",
       mayPostToGitHub: false,
       defaultProjectId: null,
+      projectIds: null,
       revokedAt: AT,
       lastUsedAt: null,
     });
@@ -396,6 +481,7 @@ describe("Account → Your agents", () => {
         access: "issues",
         mayPostToGitHub: false,
         defaultProjectId: null,
+        projectIds: null,
       }),
     );
     expect(await screen.findByRole("group", { name: "Gamma" })).toBeTruthy();

@@ -59,6 +59,8 @@ export type PairingOptions = {
   access?: "read-only" | "issues";
   mayPostToGitHub?: boolean;
   defaultProjectId?: string;
+  /** The projects of the first workspace the agent may work in; all when absent. */
+  projectIds?: string[];
   /** More workspaces the agent works in, with the same access and GitHub switch. */
   also?: TrackerWorkspace[];
 };
@@ -107,6 +109,7 @@ export function grantsOf(
     mayPostToGitHub: options.mayPostToGitHub ?? false,
     defaultProjectId:
       entry === workspace ? (options.defaultProjectId ?? null) : null,
+    projectIds: entry === workspace ? (options.projectIds ?? null) : null,
   }));
 }
 

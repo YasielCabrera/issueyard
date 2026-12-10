@@ -32,6 +32,7 @@ describe("agent operations", () => {
         ...entry,
         onBehalfOf: ALICE.toLowerCase(),
         defaultProjectId: null,
+        projectIds: null,
         expiresAt: null,
         revokedAt: null,
       },
@@ -58,6 +59,7 @@ describe("agent operations", () => {
     expect(document.state.global.agents[0]).toMatchObject({
       client: null,
       defaultProjectId: null,
+      projectIds: null,
       expiresAt: null,
       revokedAt: null,
     });
@@ -133,6 +135,56 @@ describe("agent operations", () => {
       actions.updateAgent({ id: "missing", label: "No", at: LATER }),
       "AgentNotFound",
     );
+  });
+
+  it("limits an agent to projects, and null gives it every project again", () => {
+    const scoped = reducer(
+      utils.createDocument(),
+      actions.registerAgent({
+        entry: { ...entry, projectIds: ["project-1", "project-2"] },
+        at: AT,
+      }),
+    );
+    expect(scoped.state.global.agents[0].projectIds).toEqual([
+      "project-1",
+      "project-2",
+    ]);
+    expectNoOp(
+      reducer,
+      scoped,
+      actions.registerAgent({
+        entry: { ...entry, projectIds: ["project-1", "project-2"] },
+        at: LATER,
+      }),
+    );
+    expectRejected(
+      reducer,
+      scoped,
+      actions.registerAgent({
+        entry: { ...entry, projectIds: ["project-1"] },
+        at: LATER,
+      }),
+      "DuplicateAgentKey",
+    );
+    const narrowed = reducer(
+      scoped,
+      actions.updateAgent({
+        id: "agent-1",
+        projectIds: ["project-2"],
+        at: LATER,
+      }),
+    );
+    expect(narrowed.state.global.agents[0].projectIds).toEqual(["project-2"]);
+    const untouched = reducer(
+      narrowed,
+      actions.updateAgent({ id: "agent-1", label: "Renamed", at: LATER }),
+    );
+    expect(untouched.state.global.agents[0].projectIds).toEqual(["project-2"]);
+    const all = reducer(
+      untouched,
+      actions.updateAgent({ id: "agent-1", projectIds: null, at: LATER }),
+    );
+    expect(all.state.global.agents[0].projectIds).toBeNull();
   });
 
   it("revokes an agent once and keeps the first time", () => {

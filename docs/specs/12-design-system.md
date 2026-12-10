@@ -450,8 +450,8 @@ Every settings page uses one layout:
 
 - Content centered, at most 48rem wide, `px-8 py-10`.
 - Page header: title (`text-2xl font-semibold tracking-tight`), one-line description (`text-sm muted`), and the autosave state at the end ("Saving…", "Saved", or an error with Retry). Controls never freeze while saving.
-- Groups stacked with 40 px between them and a hairline rule; each group has a `text-sm font-medium` heading and an optional `text-xs muted` line. No box around a group, no card per row.
-- Rows (`py-4`, 32 px gap): name (`text-sm`) and explanation (`text-xs muted`) at the start, the control in a fixed 11rem column at the end so controls line up. Below 640 px the control drops under the text.
+- Groups stacked with 40 px between them and a hairline rule; each group has a `text-sm font-medium` heading and an optional `text-xs muted` line. A group action sits beside the heading, and wraps under it when the heading would get narrower than 16rem. No box around a group, no card per row.
+- Rows (`py-4`, 32 px gap): name (`text-sm`) and explanation (`text-xs muted`) at the start, the control in a fixed 11rem column at the end so controls line up. Below 640 px the control drops under the text. A value that can outgrow the column, such as a path, a URL or free text, goes under the name at full width at every size, left-aligned, and wraps at spaces before it breaks a word.
 - List pages (members, statuses, labels, repositories, agents, projects) show rows with hover `accent` and row actions on hover; the header holds the page's one `primary` action.
 - Dangerous actions (delete workspace, archive project) sit in a last group with a `destructive` outline button and a confirmation dialog.
 

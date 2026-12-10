@@ -81,8 +81,8 @@ export function AccountHome(props: {
       description={t("home.description")}
     >
       <SettingsGroup title={t("settings.home")}>
-        <SettingsRow label={t("home.current")}>
-          <p className="text-sm break-all">
+        <SettingsRow stacked label={t("home.current")}>
+          <p className="text-sm wrap-anywhere">
             {solo || !props.homeUrl ? t("home.thisDeviceOnly") : props.homeUrl}
           </p>
         </SettingsRow>

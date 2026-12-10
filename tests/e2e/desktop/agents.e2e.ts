@@ -1,6 +1,7 @@
-// Account → Your agents (10 "Pairing", criterion 25) on the desktop host:
-// one agent paired through the product and the real `issueyard-mcp pair`
-// works in two workspaces, keeps a separate access level in each, and once
+// Account → Your agents (10 "Pairing", criteria 25 and 26) on the desktop
+// host: one agent paired through the product and the real `issueyard-mcp
+// pair` works in two workspaces, keeps a separate access level in each,
+// sees only the projects picked for it until it gets all projects, and once
 // removed from one stops there while the other keeps working. Workspace →
 // Agents lists it without pairing anything.
 import type { Page } from "@playwright/test";
@@ -15,7 +16,7 @@ import {
 import { t } from "../../../ui/strings/index.js";
 import { projectRoot } from "../../desktop/stack.js";
 import { expect, test } from "./fixture.js";
-import { firstProject, onboard } from "./product.js";
+import { anotherProject, firstProject, onboard } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "agents" } });
 
@@ -86,6 +87,7 @@ test(
     try {
       await onboard(page, "owner", "Acme");
       await firstProject(page, "Tracker", "IY");
+      await anotherProject(page, "acme", "Website", "WEB");
       await createWorkspace(page, "Beta");
       await firstProject(page, "Operations", "OPS");
 
@@ -108,6 +110,14 @@ test(
         .click();
       await expect(page.getByRole("checkbox", { name: "Acme" })).toBeChecked();
       await expect(page.getByRole("checkbox", { name: "Beta" })).toBeChecked();
+      const acmeProjects = page
+        .getByRole("group", { name: "Acme" })
+        .getByRole("button", { name: t("settings.agents.projects") });
+      await expect(acmeProjects).toHaveText(t("settings.agents.projects.all"));
+      await acmeProjects.click();
+      await page.getByRole("menuitemcheckbox", { name: /^Tracker/ }).click();
+      await page.keyboard.press("Escape");
+      await expect(acmeProjects).toHaveText("Tracker");
       await expect(
         page.getByRole("button", { name: t("settings.agents.create") }),
       ).toBeEnabled();
@@ -181,9 +191,45 @@ test(
           (await client.callTool("iy_workspace_get", {})).structuredContent,
         ).toMatchObject({ slug });
 
-      // Read-only in Beta only.
+      // Acme was limited to Tracker: Website looks missing until the
+      // paired agent gets all projects back.
+      expect(
+        (await acme.callTool("iy_workspace_get", {})).structuredContent,
+      ).toMatchObject({ projects: [expect.objectContaining({ key: "IY" })] });
+      const hidden = await acme.callTool("iy_issue_create", {
+        title: "Outside the grant",
+        project: "WEB",
+      });
+      expect(hidden.structuredContent).toMatchObject({
+        code: "not_found",
+        details: { kind: "project" },
+      });
+
       await page.reload();
       const agent = page.getByRole("group", { name: LABEL });
+      const pairedProjects = agent
+        .getByRole("group", { name: "Acme" })
+        .getByRole("button", { name: t("settings.agents.projects") });
+      await expect(pairedProjects).toHaveText("Tracker");
+      await pairedProjects.click();
+      await page
+        .getByRole("menuitemcheckbox", {
+          name: t("settings.agents.projects.all"),
+        })
+        .click();
+      await page.keyboard.press("Escape");
+      await expect(pairedProjects).toHaveText(
+        t("settings.agents.projects.all"),
+      );
+      await expect(async () => {
+        const widened = await acme.callTool("iy_issue_create", {
+          title: "In Website once allowed",
+          project: "WEB",
+        });
+        expect(widened.isError).toBeFalsy();
+      }).toPass({ timeout: 20_000 });
+
+      // Read-only in Beta only.
       const betaGrant = agent.getByRole("group", { name: "Beta" });
       await betaGrant.getByLabel(t("settings.agents.access")).click();
       await page

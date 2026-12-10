@@ -369,7 +369,7 @@ function BackupGroup(props: { access: BackupAccess }) {
       title={t("settings.account.about.backup")}
       description={t("settings.account.about.backup.description")}
       action={
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap gap-2 sm:justify-end">
           <Button
             variant="outline"
             size="sm"
@@ -391,15 +391,15 @@ function BackupGroup(props: { access: BackupAccess }) {
         </div>
       }
     >
-      <SettingsRow label={t("settings.account.about.backup.dataDir")}>
-        <p className="font-mono text-xs break-all text-muted-foreground">
+      <SettingsRow stacked label={t("settings.account.about.backup.dataDir")}>
+        <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
           {state === "unavailable"
             ? t("settings.account.about.backup.unavailable")
             : (info?.dataDir ?? "…")}
         </p>
       </SettingsRow>
-      <SettingsRow label={t("settings.account.about.backup.last")}>
-        <div className="flex min-w-0 flex-col gap-1 text-sm sm:items-end sm:text-right">
+      <SettingsRow stacked label={t("settings.account.about.backup.last")}>
+        <div className="flex min-w-0 flex-col gap-1 text-sm">
           {!info ? (
             <p className="text-muted-foreground">…</p>
           ) : !last ? (
@@ -414,7 +414,7 @@ function BackupGroup(props: { access: BackupAccess }) {
                   size: formatSize(last.bytes),
                 })}
               </p>
-              <p className="font-mono text-xs break-all text-muted-foreground">
+              <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
                 {last.path}
               </p>
             </>
@@ -436,7 +436,7 @@ function BackupGroup(props: { access: BackupAccess }) {
         </div>
       </SettingsRow>
       {(restore?.last || restore?.pending) && (
-        <SettingsRow label={t("settings.account.about.restore.last")}>
+        <SettingsRow stacked label={t("settings.account.about.restore.last")}>
           <LastRestore state={restore} />
         </SettingsRow>
       )}
@@ -513,7 +513,7 @@ function BackupList(props: {
                       </span>
                     )}
                   </p>
-                  <p className="font-mono text-xs break-all text-muted-foreground">
+                  <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
                     {backup.path}
                   </p>
                   {backup.refusal && (
@@ -548,7 +548,7 @@ function BackupList(props: {
 function LastRestore(props: { state: RestoreState }) {
   const { last, pending } = props.state;
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-sm sm:items-end sm:text-right">
+    <div className="flex min-w-0 flex-col gap-1 text-sm">
       {last?.ok && (
         <>
           <p className="tabular-nums">
@@ -562,7 +562,7 @@ function LastRestore(props: { state: RestoreState }) {
           <p className="text-xs text-muted-foreground">
             {t("settings.account.about.restore.before")}
           </p>
-          <p className="font-mono text-xs break-all text-muted-foreground">
+          <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
             {last.before}
           </p>
         </>
@@ -683,7 +683,7 @@ function RestoreDialog(props: {
         </DialogHeader>
         {backup && (
           <>
-            <p className="font-mono text-xs break-all text-muted-foreground">
+            <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
               {backup.path}
             </p>
             <p className="text-sm text-muted-foreground">

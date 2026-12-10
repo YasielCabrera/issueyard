@@ -149,6 +149,7 @@ export function ProjectGeneral(props: {
           />
         </SettingsRow>
         <SettingsRow
+          stacked
           label={t("settings.project.description")}
           htmlFor="project-description"
         >

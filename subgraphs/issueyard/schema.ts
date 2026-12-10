@@ -454,6 +454,7 @@ export const AgentGrantInput = ph.input("AgentGrantInput", {
     access: ph.ref(AgentAccess, required),
     mayPostToGitHub: ph.Boolean(required),
     defaultProjectId: ph.PHID(),
+    projectIds: ph.list(ph.PHID(required)),
   },
 });
 

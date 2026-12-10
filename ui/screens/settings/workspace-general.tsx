@@ -92,7 +92,10 @@ export function WorkspaceGeneral(props: {
           description={t("settings.workspace.slug.description")}
           htmlFor="ws-slug"
         >
-          <p id="ws-slug" className="truncate text-sm text-muted-foreground">
+          <p
+            id="ws-slug"
+            className="text-sm wrap-anywhere text-muted-foreground"
+          >
             {ws.slug}
           </p>
         </SettingsRow>

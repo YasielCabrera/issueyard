@@ -20,6 +20,7 @@ import {
   useSaveState,
 } from "../layout.js";
 import { AgentRow } from "./agent-row.js";
+import { ProjectsPicker } from "./projects-picker.js";
 import type {
   AgentAccess,
   AgentGrant,
@@ -33,7 +34,6 @@ import type {
 
 const POLL_MS = 1000;
 const RENEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const NO_PROJECT = "none";
 
 const workspaceList = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -67,6 +67,7 @@ const grantOf = (grant: GrantState): AgentGrant => ({
   access: grant.access,
   mayPostToGitHub: grant.mayPostToGitHub,
   defaultProjectId: grant.defaultProjectId,
+  projectIds: grant.projectIds,
 });
 
 const newGrant = (workspaceId: string): AgentGrant => ({
@@ -74,6 +75,7 @@ const newGrant = (workspaceId: string): AgentGrant => ({
   access: "issues",
   mayPostToGitHub: false,
   defaultProjectId: null,
+  projectIds: null,
 });
 
 export type MyAgentsSettingsProps = {
@@ -566,7 +568,7 @@ function AgentEntry(props: {
   );
 }
 
-/** Access, default project and the GitHub switch of one grant. */
+/** Access, projects and the GitHub switch of one grant. */
 function GrantControls(props: {
   grant: AgentGrant;
   projects: GrantableWorkspace["projects"];
@@ -597,33 +599,11 @@ function GrantControls(props: {
           </SelectItem>
         </SelectContent>
       </Select>
-      <Select
-        value={grant.defaultProjectId ?? NO_PROJECT}
-        onValueChange={(value) =>
-          props.onChange({
-            ...grant,
-            defaultProjectId: value === NO_PROJECT ? null : value,
-          })
-        }
-      >
-        <SelectTrigger
-          aria-label={t("settings.agents.project")}
-          className="w-36"
-          size="sm"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NO_PROJECT}>
-            {t("settings.agents.project.none")}
-          </SelectItem>
-          {props.projects.map((project) => (
-            <SelectItem key={project.id} value={project.id}>
-              {project.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ProjectsPicker
+        value={grant.projectIds}
+        projects={props.projects}
+        onChange={(projectIds) => props.onChange({ ...grant, projectIds })}
+      />
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <Switch
           aria-label={t("settings.agents.github")}
