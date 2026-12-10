@@ -16,9 +16,11 @@ export {
   fingerprintOf,
   pairingCode,
   pollPairing,
+  startPairing,
   updateRequired,
   PAIRING_ALPHABET,
   type PairPoll,
+  type StartedPairing,
 } from "./pairing.js";
 export {
   BRIDGE_ONLY,

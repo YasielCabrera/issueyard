@@ -28,11 +28,15 @@ import { handleMcp } from "./mcp.js";
 import {
   bridgeView,
   claimCode,
+  claimStarted,
   createPairing,
   memberView,
   PairingError,
+  PerHour,
   rejectPairing,
-  WrongCodes,
+  startPairing,
+  STARTS_PER_HOUR,
+  WRONG_CODES_PER_HOUR,
   type NewPairing,
 } from "./pairings.js";
 import { AgentGateway } from "./processor.js";
@@ -51,7 +55,12 @@ let openedFor: unknown;
 let opened: Promise<Opened> | undefined;
 /** The HTTP scope the routes are on; the paths are fixed, so once per scope. */
 let routesOn: IHttpScope | undefined;
-const wrongCodes = new WrongCodes();
+/** Wrong codes the bridge sent, per source address. */
+const wrongCodes = new PerHour(WRONG_CODES_PER_HOUR);
+/** Pairings bridges started, per source address. */
+const pairStarts = new PerHour(STARTS_PER_HOUR);
+/** Wrong codes members sent to claim a started pairing, per member. */
+const wrongClaims = new PerHour(WRONG_CODES_PER_HOUR);
 
 /** The gateway this process opened, for the index subgraph's mutations (Q30). */
 export async function gateway(): Promise<Opened> {
@@ -78,6 +87,8 @@ export async function agentRevokedIn(
 /** For tests: forget the wrong codes counted so far. */
 export function resetPairingLimits(): void {
   wrongCodes.clear();
+  pairStarts.clear();
+  wrongClaims.clear();
 }
 
 function readApi(module: IProcessorHostModule): ReadApi {
@@ -196,6 +207,40 @@ async function ownsAWorkspace(
   return row !== undefined;
 }
 
+/** `NOT_OWNER` unless the member could grant an agent some workspace here. */
+async function notOwner(
+  deps: Opened["deps"],
+  hostKey: string | undefined,
+  member: string,
+) {
+  const owned = await ownedWorkspaces(deps, hostKey);
+  const roles = await Promise.all(
+    owned.map((workspace) => rosterRole(deps.read, workspace, member)),
+  );
+  const refusal = roles.some((role) => role !== null && role !== "guest")
+    ? undefined
+    : Response.json(
+        {
+          error: "This server owns no workspace you can let an agent work in.",
+          code: "NOT_OWNER",
+        },
+        { status: 404 },
+      );
+  return { owned, refusal };
+}
+
+async function nodeBody(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<{ body: unknown } | undefined> {
+  try {
+    return { body: await bodyOf(req) };
+  } catch {
+    json(res, 400, { error: "Send JSON." });
+    return undefined;
+  }
+}
+
 function register(
   http: IHttpScope,
   ready: Promise<Opened>,
@@ -280,19 +325,8 @@ function register(
         string,
         unknown
       >;
-      const owned = await ownedWorkspaces(deps, hostKey());
-      const roles = await Promise.all(
-        owned.map((workspace) => rosterRole(deps.read, workspace, member)),
-      );
-      if (!roles.some((role) => role !== null && role !== "guest"))
-        return Response.json(
-          {
-            error:
-              "This server owns no workspace you can let an agent work in.",
-            code: "NOT_OWNER",
-          },
-          { status: 404 },
-        );
+      const { owned, refusal } = await notOwner(deps, hostKey(), member);
+      if (refusal) return refusal;
       let renew: NewPairing["renew"];
       if (typeof body.agentId === "string") {
         const agent = owned
@@ -320,6 +354,26 @@ function register(
       } catch (error) {
         return pairingFailure(error);
       }
+    }, true),
+  );
+
+  // A pairing the bridge started from the terminal (`issueyard-mcp pair`
+  // without a code): the member takes it with the code the bridge printed.
+  http.post(
+    "agents/pairings/claim",
+    current(async (req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const { db, deps } = await ready;
+      const member = ctx.user.address.toLowerCase();
+      const { refusal } = await notOwner(deps, hostKey(), member);
+      if (refusal) return refusal;
+      const outcome = await claimStarted(
+        db,
+        wrongClaims,
+        { member, body: await req.json().catch(() => ({})) },
+        new Date(),
+      );
+      return Response.json(outcome.body, { status: outcome.status });
     }, true),
   );
 
@@ -374,17 +428,40 @@ function register(
         return;
       }
       const { db } = await ready;
-      let body: unknown;
-      try {
-        body = await bodyOf(req);
-      } catch {
-        json(res, 400, { error: "Send JSON." });
-        return;
-      }
+      const read = await nodeBody(req, res);
+      if (!read) return;
       const outcome = await claimCode(
         db,
         wrongCodes,
-        { ip: req.socket.remoteAddress ?? "unknown", body },
+        { ip: req.socket.remoteAddress ?? "unknown", body: read.body },
+        new Date(),
+      );
+      json(res, outcome.status, outcome.body);
+    },
+  });
+
+  // The bridge opens a pairing with its key; the code a member claims and
+  // the member's approval guard it as on `agents/pair`.
+  http.nodeRoute({
+    method: "POST",
+    path: "agents/pair/start",
+    auth: "public",
+    handler: async (req, res) => {
+      if (clientTooOld(req.headers)) {
+        json(res, 426, { error: CLIENT_TOO_OLD_MESSAGE, ...tooOldDetails() });
+        return;
+      }
+      const { db } = await ready;
+      const read = await nodeBody(req, res);
+      if (!read) return;
+      const outcome = await startPairing(
+        db,
+        pairStarts,
+        {
+          ip: req.socket.remoteAddress ?? "unknown",
+          body: read.body,
+          connectUrl: process.env.ISSUEYARD_CONNECT_URL?.trim() || null,
+        },
         new Date(),
       );
       json(res, outcome.status, outcome.body);

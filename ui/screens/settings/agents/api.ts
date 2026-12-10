@@ -72,6 +72,8 @@ export interface AgentsApi {
   open(
     pairing: { label: string } | { agentId: string },
   ): Promise<{ pairingId: string; code: string }>;
+  /** Makes a pairing a terminal or an agent started the member's, by its code. */
+  claim(input: { code: string; label: string }): Promise<{ pairingId: string }>;
   pairing(pairingId: string): Promise<PairingState>;
   reject(pairingId: string): Promise<void>;
   /** The member delegates `did` to their address in Renown. */
@@ -111,7 +113,11 @@ export function httpAgentsApi(options: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     };
   };
-  async function route<T>(path: string, body?: unknown): Promise<T> {
+  async function route<T>(
+    path: string,
+    body?: unknown,
+    notFound = "UNKNOWN",
+  ): Promise<T> {
     let response: Response;
     try {
       response = await fetchFn(`${routes}/${path}`, {
@@ -128,7 +134,12 @@ export function httpAgentsApi(options: {
     };
     if (!response.ok)
       throw new IndexApiError(
-        json.code ?? (response.status === 429 ? "RATE_LIMITED" : "UNKNOWN"),
+        json.code ??
+          (response.status === 429
+            ? "RATE_LIMITED"
+            : response.status === 404
+              ? notFound
+              : "UNKNOWN"),
         json.error ?? String(response.status),
       );
     return json;
@@ -171,6 +182,9 @@ export function httpAgentsApi(options: {
       return data.agents;
     },
     open: (pairing) => route("agents/pairings", pairing),
+    // A wrong code answers 404 without naming a pairing.
+    claim: (input) =>
+      route("agents/pairings/claim", input, "PAIRING_NOT_FOUND"),
     pairing: (pairingId) =>
       route(`agents/pairings/${encodeURIComponent(pairingId)}`),
     async reject(pairingId) {

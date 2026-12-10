@@ -20,10 +20,33 @@ export const agentStrings = {
   "settings.agents.create": "Create pairing code",
   "settings.agents.cancel": "Cancel",
   "settings.agents.code": "Pairing code",
-  "settings.agents.command":
-    "Run this where the agent runs, then type the code:",
-  "settings.agents.pairCommand": "npx issueyard-mcp pair {server}",
+  "settings.agents.command": "Run this where the agent runs:",
+  "settings.agents.pairCommand": "{command} pair {server} --code {code}",
+  "settings.agents.bridgeHint":
+    "The issueyard-mcp command comes with the Issueyard desktop app.",
+  "settings.agents.copy": "Copy command",
+  "settings.agents.copied": "Copied",
   "settings.agents.waiting": "Waiting for the command to run…",
+  "settings.agents.claimWaiting": "Waiting for the agent's request…",
+  "settings.agents.claim":
+    "An agent started pairing with code {code}. Approve it only if you started it yourself, from a command you ran or an agent you asked to pair.",
+  "settings.agents.claimServer":
+    "This pairing is for {server}, but this workspace pairs agents with {here}.",
+  "settings.agents.continue": "Continue",
+  "settings.agents.typedCode": "Pairing code (optional)",
+  "settings.agents.typedCodeHint":
+    "Enter the code a terminal or an agent showed you. Leave it empty to get a command with a new code.",
+  "settings.agents.connect": "Connect Claude Code on this computer",
+  "settings.agents.connectLabel": "Claude Code on {hostname}",
+  "settings.agents.connectStarting": "Starting the pairing on this computer…",
+  "settings.agents.connectFinishing": "Adding Issueyard to Claude Code…",
+  "settings.agents.connected":
+    "Claude Code can use Issueyard now. Restart Claude Code, or run /mcp, to load it.",
+  "settings.agents.connectFailed": "Claude Code wasn't connected. {reason}",
+  "settings.agents.installFailed":
+    "{label} can act for you, but adding it to Claude Code failed. {reason}",
+  "settings.agents.otherKey":
+    "A different key answered the pairing. Start it again.",
   "settings.agents.request":
     "{label} (…{fingerprint}) wants to act for you in {workspaces}.",
   "settings.agents.fingerprint": "Fingerprint the command printed",

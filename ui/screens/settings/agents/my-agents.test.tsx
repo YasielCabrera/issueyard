@@ -11,6 +11,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IndexApiError } from "../../../lib/index-api.js";
 import { errorSentence } from "../../../lib/errors.js";
 import { t } from "../../../strings/index.js";
+import {
+  desktopAgents,
+  type AgentConnector,
+  type ConnectAgentOutcome,
+  type PairArrival,
+} from "../../../lib/desktop-agents.js";
 import { AT } from "../../testing/documents.js";
 import type {
   AgentsApi,
@@ -95,9 +101,18 @@ function fakeApi(initial: MyAgents, states: PairingState[] = []) {
       calls.push("open");
       return Promise.resolve({ pairingId: "p1", code: "ABCD2345EF" });
     }),
+    claim: vi.fn<AgentsApi["claim"]>((input) => {
+      calls.push(`claim ${input.code}`);
+      return input.code === "WXYZ2345AB"
+        ? Promise.resolve({ pairingId: "p2" })
+        : Promise.reject(new IndexApiError("PAIRING_NOT_FOUND", "no"));
+    }),
     pairing: () =>
       Promise.resolve(states.length > 1 ? states.shift()! : states[0]),
-    reject: vi.fn<AgentsApi["reject"]>(() => Promise.resolve()),
+    reject: vi.fn<AgentsApi["reject"]>((pairingId) => {
+      calls.push(`reject ${pairingId}`);
+      return Promise.resolve();
+    }),
     delegate: vi.fn<AgentsApi["delegate"]>((did) => {
       calls.push(`delegate ${did}`);
       return Promise.resolve();
@@ -130,8 +145,77 @@ function fakeApi(initial: MyAgents, states: PairingState[] = []) {
   return { api, calls };
 }
 
-function show(api: AgentsApi, now = new Date(AT)) {
-  render(<MyAgentsSettings serverUrl={SERVER} api={api} now={() => now} />);
+function show(
+  api: AgentsApi,
+  now = new Date(AT),
+  extra: Partial<Parameters<typeof MyAgentsSettings>[0]> = {},
+) {
+  render(
+    <MyAgentsSettings
+      serverUrl={SERVER}
+      api={api}
+      now={() => now}
+      {...extra}
+    />,
+  );
+}
+
+const APP = "/Applications/Issueyard.app/Contents";
+const BRIDGE = {
+  node: `${APP}/MacOS/node`,
+  script: `${APP}/Resources/stack/hosts/desktop/bridge/issueyard-mcp.mjs`,
+  hostname: "alice-laptop",
+};
+
+/** A desktop shell whose bridge prints `fingerprint`, or fails with `failure`. */
+function fakeShell(
+  options: {
+    bridge?: typeof BRIDGE;
+    fingerprint?: string;
+    failure?: string;
+    result?: ConnectAgentOutcome;
+    connects?: boolean;
+  } = {},
+) {
+  const connectAgent = vi.fn<AgentConnector["connectAgent"]>(() =>
+    options.failure
+      ? // A Tauri command rejects with its message as a string.
+        // oxlint-disable-next-line typescript/prefer-promise-reject-errors
+        Promise.reject(options.failure)
+      : Promise.resolve({
+          id: "run-1",
+          fingerprint: options.fingerprint ?? DID.slice(-8),
+        }),
+  );
+  const connectAgentResult = vi.fn<AgentConnector["connectAgentResult"]>(() =>
+    Promise.resolve(options.result ?? { ok: true, installed: true }),
+  );
+  const bridgeCommand = () => Promise.resolve(options.bridge ?? BRIDGE);
+  return {
+    desktop:
+      options.connects === false
+        ? desktopAgents({ phDesktop: { bridgeCommand } })
+        : desktopAgents({
+            phDesktop: { bridgeCommand, connectAgent, connectAgentResult },
+          }),
+    connectAgent,
+    connectAgentResult,
+  };
+}
+
+const REQUESTED: PairingState = {
+  status: "requested",
+  fingerprint: DID.slice(-8),
+  did: DID,
+  client: "issueyard-mcp",
+};
+
+async function openForm() {
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: t("settings.agents.authorize"),
+    }),
+  );
 }
 
 async function pick(trigger: HTMLElement, option: string) {
@@ -212,7 +296,9 @@ describe("Account → Your agents", () => {
     expect((await screen.findByTestId("pairing-code")).textContent).toBe(
       "ABCD2345EF",
     );
-    expect(screen.getByText(`npx issueyard-mcp pair ${SERVER}`)).toBeTruthy();
+    expect(screen.getByTestId("pair-command").textContent).toBe(
+      `issueyard-mcp pair ${SERVER} --code ABCD2345EF`,
+    );
     expect(api.open).toHaveBeenCalledWith({
       label: "Claude Code on alice-laptop",
     });
@@ -543,5 +629,339 @@ describe("Account → Your agents", () => {
     expect(
       screen.queryByRole("button", { name: t("settings.agents.renew") }),
     ).toBeNull();
+  });
+  // AC 10-32
+  it("shows the whole pair command with the code, copies it, and says where issueyard-mcp comes from", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      { status: "waiting" },
+    ]);
+    show(api);
+    await openForm();
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.label")),
+      "Codex",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    expect(
+      screen.queryByRole("button", { name: t("settings.agents.connect") }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.create") }),
+    );
+    const command = `issueyard-mcp pair ${SERVER} --code ABCD2345EF`;
+    expect((await screen.findByTestId("pair-command")).textContent).toBe(
+      command,
+    );
+    expect(screen.getByText(t("settings.agents.bridgeHint"))).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.copy") }),
+    );
+    expect(writeText).toHaveBeenCalledWith(command);
+    expect(
+      await screen.findByRole("button", { name: t("settings.agents.copied") }),
+    ).toBeTruthy();
+  });
+
+  // AC 10-32
+  it("names the desktop app's own node and bridge in the command, quoted when a path has a space", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      { status: "waiting" },
+    ]);
+    const spaced = {
+      ...BRIDGE,
+      node: "/Users/alice/My Apps/Issueyard.app/Contents/MacOS/node",
+    };
+    show(api, undefined, {
+      desktop: fakeShell({ bridge: spaced, connects: false }).desktop,
+    });
+    await openForm();
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.label")),
+      "Codex",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.create") }),
+    );
+    expect((await screen.findByTestId("pair-command")).textContent).toBe(
+      `'${spaced.node}' ${BRIDGE.script} pair ${SERVER} --code ABCD2345EF`,
+    );
+    expect(screen.queryByText(t("settings.agents.bridgeHint"))).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("settings.agents.connect") }),
+    ).toBeNull();
+  });
+
+  // AC 10-27
+  it("claims a pairing an agent started, with the label from its link and a typed fingerprint", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
+      REQUESTED,
+    ]);
+    const handled = vi.fn();
+    const claim: PairArrival = {
+      code: "WXYZ2345AB",
+      label: "Codex on build-box",
+      server: SERVER,
+    };
+    show(api, undefined, { claim, onClaimHandled: handled });
+    expect(
+      await screen.findByText(
+        t("settings.agents.claim", { code: "WXYZ2345AB" }),
+      ),
+    ).toBeTruthy();
+    expect(handled).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(t("settings.agents.label"))).toHaveProperty(
+      "value",
+      "Codex on build-box",
+    );
+    const proceed = screen.getByRole("button", {
+      name: t("settings.agents.continue"),
+    });
+    expect(proceed.hasAttribute("disabled")).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
+    await userEvent.click(proceed);
+
+    const fingerprint = await screen.findByLabelText(
+      t("settings.agents.fingerprint"),
+    );
+    expect(fingerprint).toHaveProperty("value", "");
+    expect(
+      screen.getByText(
+        t("settings.agents.request", {
+          label: "Codex on build-box",
+          fingerprint: DID.slice(-8),
+          workspaces: "Beta",
+        }),
+      ),
+    ).toBeTruthy();
+    await userEvent.type(fingerprint, DID.slice(-8));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.approve") }),
+    );
+    expect(
+      await screen.findByText(
+        t("settings.agents.approved", { label: "Codex on build-box" }),
+      ),
+    ).toBeTruthy();
+    expect(api.claim).toHaveBeenCalledWith({
+      code: "WXYZ2345AB",
+      label: "Codex on build-box",
+    });
+    expect(api.approve).toHaveBeenCalledWith({
+      pairingId: "p2",
+      fingerprint: DID.slice(-8),
+      grants: [
+        {
+          workspaceId: BETA.id,
+          access: "issues",
+          mayPostToGitHub: false,
+          defaultProjectId: null,
+          projectIds: null,
+        },
+      ],
+    });
+    expect(calls).toEqual([
+      "claim WXYZ2345AB",
+      `delegate ${DID}`,
+      `approve ${DID.slice(-8)}`,
+    ]);
+  });
+
+  // AC 10-27
+  it("claims with a code the member types, when no link brought it", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
+      REQUESTED,
+    ]);
+    show(api);
+    await openForm();
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.label")),
+      "Codex on build-box",
+    );
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.typedCode")),
+      "wxyz-2345ab",
+    );
+    expect(
+      screen.getByText(t("settings.agents.claim", { code: "WXYZ2345AB" })),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.continue") }),
+    );
+    const fingerprint = await screen.findByLabelText(
+      t("settings.agents.fingerprint"),
+    );
+    expect(fingerprint).toHaveProperty("value", "");
+    expect(api.claim).toHaveBeenCalledWith({
+      code: "WXYZ2345AB",
+      label: "Codex on build-box",
+    });
+    expect(calls).toEqual(["claim WXYZ2345AB"]);
+  });
+
+  it("refuses a claim for another server and says when a code is unknown", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show(api, undefined, {
+      claim: { code: "WXYZ2345AB", server: "http://127.0.0.1:9999" },
+    });
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("settings.agents.claimServer", {
+        server: "http://127.0.0.1:9999",
+        here: SERVER,
+      }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.label")),
+      "Codex",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    expect(
+      screen
+        .getByRole("button", { name: t("settings.agents.continue") })
+        .hasAttribute("disabled"),
+    ).toBe(true);
+    cleanup();
+
+    show(api, undefined, { claim: { code: "QQQQ2345AB", label: "Codex" } });
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Acme" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.continue") }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      errorSentence("PAIRING_NOT_FOUND"),
+    );
+  });
+
+  // AC 10-33
+  it("connects Claude Code on this computer: the shell's fingerprint, Renown, then approval with it", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
+      { status: "waiting" },
+      REQUESTED,
+    ]);
+    const shell = fakeShell();
+    show(api, undefined, { desktop: shell.desktop, workspaceSlug: "beta" });
+    await openForm();
+    const label = screen.getByLabelText(t("settings.agents.label"));
+    expect(label.getAttribute("placeholder")).toBe(
+      t("settings.agents.connectLabel", { hostname: "alice-laptop" }),
+    );
+    const connect = screen.getByRole("button", {
+      name: t("settings.agents.connect"),
+    });
+    expect(connect.hasAttribute("disabled")).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
+    await userEvent.click(connect);
+
+    expect(
+      await screen.findByText(t("settings.agents.connected"), undefined, {
+        timeout: 3000,
+      }),
+    ).toBeTruthy();
+    expect(api.open).toHaveBeenCalledWith({
+      label: "Claude Code on alice-laptop",
+    });
+    expect(shell.connectAgent).toHaveBeenCalledWith({
+      server: SERVER,
+      code: "ABCD2345EF",
+      client: "claude",
+      workspace: "beta",
+    });
+    expect(shell.connectAgentResult).toHaveBeenCalledWith("run-1");
+    expect(calls).toEqual([
+      "open",
+      `delegate ${DID}`,
+      `approve ${DID.slice(-8)}`,
+    ]);
+    expect(api.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pairingId: "p1",
+        fingerprint: DID.slice(-8),
+        grants: [
+          expect.objectContaining({ workspaceId: ACME.id }),
+          expect.objectContaining({ workspaceId: BETA.id }),
+        ],
+      }),
+    );
+  });
+
+  it("lets the bridge pick the only workspace and shows the bridge's error", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
+      REQUESTED,
+    ]);
+    const shell = fakeShell({
+      failure: "claude wasn't found on this computer.",
+    });
+    show(api, undefined, { desktop: shell.desktop, workspaceSlug: "beta" });
+    await openForm();
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.label")),
+      "Mine",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.connect") }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("settings.agents.connectFailed", {
+        reason: "claude wasn't found on this computer.",
+      }),
+    );
+    expect(shell.connectAgent).toHaveBeenCalledWith({
+      server: SERVER,
+      code: "ABCD2345EF",
+      client: "claude",
+    });
+    expect(api.open).toHaveBeenCalledWith({ label: "Mine" });
+    expect(calls).toEqual(["open", "reject p1"]);
+  });
+
+  // AC 10-33
+  it("stops before Renown when another key requested the pairing", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      REQUESTED,
+    ]);
+    const shell = fakeShell({ fingerprint: "zzzz9999" });
+    show(api, undefined, { desktop: shell.desktop });
+    await openForm();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.connect") }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("settings.agents.connectFailed", {
+        reason: t("settings.agents.otherKey"),
+      }),
+    );
+    expect(calls).toEqual(["open", "reject p1"]);
+    expect(shell.connectAgentResult).not.toHaveBeenCalled();
+  });
+
+  it("says when the agent was approved but adding it to Claude Code failed", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] }, [REQUESTED]);
+    const shell = fakeShell({
+      result: { ok: false, message: "claude mcp add exited with 1." },
+    });
+    show(api, undefined, { desktop: shell.desktop });
+    await openForm();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.connect") }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("settings.agents.installFailed", {
+        label: "Claude Code on alice-laptop",
+        reason: "claude mcp add exited with 1.",
+      }),
+    );
+    expect(api.reject).not.toHaveBeenCalled();
   });
 });

@@ -17,6 +17,7 @@ import {
 import { Textarea } from "../../components/ui/textarea.js";
 import { newId } from "../../lib/dispatch.js";
 import { errorSentence } from "../../lib/errors.js";
+import { openPage } from "../../lib/open-page.js";
 import {
   GitHubApiError,
   useGitHubApi,
@@ -450,7 +451,7 @@ function DeviceStep(props: {
   }, [start, api, workspaceId, onGrant, onFailed]);
   const copyAndOpen = () => {
     void navigator.clipboard?.writeText(start.userCode).catch(() => undefined);
-    window.open(start.verificationUri, "_blank", "noopener");
+    openPage(start.verificationUri);
   };
   return (
     <div className="flex flex-col items-center gap-3 py-2">
@@ -509,11 +510,7 @@ function InstallationsStep(props: {
             <Button variant="outline" onClick={() => void load(true)}>
               {t("github.installations.checkAgain")}
             </Button>
-            <Button
-              onClick={() =>
-                window.open(answer.installLink!, "_blank", "noopener")
-              }
-            >
+            <Button onClick={() => openPage(answer.installLink!)}>
               {t("github.installations.install")}
             </Button>
           </>

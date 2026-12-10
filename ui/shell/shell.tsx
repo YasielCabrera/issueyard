@@ -12,6 +12,7 @@ import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
+import { PairAgentArrival } from "./pair-agent-arrival.js";
 import { StartTasks } from "./start-tasks.js";
 import { UpdateNotice } from "./update-notice.js";
 import { UpdateRequired } from "./update-required.js";
@@ -62,6 +63,7 @@ export function Shell(props: { children: ReactNode }) {
               <InboxSignals />
               <NewInitiativeHost />
               <StartTasks />
+              <PairAgentArrival />
             </ClientOnly>
           </TooltipProvider>
         </CreateProjectHost>

@@ -25,6 +25,17 @@ gh workflow run desktop-release.yml --ref <branch>
 
 Each system's files, the installers and the feed, are uploaded as the run artifact `desktop-<system>` and kept for 7 days. Nothing is published, and no version is claimed. The feed in the artifact points at the release the next published run would create, so an installed build of it can't update until that release exists.
 
+To build the installers of this computer's system instead, run the workflow's steps in its order:
+
+```sh
+pnpm exec ph-cli run connect build
+pnpm exec ph-cli build
+pnpm bridge:build
+pnpm exec ph-cli run desktop build
+```
+
+`pnpm bridge:build` bundles the `issueyard-mcp` agent bridge into `hosts/desktop/bridge/issueyard-mcp.mjs`. The desktop build stages `hosts/` into the app, so the app carries the bridge and runs it with its own Node. A build without that step has no bridge: Settings → Your agents then shows the `issueyard-mcp` command without the app's paths, and can't connect Claude Code itself.
+
 ## Cut a release
 
 1. Merge what ships to `main`. Optional: build `main` without publishing first, and install each system's build.

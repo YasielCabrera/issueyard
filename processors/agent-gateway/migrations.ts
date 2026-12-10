@@ -19,7 +19,7 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("agent_pairings")
     .addColumn("id", ID, (col) => col.primaryKey())
-    .addColumn("member_address", "text", (col) => col.notNull())
+    .addColumn("member_address", "text")
     .addColumn("label", "text", (col) => col.notNull())
     .addColumn("code", "text", (col) => col.notNull())
     .addColumn("expires_at", "timestamptz", (col) => col.notNull())
@@ -47,6 +47,10 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     await sql`alter table ${pairings} drop column if exists ${sql.ref(column)}`.execute(
       db as never,
     );
+  // A pairing the bridge started has no member until one claims it.
+  await sql`alter table ${pairings} alter column member_address drop not null`.execute(
+    db as never,
+  );
 
   await db.schema
     .createTable("agent_calls")

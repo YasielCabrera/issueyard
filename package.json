@@ -83,6 +83,7 @@
     "generate": "ph-cli generate",
     "connect": "ph-cli run connect",
     "build": "ph-cli build",
+    "bridge:build": "node scripts/build-bridge.mjs",
     "vetra": "ph-cli run vetra",
     "mcp": "ph-cli mcp",
     "test:api": "vitest run --passWithNoTests subgraphs/ processors/agent-gateway/ tests/api/",

@@ -162,6 +162,9 @@ jobs:
         run: npm pkg set "version=$VERSION"
       - run: pnpm exec ph-cli run connect build
       - run: pnpm exec ph-cli build
+      # The agent bridge, bundled into hosts/desktop/bridge/, which the
+      # desktop build stages into the app with the rest of hosts/.
+      - run: pnpm bridge:build
       # The desktop runner signs each installer for the updater and writes
       # bundle/release/ with the feed file when TAURI_SIGNING_PRIVATE_KEY is
       # set.

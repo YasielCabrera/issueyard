@@ -1,7 +1,13 @@
 # Generated tauri shell: `ph run desktop` rewrites it on every run.
-# Only Cargo.lock is tracked, so crate versions stay repeatable, and
-# tauri.macos.conf.json, which Tauri merges over the generated tauri.conf.json
-# on macOS: app.json has no field for the installer window's layout.
+# Only Cargo.lock is tracked, so crate versions stay repeatable, and the
+# tauri.<os>.conf.json files, which Tauri merges over the generated
+# tauri.conf.json on that system: app.json has no field for the installer
+# window's layout or the `issueyard://` scheme.
 /tauri-shell/*
 !/tauri-shell/Cargo.lock
 !/tauri-shell/tauri.macos.conf.json
+!/tauri-shell/tauri.windows.conf.json
+!/tauri-shell/tauri.linux.conf.json
+
+# The agent bridge `pnpm bridge:build` bundles; the app carries it in its stack.
+/bridge/

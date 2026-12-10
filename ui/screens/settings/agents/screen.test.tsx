@@ -20,6 +20,7 @@ function fakeApi() {
     mine: unused,
     usage: () => Promise.resolve([{ id: "agent-a11c", lastUsedAt: null }]),
     open: unused,
+    claim: unused,
     pairing: unused,
     reject: unused,
     delegate: unused,

@@ -25,6 +25,8 @@ import {
   type ToolResult,
 } from "../../../packages/agent-client/src/index.js";
 import type { TestIdentity } from "../renown/index.js";
+
+export { fakeClient } from "./fake-client.js";
 import { REPO_ROOT } from "../switchboard/index.js";
 import type { Tracker, TrackerWorkspace } from "../tracker/index.js";
 
@@ -77,6 +79,24 @@ export async function openPairing(
   if (response.status !== 201)
     throw new Error(`pairings: ${response.status} ${await response.text()}`);
   return (await response.json()) as { pairingId: string; code: string };
+}
+
+/**
+ * `POST …/agents/pairings/claim` as the member: takes a pairing the bridge
+ * started, as the Authorize dialog does after an approval link.
+ */
+export async function claimStartedPairing(
+  tracker: Tracker,
+  member: TestIdentity,
+  code: string,
+  label = "Claude Code on test-laptop",
+): Promise<{ pairingId: string; expiresAt: string }> {
+  const response = await memberFetch(tracker, member, "agents/pairings/claim", {
+    body: { code, label },
+  });
+  if (response.status !== 200)
+    throw new Error(`claim: ${response.status} ${await response.text()}`);
+  return (await response.json()) as { pairingId: string; expiresAt: string };
 }
 
 const APPROVE = `mutation ($input: ApproveAgentInput!) {
@@ -271,20 +291,29 @@ export function errorOf(result: ToolResult): {
 
 const BIN = join(REPO_ROOT, "packages/mcp-bridge/bin.mjs");
 
-/** Runs `issueyard-mcp` with arguments; `input` is written to its stdin. */
+export type BridgeEvent = { event: string; [field: string]: unknown };
+
+/**
+ * Runs `issueyard-mcp` with arguments; `input` is written to its stdin, and
+ * `env` is added to this process's environment (PATH, HOME for `--install`).
+ */
 export function runBridge(
   args: string[],
-  options: { cwd?: string; input?: string } = {},
+  options: { cwd?: string; input?: string; env?: NodeJS.ProcessEnv } = {},
 ): {
   child: ChildProcessWithoutNullStreams;
   stdout: () => string;
   stderr: () => string;
   exited: Promise<number>;
   waitFor(pattern: RegExp, ms?: number): Promise<RegExpMatchArray>;
+  /** The `--json` events printed so far. */
+  events(): BridgeEvent[];
+  event(name: string, ms?: number): Promise<BridgeEvent>;
 } {
   const child = spawn(process.execPath, [BIN, ...args], {
     cwd: options.cwd ?? REPO_ROOT,
     stdio: "pipe",
+    env: { ...process.env, ...options.env },
   });
   let out = "";
   let err = "";
@@ -301,11 +330,34 @@ export function runBridge(
   const exited = new Promise<number>((resolve) =>
     child.on("exit", (code) => resolve(code ?? -1)),
   );
+  const events = () =>
+    out
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line) as BridgeEvent);
   return {
     child,
     stdout: () => out,
     stderr: () => err,
     exited,
+    events,
+    event(name, ms = 20_000) {
+      return new Promise((resolve, reject) => {
+        const check = () => {
+          const found = events().find((entry) => entry.event === name);
+          if (!found) return;
+          waiters.delete(check);
+          clearTimeout(timer);
+          resolve(found);
+        };
+        const timer = setTimeout(() => {
+          waiters.delete(check);
+          reject(new Error(`no ${name} event in ${ms} ms:\n${out}\n${err}`));
+        }, ms);
+        waiters.add(check);
+        check();
+      });
+    },
     waitFor(pattern, ms = 20_000) {
       return new Promise((resolve, reject) => {
         const check = () => {
@@ -331,6 +383,8 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
   let next = 1;
   let buffer = "";
   const answers = new Map<number, (message: Record<string, unknown>) => void>();
+  const notifications: string[] = [];
+  const notified = new Set<() => void>();
   bridge.child.stdout.on("data", (chunk: Buffer) => {
     buffer += chunk.toString();
     let newline = buffer.indexOf("\n");
@@ -339,7 +393,12 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
       buffer = buffer.slice(newline + 1);
       newline = buffer.indexOf("\n");
       if (!line.trim()) continue;
-      const message = JSON.parse(line) as { id: number };
+      const message = JSON.parse(line) as { id?: number; method?: string };
+      if (message.id === undefined) {
+        notifications.push(message.method ?? "");
+        notified.forEach((wake) => wake());
+        continue;
+      }
       answers.get(message.id)?.(message);
       answers.delete(message.id);
     }
@@ -354,6 +413,25 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
     });
   return {
     request,
+    /** Resolves once the bridge has sent the notification `method`. */
+    notification(method: string, ms = 20_000): Promise<void> {
+      return new Promise((resolve, reject) => {
+        const check = () => {
+          if (!notifications.includes(method)) return;
+          notified.delete(check);
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          notified.delete(check);
+          reject(
+            new Error(`no ${method} in ${ms} ms: ${notifications.join(", ")}`),
+          );
+        }, ms);
+        notified.add(check);
+        check();
+      });
+    },
     async initialize() {
       return request("initialize", {
         protocolVersion: "2025-06-18",

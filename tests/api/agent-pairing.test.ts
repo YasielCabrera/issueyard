@@ -32,6 +32,9 @@ import {
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
 
+const anyString: unknown = expect.any(String);
+const pairingCodeShape: unknown = expect.stringMatching(/^[2-9A-HJ-NP-Z]{10}$/);
+
 let tracker: Tracker;
 let restore: () => void;
 let alice: TestIdentity;
@@ -67,6 +70,34 @@ async function listAgents(caller: TestIdentity): Promise<AgentRow[]> {
   if (!result.data) throw new Error(JSON.stringify(result.errors));
   return result.data.agents;
 }
+
+/** Pairings this file's bridges started, all from one address. */
+let starts = 0;
+
+/** `POST …/agents/pair/start` without a token, as `issueyard-mcp pair` without a code does. */
+async function start(body: Record<string, unknown> = {}) {
+  const did = (await agentCrypto()).crypto.did;
+  const response = await memberFetch(tracker, undefined, "agents/pair/start", {
+    body: { did, client: "issueyard-mcp", clientVersion: "test", ...body },
+  });
+  if (response.status === 201) starts++;
+  return {
+    status: response.status,
+    did,
+    body: (await response.json()) as {
+      pairingId: string;
+      code: string;
+      expiresAt: string;
+      connectUrl: string | null;
+      error?: string;
+    },
+  };
+}
+
+const claim = (code: string, label = "Codex on build-box") =>
+  memberFetch(tracker, alice, "agents/pairings/claim", {
+    body: { code, label },
+  });
 
 /** A pairing the bridge has claimed with a fresh key. */
 async function claimed() {
@@ -167,6 +198,7 @@ describe("route authentication", () => {
     expect(await poll.json()).toEqual({ status: "pending" });
     for (const [path, body] of [
       ["agents/pairings", { label: "x" }],
+      ["agents/pairings/claim", { code: "ZZZZZZZZZZ", label: "x" }],
       ["agents/mine", undefined],
       ["agents/workspaces", undefined],
       [`agents/pairings/${pairingId}`, undefined],
@@ -176,6 +208,76 @@ describe("route authentication", () => {
       const response = await memberFetch(tracker, undefined, path, { body });
       expect(response.status, path).toBe(401);
     }
+  });
+});
+
+describe("pairings the bridge starts", () => {
+  // AC 10-27
+  it("are hidden until a member claims one with the code, and then wait for that member's approval", async () => {
+    const url = serverUrl(tracker);
+    const { status, did, body: started } = await start();
+    expect(status).toBe(201);
+    expect(started).toEqual({
+      pairingId: anyString,
+      code: pairingCodeShape,
+      expiresAt: anyString,
+      connectUrl: null,
+    });
+    // Nobody reads a started pairing through the member view.
+    expect(
+      (
+        await memberFetch(
+          tracker,
+          alice,
+          `agents/pairings/${started.pairingId}`,
+        )
+      ).status,
+    ).toBe(404);
+    expect(await pollPairing(url, started.pairingId)).toEqual({
+      status: "pending",
+    });
+    // Another bridge can't spend its code.
+    const other = await claimPairing(url, {
+      code: started.code,
+      did: (await agentCrypto()).crypto.did,
+      client: "t",
+      clientVersion: "t",
+    });
+    expect(other).toMatchObject({ status: 404 });
+
+    expect((await claim(started.code, " ")).status).toBe(400);
+    const claimed = await claim(started.code.toLowerCase());
+    expect(claimed.status).toBe(200);
+    expect(await claimed.json()).toEqual({
+      pairingId: started.pairingId,
+      expiresAt: started.expiresAt,
+    });
+    expect(
+      await (
+        await memberFetch(
+          tracker,
+          alice,
+          `agents/pairings/${started.pairingId}`,
+        )
+      ).json(),
+    ).toEqual({
+      status: "requested",
+      fingerprint: fingerprint(did),
+      did,
+      client: "issueyard-mcp",
+      clientVersion: "test",
+    });
+    // The code is spent.
+    expect((await claim(started.code)).status).toBe(404);
+
+    await tracker.renown.issue(alice.wallet, did, "issueyard-mcp");
+    expect((await approve(started.pairingId, fingerprint(did))).errors).toEqual(
+      [],
+    );
+    expect(await pollPairing(url, started.pairingId)).toMatchObject({
+      status: "approved",
+      workspaces: [{ slug: "solo" }],
+    });
   });
 });
 
@@ -611,8 +713,9 @@ describe("pairing codes", () => {
       clientVersion: "t",
     });
     expect(again).toMatchObject({ status: 404 });
-    // The earlier tests sent one wrong code: route authentication's.
-    for (let wrong = 3; wrong <= 20; wrong++) {
+    // The earlier tests sent two wrong codes: route authentication's, and
+    // the started pairing's code another bridge tried.
+    for (let wrong = 4; wrong <= 20; wrong++) {
       const answer = await claimPairing(url, {
         code: "ABCDEFGHJK",
         did,
@@ -628,5 +731,34 @@ describe("pairing codes", () => {
       clientVersion: "t",
     });
     expect(blocked).toMatchObject({ status: 429 });
+  });
+});
+
+describe("limits on pairings the bridge starts", () => {
+  // AC 10-27
+  it("count a member's wrong codes, 20 an hour, and refuse the 21st claim before looking at its code", async () => {
+    // One wrong claim so far: the spent code of "pairings the bridge starts".
+    for (let wrong = 2; wrong <= 20; wrong++) {
+      const answer = await claim("ABCDEFGHJK");
+      expect(answer.status, `wrong code ${wrong}`).toBe(404);
+      expect(Object.keys((await answer.json()) as object)).toEqual(["error"]);
+    }
+    const { body: started } = await start();
+    expect((await claim(started.code)).status).toBe(429);
+  });
+
+  // AC 10-27
+  it("let one address start 20 an hour, and name the hosted app to claim them in", async () => {
+    expect((await start({ did: "did:key:nope" })).status).toBe(400);
+    process.env.ISSUEYARD_CONNECT_URL = " https://iy.acme.dev ";
+    try {
+      expect((await start()).body.connectUrl).toBe("https://iy.acme.dev");
+    } finally {
+      delete process.env.ISSUEYARD_CONNECT_URL;
+    }
+    while (starts < 20) expect((await start()).status).toBe(201);
+    const blocked = await start();
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error).toContain("20 pairings");
   });
 });

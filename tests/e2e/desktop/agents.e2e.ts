@@ -127,8 +127,8 @@ test(
         .getByRole("button", { name: t("settings.agents.create") })
         .click();
       const code = (await page.getByTestId("pairing-code").textContent())!;
-      await expect(page.getByRole("main")).toContainText(
-        `npx issueyard-mcp pair ${desktop.stack.switchboardUrl}`,
+      await expect(page.getByTestId("pair-command")).toHaveText(
+        `issueyard-mcp pair ${desktop.stack.switchboardUrl} --code ${code.trim()}`,
       );
 
       const bridge = pair(desktop.stack.switchboardUrl, code.trim(), configDir);
