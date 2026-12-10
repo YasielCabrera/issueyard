@@ -358,6 +358,12 @@ export class AgentClient {
     const find = () =>
       this.#connection.workspaces.find((entry) => entry.slug === slug);
     if (find()) return find();
+    await this.#refresh();
+    return find();
+  }
+
+  /** Asks the server again which workspaces the key works in, once for concurrent callers. */
+  async #refresh(): Promise<void> {
     this.#refreshing ??= refreshWorkspaces(this.#options, this.#connection)
       .then((fresh) => {
         this.#connection = fresh;
@@ -366,21 +372,31 @@ export class AgentClient {
         this.#refreshing = undefined;
       });
     await this.#refreshing;
-    return find();
   }
 
   /**
    * `PF is a project in powerhouse. If the user means that workspace, pass
    * workspace: "powerhouse".` for a `not_found` issue, plan or project whose
-   * key belongs to another granted workspace.
+   * key belongs to another granted workspace; for `denied: access_level`,
+   * the granted workspaces where the agent may write.
    */
   #hinted(failure: ErrorBody, target: AgentWorkspace): ErrorBody {
-    const details = failure.details as { kind?: unknown; ref?: unknown };
-    if (
-      this.#locked ||
-      failure.code !== "not_found" ||
-      !KEYED_KINDS.has(String(details.kind))
-    )
+    const details = failure.details as {
+      kind?: unknown;
+      ref?: unknown;
+      reason?: unknown;
+    };
+    if (this.#locked) return failure;
+    if (failure.code === "denied" && details.reason === "access_level") {
+      const writers = this.#connection.workspaces.filter(
+        (workspace) =>
+          workspace.id !== target.id && workspace.access === "issues",
+      );
+      if (writers.length === 0) return failure;
+      const hint = `This agent may write in ${writers.map((entry) => entry.slug).join(" and ")}. If the user means ${writers.length === 1 ? "that workspace" : "one of them"}, pass ${writers.map((entry) => `workspace: "${entry.slug}"`).join(" or ")}.`;
+      return { ...failure, message: `${failure.message} ${hint}` };
+    }
+    if (failure.code !== "not_found" || !KEYED_KINDS.has(String(details.kind)))
       return failure;
     const key =
       typeof details.ref === "string"
@@ -400,9 +416,19 @@ export class AgentClient {
     return { ...failure, message: `${failure.message} ${hint}`.trim() };
   }
 
-  #elsewhere(result: ToolResult, target: AgentWorkspace): ToolResult {
+  async #elsewhere(
+    result: ToolResult,
+    target: AgentWorkspace,
+  ): Promise<ToolResult> {
     if (!result.isError || !result.structuredContent) return result;
     const failure = result.structuredContent as ErrorBody;
+    // The stored access levels may be stale: a hint must not send the call to a read-only workspace.
+    if (
+      !this.#locked &&
+      (failure.details as { reason?: unknown } | undefined)?.reason ===
+        "access_level"
+    )
+      await this.#refresh().catch(() => undefined);
     const hinted = this.#hinted(failure, target);
     if (hinted === failure) return result;
     return toolError(hinted.code, hinted.message, hinted.details);
@@ -457,10 +483,9 @@ export class AgentClient {
   }
 
   /**
-   * What the server lists for the session's workspace, minus the protocol
-   * tools, with the directories an attachment `path` may be under; the cache
-   * or `tools.json` when it's unreachable. Each tool takes `workspace` unless
-   * the bridge is locked.
+   * What the server lists, minus the protocol tools, with the directories an
+   * attachment `path` may be under. Each tool takes `workspace` unless the
+   * bridge is locked.
    */
   async listTools(): Promise<ToolSpec[]> {
     const dirs = this.readDirs;
@@ -468,31 +493,53 @@ export class AgentClient {
     return (await this.#listed()).map((tool) => withPathHelp(tool, help));
   }
 
+  /**
+   * The session workspace's tools; unlocked, joined by those of a granted
+   * workspace with `issues` access, since a call may name it (10 "One
+   * bridge, several workspaces"). The server still refuses a write in a
+   * read-only workspace.
+   */
   async #listed(): Promise<ToolSpec[]> {
-    const slug = this.#workspace.slug;
-    const workspaces = this.#locked
-      ? undefined
-      : {
-          session: slug,
-          others: this.#connection.workspaces
-            .map((entry) => entry.slug)
-            .filter((entry) => entry !== slug),
-        };
+    const session = this.#workspace;
+    if (this.#locked) return modelTools(await this.#serverTools(session));
+    const writer =
+      session.access === "issues"
+        ? undefined
+        : this.#connection.workspaces.find(
+            (entry) => entry.id !== session.id && entry.access === "issues",
+          );
+    const lists = await Promise.all(
+      [writer, session]
+        .filter((entry) => entry !== undefined)
+        .map((entry) => this.#serverTools(entry)),
+    );
+    const byName = new Map<string, ToolSpec>();
+    for (const tool of lists.flat())
+      if (!byName.has(tool.name)) byName.set(tool.name, tool);
+    return modelTools([...byName.values()], {
+      session: session.slug,
+      others: this.#connection.workspaces
+        .map((entry) => entry.slug)
+        .filter((entry) => entry !== session.slug),
+    });
+  }
+
+  /** What the server lists for `workspace`; the cache or `tools.json` when it's unreachable. */
+  async #serverTools(workspace: AgentWorkspace): Promise<ToolSpec[]> {
     try {
-      const answer = await this.#rpc("tools/list", {}, this.#workspace);
+      const answer = await this.#rpc("tools/list", {}, workspace);
       const tools = answer.result?.tools as ToolSpec[] | undefined;
       if (tools) {
-        saveToolCache(this.#options, slug, tools);
-        return modelTools(tools, workspaces);
+        saveToolCache(this.#options, workspace.slug, tools);
+        return tools;
       }
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
     }
-    const cached = loadToolCache(this.#options, slug) as ToolSpec[] | undefined;
-    return modelTools(
-      cached ?? listedTools(this.#workspace.access),
-      workspaces,
-    );
+    const cached = loadToolCache(this.#options, workspace.slug) as
+      | ToolSpec[]
+      | undefined;
+    return cached ?? listedTools(workspace.access);
   }
 
   /**
@@ -562,17 +609,18 @@ export class AgentClient {
     try {
       if (attachments.length > 0) {
         const uploaded = await this.#upload(attachments, context, target);
-        if ("content" in uploaded) return uploaded;
+        if ("content" in uploaded)
+          return await this.#elsewhere(uploaded, target);
         args = uploaded.args(args);
       }
       const first = await this.#callOnce(name, args, context, target);
       // A batch that expired or went stale is prepared again once (10 "Errors").
       if (first.structuredContent?.code === "prepare_expired")
-        return this.#elsewhere(
+        return await this.#elsewhere(
           await this.#callOnce(name, args, context, target),
           target,
         );
-      return this.#elsewhere(first, target);
+      return await this.#elsewhere(first, target);
     } catch (error) {
       if (error instanceof Unreachable) return unavailable();
       if (error instanceof TooLarge)
@@ -743,7 +791,7 @@ export class AgentClient {
       if (!many) {
         const result = this.#result(answer);
         // A call-wide error, such as rate_limited, or the result itself.
-        if (!isMany(result)) return result;
+        if (!isMany(result)) return await this.#elsewhere(result, target);
         return finish([
           ...settled,
           ...settledOf(result.structuredContent!).map((entry) => ({

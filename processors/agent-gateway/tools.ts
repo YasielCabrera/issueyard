@@ -198,28 +198,33 @@ export async function indexBehind(
 export function workspaceProjects(ctx: Ctx): Promise<ProjectRow[]> {
   let rows = readable.get(ctx.session);
   if (!rows) {
-    const { workspace, agent } = ctx.session;
-    rows = (async () => {
-      const all = await projectsOf(ctx.deps.index, workspace.id);
-      const out: ProjectRow[] = [];
-      for (const row of all) {
-        if (!inAgentScope(agent, row.id)) continue;
-        if (
-          await mayReadProject(workspace, agent.onBehalfOf, row, async (id) => {
-            const roster = await ctx.deps.read.get(id);
-            return (
-              (roster?.state.global as { members?: string[] } | undefined)
-                ?.members ?? []
-            );
-          })
-        )
-          out.push(row);
-      }
-      return out;
-    })();
+    rows = grantedProjects(ctx.deps, ctx.session.workspace, ctx.session.agent);
     readable.set(ctx.session, rows);
   }
   return rows;
+}
+
+/** The projects of `workspace` that `agent`'s grant covers and its member may read. */
+export async function grantedProjects(
+  deps: Pick<GatewayDeps, "index" | "read">,
+  workspace: WorkspaceRecord,
+  agent: AgentRecord,
+): Promise<ProjectRow[]> {
+  const out: ProjectRow[] = [];
+  for (const row of await projectsOf(deps.index, workspace.id)) {
+    if (!inAgentScope(agent, row.id)) continue;
+    if (
+      await mayReadProject(workspace, agent.onBehalfOf, row, async (id) => {
+        const roster = await deps.read.get(id);
+        return (
+          (roster?.state.global as { members?: string[] } | undefined)
+            ?.members ?? []
+        );
+      })
+    )
+      out.push(row);
+  }
+  return out;
 }
 
 /**

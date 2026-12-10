@@ -354,12 +354,7 @@ async function answer(
     };
     if (name === "iy_commit") return commit(deps, session, args, now);
     if (isWriteTool(name) && session.access === "read-only")
-      return fail(
-        denied(
-          "access_level",
-          "This agent is read-only. A member can pair an issues agent in Settings → Agents.",
-        ),
-      );
+      return fail(readOnly(session));
     // A bridge from before this tool would drop its batches unsigned.
     if (name === CREATE_MANY && message.params?._meta?.[SIGN_MANY] !== true)
       return fail(
@@ -457,6 +452,14 @@ async function answer(
   return rpcResult(message.id, toolResult(called.value));
 }
 
+/** `denied: access_level` for a write in a read-only session's workspace. */
+function readOnly(session: Session): ToolError {
+  return denied(
+    "access_level",
+    `This agent is read-only in ${session.workspace.slug}, so it may not write there. A member can change its access level under Settings → Your agents.`,
+  );
+}
+
 async function commit(
   deps: GatewayDeps,
   session: Session,
@@ -467,8 +470,7 @@ async function commit(
   | { kind: "error"; error: ToolError }
 > {
   const fail = (error: ToolError) => ({ kind: "error" as const, error });
-  if (session.access === "read-only")
-    return fail(denied("access_level", "This agent is read-only."));
+  if (session.access === "read-only") return fail(readOnly(session));
   const shape = inputError("iy_commit", args);
   if (shape) return fail(schemaError(shape));
   const committed = await commitBatch(deps.db, deps, {
