@@ -517,13 +517,14 @@ async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
       revision: made.revision,
     };
   }
+  const comment = { id: generateId(), createdAt: now() };
   const action = Plan.actions.addPlanComment({
-    id: generateId(),
+    id: comment.id,
     body: str(args.body)!,
     anchor,
     parentId: parentId ?? null,
     actorLabel: ctx.session.label ?? null,
-    at: now(),
+    at: comment.createdAt,
   });
   return prepare(
     ctx,
@@ -531,7 +532,7 @@ async function planComment(ctx: Ctx, args: Args): Promise<Perform> {
     args,
     onDocument(found.plan.id, [action]),
     {
-      extra: { planId: found.plan.id },
+      extra: { planId: found.plan.id, comment },
     },
   );
 }
@@ -679,5 +680,6 @@ export async function planResult(
     }
   }
   if (isToolError(found)) return found;
-  return { plan: summaryOf(ctx, found) };
+  const { planId: _planId, ...extra } = body.extra ?? {};
+  return { plan: summaryOf(ctx, found), ...extra };
 }
