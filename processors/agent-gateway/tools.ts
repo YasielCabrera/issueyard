@@ -8,6 +8,7 @@ import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
 import { generateId, type Action } from "document-model";
 import { Issue } from "../../document-models/issue/index.js";
 import type { Kysely } from "kysely";
+import type { ManyEntry } from "../../packages/agent-client/src/many.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { refOfIssue, refPending } from "./external-refs.js";
 import { indexLag } from "./lag.js";
@@ -81,7 +82,8 @@ export type Args = Record<string, unknown>;
 export type Perform =
   | { kind: "ok"; value: Record<string, unknown> }
   | { kind: "error"; error: ToolError }
-  | { kind: "sign"; prepareId: string; expiresAt: string; items: SignItem[] };
+  | { kind: "sign"; prepareId: string; expiresAt: string; items: SignItem[] }
+  | { kind: "many"; results: ManyEntry<SignItem>[] };
 
 export type Ctx = { deps: GatewayDeps; session: Session };
 
@@ -374,6 +376,7 @@ export async function prepare(
     created?: PreparedDocument[];
     extra?: Record<string, unknown>;
     claim?: Omit<RefClaim, "agentId">;
+    many?: true;
   } = {},
 ): Promise<Perform> {
   const body: BatchBody = {
@@ -383,6 +386,7 @@ export async function prepare(
     created: options.created ?? [],
     sign,
     extra: options.extra,
+    ...(options.many ? { many: options.many } : {}),
   };
   const input = {
     workspaceId: ctx.session.workspace.id,

@@ -10,6 +10,7 @@ import type { ProjectRecord, ReadApi, WorkspaceRecord } from "./world.js";
  */
 const MEMBER_TOOLS = new Set([
   "iy_issue_create",
+  "iy_issue_create_many",
   "iy_issue_update",
   "iy_issue_move",
   "iy_issue_link",

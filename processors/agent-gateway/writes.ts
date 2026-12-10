@@ -34,6 +34,8 @@ export type BatchBody = {
   sign: SignItem[];
   /** What the tool's result adds, such as `publishReason`. */
   extra?: Record<string, unknown>;
+  /** An item of `iy_issue_create_many`: its result doesn't wait for the number. */
+  many?: true;
 };
 
 export type Outcome = {

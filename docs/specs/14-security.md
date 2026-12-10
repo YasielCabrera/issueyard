@@ -195,7 +195,7 @@ Data at rest on a desktop: the PGlite stores hold the full history of every sync
 | `searchIssues`, `iy_search`, `iy_issue_list` with `query` | One bucket: 60 per minute per address |
 | Subscriptions | One `indexChanges` and one `inboxChanged` per connection |
 | Mutations | 120 per minute per address; `SET_PREFERENCE` on the account document takes keys from the known list and values ≤ 16 KB (reducer) |
-| MCP | 60 write calls per minute per session; bodies ≤ 1 MiB except attachment uploads |
+| MCP | 60 writes per minute per session (`iy_issue_create_many` counts one per item); bodies ≤ 1 MiB except attachment uploads |
 | Operations a signer syncs to an owner | 600 per minute and 20,000 per day per signer address and workspace; the bot is exempt ([§10](#10-sync-safety)) |
 | SQL | `statement_timeout` 5 s on index queries |
 

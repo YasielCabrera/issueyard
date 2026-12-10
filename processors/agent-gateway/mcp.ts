@@ -15,6 +15,14 @@ import {
   outputErrors,
 } from "../../packages/agent-client/src/schema.js";
 import {
+  CREATE_MANY,
+  SIGN_MANY,
+  MAX_REQUEST_BYTES,
+  manyResult,
+  type ManyEntry,
+  type Settled,
+} from "../../packages/agent-client/src/many.js";
+import {
   CLIENT_TOO_OLD_MESSAGE,
   clientTooOld,
   workspaceMoving,
@@ -26,7 +34,6 @@ import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
 import { commitBatch } from "./writes.js";
 import { loadWorkspace, type WorkspaceRecord } from "./world.js";
 
-const MAX_BODY = 1024 * 1024;
 const WORKSPACE_HEADER = "x-issueyard-workspace";
 const PROTOCOL = "2025-06-18";
 
@@ -107,7 +114,7 @@ async function readBody(req: IncomingMessage): Promise<string | undefined> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY) return undefined;
+    if (size > MAX_REQUEST_BYTES) return undefined;
     chunks.push(Buffer.from(chunk as Buffer));
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -333,7 +340,8 @@ async function answer(
     | {
         kind: "sign";
         sign: { prepareId: string; expiresAt: string; items: unknown };
-      };
+      }
+    | { kind: "many"; results: ManyEntry[] };
   const fail = (error: ToolError): Called => ({ kind: "error", error });
   const call = async (): Promise<Called> => {
     if ("error" in resolved) return fail(resolved.error);
@@ -352,10 +360,22 @@ async function answer(
           "This agent is read-only. A member can pair an issues agent in Settings → Agents.",
         ),
       );
+    // A bridge from before this tool would drop its batches unsigned.
+    if (name === CREATE_MANY && message.params?._meta?.[SIGN_MANY] !== true)
+      return fail(
+        invalid(
+          "items",
+          "This issueyard-mcp can't sign iy_issue_create_many. Update Issueyard, or create the issues one at a time with iy_issue_create.",
+        ),
+      );
     const shape = inputError(name, args);
     if (shape) return fail(schemaError(shape));
     if (isWriteTool(name)) {
-      const slot = consumeWrite(session.agent.appKey, now.getTime());
+      const slot = consumeWrite(
+        session.agent.appKey,
+        now.getTime(),
+        name === CREATE_MANY ? (args.items as unknown[]).length : 1,
+      );
       if (!slot.ok)
         return fail({
           code: "rate_limited",
@@ -379,6 +399,18 @@ async function answer(
     }
     const outcome = await perform(deps, session, name, args);
     if (outcome.kind === "error") return outcome;
+    if (outcome.kind === "many") {
+      // The bridge commits the items to sign and builds the result.
+      if (outcome.results.some((entry) => "prepare" in entry)) {
+        await recordCall(deps, session, name, []);
+        return { kind: "many", results: outcome.results };
+      }
+      const built = manyResult(outcome.results as Settled[]);
+      // Like a single create that fails, a call whose every item failed leaves no row.
+      if ("error" in built) return fail(built.error);
+      await recordCall(deps, session, name, []);
+      return { kind: "ok", tool: name, value: built.value };
+    }
     if (outcome.kind === "sign")
       return {
         kind: "sign",
@@ -410,6 +442,11 @@ async function answer(
     return rpcResult(message.id, {
       content: [],
       _meta: { "issueyard/sign": called.sign },
+    });
+  if (called.kind === "many")
+    return rpcResult(message.id, {
+      content: [],
+      _meta: { [SIGN_MANY]: { results: called.results } },
     });
   const problems = outputErrors(called.tool, called.value);
   if (problems.length > 0)

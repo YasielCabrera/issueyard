@@ -169,6 +169,25 @@ describe("tools.json", () => {
       inputError("iy_search", { query: "a", kinds: ["issue", "bogus"] }),
     ).toMatchObject({ field: "kinds", index: 1, allowed: ["issue", "plan"] });
   });
+
+  it("gives each iy_issue_create_many item the input and issue of iy_issue_create", () => {
+    const [many, one] = ["iy_issue_create_many", "iy_issue_create"].map(
+      (name) => tools.find((tool) => tool.name === name) as never as Many,
+    );
+    type Many = {
+      inputSchema: { properties: { items: { items: unknown } } };
+      outputSchema: {
+        properties: {
+          issue: unknown;
+          results: { items: { properties: { issue: unknown } } };
+        };
+      };
+    };
+    expect(many.inputSchema.properties.items.items).toEqual(one.inputSchema);
+    expect(many.outputSchema.properties.results.items.properties.issue).toEqual(
+      one.outputSchema.properties.issue,
+    );
+  });
 });
 
 describe("modelTools", () => {

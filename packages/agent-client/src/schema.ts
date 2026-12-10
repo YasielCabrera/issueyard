@@ -144,6 +144,35 @@ function fieldOf(error: ErrorObject): string {
   return path || missing || extra || "arguments";
 }
 
+/**
+ * The tools whose `items` each take another tool's input. The call's check
+ * covers only its shape; each item is checked on its own, so one bad item
+ * fails alone (10 "Many issues in one call").
+ */
+export const ITEM_TOOL: Readonly<Record<string, string>> = {
+  iy_issue_create_many: "iy_issue_create",
+};
+
+const shapes = new Map<string, object>();
+
+/** The schema a call is checked against: for an items tool, its items as plain objects. */
+function callSchema(tool: ToolSpec): object {
+  if (!ITEM_TOOL[tool.name]) return tool.inputSchema;
+  let shape = shapes.get(tool.name);
+  if (!shape) {
+    const properties = tool.inputSchema.properties as Record<string, object>;
+    shape = {
+      ...tool.inputSchema,
+      properties: {
+        ...properties,
+        items: { ...properties.items, items: { type: "object" } },
+      },
+    };
+    shapes.set(tool.name, shape);
+  }
+  return shape;
+}
+
 /** Undefined when the arguments fit the tool's input schema. */
 export function inputError(
   name: string,
@@ -158,7 +187,7 @@ export function inputError(
   | undefined {
   const tool = byName.get(name);
   if (!tool) return { field: "name", message: `There is no tool ${name}.` };
-  const validate = validator(tool.inputSchema);
+  const validate = validator(callSchema(tool));
   if (validate(args)) return undefined;
   const error = validate.errors?.[0];
   if (!error)

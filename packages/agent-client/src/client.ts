@@ -20,10 +20,23 @@ import {
   readAttachment,
   type ReadDirs,
 } from "./attachment-dirs.js";
+import {
+  CREATE_MANY,
+  MAX_REQUEST_BYTES,
+  SERVER_TOO_LARGE_MESSAGE,
+  SIGN_MANY,
+  TOO_LARGE_MESSAGE,
+  manyResult,
+  settledOf,
+  type ErrorBody,
+  type ManyEntry,
+  type Settled,
+} from "./many.js";
 import { apiBase } from "./pairing.js";
 import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./version.js";
 import {
   BRIDGE_ONLY,
+  inputError,
   isWriteTool,
   listedTools,
   modelTools,
@@ -80,6 +93,9 @@ export const COMMIT_TIMING: CommitTiming = {
 };
 
 class Unreachable extends Error {}
+
+/** A request the bridge won't send: the route reads no more than 1 MiB. */
+class TooLarge extends Error {}
 
 /**
  * What an `iy_commit` answer says of the commit: its outcome, unknown (no
@@ -228,6 +244,9 @@ export type ClientSettings = {
 /** The `not_found` kinds whose ref starts with a project key. */
 const KEYED_KINDS = new Set(["issue", "plan", "project"]);
 
+/** A local file a call attaches, read once its path was checked. */
+type Attachment = { path: string; bytes: Buffer; alias?: string };
+
 const KEY_PREFIX =
   /^([A-Za-z][A-Za-z0-9]{0,9})(?:-(?:\d+|·[0-9A-Za-z_-]+)(?:\/P(?:\d+|·[0-9A-Za-z_-]+))?)?$/;
 
@@ -240,11 +259,13 @@ function withPathHelp(tool: ToolSpec, help: string): ToolSpec {
     description?: string;
   };
   const copy = structuredClone(tool);
-  for (const form of (copy.inputSchema as Schema).properties?.attachments?.items
-    ?.anyOf ?? []) {
-    const path = form.properties?.path;
-    if (path) path.description = help;
-  }
+  const input = copy.inputSchema as Schema;
+  // An items tool's items each take another tool's input, attachments included.
+  for (const schema of [input, input.properties?.items?.items])
+    for (const form of schema?.properties?.attachments?.items?.anyOf ?? []) {
+      const path = form.properties?.path;
+      if (path) path.description = help;
+    }
   return copy;
 }
 
@@ -353,24 +374,19 @@ export class AgentClient {
    * workspace: "powerhouse".` for a `not_found` issue, plan or project whose
    * key belongs to another granted workspace.
    */
-  #elsewhere(result: ToolResult, target: AgentWorkspace): ToolResult {
-    const failure = result.structuredContent as
-      | {
-          code?: unknown;
-          message?: unknown;
-          details?: { kind?: unknown; ref?: unknown };
-        }
-      | undefined;
+  #hinted(failure: ErrorBody, target: AgentWorkspace): ErrorBody {
+    const details = failure.details as { kind?: unknown; ref?: unknown };
     if (
       this.#locked ||
-      failure?.code !== "not_found" ||
-      !KEYED_KINDS.has(String(failure.details?.kind))
+      failure.code !== "not_found" ||
+      !KEYED_KINDS.has(String(details.kind))
     )
-      return result;
-    const ref = failure.details?.ref;
+      return failure;
     const key =
-      typeof ref === "string" ? KEY_PREFIX.exec(ref.trim())?.[1] : undefined;
-    if (!key) return result;
+      typeof details.ref === "string"
+        ? KEY_PREFIX.exec(details.ref.trim())?.[1]
+        : undefined;
+    if (!key) return failure;
     const holders = this.#connection.workspaces.filter(
       (workspace) =>
         workspace.id !== target.id &&
@@ -378,17 +394,18 @@ export class AgentClient {
           (project) => project.key.toUpperCase() === key.toUpperCase(),
         ),
     );
-    if (holders.length === 0) return result;
+    if (holders.length === 0) return failure;
     const upper = key.toUpperCase();
     const hint = `${upper} is a project in ${holders.map((entry) => entry.slug).join(" and ")}. If the user means ${holders.length === 1 ? "that workspace" : "one of them"}, pass ${holders.map((entry) => `workspace: "${entry.slug}"`).join(" or ")}.`;
-    const message =
-      `${typeof failure.message === "string" ? failure.message : ""} ${hint}`.trim();
-    const structuredContent = { ...failure, message };
-    return {
-      ...result,
-      content: [{ type: "text", text: JSON.stringify(structuredContent) }],
-      structuredContent,
-    };
+    return { ...failure, message: `${failure.message} ${hint}`.trim() };
+  }
+
+  #elsewhere(result: ToolResult, target: AgentWorkspace): ToolResult {
+    if (!result.isError || !result.structuredContent) return result;
+    const failure = result.structuredContent as ErrorBody;
+    const hinted = this.#hinted(failure, target);
+    if (hinted === failure) return result;
+    return toolError(hinted.code, hinted.message, hinted.details);
   }
 
   async #rpc(
@@ -397,6 +414,13 @@ export class AgentClient {
     workspace: AgentWorkspace,
     timeoutMs = 30_000,
   ): Promise<RpcAnswer> {
+    const body = JSON.stringify({
+      jsonrpc: "2.0",
+      id: generateId(),
+      method,
+      params,
+    });
+    if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new TooLarge();
     let response: Response;
     let text: string;
     try {
@@ -409,12 +433,7 @@ export class AgentClient {
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
           [WORKSPACE_HEADER]: workspace.id,
         },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: generateId(),
-          method,
-          params,
-        }),
+        body,
         signal: AbortSignal.timeout(timeoutMs),
       });
       // The abort or a reset can still end the answer mid-body.
@@ -476,17 +495,12 @@ export class AgentClient {
     );
   }
 
-  async callTool(
-    name: string,
-    args: Record<string, unknown>,
-    context: CallContext = {},
-  ): Promise<ToolResult> {
-    if (BRIDGE_ONLY.has(name) || !name.startsWith("iy_"))
-      return toolError("invalid_input", `There is no tool ${name}.`, {
-        field: "name",
-      });
-    // Each file is read here, before any await, from the descriptor its checks ran on.
-    const attachments: { path: string; bytes: Buffer; alias?: string }[] = [];
+  /**
+   * The attachments of a call's arguments, each read before any await from
+   * the descriptor its checks ran on, or the `invalid_input` that refuses one.
+   */
+  #readFiles(args: Record<string, unknown>): Attachment[] | ToolResult {
+    const attachments: Attachment[] = [];
     const given = Array.isArray(args.attachments)
       ? (args.attachments as { path?: unknown; alias?: string }[])
       : [];
@@ -501,33 +515,50 @@ export class AgentClient {
         });
       attachments.push({ path, bytes: read.bytes, alias: attachment.alias });
     }
+    return attachments;
+  }
+
+  /** The workspace a call's `workspace` argument names, the session's without one. */
+  async #target(named: unknown): Promise<AgentWorkspace | ToolResult> {
+    if (named === undefined) return this.#workspace;
+    if (this.#locked)
+      return toolError(
+        "invalid_input",
+        `This bridge works only in ${this.#workspace.slug}: it was started with --lock-workspace. Leave out workspace.`,
+        { field: "workspace" },
+      );
+    let found: AgentWorkspace | undefined;
+    try {
+      found =
+        typeof named === "string" ? await this.#granted(named) : undefined;
+    } catch {
+      return unavailable();
+    }
+    if (found) return found;
+    const slugs = this.#connection.workspaces.map((entry) => entry.slug);
+    return toolError(
+      "invalid_input",
+      `This agent may not work in ${JSON.stringify(named)}. It may work in ${slugs.join(", ")}.`,
+      { field: "workspace", workspaces: slugs },
+    );
+  }
+
+  async callTool(
+    name: string,
+    args: Record<string, unknown>,
+    context: CallContext = {},
+  ): Promise<ToolResult> {
+    if (BRIDGE_ONLY.has(name) || !name.startsWith("iy_"))
+      return toolError("invalid_input", `There is no tool ${name}.`, {
+        field: "name",
+      });
     const { workspace: named, ...forwarded } = args;
     args = forwarded;
-    let target = this.#workspace;
-    if (named !== undefined) {
-      if (this.#locked)
-        return toolError(
-          "invalid_input",
-          `This bridge works only in ${this.#workspace.slug}: it was started with --lock-workspace. Leave out workspace.`,
-          { field: "workspace" },
-        );
-      let found: AgentWorkspace | undefined;
-      try {
-        found =
-          typeof named === "string" ? await this.#granted(named) : undefined;
-      } catch {
-        return unavailable();
-      }
-      if (!found) {
-        const slugs = this.#connection.workspaces.map((entry) => entry.slug);
-        return toolError(
-          "invalid_input",
-          `This agent may not work in ${JSON.stringify(named)}. It may work in ${slugs.join(", ")}.`,
-          { field: "workspace", workspaces: slugs },
-        );
-      }
-      target = found;
-    }
+    if (name === CREATE_MANY) return this.#createMany(args, named, context);
+    const attachments = this.#readFiles(args);
+    if (!Array.isArray(attachments)) return attachments;
+    const target = await this.#target(named);
+    if ("content" in target) return target;
     try {
       if (attachments.length > 0) {
         const uploaded = await this.#upload(attachments, context, target);
@@ -544,6 +575,10 @@ export class AgentClient {
       return this.#elsewhere(first, target);
     } catch (error) {
       if (error instanceof Unreachable) return unavailable();
+      if (error instanceof TooLarge)
+        return toolError("invalid_input", TOO_LARGE_MESSAGE, {
+          field: "arguments",
+        });
       throw error;
     }
   }
@@ -555,7 +590,7 @@ export class AgentClient {
    * `attachment-alias://<alias>` in the text replaced by the file's ref.
    */
   async #upload(
-    attachments: { path: string; bytes: Buffer; alias?: string }[],
+    attachments: Attachment[],
     context: CallContext,
     workspace: AgentWorkspace,
   ): Promise<
@@ -631,31 +666,163 @@ export class AgentClient {
     };
   }
 
+  /**
+   * 10 "Many issues in one call": uploads each item's files and rewrites
+   * its aliases, sends the items that are ready, then signs and commits the
+   * route's batches one at a time, in item order. An item that fails here
+   * fails alone. A call of the wrong shape fails before anything is uploaded.
+   */
+  async #createMany(
+    args: Record<string, unknown>,
+    named: unknown,
+    context: CallContext,
+  ): Promise<ToolResult> {
+    const shape = inputError(CREATE_MANY, args);
+    if (shape)
+      return toolError("invalid_input", shape.message, {
+        field: shape.field,
+        ...(shape.index === undefined ? {} : { index: shape.index }),
+        ...(shape.allowed ? { allowed: shape.allowed } : {}),
+      });
+    const items = args.items as Record<string, unknown>[];
+    if (Buffer.byteLength(JSON.stringify({ items })) > MAX_REQUEST_BYTES)
+      return toolError("invalid_input", TOO_LARGE_MESSAGE, { field: "items" });
+    // Every item's files are read before the first await, as callTool reads a call's.
+    const files = items.map((item) => this.#readFiles(item));
+    const target = await this.#target(named);
+    if ("content" in target) return target;
+    const settled: Settled[] = [];
+    /** The call's index of each item sent, by its place in the request. */
+    const sent: { index: number; args: Record<string, unknown> }[] = [];
+    const finish = (entries: Settled[]) =>
+      manyToolResult(
+        entries.map((entry) =>
+          "error" in entry
+            ? { ...entry, error: this.#hinted(entry.error, target) }
+            : entry,
+        ),
+      );
+    try {
+      for (const [index, item] of items.entries()) {
+        const read = files[index];
+        if (!Array.isArray(read)) {
+          settled.push({ index, error: read.structuredContent as ErrorBody });
+          continue;
+        }
+        if (read.length === 0) {
+          sent.push({ index, args: item });
+          continue;
+        }
+        const uploaded = await this.#upload(read, context, target);
+        if ("content" in uploaded)
+          settled.push({
+            index,
+            error: uploaded.structuredContent as ErrorBody,
+          });
+        else sent.push({ index, args: uploaded.args(item) });
+      }
+      if (sent.length === 0) return finish(settled);
+      const answer = await this.#rpc(
+        "tools/call",
+        {
+          name: CREATE_MANY,
+          arguments: { items: sent.map((item) => item.args) },
+          _meta: { ...this.#meta(CREATE_MANY, context), [SIGN_MANY]: true },
+        },
+        target,
+      );
+      if (answer.status === 413)
+        return toolError("invalid_input", SERVER_TOO_LARGE_MESSAGE, {
+          field: "items",
+        });
+      const many = (
+        answer.result?._meta as Record<string, unknown> | undefined
+      )?.[SIGN_MANY] as
+        | { results: ManyEntry<{ documentId: string; action: Action }>[] }
+        | undefined;
+      if (!many) {
+        const result = this.#result(answer);
+        // A call-wide error, such as rate_limited, or the result itself.
+        if (!isMany(result)) return result;
+        return finish([
+          ...settled,
+          ...settledOf(result.structuredContent!).map((entry) => ({
+            ...entry,
+            index: sent[entry.index].index,
+          })),
+        ]);
+      }
+      for (const entry of many.results) {
+        const { index, args } = sent[entry.index];
+        if (!("prepare" in entry)) {
+          settled.push({ ...entry, index });
+          continue;
+        }
+        let done = await this.#signAndCommit(entry.prepare, context, target);
+        // A batch that expired or went stale is prepared again once (10 "Errors").
+        if (done.structuredContent?.code === "prepare_expired")
+          done = await this.#callOnce(
+            "iy_issue_create",
+            args,
+            context,
+            target,
+          ).catch((error: unknown) => {
+            if (error instanceof Unreachable) return unavailable();
+            throw error;
+          });
+        settled.push(
+          done.isError
+            ? { index, error: done.structuredContent as ErrorBody }
+            : { index, result: done.structuredContent ?? {} },
+        );
+      }
+      return finish(settled);
+    } catch (error) {
+      if (error instanceof Unreachable) return unavailable();
+      if (error instanceof TooLarge)
+        return toolError("invalid_input", TOO_LARGE_MESSAGE, {
+          field: "items",
+        });
+      throw error;
+    }
+  }
+
+  #meta(name: string, context: CallContext): Record<string, unknown> {
+    return {
+      "issueyard/context": contextMeta(context),
+      ...(isWriteTool(name) ? { "issueyard/revisionId": generateId() } : {}),
+    };
+  }
+
   async #callOnce(
     name: string,
     args: Record<string, unknown>,
     context: CallContext,
     target: AgentWorkspace,
   ): Promise<ToolResult> {
-    const meta: Record<string, unknown> = {
-      "issueyard/context": {
-        ...(context.project ? { project: context.project } : {}),
-        ...(context.label ? { label: context.label.slice(0, 80) } : {}),
-      },
-    };
-    if (isWriteTool(name)) meta["issueyard/revisionId"] = generateId();
     const answer = await this.#rpc(
       "tools/call",
-      { name, arguments: args, _meta: meta },
+      { name, arguments: args, _meta: this.#meta(name, context) },
       target,
     );
-    const result = this.#result(answer);
     const sign = (
       answer.result?._meta as Record<string, unknown> | undefined
     )?.["issueyard/sign"] as
       | { prepareId: string; items: { documentId: string; action: Action }[] }
       | undefined;
-    if (!sign) return result;
+    if (!sign) return this.#result(answer);
+    return this.#signAndCommit(sign, context, target);
+  }
+
+  /** Steps 2 and 3 of 10 "Signing writes": signs each item and commits the batch. */
+  async #signAndCommit(
+    sign: {
+      prepareId: string;
+      items: { documentId: string; action: Action }[];
+    },
+    context: CallContext,
+    target: AgentWorkspace,
+  ): Promise<ToolResult> {
     const items = [];
     for (const { documentId, action } of sign.items) {
       const tuple = await this.#signer.signAction(
@@ -668,7 +835,7 @@ export class AgentClient {
       {
         name: "iy_commit",
         arguments: { prepareId: sign.prepareId, items },
-        _meta: { "issueyard/context": meta["issueyard/context"] },
+        _meta: { "issueyard/context": contextMeta(context) },
       },
       target,
     );
@@ -737,6 +904,10 @@ export class AgentClient {
         "The server refused this agent's token: its delegation may have expired. Renew the agent in Settings → Agents.",
         { reason: "expired" },
       );
+    if (answer.status === 413)
+      return toolError("invalid_input", SERVER_TOO_LARGE_MESSAGE, {
+        field: "arguments",
+      });
     if (answer.error || !answer.result)
       return toolError(
         answer.status === 403 ? "denied" : "unavailable",
@@ -751,4 +922,37 @@ export class AgentClient {
       ...(isError ? { isError: true } : {}),
     };
   }
+}
+
+/** The per-call context of 10 "Project context". */
+function contextMeta(context: CallContext): Record<string, unknown> {
+  return {
+    ...(context.project ? { project: context.project } : {}),
+    ...(context.label ? { label: context.label.slice(0, 80) } : {}),
+  };
+}
+
+/** Whether a result is `iy_issue_create_many`'s, or its every-item-failed error. */
+function isMany(result: ToolResult): boolean {
+  const value = result.structuredContent;
+  return (
+    Array.isArray(value?.results) ||
+    Array.isArray(
+      (value?.details as Record<string, unknown> | undefined)?.results,
+    )
+  );
+}
+
+function manyToolResult(settled: Settled[]): ToolResult {
+  const built = manyResult(settled);
+  if ("error" in built)
+    return toolError(
+      built.error.code,
+      built.error.message,
+      built.error.details,
+    );
+  return {
+    content: [{ type: "text", text: JSON.stringify(built.value) }],
+    structuredContent: built.value,
+  };
 }

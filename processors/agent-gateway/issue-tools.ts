@@ -34,6 +34,7 @@ import {
 } from "./planning.js";
 import { planSearch } from "./plan-tools.js";
 import { postingDenial, publishDecision } from "./posting.js";
+import { issueCreateMany } from "./create-many.js";
 import { mayCreateLabels, memberToolDenial, roleOf } from "./roles.js";
 import { actorText } from "./summary.js";
 import {
@@ -80,19 +81,35 @@ async function topSortKey(
   ctx: Ctx,
   projectId: string,
   statusId: string,
+  tops?: ColumnTops,
 ): Promise<string> {
-  const row = await ctx.deps.index
-    .selectFrom("issues")
-    .select(({ fn }) => fn.min("sort_key").as("first"))
-    .where("project_id", "=", projectId)
-    .where("status_id", "=", statusId)
-    .executeTakeFirst();
+  const column = `${projectId}:${statusId}`;
+  const first = tops?.has(column)
+    ? tops.get(column)!
+    : ((
+        await ctx.deps.index
+          .selectFrom("issues")
+          .select(({ fn }) => fn.min("sort_key").as("first"))
+          .where("project_id", "=", projectId)
+          .where("status_id", "=", statusId)
+          .executeTakeFirst()
+      )?.first ?? null);
+  let key: string;
   try {
-    return generateKeyBetween(null, row?.first ?? null);
+    key = generateKeyBetween(null, first);
   } catch {
-    return generateKeyBetween(null, null);
+    key = generateKeyBetween(null, null);
   }
+  tops?.set(column, key);
+  return key;
 }
+
+/**
+ * The top sort key each status column got in this call: the items of
+ * `iy_issue_create_many` are prepared before any commits, so the index
+ * doesn't show the ones before.
+ */
+export type ColumnTops = Map<string, string>;
 
 type Priority = "URGENT" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
 const PRIORITY: Record<string, Priority> = {
@@ -873,7 +890,11 @@ async function heldRef(ctx: Ctx, ref: string): Promise<Perform | undefined> {
   });
 }
 
-async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
+export async function issueCreate(
+  ctx: Ctx,
+  args: Args,
+  tops?: ColumnTops,
+): Promise<Perform> {
   const externalRef = str(args.externalRef);
   let origin: Origin | undefined;
   if (args.origin !== undefined) {
@@ -999,7 +1020,7 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
       description: str(args.description) ?? "",
       revisionId: revisionIdOf(ctx, generateId),
       statusId: status.id,
-      sortKey: await topSortKey(ctx, project.id, status.id),
+      sortKey: await topSortKey(ctx, project.id, status.id, tops),
       priority,
       source: "NATIVE",
       assignees,
@@ -1063,6 +1084,7 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
           },
         }
       : {}),
+    ...(tops ? { many: true as const } : {}),
   });
 }
 
@@ -1766,6 +1788,8 @@ export async function issueTool(
       return issueGet(ctx, args);
     case "iy_issue_create":
       return issueCreate(ctx, args);
+    case "iy_issue_create_many":
+      return issueCreateMany(ctx, args, issueCreate);
     case "iy_issue_update":
       return issueUpdate(ctx, args);
     case "iy_issue_move":
@@ -1801,8 +1825,9 @@ export async function issueResult(
     return undefined;
   const issueId = str(body.extra?.issueId) ?? "";
   let context = await issueContext(ctx, issueId);
-  if (body.tool === "iy_issue_create") {
-    // Wait up to 2 seconds for the number; else the provisional key.
+  if (body.tool === "iy_issue_create" && !body.many) {
+    // Wait up to 2 seconds for the number; else the provisional key. An
+    // item of a create-many call doesn't wait: 25 waits would add up.
     const deadline = Date.now() + NUMBER_WAIT_MS;
     while (
       (isToolError(context) || context.issue.state.number == null) &&

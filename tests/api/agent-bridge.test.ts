@@ -737,8 +737,15 @@ describe("issueyard-mcp serve", () => {
     await tracker.switchboard.stop();
     const tools = await session.tools();
     expect(tools.length).toBeGreaterThan(20);
+    // The bridge checks this call's shape before it sends anything.
+    const args: Record<string, Record<string, unknown>> = {
+      iy_issue_create_many: { items: [{ title: "Offline" }] },
+    };
     for (const tool of tools) {
-      const answer = (await session.call(tool.name, {})) as ToolAnswer;
+      const answer = (await session.call(
+        tool.name,
+        args[tool.name] ?? {},
+      )) as ToolAnswer;
       expect(answer.isError, tool.name).toBe(true);
       expect(answer.structuredContent.code, tool.name).toBe("unavailable");
     }

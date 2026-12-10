@@ -567,6 +567,27 @@ describe("one agent in several workspaces", () => {
     expect(home.find((entry) => entry.url.endsWith("/mcp"))?.workspace).toBe(
       workspace.workspaceId,
     );
+
+    // iy_issue_create_many sends its call and each item's commit there too.
+    let many: Awaited<ReturnType<typeof agent.client.callTool>> | undefined;
+    const batch = await sent(async () => {
+      many = await agent.client.callTool("iy_issue_create_many", {
+        items: [{ title: "Created many into second", project: "SE" }],
+        workspace: "second",
+      });
+    });
+    expect(
+      structured<{ results: { issue: { url: string } }[] }>(many!).results[0]
+        .issue.url,
+    ).toContain("/second/");
+    expect(
+      batch
+        .filter((entry) => entry.url.endsWith("/mcp"))
+        .map((entry) => [entry.tool, entry.workspace]),
+    ).toEqual([
+      ["iy_issue_create_many", second.workspaceId],
+      ["iy_commit", second.workspaceId],
+    ]);
   });
 
   // AC 10-25
@@ -607,6 +628,13 @@ describe("one agent in several workspaces", () => {
       workspace: "second",
     });
     expect(elsewhere.isError).toBeFalsy();
+    const item = errorOf(
+      await agent.client.callTool("iy_issue_create_many", {
+        items: [{ title: "Meant for second", project: "SE" }],
+      }),
+    );
+    expect(item.code).toBe("not_found");
+    expect(item.message).toContain('pass workspace: "second".');
   });
 
   // AC 10-25
