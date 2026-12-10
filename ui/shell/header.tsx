@@ -5,7 +5,6 @@ import { Separator } from "../components/ui/separator.js";
 import { useSidebar } from "../components/ui/sidebar.js";
 import { t } from "../strings/index.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
-import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import { HeaderBreadcrumb } from "./breadcrumb.js";
 import { openPalette } from "./command-palette.js";
 import { NewIssueButton } from "../screens/issue/new-issue-button.js";
@@ -23,7 +22,6 @@ export function Header() {
 
 function HeaderItems() {
   const { toggleSidebar } = useSidebar();
-  const account = useAccount();
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   const workspace = useViewsWorkspace();
   return (
@@ -55,19 +53,6 @@ function HeaderItems() {
         </kbd>
       </Button>
       <NewIssueButton />
-      <AccountMenu
-        align="end"
-        trigger={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full"
-            aria-label={t("account.menu")}
-          >
-            <Avatar address={account?.address} className="size-8" />
-          </Button>
-        }
-      />
     </>
   );
 }
