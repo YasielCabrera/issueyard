@@ -23,7 +23,6 @@ const LAYOUT_FOLDERS = [
   "packages",
   "tests",
   "scripts",
-  "spikes",
   "deploy",
   "pieces",
   "agents",
@@ -124,9 +123,9 @@ export function refusal(
   // A test beside its code may use the shared harnesses of tests/.
   if (isTestFile(from) && top === "tests") return null;
 
-  // The harnesses and the sync suite run on the throwaway model of spikes/q18 (16 "Spikes").
-  if (top === "spikes" && source[0] !== "spikes" && source[0] !== "tests")
-    return "nothing but a test imports a spike";
+  // The harnesses and the sync suite run on the throwaway model (16 "Spikes").
+  if (target.startsWith("tests/harness/spike-model/") && source[0] !== "tests")
+    return "nothing but a test imports the throwaway model";
 
   switch (source[0]) {
     case "document-models":

@@ -9,7 +9,7 @@
 // a variable set here never reaches the attachment signer or the auth
 // services. The hook writes the admins and the signing secret into
 // `ctx.config`, and the attachment service URL into `ctx.options`, which are
-// the objects the Switchboard reads after this hook (spikes/q33).
+// the objects the Switchboard reads after this hook (docs/spikes/q33).
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { runRequestedBackup } from "./backup.js";
+import { runRequestedRestore } from "./restore.js";
 
 /**
  * Where the plugin publishes the Switchboard's own Renown instance (the host
@@ -561,10 +562,29 @@ export const configSchema = z.strictObject({
  * The entry's `config.connectPort` is the Connect member's pinned port, the
  * origin the claim route accepts. `ISSUEYARD_CONNECT_PORT` wins, for a
  * stack started with `--connect-port`.
+ *
+ * The runner calls this factory before it starts the Switchboard, which
+ * reads the host keypair before any hook runs. A requested restore happens
+ * here, so the Switchboard signs with the restored key (spec 15 "Desktop
+ * backup").
  * @param {BootstrapPluginConfig} config
  * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: BootstrapLogger }) => Promise<void> }, BootstrapPluginConfig>}
  */
-export default (config) => ({
+export default (config) => {
+  runRequestedRestore({
+    dir: installDir(),
+    now: new Date(),
+    version: runningVersion(),
+    logger: { info: console.log, warn: console.warn },
+  });
+  return plugin(config);
+};
+
+/**
+ * @param {BootstrapPluginConfig} config
+ * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: BootstrapLogger }) => Promise<void> }, BootstrapPluginConfig>}
+ */
+const plugin = (config) => ({
   name: "issueyard-bootstrap",
   appliesTo: "switchboard",
   enforce: "pre",

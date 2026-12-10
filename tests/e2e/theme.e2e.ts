@@ -104,7 +104,7 @@ test.describe("AC 12-5 dark mode", { tag: "@slow" }, () => {
     await openShell(first);
     await chooseTheme(first, "dark");
     // Connect 6.3.0-dev.17 holds a second tab on "Waiting for another
-    // Connect tab" while the first owns the browser store (spikes/q01), so
+    // Connect tab" while the first owns the browser store (docs/spikes/q01), so
     // this tab shows Connect's boot shell, themed by index.html's boot script.
     const second = await context.newPage();
     await second.goto(`${WORKSPACE}/my`);

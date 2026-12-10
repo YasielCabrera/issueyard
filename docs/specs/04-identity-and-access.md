@@ -176,7 +176,7 @@ A **roster sync** job on the owner mirrors roster membership into the Switchboar
 
 #### Building and adopting a policy
 
-What M1 implements, as Q38 ran it ([`spikes/q38/lib.ts`](../../spikes/q38/lib.ts)), so no spike runs again:
+What M1 implements, as Q38 ran it ([`spikes/q38/lib.ts`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q38/lib.ts)), so no spike runs again:
 
 1. **One template per document type**, built from the workspace's roster ids and the founding bot's address. Each model exports its own from `document-models/<model>/policy.ts`, so Connect, `createWorkspace`, `createProject` and the bot build the same grants. Grant ids are fixed strings that start with the template version (`iy1-guests-read`, `iy1-members-edit`, …). Execute grants list operations by name, as the table above does.
 2. **Born with it.** The creating client drafts the document, puts the template in its initial state (`state.auth`) and stores it; the creating `UPGRADE_DOCUMENT` carries it. The drive model drops `initialState.auth`, so for a drive the policy goes on the drafted document's state instead ([02](02-architecture.md#creating-workspaces-and-projects)). Rosters are born with the roster policy, which names addresses only, and are never adopted.

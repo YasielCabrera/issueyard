@@ -1,6 +1,6 @@
 # Two-reactor harness
 
-`startTwoReactors()` joins a Switchboard (the owner) and one or more client peers with the `gql` channel. A client peer is a reactor built the way Connect builds its own (`createBrowserReactor` in `@powerhousedao/connect`): the `CONNECT` channel scheme, the user's signer, and under `authEnforcement` a Renown trust policy pointed at the double. Each peer's store is an in-memory PGlite through the builder's default storage, which gives it the builder's default job timeout of 30 s. Connect stores through `withGroupCommitPGlite`, which raises its job timeout to 270 s ([Q17 re-run](../../../spikes/q17/README.md#re-run-of-fixture-4-on-a-quiet-machine)); pass `configureReactor` to build a peer that way.
+`startTwoReactors()` joins a Switchboard (the owner) and one or more client peers with the `gql` channel. A client peer is a reactor built the way Connect builds its own (`createBrowserReactor` in `@powerhousedao/connect`): the `CONNECT` channel scheme, the user's signer, and under `authEnforcement` a Renown trust policy pointed at the double. Each peer's store is an in-memory PGlite through the builder's default storage, which gives it the builder's default job timeout of 30 s. Connect stores through `withGroupCommitPGlite`, which raises its job timeout to 270 s ([Q17 re-run](../../../docs/spikes/q17/README.md#re-run-of-fixture-4-on-a-quiet-machine)); pass `configureReactor` to build a peer that way.
 
 ```ts
 const pair = await startTwoReactors({

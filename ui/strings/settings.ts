@@ -100,6 +100,42 @@ export const settingsStrings = {
     "Backing up. Issueyard is restarting its local server…",
   "settings.account.about.backup.notRestarted":
     "The backup is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
+  "settings.account.about.restore.open": "Restore from a folder…",
+  "settings.account.about.restore.list": "Backups",
+  "settings.account.about.restore.list.description":
+    "The backups in the folders this app backed up into, newest first. For a backup you moved elsewhere, use Restore from a folder.",
+  "settings.account.about.restore.list.empty":
+    "No backups in the folders this app backed up into.",
+  "settings.account.about.restore.list.backup": "{when} · {size}",
+  "settings.account.about.restore.list.version": "Issueyard {version}",
+  "settings.account.about.restore.list.before":
+    "Data from before the restore of {when} · {size}",
+  "settings.account.about.restore.list.restore": "Restore",
+  "settings.account.about.restore.list.restoreLabel":
+    "Restore the backup of {when}",
+  "settings.account.about.restore.last": "Last restore",
+  "settings.account.about.restore.made": "{when}: the backup of {backup}",
+  "settings.account.about.restore.before": "The data from before is in:",
+  "settings.account.about.restore.failed":
+    "Failed {when}: {reason} The app kept the data it had.",
+  "settings.account.about.restore.pending":
+    "Waiting for the app to restart to restore: {source}",
+  "settings.account.about.restore.confirm.title": "Restore from a backup?",
+  "settings.account.about.restore.confirm.pick":
+    "Pick the backup's folder, the one named issueyard-backup and a time. Issueyard checks it before anything changes.",
+  "settings.account.about.restore.confirm.choose": "Choose backup…",
+  "settings.account.about.restore.confirm.checking": "Checking the backup…",
+  "settings.account.about.restore.confirm.backup":
+    "The backup of {when} · {size}",
+  "settings.account.about.restore.confirm.replace":
+    "This computer's workspaces go back to that time: what was made since is no longer in the app. The data the app has now moves to a new folder in the data folder, and this page shows which. Issueyard restarts its local server, so sync and agents pause for a moment.",
+  "settings.account.about.restore.confirm.otherKey":
+    "This backup is from another computer or another data folder. Its signing key replaces this app's, so don't run Issueyard on that data again: two apps with one key sign as one bot. Each GitHub connection shows Reconnect needed until you connect it again.",
+  "settings.account.about.restore.confirm.submit": "Restore and restart",
+  "settings.account.about.restore.restarting":
+    "Restoring. Issueyard is restarting its local server…",
+  "settings.account.about.restore.notRestarted":
+    "The restore is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
 
   "settings.project.general.description": "The details of {name}.",
   "settings.project.details": "Project",

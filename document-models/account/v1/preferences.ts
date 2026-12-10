@@ -93,6 +93,11 @@ const RULES: Record<string, PreferenceRule> = {
     value: recentItem,
   },
   lastProject: { scoped: true, merge: "whole", value: isString },
+  projectOrder: {
+    scoped: true,
+    merge: "whole",
+    value: listOf(isString, 200, true),
+  },
   "issue.openMode": {
     scoped: false,
     merge: "whole",

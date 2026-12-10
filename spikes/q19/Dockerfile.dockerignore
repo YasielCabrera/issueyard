@@ -1,7 +1,0 @@
-.git
-.ph
-.claude
-dist/criteria
-coverage
-tests/.data
-spikes/**/last-run.json

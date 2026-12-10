@@ -4,7 +4,7 @@
    value alone ties with the design system's .dark block, comes later, and
    would win in dark mode too. :root.dark (0,2,0) beats .dark (0,1,0). */
 
-/* Connect's Inter lacks cv05, cv08 and zero (Q14, spikes/q14). */
+/* Connect's Inter lacks cv05, cv08 and zero (Q14, docs/spikes/q14). */
 @import "inter-ui/inter-variable.css";
 
 /* static: the page keeps these even when only a package's classes use them. */

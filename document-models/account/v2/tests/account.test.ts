@@ -345,6 +345,22 @@ describe("SET_PREFERENCE", () => {
       { key: "initiatives.tabOrder", scope: "ws", value: json("a") },
     ],
     [
+      "a project order with a repeat",
+      { key: "projectOrder", scope: "ws", value: json(["p-1", "p-1"]) },
+    ],
+    [
+      "a project order of more than 200 projects",
+      {
+        key: "projectOrder",
+        scope: "ws",
+        value: json(Array.from({ length: 201 }, (_, i) => `p-${i}`)),
+      },
+    ],
+    [
+      "a project order without its workspace",
+      { key: "projectOrder", value: json(["p-1"]) },
+    ],
+    [
       "a malformed view tabs key",
       { key: "viewTabs:", scope: "ws", value: json({ order: [], hidden: [] }) },
     ],
@@ -383,11 +399,16 @@ describe("SET_PREFERENCE", () => {
         value: json(["assigned", "mentioned"]),
       }),
       set({ key: "notifications.desktopPrompt", value: json("dismissed") }),
+      set({
+        key: "projectOrder",
+        scope: "ws",
+        value: json(Array.from({ length: 200 }, (_, i) => `p-${i}`)),
+      }),
     );
     expect(
       document.operations.global.filter((o) => o.error !== undefined),
     ).toStrictEqual([]);
-    expect(Object.keys(prefs(document))).toHaveLength(8);
+    expect(Object.keys(prefs(document))).toHaveLength(9);
   });
 });
 

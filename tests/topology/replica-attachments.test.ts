@@ -1,6 +1,6 @@
 // Q35 (13 "Powerhouse behavior to verify", 02 "Attachments"). The spike failed:
 // bytes attached on a desktop that only replicates the workspace stayed on
-// that desktop (spikes/q35/README.md). The fallback is built: the replica's
+// that desktop (docs/spikes/q35/README.md). The fallback is built: the replica's
 // attachment routes forward to the owner, so a file attached on desktop A
 // reads back on the owner and on desktop B.
 import { createHash, randomUUID } from "node:crypto";

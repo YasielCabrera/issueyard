@@ -263,13 +263,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
             [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
             authorization: `Bearer ${await alice.bearerToken()}`,
           },
-          body: JSON.stringify({
-            workspaceId: hosted.workspaceId,
-            label: "Claude Code",
-            access: "issues",
-            mayPostToGitHub: false,
-            defaultProjectId: null,
-          }),
+          body: JSON.stringify({ label: "Claude Code" }),
         });
       expect(world.homeUrl.startsWith("https://")).toBe(true);
       expect((await pairing(world.homeUrl)).status).toBe(201);

@@ -45,6 +45,7 @@ import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 import { handleBackup } from "./desktop-backup.js";
+import { handleRestore } from "./desktop-restore.js";
 import { agentLastUsed } from "../../processors/agent-gateway/index.js";
 import { delegationHeld } from "./agent-delegation.js";
 import {
@@ -878,6 +879,33 @@ export class IssueyardSubgraph extends Subgraph {
             ctx.user,
             await request.json().catch(() => undefined),
             backup,
+          ),
+      ),
+    );
+    const restore = { ...backup, version: packageVersion() };
+    this.routes.push(
+      this.http.get(
+        "bootstrap/restore",
+        { auth: "renown", body: "none" },
+        (request, ctx) =>
+          handleRestore(
+            "status",
+            request.headers.get("origin"),
+            ctx.user,
+            undefined,
+            restore,
+          ),
+      ),
+      this.http.post(
+        "bootstrap/restore",
+        { auth: "renown" },
+        async (request, ctx) =>
+          handleRestore(
+            "request",
+            request.headers.get("origin"),
+            ctx.user,
+            await request.json().catch(() => undefined),
+            restore,
           ),
       ),
     );

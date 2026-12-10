@@ -8,7 +8,6 @@
     "hosts/desktop/shell/**",
     "ui/components/ui/**",
     "ui/hooks/**",
-    "spikes/**/last-run*.json",
     "tests/fixtures/plan-anchors/**"
   ]
 }
