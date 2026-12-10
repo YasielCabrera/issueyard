@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+import { cn } from "../lib/utils.js";
 import { t } from "../strings/index.js";
 import { ThemeRow } from "./theme-menu.js";
 
@@ -36,12 +37,21 @@ export function useAccount() {
 }
 
 /** The account's identicon, or a person icon when signed out. */
-export function Avatar(props: { address: string | undefined }) {
-  if (props.address) return <Identicon seed={props.address} size={24} />;
+export function Avatar(props: {
+  address: string | undefined;
+  className?: string;
+}) {
+  if (props.address)
+    return (
+      <Identicon seed={props.address} size={24} className={props.className} />
+    );
   return (
     <span
       aria-hidden
-      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground",
+        props.className,
+      )}
     >
       <User className="size-3.5" />
     </span>

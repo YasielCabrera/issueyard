@@ -58,8 +58,13 @@ function HeaderItems() {
       <AccountMenu
         align="end"
         trigger={
-          <Button variant="ghost" size="icon-sm" aria-label={t("account.menu")}>
-            <Avatar address={account?.address} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full"
+            aria-label={t("account.menu")}
+          >
+            <Avatar address={account?.address} className="size-8" />
           </Button>
         }
       />

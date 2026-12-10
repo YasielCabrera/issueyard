@@ -569,7 +569,7 @@ function ProjectRow(props: {
   onStar: (on: boolean) => void;
   onHide: (on: boolean) => void;
 }) {
-  const { name, key } = props.project.state.global;
+  const { name, key, icon, color } = props.project.state.global;
   return (
     <li className="group/project relative flex items-center rounded-md hover:bg-accent focus-within:bg-accent">
       <button
@@ -578,12 +578,12 @@ function ProjectRow(props: {
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         onClick={props.onOpen}
       >
-        <span
-          aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted font-mono text-[10px] font-semibold uppercase"
-        >
-          {key.slice(0, 4)}
-        </span>
+        <Tile
+          icon={icon}
+          color={color}
+          fallback={key.slice(0, 4)}
+          className="size-7 rounded-md bg-muted font-mono text-[10px] font-semibold uppercase"
+        />
         <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{key}</span>
       </button>
