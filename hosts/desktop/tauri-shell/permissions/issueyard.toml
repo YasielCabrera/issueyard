@@ -1,0 +1,16 @@
+# The commands Issueyard's shell adds (../../shell/PATCHES.md). The runner's
+# generated build.rs declares only its own commands, and Tauri refuses any
+# other command a page served from http://127.0.0.1 calls, so these need their
+# own permission, which capabilities/issueyard.json grants to Connect.
+[[permission]]
+identifier = "issueyard-shell"
+description = "The desktop backup, notifications, agent pairing and issueyard:// links."
+commands.allow = [
+  "pick_backup_folder",
+  "restart_stack",
+  "show_notification",
+  "bridge_command",
+  "connect_agent",
+  "connect_agent_result",
+  "take_deep_links",
+]
