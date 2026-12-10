@@ -1,3 +1,4 @@
+import { Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
@@ -19,6 +20,7 @@ import {
 } from "../../../lib/desktop-agents.js";
 import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
 import { IndexApiError } from "../../../lib/index-api.js";
+import { cn } from "../../../lib/utils.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
 import { formatDate, formatRelative, t } from "../../../strings/index.js";
 import {
@@ -929,32 +931,52 @@ function GrantControls(props: {
   );
 }
 
-/** The pair command with the code, and a button that copies it. */
+/** How long the copy button shows its check before it shows Copy again. */
+const COPIED_FOR_MS = 2000;
+
+/** Each icon fades, shrinks and blurs out as the other comes in. */
+const ICON_SWAP =
+  "absolute size-3.5 transition-[opacity,scale,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]";
+const ICON_HIDDEN = "scale-50 opacity-0 blur-[2px]";
+
+/** The pair command with the code, and an icon inside it that copies it. */
 function PairCommand(props: { command: string; bundled: boolean }) {
   const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
+  const copy = () =>
+    void navigator.clipboard.writeText(props.command).then(() => {
+      setCopied(true);
+      clearTimeout(resetTimer.current);
+      resetTimer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
+    });
   return (
     <>
       <span className="text-muted-foreground">
         {t("settings.agents.command")}
       </span>
-      <div className="flex items-start gap-2">
+      <div className="relative min-w-0">
         <code
           data-testid="pair-command"
-          className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-xs break-all"
+          className="block rounded-md bg-muted py-2 pr-10 pl-3 font-mono text-xs break-all"
         >
           {props.command}
         </code>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(props.command)
-              .then(() => setCopied(true))
+          variant="ghost"
+          size="icon-xs"
+          aria-label={
+            copied ? t("settings.agents.copied") : t("settings.agents.copy")
           }
+          className="absolute top-1 right-1 text-muted-foreground hover:text-foreground active:scale-[0.97]"
+          onClick={copy}
         >
-          {copied ? t("settings.agents.copied") : t("settings.agents.copy")}
+          <Copy aria-hidden className={cn(ICON_SWAP, copied && ICON_HIDDEN)} />
+          <Check
+            aria-hidden
+            className={cn(ICON_SWAP, !copied && ICON_HIDDEN)}
+          />
         </Button>
       </div>
       {!props.bundled && (

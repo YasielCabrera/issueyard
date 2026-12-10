@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -27,7 +28,10 @@ import type {
 } from "./api.js";
 import { MyAgentsSettings } from "./my-agents.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const DID = "did:key:zDnaeAgentKeyForTheSettingsScreenTest1a2b3c4d";
 const SERVER = "http://127.0.0.1:7879";
@@ -658,12 +662,19 @@ describe("Account → Your agents", () => {
       command,
     );
     expect(screen.getByText(t("settings.agents.bridgeHint"))).toBeTruthy();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await userEvent.click(
       screen.getByRole("button", { name: t("settings.agents.copy") }),
     );
     expect(writeText).toHaveBeenCalledWith(command);
     expect(
       await screen.findByRole("button", { name: t("settings.agents.copied") }),
+    ).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(
+      screen.getByRole("button", { name: t("settings.agents.copy") }),
     ).toBeTruthy();
   });
 
