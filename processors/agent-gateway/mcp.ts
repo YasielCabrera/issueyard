@@ -93,6 +93,16 @@ export function toolFailure(error: ToolError) {
   };
 }
 
+/** `invalid_input` for arguments that don't fit `tools.json`; an enum miss lists the allowed values. */
+function schemaError(
+  shape: NonNullable<ReturnType<typeof inputError>>,
+): ToolError {
+  return invalid(shape.field, shape.message, {
+    ...(shape.index === undefined ? {} : { index: shape.index }),
+    ...(shape.allowed ? { allowed: shape.allowed } : {}),
+  });
+}
+
 async function readBody(req: IncomingMessage): Promise<string | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -344,7 +354,7 @@ async function answer(
         ),
       );
     const shape = inputError(name, args);
-    if (shape) return fail(invalid(shape.field, shape.message));
+    if (shape) return fail(schemaError(shape));
     if (isWriteTool(name)) {
       const slot = consumeWrite(session.agent.appKey, now.getTime());
       if (!slot.ok)
@@ -424,7 +434,7 @@ async function commit(
   if (session.access === "read-only")
     return fail(denied("access_level", "This agent is read-only."));
   const shape = inputError("iy_commit", args);
-  if (shape) return fail(invalid(shape.field, shape.message));
+  if (shape) return fail(schemaError(shape));
   const committed = await commitBatch(deps.db, deps, {
     prepareId: String(args.prepareId),
     workspaceId: session.workspace.id,

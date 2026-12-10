@@ -128,6 +128,12 @@ function validator(schema: object): ValidateFunction {
   return validate;
 }
 
+/** The item of an array field a schema error names, as `invalid_input`'s `index`. */
+function indexOf(error: ErrorObject): number | undefined {
+  const item = /^\/[^/]+\/(\d+)(?:\/|$)/.exec(error.instancePath);
+  return item ? Number(item[1]) : undefined;
+}
+
 /** The field a schema error names, as `invalid_input` details carry it. */
 function fieldOf(error: ErrorObject): string {
   const path = error.instancePath.replace(/^\//, "").split("/")[0];
@@ -142,7 +148,14 @@ function fieldOf(error: ErrorObject): string {
 export function inputError(
   name: string,
   args: unknown,
-): { field: string; message: string } | undefined {
+):
+  | {
+      field: string;
+      message: string;
+      index?: number;
+      allowed?: readonly unknown[];
+    }
+  | undefined {
   const tool = byName.get(name);
   if (!tool) return { field: "name", message: `There is no tool ${name}.` };
   const validate = validator(tool.inputSchema);
@@ -151,9 +164,22 @@ export function inputError(
   if (!error)
     return { field: "arguments", message: "The arguments are invalid." };
   const field = fieldOf(error);
+  const index = indexOf(error);
+  const at = index === undefined ? {} : { index };
+  if (error.keyword === "enum") {
+    const allowed = (error.params as { allowedValues: readonly unknown[] })
+      .allowedValues;
+    return {
+      field,
+      message: `${field}${index === undefined ? "" : `[${index}]`} must be one of ${allowed.join(", ")}. Call the tool again with one of them.`,
+      ...at,
+      allowed,
+    };
+  }
   return {
     field,
     message: `${field}: ${error.message ?? "is invalid"}. Check the tool's input schema and call it again.`,
+    ...at,
   };
 }
 

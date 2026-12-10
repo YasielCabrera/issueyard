@@ -297,6 +297,55 @@ describe("writes", () => {
     });
     expect(errorOf(wrong).code).toBe("invalid_input");
   });
+
+  // AC 10-39
+  it("take a priority and an unlink kind only from their fixed sets, and name the set otherwise", async () => {
+    const issue = structured<WriteResult>(
+      await callChecked(agent, "iy_issue_create", {
+        title: "Prioritized",
+        project: "IY",
+      }),
+    ).issue;
+    const set = structured<{ issue: { priority: string } }>(
+      await callChecked(agent, "iy_issue_update", {
+        issue: issue.ref,
+        priority: "high",
+      }),
+    );
+    expect(set.issue.priority).toBe("high");
+
+    const priorities = ["urgent", "high", "medium", "low", "none"];
+    for (const priority of ["p1", "High"]) {
+      const refused = errorOf(
+        await agent.client.callTool("iy_issue_update", {
+          issue: issue.ref,
+          priority,
+        }),
+      );
+      expect(refused).toMatchObject({
+        code: "invalid_input",
+        details: { field: "priority", allowed: priorities },
+      });
+      for (const value of priorities) expect(refused.message).toContain(value);
+    }
+    expect((await globalState<{ priority: string }>(issue.id)).priority).toBe(
+      "HIGH",
+    );
+
+    const kinds = ["pull_request", "github_issue", "branch", "url"];
+    const unlink = errorOf(
+      await agent.client.callTool("iy_issue_unlink", {
+        issue: issue.ref,
+        kind: "commit",
+        key: "abc123",
+      }),
+    );
+    expect(unlink).toMatchObject({
+      code: "invalid_input",
+      details: { field: "kind", allowed: kinds },
+    });
+    for (const kind of kinds) expect(unlink.message).toContain(kind);
+  });
 });
 
 describe("plans", () => {

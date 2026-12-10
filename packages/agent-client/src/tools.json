@@ -400,7 +400,8 @@
                       "additionalProperties": false
                     },
                     "priority": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": ["urgent", "high", "medium", "low", "none"]
                     },
                     "assignees": {
                       "type": "array",
@@ -759,7 +760,8 @@
             }
           },
           "priority": {
-            "type": "string"
+            "type": "string",
+            "enum": ["urgent", "high", "medium", "low", "none"]
           },
           "parent": {
             "type": "string"
@@ -850,7 +852,8 @@
                   "additionalProperties": false
                 },
                 "priority": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["urgent", "high", "medium", "low", "none"]
                 },
                 "assignees": {
                   "type": "array",
@@ -1191,7 +1194,8 @@
             "additionalProperties": false
           },
           "priority": {
-            "type": "string"
+            "type": "string",
+            "enum": ["urgent", "high", "medium", "low", "none"]
           },
           "assignees": {
             "type": "array",
@@ -1407,7 +1411,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["pull_request", "github_issue", "branch", "url"]
                 },
                 "key": {
                   "type": "string"
@@ -1582,7 +1587,8 @@
             "type": "string"
           },
           "priority": {
-            "type": "string"
+            "type": "string",
+            "enum": ["urgent", "high", "medium", "low", "none"]
           },
           "assignees": {
             "type": "array",
@@ -1787,7 +1793,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -2096,7 +2103,8 @@
             "type": "string"
           },
           "priority": {
-            "type": "string"
+            "type": "string",
+            "enum": ["urgent", "high", "medium", "low", "none"]
           },
           "addAssignees": {
             "type": "array",
@@ -2304,7 +2312,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -2660,7 +2669,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -3097,7 +3107,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -3386,7 +3397,8 @@
             "description": "IY-42, a provisional key, owner/repo#n, or a document id."
           },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": ["pull_request", "github_issue", "branch", "url"]
           },
           "key": {
             "type": "string"
@@ -3446,7 +3458,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -3806,7 +3819,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -4156,7 +4170,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -4510,7 +4525,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",
@@ -4861,7 +4877,8 @@
                 "additionalProperties": false
               },
               "priority": {
-                "type": "string"
+                "type": "string",
+                "enum": ["urgent", "high", "medium", "low", "none"]
               },
               "assignees": {
                 "type": "array",

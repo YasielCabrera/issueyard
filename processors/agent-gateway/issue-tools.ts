@@ -90,9 +90,7 @@ const PRIORITY: Record<string, Priority> = {
 };
 
 function priorityOf(value: unknown): Priority | ToolError {
-  const priority = PRIORITY[str(value)?.toLowerCase() ?? ""] as
-    | Priority
-    | undefined;
+  const priority = PRIORITY[str(value) ?? ""] as Priority | undefined;
   return (
     priority ?? invalid("priority", "Use urgent, high, medium, low or none.")
   );

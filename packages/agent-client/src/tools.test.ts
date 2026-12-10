@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { modelTools, tools as specs, toolsAt } from "./schema.js";
+import { inputError, modelTools, tools as specs, toolsAt } from "./schema.js";
 import catalog from "./tools.json" with { type: "json" };
 
 type Tool = {
@@ -108,6 +108,62 @@ describe("tools.json", () => {
     expect(m4).not.toContain('"initiative"');
     expect(m4).not.toContain('"cycles"');
     expect(JSON.stringify(toolsAt(5))).toBe(JSON.stringify(tools));
+  });
+
+  // AC 10-39
+  it("gives every priority and the unlink kind a fixed set, and names it when a value is outside", () => {
+    const priorities: unknown[] = [];
+    const collect = (node: unknown) => {
+      if (node === null || typeof node !== "object") return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === "properties" && "priority" in (value as object))
+          priorities.push((value as { priority: unknown }).priority);
+        collect(value);
+      }
+    };
+    collect(tools);
+    expect(priorities.length).toBeGreaterThan(10);
+    const issueGet = tools.find((tool) => tool.name === "iy_issue_get")!;
+    expect(
+      (
+        issueGet.outputSchema as {
+          properties: {
+            links: { items: { properties: { kind: unknown } } };
+          };
+        }
+      ).properties.links.items.properties.kind,
+    ).toEqual({
+      type: "string",
+      enum: ["pull_request", "github_issue", "branch", "url"],
+    });
+    for (const priority of priorities)
+      expect(priority).toEqual({
+        type: "string",
+        enum: ["urgent", "high", "medium", "low", "none"],
+      });
+
+    expect(inputError("iy_issue_list", { priority: "high" })).toBeUndefined();
+    expect(
+      inputError("iy_issue_create", { title: "A", priority: "p1" }),
+    ).toEqual({
+      field: "priority",
+      message:
+        "priority must be one of urgent, high, medium, low, none. Call the tool again with one of them.",
+      allowed: ["urgent", "high", "medium", "low", "none"],
+    });
+    expect(
+      inputError("iy_issue_unlink", {
+        issue: "IY-1",
+        kind: "commit",
+        key: "a",
+      }),
+    ).toMatchObject({
+      field: "kind",
+      allowed: ["pull_request", "github_issue", "branch", "url"],
+    });
+    expect(
+      inputError("iy_search", { query: "a", kinds: ["issue", "bogus"] }),
+    ).toMatchObject({ field: "kinds", index: 1, allowed: ["issue", "plan"] });
   });
 });
 
