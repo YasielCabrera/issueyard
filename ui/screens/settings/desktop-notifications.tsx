@@ -7,6 +7,7 @@ import {
   askPermission,
   DEFAULT_TYPES,
   deviceEnabled,
+  nativeNotifications,
   permission,
   setDeviceEnabled,
 } from "../inbox/desktop.js";
@@ -40,7 +41,11 @@ export function DesktopNotifications() {
       <SettingsGroup title={t("settings.desktop.device")}>
         <SettingsRow
           label={t("settings.desktop.device")}
-          description={t("settings.desktop.device.description")}
+          description={t(
+            nativeNotifications()
+              ? "settings.desktop.device.descriptionApp"
+              : "settings.desktop.device.description",
+          )}
         >
           <Switch
             aria-label={t("settings.desktop.device")}

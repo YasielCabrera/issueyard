@@ -78,6 +78,8 @@ export const notificationStrings = {
   "settings.desktop.device": "Desktop notifications",
   "settings.desktop.device.description":
     "Per device, because the browser grants permission per device.",
+  "settings.desktop.device.descriptionApp":
+    "Per device. If none appear, allow Issueyard in your system's notification settings.",
   "settings.desktop.blocked":
     "Blocked by the browser. Allow notifications for this site in the browser's site settings, then turn this on again.",
   "settings.desktop.unsupported":

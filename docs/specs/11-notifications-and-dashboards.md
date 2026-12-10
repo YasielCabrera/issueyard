@@ -186,7 +186,7 @@ The inbox fields are `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, the s
 | Host | Mechanism |
 |---|---|
 | Connect in a browser or installed PWA | The Web Notification API, from an open tab |
-| Desktop app (Tauri) | The Web Notification API of the webview, as in a browser: `ph-desktop-shell` 0.1.2 has no notification plugin. In the window `Notification` exists, `requestPermission()` answers `denied` with no prompt, and after a grant a notification fires `show`; whether a toast appears is checked by eye ([13](13-open-questions.md#already-checked-on-630-dev17), Q13). `setAppBadge` exists and resolves; whether the icon draws it is checked by eye too. The window may be hidden. |
+| Desktop app (Tauri) | Native notifications from the shell. The webview's own `Notification.requestPermission()` answers `denied` with no prompt on macOS and Windows ([13](13-open-questions.md#already-checked-on-630-dev17), Q13), so Issueyard's copy of `ph-desktop-shell` adds `window.phDesktop.notify(title, body, onClick)`, which shows an OS notification through `notify-rust` ([PATCHES.md](../../hosts/desktop/shell/PATCHES.md)). The OS asks for permission on the first one. A click brings the window forward and runs `onClick`. `setAppBadge` exists and resolves; whether the icon draws it is checked by eye too. The window may be hidden. |
 
 Neither shows anything while the app isn't running; background delivery is Later.
 
@@ -194,7 +194,7 @@ Neither shows anything while the app isn't running; background delivery is Later
 - **Bursts:** more than 3 items within 10 seconds become one notification, "5 new notifications in Acme".
 - **Content:** title "IY-42 · Fix login redirect"; body is the inbox line, plus the first 100 characters of the comment for `commented` and `mentioned`.
 - **Click:** focuses the app and opens `/$workspace/inbox?item=<id>`, which selects the item and marks it read. A burst notification opens `/$workspace/inbox`.
-- **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Account settings → Desktop notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it; the app never asks again on its own.
+- **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Account settings → Desktop notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it. In the desktop app the app itself needs no permission, so the switch and **Turn on** always work, and the setting says to allow Issueyard in the system's notification settings if none appear; the app never asks again on its own.
 - **Settings:** the on/off switch is per device (local storage), because permission is per device. Per-type toggles are per person and account-wide, in `account.preferences` (`notifications.desktop.types`). Auto-watch is not on this page: it is per workspace ([Watchers and auto-watch](#watchers-and-auto-watch)).
 
 | On by default | Off by default |

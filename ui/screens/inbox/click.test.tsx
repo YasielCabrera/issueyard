@@ -68,6 +68,57 @@ const data = (): WorkspaceData => ({
   folders: new Map(),
 });
 
+/** The inbox at /acme/inbox with one recent unread item, `mine`, and the
+ * effects that show its desktop notification. */
+function renderInbox() {
+  setDeviceEnabled(true);
+  const recent = new Date().toISOString();
+  const api = new FakeInboxApi([
+    item({ id: "mine", type: "ASSIGNED", createdAt: recent }),
+  ]);
+  const root = createRootRoute();
+  const inbox = createRoute({
+    getParentRoute: () => root,
+    path: "/acme/inbox",
+    validateSearch: validateInboxSearch,
+    component: InboxRoute,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([inbox]),
+    history: createMemoryHistory({ initialEntries: ["/acme/inbox"] }),
+  });
+  render(
+    <TooltipProvider>
+      <InboxApiProvider api={api}>
+        <WorkspaceProvider data={data()}>
+          <InboxEffects
+            api={api}
+            targets={[{ id: "ws1", name: "Acme", slug: "acme" }]}
+            current="ws1"
+            preferences={{}}
+            path="/acme"
+            go={(href) => router.history.push(href)}
+            source={undefined}
+          />
+          <RouterProvider router={router} />
+        </WorkspaceProvider>
+      </InboxApiProvider>
+    </TooltipProvider>,
+  );
+  return { api, router, recent };
+}
+
+async function expectOpened(
+  api: FakeInboxApi,
+  router: { state: { location: { search: unknown } } },
+) {
+  await waitFor(() => expect(api.calls).toContain("setRead:mine:true"));
+  expect(router.state.location.search).toEqual({ item: "mine" });
+  expect(
+    document.querySelector('[data-item="mine"]')!.getAttribute("aria-selected"),
+  ).toBe("true");
+}
+
 describe("the route of the inbox", () => {
   // AC 12-18
   it("keeps the id of ?item= and nothing else", () => {
@@ -79,40 +130,7 @@ describe("the route of the inbox", () => {
 
   // AC 11-16
   it("opens the item of a clicked desktop notification, selected and marked read", async () => {
-    setDeviceEnabled(true);
-    const recent = new Date().toISOString();
-    const api = new FakeInboxApi([
-      item({ id: "mine", type: "ASSIGNED", createdAt: recent }),
-    ]);
-    const root = createRootRoute();
-    const inbox = createRoute({
-      getParentRoute: () => root,
-      path: "/acme/inbox",
-      validateSearch: validateInboxSearch,
-      component: InboxRoute,
-    });
-    const router = createRouter({
-      routeTree: root.addChildren([inbox]),
-      history: createMemoryHistory({ initialEntries: ["/acme/inbox"] }),
-    });
-    render(
-      <TooltipProvider>
-        <InboxApiProvider api={api}>
-          <WorkspaceProvider data={data()}>
-            <InboxEffects
-              api={api}
-              targets={[{ id: "ws1", name: "Acme", slug: "acme" }]}
-              current="ws1"
-              preferences={{}}
-              path="/acme"
-              go={(href) => router.history.push(href)}
-              source={undefined}
-            />
-            <RouterProvider router={router} />
-          </WorkspaceProvider>
-        </InboxApiProvider>
-      </TooltipProvider>,
-    );
+    const { api, router, recent } = renderInbox();
     await screen.findAllByText(/assigned you/);
     expect(api.calls.some((c) => c.startsWith("setRead"))).toBe(false);
     await act(async () =>
@@ -120,12 +138,27 @@ describe("the route of the inbox", () => {
     );
     expect(FakeNotification.shown).toHaveLength(1);
     act(() => FakeNotification.shown[0].onclick!());
-    await waitFor(() => expect(api.calls).toContain("setRead:mine:true"));
-    expect(router.state.location.search).toEqual({ item: "mine" });
-    expect(
-      document
-        .querySelector('[data-item="mine"]')!
-        .getAttribute("aria-selected"),
-    ).toBe("true");
+    await expectOpened(api, router);
+  });
+
+  // AC 11-16
+  it("in the desktop app, shows it through the shell and opens the item on a click", async () => {
+    vi.stubGlobal("Notification", undefined);
+    const shown: { title: string; body: string; onClick: () => void }[] = [];
+    vi.stubGlobal("phDesktop", {
+      notify: (title: string, body: string, onClick: () => void) => {
+        shown.push({ title, body, onClick });
+        return Promise.resolve();
+      },
+    });
+    const { api, router, recent } = renderInbox();
+    await screen.findAllByText(/assigned you/);
+    await act(async () =>
+      api.push("ws1", { unread: 1, newestCreatedAt: recent }),
+    );
+    expect(shown).toHaveLength(1);
+    expect(shown[0].body).toMatch(/assigned you/);
+    act(() => shown[0].onClick());
+    await expectOpened(api, router);
   });
 });

@@ -34,6 +34,9 @@ version = "0.22"
 [dependencies.getrandom]
 version = "0.3"
 
+[dependencies.notify-rust]
+version = "4.19"
+
 [dependencies.rfd]
 version = "0.15"
 
