@@ -28,6 +28,8 @@ import {
   loadKeys,
   loadToolCache,
   saveToolCache,
+  saveWorkspaces,
+  type AgentWorkspace,
   type Connection,
   type KeyPair,
   type StoreOptions,
@@ -36,6 +38,8 @@ import {
 const TOKEN_SECONDS = 60 * 60;
 const RENEW_BEFORE_MS = 5 * 60 * 1000;
 export const CLIENT_NAME = "issueyard-mcp";
+/** Names the session's workspace on every MCP call (10 "Sessions and access levels"). */
+export const WORKSPACE_HEADER = "X-Issueyard-Workspace";
 
 export type ToolResult = {
   content: { type: "text"; text: string }[];
@@ -157,8 +161,35 @@ type Uploaded = {
   sizeBytes: number;
 };
 
+/** Asks the server which workspaces the connection's key works in now, and stores the answer. */
+export async function refreshWorkspaces(
+  options: StoreOptions,
+  connection: Connection,
+): Promise<Connection> {
+  const { crypto } = await agentCrypto(await loadKeys(options, connection));
+  const token = await crypto.getBearerToken(connection.address, {
+    expiresIn: 300,
+  });
+  const response = await fetch(
+    `${apiBase(connection.serverUrl)}/agents/workspaces`,
+    {
+      headers: {
+        authorization: `Bearer ${token}`,
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+      },
+      signal: AbortSignal.timeout(10_000),
+    },
+  );
+  if (!response.ok) return connection;
+  const body = (await response.json()) as { workspaces?: AgentWorkspace[] };
+  return body.workspaces
+    ? saveWorkspaces(connection, body.workspaces)
+    : connection;
+}
+
 export class AgentClient {
   readonly #connection: Connection;
+  readonly #workspace: AgentWorkspace;
   readonly #crypto: RenownCrypto;
   readonly #signer: RenownCryptoSigner;
   readonly #options: StoreOptions;
@@ -166,10 +197,12 @@ export class AgentClient {
 
   private constructor(
     connection: Connection,
+    workspace: AgentWorkspace,
     crypto: RenownCrypto,
     options: StoreOptions,
   ) {
     this.#connection = connection;
+    this.#workspace = workspace;
     this.#crypto = crypto;
     this.#options = options;
     this.#signer = new RenownCryptoSigner(crypto, CLIENT_NAME, {
@@ -182,13 +215,18 @@ export class AgentClient {
   static async open(
     options: StoreOptions,
     connection: Connection,
+    workspace: AgentWorkspace,
   ): Promise<AgentClient> {
     const { crypto } = await agentCrypto(await loadKeys(options, connection));
-    return new AgentClient(connection, crypto, options);
+    return new AgentClient(connection, workspace, crypto, options);
   }
 
   get connection(): Connection {
     return this.#connection;
+  }
+
+  get workspace(): AgentWorkspace {
+    return this.#workspace;
   }
 
   get did(): string {
@@ -219,6 +257,7 @@ export class AgentClient {
           accept: "application/json, text/event-stream",
           authorization: `Bearer ${await this.#bearer()}`,
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+          [WORKSPACE_HEADER]: this.#workspace.id,
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
@@ -249,7 +288,7 @@ export class AgentClient {
 
   /** What the server lists, minus the protocol tools; the cache or `tools.json` when it's unreachable. */
   async listTools(): Promise<ToolSpec[]> {
-    const slug = this.#connection.workspace.slug;
+    const slug = this.#workspace.slug;
     try {
       const answer = await this.#rpc("tools/list", {});
       const tools = answer.result?.tools as ToolSpec[] | undefined;
@@ -261,7 +300,7 @@ export class AgentClient {
       if (!(error instanceof Unreachable)) throw error;
     }
     const cached = loadToolCache(this.#options, slug) as ToolSpec[] | undefined;
-    return modelTools(cached ?? listedTools(this.#connection.access));
+    return modelTools(cached ?? listedTools(this.#workspace.access));
   }
 
   async callTool(

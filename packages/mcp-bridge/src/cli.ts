@@ -1,6 +1,7 @@
 /**
- * `issueyard-mcp` (10 "The bridge"): `pair` authorizes this machine for
- * one workspace, `serve` is a stdio MCP server any MCP client starts.
+ * `issueyard-mcp` (10 "The bridge"): `pair` gives this machine an agent key
+ * on a server, which the member lets work in one or more workspaces; `serve`
+ * is a stdio MCP server for one of them, which any MCP client starts.
  */
 import { createInterface } from "node:readline";
 import {
@@ -11,9 +12,11 @@ import {
   CLIENT_VERSION,
   apiBase,
   fingerprint,
-  loadConnection,
+  loadConnections,
+  loadWorkspace,
   pairedWorkspaces,
   pollPairing,
+  refreshWorkspaces,
   saveConnection,
   updateRequired,
   type StoreOptions,
@@ -49,7 +52,7 @@ const text = (flags: Flags, name: string) => {
 };
 
 const USAGE = `Usage:
-  issueyard-mcp pair <server URL> [--workspace <slug>]
+  issueyard-mcp pair <server URL>
   issueyard-mcp serve [--workspace <slug>] [--project <key>] [--label <text>]`;
 
 async function ask(question: string): Promise<string> {
@@ -111,29 +114,19 @@ async function pair(
       status: "pending" as const,
     }));
     if (poll.status === "approved") {
-      if (
-        text(flags, "workspace") &&
-        poll.workspace.slug !== text(flags, "workspace")
-      ) {
-        process.stderr.write(
-          `The approved workspace is ${poll.workspace.slug}, not ${text(flags, "workspace")}.\n`,
-        );
-        return 1;
-      }
       const stored = await saveConnection(
         options,
         {
           serverUrl: url,
-          workspace: poll.workspace,
           agentId: poll.agentId,
           address: poll.address,
-          access: poll.access,
-          projects: poll.projects,
+          workspaces: poll.workspaces,
           pairedAt: new Date().toISOString(),
         },
         keys,
       );
-      const project = poll.projects[0]?.key;
+      const first = poll.workspaces.at(0);
+      const project = first?.projects.at(0)?.key;
       const config = {
         mcpServers: {
           issueyard: {
@@ -143,14 +136,20 @@ async function pair(
               "issueyard-mcp",
               "serve",
               "--workspace",
-              poll.workspace.slug,
+              first?.slug ?? "<slug>",
               ...(project ? ["--project", project] : []),
             ],
           },
         },
       };
+      const names = poll.workspaces
+        .map(
+          (workspace) =>
+            `${workspace.name} (${workspace.slug}, ${workspace.access})`,
+        )
+        .join(", ");
       process.stderr.write(
-        `Paired with ${poll.workspace.name} as a ${poll.access} agent. The key is ${stored.keychain ? "in the OS keychain" : `in ${stored.path}`}.\nAdd this to the project's MCP configuration (.mcp.json):\n`,
+        `Paired. This agent may work in ${names}. The key is ${stored.keychain ? "in the OS keychain" : `in ${stored.path}`}.\nAdd this to the project's MCP configuration (.mcp.json)${poll.workspaces.length > 1 ? ", with --workspace naming the workspace the project uses" : ""}:\n`,
       );
       process.stdout.write(`${JSON.stringify(config, null, 2)}\n`);
       return 0;
@@ -171,6 +170,20 @@ async function pair(
   }
 }
 
+/** The paired workspace `slug` names, asking each server again when none lists it. */
+async function findWorkspace(options: StoreOptions, slug: string) {
+  const known = loadWorkspace(options, slug);
+  if (known) return known;
+  for (const connection of loadConnections(options)) {
+    const fresh = await refreshWorkspaces(options, connection).catch(
+      () => connection,
+    );
+    const workspace = fresh.workspaces.find((entry) => entry.slug === slug);
+    if (workspace) return { connection: fresh, workspace };
+  }
+  return undefined;
+}
+
 async function serve(flags: Flags, options: StoreOptions): Promise<number> {
   const paired = pairedWorkspaces(options);
   const slug =
@@ -179,23 +192,27 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
     process.stderr.write(
       paired.length === 0
         ? "This machine isn't paired with a workspace. Run issueyard-mcp pair first.\n"
-        : `Paired with ${paired.join(", ")}: name one with --workspace.\n`,
+        : `This agent may work in ${paired.join(", ")}: name one with --workspace.\n`,
     );
     return 2;
   }
-  const connection = loadConnection(options, slug);
-  if (!connection) {
+  const found = await findWorkspace(options, slug);
+  if (!found) {
     process.stderr.write(
-      `This machine isn't paired with ${slug}. Run issueyard-mcp pair.\n`,
+      `This machine's agents may not work in ${slug}. Add the workspace to the agent in Settings → Your agents, or run issueyard-mcp pair.\n`,
     );
     return 2;
   }
-  const outdated = await updateRequired(connection.serverUrl);
+  const outdated = await updateRequired(found.connection.serverUrl);
   if (outdated) {
     process.stderr.write(`${outdated}\n`);
     return 1;
   }
-  const client = await AgentClient.open(options, connection);
+  const client = await AgentClient.open(
+    options,
+    found.connection,
+    found.workspace,
+  );
   await serveStdio(client, {
     project: text(flags, "project"),
     label: text(flags, "label")?.slice(0, 80),

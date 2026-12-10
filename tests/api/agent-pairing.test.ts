@@ -4,15 +4,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   agentCrypto,
+  AgentClient,
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
   claimPairing,
   fingerprint,
   pollPairing,
+  refreshWorkspaces,
 } from "../../packages/agent-client/src/index.js";
 import agentRevocation from "../../hosts/switchboard/plugins/agent-revocation.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   callChecked,
   errorOf,
+  grantsOf,
   memberFetch,
   openPairing,
   pairAgent,
@@ -39,6 +44,9 @@ const APPROVE = `mutation ($input: ApproveAgentInput!) {
 const AGENTS = `query ($workspaceId: PHID!) {
   agents(workspaceId: $workspaceId) { id label appKey onBehalfOf access revokedAt lastUsedAt }
 }`;
+const GRANT = `mutation ($agentId: OID!, $grant: AgentGrantInput!) {
+  grantAgent(agentId: $agentId, grant: $grant) { id access revokedAt }
+}`;
 const REVOKE = `mutation ($workspaceId: PHID!, $agentId: OID!) {
   revokeAgent(workspaceId: $workspaceId, agentId: $agentId)
 }`;
@@ -62,7 +70,7 @@ async function listAgents(caller: TestIdentity): Promise<AgentRow[]> {
 
 /** A pairing the bridge has claimed with a fresh key. */
 async function claimed() {
-  const { pairingId, code } = await openPairing(tracker, workspace, alice);
+  const { pairingId, code } = await openPairing(tracker, alice);
   const { crypto } = await agentCrypto();
   const claim = await claimPairing(serverUrl(tracker), {
     code,
@@ -79,9 +87,9 @@ const approve = (pairingId: string, fingerprintText: string) =>
     APPROVE,
     {
       input: {
-        workspaceId: workspace.workspaceId,
         pairingId,
         fingerprint: fingerprintText,
+        grants: grantsOf(workspace),
       },
     },
     alice,
@@ -145,7 +153,7 @@ describe("approval", () => {
 describe("route authentication", () => {
   // AC 10-17
   it("answers the bridge's two pairing calls without a token and every other route with 401", async () => {
-    const { pairingId } = await openPairing(tracker, workspace, alice);
+    const { pairingId } = await openPairing(tracker, alice);
     const claim = await memberFetch(tracker, undefined, "agents/pair", {
       body: { code: "ZZZZZZZZZZ", did: (await agentCrypto()).crypto.did },
     });
@@ -158,7 +166,9 @@ describe("route authentication", () => {
     expect(poll.status).toBe(200);
     expect(await poll.json()).toEqual({ status: "pending" });
     for (const [path, body] of [
-      ["agents/pairings", { workspaceId: workspace.workspaceId, label: "x" }],
+      ["agents/pairings", { label: "x" }],
+      ["agents/mine", undefined],
+      ["agents/workspaces", undefined],
       [`agents/pairings/${pairingId}`, undefined],
       [`agents/pairings/${pairingId}/reject`, {}],
       ["mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }],
@@ -246,10 +256,244 @@ describe("revocation", () => {
   });
 });
 
+describe("one agent in several workspaces", () => {
+  type Mine = {
+    workspaces: { id: string; slug: string; role: string }[];
+    agents: {
+      id: string;
+      grants: {
+        workspaceId: string;
+        access: string;
+        revokedAt: string | null;
+      }[];
+    }[];
+  };
+  const mine = async () =>
+    (await (await memberFetch(tracker, alice, "agents/mine")).json()) as Mine;
+  const grant = (
+    agentId: string,
+    target: TrackerWorkspace,
+    access: "ISSUES" | "READ_ONLY" = "ISSUES",
+  ) =>
+    tracker.call(
+      GRANT,
+      {
+        agentId,
+        grant: {
+          workspaceId: target.workspaceId,
+          access,
+          mayPostToGitHub: false,
+        },
+      },
+      alice,
+    );
+  const revoke = (target: TrackerWorkspace, agentId: string) =>
+    tracker.call(REVOKE, { workspaceId: target.workspaceId, agentId }, alice);
+
+  let second: TrackerWorkspace;
+  let third: TrackerWorkspace;
+  let agent: PairedAgent;
+  const clientIn = async (target: TrackerWorkspace) => {
+    const connection = await refreshWorkspaces(
+      { configDir: agent.configDir },
+      agent.connection,
+    );
+    const workspace = connection.workspaces.find(
+      (entry) => entry.id === target.workspaceId,
+    );
+    if (!workspace) throw new Error(`${target.slug} isn't granted`);
+    return AgentClient.open(
+      { configDir: agent.configDir },
+      connection,
+      workspace,
+    );
+  };
+
+  beforeAll(async () => {
+    second = await tracker.createWorkspace(alice, "second");
+    await tracker.createProject(alice, second, "SE");
+    third = await tracker.createWorkspace(alice, "third");
+    await tracker.createProject(alice, third, "TH");
+    agent = await pairAgent(tracker, workspace, alice, {
+      label: "Claude Code on two-desks",
+      also: [second],
+    });
+    agents.push(agent);
+  }, 60_000);
+
+  // AC 10-25
+  it("pairs once into two workspaces, and each session works in the workspace the bridge names", async () => {
+    expect(
+      agent.connection.workspaces.map((entry) => entry.slug).sort(),
+    ).toEqual(["second", "solo"]);
+    const inSolo = structured<{ slug: string }>(
+      await callChecked(agent, "iy_workspace_get"),
+    );
+    expect(inSolo.slug).toBe("solo");
+    const secondClient = await clientIn(second);
+    const inSecond = structured<{ slug: string }>(
+      await secondClient.callTool("iy_workspace_get", {}),
+    );
+    expect(inSecond.slug).toBe("second");
+
+    const listed = await mine();
+    expect(listed.workspaces.map((entry) => entry.slug)).toEqual(
+      expect.arrayContaining(["solo", "second", "third"]),
+    );
+    const row = listed.agents.find((entry) => entry.id === agent.agentId);
+    expect(row?.grants.map((entry) => entry.workspaceId).sort()).toEqual(
+      [workspace.workspaceId, second.workspaceId].sort(),
+    );
+  });
+
+  // AC 10-25
+  it("asks a bridge that names no workspace to name one", async () => {
+    const response = await fetch(`${serverUrl(tracker)}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+        authorization: `Bearer ${await agent.bearer()}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("--workspace");
+  });
+
+  // AC 10-25
+  it("keeps a different access level in each workspace", async () => {
+    const changed = await grant(agent.agentId, second, "READ_ONLY");
+    expect(changed.errors).toEqual([]);
+    const secondClient = await clientIn(second);
+    const names = (await secondClient.listTools()).map((tool) => tool.name);
+    expect(names).not.toContain("iy_issue_create");
+    const write = await secondClient.callTool("iy_issue_create", {
+      title: "Read-only here",
+      project: "SE",
+    });
+    expect(errorOf(write)).toMatchObject({
+      code: "denied",
+      details: { reason: "access_level" },
+    });
+    const elsewhere = await callChecked(agent, "iy_issue_create", {
+      title: "Allowed in solo",
+      project: "IY",
+    });
+    expect(elsewhere.isError).toBeFalsy();
+  });
+
+  // AC 10-25
+  it("adds a workspace without a new pairing, and a removed workspace stays removed while the others work", async () => {
+    expect((await grant(agent.agentId, third)).errors).toEqual([]);
+    const thirdClient = await clientIn(third);
+    expect(
+      structured<{ slug: string }>(
+        await thirdClient.callTool("iy_workspace_get", {}),
+      ).slug,
+    ).toBe("third");
+
+    expect((await revoke(second, agent.agentId)).errors).toEqual([]);
+    const secondClient = await AgentClient.open(
+      { configDir: agent.configDir },
+      agent.connection,
+      agent.connection.workspaces.find((entry) => entry.slug === "second")!,
+    );
+    expect(
+      errorOf(await secondClient.callTool("iy_workspace_get", {})),
+    ).toMatchObject({ code: "denied", details: { reason: "revoked" } });
+    expect((await callChecked(agent, "iy_workspace_get")).isError).toBeFalsy();
+    const again = await grant(agent.agentId, second);
+    expect(again.errors[0]?.extensions?.code).toBe("AGENT_REVOKED");
+
+    // Still granted elsewhere, so the key's bearer passes outside MCP.
+    const graphql = async () =>
+      fetch(`${tracker.switchboard.url}/graphql/issueyard`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${await agent.bearer()}`,
+        },
+        body: JSON.stringify({ query: "{ __typename }" }),
+      });
+    expect((await graphql()).status).toBe(200);
+    expect((await revoke(workspace, agent.agentId)).errors).toEqual([]);
+    expect((await revoke(third, agent.agentId)).errors).toEqual([]);
+    expect((await graphql()).status).toBe(401);
+    const row = (await mine()).agents.find(
+      (entry) => entry.id === agent.agentId,
+    );
+    expect(row?.grants.every((entry) => entry.revokedAt !== null)).toBe(true);
+  });
+
+  // AC 10-25
+  it("registers nothing when one of the workspaces isn't the member's", async () => {
+    const bob = await tracker.identity("bob");
+    const bobs = await tracker.createWorkspace(bob, "bobs");
+    const { pairingId, did } = await claimed();
+    await tracker.renown.issue(alice.wallet, did, "issueyard-mcp");
+    const result = await tracker.call(
+      APPROVE,
+      {
+        input: {
+          pairingId,
+          fingerprint: fingerprint(did),
+          grants: [...grantsOf(workspace), ...grantsOf(bobs)],
+        },
+      },
+      alice,
+    );
+    expect(result.errors[0]?.extensions?.code).toBe("NOT_FOUND");
+    expect((await listAgents(alice)).map((row) => row.appKey)).not.toContain(
+      did,
+    );
+  });
+
+  // AC 10-25
+  it("renews every workspace of an agent with one approval, and a renewal can't change them", async () => {
+    const renewed = await pairAgent(tracker, workspace, alice, {
+      label: "Claude Code on renewing",
+      also: [second],
+    });
+    agents.push(renewed);
+    const open = async () => {
+      const response = await memberFetch(tracker, alice, "agents/pairings", {
+        body: { agentId: renewed.agentId },
+      });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { pairingId: string }).pairingId;
+    };
+    const withGrants = await tracker.call(
+      APPROVE,
+      {
+        input: {
+          pairingId: await open(),
+          fingerprint: fingerprint(renewed.did),
+          grants: grantsOf(third),
+        },
+      },
+      alice,
+    );
+    expect(withGrants.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
+    const renewal = await tracker.call<{ approveAgent: { id: string }[] }>(
+      APPROVE,
+      {
+        input: {
+          pairingId: await open(),
+          fingerprint: fingerprint(renewed.did),
+        },
+      },
+      alice,
+    );
+    expect(renewal.errors).toEqual([]);
+    expect(renewal.data?.approveAgent).toHaveLength(2);
+  });
+});
+
 describe("pairing codes", () => {
   // AC 14-15
   it("are spent after one use, and the 21st wrong code from one address in an hour gets 429", async () => {
-    const { code } = await openPairing(tracker, workspace, alice);
+    const { code } = await openPairing(tracker, alice);
     const did = (await agentCrypto()).crypto.did;
     const url = serverUrl(tracker);
     const first = await claimPairing(url, {

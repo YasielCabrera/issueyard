@@ -1,7 +1,7 @@
-/** Settings → Agents and the pairing dialog (10 "Pairing", "Expiry and revocation"). */
+/** Account → Your agents, Workspace → Agents and pairing (10 "Pairing", "Expiry and revocation"). */
 export const agentStrings = {
   "settings.agents.description":
-    "Agents act for a member with a key of their own. Pair one machine per workspace with issueyard-mcp.",
+    "Agents that act for members in this workspace. To pair an agent or change what it may do, go to Account → Your agents.",
   "settings.agents.list": "Your workspace's agents",
   "settings.agents.empty": "No agent is paired with this workspace.",
   "settings.agents.authorize": "Authorize agent",
@@ -21,11 +21,10 @@ export const agentStrings = {
   "settings.agents.code": "Pairing code",
   "settings.agents.command":
     "Run this where the agent runs, then type the code:",
-  "settings.agents.pairCommand":
-    "npx issueyard-mcp pair {server} --workspace {slug}",
+  "settings.agents.pairCommand": "npx issueyard-mcp pair {server}",
   "settings.agents.waiting": "Waiting for the command to run…",
   "settings.agents.request":
-    "{label} (…{fingerprint}) wants to act for you in {workspace}.",
+    "{label} (…{fingerprint}) wants to act for you in {workspaces}.",
   "settings.agents.fingerprint": "Fingerprint the command printed",
   "settings.agents.fingerprintHint":
     "Type the 8 characters the command printed. Approve only when they match.",
@@ -44,4 +43,27 @@ export const agentStrings = {
   "settings.agents.revoked": "Revoked",
   "settings.agents.renew": "Renew",
   "settings.agents.revoke": "Revoke",
+
+  "settings.myAgents.description":
+    "Pair an agent once, then choose what it may do in each workspace.",
+  "settings.myAgents.server": "Agents pair with {server}.",
+  "settings.myAgents.noServer":
+    "No Switchboard to pair with. Connect to one first.",
+  "settings.myAgents.list": "Paired agents",
+  "settings.myAgents.empty": "You haven't paired an agent yet.",
+  "settings.myAgents.workspaces": "Workspaces",
+  "settings.myAgents.workspacesHint":
+    "The agent acts for you only in the workspaces you pick.",
+  "settings.myAgents.owned": "Workspaces I own",
+  "settings.myAgents.selectAll": "Select all",
+  "settings.myAgents.selectNone": "Select none",
+  "settings.myAgents.noWorkspaces":
+    "You aren't a member of a workspace on this Switchboard.",
+  "settings.myAgents.key": "Key …{fingerprint}",
+  "settings.myAgents.revokeAll": "Revoke everywhere",
+  "settings.myAgents.remove": "Remove",
+  "settings.myAgents.removed": "Removed",
+  "settings.myAgents.unknownWorkspace": "A workspace you can no longer open",
+  "settings.myAgents.add": "Add to workspace",
+  "settings.myAgents.loadFailed": "Your agents didn't load. {reason}",
 } as const;

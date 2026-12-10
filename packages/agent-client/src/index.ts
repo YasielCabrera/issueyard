@@ -4,7 +4,9 @@ export {
   attachmentPathError,
   CLIENT_NAME,
   fingerprint,
+  refreshWorkspaces,
   toolError,
+  WORKSPACE_HEADER,
   type CallContext,
   type ToolResult,
 } from "./client.js";
@@ -32,9 +34,11 @@ export {
 } from "./schema.js";
 export {
   configDir,
-  loadConnection,
+  loadConnections,
+  loadWorkspace,
   pairedWorkspaces,
   saveConnection,
+  type AgentWorkspace,
   type Connection,
   type StoreOptions,
 } from "./store.js";

@@ -332,9 +332,9 @@ Until the owner signs `SET_SWITCHBOARD`, **Cancel** calls `moveWorkspace` with p
 
 Agents need keys of their own, whatever MCP client they run in, so their changes are attributed and revocable:
 
-1. In Issueyard, a member opens **Settings → Agents → Authorize agent** and gets a one-time pairing code.
+1. In Issueyard, a member opens **Settings → Your agents → Authorize agent** (an account section), picks the workspaces the agent may work in with what it may do in each, and gets a one-time pairing code.
 2. The agent generates a `did:key`. The member approves the delegation in Renown, the same authorization `ph login` asks for when it delegates the CLI's key ([10](10-agent-api.md#pairing)).
-3. Issueyard registers the key in `workspace.agents` with a label ("Claude Code on alice-laptop"), an access level and the GitHub switch (`approveAgent` on the owner).
+3. Issueyard registers the key in `workspace.agents` of each chosen workspace with a label ("Claude Code on alice-laptop"), and that workspace's access level and GitHub switch (`approveAgent` on the owner). The member can later add workspaces, change them or remove the agent from one without pairing again.
 4. The agent calls the MCP server with a bearer token minted for that key and pre-signs its operations, so the Switchboard stores them as the agent's, not its own. The full pairing flow, access levels and renewal are in [10](10-agent-api.md).
 
 A guest can't pair an agent, because `approveAgent` needs the member role. A "guest's agent" is therefore a member's agent after the member was demoted to guest.

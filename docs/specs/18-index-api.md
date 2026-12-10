@@ -403,7 +403,8 @@ type SwitchboardRef { address: EthereumAddress appKey: String! url: URL }
 type MoveStatus { phase: MovePhase! switchboard: SwitchboardRef pendingOperations: Int! error: String }
 input SetRoleInput { workspaceId: PHID! address: EthereumAddress! role: Role! projectIds: [PHID!] }   # projectIds: restricted projects the member may read; null leaves them as they are
 input CreateInviteInput { workspaceId: PHID! role: Role! projectIds: [PHID!] expiresInDays: Int! = 7 maxUses: Int! = 1 }   # 1–30 days, 1–100 uses
-input ApproveAgentInput { workspaceId: PHID! pairingId: ID! fingerprint: String! }
+input AgentGrantInput { workspaceId: PHID! access: AgentAccess! mayPostToGitHub: Boolean! defaultProjectId: PHID }
+input ApproveAgentInput { pairingId: ID! fingerprint: String! grants: [AgentGrantInput!] }   # grants: the workspaces of a new agent; none for a renewal
 input AddGitHubConnectionInput { workspaceId: PHID! id: OID! grantId: ID! }       # grantId: a token grant the caller completed through the GitHub routes of 08
 type GitHubConnectionInfo { id: OID! host: String! kind: GitHubAuthKind! accountLogin: String! ownerAddress: EthereumAddress! createdAt: DateTime! }
 enum NotificationBulkKind { READ COMPLETED_ISSUES }
@@ -442,7 +443,8 @@ type Mutation {
   acceptInvite(token: String!): OwnerMembership!
 
   # Agents and GitHub (owner)
-  approveAgent(input: ApproveAgentInput!): AgentInfo!
+  approveAgent(input: ApproveAgentInput!): [AgentInfo!]!            # one per workspace the agent works in
+  grantAgent(agentId: OID!, grant: AgentGrantInput!): AgentInfo!
   revokeAgent(workspaceId: PHID!, agentId: OID!): Boolean!
   addGitHubConnection(input: AddGitHubConnectionInput!): GitHubConnectionInfo!
   removeGitHubConnection(workspaceId: PHID!, id: OID!): Boolean!
@@ -493,8 +495,9 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `createInvite` | Role, projects, expiry, uses | Admin; an owner for an owner invite | Stores the token's hash and returns the invite with its `url`, once. | `ROLE_UNAVAILABLE`, `PROJECT_NOT_FOUND`, `LIMIT_EXCEEDED` | M8 |
 | `revokeInvite` | Invite id | Admin | Marks it revoked. | `INVITE_NOT_FOUND` | M8 |
 | `acceptInvite` | Token | Any signed-in account; on a hosted owner no allowlist applies | Adds the caller to the rosters and writes the profile ([04](04-identity-and-access.md#invitations)). A caller who is already a member gets their membership and spends no use. | `INVITE_INVALID`, `INVITE_EXPIRED`, `INVITE_SPENT` | M8 |
-| `approveAgent` | Pairing id, key fingerprint | The member who made the pairing code | Checks the delegation, then `REGISTER_AGENT`, or `UPDATE_AGENT` for a renewal ([10](10-agent-api.md#pairing)). | `PAIRING_NOT_FOUND`, `PAIRING_EXPIRED`, `FINGERPRINT_MISMATCH`, `DELEGATION_MISSING`, `DUPLICATE_AGENT_KEY` | M4 |
-| `revokeAgent` | Agent id | The agent's member, or an admin | `REVOKE_AGENT`, `invalidateCredential`, drops prepared batches. | `AGENT_NOT_FOUND` | M4 |
+| `approveAgent` | Pairing id, key fingerprint, and for a new agent its grants: workspace, access level, GitHub switch, default project | The member who made the pairing code, a member of every granted workspace this Switchboard owns | Checks the delegation, then `REGISTER_AGENT` under one agent id in each granted workspace, or `UPDATE_AGENT` with the new expiry in every workspace that still grants a renewed agent ([10](10-agent-api.md#pairing)). | `PAIRING_NOT_FOUND`, `PAIRING_EXPIRED`, `FINGERPRINT_MISMATCH`, `DELEGATION_MISSING`, `DUPLICATE_AGENT_KEY`, `AGENT_NOT_FOUND`, `INVALID_INPUT` | M4 |
+| `grantAgent` | Agent id, one grant | The agent's member, a member of the granted workspace this Switchboard owns | `REGISTER_AGENT` with the agent's key and id in a workspace it doesn't work in yet, after checking the delegation; `UPDATE_AGENT` with the grant's access level, GitHub switch and default project in one it works in ([10](10-agent-api.md#pairing)). | `AGENT_NOT_FOUND`, `AGENT_REVOKED`, `DELEGATION_MISSING`, `DUPLICATE_AGENT_KEY` | M4 |
+| `revokeAgent` | Workspace id, agent id | The agent's member, or an admin | `REVOKE_AGENT` in that workspace, `invalidateCredential`, drops the agent's prepared batches there. | `AGENT_NOT_FOUND` | M4 |
 | `addGitHubConnection` | Connection id, grant id | Any member, for a grant they completed; an admin for an app installation | `ADD_GITHUB_CONNECTION` with host, kind, login and `secretRef` taken from the grant ([08](08-github-sync.md#authentication)). No token travels in GraphQL. | `GRANT_NOT_FOUND`, `DUPLICATE_CONNECTION` | M3 |
 | `removeGitHubConnection` | Connection id | The connection's owner, or an admin | `REMOVE_GITHUB_CONNECTION`; drops the token when no other connection uses it. Repositories bound through it pause ([08](08-github-sync.md#authentication)). | `CONNECTION_NOT_FOUND` | M3 |
 | `clearDeadLetter` | Remote name, dead letter id | An address in `ADMINS` | `this.syncManager.clearDeadLetter` ([14 §10](14-security.md#10-sync-safety)). | `DEAD_LETTER_NOT_FOUND` | M1: Q17 found the dead-letter model, which [05](05-issues.md#changes-that-didnt-apply) needs |

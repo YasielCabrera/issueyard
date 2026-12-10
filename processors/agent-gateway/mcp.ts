@@ -1,7 +1,9 @@
 /**
  * The MCP route (10 "MCP server"): Streamable HTTP at
  * `/api/issueyard/mcp`, answering each JSON-RPC request with one JSON
- * response. One session serves one workspace for one agent key.
+ * response. One session serves one workspace for one agent key; a key may
+ * work in several workspaces, and the bridge names one in
+ * `X-Issueyard-Workspace`.
  */
 import type { RouteUser } from "@powerhousedao/shared/processors";
 import { generateId } from "document-model";
@@ -21,9 +23,10 @@ import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
 import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
 import { commitBatch } from "./writes.js";
-import { loadWorkspace } from "./world.js";
+import { loadWorkspace, type WorkspaceRecord } from "./world.js";
 
 const MAX_BODY = 1024 * 1024;
+const WORKSPACE_HEADER = "x-issueyard-workspace";
 const PROTOCOL = "2025-06-18";
 
 type Rpc = {
@@ -125,21 +128,39 @@ function contextOf(meta: Record<string, unknown> | undefined) {
 }
 
 /**
- * The workspace a key is registered in: from the index's `agents` rows, or,
- * in the moment before the index has an agent approveAgent just registered,
- * from the documents of the workspaces this Switchboard owns.
+ * The workspace a key works in: the one the bridge named, else the only
+ * one. From the index's `agents` rows, or, in the moment before the index
+ * has an agent approveAgent or grantAgent just registered, from the
+ * documents of the workspaces this Switchboard owns.
  */
 async function workspaceOfKey(
   deps: GatewayDeps,
   appKey: string,
   hostKey: string | undefined,
-) {
-  const row = await deps.index
+  wanted: string | undefined,
+): Promise<WorkspaceRecord | "ambiguous" | undefined> {
+  let query = deps.index
     .selectFrom("agents")
     .select(["workspace_id"])
-    .where("app_key", "=", appKey)
-    .executeTakeFirst();
-  if (row) return loadWorkspace(deps.read, deps.index, row.workspace_id);
+    .where("app_key", "=", appKey);
+  if (wanted) query = query.where("workspace_id", "=", wanted);
+  const rows = await query.execute();
+  if (rows.length > 1) {
+    const unrevoked = await deps.index
+      .selectFrom("agents")
+      .select(["workspace_id"])
+      .where("app_key", "=", appKey)
+      .where("revoked_at", "is", null)
+      .execute();
+    if (unrevoked.length > 1) return "ambiguous";
+    return loadWorkspace(
+      deps.read,
+      deps.index,
+      (unrevoked[0] ?? rows[0]).workspace_id,
+    );
+  }
+  if (rows.length === 1)
+    return loadWorkspace(deps.read, deps.index, rows[0].workspace_id);
   if (!hostKey) return undefined;
   const owned = await deps.index
     .selectFrom("workspaces")
@@ -147,6 +168,7 @@ async function workspaceOfKey(
     .where("bot_app_key", "=", hostKey)
     .execute();
   for (const { id } of owned) {
+    if (wanted && id !== wanted) continue;
     const workspace = await loadWorkspace(deps.read, deps.index, id);
     if (workspace?.agents.some((entry) => entry.appKey === appKey))
       return workspace;
@@ -168,17 +190,30 @@ async function resolveSession(
   deps: GatewayDeps,
   user: RouteUser,
   hostKey: string | undefined,
+  wanted: string | undefined,
   now: Date,
 ): Promise<Resolved> {
   const address = user.address.toLowerCase();
-  const workspace = await workspaceOfKey(deps, user.appKey, hostKey);
+  const found = await workspaceOfKey(deps, user.appKey, hostKey, wanted);
+  if (found === "ambiguous")
+    return {
+      reply: rpcError(
+        null,
+        -32001,
+        "This agent works in several workspaces. Start issueyard-mcp serve with --workspace.",
+        400,
+      ),
+    };
+  const workspace = found;
   const agent = workspace?.agents.find((entry) => entry.appKey === user.appKey);
   if (!workspace || !agent || agent.onBehalfOf !== address)
     return {
       reply: rpcError(
         null,
         -32001,
-        "This key isn't paired with a workspace on this server. Run issueyard-mcp pair.",
+        wanted
+          ? "This agent may not work in that workspace. Add it in Settings → Your agents."
+          : "This key isn't paired with a workspace on this server. Run issueyard-mcp pair.",
         403,
       ),
     };
@@ -257,7 +292,10 @@ export async function handleMcp(
     return;
   }
   const authorization = req.headers.authorization;
-  send(res, await answer(message, { ...input, authorization }));
+  const named = req.headers[WORKSPACE_HEADER];
+  const wanted =
+    typeof named === "string" && named.trim() ? named.trim() : undefined;
+  send(res, await answer(message, { ...input, authorization, wanted }));
 }
 
 async function answer(
@@ -267,6 +305,7 @@ async function answer(
     user: RouteUser | undefined;
     hostKey: string | undefined;
     authorization?: string;
+    wanted?: string;
   },
 ): Promise<Reply> {
   const { deps } = input;
@@ -286,6 +325,7 @@ async function answer(
     deps,
     input.user as RouteUser,
     input.hostKey,
+    input.wanted,
     now,
   );
   if ("reply" in resolved)
@@ -408,6 +448,7 @@ async function commit(
   if (shape) return fail(invalid(shape.field, shape.message));
   const committed = await commitBatch(deps.db, deps, {
     prepareId: String(args.prepareId),
+    workspaceId: session.workspace.id,
     signer: {
       address: session.agent.onBehalfOf,
       appKey: session.agent.appKey,

@@ -11,11 +11,7 @@
 import { Account } from "../../document-models/account/index.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
-import {
-  dropBatches,
-  gateway,
-  revokedAgentKeys,
-} from "../../processors/agent-gateway/index.js";
+import { agentRevokedIn } from "../../processors/agent-gateway/index.js";
 import {
   releaseKey,
   releaseSlug,
@@ -367,11 +363,7 @@ async function revokeAgents(
         Workspace.actions.revokeAgent({ id: agent.id, at: at(context) }),
       ),
     );
-  const { db } = await gateway();
-  for (const agent of agents) {
-    revokedAgentKeys().add(agent.appKey);
-    await dropBatches(db, agent.appKey);
-  }
+  for (const agent of agents) await agentRevokedIn(agent.appKey, workspaceId);
 }
 
 const VIEW = "issueyard/view";

@@ -124,16 +124,29 @@
     },
     {
       "code": "DUPLICATE_AGENT_KEY",
-      "raisedBy": ["REGISTER_AGENT", "approveAgent"],
+      "raisedBy": ["REGISTER_AGENT", "approveAgent", "grantAgent"],
       "sentence": {
         "en": "This agent key is already registered."
       }
     },
     {
       "code": "AGENT_NOT_FOUND",
-      "raisedBy": ["UPDATE_AGENT", "REVOKE_AGENT", "revokeAgent"],
+      "raisedBy": [
+        "UPDATE_AGENT",
+        "REVOKE_AGENT",
+        "approveAgent",
+        "grantAgent",
+        "revokeAgent"
+      ],
       "sentence": {
         "en": "This agent isn't registered in the workspace."
+      }
+    },
+    {
+      "code": "AGENT_REVOKED",
+      "raisedBy": ["grantAgent"],
+      "sentence": {
+        "en": "This agent was removed from that workspace. Pair a new agent to work there."
       }
     },
     {
@@ -1144,7 +1157,7 @@
     },
     {
       "code": "DELEGATION_MISSING",
-      "raisedBy": ["approveAgent"],
+      "raisedBy": ["approveAgent", "grantAgent"],
       "sentence": {
         "en": "The agent's key isn't delegated by your account yet."
       }

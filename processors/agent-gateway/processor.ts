@@ -7,8 +7,6 @@ import type { OperationWithContext } from "document-model";
 import { IndexWatch } from "./lag.js";
 import { up } from "./migrations.js";
 import type { DB } from "./schema.js";
-import { revokedAgentKeys } from "./revoked.js";
-import { dropBatches } from "./writes.js";
 
 /**
  * Holds the pairing, call and prepared-write tables; the routes do the
@@ -18,15 +16,21 @@ import { dropBatches } from "./writes.js";
  */
 export class AgentGateway extends RelationalDbProcessor<DB> {
   private readonly watch: IndexWatch;
+  private readonly revoked?: (
+    appKey: string,
+    workspaceId: string,
+  ) => Promise<void>;
 
   constructor(
     namespace: string,
     filter: ProcessorFilter,
     relationalDb: IRelationalDb<DB>,
     driveId: string,
+    revoked?: (appKey: string, workspaceId: string) => Promise<void>,
   ) {
     super(namespace, filter, relationalDb, driveId);
     this.watch = new IndexWatch(driveId);
+    this.revoked = revoked;
   }
 
   override async onOperations(
@@ -51,9 +55,7 @@ export class AgentGateway extends RelationalDbProcessor<DB> {
           ).state?.global?.agents
         : undefined;
       const appKey = agents?.find((agent) => agent.id === id)?.appKey;
-      if (!appKey) continue;
-      revokedAgentKeys().add(appKey);
-      await dropBatches(this.relationalDb, appKey);
+      if (appKey) await this.revoked?.(appKey, entry.context.documentId);
     }
   }
 

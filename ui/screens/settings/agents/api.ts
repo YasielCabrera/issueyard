@@ -1,8 +1,8 @@
 /**
- * What Settings → Agents asks the workspace's owner Switchboard and Renown
- * (10 "Pairing"): the member's pairing routes, the agents query and the
- * approve and revoke mutations, and the Renown approval that delegates the
- * agent's key to the member.
+ * What Account → Your agents and Workspace → Agents ask the Switchboard and
+ * Renown (10 "Pairing"): the member's agents and pairing routes, the agents
+ * query, the approve, grant and revoke mutations, and the Renown approval
+ * that delegates the agent's key to the member.
  */
 import { clientVersionHeaders } from "../../../lib/client-gate.js";
 import { IndexApiError, refuseWhenOutdated } from "../../../lib/index-api.js";
@@ -23,31 +23,72 @@ export type PairingState = {
 
 export type AgentUse = { id: string; lastUsedAt: string | null };
 
-export type NewPairing = {
-  label: string;
-  access: "read-only" | "issues";
+export type AgentAccess = "read-only" | "issues";
+
+/** What an agent may do in one workspace. */
+export type AgentGrant = {
+  workspaceId: string;
+  access: AgentAccess;
   mayPostToGitHub: boolean;
   defaultProjectId: string | null;
 };
 
+export type GrantState = AgentGrant & {
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+};
+
+export type MyAgent = {
+  id: string;
+  label: string;
+  appKey: string;
+  client: string | null;
+  expiresAt: string | null;
+  grants: GrantState[];
+};
+
+/** A workspace the Switchboard owns where the member may grant an agent. */
+export type GrantableWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  role: "owner" | "admin" | "member";
+  projects: { id: string; key: string; name: string }[];
+};
+
+export type MyAgents = {
+  workspaces: GrantableWorkspace[];
+  agents: MyAgent[];
+};
+
 export interface AgentsApi {
+  /** The member's agents and the workspaces they may grant them. */
+  mine(): Promise<MyAgents>;
   /** `lastUsedAt` per agent; empty where the owner can't say. */
   usage(workspaceId: string): Promise<AgentUse[]>;
+  /** A pairing for a new agent, or for renewing one of the member's. */
   open(
-    workspaceId: string,
-    pairing: NewPairing | { agentId: string },
+    pairing: { label: string } | { agentId: string },
   ): Promise<{ pairingId: string; code: string }>;
   pairing(pairingId: string): Promise<PairingState>;
   reject(pairingId: string): Promise<void>;
   /** The member delegates `did` to their address in Renown. */
   delegate(did: string): Promise<void>;
+  /** `grants` for a new agent; none for a renewal. */
   approve(input: {
-    workspaceId: string;
     pairingId: string;
     fingerprint: string;
+    grants?: AgentGrant[];
   }): Promise<void>;
+  /** Adds the agent to a workspace, or changes what it may do there. */
+  grant(agentId: string, grant: AgentGrant): Promise<void>;
   revoke(workspaceId: string, agentId: string): Promise<void>;
 }
+
+const grantInput = (grant: AgentGrant) => ({
+  ...grant,
+  access: grant.access === "read-only" ? "READ_ONLY" : "ISSUES",
+});
 
 const RENOWN_WAIT_MS = 10 * 60 * 1000;
 
@@ -119,6 +160,7 @@ export function httpAgentsApi(options: {
     return body.data;
   }
   return {
+    mine: () => route("agents/mine"),
     async usage(workspaceId) {
       const data = await graphql<{ agents: AgentUse[] }>(
         "query ($workspaceId: PHID!) { agents(workspaceId: $workspaceId) { id lastUsedAt } }",
@@ -126,8 +168,7 @@ export function httpAgentsApi(options: {
       );
       return data.agents;
     },
-    open: (workspaceId, pairing) =>
-      route("agents/pairings", { workspaceId, ...pairing }),
+    open: (pairing) => route("agents/pairings", pairing),
     pairing: (pairingId) =>
       route(`agents/pairings/${encodeURIComponent(pairingId)}`),
     async reject(pairingId) {
@@ -166,10 +207,18 @@ export function httpAgentsApi(options: {
         "Renown didn't approve the key in time.",
       );
     },
-    async approve(input) {
+    async approve({ grants, ...input }) {
       await graphql(
         "mutation ($input: ApproveAgentInput!) { approveAgent(input: $input) { id } }",
-        { input },
+        {
+          input: grants ? { ...input, grants: grants.map(grantInput) } : input,
+        },
+      );
+    },
+    async grant(agentId, grant) {
+      await graphql(
+        "mutation ($agentId: OID!, $grant: AgentGrantInput!) { grantAgent(agentId: $agentId, grant: $grant) { id } }",
+        { agentId, grant: grantInput(grant) },
       );
     },
     async revoke(workspaceId, agentId) {

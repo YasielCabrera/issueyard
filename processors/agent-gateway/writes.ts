@@ -175,6 +175,7 @@ export async function commitBatch(
   deps: { read: ReadApi; dispatch: IProcessorDispatch },
   input: {
     prepareId: string;
+    workspaceId: string;
     signer: Signer;
     items: { id?: string; signature: string }[];
     now: Date;
@@ -185,7 +186,12 @@ export async function commitBatch(
     .selectAll()
     .where("prepare_id", "=", input.prepareId)
     .executeTakeFirst();
-  if (!row || row.agent_app_key !== input.signer.appKey) return expiredBatch();
+  if (
+    !row ||
+    row.agent_app_key !== input.signer.appKey ||
+    row.workspace_id !== input.workspaceId
+  )
+    return expiredBatch();
   const body = parsed<BatchBody>(row.items);
   if (row.committed_at) {
     const age = input.now.getTime() - new Date(row.committed_at).getTime();
@@ -320,14 +326,16 @@ export function appliedAndFailed(outcomes: Outcome[]) {
   };
 }
 
-/** Drops a revoked key's prepared batches (10 "Expiry and revocation"). */
+/** Drops a revoked agent's prepared batches in one workspace (10 "Expiry and revocation"). */
 export async function dropBatches(
   db: Kysely<DB>,
   appKey: string,
+  workspaceId: string,
 ): Promise<void> {
   await db
     .deleteFrom("prepared_writes")
     .where("agent_app_key", "=", appKey)
+    .where("workspace_id", "=", workspaceId)
     .where("committed_at", "is", null)
     .execute();
 }

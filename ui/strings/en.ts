@@ -116,6 +116,7 @@ export const en = {
   "settings.desktopNotifications": "Desktop notifications",
   "settings.home": "Home",
   "settings.devices": "Devices",
+  "settings.myAgents": "Your agents",
   "settings.about": "About",
   "settings.statuses": "Statuses",
   "settings.labels": "Labels",

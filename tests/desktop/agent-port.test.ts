@@ -17,8 +17,10 @@ import {
   AgentClient,
   claimPairing,
   fingerprint,
+  loadConnections,
   pollPairing,
   saveConnection,
+  type Connection,
 } from "../../packages/agent-client/src/index.ts";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import {
@@ -106,7 +108,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           renownUrl: renown.url,
         };
         let stack = await startDesktopStack(ports);
-        let connection;
+        let connection: Connection | undefined;
         let keys;
         try {
           const token = await owner.bearerToken();
@@ -162,10 +164,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
                 [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
                 authorization: `Bearer ${token}`,
               },
-              body: JSON.stringify({
-                workspaceId: createWorkspace.workspaceId,
-                label: "Claude Code on desk",
-              }),
+              body: JSON.stringify({ label: "Claude Code on desk" }),
             },
           );
           expect(pairings.status).toBe(201);
@@ -200,24 +199,32 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
             `,
             {
               input: {
-                workspaceId: createWorkspace.workspaceId,
                 pairingId,
                 fingerprint: fingerprint(generated.crypto.did),
+                grants: [
+                  {
+                    workspaceId: createWorkspace.workspaceId,
+                    access: "ISSUES",
+                    mayPostToGitHub: false,
+                  },
+                ],
               },
             },
           );
           const poll = await pollPairing(stack.switchboardUrl, pairingId);
           if (poll.status !== "approved") throw new Error(poll.status);
-          connection = {
-            serverUrl: stack.switchboardUrl,
-            workspace: poll.workspace,
-            agentId: poll.agentId,
-            address: poll.address,
-            access: poll.access,
-            projects: poll.projects,
-            pairedAt: new Date().toISOString(),
-          };
-          await saveConnection({ configDir }, connection, keys);
+          await saveConnection(
+            { configDir },
+            {
+              serverUrl: stack.switchboardUrl,
+              agentId: poll.agentId,
+              address: poll.address,
+              workspaces: poll.workspaces,
+              pairedAt: new Date().toISOString(),
+            },
+            keys,
+          );
+          [connection] = loadConnections({ configDir });
         } finally {
           await stack.stop();
         }
@@ -246,7 +253,8 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           expect(stack.switchboardUrl).toBe(connection.serverUrl);
           const client = await AgentClient.open(
             { configDir },
-            { ...connection, key: keys },
+            connection,
+            connection.workspaces[0],
           );
           const answer = await client.callTool("iy_workspace_get", {});
           expect(answer.isError).toBeFalsy();

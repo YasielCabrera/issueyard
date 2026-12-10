@@ -1,0 +1,237 @@
+// Account → Your agents (10 "Pairing", criterion 25) on the desktop host:
+// one agent paired through the product and the real `issueyard-mcp pair`
+// works in two workspaces, keeps a separate access level in each, and once
+// removed from one stops there while the other keeps working. Workspace →
+// Agents lists it without pairing anything.
+import type { Page } from "@playwright/test";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import {
+  AgentClient,
+  loadConnections,
+} from "../../../packages/agent-client/src/index.js";
+import { t } from "../../../ui/strings/index.js";
+import { projectRoot } from "../../desktop/stack.js";
+import { expect, test } from "./fixture.js";
+import { firstProject, onboard } from "./product.js";
+
+test.use({ desktopOptions: { renownOnline: true, name: "agents" } });
+
+const SCREENS = path.join(projectRoot, ".ph", "screens", "agents");
+const BIN = path.join(projectRoot, "packages/mcp-bridge/bin.mjs");
+const LABEL = "Claude Code on e2e-laptop";
+
+async function createWorkspace(page: Page, name: string) {
+  await page.getByRole("button", { name: t("switcher.open") }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("switcher.create") })
+    .click();
+  const dialog = page.getByRole("dialog", { name: t("switcher.createTitle") });
+  await dialog.getByLabel(t("onboarding.workspace.name")).fill(name);
+  await dialog
+    .getByRole("button", { name: t("onboarding.workspace.create") })
+    .click();
+  await page.waitForURL(new RegExp(`/${name.toLowerCase()}$`));
+}
+
+/** Runs `issueyard-mcp pair` with the code; resolves the fingerprint it prints, then its exit. */
+function pair(serverUrl: string, code: string, configDir: string) {
+  const child = spawn(
+    process.execPath,
+    [
+      BIN,
+      "pair",
+      serverUrl,
+      "--code",
+      code,
+      "--config-dir",
+      configDir,
+      "--poll-ms",
+      "300",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+  const fingerprint = new Promise<string>((resolve, reject) => {
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+      const shown = /fingerprint is (\S{8})\./.exec(stderr);
+      if (shown) resolve(shown[1]);
+    });
+    child.on("close", () => reject(new Error(`pair exited: ${stderr}`)));
+  });
+  const exited = new Promise<number | null>((resolve) =>
+    child.on("close", resolve),
+  );
+  return {
+    fingerprint,
+    exited,
+    stdout: () => stdout,
+    stderr: () => stderr,
+    kill: () => child.kill(),
+  };
+}
+
+test(
+  "one agent paired under Your agents works in two workspaces, with an access level in each, and stops only where it was removed",
+  { tag: "@slow" },
+  async ({ page, desktop }) => {
+    test.setTimeout(240_000);
+    const configDir = mkdtempSync(path.join(tmpdir(), "iy-e2e-agent-"));
+    try {
+      await onboard(page, "owner", "Acme");
+      await firstProject(page, "Tracker", "IY");
+      await createWorkspace(page, "Beta");
+      await firstProject(page, "Operations", "OPS");
+
+      // The account section, not the workspace one, pairs agents.
+      await page.goto("/beta/settings/agents");
+      await expect(page.getByRole("main")).toContainText(
+        t("settings.agents.description"),
+      );
+      await expect(
+        page.getByRole("button", { name: t("settings.agents.authorize") }),
+      ).toHaveCount(0);
+
+      await page.goto("/acme/settings/my-agents");
+      await page
+        .getByRole("button", { name: t("settings.agents.authorize") })
+        .click();
+      await page.getByLabel(t("settings.agents.label")).fill(LABEL);
+      await page
+        .getByRole("button", { name: t("settings.myAgents.owned") })
+        .click();
+      await expect(page.getByRole("checkbox", { name: "Acme" })).toBeChecked();
+      await expect(page.getByRole("checkbox", { name: "Beta" })).toBeChecked();
+      await expect(
+        page.getByRole("button", { name: t("settings.agents.create") }),
+      ).toBeEnabled();
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: path.join(SCREENS, "authorize-form.png") });
+      await page
+        .getByRole("button", { name: t("settings.agents.create") })
+        .click();
+      const code = (await page.getByTestId("pairing-code").textContent())!;
+      await expect(page.getByRole("main")).toContainText(
+        `npx issueyard-mcp pair ${desktop.stack.switchboardUrl}`,
+      );
+
+      const bridge = pair(desktop.stack.switchboardUrl, code.trim(), configDir);
+      try {
+        const fingerprint = await bridge.fingerprint;
+        await expect(page.getByRole("main")).toContainText(
+          t("settings.agents.request", {
+            label: LABEL,
+            fingerprint,
+            workspaces: "Acme and Beta",
+          }),
+        );
+        await page
+          .getByLabel(t("settings.agents.fingerprint"))
+          .fill(fingerprint);
+        const [renownTab] = await Promise.all([
+          page.context().waitForEvent("page"),
+          page
+            .getByRole("button", { name: t("settings.agents.approve") })
+            .click(),
+        ]);
+        await renownTab
+          .getByRole("button", { name: "Approve as owner" })
+          .click();
+        await expect(
+          renownTab.getByRole("heading", { name: "Approved" }),
+        ).toBeVisible();
+        await renownTab.close();
+        await expect(page.getByRole("main")).toContainText(
+          t("settings.agents.approved", { label: LABEL }),
+        );
+        expect(await bridge.exited, bridge.stderr()).toBe(0);
+      } finally {
+        bridge.kill();
+      }
+      expect(JSON.parse(bridge.stdout())).toMatchObject({
+        mcpServers: {
+          issueyard: { args: expect.arrayContaining(["serve", "--workspace"]) },
+        },
+      });
+
+      const [connection] = loadConnections({ configDir });
+      expect(connection.workspaces.map((entry) => entry.slug).sort()).toEqual([
+        "acme",
+        "beta",
+      ]);
+      const clientFor = (slug: string) =>
+        AgentClient.open(
+          { configDir },
+          connection,
+          connection.workspaces.find((entry) => entry.slug === slug)!,
+        );
+      const acme = await clientFor("acme");
+      const beta = await clientFor("beta");
+      for (const [client, slug] of [
+        [acme, "acme"],
+        [beta, "beta"],
+      ] as const)
+        expect(
+          (await client.callTool("iy_workspace_get", {})).structuredContent,
+        ).toMatchObject({ slug });
+
+      // Read-only in Beta only.
+      await page.reload();
+      const agent = page.getByRole("group", { name: LABEL });
+      const betaGrant = agent.getByRole("group", { name: "Beta" });
+      await betaGrant.getByLabel(t("settings.agents.access")).click();
+      await page
+        .getByRole("option", { name: t("settings.agents.access.readOnly") })
+        .click();
+      await expect(async () => {
+        const write = await beta.callTool("iy_issue_create", {
+          title: "Read-only here",
+          project: "OPS",
+        });
+        expect(write.structuredContent).toMatchObject({
+          code: "denied",
+          details: { reason: "access_level" },
+        });
+      }).toPass({ timeout: 20_000 });
+      const allowed = await acme.callTool("iy_issue_create", {
+        title: "Written by the agent",
+        project: "IY",
+      });
+      expect(allowed.isError).toBeFalsy();
+      await page.screenshot({ path: path.join(SCREENS, "your-agents.png") });
+
+      // Removed from Acme, it stops there and keeps working in Beta.
+      await agent
+        .getByRole("group", { name: "Acme" })
+        .getByRole("button", { name: t("settings.myAgents.remove") })
+        .click();
+      await expect(agent.getByRole("group", { name: "Acme" })).toContainText(
+        t("settings.myAgents.removed"),
+      );
+      await expect(async () => {
+        const after = await acme.callTool("iy_workspace_get", {});
+        expect(after.structuredContent).toMatchObject({
+          code: "denied",
+          details: { reason: "revoked" },
+        });
+      }).toPass({ timeout: 20_000 });
+      expect(
+        (await beta.callTool("iy_workspace_get", {})).structuredContent,
+      ).toMatchObject({ slug: "beta" });
+
+      await page.goto("/beta/settings/agents");
+      await expect(page.getByTestId("agent-row")).toContainText(LABEL);
+      await page.screenshot({
+        path: path.join(SCREENS, "workspace-agents.png"),
+      });
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
+  },
+);

@@ -1,4 +1,6 @@
 import type { IRelationalDb } from "@powerhousedao/reactor-browser";
+import { namespaceSchemaOf } from "@powerhousedao/shared/processors";
+import { sql } from "kysely";
 
 /**
  * The agent gateway's Switchboard-private tables (03 "Switchboard-private
@@ -17,12 +19,8 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await db.schema
     .createTable("agent_pairings")
     .addColumn("id", ID, (col) => col.primaryKey())
-    .addColumn("workspace_id", ID, (col) => col.notNull())
     .addColumn("member_address", "text", (col) => col.notNull())
     .addColumn("label", "text", (col) => col.notNull())
-    .addColumn("access", "text", (col) => col.notNull())
-    .addColumn("may_post_to_github", "boolean", (col) => col.notNull())
-    .addColumn("default_project_id", ID)
     .addColumn("code", "text", (col) => col.notNull())
     .addColumn("expires_at", "timestamptz", (col) => col.notNull())
     .addColumn("status", "text", (col) => col.notNull())
@@ -35,6 +33,20 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("created_at", "timestamptz", (col) => col.notNull())
     .ifNotExists()
     .execute();
+  // Raw SQL skips the namespace's `withSchema`, so it names the schema.
+  const schema = namespaceSchemaOf(db as never);
+  const pairings = sql.table(
+    schema ? `${schema}.agent_pairings` : "agent_pairings",
+  );
+  for (const column of [
+    "workspace_id",
+    "access",
+    "may_post_to_github",
+    "default_project_id",
+  ])
+    await sql`alter table ${pairings} drop column if exists ${sql.ref(column)}`.execute(
+      db as never,
+    );
 
   await db.schema
     .createTable("agent_calls")
