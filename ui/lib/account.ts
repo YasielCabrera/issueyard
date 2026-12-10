@@ -247,11 +247,17 @@ type Session = {
   recent: Map<string, RecentIssue[]>;
   lastProject: Map<string, string>;
   recentProjects: Map<string, RecentIssue[]>;
+  /**
+   * A project order this session wrote, by workspace, and the stored order
+   * it replaced (as JSON): it is read while the stored order is unchanged.
+   */
+  projectOrder: Map<string, { order: string[]; replaced: string }>;
 };
 let session: Session = {
   recent: new Map(),
   lastProject: new Map(),
   recentProjects: new Map(),
+  projectOrder: new Map(),
 };
 const sessionListeners = new Set<() => void>();
 const subscribeSession = (listener: () => void) => {
@@ -272,6 +278,7 @@ export function resetAccountSession() {
     recent: new Map(),
     lastProject: new Map(),
     recentProjects: new Map(),
+    projectOrder: new Map(),
   };
   lastWrite.clear();
   pending.clear();
@@ -399,26 +406,46 @@ export type ProjectLists = {
   hidden: Set<string>;
   /** The last 10 projects opened, newest first (03 `recentProjects`). */
   recent: string[];
+  /** Project ids in the order the sidebar shows them (03 `projectOrder`). */
+  order: string[];
   /** The position a newly starred project takes: after every other. */
   nextPosition: number;
 };
 
-/** A workspace's starred, hidden and recently opened projects (12 §4.1). */
+const nestedList = <T>(
+  account: AccountState,
+  key: string,
+  workspaceId: string,
+): T[] =>
+  account.status === "ready"
+    ? ((account.preferences[key] as Record<string, T[]> | undefined)?.[
+        workspaceId
+      ] ?? [])
+    : [];
+
+/** A workspace's starred, hidden, recently opened and ordered projects (12 §4.1). */
 export function useProjectLists(workspaceId: string | undefined): ProjectLists {
   const account = useAccount();
   const local = useSession();
   if (!workspaceId)
-    return { starred: [], hidden: new Set(), recent: [], nextPosition: 0 };
-  const nested = <T>(key: string) =>
-    account.status === "ready"
-      ? ((account.preferences[key] as Record<string, T[]> | undefined)?.[
-          workspaceId
-        ] ?? [])
-      : [];
+    return {
+      starred: [],
+      hidden: new Set(),
+      recent: [],
+      order: [],
+      nextPosition: 0,
+    };
+  const nested = <T>(key: string) => nestedList<T>(account, key, workspaceId);
   const stars = nested<{ id: string; position: number }>("starredProjects")
     .slice()
     .sort((a, b) => a.position - b.position);
+  const storedOrder = nested<string>("projectOrder");
+  const written = local.projectOrder.get(workspaceId);
   return {
+    order:
+      written && written.replaced === JSON.stringify(storedOrder)
+        ? written.order
+        : storedOrder,
     starred: stars.map((s) => s.id),
     nextPosition: (stars.at(-1)?.position ?? -1) + 1,
     hidden: new Set(nested<{ id: string }>("hiddenProjects").map((h) => h.id)),
@@ -461,11 +488,15 @@ export function useRecordRecentProject(workspaceId: string | undefined) {
   );
 }
 
-/** Stars or unstars a project, and hides or shows it, in a workspace (12 §4.1). */
+/**
+ * Stars or unstars a project, hides or shows it, and reorders the projects
+ * of a workspace (12 §4.1).
+ */
 export function useProjectListEditor(workspaceId: string | undefined) {
   const write = useSetPreference();
+  const account = useAccount();
   const lists = useProjectLists(workspaceId);
-  const { starred, hidden, nextPosition } = lists;
+  const { starred, hidden, order, nextPosition } = lists;
   const star = useCallback(
     (projectId: string, on: boolean) =>
       workspaceId
@@ -490,5 +521,25 @@ export function useProjectListEditor(workspaceId: string | undefined) {
         : Promise.resolve(),
     [write, workspaceId],
   );
-  return { starred, hidden, star, hide };
+  // The new order shows at once: the account document reloads only after
+  // the write lands (see `Session.projectOrder`).
+  const reorder = useCallback(
+    (projectIds: string[]) => {
+      if (!workspaceId) return Promise.resolve();
+      const value = projectIds.slice(0, 200);
+      const replaced = JSON.stringify(
+        nestedList<string>(account, "projectOrder", workspaceId),
+      );
+      session.projectOrder.set(workspaceId, { order: value, replaced });
+      sessionChanged();
+      return write({ key: "projectOrder", scope: workspaceId, value }).catch(
+        () => {
+          session.projectOrder.delete(workspaceId);
+          sessionChanged();
+        },
+      );
+    },
+    [write, workspaceId, account],
+  );
+  return { starred, hidden, order, star, hide, reorder };
 }

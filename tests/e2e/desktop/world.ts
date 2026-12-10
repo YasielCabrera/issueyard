@@ -79,7 +79,8 @@ type Graphql = <T>(
   variables?: Record<string, unknown>,
 ) => Promise<T>;
 
-function graphql(url: string, token: () => Promise<string>): Graphql {
+/** Calls the Switchboard at `url`'s issueyard or reactor subgraph. */
+export function graphql(url: string, token: () => Promise<string>): Graphql {
   return async (path, query, variables = {}) => {
     const response = await fetch(`${url}/graphql/${path}`, {
       method: "POST",
