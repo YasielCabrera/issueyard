@@ -1,8 +1,9 @@
 // The host key's delegation in the first run (15 "Desktop bootstrap", step
-// 8) on the desktop host in CI mode, and what it is for: before it, Connect
-// refuses what the local Switchboard signs as the bot; after it, the bot's
-// documents reach Connect, and Connect's reach the Switchboard. This file
-// needs a fresh install, so it runs on a stack of its own.
+// 8) on the desktop host in CI mode, and what it is for: before it, the bot
+// may not write under the owner's policy; after it, the bot's documents
+// reach Connect, and Connect's reach the Switchboard. Connect reads and
+// writes through the local Switchboard (02 "Read path"). This file needs a
+// fresh install, so it runs on a stack of its own.
 import { t } from "../../../ui/strings/index.js";
 import {
   hostKeyRoute,
@@ -10,11 +11,9 @@ import {
 } from "../../desktop/switchboard-client.js";
 import {
   addFolderInConnect,
-  attachDrive,
   connectKey,
   createDriveInConnect,
   driveInConnect,
-  workerConsole,
 } from "./connect-reactor.js";
 import { approveHostKey, expect, signIn, test } from "./fixture.js";
 
@@ -51,9 +50,8 @@ test(
     expect(pending.body.approveUrl).toContain(
       `${desktop.renown.url}/console?session=`,
     );
-    const worker = await workerConsole(page);
 
-    // Before: the bot signs with its key and no user, and Connect refuses it.
+    // Before: the bot signs with its key and no user.
     const refused = await switchboard.botDrive(desktop.address.owner);
     expect(await switchboard.signers(refused)).toContainEqual({
       address: "",
@@ -65,14 +63,6 @@ test(
     ).rejects.toThrow(
       /Authorization denied: {2}may not execute SET_DRIVE_NAME/,
     );
-    await attachDrive(page, switchboardUrl, refused);
-    await expect
-      .poll(() => worker.refusals(refused).join("\n"), { timeout: 30_000 })
-      .toContain(`SIGNER_UNAUTHORIZED`);
-    expect(worker.refusals(refused).join("\n")).toContain(
-      `key ${hostKey} may not sign as `,
-    );
-    expect(await driveInConnect(page, refused)).toBeNull();
 
     // The approval: the console page the link opens, with the owner's wallet.
     await approveHostKey(page, "owner");
@@ -103,7 +93,6 @@ test(
         (signer) => signer.address === botSigner.address,
       ),
     ).toBe(true);
-    await attachDrive(page, switchboardUrl, accepted);
     await expect
       .poll(async () => (await driveInConnect(page, accepted))?.name, {
         timeout: 30_000,
@@ -116,7 +105,6 @@ test(
         botSigner,
       );
     }
-    expect(worker.refusals(accepted)).toEqual([]);
 
     // Connect's writes reach the Switchboard: a folder in the bot's drive, and
     // a drive Connect creates.
@@ -132,16 +120,17 @@ test(
     expect(await switchboard.signers(accepted)).toContainEqual(connectSigner);
 
     const created = await createDriveInConnect(page, "created in Connect");
-    await attachDrive(page, switchboardUrl, created);
     await expect
       .poll(() => switchboard.state(created), { timeout: 30_000 })
       .toContain('"created in Connect"');
-    expect(await switchboard.signers(created)).toContainEqual(connectSigner);
+    // The Switchboard creates a document Connect sends it, so it signs the
+    // creation for the owner with its own key (02 "Read path"); what Connect
+    // writes into it is Connect's, as the folder above shows.
+    expect(await switchboard.signers(created)).toContainEqual(botSigner);
 
     // Q23's question: both sides create base-reducer 3 documents, and each
     // reached the other above.
     expect((await driveInConnect(page, accepted))?.baseReducer).toBe(3);
     expect((await driveInConnect(page, created))?.baseReducer).toBe(3);
-    await worker.detach();
   },
 );

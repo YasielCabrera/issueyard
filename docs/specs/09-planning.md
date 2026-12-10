@@ -105,7 +105,7 @@ Edit uses the same dialog. Locked date fields are disabled with a hint ("A runni
 The Transfer dialog offers the project's active and upcoming cycles (the earliest upcoming one is preselected) and "No cycle". On confirm, the client:
 
 1. Asks the index subgraph for the ids of the cycle's unfinished issues (`unfinishedIssueIds`).
-2. Dispatches `SET_CYCLE {cycleId: target, at}` to each of those issue documents through the browser reactor, signed by the user.
+2. Dispatches `SET_CYCLE {cycleId: target, at}` to each of those issue documents through Connect's reactor client, signed by the user.
 3. Shows progress, then "Moved 12 issues to Sprint 13". Issues whose operation failed are listed with the error.
 
 Why the client dispatches, not the automation processor:

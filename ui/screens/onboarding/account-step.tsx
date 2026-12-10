@@ -13,6 +13,10 @@ import {
 } from "../../lib/index-api.js";
 import { lastWorkspace, rememberWorkspace, useGo } from "../../lib/links.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
+import {
+  attachOnSwitchboard,
+  keepsLocalCopy,
+} from "../../lib/window-reactor.js";
 import { spotForError } from "../../shell/art.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
@@ -22,6 +26,7 @@ import { slugFromName, slugProblem } from "./slug.js";
 export type AttachDrive = (origin: string, driveId: string) => Promise<void>;
 
 export const attachRemoteDrive: AttachDrive = async (origin, driveId) => {
+  if (!keepsLocalCopy()) return attachOnSwitchboard(origin, driveId);
   await addRemoteDrive(`${origin}/d/${driveId}`, driveId, {
     awaitInitialSync: true,
   });

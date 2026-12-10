@@ -52,4 +52,14 @@ describe("clearing the window's copy of the documents", () => {
       "connect-relational-pglite",
     ]);
   });
+
+  // AC 15-28
+  it("leaves the stores alone in a window that reads through the Switchboard", async () => {
+    const { idb, deleted } = fakeIdb([
+      "/pglite/connect-reactor",
+      "connect-relational-pglite",
+    ]);
+    await clearWindowStore(undefined, idb);
+    expect(deleted).toEqual([]);
+  });
 });

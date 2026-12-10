@@ -4,6 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ContentSkeleton } from "../shell/content-skeleton.js";
 import { ModalFrame } from "../shell/modal-frame.js";
 import { Shell } from "../shell/shell.js";
+import { letFirstRunOwnSignIn } from "../lib/sign-in-refusal.js";
+
+letFirstRunOwnSignIn();
 
 // Our shell replaces Connect's layout. It imports only from
 // @powerhousedao/connect/layout, so the generic plugin's UI never loads.

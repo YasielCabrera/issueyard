@@ -37,6 +37,9 @@ import { HomeAccountStep } from "../screens/onboarding/home-account-step.js";
 import { chooseHome } from "../lib/home-store.js";
 import { switchboardOrigin } from "../lib/use-index-api.js";
 import { t } from "../strings/index.js";
+import { letFirstRunOwnSignIn } from "../lib/sign-in-refusal.js";
+
+letFirstRunOwnSignIn();
 
 // The first run (04 "First run", 12 §5.10), a full page without the shell:
 // the connection check, sign-in with Renown, then on a desktop the install

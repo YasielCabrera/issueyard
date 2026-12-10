@@ -1,8 +1,9 @@
 // A write the local Switchboard signs as the bot while Renown is unreachable
 // (04 "Offline and credential expiry"; docs/spikes/q23): after an offline
-// restart, the real Connect applies it while still offline, with no dead
-// letter, and the two converge once Renown is back. From M1 the bot numbers
-// every issue created offline this way.
+// restart, the real Connect reads it from the Switchboard while still
+// offline, with no dead letter, and Connect's next edit lands beside it once
+// Renown is back. From M1 the bot numbers every issue created offline this
+// way.
 import { t } from "../../../ui/strings/index.js";
 import {
   hostKeyRoute,
@@ -10,12 +11,8 @@ import {
 } from "../../desktop/switchboard-client.js";
 import {
   addFolderInConnect,
-  attachDrive,
   createDriveInConnect,
   driveInConnect,
-  mailboxesInConnect,
-  syncStatusInConnect,
-  workerConsole,
 } from "./connect-reactor.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
 
@@ -44,13 +41,9 @@ test(
     // A drive Connect creates, as an issue is. Connect never sees a write of
     // the bot's while Renown answers.
     const driveId = await createDriveInConnect(page, "created in Connect");
-    await attachDrive(page, switchboardUrl, driveId);
     await expect
       .poll(() => switchboard.state(driveId), { timeout: 30_000 })
       .toContain('"created in Connect"');
-    await expect
-      .poll(() => syncStatusInConnect(page, driveId), { timeout: 30_000 })
-      .toBe("SYNCED");
 
     await desktop.renown.goOffline();
     await desktop.restart();
@@ -58,7 +51,6 @@ test(
     await expect(page.getByText(t("onboarding.workspace.title"))).toBeVisible({
       timeout: 30_000,
     });
-    const worker = await workerConsole(page);
 
     // The bot writes, offline, as ASSIGN_NUMBER will.
     await switchboard.nameDrive(driveId, "named offline by the bot");
@@ -67,17 +59,10 @@ test(
       key: hostKey,
     });
     await expect
-      .poll(
-        async () => ({
-          name: (await driveInConnect(page, driveId))?.name,
-          deadLetters: deadLetterLines(worker.lines.join("\n")),
-        }),
-        { timeout: 30_000 },
-      )
-      .toEqual({ name: "named offline by the bot", deadLetters: [] });
-    await expect
-      .poll(() => mailboxesInConnect(page, driveId), { timeout: 30_000 })
-      .toEqual({ inbox: 0, outbox: 0, deadLetter: 0 });
+      .poll(async () => (await driveInConnect(page, driveId))?.name, {
+        timeout: 30_000,
+      })
+      .toBe("named offline by the bot");
 
     // Renown returns: one more edit in Connect, and both sides agree.
     await desktop.renown.goOnline();
@@ -91,11 +76,6 @@ test(
     expect((await driveInConnect(page, driveId))?.name).toBe(
       "named offline by the bot",
     );
-    await expect
-      .poll(() => mailboxesInConnect(page, driveId), { timeout: 30_000 })
-      .toEqual({ inbox: 0, outbox: 0, deadLetter: 0 });
     expect(deadLetterLines(desktop.stack.log())).toEqual([]);
-    expect(deadLetterLines(worker.lines.join("\n"))).toEqual([]);
-    await worker.detach();
   },
 );

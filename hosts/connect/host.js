@@ -35,8 +35,8 @@ export default {
   // Standalone Connect runs its OWN reactor (reactorClient derived from the
   // backends below — a lone `worker` backend → the worker reactor, PGlite in
   // a SharedWorker). The default drive lives in the tab's reactor. The
-  // dev/desktop compounds re-point Connect at the switchboard's drives instead
-  // — see those hosts. `protocol` is single-sourced from the connect.reactor
+  // dev/desktop compounds replace the backends with one `remote` backend, so
+  // Connect there is a client of their switchboard — see those hosts. `protocol` is single-sourced from the connect.reactor
   // block both this host and the switchboard read, so they cannot diverge.
   reactor: {
     protocol: config.connect?.reactor ?? {},
