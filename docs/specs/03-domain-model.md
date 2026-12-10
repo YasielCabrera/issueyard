@@ -110,6 +110,7 @@ type AgentEntry {
   mayPostToGitHub: Boolean!     # non-internal comments, publishing, and edits to the synced fields of a tracked TWO_WAY issue; default false (P26, P38)
   client: String                # e.g. "issueyard-mcp"
   defaultProjectId: PHID
+  projectIds: [PHID!]           # the projects the agent may work in; null = every project, current and future (10 "Pairing")
   createdAt: DateTime! expiresAt: DateTime revokedAt: DateTime
 }
 type GitHubConnection { id: OID! host: String! kind: GitHubAuthKind! accountLogin: String! ownerAddress: EthereumAddress! secretRef: String! createdAt: DateTime! }
@@ -451,7 +452,7 @@ Issue core, comment, link, attachment and watcher operations are defined with th
 | `REMOVE_MEMBER_PROFILE` | `address` | `MemberNotFound` |
 | `SET_MEMBER_GITHUB` (bot) | `address, githubLogin, githubUserId` | `MemberNotFound` |
 | `REGISTER_AGENT` (bot) | `entry: AgentEntry` | `DuplicateAgentKey` |
-| `UPDATE_AGENT` (bot) | `id, label?, access?, mayPostToGitHub?, defaultProjectId?, expiresAt?` | `AgentNotFound` |
+| `UPDATE_AGENT` (bot) | `id, label?, access?, mayPostToGitHub?, defaultProjectId?, projectIds?, expiresAt?` | `AgentNotFound` |
 | `REVOKE_AGENT` (bot) | `id` | `AgentNotFound` |
 | `ADD_GITHUB_CONNECTION` (bot) | `connection: GitHubConnection` | `DuplicateConnection` |
 | `REMOVE_GITHUB_CONNECTION` (bot) | `id` | `ConnectionNotFound` |

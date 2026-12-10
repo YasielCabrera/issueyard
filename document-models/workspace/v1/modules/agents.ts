@@ -14,6 +14,8 @@ type Agent = {
   mayPostToGitHub: boolean;
   client: string | null | undefined;
   defaultProjectId: string | null | undefined;
+  /** Null: every project of the workspace. */
+  projectIds: string[] | null | undefined;
   createdAt: string;
   expiresAt: string | null | undefined;
   revokedAt: string | null | undefined;
@@ -29,7 +31,10 @@ function stored(
     mayPostToGitHub: boolean;
     createdAt: string;
   } & Partial<
-    Pick<Agent, "client" | "defaultProjectId" | "expiresAt" | "revokedAt">
+    Pick<
+      Agent,
+      "client" | "defaultProjectId" | "projectIds" | "expiresAt" | "revokedAt"
+    >
   >,
 ): Agent {
   return {
@@ -41,10 +46,19 @@ function stored(
     mayPostToGitHub: entry.mayPostToGitHub,
     client: entry.client ?? null,
     defaultProjectId: entry.defaultProjectId ?? null,
+    projectIds: entry.projectIds ? [...entry.projectIds] : null,
     createdAt: entry.createdAt,
     expiresAt: entry.expiresAt ?? null,
     revokedAt: entry.revokedAt ?? null,
   };
+}
+
+function sameProjects(
+  left: Agent["projectIds"],
+  right: Agent["projectIds"],
+): boolean {
+  if (!left || !right) return !left === !right;
+  return left.length === right.length && left.every((id, i) => id === right[i]);
 }
 
 function sameAgent(left: Agent, right: Agent): boolean {
@@ -57,6 +71,7 @@ function sameAgent(left: Agent, right: Agent): boolean {
     left.mayPostToGitHub === right.mayPostToGitHub &&
     left.client === right.client &&
     left.defaultProjectId === right.defaultProjectId &&
+    sameProjects(left.projectIds, right.projectIds) &&
     left.createdAt === right.createdAt &&
     left.expiresAt === right.expiresAt &&
     left.revokedAt === right.revokedAt
@@ -94,6 +109,7 @@ export const workspaceAgents = workspaceModel.module("agents", {
           access: ph.ref(AgentAccess),
           mayPostToGitHub: ph.Boolean(),
           defaultProjectId: ph.PHID(),
+          projectIds: ph.list(ph.PHID({ required: true })),
           expiresAt: ph.DateTime(),
           at: at(),
         },
@@ -109,6 +125,9 @@ export const workspaceAgents = workspaceModel.module("agents", {
         }
         if (input.defaultProjectId !== undefined) {
           agent.defaultProjectId = input.defaultProjectId;
+        }
+        if (input.projectIds !== undefined) {
+          agent.projectIds = input.projectIds ? [...input.projectIds] : null;
         }
         if (input.expiresAt !== undefined) agent.expiresAt = input.expiresAt;
       },

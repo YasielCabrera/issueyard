@@ -1149,6 +1149,8 @@ export type AgentGrant = {
   access: AgentEntry["access"];
   mayPostToGitHub: boolean;
   defaultProjectId?: string | null;
+  /** The projects the agent may work in; null or absent for every project. */
+  projectIds?: readonly string[] | null;
 };
 
 type Delegation = (
@@ -1184,6 +1186,20 @@ async function grantable(context: AdminContext, grant: AgentGrant) {
       "INVALID_INPUT",
       `The default project isn't in ${workspace.state.name}.`,
     );
+  if (grant.projectIds) {
+    if (grant.projectIds.length === 0)
+      fail("INVALID_INPUT", "Pick at least one project, or all projects.");
+    if (new Set(grant.projectIds).size !== grant.projectIds.length)
+      fail("INVALID_INPUT", "Name each project once.");
+    const known = new Set(
+      workspace.state.projects.map((project) => project.projectId),
+    );
+    if (grant.projectIds.some((id) => !known.has(id)))
+      fail(
+        "INVALID_INPUT",
+        `A project you picked isn't in ${workspace.state.name}.`,
+      );
+  }
   return workspace;
 }
 
@@ -1290,6 +1306,7 @@ export async function approveAgent(
             mayPostToGitHub: grant.mayPostToGitHub,
             client: pairing.client,
             defaultProjectId: grant.defaultProjectId ?? null,
+            projectIds: grant.projectIds ? [...grant.projectIds] : null,
             createdAt: stamp,
             expiresAt: held.expiresAt,
             revokedAt: null,
@@ -1344,6 +1361,7 @@ export async function grantAgent(
         access: grant.access,
         mayPostToGitHub: grant.mayPostToGitHub,
         defaultProjectId: grant.defaultProjectId ?? null,
+        projectIds: grant.projectIds ? [...grant.projectIds] : null,
         at: stamp,
       }),
     ]);
@@ -1364,6 +1382,7 @@ export async function grantAgent(
           mayPostToGitHub: grant.mayPostToGitHub,
           client: source.client ?? null,
           defaultProjectId: grant.defaultProjectId ?? null,
+          projectIds: grant.projectIds ? [...grant.projectIds] : null,
           createdAt: stamp,
           expiresAt: held.expiresAt,
           revokedAt: null,

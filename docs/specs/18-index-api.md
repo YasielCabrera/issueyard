@@ -403,7 +403,7 @@ type SwitchboardRef { address: EthereumAddress appKey: String! url: URL }
 type MoveStatus { phase: MovePhase! switchboard: SwitchboardRef pendingOperations: Int! error: String }
 input SetRoleInput { workspaceId: PHID! address: EthereumAddress! role: Role! projectIds: [PHID!] }   # projectIds: restricted projects the member may read; null leaves them as they are
 input CreateInviteInput { workspaceId: PHID! role: Role! projectIds: [PHID!] expiresInDays: Int! = 7 maxUses: Int! = 1 }   # 1–30 days, 1–100 uses
-input AgentGrantInput { workspaceId: PHID! access: AgentAccess! mayPostToGitHub: Boolean! defaultProjectId: PHID }
+input AgentGrantInput { workspaceId: PHID! access: AgentAccess! mayPostToGitHub: Boolean! defaultProjectId: PHID projectIds: [PHID!] }   # projectIds: null for every project
 input ApproveAgentInput { pairingId: ID! fingerprint: String! grants: [AgentGrantInput!] }   # grants: the workspaces of a new agent; none for a renewal
 input AddGitHubConnectionInput { workspaceId: PHID! id: OID! grantId: ID! }       # grantId: a token grant the caller completed through the GitHub routes of 08
 type GitHubConnectionInfo { id: OID! host: String! kind: GitHubAuthKind! accountLogin: String! ownerAddress: EthereumAddress! createdAt: DateTime! }

@@ -18,6 +18,12 @@ export type IssueState = GlobalStateOf<typeof Issue>;
 export type PlanState = GlobalStateOf<typeof Plan>;
 export type AgentRecord = WorkspaceState["agents"][number];
 export type MemberProfile = WorkspaceState["members"][number];
+
+/** Whether the agent's grant covers the project: every project when it names none. */
+export const inAgentScope = (
+  agent: Pick<AgentRecord, "projectIds">,
+  projectId: string,
+) => !agent.projectIds || agent.projectIds.includes(projectId);
 export type StatusRecord = ProjectState["statuses"][number];
 
 export type WorkspaceRecord = WorkspaceState & { id: string; driveId: string };

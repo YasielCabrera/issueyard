@@ -1,7 +1,8 @@
 /**
  * An agent's grants (10 "Pairing"): one key, registered under one agent id
  * in each workspace of this Switchboard the member let it work in, each
- * entry with its own access level, GitHub switch and default project.
+ * entry with its own access level, GitHub switch, default project and the
+ * projects it covers.
  */
 import type { BridgeWorkspace } from "./pairings.js";
 import { revokedAgentKeys } from "./revoked.js";
@@ -9,6 +10,7 @@ import { rosterRole } from "./roles.js";
 import type { GatewayDeps } from "./tools.js";
 import { dropBatches } from "./writes.js";
 import {
+  inAgentScope,
   loadWorkspace,
   projectsOf,
   type AgentRecord,
@@ -63,7 +65,9 @@ export async function bridgeWorkspaces(
       slug: workspace.slug,
       access: accessName(agent.access),
       projects: projects
-        .filter((project) => !project.archived)
+        .filter(
+          (project) => !project.archived && inAgentScope(agent, project.id),
+        )
         .map((project) => ({ key: project.key, name: project.name })),
     });
   }
@@ -122,6 +126,8 @@ export type MyAgents = {
       access: "read-only" | "issues";
       mayPostToGitHub: boolean;
       defaultProjectId: string | null;
+      /** Null: every project. */
+      projectIds: string[] | null;
       revokedAt: string | null;
       lastUsedAt: string | null;
     }[];
@@ -193,6 +199,7 @@ export async function myAgents(
         access: accessName(agent.access),
         mayPostToGitHub: agent.mayPostToGitHub,
         defaultProjectId: agent.defaultProjectId ?? null,
+        projectIds: agent.projectIds ? [...agent.projectIds] : null,
         revokedAt: agent.revokedAt ?? null,
         lastUsedAt: lastUsed.get(agent.id)?.toISOString() ?? null,
       });

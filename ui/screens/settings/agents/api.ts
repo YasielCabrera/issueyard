@@ -31,6 +31,8 @@ export type AgentGrant = {
   access: AgentAccess;
   mayPostToGitHub: boolean;
   defaultProjectId: string | null;
+  /** The projects the agent may work in; null for every project. */
+  projectIds: string[] | null;
 };
 
 export type GrantState = AgentGrant & {

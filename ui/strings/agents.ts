@@ -11,8 +11,9 @@ export const agentStrings = {
   "settings.agents.access": "Access",
   "settings.agents.access.readOnly": "Read-only",
   "settings.agents.access.issues": "Issues",
-  "settings.agents.project": "Default project",
-  "settings.agents.project.none": "None",
+  "settings.agents.projects": "Projects",
+  "settings.agents.projects.all": "All projects",
+  "settings.agents.projects.some": "{count} projects",
   "settings.agents.github": "May post to GitHub",
   "settings.agents.githubHint":
     "Off keeps the agent's comments and edits of synced issues inside Issueyard.",
