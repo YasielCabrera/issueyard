@@ -144,7 +144,7 @@ Every key the product reads or relies on is in one of the three tables. A key th
 | `ISSUEYARD_CONNECT_URL` | origin | none. Hosted only: the public origin of the hosted Connect; unset means attachment stand-ins on GitHub carry no link | [08](08-github-sync.md#body-rendering) |
 | `ISSUEYARD_RENOWN_URL` | URL | unset. Set by the desktop bootstrap plugin from the Switchboard's `auth.renown.url`, never by a person; the `renown-read-model` subgraph asks this Renown, and `https://www.renown.id` when it is empty | [04](04-identity-and-access.md#offline-and-credential-expiry) |
 | `ISSUEYARD_TOKEN_KEY` | 32 random bytes, base64 | none. Hosted: required, from the secret store. Desktop: set by the bootstrap from the keychain | [14](14-security.md#6-secrets) |
-| `ISSUEYARD_MIN_CLIENT_VERSION` | semver | the build's own version | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
+| `ISSUEYARD_MIN_CLIENT_VERSION` | semver | `MIN_CLIENT_VERSION` | [15](15-deployment-and-operations.md#upgrades-and-version-skew) |
 | `ISSUEYARD_HOME_URL` | URL | none. Required on the hosted Connect image; the desktop build has none | [15](15-deployment-and-operations.md#the-hosted-images) |
 | `ISSUEYARD_DEV` | `1` | unset. Development opt-out of the hosted start guard: without it a hosted Switchboard refuses to start when `PH_REACTOR_DATABASE_URL`, `DATABASE_URL` or `ISSUEYARD_ALLOWED_ORIGINS` is unset (`hosts/switchboard/plugins/hosted-guard.js`) | [15](15-deployment-and-operations.md#environment-per-shape) |
 | `SITE_DIR` | path | `/site`. The folder the hosted Connect image's web server (`deploy/connect/server.ts`) serves | [15](15-deployment-and-operations.md#the-hosted-images) |

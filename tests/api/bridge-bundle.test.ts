@@ -2,7 +2,13 @@
 // single file, run by Node from a folder with no node_modules, pairs with an
 // in-process Switchboard and serves the tools, as the installed app runs it.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -29,6 +35,12 @@ const dir = realpathSync(mkdtempSync(join(tmpdir(), "iy-bundle-")));
 const bundle = join(dir, "issueyard-mcp.mjs");
 const configDir = join(dir, "config");
 const children: ReturnType<typeof spawn>[] = [];
+/** The release the checkout is, which the release workflow stamps. */
+const release = (
+  JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
+    version: string;
+  }
+).version;
 
 let tracker: Tracker;
 let restore: () => void;
@@ -153,12 +165,75 @@ describe("the bundled issueyard-mcp", () => {
     const session = mcpSession(
       bridge as unknown as ReturnType<typeof runBridge>,
     );
-    await session.initialize();
+    const init = await session.initialize();
+    expect(
+      (init.result as { serverInfo: { version: string } }).serverInfo.version,
+    ).toBe(release);
     const names = (await session.tools()).map((tool) => tool.name);
     const known = new Set(catalog.tools.map((tool) => tool.name));
     expect(names.length).toBeGreaterThan(0);
     expect(names.filter((name) => !known.has(name))).toEqual([]);
     session.close();
     expect(await bridge.exited).toBe(0);
+  }, 30_000);
+
+  // AC 10-59
+  it("sends the release version, so a server whose minimum is above it refuses the bundle", async () => {
+    // Serves with the key the previous test paired.
+    expect(existsSync(configDir), "AC 10-31 pairs the bundle first").toBe(true);
+    const before = process.env.ISSUEYARD_MIN_CLIENT_VERSION;
+    const [major, minor, patch] = release.split(/[.+-]/).map(Number);
+    const next = `${major}.${minor}.${patch + 1}`;
+    const bridge = runBundle([
+      "serve",
+      "--workspace",
+      "acme",
+      "--config-dir",
+      configDir,
+    ]);
+    const session = mcpSession(
+      bridge as unknown as ReturnType<typeof runBridge>,
+    );
+    try {
+      // At the minimum, the bundle's header passes.
+      process.env.ISSUEYARD_MIN_CLIENT_VERSION = release;
+      await session.initialize();
+      const served = await session.call("iy_workspace_get");
+      expect(served.isError).toBeFalsy();
+
+      // One patch above, the running bundle is refused on its next call...
+      process.env.ISSUEYARD_MIN_CLIENT_VERSION = next;
+      const refused = await session.call("iy_workspace_get");
+      expect(refused.isError).toBe(true);
+      expect(refused.structuredContent).toMatchObject({
+        code: "denied",
+        details: { reason: "outdated_client" },
+      });
+      const write = await session.call("iy_issue_create", {
+        title: "From an outdated bridge",
+      });
+      expect(write.structuredContent).toMatchObject({
+        code: "denied",
+        details: { reason: "outdated_client" },
+      });
+
+      // ...and a new one says so before it serves.
+      const late = runBundle([
+        "serve",
+        "--workspace",
+        "acme",
+        "--config-dir",
+        configDir,
+      ]);
+      expect(await late.exited).toBe(1);
+      expect(late.stderr()).toContain(
+        `needs issueyard-mcp ${next} or newer and this is ${release}.`,
+      );
+    } finally {
+      if (before === undefined) delete process.env.ISSUEYARD_MIN_CLIENT_VERSION;
+      else process.env.ISSUEYARD_MIN_CLIENT_VERSION = before;
+      session.close();
+      await bridge.exited;
+    }
   }, 30_000);
 });

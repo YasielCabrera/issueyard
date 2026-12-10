@@ -33,7 +33,11 @@ import {
   type Settled,
 } from "./many.js";
 import { apiBase } from "./pairing.js";
-import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./version.js";
+import {
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+  OUTDATED_CLIENT_MESSAGE,
+} from "./version.js";
 import {
   BRIDGE_ONLY,
   inputError,
@@ -689,6 +693,10 @@ export class AgentClient {
         } catch {
           throw new Unreachable();
         }
+        if (response.status === 426)
+          return toolError("denied", OUTDATED_CLIENT_MESSAGE, {
+            reason: "outdated_client",
+          });
         if (!response.ok)
           return toolError(
             response.status === 413 || response.status === 422
@@ -955,6 +963,11 @@ export class AgentClient {
     if (answer.status === 413)
       return toolError("invalid_input", SERVER_TOO_LARGE_MESSAGE, {
         field: "arguments",
+      });
+    // CLIENT_TOO_OLD: retrying can't help, a newer bridge can.
+    if (answer.status === 426)
+      return toolError("denied", OUTDATED_CLIENT_MESSAGE, {
+        reason: "outdated_client",
       });
     if (answer.error || !answer.result)
       return toolError(

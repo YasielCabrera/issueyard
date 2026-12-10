@@ -27,6 +27,7 @@ import {
   clientTooOld,
   workspaceMoving,
 } from "../shared/index.js";
+import { CLIENT_VERSION } from "../../packages/agent-client/src/version.js";
 import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
 import { accessName, grantDenial } from "./grants.js";
@@ -309,7 +310,7 @@ async function answer(
     return rpcResult(message.id, {
       protocolVersion: message.params?.protocolVersion ?? PROTOCOL,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "issueyard", version: "1.0.0" },
+      serverInfo: { name: "issueyard", version: CLIENT_VERSION },
     });
   if (message.method !== "tools/list" && message.method !== "tools/call")
     return rpcError(message.id, -32601, `Unknown method ${message.method}.`);

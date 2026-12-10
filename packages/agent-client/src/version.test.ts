@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { updateRequired } from "./pairing.js";
-import { CLIENT_VERSION, compareVersions } from "./version.js";
+import {
+  CLIENT_VERSION,
+  MIN_CLIENT_VERSION,
+  compareVersions,
+} from "./version.js";
 
 describe("client version", () => {
   // AC 15-9
@@ -10,6 +14,13 @@ describe("client version", () => {
       readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
     ) as { version: string };
     expect(CLIENT_VERSION).toBe(root.version);
+  });
+
+  // AC 10-59
+  it("accepts itself: the default minimum is at or below this release", () => {
+    expect(
+      compareVersions(MIN_CLIENT_VERSION, CLIENT_VERSION),
+    ).toBeLessThanOrEqual(0);
   });
 
   // AC 15-9
