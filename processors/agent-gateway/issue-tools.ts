@@ -172,9 +172,9 @@ function dateOf(value: unknown, field: string): string | null | ToolError {
  * The session's workspace, then by slug every other workspace of this
  * Switchboard where a session of the agent's key would open now, each with
  * the unarchived projects that session would see. Lists no grant a call
- * there would refuse. The bridge's own list (`bridgeWorkspaces`) is looser:
- * it keeps every unrevoked grant, so the bridge can say why a session there
- * is refused.
+ * there would refuse. The bridge's own list (`bridgeWorkspaces`) lists
+ * projects alike but keeps every unrevoked grant, so the bridge can say why
+ * a session there is refused.
  */
 async function grantedWorkspaces(ctx: Ctx) {
   const { workspace: current, agent: self } = ctx.session;

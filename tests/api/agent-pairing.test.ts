@@ -683,7 +683,14 @@ describe("one agent in several workspaces", () => {
     const changed = await grant(agent.agentId, second, "READ_ONLY");
     expect(changed.errors).toEqual([]);
     const secondClient = await clientIn(second);
-    const names = (await secondClient.listTools()).map((tool) => tool.name);
+    // A locked bridge lists only what the server lists for its workspace.
+    const locked = await AgentClient.open(
+      { configDir: agent.configDir },
+      agent.connection,
+      secondClient.workspace,
+      { lockWorkspace: true },
+    );
+    const names = (await locked.listTools()).map((tool) => tool.name);
     expect(names).not.toContain("iy_issue_create");
     const write = await secondClient.callTool("iy_issue_create", {
       title: "Read-only here",
@@ -708,6 +715,50 @@ describe("one agent in several workspaces", () => {
       project: "IY",
     });
     expect(elsewhere.isError).toBeFalsy();
+  });
+
+  // AC 10-60
+  it("lists the write tools from a read-only session when another workspace grants issues, and routes the write there", async () => {
+    expect((await grant(agent.agentId, second, "READ_ONLY")).errors).toEqual(
+      [],
+    );
+    const reader = await clientIn(second);
+    expect(reader.workspace.access).toBe("read-only");
+    const tools = await reader.listTools();
+    const create = tools.find((tool) => tool.name === "iy_issue_create");
+    expect(create?.inputSchema.properties).toHaveProperty("workspace");
+    const routed = await reader.callTool("iy_issue_create", {
+      title: "Written from the read-only session",
+      project: "IY",
+      workspace: workspace.slug,
+    });
+    expect(structured<{ issue: { url: string } }>(routed).issue.url).toContain(
+      `/${workspace.slug}/`,
+    );
+    const refused = errorOf(
+      await reader.callTool("iy_issue_create", {
+        title: "Read-only here",
+        project: "SE",
+      }),
+    );
+    expect(refused).toMatchObject({
+      code: "denied",
+      details: { reason: "access_level" },
+    });
+    expect(refused.message).toContain("read-only in second");
+    expect(refused.message).toContain(`workspace: "${workspace.slug}"`);
+    // A write whose attachment upload is refused gets the same hint.
+    const file = join(mkdtempSync(join(tmpdir(), "iy-read-only-")), "a.txt");
+    writeFileSync(file, "a");
+    const withFile = errorOf(
+      await reader.callTool("iy_issue_create", {
+        title: "Read-only here",
+        project: "SE",
+        attachments: [{ path: file }],
+      }),
+    );
+    expect(withFile.details).toMatchObject({ reason: "access_level" });
+    expect(withFile.message).toContain(`workspace: "${workspace.slug}"`);
   });
 
   // AC 10-25
@@ -1083,6 +1134,45 @@ describe("the workspaces an agent may use", () => {
       error: { code: "denied", details: { reason: "revoked" } },
     });
     expect((await listedFrom(home)).slugs).toEqual(["home"]);
+  });
+});
+
+describe("the bridge's workspace list", () => {
+  let vaults: TrackerWorkspace;
+  let made: PairedAgent;
+
+  beforeAll(async () => {
+    vaults = await tracker.createWorkspace(alice, "vaults");
+    await tracker.createProject(alice, vaults, "OPEN");
+    const restricted = await tracker.call(
+      `mutation ($workspaceId: PHID!) {
+        createProject(input: { workspaceId: $workspaceId, key: "VAULT", name: "VAULT", restricted: true }) { projectId }
+      }`,
+      { workspaceId: vaults.workspaceId },
+      alice,
+    );
+    expect(restricted.errors).toEqual([]);
+    const bob = await tracker.identity("bob");
+    await tracker.addMember(vaults, bob);
+    made = await pairAgent(tracker, vaults, bob, {
+      label: "Claude Code on bob-laptop",
+    });
+    agents.push(made);
+  }, 60_000);
+
+  // AC 10-60
+  it("leaves out a restricted project the agent's member may not read", async () => {
+    const keys = (connection: typeof made.connection) =>
+      connection.workspaces
+        .find((entry) => entry.id === vaults.workspaceId)
+        ?.projects.map((project) => project.key);
+    // The pairing poll and the refresh both answer from the same list.
+    expect(keys(made.connection)).toEqual(["OPEN"]);
+    expect(
+      keys(
+        await refreshWorkspaces({ configDir: made.configDir }, made.connection),
+      ),
+    ).toEqual(["OPEN"]);
   });
 });
 

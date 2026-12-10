@@ -8,10 +8,9 @@ import { denied, type ToolError } from "./errors.js";
 import type { BridgeWorkspace } from "./pairings.js";
 import { revokedAgentKeys } from "./revoked.js";
 import { rosterRole } from "./roles.js";
-import type { GatewayDeps } from "./tools.js";
+import { grantedProjects, type GatewayDeps } from "./tools.js";
 import { dropBatches } from "./writes.js";
 import {
-  inAgentScope,
   loadWorkspace,
   projectsOf,
   type AgentRecord,
@@ -76,7 +75,8 @@ const live = (agent: AgentRecord | undefined): agent is AgentRecord =>
 
 /**
  * The workspaces of this Switchboard where `appKey` is a registered,
- * unrevoked agent, for the bridge.
+ * unrevoked agent, for the bridge, each with the unarchived projects its
+ * grant covers that its member may read.
  */
 export async function bridgeWorkspaces(
   deps: Deps,
@@ -87,16 +87,14 @@ export async function bridgeWorkspaces(
   for (const workspace of await ownedWorkspaces(deps, hostKey)) {
     const agent = workspace.agents.find((entry) => entry.appKey === appKey);
     if (!live(agent)) continue;
-    const projects = await projectsOf(deps.index, workspace.id);
+    const projects = await grantedProjects(deps, workspace, agent);
     granted.push({
       id: workspace.id,
       name: workspace.name,
       slug: workspace.slug,
       access: accessName(agent.access),
       projects: projects
-        .filter(
-          (project) => !project.archived && inAgentScope(agent, project.id),
-        )
+        .filter((project) => !project.archived)
         .map((project) => ({ key: project.key, name: project.name })),
     });
   }
