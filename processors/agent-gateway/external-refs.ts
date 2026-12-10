@@ -9,6 +9,27 @@ import { invalid, type ToolError } from "./errors.js";
 import type { DB } from "./schema.js";
 import { dropBatch, RESULT_TTL_MS } from "./writes.js";
 
+/**
+ * The refs a workspace move carries (02 "Moving a workspace to a cloud home",
+ * step 5), which arrive `final`: the `final` ones, and the `pending` ones of
+ * a committed batch, whose INIT_ISSUE may have applied. A `pending` row of a
+ * batch nobody committed, or of one that's gone, stays: batches don't move.
+ */
+export const movesWithWorkspace = (
+  eb: ExpressionBuilder<DB, "agent_external_refs">,
+) =>
+  eb.or([
+    eb("state", "=", "final"),
+    eb(
+      "prepare_id",
+      "in",
+      eb
+        .selectFrom("prepared_writes")
+        .select("prepare_id")
+        .where("committed_at", "is not", null),
+    ),
+  ]);
+
 /** The `issue` reference form that names an issue by its ref. */
 export const EXT_PREFIX = "ext:";
 

@@ -5,8 +5,11 @@
  * are not in these tables. Rows are written once: an import that arrives
  * twice changes nothing.
  */
-import type { Kysely } from "kysely";
-import { gateway } from "../../processors/agent-gateway/index.js";
+import type { Expression, ExpressionBuilder, Kysely, SqlBool } from "kysely";
+import {
+  gateway,
+  movesWithWorkspace,
+} from "../../processors/agent-gateway/index.js";
 import { githubSync } from "../../processors/github-sync/index.js";
 import { notifierDb } from "../../processors/notifier/index.js";
 import { sharing } from "../../processors/sharing/index.js";
@@ -17,6 +20,7 @@ export const TRANSFER_TABLES = [
   "invites",
   "notifications",
   "attachment_links",
+  "agent_external_refs",
 ] as const;
 export type TransferTable = (typeof TRANSFER_TABLES)[number];
 
@@ -25,11 +29,26 @@ export const CHUNK_BYTES = 1024 * 1024;
 type Row = Record<string, unknown>;
 type Loose = Kysely<Record<string, Row>>;
 
-const JSON_COLUMNS: Record<TransferTable, readonly string[]> = {
-  agent_calls: ["operation_ids"],
-  invites: ["project_ids"],
-  notifications: ["payload"],
-  attachment_links: [],
+type Shape = {
+  /** Unique within a workspace: the export's cursor and order. */
+  key: string;
+  json: readonly string[];
+  /** For a table with a `state`: the rows that move, which arrive `final`. */
+  final?: (
+    eb: ExpressionBuilder<Record<string, Row>, string>,
+  ) => Expression<SqlBool>;
+};
+
+const SHAPES: Record<TransferTable, Shape> = {
+  agent_calls: { key: "id", json: ["operation_ids"] },
+  invites: { key: "id", json: ["project_ids"] },
+  notifications: { key: "id", json: ["payload"] },
+  attachment_links: { key: "id", json: [] },
+  agent_external_refs: {
+    key: "external_ref",
+    json: ["origin_json"],
+    final: movesWithWorkspace,
+  },
 };
 
 async function dbOf(table: TransferTable): Promise<Loose> {
@@ -45,6 +64,8 @@ async function dbOf(table: TransferTable): Promise<Loose> {
     }
     case "attachment_links":
       return (await githubSync()).tables.db as unknown as Loose;
+    case "agent_external_refs":
+      return (await gateway()).db as unknown as Loose;
   }
 }
 
@@ -53,7 +74,7 @@ const sizeOf = (row: Row) => Buffer.byteLength(JSON.stringify(row));
 export type Chunk = { rows: Row[]; next: string | null };
 
 /**
- * The rows of `table` for the workspace after `cursor` (the last id sent), at
+ * The rows of `table` for the workspace after `cursor` (the last key sent), at
  * most `maxBytes` of them as JSON. One row larger than the limit goes alone.
  */
 export async function exportChunk(
@@ -63,38 +84,38 @@ export async function exportChunk(
   maxBytes = CHUNK_BYTES,
 ): Promise<Chunk> {
   const db = await dbOf(table);
-  let query = db
-    .selectFrom(table)
-    .selectAll()
-    .where("workspace_id", "=", workspaceId)
-    .orderBy("id")
-    .limit(500);
-  if (cursor) query = query.where("id", ">", cursor);
+  const { key, final } = SHAPES[table];
+  const rowsOf = () => {
+    const query = db
+      .selectFrom(table)
+      .where("workspace_id", "=", workspaceId)
+      .orderBy(key);
+    return final ? query.where(final) : query;
+  };
+  const page = cursor ? rowsOf().where(key, ">", cursor) : rowsOf();
   const rows: Row[] = [];
   let bytes = 2;
   let more = false;
-  for (const row of (await query.execute()) as Row[]) {
+  for (const row of (await page.selectAll().limit(500).execute()) as Row[]) {
     const size = sizeOf(row) + 1;
     if (rows.length > 0 && bytes + size > maxBytes) {
       more = true;
       break;
     }
-    rows.push(row);
+    rows.push(final ? { ...row, state: "final" } : row);
     bytes += size;
   }
   const last = rows.at(-1);
   if (!last) return { rows, next: null };
   if (!more) {
-    const rest = await db
-      .selectFrom(table)
-      .select("id")
-      .where("workspace_id", "=", workspaceId)
-      .where("id", ">", String(last.id))
+    const rest = await rowsOf()
+      .select(key)
+      .where(key, ">", String(last[key]))
       .limit(1)
       .executeTakeFirst();
     more = rest !== undefined;
   }
-  return { rows, next: more ? String(last.id) : null };
+  return { rows, next: more ? String(last[key]) : null };
 }
 
 /** Writes the rows of one chunk; a row already there stays as it is. Returns how many were new. */
@@ -106,12 +127,15 @@ export async function importChunk(
   if (JSON.stringify(rows).length > CHUNK_BYTES * 2)
     invalid("rows", "A chunk is at most 1 MiB.");
   const db = await dbOf(table);
+  const { key, json, final } = SHAPES[table];
   let added = 0;
   for (const row of rows) {
-    if (row.workspace_id !== workspaceId || typeof row.id !== "string")
+    if (row.workspace_id !== workspaceId || typeof row[key] !== "string")
       invalid("rows", "A row doesn't belong to this workspace.");
+    if (final && row.state !== "final")
+      invalid("rows", `A row of ${table} that doesn't move.`);
     const values = { ...row };
-    for (const column of JSON_COLUMNS[table])
+    for (const column of json)
       if (values[column] !== undefined && values[column] !== null)
         values[column] = JSON.stringify(values[column]);
     const result = await db

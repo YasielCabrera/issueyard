@@ -5,6 +5,7 @@ export {
   gatewayStarted,
   resetPairingLimits,
 } from "./factory.js";
+export { movesWithWorkspace } from "./external-refs.js";
 export { AgentGateway } from "./processor.js";
 export { agentLastUsed } from "./last-used.js";
 export { bridgeWorkspaces, ownedWorkspaces } from "./grants.js";

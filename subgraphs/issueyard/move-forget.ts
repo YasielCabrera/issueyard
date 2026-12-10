@@ -36,8 +36,9 @@ export async function forgetWorkspace(entry: Forgotten): Promise<void> {
       .where("workspace_id", "=", entry.workspaceId)
       .execute();
   }
-  // `agent_calls`, `notifications` and `invites` stay until step 5 copies
-  // them to the cloud (`move-transfer.ts` isn't wired into the move yet):
-  // deleting them now would lose the only copy.
+  // `agent_calls`, `notifications`, `invites`, `attachment_links` and
+  // `agent_external_refs` stay until step 5 copies them to the cloud
+  // (`move-transfer.ts` isn't wired into the move yet): deleting them now
+  // would lose the only copy.
   await forgetBindings(entry.workspaceId);
 }
