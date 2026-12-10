@@ -170,6 +170,94 @@ export async function issueOfRef(
   return row?.issue_id;
 }
 
+/**
+ * An importer's claim of where an issue came from (10 "External refs"). It
+ * is data, never the issue's `createdAt` or `createdBy`.
+ */
+export type Origin = { createdAt?: string; author?: string; url?: string };
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME =
+  /^T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+const badOrigin = (message: string) => invalid("origin", message);
+
+/** Control, zero-width and bidi characters, which a one-line name never needs. */
+const HIDDEN = /[\p{Cc}\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/u;
+
+/** A real calendar day: Date.parse rolls 2024-02-30 over to March. */
+export function isDay(text: string): boolean {
+  if (!DATE.test(text)) return false;
+  const time = Date.parse(text);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
+}
+
+/**
+ * `origin` as stored: a date as given, a date-time in UTC. The input schema
+ * has already checked its shape and lengths.
+ */
+export function parseOrigin(
+  value: Record<string, unknown>,
+): Origin | ToolError {
+  const origin: Origin = {};
+  if (typeof value.createdAt === "string") {
+    const text = value.createdAt;
+    const day = text.slice(0, 10);
+    const time = text.slice(10);
+    if (!isDay(day) || (time !== "" && !TIME.test(time)))
+      return badOrigin(
+        "origin.createdAt: give a date as YYYY-MM-DD or a date-time with its offset, such as 2024-03-01T09:30:00Z.",
+      );
+    origin.createdAt = time ? new Date(Date.parse(text)).toISOString() : text;
+    if (!/^\d{4}-/.test(origin.createdAt))
+      return badOrigin("origin.createdAt: give a year from 0000 to 9999.");
+  }
+  if (typeof value.author === "string") {
+    if (HIDDEN.test(value.author))
+      return badOrigin(
+        "origin.author: give a name on one line, without control or direction characters.",
+      );
+    origin.author = value.author.trim();
+  }
+  if (typeof value.url === "string") {
+    let parsed: URL | undefined;
+    try {
+      parsed = new URL(value.url);
+    } catch {
+      parsed = undefined;
+    }
+    if (
+      !parsed ||
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:")
+    )
+      return badOrigin(
+        "origin.url: give an http or https URL of at most 2,000 characters.",
+      );
+    origin.url = parsed.href;
+  }
+  return origin;
+}
+
+/** The origin stored with the ref an issue holds. */
+export async function originOfIssue(
+  db: Pick<Kysely<DB>, "selectFrom">,
+  issueId: string,
+): Promise<Origin | undefined> {
+  const row = await db
+    .selectFrom("agent_external_refs")
+    .select("origin_json")
+    .where("issue_id", "=", issueId)
+    .where("state", "=", "final")
+    .executeTakeFirst();
+  const stored =
+    typeof row?.origin_json === "string"
+      ? (JSON.parse(row.origin_json) as unknown)
+      : row?.origin_json;
+  return stored && typeof stored === "object" && !Array.isArray(stored)
+    ? stored
+    : undefined;
+}
+
 /** The ref an issue holds, for its summary. */
 export async function refOfIssue(
   db: Pick<Kysely<DB>, "selectFrom">,

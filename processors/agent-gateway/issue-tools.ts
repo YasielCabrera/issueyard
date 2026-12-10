@@ -13,10 +13,14 @@ import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import {
   issueOfRef,
   liveness,
+  type Origin,
+  originOfIssue,
+  parseOrigin,
   refHolder,
   refInUse,
   refPending,
   refUnreadable,
+  isDay,
 } from "./external-refs.js";
 import { accessName, grantDenial, ownedWorkspaces } from "./grants.js";
 import { linkTarget } from "./links.js";
@@ -140,8 +144,7 @@ async function labelIds(
 function dateOf(value: unknown, field: string): string | null | ToolError {
   if (value === null) return null;
   const text = str(value) ?? "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text)))
-    return invalid(field, "Give a date as YYYY-MM-DD.");
+  if (!isDay(text)) return invalid(field, "Give a date as YYYY-MM-DD.");
   return text;
 }
 
@@ -644,6 +647,7 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   const { workspace, agent } = ctx.session;
   const caller = agent.onBehalfOf;
   const summary = await summarize(ctx, context);
+  const origin = await originOfIssue(ctx.deps.db, issue.id);
 
   const relations: {
     kind: string;
@@ -790,6 +794,7 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   return ok({
     issue: {
       ...summary,
+      ...(origin ? { origin } : {}),
       description: issue.state.description,
       relations,
       links: issue.state.links.map((link) => ({
@@ -869,6 +874,16 @@ async function heldRef(ctx: Ctx, ref: string): Promise<Perform | undefined> {
 
 async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
   const externalRef = str(args.externalRef);
+  let origin: Origin | undefined;
+  if (args.origin !== undefined) {
+    if (!externalRef)
+      return fail(
+        invalid("origin", "origin needs externalRef. Give both, or neither."),
+      );
+    const parsedOrigin = parseOrigin(args.origin as Record<string, unknown>);
+    if (isToolError(parsedOrigin)) return fail(parsedOrigin);
+    origin = parsedOrigin;
+  }
   if (externalRef) {
     const held = await heldRef(ctx, externalRef);
     if (held) return held;
@@ -1006,7 +1021,14 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
       existing: false,
     },
     ...(externalRef
-      ? { claim: { ref: externalRef, issueId: id, projectId: project.id } }
+      ? {
+          claim: {
+            ref: externalRef,
+            issueId: id,
+            projectId: project.id,
+            ...(origin ? { origin } : {}),
+          },
+        }
       : {}),
   });
 }

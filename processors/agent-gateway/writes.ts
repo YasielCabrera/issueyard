@@ -8,6 +8,7 @@ import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
 import type { Action } from "document-model";
 import type { Kysely, Transaction } from "kysely";
 import { mcpCode, sentence } from "./errors.js";
+import type { Origin } from "./external-refs.js";
 import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
 import type { ReadApi } from "./world.js";
@@ -78,6 +79,7 @@ export type RefClaim = {
   issueId: string;
   projectId: string;
   agentId: string;
+  origin?: Origin;
 };
 
 export type Prepared = {
@@ -142,7 +144,7 @@ async function storeBatch(
           agent_id: claim.agentId,
           state: "pending",
           prepare_id: prepareId,
-          origin_json: null,
+          origin_json: claim.origin ? JSON.stringify(claim.origin) : null,
           created_at: input.now,
         })
         .onConflict((oc) => oc.doNothing())

@@ -3,7 +3,14 @@ import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing
 import type { Action } from "document-model";
 import type { Kysely } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
-import { liveness, refHolder, type Liveness } from "./external-refs.js";
+import {
+  liveness,
+  originOfIssue,
+  parseOrigin,
+  refHolder,
+  type Liveness,
+  type Origin,
+} from "./external-refs.js";
 import { up } from "./migrations.js";
 import type { DB } from "./schema.js";
 import type { ReadApi } from "./world.js";
@@ -106,6 +113,7 @@ async function gateway(options: Options = {}) {
       issueId?: string;
       extra?: SignItem[];
       now?: Date;
+      origin?: Origin;
     } = {},
   ) => {
     const issueId = input.issueId ?? "issue-new";
@@ -130,6 +138,7 @@ async function gateway(options: Options = {}) {
         issueId,
         projectId: "project-1",
         agentId: "agent-1",
+        ...(input.origin ? { origin: input.origin } : {}),
       },
     });
   };
@@ -497,5 +506,68 @@ describe("whether an issue holds its ref", () => {
       issueId: "issue-new",
     });
     expect((await batch.refs()).map((row) => row.state)).toEqual(["final"]);
+  });
+});
+
+describe("an origin", () => {
+  const origin = {
+    createdAt: "2024-03-01T09:30:00.000Z",
+    author: "Dana",
+    url: "https://tracker.example/T-1",
+  };
+
+  // AC 10-49
+  it("is stored with the claim and returned once the ref is final", async () => {
+    const batch = await gateway();
+    const prepareId = await prepared(batch, { origin });
+    expect(await originOfIssue(batch.db, "issue-new")).toBeUndefined();
+
+    await batch.commit(prepareId, 1);
+    expect(await originOfIssue(batch.db, "issue-new")).toEqual(origin);
+  });
+
+  // AC 10-49
+  it("is released with its ref, and the next create's claim carries none", async () => {
+    const batch = await gateway();
+    await prepared(batch, { origin });
+    expect(await batch.holder(expired)).toEqual({ kind: "free" });
+
+    const again = await prepared(batch, { now: expired });
+    await batch.commit(again, 1, expired);
+    expect(await batch.refs()).toMatchObject([{ state: "final" }]);
+    expect(await originOfIssue(batch.db, "issue-new")).toBeUndefined();
+  });
+
+  // AC 10-50
+  it("takes a date or a date-time with an offset, and an http or https URL", () => {
+    expect(
+      parseOrigin({
+        createdAt: "2024-03-01T10:30:00+01:00",
+        author: "Dana",
+        url: "http://tracker.example/T-1",
+      }),
+    ).toEqual({
+      createdAt: "2024-03-01T09:30:00.000Z",
+      author: "Dana",
+      url: "http://tracker.example/T-1",
+    });
+    expect(parseOrigin({ createdAt: "2024-02-29" })).toEqual({
+      createdAt: "2024-02-29",
+    });
+    for (const bad of [
+      { createdAt: "2024-03-01T09:30:00" },
+      { createdAt: "2023-02-29" },
+      { createdAt: "March 1, 2024" },
+      { createdAt: "2024-13-01T00:00:00Z" },
+      { createdAt: "2024-02-30T00:00:00Z" },
+      { createdAt: "2024-03-01T24:00:00Z" },
+      { url: "javascript:alert(1)" },
+      { url: "ftp://tracker.example/T-1" },
+      { url: "tracker.example/T-1" },
+    ])
+      expect(parseOrigin(bad), JSON.stringify(bad)).toMatchObject({
+        code: "invalid_input",
+        details: { field: "origin" },
+      });
   });
 });

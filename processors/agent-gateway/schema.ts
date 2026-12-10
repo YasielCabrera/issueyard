@@ -52,7 +52,7 @@ export interface AgentExternalRefsTable {
   created_at: Timestamp;
   external_ref: string;
   issue_id: string;
-  /** Reserved; stays null. */
+  /** The create's `origin`, an import claim; null without one. */
   origin_json: Json | null;
   prepare_id: string | null;
   project_id: string;

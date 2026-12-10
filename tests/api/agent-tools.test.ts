@@ -2343,4 +2343,129 @@ describe("external refs", () => {
       ).issues,
     ).toEqual([]);
   });
+
+  type Origin = { createdAt?: string; author?: string; url?: string };
+  type Got = Summary & {
+    externalRef?: string;
+    origin?: Origin;
+    createdAt: string;
+    createdBy: string;
+  };
+
+  // AC 10-49
+  it("store an origin with the ref, and keep the issue's own createdAt and createdBy", async () => {
+    const before = Date.now();
+    const made = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Imported with its origin",
+        project: "EX",
+        externalRef: "vetra-code:T-306",
+        origin: {
+          createdAt: "2024-03-01T10:30:00+01:00",
+          author: " Dana from the old tracker ",
+          url: "HTTPS://Tracker.Example/T-306",
+        },
+      }),
+    );
+    expect(made.existing).toBe(false);
+    const got = structured<{ issue: Got }>(
+      await importer.client.callTool("iy_issue_get", {
+        issue: "ext:vetra-code:T-306",
+      }),
+    ).issue;
+    expect(got.origin).toEqual({
+      createdAt: "2024-03-01T09:30:00.000Z",
+      author: "Dana from the old tracker",
+      url: "https://tracker.example/T-306",
+    });
+    expect(Date.parse(got.createdAt)).toBeGreaterThanOrEqual(before - 60_000);
+    expect(got.createdBy).toContain("Importer");
+    expect(got.createdBy).not.toContain("Dana");
+
+    expect(
+      structured<Created>(
+        await importer.client.callTool("iy_issue_create", {
+          title: "Imported again",
+          project: "EX",
+          externalRef: "vetra-code:T-306",
+          origin: { createdAt: "2020-01-01", author: "Someone else" },
+        }),
+      ),
+    ).toMatchObject({ existing: true, issue: { id: made.issue.id } });
+    expect(
+      structured<{ issue: Got }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: made.issue.ref,
+        }),
+      ).issue.origin,
+    ).toEqual(got.origin);
+
+    const plain = structured<Created>(
+      await createWith(importer, "vetra-code:T-307", "Imported bare"),
+    );
+    expect(
+      structured<{ issue: Got }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: plain.issue.ref,
+        }),
+      ).issue,
+    ).not.toHaveProperty("origin");
+  });
+
+  it("refuse a start or due date that isn't a real day", async () => {
+    for (const date of ["2024-02-30", "2023-02-29", "2024-04-31"])
+      expect(
+        errorOf(
+          await importer.client.callTool("iy_issue_create", {
+            title: "Impossible date",
+            project: "EX",
+            dueDate: date,
+          }),
+        ),
+        date,
+      ).toMatchObject({ code: "invalid_input", details: { field: "dueDate" } });
+  });
+
+  // AC 10-50
+  it("refuse an origin without externalRef, or in another form", async () => {
+    const origins: [Record<string, unknown>, string | undefined][] = [
+      [{ author: "Dana" }, undefined],
+      [{}, "vetra-code:T-308"],
+      [{ createdAt: "2024-03-01T09:30:00" }, "vetra-code:T-308"],
+      [{ createdAt: "01/03/2024" }, "vetra-code:T-308"],
+      [{ author: "" }, "vetra-code:T-308"],
+      [{ author: "   " }, "vetra-code:T-308"],
+      [{ author: "x".repeat(201) }, "vetra-code:T-308"],
+      [{ author: "Da\nna" }, "vetra-code:T-308"],
+      [{ author: "\u202Eanad" }, "vetra-code:T-308"],
+      [{ createdAt: "2024-02-30" }, "vetra-code:T-308"],
+      [{ createdAt: "9999-12-31T23:59:59-23:59" }, "vetra-code:T-308"],
+      [{ url: "javascript:alert(1)" }, "vetra-code:T-308"],
+      [
+        { url: `https://tracker.example/${"x".repeat(2000)}` },
+        "vetra-code:T-308",
+      ],
+      [{ author: "Dana", extra: true }, "vetra-code:T-308"],
+    ];
+    for (const [origin, externalRef] of origins)
+      expect(
+        errorOf(
+          await importer.client.callTool("iy_issue_create", {
+            title: "Refused origin",
+            project: "EX",
+            origin,
+            ...(externalRef ? { externalRef } : {}),
+          }),
+        ),
+        JSON.stringify(origin),
+      ).toMatchObject({ code: "invalid_input", details: { field: "origin" } });
+    expect(
+      structured<{ issues: Summary[] }>(
+        await importer.client.callTool("iy_issue_list", {
+          project: "EX",
+          limit: 200,
+        }),
+      ).issues.filter((issue) => issue.title === "Refused origin"),
+    ).toEqual([]);
+  });
 });
