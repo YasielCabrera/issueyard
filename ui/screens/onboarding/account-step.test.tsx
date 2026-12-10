@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
-import { AccountStep } from "./account-step.js";
+import { AccountStep, nextInWorkspace } from "./account-step.js";
 import { slugFromName, slugProblem } from "./slug.js";
 
 afterEach(cleanup);
@@ -159,5 +159,18 @@ describe("workspace slugs", () => {
     expect(slugProblem("a")).toBe("pattern");
     expect(slugProblem("settings")).toBe("reserved");
     expect(slugProblem("acme")).toBeNull();
+  });
+
+  // AC 15-28
+  it("opens the page ?next= names only inside the workspace it opens", () => {
+    const about = "?next=%2Facme%2Fsettings%2Fabout";
+    expect(nextInWorkspace(about, "acme")).toBe("/acme/settings/about");
+    expect(nextInWorkspace("?next=%2Facme", "acme")).toBe("/acme");
+    expect(nextInWorkspace(about, "other")).toBeUndefined();
+    expect(nextInWorkspace("?next=%2Facme-labs%2Fx", "acme")).toBeUndefined();
+    expect(
+      nextInWorkspace("?next=https%3A%2F%2Fevil.test%2Facme", "acme"),
+    ).toBeUndefined();
+    expect(nextInWorkspace("", "acme")).toBeUndefined();
   });
 });

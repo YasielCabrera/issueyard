@@ -63,6 +63,7 @@ function access(
   request: ReturnType<typeof vi.fn>;
   checkRestore: ReturnType<typeof vi.fn>;
   requestRestore: ReturnType<typeof vi.fn>;
+  clearWindowStore: ReturnType<typeof vi.fn>;
 } {
   const check = restore.check ?? { ok: true, value: { backup: BACKUP } };
   return {
@@ -77,6 +78,7 @@ function access(
       }),
     checkRestore: vi.fn(() => Promise.resolve(check)),
     requestRestore: vi.fn(() => Promise.resolve(check)),
+    clearWindowStore: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -238,11 +240,16 @@ describe("the Backup group on Account → About", () => {
     );
     await waitFor(() =>
       expect(bridge.restartStack).toHaveBeenCalledWith(
-        "/acme/settings/about",
+        "/onboarding?next=%2Facme%2Fsettings%2Fabout",
         t("settings.account.about.restore.restarting"),
       ),
     );
     expect(backup.requestRestore).toHaveBeenCalledWith(BACKUP.path);
+    // AC 15-28: the window drops its own copy once the restart is under way.
+    await waitFor(() => expect(backup.clearWindowStore).toHaveBeenCalled());
+    expect(
+      vi.mocked(bridge.restartStack).mock.invocationCallOrder[0],
+    ).toBeLessThan(backup.clearWindowStore.mock.invocationCallOrder[0]);
   });
 
   // AC 15-25
@@ -285,6 +292,30 @@ describe("the Backup group on Account → About", () => {
     ).toBeNull();
     expect(backup.requestRestore).not.toHaveBeenCalled();
     expect(bridge.restartStack).not.toHaveBeenCalled();
+    expect(backup.clearWindowStore).not.toHaveBeenCalled();
+  });
+
+  // AC 15-28
+  it("keeps the window's copy when the shell can't restart", async () => {
+    const bridge = shell(BACKUP.path);
+    vi.mocked(bridge.restartStack).mockRejectedValue("already restarting");
+    const backup = access(bridge);
+    render(<AccountAbout api={new FakeIndexApi()} backup={backup} />);
+    await userEvent.click(await restoreButton());
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: t("settings.account.about.restore.confirm.choose"),
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: t("settings.account.about.restore.confirm.submit"),
+      }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "already restarting",
+    );
+    expect(backup.clearWindowStore).not.toHaveBeenCalled();
   });
 
   // AC 15-25

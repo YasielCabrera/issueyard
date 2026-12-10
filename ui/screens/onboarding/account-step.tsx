@@ -43,6 +43,20 @@ export function workspaceToOpen(
 }
 
 /**
+ * The page `?next=` names, when it is in the workspace that opens: after a
+ * restore the window comes back through this step, which attaches the
+ * workspace's drive again, and then opens About (15 "What the window shows").
+ */
+export function nextInWorkspace(
+  search: string,
+  slug: string,
+): string | undefined {
+  const next = new URLSearchParams(search).get("next");
+  if (!next) return undefined;
+  return next === `/${slug}` || next.startsWith(`/${slug}/`) ? next : undefined;
+}
+
+/**
  * The first run after sign-in (04 "First run", steps 4 and 7): the account
  * on the home Switchboard, then the first workspace for an account with no
  * membership. An account that has workspaces opens the last one.
@@ -68,7 +82,10 @@ export function AccountStep(props: {
     async (membership: { slug: string; driveId: string; ownerUrl: string }) => {
       await attach(membership.ownerUrl, membership.driveId);
       rememberWorkspace(membership.slug);
-      go(`/${membership.slug}`);
+      go(
+        nextInWorkspace(window.location.search, membership.slug) ??
+          `/${membership.slug}`,
+      );
     },
     [attach, go],
   );

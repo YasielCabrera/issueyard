@@ -1,5 +1,6 @@
 import {
   ambientRenownTokenProvider,
+  getPHStore,
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { useRouterState } from "@tanstack/react-router";
@@ -24,11 +25,13 @@ import {
 import {
   backupStatus,
   type BackupCall,
+  clearWindowStore,
   type BackupState,
   type BackupSummary,
   desktopShell,
   type DesktopShell,
   type ListedBackup,
+  type WindowReactor,
   requestBackup,
   requestRestore,
   restoreStatus,
@@ -66,6 +69,11 @@ export function AccountAboutRoute() {
         requestRestore(origin, await token(), source, true),
       requestRestore: async (source) =>
         requestRestore(origin, await token(), source, false),
+      clearWindowStore: () =>
+        clearWindowStore(
+          (getPHStore() as { reactorClientModule?: WindowReactor } | undefined)
+            ?.reactorClientModule,
+        ),
     };
   }, [shell, origin, role, returnTo]);
   return <AccountAbout api={api} backup={backup} />;
@@ -99,6 +107,8 @@ export type BackupAccess = {
   requestRestore: (
     source: string,
   ) => Promise<BackupCall<{ backup: BackupSummary }>>;
+  /** Discards the window's copy of the documents, once the restart is under way. */
+  clearWindowStore: () => Promise<void>;
 };
 
 /**
@@ -494,8 +504,10 @@ function RestoreDialog(props: {
     }
     setPhase("restarting");
     try {
+      // Through the first run, which attaches the workspace's drive again
+      // in the window's emptied store, then back to this page.
       await access.shell.restartStack(
-        access.returnTo,
+        `/onboarding?next=${encodeURIComponent(access.returnTo)}`,
         t("settings.account.about.restore.restarting"),
       );
     } catch (reason) {
@@ -505,7 +517,14 @@ function RestoreDialog(props: {
         }),
       );
       setPhase("idle");
+      return;
     }
+    // The shell is stopping the stack. The window reopens on what the
+    // restored Switchboard holds, not on its own copy (15 "What the window
+    // shows").
+    await access.clearWindowStore().catch((reason: unknown) => {
+      console.warn("[restore] the window's copy wasn't cleared", reason);
+    });
   };
   return (
     <Dialog

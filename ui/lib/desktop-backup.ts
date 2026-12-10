@@ -184,3 +184,52 @@ export function requestRestore(
     fetchFn,
   );
 }
+
+type Closable = { close?: () => Promise<unknown> } | undefined;
+
+/** Connect's reactor in this window, as `getPHStore()` holds it. */
+export type WindowReactor =
+  | { kind: "worker"; adminClient: { clearStorage: () => Promise<void> } }
+  | {
+      kind: "browser";
+      reactorModule?: { groupCommitStorage?: Closable; pg?: Closable };
+    };
+
+/**
+ * Discards Connect's copy of the documents in this window, as Connect's own
+ * Clear storage does, so that after a restore the window loads what the
+ * restored Switchboard holds instead of sending back what it synced after
+ * the backup (15 "What the window shows"). The Renown keys stay.
+ */
+export async function clearWindowStore(
+  reactor: WindowReactor | undefined,
+  idb: Pick<IDBFactory, "databases" | "deleteDatabase"> = indexedDB,
+): Promise<void> {
+  if (reactor?.kind === "worker") {
+    await reactor.adminClient.clearStorage();
+    return;
+  }
+  const storage =
+    reactor?.reactorModule?.groupCommitStorage ?? reactor?.reactorModule?.pg;
+  await storage?.close?.().catch(() => undefined);
+  const names = (await idb.databases())
+    .map((database) => database.name)
+    .filter(
+      (name): name is string =>
+        !!name &&
+        !name.startsWith("ph-pglite-backup::") &&
+        /pglite|reactor/i.test(name),
+    );
+  await Promise.all(
+    names.map(
+      (name) =>
+        new Promise<void>((resolve) => {
+          const request = idb.deleteDatabase(name);
+          request.onsuccess =
+            request.onerror =
+            request.onblocked =
+              () => resolve();
+        }),
+    ),
+  );
+}
