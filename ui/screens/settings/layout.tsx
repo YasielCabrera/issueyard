@@ -118,8 +118,8 @@ export function SettingsGroup(props: {
 }) {
   return (
     <section className="flex flex-col border-t pt-10 first:border-t-0 first:pt-0">
-      <div className="mb-2 flex items-center gap-4">
-        <div className="flex flex-1 flex-col gap-0.5">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
           <h2
             className={cn(
               "text-sm font-medium",
@@ -139,15 +139,25 @@ export function SettingsGroup(props: {
   );
 }
 
-/** A row: name and explanation at the start, the control in an 11rem column at the end. */
+/**
+ * A row: name and explanation at the start, the control in an 11rem column
+ * at the end. A `stacked` row puts its value under the name at full width,
+ * for values that outgrow the column: paths, URLs, free text.
+ */
 export function SettingsRow(props: {
   label: string;
   description?: string;
   htmlFor?: string;
+  stacked?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:gap-8">
+    <div
+      className={cn(
+        "flex flex-col gap-2 py-4",
+        !props.stacked && "sm:flex-row sm:items-center sm:gap-8",
+      )}
+    >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <label htmlFor={props.htmlFor} className="text-sm">
           {props.label}
@@ -156,9 +166,18 @@ export function SettingsRow(props: {
           <p className="text-xs text-muted-foreground">{props.description}</p>
         )}
       </div>
-      <div data-slot="settings-control" className="w-full sm:w-44 sm:shrink-0">
-        {props.children}
-      </div>
+      {props.stacked ? (
+        <div data-slot="settings-value" className="min-w-0">
+          {props.children}
+        </div>
+      ) : (
+        <div
+          data-slot="settings-control"
+          className="w-full sm:w-44 sm:shrink-0"
+        >
+          {props.children}
+        </div>
+      )}
     </div>
   );
 }
