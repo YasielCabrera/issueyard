@@ -307,7 +307,7 @@ function UpdatesRow(props: { updates: DesktopUpdates }) {
         <p
           role={bad ? "alert" : "status"}
           className={cn(
-            "text-xs",
+            "text-xs wrap-anywhere",
             bad ? "text-destructive-text" : "text-muted-foreground",
           )}
         >
