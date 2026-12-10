@@ -30,6 +30,7 @@ import {
   type SignItem,
 } from "./writes.js";
 import {
+  inAgentScope,
   isToolError,
   loadPlan,
   loadProject,
@@ -130,7 +131,10 @@ export async function mayReadProject(
   return false;
 }
 
-/** The projects the session's member may read, once per call. */
+/**
+ * The projects the session may work in, once per call: those the agent's
+ * grant covers (10 "Pairing") that its member may read.
+ */
 const readable = new WeakMap<Session, Promise<ProjectRow[]>>();
 
 /** A project's own document, after its row says the member may read it. */
@@ -191,7 +195,8 @@ export function workspaceProjects(ctx: Ctx): Promise<ProjectRow[]> {
     rows = (async () => {
       const all = await projectsOf(ctx.deps.index, workspace.id);
       const out: ProjectRow[] = [];
-      for (const row of all)
+      for (const row of all) {
+        if (!inAgentScope(agent, row.id)) continue;
         if (
           await mayReadProject(workspace, agent.onBehalfOf, row, async (id) => {
             const roster = await ctx.deps.read.get(id);
@@ -202,6 +207,7 @@ export function workspaceProjects(ctx: Ctx): Promise<ProjectRow[]> {
           })
         )
           out.push(row);
+      }
       return out;
     })();
     readable.set(ctx.session, rows);
@@ -211,7 +217,8 @@ export function workspaceProjects(ctx: Ctx): Promise<ProjectRow[]> {
 
 /**
  * The project of 10 "Project context": the parameter, the bridge's
- * `--project`, the agent's default, then the workspace's default.
+ * `--project`, the agent's default, the only project its grant covers,
+ * then the workspace's default.
  */
 export async function projectFor(
   ctx: Ctx,
@@ -224,6 +231,9 @@ export async function projectFor(
     explicit ??
     ctx.session.projectHint ??
     byId(ctx.session.agent.defaultProjectId) ??
+    (ctx.session.agent.projectIds?.length === 1
+      ? byId(ctx.session.agent.projectIds[0])
+      : undefined) ??
     byId(ctx.session.workspace.settings.defaultProjectId);
   if (!ref) return undefined;
   const row = resolveProject(rows, ref);

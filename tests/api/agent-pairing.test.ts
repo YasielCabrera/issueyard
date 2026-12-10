@@ -490,6 +490,106 @@ describe("one agent in several workspaces", () => {
   });
 });
 
+describe("project scope", () => {
+  const scope = (
+    agentId: string,
+    target: TrackerWorkspace,
+    projectIds: string[] | null,
+  ) =>
+    tracker.call(
+      GRANT,
+      {
+        agentId,
+        grant: {
+          workspaceId: target.workspaceId,
+          access: "ISSUES",
+          mayPostToGitHub: false,
+          projectIds,
+        },
+      },
+      alice,
+    );
+
+  let scoped: TrackerWorkspace;
+  let alpha: string;
+  let beta: string;
+  let agent: PairedAgent;
+
+  beforeAll(async () => {
+    scoped = await tracker.createWorkspace(alice, "scoped");
+    alpha = await tracker.createProject(alice, scoped, "AA");
+    beta = await tracker.createProject(alice, scoped, "BB");
+    agent = await pairAgent(tracker, scoped, alice, {
+      label: "Claude Code on one-project",
+      projectIds: [alpha],
+    });
+    agents.push(agent);
+  }, 60_000);
+
+  // AC 10-26
+  it("shows an agent granted one project only that project, and creates there by default", async () => {
+    const seen = structured<{ projects: { key: string }[] }>(
+      await callChecked(agent, "iy_workspace_get"),
+    );
+    expect(seen.projects.map((project) => project.key)).toEqual(["AA"]);
+    expect(
+      errorOf(
+        await agent.client.callTool("iy_issue_create", {
+          title: "Outside the grant",
+          project: "BB",
+        }),
+      ),
+    ).toMatchObject({ code: "not_found", details: { kind: "project" } });
+    const created = structured<{ issue: { ref: string } }>(
+      await callChecked(agent, "iy_issue_create", { title: "Defaulted" }),
+    );
+    expect(created.issue.ref).toMatch(/^AA-/);
+  });
+
+  // AC 10-26
+  it("widens to every project and narrows again with grantAgent", async () => {
+    expect((await scope(agent.agentId, scoped, null)).errors).toEqual([]);
+    const made = structured<{ issue: { id: string; ref: string } }>(
+      await callChecked(agent, "iy_issue_create", {
+        title: "In BB while allowed",
+        project: "BB",
+      }),
+    );
+    expect(made.issue.ref).toMatch(/^BB-/);
+
+    expect((await scope(agent.agentId, scoped, [alpha])).errors).toEqual([]);
+    expect(
+      errorOf(
+        await agent.client.callTool("iy_issue_get", { issue: made.issue.ref }),
+      ),
+    ).toMatchObject({ code: "not_found", details: { kind: "issue" } });
+
+    const row = (
+      (await (await memberFetch(tracker, alice, "agents/mine")).json()) as {
+        agents: {
+          id: string;
+          grants: { workspaceId: string; projectIds: string[] | null }[];
+        }[];
+      }
+    ).agents.find((entry) => entry.id === agent.agentId);
+    expect(row?.grants).toEqual([
+      expect.objectContaining({
+        workspaceId: scoped.workspaceId,
+        projectIds: [alpha],
+      }),
+    ]);
+  });
+
+  // AC 10-26
+  it("refuses an empty project list and a project of another workspace", async () => {
+    const empty = await scope(agent.agentId, scoped, []);
+    expect(empty.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
+    const foreign = await tracker.createProject(alice, workspace, "FX");
+    const elsewhere = await scope(agent.agentId, scoped, [beta, foreign]);
+    expect(elsewhere.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
+  });
+});
+
 describe("pairing codes", () => {
   // AC 14-15
   it("are spent after one use, and the 21st wrong code from one address in an hour gets 429", async () => {
