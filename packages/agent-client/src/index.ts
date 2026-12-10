@@ -33,7 +33,9 @@ export {
   outputErrors,
   toolNamed,
   tools,
+  workspaceProperty,
   type Access,
+  type BridgeWorkspaces,
   type ToolSpec,
 } from "./schema.js";
 export {

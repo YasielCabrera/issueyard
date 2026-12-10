@@ -59,7 +59,8 @@ const USAGE = `Usage:
   issueyard-mcp pair <server URL> [--code <CODE>] [--label <text>]
                      [--install claude|codex|cursor] [--scope user|project]
                      [--workspace <slug>] [--project <key>] [--no-open] [--json]
-  issueyard-mcp serve [--workspace <slug>] [--project <key>] [--label <text>] [--server <URL>]`;
+  issueyard-mcp serve [--workspace <slug>] [--lock-workspace] [--project <key>]
+                      [--label <text>] [--server <URL>]`;
 
 /** The desktop app's Switchboard, which `serve` pairs with when it names no server. */
 const DEFAULT_SERVER = "http://127.0.0.1:7879";
@@ -194,9 +195,10 @@ async function pair(
   }
   if (!client) return 0;
   const workspace = named ?? only ?? granted[0]?.slug;
-  if (!named && !only && workspace)
+  const others = granted.filter((entry) => entry.slug !== workspace);
+  if (workspace && others.length > 0)
     out.say(
-      `Adding the server with --workspace ${workspace}, the first workspace granted. Change --workspace in ${CLIENTS[client]}'s configuration for another.`,
+      `Adding the server with --workspace ${workspace}${named ? "" : ", the first workspace granted"}. Its tools reach ${describe(others)} too: a call names one with the workspace argument.`,
     );
   try {
     await install(client, scope, server(workspace));
@@ -233,6 +235,7 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
     label: text(flags, "label")?.slice(0, 80),
   };
   const named = text(flags, "workspace");
+  const settings = { lockWorkspace: flags["lock-workspace"] === true };
   const server = text(flags, "server") ?? DEFAULT_SERVER;
   let origin: string;
   try {
@@ -258,6 +261,7 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
         open: flags["no-open"] !== true,
         pollMs: Number(text(flags, "poll-ms") ?? 2000),
         context,
+        settings,
       }),
     );
     return 0;
@@ -290,6 +294,7 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
     options,
     found.connection,
     found.workspace,
+    settings,
   );
   await serveStdio(clientTools(client, context));
   return 0;

@@ -10,6 +10,7 @@ import {
   toolError,
   type AgentWorkspace,
   type CallContext,
+  type ClientSettings,
   type StoreOptions,
   type ToolResult,
 } from "../../agent-client/src/index.js";
@@ -58,6 +59,7 @@ export type PairingSettings = {
   open: boolean;
   pollMs: number;
   context: CallContext;
+  settings?: ClientSettings;
 };
 
 type Waiting = {
@@ -196,7 +198,12 @@ export class PairingTools implements ToolSource {
       (entry) => entry.path === stored.path,
     );
     if (!connection) throw new Error(`${stored.path} wasn't stored.`);
-    const client = await AgentClient.open(options, connection, workspace);
+    const client = await AgentClient.open(
+      options,
+      connection,
+      workspace,
+      this.#settings.settings,
+    );
     this.#active = clientTools(client, this.#settings.context);
     this.#state = { status: "paired", workspace };
     this.#changed();

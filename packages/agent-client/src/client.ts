@@ -74,8 +74,6 @@ export const COMMIT_TIMING: CommitTiming = {
   minPollMs: 250,
 };
 
-export type ClientSettings = { commit?: Partial<CommitTiming> };
-
 class Unreachable extends Error {}
 
 /**
@@ -236,14 +234,30 @@ export async function refreshWorkspaces(
     : connection;
 }
 
+/** How `serve` runs a client. */
+export type ClientSettings = {
+  commit?: Partial<CommitTiming>;
+  /** `--lock-workspace`: no per-call `workspace` argument. */
+  lockWorkspace?: boolean;
+};
+
+/** The `not_found` kinds whose ref starts with a project key. */
+const KEYED_KINDS = new Set(["issue", "plan", "project"]);
+
+const KEY_PREFIX =
+  /^([A-Za-z][A-Za-z0-9]{0,9})(?:-(?:\d+|·[0-9A-Za-z_-]+)(?:\/P(?:\d+|·[0-9A-Za-z_-]+))?)?$/;
+
 export class AgentClient {
-  readonly #connection: Connection;
+  #connection: Connection;
+  /** The session's workspace: `--workspace`, used when a call names none. */
   readonly #workspace: AgentWorkspace;
   readonly #crypto: RenownCrypto;
   readonly #signer: RenownCryptoSigner;
   readonly #options: StoreOptions;
   readonly #commitTiming: CommitTiming;
+  readonly #locked: boolean;
   #token: { value: string; until: number } | undefined;
+  #refreshing: Promise<void> | undefined;
 
   private constructor(
     connection: Connection,
@@ -257,6 +271,7 @@ export class AgentClient {
     this.#crypto = crypto;
     this.#options = options;
     this.#commitTiming = { ...COMMIT_TIMING, ...settings.commit };
+    this.#locked = settings.lockWorkspace === true;
     this.#signer = new RenownCryptoSigner(crypto, CLIENT_NAME, {
       address: connection.address,
       networkId: "eip155",
@@ -297,9 +312,68 @@ export class AgentClient {
     return value;
   }
 
+  /** The granted workspace `slug` names, asking the server again once when the stored list lacks it. */
+  async #granted(slug: string): Promise<AgentWorkspace | undefined> {
+    const find = () =>
+      this.#connection.workspaces.find((entry) => entry.slug === slug);
+    if (find()) return find();
+    this.#refreshing ??= refreshWorkspaces(this.#options, this.#connection)
+      .then((fresh) => {
+        this.#connection = fresh;
+      })
+      .finally(() => {
+        this.#refreshing = undefined;
+      });
+    await this.#refreshing;
+    return find();
+  }
+
+  /**
+   * `PF is a project in powerhouse. If the user means that workspace, pass
+   * workspace: "powerhouse".` for a `not_found` issue, plan or project whose
+   * key belongs to another granted workspace.
+   */
+  #elsewhere(result: ToolResult, target: AgentWorkspace): ToolResult {
+    const failure = result.structuredContent as
+      | {
+          code?: unknown;
+          message?: unknown;
+          details?: { kind?: unknown; ref?: unknown };
+        }
+      | undefined;
+    if (
+      this.#locked ||
+      failure?.code !== "not_found" ||
+      !KEYED_KINDS.has(String(failure.details?.kind))
+    )
+      return result;
+    const ref = failure.details?.ref;
+    const key =
+      typeof ref === "string" ? KEY_PREFIX.exec(ref.trim())?.[1] : undefined;
+    if (!key) return result;
+    const holders = this.#connection.workspaces.filter(
+      (workspace) =>
+        workspace.id !== target.id &&
+        workspace.projects.some(
+          (project) => project.key.toUpperCase() === key.toUpperCase(),
+        ),
+    );
+    if (holders.length === 0) return result;
+    const upper = key.toUpperCase();
+    const hint = `${upper} is a project in ${holders.map((entry) => entry.slug).join(" and ")}. If the user means ${holders.length === 1 ? "that workspace" : "one of them"}, pass ${holders.map((entry) => `workspace: "${entry.slug}"`).join(" or ")}.`;
+    const message =
+      `${typeof failure.message === "string" ? failure.message : ""} ${hint}`.trim();
+    return {
+      ...result,
+      content: [{ type: "text", text: `not_found: ${message}` }],
+      structuredContent: { ...failure, message },
+    };
+  }
+
   async #rpc(
     method: string,
     params: Record<string, unknown>,
+    workspace: AgentWorkspace,
     timeoutMs = 30_000,
   ): Promise<RpcAnswer> {
     let response: Response;
@@ -312,7 +386,7 @@ export class AgentClient {
           accept: "application/json, text/event-stream",
           authorization: `Bearer ${await this.#bearer()}`,
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-          [WORKSPACE_HEADER]: this.#workspace.id,
+          [WORKSPACE_HEADER]: workspace.id,
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
@@ -342,21 +416,36 @@ export class AgentClient {
     }
   }
 
-  /** What the server lists, minus the protocol tools; the cache or `tools.json` when it's unreachable. */
+  /**
+   * What the server lists for the session's workspace, minus the protocol
+   * tools; the cache or `tools.json` when it's unreachable. Each tool takes
+   * `workspace` unless the bridge is locked.
+   */
   async listTools(): Promise<ToolSpec[]> {
     const slug = this.#workspace.slug;
+    const workspaces = this.#locked
+      ? undefined
+      : {
+          session: slug,
+          others: this.#connection.workspaces
+            .map((entry) => entry.slug)
+            .filter((entry) => entry !== slug),
+        };
     try {
-      const answer = await this.#rpc("tools/list", {});
+      const answer = await this.#rpc("tools/list", {}, this.#workspace);
       const tools = answer.result?.tools as ToolSpec[] | undefined;
       if (tools) {
         saveToolCache(this.#options, slug, tools);
-        return modelTools(tools);
+        return modelTools(tools, workspaces);
       }
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
     }
     const cached = loadToolCache(this.#options, slug) as ToolSpec[] | undefined;
-    return modelTools(cached ?? listedTools(this.#workspace.access));
+    return modelTools(
+      cached ?? listedTools(this.#workspace.access),
+      workspaces,
+    );
   }
 
   async callTool(
@@ -368,6 +457,33 @@ export class AgentClient {
       return toolError("invalid_input", `There is no tool ${name}.`, {
         field: "name",
       });
+    const { workspace: named, ...forwarded } = args;
+    args = forwarded;
+    let target = this.#workspace;
+    if (named !== undefined) {
+      if (this.#locked)
+        return toolError(
+          "invalid_input",
+          `This bridge works only in ${this.#workspace.slug}: it was started with --lock-workspace. Leave out workspace.`,
+          { field: "workspace" },
+        );
+      let found: AgentWorkspace | undefined;
+      try {
+        found =
+          typeof named === "string" ? await this.#granted(named) : undefined;
+      } catch {
+        return unavailable();
+      }
+      if (!found) {
+        const slugs = this.#connection.workspaces.map((entry) => entry.slug);
+        return toolError(
+          "invalid_input",
+          `This agent may not work in ${JSON.stringify(named)}. It may work in ${slugs.join(", ")}.`,
+          { field: "workspace", workspaces: slugs },
+        );
+      }
+      target = found;
+    }
     const attachments = Array.isArray(args.attachments)
       ? (args.attachments as { path?: unknown }[])
       : [];
@@ -386,15 +502,19 @@ export class AgentClient {
         const uploaded = await this.#upload(
           attachments as { path: string; alias?: string }[],
           context,
+          target,
         );
         if ("content" in uploaded) return uploaded;
         args = uploaded.args(args);
       }
-      const first = await this.#callOnce(name, args, context);
+      const first = await this.#callOnce(name, args, context, target);
       // A batch that expired or went stale is prepared again once (10 "Errors").
       if (first.structuredContent?.code === "prepare_expired")
-        return await this.#callOnce(name, args, context);
-      return first;
+        return this.#elsewhere(
+          await this.#callOnce(name, args, context, target),
+          target,
+        );
+      return this.#elsewhere(first, target);
     } catch (error) {
       if (error instanceof Unreachable) return unavailable();
       throw error;
@@ -410,6 +530,7 @@ export class AgentClient {
   async #upload(
     attachments: { path: string; alias?: string }[],
     context: CallContext,
+    workspace: AgentWorkspace,
   ): Promise<
     | ToolResult
     | { args: (args: Record<string, unknown>) => Record<string, unknown> }
@@ -436,6 +557,7 @@ export class AgentClient {
         "iy_attachment_upload",
         { ...file, sha256: createHash("sha256").update(bytes).digest("hex") },
         context,
+        workspace,
       );
       if (reserved.isError) return reserved;
       const target = reserved.structuredContent as {
@@ -495,6 +617,7 @@ export class AgentClient {
     name: string,
     args: Record<string, unknown>,
     context: CallContext,
+    target: AgentWorkspace,
   ): Promise<ToolResult> {
     const meta: Record<string, unknown> = {
       "issueyard/context": {
@@ -503,11 +626,11 @@ export class AgentClient {
       },
     };
     if (isWriteTool(name)) meta["issueyard/revisionId"] = generateId();
-    const answer = await this.#rpc("tools/call", {
-      name,
-      arguments: args,
-      _meta: meta,
-    });
+    const answer = await this.#rpc(
+      "tools/call",
+      { name, arguments: args, _meta: meta },
+      target,
+    );
     const result = this.#result(answer);
     const sign = (
       answer.result?._meta as Record<string, unknown> | undefined
@@ -523,11 +646,14 @@ export class AgentClient {
       );
       items.push({ id: action.id, signature: JSON.stringify(tuple) });
     }
-    return this.#commit({
-      name: "iy_commit",
-      arguments: { prepareId: sign.prepareId, items },
-      _meta: { "issueyard/context": meta["issueyard/context"] },
-    });
+    return this.#commit(
+      {
+        name: "iy_commit",
+        arguments: { prepareId: sign.prepareId, items },
+        _meta: { "issueyard/context": meta["issueyard/context"] },
+      },
+      target,
+    );
   }
 
   /**
@@ -535,11 +661,14 @@ export class AgentClient {
    * again with the same `prepareId`, up to the retries; one the server says
    * still runs is polled until the deadline. Every other answer is the outcome.
    */
-  async #commit(params: {
-    name: "iy_commit";
-    arguments: { prepareId: string; items: unknown[] };
-    _meta: Record<string, unknown>;
-  }): Promise<ToolResult> {
+  async #commit(
+    params: {
+      name: "iy_commit";
+      arguments: { prepareId: string; items: unknown[] };
+      _meta: Record<string, unknown>;
+    },
+    target: AgentWorkspace,
+  ): Promise<ToolResult> {
     const timing = this.#commitTiming;
     const deadline = Date.now() + timing.deadlineMs;
     const mayHaveApplied = () =>
@@ -558,6 +687,7 @@ export class AgentClient {
         answer = await this.#rpc(
           "tools/call",
           params,
+          target,
           Math.max(0, Math.min(timeout, left)),
         );
       } catch (error) {

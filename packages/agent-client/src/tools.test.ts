@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { toolsAt } from "./schema.js";
+import { modelTools, tools as specs, toolsAt } from "./schema.js";
 import catalog from "./tools.json" with { type: "json" };
 
 type Tool = {
@@ -108,5 +108,48 @@ describe("tools.json", () => {
     expect(m4).not.toContain('"initiative"');
     expect(m4).not.toContain('"cycles"');
     expect(JSON.stringify(toolsAt(5))).toBe(JSON.stringify(tools));
+  });
+});
+
+describe("modelTools", () => {
+  const properties = (tool: { inputSchema: object }) =>
+    (
+      tool.inputSchema as {
+        properties: Record<string, { description?: string }>;
+      }
+    ).properties;
+
+  // AC 10-25
+  it("adds an optional workspace argument to every tool the bridge shows, and none when locked", () => {
+    for (const tool of specs)
+      expect(properties(tool), tool.name).not.toHaveProperty("workspace");
+    const shown = modelTools(specs, {
+      session: "cabyas",
+      others: ["powerhouse"],
+    });
+    expect(shown.map((tool) => tool.name)).not.toContain("iy_commit");
+    expect(shown.map((tool) => tool.name)).not.toContain(
+      "iy_attachment_upload",
+    );
+    for (const tool of shown) {
+      expect(properties(tool).workspace, tool.name).toMatchObject({
+        type: "string",
+      });
+      expect(
+        (tool.inputSchema as { required?: string[] }).required ?? [],
+      ).not.toContain("workspace");
+    }
+    const description = properties(shown[0]).workspace.description;
+    expect(description).toContain(
+      "Pass it only when the user names that workspace",
+    );
+    expect(description).toContain("cabyas");
+    expect(description).toContain("powerhouse");
+    // The contract stays as the server serves it.
+    for (const tool of specs)
+      expect(properties(tool), tool.name).not.toHaveProperty("workspace");
+
+    for (const tool of modelTools(specs))
+      expect(properties(tool), tool.name).not.toHaveProperty("workspace");
   });
 });

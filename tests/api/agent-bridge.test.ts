@@ -333,6 +333,133 @@ describe("issueyard-mcp pair without a code", () => {
   });
 });
 
+describe("issueyard-mcp with two workspaces", () => {
+  let beta: TrackerWorkspace;
+  let fake: ReturnType<typeof fakeHome>;
+  let pair: ReturnType<typeof runBridge>;
+
+  beforeAll(async () => {
+    beta = await tracker.createWorkspace(alice, "beta");
+    await tracker.createProject(alice, beta, "BE");
+    fake = fakeHome("two-home");
+    const { pairingId, code } = await openPairing(tracker, alice);
+    pair = runBridge(
+      [
+        "pair",
+        serverUrl(tracker),
+        "--code",
+        code,
+        "--install",
+        "claude",
+        "--config-dir",
+        fake.config,
+        "--poll-ms",
+        "200",
+      ],
+      { env: fake.env, cwd: fake.home },
+    );
+    bridges.push(pair);
+    await pair.waitFor(/fingerprint is/);
+    await approve(
+      tracker,
+      workspace,
+      alice,
+      pairingId,
+      (await requested(pairingId)).did!,
+      { also: [beta] },
+    );
+    await pair.exited;
+  }, 60_000);
+
+  // AC 10-25
+  it("pair --install names both workspaces and says how to reach the other", async () => {
+    expect(await pair.exited).toBe(0);
+    const added = fake.claude().find((call) => call[1] === "add");
+    const slug = added?.[added.indexOf("--workspace") + 1];
+    const other = slug === "acme" ? "beta" : "acme";
+    expect(pair.stderr()).toContain(
+      `Adding the server with --workspace ${slug}`,
+    );
+    expect(pair.stderr()).toMatch(
+      new RegExp(
+        `Its tools reach [^\\n]*\\(${other}, issues\\) too: a call names one with the workspace argument`,
+      ),
+    );
+    expect(pair.stderr()).toContain("(acme, issues)");
+    expect(pair.stderr()).toContain("(beta, issues)");
+  });
+
+  const serveIn = (...flags: string[]) => {
+    const bridge = runBridge([
+      "serve",
+      "--workspace",
+      "acme",
+      "--config-dir",
+      fake.config,
+      ...flags,
+    ]);
+    bridges.push(bridge);
+    return mcpSession(bridge);
+  };
+
+  // AC 10-25
+  it("serve lists the workspace argument and creates in the workspace a call names", async () => {
+    const two = serveIn();
+    await two.initialize();
+    const tools = (await two.tools()) as {
+      name: string;
+      inputSchema: { properties: Record<string, unknown> };
+    }[];
+    for (const tool of tools)
+      expect(tool.inputSchema.properties, tool.name).toHaveProperty(
+        "workspace",
+      );
+    const created = (await two.call("iy_issue_create", {
+      title: "Made in beta from an acme session",
+      project: "BE",
+      workspace: "beta",
+    })) as ToolAnswer;
+    expect(created.isError).toBeFalsy();
+    const issue = created.structuredContent.issue as {
+      id: string;
+      ref: string;
+    };
+    expect(issue.ref).toMatch(/^BE-/);
+    const missing = (await two.call("iy_issue_get", {
+      issue: issue.ref,
+    })) as ToolAnswer;
+    expect(missing.structuredContent).toMatchObject({ code: "not_found" });
+    expect(missing.structuredContent.message).toContain(
+      'BE is a project in beta. If the user means that workspace, pass workspace: "beta".',
+    );
+    two.close();
+  }, 30_000);
+
+  // AC 10-25
+  it("serve --lock-workspace hides the argument and refuses it", async () => {
+    const locked = serveIn("--lock-workspace");
+    await locked.initialize();
+    const tools = (await locked.tools()) as {
+      name: string;
+      inputSchema: { properties: Record<string, unknown> };
+    }[];
+    expect(tools.length).toBeGreaterThan(20);
+    for (const tool of tools)
+      expect(tool.inputSchema.properties, tool.name).not.toHaveProperty(
+        "workspace",
+      );
+    const refused = (await locked.call("iy_workspace_get", {
+      workspace: "beta",
+    })) as ToolAnswer;
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent).toMatchObject({
+      code: "invalid_input",
+      details: { field: "workspace" },
+    });
+    locked.close();
+  }, 30_000);
+});
+
 describe("issueyard-mcp serve on a machine that isn't paired", () => {
   // AC 10-29
   it("offers iy_pair only, and serves the workspace's tools once the member approves", async () => {

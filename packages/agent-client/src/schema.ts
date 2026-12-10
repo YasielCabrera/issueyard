@@ -75,9 +75,46 @@ export function listedTools(access: Access): ToolSpec[] {
     : tools;
 }
 
-/** What the bridge shows a model: the server's list minus the protocol tools. */
-export function modelTools(listed: readonly ToolSpec[]): ToolSpec[] {
-  return listed.filter((tool) => !BRIDGE_ONLY.has(tool.name));
+/** The session's workspace and the other workspaces a bridge may call. */
+export type BridgeWorkspaces = { session: string; others: string[] };
+
+/**
+ * The bridge's per-call `workspace` argument (10 "The bridge"). The server
+ * never sees it: the bridge sends the workspace in `X-Issueyard-Workspace`.
+ */
+export function workspaceProperty({ session, others }: BridgeWorkspaces) {
+  const also =
+    others.length > 0
+      ? ` This agent may also work in ${others.join(", ")}.`
+      : "";
+  return {
+    type: "string",
+    description: `The slug of the workspace to call. Pass it only when the user names that workspace; otherwise the session's workspace, ${session}, applies.${also}`,
+  };
+}
+
+/**
+ * What the bridge shows a model: the server's list minus the protocol tools,
+ * each with the optional `workspace` argument unless the bridge is locked to
+ * one workspace (`workspaces` undefined).
+ */
+export function modelTools(
+  listed: readonly ToolSpec[],
+  workspaces?: BridgeWorkspaces,
+): ToolSpec[] {
+  const shown = listed.filter((tool) => !BRIDGE_ONLY.has(tool.name));
+  if (!workspaces) return shown;
+  const workspace = workspaceProperty(workspaces);
+  return shown.map((tool) => ({
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        ...(tool.inputSchema.properties as Record<string, unknown>),
+        workspace,
+      },
+    },
+  }));
 }
 
 const ajv = new Ajv({ strict: false, allErrors: false });
