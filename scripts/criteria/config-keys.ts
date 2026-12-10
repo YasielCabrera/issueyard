@@ -140,14 +140,14 @@ export function isListed(read: KeyRead, listed: ListedKeys): boolean {
 }
 
 /**
- * Product code: every code file except tests, `tests/`, `scripts/`,
- * `spikes/` and tool configuration (`*.config.ts`).
+ * Product code: every code file except tests, `tests/`, `scripts/` and tool
+ * configuration (`*.config.ts`).
  */
 export function isProductCode(path: string): boolean {
   return (
     isCodeFile(path) &&
     !isTestFile(path) &&
-    !/^(tests|scripts|spikes)\//.test(path) &&
+    !/^(tests|scripts)\//.test(path) &&
     !/\.config\.[cm]?[jt]s$/.test(path)
   );
 }

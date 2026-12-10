@@ -1,7 +1,7 @@
 // The reactor subgraph's write mutations under the hosted and desktop auth
 // settings of spec 14 §3, with the reactor-writes plugin of
 // hosts/switchboard/plugins/. Without it, a member with table WRITE has the
-// Switchboard sign her write (spikes/q38, a Powerhouse gap this suite
+// Switchboard sign her write (docs/spikes/q38, a Powerhouse gap this suite
 // doesn't re-prove); with it, only ADMINS write there, and the member's
 // writes still reach the Switchboard by sync.
 import { setDriveName } from "@powerhousedao/shared/document-drive";

@@ -1,8 +1,0 @@
-{
-  "documentModelsDir": "./document-models",
-  "editorsDir": "./editors",
-  "processorsDir": "./processors",
-  "subgraphsDir": "./subgraphs",
-  "packages": [],
-  "connect": { "app": { "offline": false, "logLevel": "warn" } }
-}

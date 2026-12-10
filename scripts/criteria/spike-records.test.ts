@@ -1,10 +1,10 @@
 // AC 16-6
 // Every spike that gates M1 or the M0 shell, and Q26 and Q27, is recorded: a
-// folder under spikes/ with a script and a README that states a result, and an
-// entry in 13 "Already checked" that links to it. Parts that honestly haven't
-// run are listed in spikes/open-parts.md, and each README must still name them.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+// README under docs/spikes/ that states a result, and an entry in 13 "Already
+// checked" that links to it. Parts that honestly haven't run are listed in
+// docs/spikes/open-parts.md, and each README must still name them.
+import { existsSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sections, tables, type Section } from "./markdown.ts";
 import { parseSpec, readSpec } from "./specs.ts";
@@ -45,7 +45,7 @@ function requiredSpikes(): number[] {
   return [...new Set([...ids, ...spikeIds(named.split(".")[0] ?? "")])];
 }
 
-const folderOf = (id: number) => `spikes/q${String(id).padStart(2, "0")}`;
+const folderOf = (id: number) => `docs/spikes/q${String(id).padStart(2, "0")}`;
 
 const readme = (id: number) => {
   const path = join(ROOT, folderOf(id), "README.md");
@@ -59,9 +59,9 @@ const SAYS_OPEN = /\b(still open|stays open|the run is open|open until)\b/i;
 type OpenPart = { spike: number; part: string; names: string; closes: string };
 
 function openParts(): OpenPart[] {
-  const text = readFileSync(join(ROOT, "spikes/open-parts.md"), "utf8");
+  const text = readFileSync(join(ROOT, "docs/spikes/open-parts.md"), "utf8");
   const table = tables(section(text, /^Spike parts still open/).body).at(0);
-  if (!table) throw new Error("spikes/open-parts.md has no table");
+  if (!table) throw new Error("docs/spikes/open-parts.md has no table");
   return table.rows.map(({ cells }) => ({
     spike: spikeIds(cells[0] ?? "")[0] ?? Number.NaN,
     part: cells[1] ?? "",
@@ -81,14 +81,8 @@ describe("spike records (16 AC 16-6)", () => {
   });
 
   it.each(required.map((id) => [`Q${id}`, id] as const))(
-    "%s has a folder with a script and a README that states a result",
+    "%s has a README that states a result",
     (_, id) => {
-      const folder = join(ROOT, folderOf(id));
-      expect(existsSync(folder), `${folderOf(id)}/ is missing`).toBe(true);
-      expect(
-        readdirSync(folder).some((name) => /\.(ts|mjs|js|sh)$/.test(name)),
-        `${folderOf(id)}/ has no script`,
-      ).toBe(true);
       const text = readme(id);
       expect(text, `${folderOf(id)}/README.md is missing`).not.toBeNull();
       expect(text, `${folderOf(id)}/README.md states no result`).toMatch(
@@ -104,7 +98,7 @@ describe("spike records (16 AC 16-6)", () => {
       const entry = checked.body.find(
         (line) =>
           new RegExp(`\\bQ${id}\\b`).test(line.text) &&
-          line.text.includes(`](../../${folderOf(id)}/`),
+          line.text.includes(`](${relative("docs/specs", folderOf(id))}/`),
       );
       expect(
         entry,
@@ -124,7 +118,7 @@ describe("spike records (16 AC 16-6)", () => {
       expect(part.closes, "the row says what closes it").not.toBe("");
       expect(
         readme(part.spike) ?? "",
-        `${folderOf(part.spike)}/README.md no longer names "${part.names}": record the result and delete the row in spikes/open-parts.md`,
+        `${folderOf(part.spike)}/README.md no longer names "${part.names}": record the result and delete the row in docs/spikes/open-parts.md`,
       ).toContain(part.names);
     },
   );
@@ -137,7 +131,7 @@ describe("spike records (16 AC 16-6)", () => {
     );
     expect(
       unlisted.map((id) => `Q${id}`),
-      "add these to spikes/open-parts.md",
+      "add these to docs/spikes/open-parts.md",
     ).toEqual([]);
   });
 });

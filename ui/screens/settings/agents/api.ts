@@ -138,7 +138,7 @@ export function httpAgentsApi(options: {
     },
     async delegate(did) {
       // Renown's console flow delegates any did:key; Connect's own redirect
-      // flow only its own (spikes/q08). Nothing on Connect's side reads the
+      // flow only its own (docs/spikes/q08). Nothing on Connect's side reads the
       // result, so this waits for the session and approveAgent checks Renown.
       const renown = options.renownUrl;
       if (!renown)

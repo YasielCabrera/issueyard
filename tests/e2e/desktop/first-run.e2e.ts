@@ -46,7 +46,7 @@ test("the desktop build's prerendered page is the shell skeleton in our theme", 
 
 // AC 12-5. Core's BackendAuthGate never shows on the desktop: it renders only
 // when the app's own backend refuses the caller, and the desktop's backend is
-// its worker reactor (spikes/q33). The desktop's sign-in gate is this page.
+// its worker reactor (docs/spikes/q33). The desktop's sign-in gate is this page.
 test("a signed-out desktop shows the first-run page, not core's gate, in the dark theme", async ({
   page,
   desktop,

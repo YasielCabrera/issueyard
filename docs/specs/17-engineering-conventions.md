@@ -25,9 +25,9 @@ packages/
   activity/         @issueyard/activity (operation to activity-entry mapping)
 tests/              sync/, e2e/, perf/, topology/
 scripts/            criteria/ (the criteria job and its checks), seed/ (the seed generator)
-spikes/             qNN/
 deploy/             Dockerfile and entrypoints of the two hosted images
 docs/specs/         these specs
+docs/spikes/        qNN/ (one README per spike, with its recorded output)
 ```
 
 | Folder | Holds | May import from |
@@ -41,9 +41,8 @@ docs/specs/         these specs
 | `ui/` | Everything the product shows. `ui/routes/` is what the `connect` host's `runner.routes` points at | `document-models/`, `packages/*` |
 | `hosts/` | One folder per host. `hosts/connect/routes/` stays empty, because `ph build` offers every file in it to other Connects | A host file imports only `powerhouse.config.json` and sibling host files, and never reads `process` |
 | `packages/*` | Logic shared by client and server, the agent client and the bridge | Each other. Never the root |
-| `tests/` | The layers of [16](16-testing-and-verification.md) that span folders; reducer and processor tests sit beside their code | Anything |
+| `tests/` | The layers of [16](16-testing-and-verification.md) that span folders; reducer and processor tests sit beside their code. `tests/harness/spike-model/` holds the throwaway model of [16 "Spikes"](16-testing-and-verification.md#spikes), and `tests/spikes/qNN/` a spike's script until its result is recorded | Anything; nothing outside `tests/` imports the throwaway model |
 | `scripts/` | CI checks and the seed generator (`pnpm seed`) | Anything |
-| `spikes/qNN/` | One spike per open question, with its README ([16](16-testing-and-verification.md#spikes)) | Anything; nothing imports a spike except a test under `tests/`, which may use the throwaway model |
 | `deploy/` | `Dockerfile`, the two entrypoints and the web server config for the hosted Connect | Nothing; it copies the build |
 
 `pnpm-workspace.yaml` gains `packages: ["packages/*"]`. Package names: the root `issueyard`; libraries `@issueyard/<name>`; the bridge binary `issueyard-mcp`. Document model type ids are `issueyard/<model>`. Processor and subgraph class names are PascalCase of the folder (`IssueIndex`, `AgentGateway`, `IssueyardSubgraph`).

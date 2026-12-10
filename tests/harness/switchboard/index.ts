@@ -38,7 +38,7 @@ export function projectFeatureFlags(): FeatureFlags {
 
 /** Absolute paths of modules shaped like a package's entries. */
 export type TestPackage = {
-  /** Exports document model modules, e.g. `spikes/q18/model/index.ts`. */
+  /** Exports document model modules, e.g. `tests/harness/spike-model/index.ts`. */
   documentModels?: string;
   /** Exports `processorFactory(module) => (driveHeader) => records`. */
   processors?: string;

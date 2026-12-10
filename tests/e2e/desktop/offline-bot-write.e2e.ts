@@ -1,5 +1,5 @@
 // A write the local Switchboard signs as the bot while Renown is unreachable
-// (04 "Offline and credential expiry"; spikes/q23): after an offline
+// (04 "Offline and credential expiry"; docs/spikes/q23): after an offline
 // restart, the real Connect applies it while still offline, with no dead
 // letter, and the two converge once Renown is back. From M1 the bot numbers
 // every issue created offline this way.
