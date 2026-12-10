@@ -13,7 +13,7 @@ import {
   AgentClient,
   loadConnections,
 } from "../../../packages/agent-client/src/index.js";
-import { t } from "../../../ui/strings/index.js";
+import { formatDate, t } from "../../../ui/strings/index.js";
 import { projectRoot } from "../../desktop/stack.js";
 import { expect, test } from "./fixture.js";
 import { anotherProject, firstProject, onboard } from "./product.js";
@@ -118,6 +118,14 @@ test(
       await page.getByRole("menuitemcheckbox", { name: /^Tracker/ }).click();
       await page.keyboard.press("Escape");
       await expect(acmeProjects).toHaveText("Tracker");
+      await page
+        .getByRole("combobox", { name: t("settings.agents.keyDays") })
+        .click();
+      await page
+        .getByRole("option", {
+          name: t("settings.agents.keyDays.days", { count: 90 }),
+        })
+        .click();
       await expect(
         page.getByRole("button", { name: t("settings.agents.create") }),
       ).toBeEnabled();
@@ -159,6 +167,15 @@ test(
         await renownTab.close();
         await expect(page.getByRole("main")).toContainText(
           t("settings.agents.approved", { label: LABEL }),
+        );
+        // Renown signed the key for the 90 days the form asked for.
+        await expect(page.getByRole("main")).toContainText(
+          t("settings.agents.expires", {
+            when: formatDate(
+              new Date(Date.now() + 90 * 86_400_000),
+              new Date(),
+            ),
+          }),
         );
         expect(await bridge.exited, bridge.stderr()).toBe(0);
       } finally {

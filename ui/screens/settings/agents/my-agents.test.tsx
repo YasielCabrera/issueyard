@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -27,7 +28,10 @@ import type {
 } from "./api.js";
 import { MyAgentsSettings } from "./my-agents.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const DID = "did:key:zDnaeAgentKeyForTheSettingsScreenTest1a2b3c4d";
 const SERVER = "http://127.0.0.1:7879";
@@ -113,8 +117,8 @@ function fakeApi(initial: MyAgents, states: PairingState[] = []) {
       calls.push(`reject ${pairingId}`);
       return Promise.resolve();
     }),
-    delegate: vi.fn<AgentsApi["delegate"]>((did) => {
-      calls.push(`delegate ${did}`);
+    delegate: vi.fn<AgentsApi["delegate"]>((did, days) => {
+      calls.push(`delegate ${did} ${days}d`);
       return Promise.resolve();
     }),
     approve: vi.fn<AgentsApi["approve"]>((input) => {
@@ -291,6 +295,10 @@ describe("Account → Your agents", () => {
         name: t("settings.agents.github"),
       }),
     );
+    await pick(
+      screen.getByRole("combobox", { name: t("settings.agents.keyDays") }),
+      t("settings.agents.keyDays.day"),
+    );
     await userEvent.click(create);
 
     expect((await screen.findByTestId("pairing-code")).textContent).toBe(
@@ -336,9 +344,9 @@ describe("Account → Your agents", () => {
     ).toBeTruthy();
     expect(calls).toEqual([
       "open",
-      `delegate ${DID}`,
+      `delegate ${DID} 1d`,
       "approve 00000000",
-      `delegate ${DID}`,
+      `delegate ${DID} 1d`,
       `approve ${DID.slice(-8)}`,
     ]);
     expect(api.approve).toHaveBeenLastCalledWith({
@@ -594,9 +602,20 @@ describe("Account → Your agents", () => {
         }),
       ),
     ).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.approve") }),
+    const approve = screen.getByRole("button", {
+      name: t("settings.agents.approve"),
+    });
+    await pick(
+      screen.getByRole("combobox", { name: t("settings.agents.keyDays") }),
+      t("settings.agents.keyDays.custom"),
     );
+    const count = screen.getByLabelText(t("settings.agents.keyDays.count"));
+    expect(approve.hasAttribute("disabled")).toBe(true);
+    await userEvent.type(count, "400");
+    expect(approve.hasAttribute("disabled")).toBe(true);
+    await userEvent.clear(count);
+    await userEvent.type(count, "45");
+    await userEvent.click(approve);
     expect(
       await screen.findByText(
         t("settings.agents.approved", { label: "Claude Code on alice-laptop" }),
@@ -609,7 +628,7 @@ describe("Account → Your agents", () => {
     });
     expect(calls).toEqual([
       "open",
-      `delegate ${DID}`,
+      `delegate ${DID} 45d`,
       `approve ${DID.slice(-8)}`,
     ]);
   });
@@ -658,12 +677,19 @@ describe("Account → Your agents", () => {
       command,
     );
     expect(screen.getByText(t("settings.agents.bridgeHint"))).toBeTruthy();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await userEvent.click(
       screen.getByRole("button", { name: t("settings.agents.copy") }),
     );
     expect(writeText).toHaveBeenCalledWith(command);
     expect(
       await screen.findByRole("button", { name: t("settings.agents.copied") }),
+    ).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(
+      screen.getByRole("button", { name: t("settings.agents.copy") }),
     ).toBeTruthy();
   });
 
@@ -767,7 +793,7 @@ describe("Account → Your agents", () => {
     });
     expect(calls).toEqual([
       "claim WXYZ2345AB",
-      `delegate ${DID}`,
+      `delegate ${DID} 30d`,
       `approve ${DID.slice(-8)}`,
     ]);
   });
@@ -782,6 +808,16 @@ describe("Account → Your agents", () => {
     await userEvent.type(
       screen.getByLabelText(t("settings.agents.label")),
       "Codex on build-box",
+    );
+    expect(screen.queryByLabelText(t("settings.agents.typedCode"))).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.haveCode") }),
+    );
+    expect(
+      screen.queryByRole("button", { name: t("settings.agents.haveCode") }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByLabelText(t("settings.agents.typedCode")),
     );
     await userEvent.type(
       screen.getByLabelText(t("settings.agents.typedCode")),
@@ -878,7 +914,7 @@ describe("Account → Your agents", () => {
     expect(shell.connectAgentResult).toHaveBeenCalledWith("run-1");
     expect(calls).toEqual([
       "open",
-      `delegate ${DID}`,
+      `delegate ${DID} 30d`,
       `approve ${DID.slice(-8)}`,
     ]);
     expect(api.approve).toHaveBeenCalledWith(

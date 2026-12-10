@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "issueyard",
+  "description": "Lets Connect, served over http://127.0.0.1 like the runner's connect capability, call the commands Issueyard's shell adds.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:6879", "http://127.0.0.1:6879/*"]
+  },
+  "permissions": ["issueyard-shell"]
+}

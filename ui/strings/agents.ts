@@ -14,6 +14,15 @@ export const agentStrings = {
   "settings.agents.projects": "Projects",
   "settings.agents.projects.all": "All projects",
   "settings.agents.projects.some": "{count} projects",
+  "settings.agents.keyDays": "Key valid for",
+  "settings.agents.keyDaysHint":
+    "Renown signs the agent's key for this long. Renew it before it ends.",
+  "settings.agents.keyDays.day": "1 day",
+  "settings.agents.keyDays.days": "{count} days",
+  "settings.agents.keyDays.year": "1 year",
+  "settings.agents.keyDays.custom": "Custom",
+  "settings.agents.keyDays.count": "Days",
+  "settings.agents.keyDays.range": "1 to {max} days",
   "settings.agents.github": "May post to GitHub",
   "settings.agents.githubHint":
     "Off keeps the agent's comments and edits of synced issues inside Issueyard.",
@@ -33,9 +42,10 @@ export const agentStrings = {
   "settings.agents.claimServer":
     "This pairing is for {server}, but this workspace pairs agents with {here}.",
   "settings.agents.continue": "Continue",
-  "settings.agents.typedCode": "Pairing code (optional)",
+  "settings.agents.haveCode": "I have a pairing code",
+  "settings.agents.typedCode": "Pairing code",
   "settings.agents.typedCodeHint":
-    "Enter the code a terminal or an agent showed you. Leave it empty to get a command with a new code.",
+    "The code a terminal or an agent showed when it started pairing.",
   "settings.agents.connect": "Connect Claude Code on this computer",
   "settings.agents.connectLabel": "Claude Code on {hostname}",
   "settings.agents.connectStarting": "Starting the pairing on this computer…",

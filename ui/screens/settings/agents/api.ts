@@ -76,8 +76,8 @@ export interface AgentsApi {
   claim(input: { code: string; label: string }): Promise<{ pairingId: string }>;
   pairing(pairingId: string): Promise<PairingState>;
   reject(pairingId: string): Promise<void>;
-  /** The member delegates `did` to their address in Renown. */
-  delegate(did: string): Promise<void>;
+  /** The member delegates `did` to their address in Renown, for `days` days. */
+  delegate(did: string, days: KeyDays): Promise<void>;
   /** `grants` for a new agent; none for a renewal. */
   approve(input: {
     pairingId: string;
@@ -95,6 +95,16 @@ const grantInput = (grant: AgentGrant) => ({
 });
 
 const RENOWN_WAIT_MS = 10 * 60 * 1000;
+
+/**
+ * How long an agent's key stays valid: its Renown delegation's lifetime.
+ * Renown's console page reads `expiresInDays` and signs from 1 to 365 days;
+ * it always sets an expiry, so no key lasts forever (docs/spikes/q08).
+ */
+export type KeyDays = number;
+export const KEY_DAYS_PRESETS: readonly KeyDays[] = [1, 7, 30, 90, 365];
+export const DEFAULT_KEY_DAYS: KeyDays = 30;
+export const MAX_KEY_DAYS: KeyDays = 365;
 
 export function httpAgentsApi(options: {
   origin: string;
@@ -193,7 +203,7 @@ export function httpAgentsApi(options: {
         {},
       );
     },
-    async delegate(did) {
+    async delegate(did, days) {
       // Renown's console flow delegates any did:key; Connect's own redirect
       // flow only its own (docs/spikes/q08). Nothing on Connect's side reads the
       // result, so this waits for the session and approveAgent checks Renown.
@@ -205,6 +215,7 @@ export function httpAgentsApi(options: {
       page.searchParams.set("session", session);
       page.searchParams.set("connect", did);
       page.searchParams.set("app", did);
+      page.searchParams.set("expiresInDays", String(days));
       (options.openWindow ?? ((url) => window.open(url, "_blank", "noopener")))(
         page.toString(),
       );

@@ -1,3 +1,4 @@
+import { Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
@@ -19,6 +20,7 @@ import {
 } from "../../../lib/desktop-agents.js";
 import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
 import { IndexApiError } from "../../../lib/index-api.js";
+import { cn } from "../../../lib/utils.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
 import { formatDate, formatRelative, t } from "../../../strings/index.js";
 import {
@@ -29,15 +31,19 @@ import {
 } from "../layout.js";
 import { AgentRow } from "./agent-row.js";
 import { ProjectsPicker } from "./projects-picker.js";
-import type {
-  AgentAccess,
-  AgentGrant,
-  AgentsApi,
-  GrantableWorkspace,
-  GrantState,
-  MyAgent,
-  MyAgents,
-  PairingState,
+import {
+  DEFAULT_KEY_DAYS,
+  KEY_DAYS_PRESETS,
+  MAX_KEY_DAYS,
+  type AgentAccess,
+  type AgentGrant,
+  type AgentsApi,
+  type GrantableWorkspace,
+  type GrantState,
+  type KeyDays,
+  type MyAgent,
+  type MyAgents,
+  type PairingState,
 } from "./api.js";
 
 const POLL_MS = 1000;
@@ -59,6 +65,7 @@ type Pairing =
       label: string;
       names: string[];
       grants: AgentGrant[];
+      days: KeyDays;
     }
   | {
       step: "request";
@@ -67,6 +74,8 @@ type Pairing =
       names: string[];
       /** None for a renewal, which keeps every live grant. */
       grants?: AgentGrant[];
+      /** Null while a custom number of days isn't valid. */
+      days: KeyDays | null;
       state: PairingState;
       typed: string;
       error?: string;
@@ -235,6 +244,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                 label: current.label,
                 names: current.names,
                 grants: current.grants,
+                days: current.days,
                 state,
                 typed: "",
               };
@@ -270,7 +280,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
       });
   }
 
-  async function start(label: string, grants: AgentGrant[]) {
+  async function start(label: string, grants: AgentGrant[], days: KeyDays) {
     if (!api) return;
     setOffline(false);
     try {
@@ -281,6 +291,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
         label,
         names: grants.map((grant) => nameOf(grant.workspaceId)),
         grants,
+        days,
       });
     } catch (error) {
       failed(error);
@@ -292,6 +303,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
     code: string,
     label: string,
     grants: AgentGrant[],
+    days: KeyDays,
   ) {
     if (!api) return;
     setOffline(false);
@@ -307,10 +319,19 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
               label,
               names,
               grants,
+              days,
               state,
               typed: "",
             }
-          : { step: "code", pairingId, code: null, label, names, grants },
+          : {
+              step: "code",
+              pairingId,
+              code: null,
+              label,
+              names,
+              grants,
+              days,
+            },
       );
     } catch (error) {
       failed(error);
@@ -322,7 +343,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
    * reads the fingerprint it printed, the pairing must be requested by that
    * key, and approveAgent checks it once more after Renown.
    */
-  async function connect(label: string, grants: AgentGrant[]) {
+  async function connect(label: string, grants: AgentGrant[], days: KeyDays) {
     const connector = desktop?.connector;
     const server = props.serverUrl;
     if (!api || !connector || !server) return;
@@ -367,7 +388,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
         pairingId,
         fingerprint: started.fingerprint,
       });
-      await api.delegate(did);
+      await api.delegate(did, days);
       if (!live()) return;
       await api.approve({
         pairingId,
@@ -429,6 +450,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
         names: agent.grants
           .filter((grant) => grant.revokedAt === null)
           .map((grant) => nameOf(grant.workspaceId)),
+        days: DEFAULT_KEY_DAYS,
         state: {
           status: "requested",
           fingerprint: agent.appKey.slice(-8),
@@ -445,10 +467,10 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   }
 
   async function approve(request: Extract<Pairing, { step: "request" }>) {
-    if (!api || !request.state.did) return;
+    if (!api || !request.state.did || request.days === null) return;
     setPairing({ ...request, busy: true, error: undefined });
     try {
-      await api.delegate(request.state.did);
+      await api.delegate(request.state.did, request.days);
       await api.approve({
         pairingId: request.pairingId,
         fingerprint: request.typed.trim(),
@@ -533,13 +555,15 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                   : undefined
               }
               onCancel={() => setPairing(null)}
-              onSubmit={(label, grants, typed) => {
+              onSubmit={(label, grants, days, typed) => {
                 const code = pairing.claim?.code ?? typed;
                 void (code
-                  ? claimPairing(code, label, grants)
-                  : start(label, grants));
+                  ? claimPairing(code, label, grants, days)
+                  : start(label, grants, days));
               }}
-              onConnect={(label, grants) => void connect(label, grants)}
+              onConnect={(label, grants, days) =>
+                void connect(label, grants, days)
+              }
             />
           )}
           {pairing.step === "code" && (
@@ -617,6 +641,15 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                   {t("settings.agents.fingerprintHint")}
                 </span>
               </label>
+              {!pairing.grants && (
+                <div className="flex flex-col gap-1">
+                  <span>{t("settings.agents.keyDays")}</span>
+                  <KeyDaysPicker
+                    days={pairing.days}
+                    onChange={(days) => setPairing({ ...pairing, days })}
+                  />
+                </div>
+              )}
               {pairing.busy && (
                 <p role="status">{t("settings.agents.approving")}</p>
               )}
@@ -628,7 +661,11 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
               <div className="flex gap-2">
                 <Button
                   type="submit"
-                  disabled={pairing.busy || pairing.typed.trim().length !== 8}
+                  disabled={
+                    pairing.busy ||
+                    pairing.typed.trim().length !== 8 ||
+                    pairing.days === null
+                  }
                 >
                   {t("settings.agents.approve")}
                 </Button>
@@ -929,32 +966,52 @@ function GrantControls(props: {
   );
 }
 
-/** The pair command with the code, and a button that copies it. */
+/** How long the copy button shows its check before it shows Copy again. */
+const COPIED_FOR_MS = 2000;
+
+/** Each icon fades, shrinks and blurs out as the other comes in. */
+const ICON_SWAP =
+  "absolute size-3.5 transition-[opacity,scale,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]";
+const ICON_HIDDEN = "scale-50 opacity-0 blur-[2px]";
+
+/** The pair command with the code, and an icon inside it that copies it. */
 function PairCommand(props: { command: string; bundled: boolean }) {
   const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
+  const copy = () =>
+    void navigator.clipboard.writeText(props.command).then(() => {
+      setCopied(true);
+      clearTimeout(resetTimer.current);
+      resetTimer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
+    });
   return (
     <>
       <span className="text-muted-foreground">
         {t("settings.agents.command")}
       </span>
-      <div className="flex items-start gap-2">
+      <div className="relative min-w-0">
         <code
           data-testid="pair-command"
-          className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-xs break-all"
+          className="block rounded-md bg-muted py-2 pr-10 pl-3 font-mono text-xs break-all"
         >
           {props.command}
         </code>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(props.command)
-              .then(() => setCopied(true))
+          variant="ghost"
+          size="icon-xs"
+          aria-label={
+            copied ? t("settings.agents.copied") : t("settings.agents.copy")
           }
+          className="absolute top-1 right-1 text-muted-foreground hover:text-foreground active:scale-[0.97]"
+          onClick={copy}
         >
-          {copied ? t("settings.agents.copied") : t("settings.agents.copy")}
+          <Copy aria-hidden className={cn(ICON_SWAP, copied && ICON_HIDDEN)} />
+          <Check
+            aria-hidden
+            className={cn(ICON_SWAP, !copied && ICON_HIDDEN)}
+          />
         </Button>
       </div>
       {!props.bundled && (
@@ -976,17 +1033,25 @@ function PairingForm(props: {
   connectLabel?: string;
   onCancel: () => void;
   /** `code`: one the member typed, from a terminal or an agent that started the pairing. */
-  onSubmit: (label: string, grants: AgentGrant[], code?: string) => void;
-  onConnect: (label: string, grants: AgentGrant[]) => void;
+  onSubmit: (
+    label: string,
+    grants: AgentGrant[],
+    days: KeyDays,
+    code?: string,
+  ) => void;
+  onConnect: (label: string, grants: AgentGrant[], days: KeyDays) => void;
 }) {
   const { workspaces, connectLabel } = props;
   const [label, setLabel] = useState(props.claim?.label ?? "");
+  /** The member has a code a terminal or an agent showed, and types it. */
+  const [enteringCode, setEnteringCode] = useState(false);
   const [typed, setTyped] = useState("");
   const typedClaim = props.claim
     ? undefined
     : pairArrivalFromSearch({ pairAgent: typed.replace(/[\s-]/g, "") });
   const claim = props.claim ?? typedClaim;
   const [grants, setGrants] = useState<Map<string, AgentGrant>>(new Map());
+  const [days, setDays] = useState<KeyDays | null>(DEFAULT_KEY_DAYS);
   const choose = (chosen: GrantableWorkspace[]) =>
     setGrants(
       new Map(
@@ -1014,33 +1079,18 @@ function PairingForm(props: {
       className="flex flex-col"
       onSubmit={(event) => {
         event.preventDefault();
-        props.onSubmit(label.trim(), chosen(), typedClaim?.code);
+        if (days === null) return;
+        props.onSubmit(label.trim(), chosen(), days, typedClaim?.code);
       }}
     >
-      {!props.claim && (
-        <SettingsRow
-          label={t("settings.agents.typedCode")}
-          description={t("settings.agents.typedCodeHint")}
-        >
-          <Input
-            aria-label={t("settings.agents.typedCode")}
-            value={typed}
-            maxLength={16}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setTyped(event.target.value)}
-            className="w-full font-mono uppercase"
-          />
-        </SettingsRow>
-      )}
-      {claim && (
+      {props.claim && (
         <div className="flex flex-col gap-2 pb-4 text-sm">
-          <p>{t("settings.agents.claim", { code: claim.code })}</p>
+          <p>{t("settings.agents.claim", { code: props.claim.code })}</p>
           <code
             data-testid="pairing-code"
             className="font-mono text-2xl tracking-widest"
           >
-            {claim.code}
+            {props.claim.code}
           </code>
           {props.claimError && (
             <p role="alert" className="text-destructive">
@@ -1061,6 +1111,12 @@ function PairingForm(props: {
           onChange={(event) => setLabel(event.target.value)}
           className="w-full"
         />
+      </SettingsRow>
+      <SettingsRow
+        label={t("settings.agents.keyDays")}
+        description={t("settings.agents.keyDaysHint")}
+      >
+        <KeyDaysPicker days={days} onChange={setDays} />
       </SettingsRow>
       <div className="flex flex-col gap-2 py-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -1144,6 +1200,7 @@ function PairingForm(props: {
           disabled={
             label.trim().length === 0 ||
             grants.size === 0 ||
+            days === null ||
             props.claimError !== undefined
           }
         >
@@ -1153,9 +1210,10 @@ function PairingForm(props: {
           <Button
             type="button"
             variant="outline"
-            disabled={grants.size === 0}
+            disabled={grants.size === 0 || days === null}
             onClick={() =>
-              props.onConnect(label.trim() || connectLabel, chosen())
+              days !== null &&
+              props.onConnect(label.trim() || connectLabel, chosen(), days)
             }
           >
             {t("settings.agents.connect")}
@@ -1164,7 +1222,113 @@ function PairingForm(props: {
         <Button type="button" variant="outline" onClick={props.onCancel}>
           {t("settings.agents.cancel")}
         </Button>
+        {!props.claim &&
+          (enteringCode ? (
+            <Input
+              aria-label={t("settings.agents.typedCode")}
+              placeholder={t("settings.agents.typedCode")}
+              title={t("settings.agents.typedCodeHint")}
+              value={typed}
+              maxLength={16}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setTyped(event.target.value)}
+              autoFocus
+              className="ms-auto w-44 font-mono uppercase"
+            />
+          ) : (
+            <Button
+              type="button"
+              variant="link"
+              className="ms-auto"
+              onClick={() => setEnteringCode(true)}
+            >
+              {t("settings.agents.haveCode")}
+            </Button>
+          ))}
       </div>
+      {!props.claim && enteringCode && (
+        <p className="pt-2 text-xs text-muted-foreground">
+          {typedClaim
+            ? t("settings.agents.claim", { code: typedClaim.code })
+            : t("settings.agents.typedCodeHint")}
+        </p>
+      )}
     </form>
+  );
+}
+
+/** A whole number of days a key may last, or null. */
+function parseKeyDays(text: string): KeyDays | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const days = Number(text);
+  return days >= 1 && days <= MAX_KEY_DAYS ? days : null;
+}
+
+const keyDaysLabel = (days: KeyDays) =>
+  days === 1
+    ? t("settings.agents.keyDays.day")
+    : days === 365
+      ? t("settings.agents.keyDays.year")
+      : t("settings.agents.keyDays.days", { count: days });
+
+/** How long the agent's key stays valid: a preset, or a number of days. */
+function KeyDaysPicker(props: {
+  days: KeyDays | null;
+  onChange: (days: KeyDays | null) => void;
+}) {
+  const [custom, setCustom] = useState(
+    props.days === null || !KEY_DAYS_PRESETS.includes(props.days),
+  );
+  const [text, setText] = useState(
+    custom && props.days !== null ? String(props.days) : "",
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select
+        value={custom ? "custom" : String(props.days)}
+        onValueChange={(value) => {
+          setCustom(value === "custom");
+          props.onChange(
+            value === "custom" ? parseKeyDays(text) : Number(value),
+          );
+        }}
+      >
+        <SelectTrigger
+          aria-label={t("settings.agents.keyDays")}
+          className="w-32"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {KEY_DAYS_PRESETS.map((days) => (
+            <SelectItem key={days} value={String(days)}>
+              {keyDaysLabel(days)}
+            </SelectItem>
+          ))}
+          <SelectItem value="custom">
+            {t("settings.agents.keyDays.custom")}
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      {custom && (
+        <>
+          <Input
+            aria-label={t("settings.agents.keyDays.count")}
+            inputMode="numeric"
+            value={text}
+            maxLength={3}
+            onChange={(event) => {
+              setText(event.target.value);
+              props.onChange(parseKeyDays(event.target.value));
+            }}
+            className="w-20"
+          />
+          <span className="text-xs text-muted-foreground">
+            {t("settings.agents.keyDays.range", { max: MAX_KEY_DAYS })}
+          </span>
+        </>
+      )}
+    </div>
   );
 }

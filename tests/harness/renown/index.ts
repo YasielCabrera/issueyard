@@ -243,7 +243,10 @@ export class RenownDouble {
       }
       const wallet = testWallet(name);
       await this.issue(wallet, appKey, "switchboard", {
-        lifetimeDays: this.#options.lifetimeDays,
+        lifetimeDays: consoleLifetime(
+          form.get("expiresInDays"),
+          this.#options.lifetimeDays,
+        ),
       });
       const address = wallet.address.toLowerCase();
       this.#sessions.set(
@@ -317,7 +320,7 @@ export class RenownDouble {
     return `<!doctype html><meta charset="utf-8"><title>Renown double</title>
 <h1>Renown double console</h1>
 <p>Authorize ${escapeHtml(params.get("connect") ?? "")}</p>
-<form method="post" action="/console">${hidden("session")}${hidden("connect")}
+<form method="post" action="/console">${hidden("session")}${hidden("connect")}${hidden("expiresInDays")}
 ${buttons}
 </form>`;
   }
@@ -425,6 +428,7 @@ ${buttons}
       body: new URLSearchParams({
         session: params.get("session") ?? "",
         connect: params.get("connect") ?? "",
+        expiresInDays: params.get("expiresInDays") ?? "",
         account,
       }),
     });
@@ -476,4 +480,17 @@ ${buttons}
   async stop(): Promise<void> {
     await this.goOffline();
   }
+}
+
+/**
+ * The console page's `expiresInDays`, read as Renown reads it
+ * (`utils/credential-validity.ts`): whole days from 1, clamped to 365, else
+ * the default lifetime.
+ */
+function consoleLifetime(
+  value: string | null,
+  fallback: number | undefined,
+): number | undefined {
+  if (!value || !/^\d+$/.test(value) || Number(value) < 1) return fallback;
+  return Math.min(Number(value), 365);
 }
