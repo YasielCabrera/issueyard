@@ -2,9 +2,11 @@
  * MCP over stdio: one JSON-RPC message per line. Tool calls go to a tool
  * source: the Switchboard through the agent client, which signs writes (the
  * model sees neither `iy_commit`, `iy_attachment_upload` nor the signing
- * step), or `iy_pair` until this machine is paired.
+ * step), or `iy_pair` until this machine is paired. A client that declares
+ * `roots` is asked for them, and the source reads attachments under them.
  */
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 import {
   CLIENT_NAME,
   CLIENT_VERSION,
@@ -18,6 +20,8 @@ export type ToolSource = {
   callTool(name: string, args: Record<string, unknown>): Promise<ToolResult>;
   /** Receives the function that tells the client the tool list changed. */
   watch?(changed: () => void): void;
+  /** Receives the client's `file://` roots as paths, each time the client answers `roots/list`. */
+  setRoots?(roots: string[]): void;
   /** Called when the client closes the session. */
   close?(): void;
 };
@@ -30,6 +34,7 @@ export function clientTools(
   return {
     listTools: () => client.listTools(),
     callTool: (name, args) => client.callTool(name, args, context),
+    setRoots: (roots) => client.setRoots(roots),
   };
 }
 
@@ -41,8 +46,26 @@ type Message = {
     name?: string;
     arguments?: Record<string, unknown>;
     protocolVersion?: string;
+    capabilities?: { roots?: unknown };
   };
+  result?: { roots?: { uri?: unknown }[] };
+  error?: unknown;
 };
+
+/** How long the bridge waits for the client's answer to `roots/list`; a tool call waits for it too. */
+const ROOTS_WAIT_MS = 5_000;
+
+function rootPaths(answer: Message): string[] {
+  const roots = Array.isArray(answer.result?.roots) ? answer.result.roots : [];
+  return roots.flatMap(({ uri }) => {
+    if (typeof uri !== "string" || !uri.startsWith("file:")) return [];
+    try {
+      return [fileURLToPath(uri)];
+    } catch {
+      return [];
+    }
+  });
+}
 
 export async function serveStdio(
   source: ToolSource,
@@ -55,9 +78,44 @@ export async function serveStdio(
     write({ jsonrpc: "2.0", id, result });
   const failure = (id: Message["id"], code: number, message: string) =>
     write({ jsonrpc: "2.0", id, error: { code, message } });
-  source.watch?.(() =>
-    write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" }),
-  );
+  const toolsChanged = () =>
+    write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+  source.watch?.(toolsChanged);
+  // Requests the bridge sends the client, by id, until the client answers or
+  // the wait ends; an answer after that is ignored like any unknown response.
+  const asked = new Map<string, (answer: Message) => void>();
+  let lastAsked = 0;
+  const ask = (method: string) =>
+    new Promise<Message | undefined>((resolve) => {
+      const id = `issueyard-${++lastAsked}`;
+      const done = (answer?: Message) => {
+        clearTimeout(timer);
+        asked.delete(id);
+        resolve(answer);
+      };
+      const timer = setTimeout(done, ROOTS_WAIT_MS);
+      timer.unref();
+      asked.set(id, done);
+      write({ jsonrpc: "2.0", id, method });
+    });
+  let clientHasRoots = false;
+  let roots: Promise<void> = Promise.resolve();
+  let rootsAsked = 0;
+  let known: string | undefined;
+  const refreshRoots = () => {
+    if (!clientHasRoots || !source.setRoots) return;
+    const turn = ++rootsAsked;
+    roots = ask("roots/list").then((answer) => {
+      // No answer, or an error, keeps the roots the bridge has.
+      if (!answer || answer.error !== undefined || turn !== rootsAsked) return;
+      const paths = rootPaths(answer);
+      source.setRoots?.(paths);
+      const next = JSON.stringify(paths);
+      // The `path` description names the roots.
+      if (known !== undefined && known !== next) toolsChanged();
+      known = next;
+    });
+  };
   const pending = new Set<Promise<unknown>>();
   const lines = createInterface({
     input: io.input ?? process.stdin,
@@ -65,18 +123,43 @@ export async function serveStdio(
   });
   for await (const line of lines) {
     if (!line.trim()) continue;
-    let message: Message;
+    let parsed: unknown;
     try {
-      message = JSON.parse(line) as Message;
+      parsed = JSON.parse(line);
     } catch {
       failure(null, -32700, "The message isn't JSON.");
       continue;
     }
-    if (message.id === undefined || message.id === null) continue;
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      failure(null, -32600, "The message isn't a JSON-RPC object.");
+      continue;
+    }
+    const message = parsed as Message;
+    if (message.method === undefined) {
+      // A response: to one of the bridge's requests, or else ignored, as
+      // JSON-RPC answers no response. Anything else is no valid message.
+      if ("result" in message || "error" in message)
+        asked.get(String(message.id))?.(message);
+      else failure(message.id ?? null, -32600, "The message has no method.");
+      continue;
+    }
+    if (message.id === undefined || message.id === null) {
+      if (
+        message.method === "notifications/initialized" ||
+        message.method === "notifications/roots/list_changed"
+      )
+        refreshRoots();
+      continue;
+    }
     const id = message.id;
     const task = (async () => {
       switch (message.method) {
         case "initialize":
+          clientHasRoots = message.params?.capabilities?.roots !== undefined;
           return reply(id, {
             protocolVersion: message.params?.protocolVersion ?? "2025-06-18",
             capabilities: { tools: { listChanged: true } },
@@ -85,8 +168,10 @@ export async function serveStdio(
         case "ping":
           return reply(id, {});
         case "tools/list":
+          await roots;
           return reply(id, { tools: await source.listTools() });
         case "tools/call":
+          await roots;
           return reply(
             id,
             await source.callTool(

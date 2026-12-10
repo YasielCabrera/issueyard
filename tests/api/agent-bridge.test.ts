@@ -1,10 +1,12 @@
 // The issueyard-mcp binary (10 "The bridge") against an in-process
 // Switchboard: `pair` approved the way Connect approves, then `serve` driven
 // by a scripted MCP client over stdio.
+import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -12,7 +14,9 @@ import {
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
 import { fingerprint } from "../../packages/agent-client/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -97,7 +101,12 @@ function serve(...flags: string[]) {
 }
 
 beforeAll(async () => {
-  tracker = await startTracker();
+  tracker = await startTracker({
+    plugins: {
+      "./hosts/switchboard/plugins/attachment-guard.js": attachmentGuard,
+      "@powerhousedao/switchboard/plugins/attachments": attachmentsPlugin,
+    },
+  });
   restore = useRenownDouble(tracker);
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "acme");
@@ -600,7 +609,7 @@ describe("issueyard-mcp serve", () => {
   });
 
   // AC 10-22
-  it("refuses an attachment path outside the working and temp directories and uploads nothing", async () => {
+  it("refuses an attachment path outside the working and temp directories, names both, and uploads nothing", async () => {
     const result = (await session.call("iy_issue_create", {
       title: "With a file",
       attachments: [{ path: "/etc/hosts" }],
@@ -608,6 +617,9 @@ describe("issueyard-mcp serve", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({
       code: "invalid_input",
+      message: containing(
+        `the working directory ${REPO_ROOT}, the temp directory ${tmpdir()}`,
+      ),
       details: { field: "attachments", index: 0 },
     });
     const listed = (await session.call("iy_issue_list", {
@@ -618,6 +630,108 @@ describe("issueyard-mcp serve", () => {
     );
     expect(titles).not.toContain("With a file");
   });
+
+  // AC 10-22
+  it("uploads a file under --attachment-dir or a client's root, follows the roots as they change, and never its own configuration", async () => {
+    const place = (name: string) => {
+      const dir = join(scratch, name);
+      mkdirSync(dir, { recursive: true });
+      return dir;
+    };
+    const png = (dir: string, name: string) => {
+      const path = join(dir, name);
+      writeFileSync(
+        path,
+        Uint8Array.from([0x89, 0x50, 0x4e, 0x47, name.length]),
+      );
+      return path;
+    };
+    const [cwd, temp, attached, first, second] = [
+      "agent-cwd",
+      "agent-tmp",
+      "attached",
+      "root-a",
+      "root-b",
+    ].map(place);
+    let roots = [first];
+    const bridge = runBridge(
+      [
+        "serve",
+        "--workspace",
+        "acme",
+        "--config-dir",
+        configDir,
+        "--project",
+        "IY",
+        "--attachment-dir",
+        attached,
+      ],
+      { cwd, env: { TMPDIR: temp } },
+    );
+    bridges.push(bridge);
+    const agent = mcpSession(bridge, {
+      capabilities: { roots: { listChanged: true } },
+      answer: (method) =>
+        method === "roots/list"
+          ? { roots: roots.map((dir) => ({ uri: pathToFileURL(dir).href })) }
+          : undefined,
+    });
+    await agent.initialize();
+    const listed = (await agent.tools()) as unknown as {
+      name: string;
+      inputSchema: {
+        properties: {
+          attachments: {
+            items: {
+              anyOf: { properties: { path?: { description: string } } }[];
+            };
+          };
+        };
+      };
+    }[];
+    const create = listed.find((tool) => tool.name === "iy_issue_create");
+    expect(
+      create?.inputSchema.properties.attachments.items.anyOf[0].properties.path
+        ?.description,
+    ).toEqual(
+      containing(
+        `the working directory ${cwd}, the temp directory ${temp}, the attachment directory ${attached}, the client's root ${first}`,
+      ),
+    );
+    const attach = async (path: string) =>
+      (await agent.call("iy_issue_create", {
+        title: `With ${path}`,
+        attachments: [{ path }],
+      })) as ToolAnswer;
+    const uploaded = (answer: ToolAnswer) => {
+      expect(answer.isError, JSON.stringify(answer.structuredContent)).toBe(
+        undefined,
+      );
+      expect(answer.structuredContent.failed).toEqual([]);
+    };
+
+    uploaded(await attach(png(attached, "a.png")));
+    uploaded(await attach(png(first, "b.png")));
+
+    roots = [second, configDir];
+    agent.notify("notifications/roots/list_changed");
+    await agent.notification("notifications/tools/list_changed");
+    uploaded(await attach(png(second, "c.png")));
+    const left = await attach(png(first, "d.png"));
+    expect(left.structuredContent).toMatchObject({ code: "invalid_input" });
+    const key = join(
+      configDir,
+      "servers",
+      readdirSync(join(configDir, "servers"))[0],
+    );
+    const own = await attach(key);
+    expect(own.structuredContent).toMatchObject({
+      code: "invalid_input",
+      message: containing("the bridge's own configuration"),
+    });
+    expect(agent.strays).toEqual([]);
+    agent.close();
+  }, 30_000);
 
   // AC 10-21
   it("answers unavailable for every tool while the Switchboard is stopped", async () => {

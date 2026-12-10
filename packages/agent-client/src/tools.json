@@ -1673,7 +1673,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "Under the working directory or the OS temp directory."
+                      "description": "A file under a directory the bridge reads: its working directory, the OS temp directory, an --attachment-dir, or a root the client declares. The bridge's own configuration files are refused."
                     },
                     "alias": {
                       "type": "string",
@@ -2188,7 +2188,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "Under the working directory or the OS temp directory."
+                      "description": "A file under a directory the bridge reads: its working directory, the OS temp directory, an --attachment-dir, or a root the client declares. The bridge's own configuration files are refused."
                     },
                     "alias": {
                       "type": "string",
@@ -5699,7 +5699,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "Under the working directory or the OS temp directory."
+                      "description": "A file under a directory the bridge reads: its working directory, the OS temp directory, an --attachment-dir, or a root the client declares. The bridge's own configuration files are refused."
                     },
                     "alias": {
                       "type": "string",
@@ -5941,7 +5941,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "Under the working directory or the OS temp directory."
+                      "description": "A file under a directory the bridge reads: its working directory, the OS temp directory, an --attachment-dir, or a root the client declares. The bridge's own configuration files are refused."
                     },
                     "alias": {
                       "type": "string",

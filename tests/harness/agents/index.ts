@@ -378,11 +378,22 @@ export function runBridge(
   };
 }
 
-/** A scripted MCP client over a running `issueyard-mcp serve`. */
-export function mcpSession(bridge: ReturnType<typeof runBridge>) {
+/**
+ * A scripted MCP client over a running `issueyard-mcp serve`. `client.capabilities` is what it declares, and
+ * `client.answer` answers the bridge's requests, such as `roots/list`.
+ */
+export function mcpSession(
+  bridge: ReturnType<typeof runBridge>,
+  client: {
+    capabilities?: Record<string, unknown>;
+    answer?: (method: string) => unknown;
+  } = {},
+) {
   let next = 1;
   let buffer = "";
   const answers = new Map<number, (message: Record<string, unknown>) => void>();
+  /** Answers to no request of this client: what the bridge said to its answers. */
+  const strays: Record<string, unknown>[] = [];
   const notifications: string[] = [];
   const notified = new Set<() => void>();
   bridge.child.stdout.on("data", (chunk: Buffer) => {
@@ -393,14 +404,26 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
       buffer = buffer.slice(newline + 1);
       newline = buffer.indexOf("\n");
       if (!line.trim()) continue;
-      const message = JSON.parse(line) as { id?: number; method?: string };
+      const message = JSON.parse(line) as {
+        id?: number | string;
+        method?: string;
+      };
       if (message.id === undefined) {
         notifications.push(message.method ?? "");
         notified.forEach((wake) => wake());
         continue;
       }
-      answers.get(message.id)?.(message);
-      answers.delete(message.id);
+      if (message.method !== undefined) {
+        bridge.child.stdin.write(
+          `${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: client.answer?.(message.method) ?? {} })}\n`,
+        );
+        continue;
+      }
+      const waiting =
+        typeof message.id === "number" ? answers.get(message.id) : undefined;
+      if (!waiting) strays.push(message);
+      waiting?.(message);
+      answers.delete(message.id as number);
     }
   });
   const request = (method: string, params: Record<string, unknown> = {}) =>
@@ -413,6 +436,12 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
     });
   return {
     request,
+    strays,
+    notify(method: string) {
+      bridge.child.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", method })}\n`,
+      );
+    },
     /** Resolves once the bridge has sent the notification `method`. */
     notification(method: string, ms = 20_000): Promise<void> {
       return new Promise((resolve, reject) => {
@@ -433,11 +462,15 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
       });
     },
     async initialize() {
-      return request("initialize", {
+      const answer = await request("initialize", {
         protocolVersion: "2025-06-18",
-        capabilities: {},
+        capabilities: client.capabilities ?? {},
         clientInfo: { name: "test", version: "1" },
       });
+      bridge.child.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+      );
+      return answer;
     },
     async tools(): Promise<{ name: string }[]> {
       const answer = await request("tools/list");

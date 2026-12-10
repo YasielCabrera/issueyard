@@ -4,6 +4,7 @@
  * is a stdio MCP server for one of them, which any MCP client starts, and
  * offers `iy_pair` while the machine isn't paired for it.
  */
+import { resolve } from "node:path";
 import {
   AgentClient,
   apiBase,
@@ -28,10 +29,17 @@ import { PairingTools } from "./pairing-tools.js";
 import { clientTools, serveStdio } from "./serve.js";
 
 type Flags = Record<string, string | true>;
+/** Every value of a flag given more than once, such as `--attachment-dir`. */
+type Repeated = Record<string, string[]>;
 
-function parse(argv: string[]): { positional: string[]; flags: Flags } {
+function parse(argv: string[]): {
+  positional: string[];
+  flags: Flags;
+  repeated: Repeated;
+} {
   const positional: string[] = [];
   const flags: Flags = {};
+  const repeated: Repeated = {};
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (!arg.startsWith("--")) {
@@ -46,8 +54,10 @@ function parse(argv: string[]): { positional: string[]; flags: Flags } {
       flags[name] = next;
       index++;
     } else flags[name] = true;
+    const value = flags[name];
+    if (typeof value === "string") (repeated[name] ??= []).push(value);
   }
-  return { positional, flags };
+  return { positional, flags, repeated };
 }
 
 const text = (flags: Flags, name: string) => {
@@ -60,7 +70,7 @@ const USAGE = `Usage:
                      [--install claude|codex|cursor] [--scope user|project]
                      [--workspace <slug>] [--project <key>] [--no-open] [--json]
   issueyard-mcp serve [--workspace <slug>] [--lock-workspace] [--project <key>]
-                      [--label <text>] [--server <URL>]`;
+                      [--label <text>] [--server <URL>] [--attachment-dir <dir>]...`;
 
 /** The desktop app's Switchboard, which `serve` pairs with when it names no server. */
 const DEFAULT_SERVER = "http://127.0.0.1:7879";
@@ -229,13 +239,27 @@ async function findWorkspace(options: StoreOptions, slug: string) {
   return undefined;
 }
 
-async function serve(flags: Flags, options: StoreOptions): Promise<number> {
+async function serve(
+  flags: Flags,
+  repeated: Repeated,
+  options: StoreOptions,
+): Promise<number> {
+  if (flags["attachment-dir"] === true) {
+    process.stderr.write(`--attachment-dir takes a directory.\n${USAGE}\n`);
+    return 2;
+  }
+  const attachmentDirs = (repeated["attachment-dir"] ?? []).map((dir) =>
+    resolve(dir),
+  );
   const context = {
     project: text(flags, "project"),
     label: text(flags, "label")?.slice(0, 80),
   };
   const named = text(flags, "workspace");
-  const settings = { lockWorkspace: flags["lock-workspace"] === true };
+  const settings = {
+    lockWorkspace: flags["lock-workspace"] === true,
+    attachmentDirs,
+  };
   const server = text(flags, "server") ?? DEFAULT_SERVER;
   let origin: string;
   try {
@@ -301,13 +325,13 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
 }
 
 export async function main(argv: string[]): Promise<number> {
-  const { positional, flags } = parse(argv);
+  const { positional, flags, repeated } = parse(argv);
   const options: StoreOptions = { configDir: text(flags, "config-dir") };
   switch (positional[0]) {
     case "pair":
       return pair(positional[1], flags, options);
     case "serve":
-      return serve(flags, options);
+      return serve(flags, repeated, options);
     default:
       process.stderr.write(`${USAGE}\n`);
       return positional[0] === "help" || flags.help ? 0 : 2;

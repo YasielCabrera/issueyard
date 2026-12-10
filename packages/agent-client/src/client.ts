@@ -12,9 +12,14 @@ import {
 } from "@renown/sdk/node";
 import { generateId, type Action } from "document-model";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, isAbsolute, relative, resolve } from "node:path";
+import { basename, extname } from "node:path";
+import {
+  bridgeFiles,
+  describeDirs,
+  readAttachment,
+  type ReadDirs,
+} from "./attachment-dirs.js";
 import { apiBase } from "./pairing.js";
 import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./version.js";
 import {
@@ -154,30 +159,6 @@ export async function agentCrypto(
 /** The last 8 characters of the `did:key` (14 §5). */
 export const fingerprint = (did: string) => did.slice(-8);
 
-/**
- * 10 "Write tools take attachments": the bridge reads a path only under its
- * working directory or the OS temp directory.
- */
-export function attachmentPathError(
-  path: string,
-  cwd = process.cwd(),
-): string | undefined {
-  const real = (target: string) => {
-    try {
-      return realpathSync(target);
-    } catch {
-      return resolve(target);
-    }
-  };
-  const file = real(resolve(cwd, path));
-  for (const root of [real(cwd), real(tmpdir())]) {
-    const inside = relative(root, file);
-    if (inside && !inside.startsWith("..") && !isAbsolute(inside))
-      return undefined;
-  }
-  return `${path} is outside the working directory and the temp directory. Copy the file into the project or the temp directory first.`;
-}
-
 /** Media types by extension; anything else uploads as `application/octet-stream`. */
 const MEDIA_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -239,6 +220,8 @@ export type ClientSettings = {
   commit?: Partial<CommitTiming>;
   /** `--lock-workspace`: no per-call `workspace` argument. */
   lockWorkspace?: boolean;
+  /** `--attachment-dir`: more directories the bridge reads attachments from. */
+  attachmentDirs?: readonly string[];
 };
 
 /** The `not_found` kinds whose ref starts with a project key. */
@@ -246,6 +229,23 @@ const KEYED_KINDS = new Set(["issue", "plan", "project"]);
 
 const KEY_PREFIX =
   /^([A-Za-z][A-Za-z0-9]{0,9})(?:-(?:\d+|·[0-9A-Za-z_-]+)(?:\/P(?:\d+|·[0-9A-Za-z_-]+))?)?$/;
+
+/** The tool with the `path` of each attachment form described by `help`. */
+function withPathHelp(tool: ToolSpec, help: string): ToolSpec {
+  type Schema = {
+    properties?: Partial<Record<string, Schema>>;
+    items?: Schema;
+    anyOf?: Schema[];
+    description?: string;
+  };
+  const copy = structuredClone(tool);
+  for (const form of (copy.inputSchema as Schema).properties?.attachments?.items
+    ?.anyOf ?? []) {
+    const path = form.properties?.path;
+    if (path) path.description = help;
+  }
+  return copy;
+}
 
 export class AgentClient {
   #connection: Connection;
@@ -256,6 +256,8 @@ export class AgentClient {
   readonly #options: StoreOptions;
   readonly #commitTiming: CommitTiming;
   readonly #locked: boolean;
+  readonly #attachmentDirs: readonly string[];
+  #roots: readonly string[] = [];
   #token: { value: string; until: number } | undefined;
   #refreshing: Promise<void> | undefined;
 
@@ -272,6 +274,7 @@ export class AgentClient {
     this.#options = options;
     this.#commitTiming = { ...COMMIT_TIMING, ...settings.commit };
     this.#locked = settings.lockWorkspace === true;
+    this.#attachmentDirs = settings.attachmentDirs ?? [];
     this.#signer = new RenownCryptoSigner(crypto, CLIENT_NAME, {
       address: connection.address,
       networkId: "eip155",
@@ -287,6 +290,22 @@ export class AgentClient {
   ): Promise<AgentClient> {
     const { crypto } = await agentCrypto(await loadKeys(options, connection));
     return new AgentClient(connection, workspace, crypto, options, settings);
+  }
+
+  /** The client's `file://` roots, as paths: the bridge reads attachments under them too. */
+  setRoots(roots: readonly string[]): void {
+    this.#roots = roots;
+  }
+
+  /** Where an attachment `path` may be, as of now. */
+  get readDirs(): ReadDirs {
+    return {
+      cwd: process.cwd(),
+      temp: tmpdir(),
+      attachmentDirs: this.#attachmentDirs,
+      roots: this.#roots,
+      refused: bridgeFiles(this.#options),
+    };
   }
 
   get connection(): Connection {
@@ -418,10 +437,17 @@ export class AgentClient {
 
   /**
    * What the server lists for the session's workspace, minus the protocol
-   * tools; the cache or `tools.json` when it's unreachable. Each tool takes
-   * `workspace` unless the bridge is locked.
+   * tools, with the directories an attachment `path` may be under; the cache
+   * or `tools.json` when it's unreachable. Each tool takes `workspace` unless
+   * the bridge is locked.
    */
   async listTools(): Promise<ToolSpec[]> {
+    const dirs = this.readDirs;
+    const help = `A file under ${describeDirs(dirs)}. The bridge's own files in ${dirs.refused.join(", ")} are refused.`;
+    return (await this.#listed()).map((tool) => withPathHelp(tool, help));
+  }
+
+  async #listed(): Promise<ToolSpec[]> {
     const slug = this.#workspace.slug;
     const workspaces = this.#locked
       ? undefined
@@ -457,6 +483,22 @@ export class AgentClient {
       return toolError("invalid_input", `There is no tool ${name}.`, {
         field: "name",
       });
+    // Each file is read here, before any await, from the descriptor its checks ran on.
+    const attachments: { path: string; bytes: Buffer; alias?: string }[] = [];
+    const given = Array.isArray(args.attachments)
+      ? (args.attachments as { path?: unknown; alias?: string }[])
+      : [];
+    const dirs = this.readDirs;
+    for (const [index, attachment] of given.entries()) {
+      const path = typeof attachment.path === "string" ? attachment.path : "";
+      const read = readAttachment(path, dirs);
+      if ("error" in read)
+        return toolError("invalid_input", read.error, {
+          field: "attachments",
+          index,
+        });
+      attachments.push({ path, bytes: read.bytes, alias: attachment.alias });
+    }
     const { workspace: named, ...forwarded } = args;
     args = forwarded;
     let target = this.#workspace;
@@ -484,26 +526,9 @@ export class AgentClient {
       }
       target = found;
     }
-    const attachments = Array.isArray(args.attachments)
-      ? (args.attachments as { path?: unknown }[])
-      : [];
-    for (const [index, attachment] of attachments.entries()) {
-      const problem = attachmentPathError(
-        typeof attachment.path === "string" ? attachment.path : "",
-      );
-      if (problem)
-        return toolError("invalid_input", problem, {
-          field: "attachments",
-          index,
-        });
-    }
     try {
       if (attachments.length > 0) {
-        const uploaded = await this.#upload(
-          attachments as { path: string; alias?: string }[],
-          context,
-          target,
-        );
+        const uploaded = await this.#upload(attachments, context, target);
         if ("content" in uploaded) return uploaded;
         args = uploaded.args(args);
       }
@@ -522,13 +547,13 @@ export class AgentClient {
   }
 
   /**
-   * 10 "Attachments": reads each file, reserves its upload with
+   * 10 "Attachments": for each file read, reserves its upload with
    * `iy_attachment_upload`, sends the bytes, and returns how to rewrite the
    * call: the uploaded form in place of each path, and every
    * `attachment-alias://<alias>` in the text replaced by the file's ref.
    */
   async #upload(
-    attachments: { path: string; alias?: string }[],
+    attachments: { path: string; bytes: Buffer; alias?: string }[],
     context: CallContext,
     workspace: AgentWorkspace,
   ): Promise<
@@ -538,16 +563,7 @@ export class AgentClient {
     const files: Uploaded[] = [];
     const aliases = new Map<string, string>();
     for (const [index, attachment] of attachments.entries()) {
-      let bytes: Buffer;
-      try {
-        bytes = readFileSync(resolve(attachment.path));
-      } catch {
-        return toolError(
-          "invalid_input",
-          `${attachment.path} can't be read. Check the path and call again.`,
-          { field: "attachments", index },
-        );
-      }
+      const { bytes } = attachment;
       const file = {
         name: basename(attachment.path),
         mimeType: mediaTypeOf(attachment.path),

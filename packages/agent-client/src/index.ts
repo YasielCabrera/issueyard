@@ -1,7 +1,11 @@
 export {
+  readAttachment,
+  bridgeFiles,
+  type ReadDirs,
+} from "./attachment-dirs.js";
+export {
   agentCrypto,
   AgentClient,
-  attachmentPathError,
   CLIENT_NAME,
   fingerprint,
   refreshWorkspaces,

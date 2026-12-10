@@ -91,6 +91,7 @@ export class PairingTools implements ToolSource {
   #state: State = { status: "idle" };
   #active: ToolSource | undefined;
   #changed: () => void = () => undefined;
+  #roots: string[] = [];
 
   constructor(settings: PairingSettings) {
     this.#settings = settings;
@@ -102,6 +103,11 @@ export class PairingTools implements ToolSource {
 
   close(): void {
     this.#abort.abort();
+  }
+
+  setRoots(roots: string[]): void {
+    this.#roots = roots;
+    this.#active?.setRoots?.(roots);
   }
 
   async listTools(): Promise<unknown[]> {
@@ -204,6 +210,7 @@ export class PairingTools implements ToolSource {
       workspace,
       this.#settings.settings,
     );
+    client.setRoots(this.#roots);
     this.#active = clientTools(client, this.#settings.context);
     this.#state = { status: "paired", workspace };
     this.#changed();
