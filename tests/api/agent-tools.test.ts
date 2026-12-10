@@ -9,7 +9,7 @@ import {
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import { generateId, type Action } from "document-model";
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -50,6 +50,7 @@ import {
 type Summary = {
   id: string;
   ref: string;
+  url: string;
   title: string;
   status: { id: string; name: string; category: string };
   agent?: { label: string };
@@ -86,6 +87,35 @@ async function member(name: string) {
   const identity = await tracker.identity(name);
   await tracker.addMember(workspace, identity);
   return identity;
+}
+
+const ROUTES = join(import.meta.dirname, "../../ui/routes");
+
+/**
+ * The id of the Connect route under ui/routes that serves `pathname`: pathless
+ * `_` segments match nothing, `$param` matches one segment, and the route with
+ * the most static segments wins, as in TanStack Router.
+ */
+function routeOf(pathname: string): string | undefined {
+  const ids = readdirSync(ROUTES, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx"))
+    .flatMap((file) => {
+      const id = /createFileRoute\(\s*"([^"]+)"/.exec(
+        readFileSync(join(ROUTES, file), "utf8"),
+      )?.[1];
+      return id ? [id] : [];
+    });
+  const wanted = pathname.split("/").filter(Boolean);
+  const matches = ids.filter((id) => {
+    const parts = id.split("/").filter((part) => part && !part.startsWith("_"));
+    return (
+      parts.length === wanted.length &&
+      parts.every((part, i) => part.startsWith("$") || part === wanted[i])
+    );
+  });
+  const statics = (id: string) =>
+    id.split("/").filter((part) => part && !/^[_$]/.test(part)).length;
+  return matches.sort((a, b) => statics(b) - statics(a))[0];
 }
 
 async function globalState<T>(id: string): Promise<T> {
@@ -1043,6 +1073,32 @@ describe("cycles and initiatives", () => {
       ["TWIN", "upcoming"],
     ]);
   }, 60_000);
+
+  // AC 10-40
+  it("link the project's repository settings, which no tool changes", async () => {
+    const { settingsUrl } = structured<{ settingsUrl: string }>(
+      await callChecked(agent, "iy_project_get", { project: "PL" }),
+    );
+    const issue = structured<{ issue: { url: string } }>(
+      await callChecked(agent, "iy_issue_create", {
+        title: "Next to the settings",
+        project: "PL",
+      }),
+    ).issue;
+    const app = issue.url.slice(0, issue.url.indexOf("/issue/"));
+    expect(app.endsWith(`/${workspace.slug}`)).toBe(true);
+    expect(settingsUrl).toBe(`${app}/PL/settings/repositories`);
+    const settings = new URL(settingsUrl);
+    expect(
+      settings.pathname.endsWith(`/${workspace.slug}/PL/settings/repositories`),
+    ).toBe(true);
+    expect(routeOf(`/${workspace.slug}/PL/settings/repositories`)).toBe(
+      "/_app/$workspace/$projectKey/settings/repositories",
+    );
+    expect(
+      catalog.tools.filter((tool) => /repositor/i.test(tool.name)),
+    ).toEqual([]);
+  });
 
   // AC 10-23
   it("refuse a cycle name that two cycles share or nobody has, and an unknown initiative", async () => {

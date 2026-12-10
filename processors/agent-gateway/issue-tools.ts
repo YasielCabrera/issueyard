@@ -26,6 +26,7 @@ import { actorText } from "./summary.js";
 import {
   archivedDenial,
   attachmentActions,
+  base,
   draftDocument,
   fail,
   indexBehind,
@@ -256,6 +257,7 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
       name: repository.name,
       syncMode: repository.syncMode.toLowerCase(),
     })),
+    settingsUrl: `${base(ctx)}/${ctx.session.workspace.slug}/${encodeURIComponent(project.key)}/settings/repositories`,
     cycles: cycleLines(project),
     automation: {
       ...(automation.agentStartedStatusId
