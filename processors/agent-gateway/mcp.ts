@@ -408,12 +408,13 @@ async function answer(
   try {
     called = await call();
   } catch (error) {
-    // A route bug shows as a retryable error, never as a stack trace.
+    // A route bug shows as a retryable error, never as a stack trace. It can
+    // follow a commit's submit, so the bridge repeats a commit that gets it.
     console.error("issueyard MCP tool failed", error);
     called = fail({
       code: "unavailable",
       message: "The server couldn't finish this call. Try again shortly.",
-      details: { retryAfter: 5 },
+      details: { retryAfter: 5, reason: "server_error" },
     });
   }
   if (called.kind === "error")
@@ -460,9 +461,14 @@ async function commit(
     return fail({
       code: committed.code,
       message: committed.message,
-      details: {},
+      details:
+        committed.code === "unavailable"
+          ? { retryAfter: 1, reason: "commit_running" }
+          : {},
     });
-  await recordCall(deps, session, committed.body.tool, committed.body.sign);
+  // When this throws after the result was stored, the repeat writes no audit row.
+  if (!committed.repeated)
+    await recordCall(deps, session, committed.body.tool, committed.body.sign);
   const done = await finish(
     deps,
     { ...session, label: committed.body.label },

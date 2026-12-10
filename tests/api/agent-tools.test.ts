@@ -12,16 +12,25 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import { Ajv } from "ajv";
 import { Initiative } from "../../document-models/initiative/index.js";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import { Project } from "../../document-models/project/index.js";
-import { toolsAt } from "../../packages/agent-client/src/schema.js";
+import {
+  outputErrors,
+  toolsAt,
+} from "../../packages/agent-client/src/schema.js";
+import {
+  AgentClient,
+  type ClientSettings,
+} from "../../packages/agent-client/src/index.js";
 import { Issue } from "../../document-models/issue/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
+import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import type { DB as GatewayDB } from "../../processors/agent-gateway/schema.js";
 import {
   callChecked,
   errorOf,
@@ -1081,5 +1090,378 @@ describe("cycles and initiatives", () => {
       expect(validate(args)).toBe(false);
       expect(validate.errors?.[0]?.keyword).toBe("additionalProperties");
     }
+  });
+});
+
+/**
+ * What happens to one request: sent, lost on the way out or back, sent with
+ * its answer's body cut off after the headers, or answered by the test.
+ */
+type Fate =
+  | "send"
+  | "lose request"
+  | "lose answer"
+  | "cut answer"
+  | (() => Response);
+
+/**
+ * Spies on `fetch` for the MCP route: `fate` decides each request's fate
+ * from its tool and how many requests of that tool came before.
+ */
+function network(
+  fate: (
+    tool: string,
+    nth: number,
+    params: Record<string, unknown>,
+  ) => Fate | Promise<Fate>,
+) {
+  const real = globalThis.fetch;
+  const calls: string[] = [];
+  const sentAt: number[] = [];
+  const spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init) => {
+      const body =
+        typeof input === "string" &&
+        input.endsWith("/mcp") &&
+        typeof init?.body === "string"
+          ? (JSON.parse(init.body) as {
+              method: string;
+              params: { name?: string; arguments?: Record<string, unknown> };
+            })
+          : undefined;
+      if (!body) return real(input, init);
+      const tool = body.params.name ?? body.method;
+      const nth = calls.filter((call) => call === tool).length;
+      calls.push(tool);
+      if (tool === "iy_commit") sentAt.push(Date.now());
+      const what = await fate(tool, nth, body.params.arguments ?? {});
+      if (what === "lose request") throw new TypeError("fetch failed");
+      if (typeof what === "function") return what();
+      const response = await real(input, init);
+      if (what === "lose answer") {
+        await response.text();
+        throw new TypeError("fetch failed");
+      }
+      if (what === "cut answer") {
+        await response.text();
+        const cut = new ReadableStream({
+          pull: (controller) => controller.error(new TypeError("terminated")),
+        });
+        return new Response(cut, {
+          status: response.status,
+          headers: response.headers,
+        });
+      }
+      return response;
+    });
+  return {
+    count: (tool: string) => calls.filter((call) => call === tool).length,
+    /** When each `iy_commit` was sent. */
+    commitsSentAt: sentAt,
+    restore: () => spy.mockRestore(),
+  };
+}
+
+/** An `iy_commit` tool error, as the route would answer it. */
+const commitError = (error: {
+  code: string;
+  message: string;
+  details: Record<string, unknown>;
+}) =>
+  Response.json({
+    jsonrpc: "2.0",
+    id: 1,
+    result: { content: [], structuredContent: error, isError: true },
+  });
+
+const running = () =>
+  commitError({
+    code: "unavailable",
+    message: "An earlier commit of this batch is still running.",
+    details: { retryAfter: 1, reason: "commit_running" },
+  });
+
+describe("a commit with no answer", () => {
+  let retrying: AgentClient;
+  let hurried: AgentClient;
+  let floored: AgentClient;
+  /** The audit rows of `iy_issue_create` calls that wrote the issue. */
+  const auditRows = async (issueId: string) => {
+    const { api } = tracker.switchboard.handle as unknown as {
+      api: { relationalDb: IRelationalDb };
+    };
+    const db =
+      await api.relationalDb.createNamespace<GatewayDB>("AgentGateway");
+    const rows = await db
+      .selectFrom("agent_calls")
+      .select("operation_ids")
+      .where("tool", "=", "iy_issue_create")
+      .execute();
+    return rows.filter((row) =>
+      JSON.stringify(row.operation_ids).includes(issueId),
+    ).length;
+  };
+  const titled = async (title: string) => {
+    const listed = structured<{ issues: { title: string }[] }>(
+      await callChecked(agent, "iy_issue_list", { project: "RT", limit: 100 }),
+    );
+    return listed.issues.filter((issue) => issue.title === title);
+  };
+  const create = async (client: AgentClient, title: string) =>
+    client.callTool("iy_issue_create", { title, project: "RT" });
+
+  beforeAll(async () => {
+    await tracker.createProject(alice, workspace, "RT");
+    const open = (commit: ClientSettings["commit"]) =>
+      AgentClient.open(
+        { configDir: agent.configDir },
+        agent.connection,
+        agent.client.workspace,
+        { commit },
+      );
+    retrying = await open({
+      retryDelaysMs: [0, 0, 0],
+      pollMs: 0,
+      minPollMs: 0,
+    });
+    hurried = await open({
+      retryDelaysMs: [0, 0, 0],
+      pollMs: 10,
+      minPollMs: 0,
+      deadlineMs: 300,
+    });
+    floored = await open({ retryDelaysMs: [0, 0, 0] });
+  }, 60_000);
+
+  // AC 10-34
+  it("is sent again with the same prepareId and writes once", async () => {
+    const prepareIds: unknown[] = [];
+    const spied = network((tool, nth, args) => {
+      if (tool !== "iy_commit") return "send";
+      prepareIds.push(args.prepareId);
+      if (nth === 0) return "lose answer";
+      return nth === 1 ? "lose request" : "send";
+    });
+    let result;
+    try {
+      result = await create(retrying, "Committed once");
+    } finally {
+      spied.restore();
+    }
+    expect(outputErrors("iy_issue_create", result.structuredContent)).toEqual(
+      [],
+    );
+    expect(structured<WriteResult>(result).issue.title).toBe("Committed once");
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(3);
+    expect(new Set(prepareIds).size).toBe(1);
+    const found = await until(
+      () => titled("Committed once"),
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(found).toHaveLength(1);
+    expect(await auditRows(structured<WriteResult>(result).issue.id)).toBe(1);
+  });
+
+  // AC 10-34
+  it("is sent again when its answer breaks off mid-body", async () => {
+    const spied = network((tool, nth) =>
+      tool === "iy_commit" && nth === 0 ? "cut answer" : "send",
+    );
+    let result;
+    try {
+      result = await create(retrying, "Cut off once");
+    } finally {
+      spied.restore();
+    }
+    expect(structured<WriteResult>(result).issue.title).toBe("Cut off once");
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(2);
+    const found = await until(
+      () => titled("Cut off once"),
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  // AC 10-34
+  it("says the write may have applied when a repeat gets an answer that isn't a tool result", async () => {
+    const timedOut = () =>
+      new Response("<html>Request Timeout</html>", { status: 408 });
+    const spied = network((tool, nth) => {
+      if (tool !== "iy_commit") return "send";
+      return nth === 0 ? "lose answer" : timedOut;
+    });
+    let result;
+    try {
+      result = await create(retrying, "Timed out by a proxy");
+    } finally {
+      spied.restore();
+    }
+    const error = errorOf(result);
+    expect(typeof error.details.prepareId).toBe("string");
+    expect(error).toEqual({
+      code: "unavailable",
+      message: "The write may have applied. Look before calling again.",
+      details: { prepareId: error.details.prepareId },
+    });
+    expect(spied.count("iy_commit")).toBe(2);
+  });
+
+  // AC 10-34
+  it("waits at least 250 ms between polls when the server says retryAfter 0", async () => {
+    const soon = () =>
+      commitError({
+        code: "unavailable",
+        message: "An earlier commit of this batch is still running.",
+        details: { retryAfter: 0, reason: "commit_running" },
+      });
+    const spied = network((tool, nth) => {
+      if (tool !== "iy_commit") return "send";
+      return nth === 0 ? "lose answer" : nth <= 2 ? soon : "send";
+    });
+    let result;
+    try {
+      result = await create(floored, "Polled at the floor");
+    } finally {
+      spied.restore();
+    }
+    expect(structured<WriteResult>(result).issue.title).toBe(
+      "Polled at the floor",
+    );
+    const sent = spied.commitsSentAt;
+    expect(sent).toHaveLength(4);
+    expect(sent[2] - sent[1]).toBeGreaterThanOrEqual(245);
+    expect(sent[3] - sent[2]).toBeGreaterThanOrEqual(245);
+  });
+
+  // AC 10-34
+  it("polls a commit that still runs until it answers, past the retries for no answer", async () => {
+    const spied = network((tool, nth) => {
+      if (tool !== "iy_commit") return "send";
+      if (nth === 0) return "lose answer";
+      return nth <= 5 ? running : "send";
+    });
+    let result;
+    try {
+      result = await create(retrying, "Committed slowly");
+    } finally {
+      spied.restore();
+    }
+    expect(structured<WriteResult>(result).issue.title).toBe(
+      "Committed slowly",
+    );
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(7);
+    const found = await until(
+      () => titled("Committed slowly"),
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  // AC 10-34
+  it("says the write may have applied when no attempt gets the outcome, and prepares nothing again", async () => {
+    const proxy = () => new Response("Bad Gateway", { status: 502 });
+    const crashed = () =>
+      commitError({
+        code: "unavailable",
+        message: "The server couldn't finish this call. Try again shortly.",
+        details: { retryAfter: 5, reason: "server_error" },
+      });
+    const cases: [string, AgentClient, Fate, (count: number) => boolean][] = [
+      ["Lost at the network", retrying, "lose request", (n) => n === 4],
+      ["Answered by a proxy", retrying, proxy, (n) => n === 4],
+      ["Failed on the server", retrying, crashed, (n) => n === 4],
+      ["Still committing elsewhere", hurried, running, (n) => n > 4],
+    ];
+    for (const [title, client, commitFate, sent] of cases) {
+      const spied = network((tool) =>
+        tool === "iy_commit" ? commitFate : "send",
+      );
+      let result;
+      try {
+        result = await create(client, title);
+      } finally {
+        spied.restore();
+      }
+      const error = errorOf(result);
+      expect(typeof error.details.prepareId, title).toBe("string");
+      expect(error, title).toEqual({
+        code: "unavailable",
+        message: "The write may have applied. Look before calling again.",
+        details: { prepareId: error.details.prepareId },
+      });
+      expect(spied.count("iy_issue_create"), title).toBe(1);
+      expect(sent(spied.count("iy_commit")), title).toBe(true);
+    }
+  });
+
+  // AC 10-34
+  it("returns an unavailable that is the commit's outcome without sending it again", async () => {
+    const outcomes: [string, ReturnType<typeof errorOf>][] = [
+      [
+        "Refused by a server that doesn't own the workspace",
+        {
+          code: "unavailable",
+          message: "Only the workspace's own server can do this.",
+          details: { retryAfter: 60 },
+        },
+      ],
+      [
+        "Committed with every item failed",
+        {
+          code: "unavailable",
+          message: "The document couldn't be created.",
+          details: {
+            failed: [
+              {
+                operation: "CREATE_ISSUE",
+                documentId: "issue-1",
+                code: "unavailable",
+                message: "The document couldn't be created.",
+              },
+            ],
+          },
+        },
+      ],
+    ];
+    for (const [title, outcome] of outcomes) {
+      const spied = network((tool) =>
+        tool === "iy_commit" ? () => commitError(outcome) : "send",
+      );
+      let result;
+      try {
+        result = await create(retrying, title);
+      } finally {
+        spied.restore();
+      }
+      expect(errorOf(result), title).toEqual(outcome);
+      expect(spied.count("iy_commit"), title).toBe(1);
+    }
+  });
+
+  // AC 10-34
+  it("leaves a prepare and a read that fail at the network unrepeated", async () => {
+    const spied = network((tool) =>
+      tool === "iy_commit" ? "send" : "lose request",
+    );
+    let created;
+    let listed;
+    try {
+      created = await create(retrying, "Never prepared");
+      listed = await retrying.callTool("iy_issue_list", { project: "RT" });
+    } finally {
+      spied.restore();
+    }
+    expect(errorOf(created).code).toBe("unavailable");
+    expect(errorOf(listed).code).toBe("unavailable");
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(0);
+    expect(spied.count("iy_issue_list")).toBe(1);
   });
 });

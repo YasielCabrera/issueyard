@@ -45,13 +45,25 @@ export type Outcome = {
 export type Signer = { address: string; appKey: string };
 
 export type CommitResult =
-  | { ok: true; body: BatchBody; outcomes: Outcome[] }
-  | { ok: false; code: "prepare_expired" | "invalid_input"; message: string };
+  | { ok: true; body: BatchBody; outcomes: Outcome[]; repeated: boolean }
+  | {
+      ok: false;
+      code: "prepare_expired" | "invalid_input" | "unavailable";
+      message: string;
+    };
 
 const expiredBatch = (): CommitResult => ({
   ok: false,
   code: "prepare_expired",
   message: sentence("prepare_expired"),
+});
+
+/** Another commit of the batch claimed it and hasn't stored its result yet. */
+const runningBatch = (): CommitResult => ({
+  ok: false,
+  code: "unavailable",
+  message:
+    "An earlier commit of this batch is still running. Call iy_commit again with the same prepareId shortly.",
 });
 
 /** A document's place in its global log, compared at commit. */
@@ -167,8 +179,10 @@ function outcomesOfJob(
 
 /**
  * Step 3 of signing writes. A repeated `prepareId` gets the first result
- * for 10 minutes; a batch whose documents changed since prepare is
- * refused, because its operations would sort before the changes (Q7).
+ * for 10 minutes, or `unavailable` while the first commit still runs. An
+ * expired batch, or one whose documents changed since prepare (its
+ * operations would sort before the changes, Q7), is refused unless a commit
+ * has claimed it.
  */
 export async function commitBatch(
   db: Kysely<DB>,
@@ -198,11 +212,21 @@ export async function commitBatch(
     const stored = row.result
       ? parsed<{ outcomes: Outcome[] }>(row.result)
       : undefined;
-    if (!stored || age > RESULT_TTL_MS) return expiredBatch();
-    return { ok: true, body, outcomes: stored.outcomes };
+    if (age > RESULT_TTL_MS) return expiredBatch();
+    if (!stored) return runningBatch();
+    return { ok: true, body, outcomes: stored.outcomes, repeated: true };
   }
-  if (new Date(row.expires_at).getTime() <= input.now.getTime())
-    return expiredBatch();
+  // A commit that arrived before expiry may still claim the batch, so a late
+  // one drops it only while it's unclaimed.
+  const drop = async () => {
+    const dropped = await db
+      .deleteFrom("prepared_writes")
+      .where("prepare_id", "=", input.prepareId)
+      .where("committed_at", "is", null)
+      .executeTakeFirst();
+    return dropped.numDeletedRows > 0n ? expiredBatch() : runningBatch();
+  };
+  if (new Date(row.expires_at).getTime() <= input.now.getTime()) return drop();
   if (input.items.length !== body.sign.length)
     return {
       ok: false,
@@ -226,13 +250,8 @@ export async function commitBatch(
   }
   const heads = parsed<Record<string, number>>(row.heads);
   for (const [documentId, head] of Object.entries(heads)) {
-    if ((await headOf(deps.read, documentId)) !== head) {
-      await db
-        .deleteFrom("prepared_writes")
-        .where("prepare_id", "=", input.prepareId)
-        .execute();
-      return expiredBatch();
-    }
+    // A commit racing this one may have claimed the batch and written it.
+    if ((await headOf(deps.read, documentId)) !== head) return drop();
   }
   // Claim the batch, so a second commit racing this one writes nothing.
   const claimed = await db
@@ -242,7 +261,15 @@ export async function commitBatch(
     .where("committed_at", "is", null)
     .returning("prepare_id")
     .executeTakeFirst();
-  if (!claimed) return expiredBatch();
+  if (!claimed) {
+    // Another commit claimed it, or a late commit or a revocation dropped it.
+    const still = await db
+      .selectFrom("prepared_writes")
+      .select("prepare_id")
+      .where("prepare_id", "=", input.prepareId)
+      .executeTakeFirst();
+    return still ? runningBatch() : expiredBatch();
+  }
 
   const byAction = new Map<string, Outcome>();
   const record = (items: SignItem[], results: Outcome[]) =>
@@ -306,7 +333,7 @@ export async function commitBatch(
     .set({ result: JSON.stringify({ outcomes }) as never })
     .where("prepare_id", "=", input.prepareId)
     .execute();
-  return { ok: true, body, outcomes };
+  return { ok: true, body, outcomes, repeated: false };
 }
 
 /** The `applied` and `failed` lists of every write result (10 "Results"). */

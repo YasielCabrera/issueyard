@@ -50,7 +50,56 @@ export type ToolResult = {
 /** Context the bridge adds to every call (10 "Project context"). */
 export type CallContext = { project?: string; label?: string };
 
+/** How the bridge repeats a commit (10 "A commit with no answer"). */
+export type CommitTiming = {
+  /** The wait before each repeat of a commit whose outcome is unknown. */
+  retryDelaysMs: readonly number[];
+  /** How long a commit may take in all, from its first send. */
+  deadlineMs: number;
+  /** The first send's timeout. */
+  firstTimeoutMs: number;
+  /** A repeat's timeout: the server answers it from the stored batch. */
+  repeatTimeoutMs: number;
+  /** The wait while the first commit still runs; the server's `retryAfter` when unset. */
+  pollMs?: number;
+  /** The shortest wait while the first commit still runs. */
+  minPollMs: number;
+};
+
+export const COMMIT_TIMING: CommitTiming = {
+  retryDelaysMs: [250, 1000, 2000],
+  deadlineMs: 45_000,
+  firstTimeoutMs: 30_000,
+  repeatTimeoutMs: 10_000,
+  minPollMs: 250,
+};
+
+export type ClientSettings = { commit?: Partial<CommitTiming> };
+
 class Unreachable extends Error {}
+
+/**
+ * What an `iy_commit` answer says of the commit: its outcome, unknown (no
+ * answer, a 5xx without a tool result, or the route's `server_error`), or
+ * still running elsewhere.
+ */
+function commitState(
+  answer: RpcAnswer | undefined,
+):
+  | { kind: "outcome" }
+  | { kind: "unknown" }
+  | { kind: "running"; retryAfter: number } {
+  if (!answer || (answer.status >= 500 && !answer.result))
+    return { kind: "unknown" };
+  const error = answer.result?.structuredContent as
+    | { code?: string; details?: { reason?: string; retryAfter?: number } }
+    | undefined;
+  if (error?.code !== "unavailable") return { kind: "outcome" };
+  if (error.details?.reason === "server_error") return { kind: "unknown" };
+  if (error.details?.reason === "commit_running")
+    return { kind: "running", retryAfter: error.details.retryAfter ?? 1 };
+  return { kind: "outcome" };
+}
 
 type RpcAnswer = {
   result?: Record<string, unknown>;
@@ -193,6 +242,7 @@ export class AgentClient {
   readonly #crypto: RenownCrypto;
   readonly #signer: RenownCryptoSigner;
   readonly #options: StoreOptions;
+  readonly #commitTiming: CommitTiming;
   #token: { value: string; until: number } | undefined;
 
   private constructor(
@@ -200,11 +250,13 @@ export class AgentClient {
     workspace: AgentWorkspace,
     crypto: RenownCrypto,
     options: StoreOptions,
+    settings: ClientSettings,
   ) {
     this.#connection = connection;
     this.#workspace = workspace;
     this.#crypto = crypto;
     this.#options = options;
+    this.#commitTiming = { ...COMMIT_TIMING, ...settings.commit };
     this.#signer = new RenownCryptoSigner(crypto, CLIENT_NAME, {
       address: connection.address,
       networkId: "eip155",
@@ -216,9 +268,10 @@ export class AgentClient {
     options: StoreOptions,
     connection: Connection,
     workspace: AgentWorkspace,
+    settings: ClientSettings = {},
   ): Promise<AgentClient> {
     const { crypto } = await agentCrypto(await loadKeys(options, connection));
-    return new AgentClient(connection, workspace, crypto, options);
+    return new AgentClient(connection, workspace, crypto, options, settings);
   }
 
   get connection(): Connection {
@@ -247,8 +300,10 @@ export class AgentClient {
   async #rpc(
     method: string,
     params: Record<string, unknown>,
+    timeoutMs = 30_000,
   ): Promise<RpcAnswer> {
     let response: Response;
+    let text: string;
     try {
       response = await fetch(`${apiBase(this.#connection.serverUrl)}/mcp`, {
         method: "POST",
@@ -265,12 +320,13 @@ export class AgentClient {
           method,
           params,
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
+      // The abort or a reset can still end the answer mid-body.
+      text = await response.text();
     } catch {
       throw new Unreachable();
     }
-    const text = await response.text();
     try {
       const body = JSON.parse(text) as {
         result?: Record<string, unknown>;
@@ -467,13 +523,63 @@ export class AgentClient {
       );
       items.push({ id: action.id, signature: JSON.stringify(tuple) });
     }
-    return this.#result(
-      await this.#rpc("tools/call", {
-        name: "iy_commit",
-        arguments: { prepareId: sign.prepareId, items },
-        _meta: { "issueyard/context": meta["issueyard/context"] },
-      }),
-    );
+    return this.#commit({
+      name: "iy_commit",
+      arguments: { prepareId: sign.prepareId, items },
+      _meta: { "issueyard/context": meta["issueyard/context"] },
+    });
+  }
+
+  /**
+   * 10 "A commit with no answer": a commit whose outcome is unknown is sent
+   * again with the same `prepareId`, up to the retries; one the server says
+   * still runs is polled until the deadline. Every other answer is the outcome.
+   */
+  async #commit(params: {
+    name: "iy_commit";
+    arguments: { prepareId: string; items: unknown[] };
+    _meta: Record<string, unknown>;
+  }): Promise<ToolResult> {
+    const timing = this.#commitTiming;
+    const deadline = Date.now() + timing.deadlineMs;
+    const mayHaveApplied = () =>
+      toolError(
+        "unavailable",
+        "The write may have applied. Look before calling again.",
+        { prepareId: params.arguments.prepareId },
+      );
+    let unknown = 0;
+    for (let attempt = 0; ; attempt++) {
+      const left = deadline - Date.now();
+      const timeout =
+        attempt === 0 ? timing.firstTimeoutMs : timing.repeatTimeoutMs;
+      let answer: RpcAnswer | undefined;
+      try {
+        answer = await this.#rpc(
+          "tools/call",
+          params,
+          Math.max(0, Math.min(timeout, left)),
+        );
+      } catch (error) {
+        if (!(error instanceof Unreachable)) throw error;
+      }
+      const state = commitState(answer);
+      if (answer && state.kind === "outcome")
+        // After an unknown attempt, an answer that isn't the tool's, such as
+        // a proxy's 408, says nothing of whether that attempt applied.
+        return attempt > 0 && !answer.result
+          ? mayHaveApplied()
+          : this.#result(answer);
+      const retriesLeft =
+        state.kind === "running" || unknown < timing.retryDelaysMs.length;
+      const wait =
+        state.kind === "running"
+          ? Math.max(timing.minPollMs, timing.pollMs ?? state.retryAfter * 1000)
+          : timing.retryDelaysMs[unknown++];
+      if (!retriesLeft || Date.now() + wait >= deadline)
+        return mayHaveApplied();
+      await new Promise((done) => setTimeout(done, wait));
+    }
   }
 
   #result(answer: RpcAnswer): ToolResult {

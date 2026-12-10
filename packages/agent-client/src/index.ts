@@ -8,6 +8,8 @@ export {
   toolError,
   WORKSPACE_HEADER,
   type CallContext,
+  type ClientSettings,
+  type CommitTiming,
   type ToolResult,
 } from "./client.js";
 export {
