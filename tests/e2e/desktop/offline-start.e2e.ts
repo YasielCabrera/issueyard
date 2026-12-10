@@ -1,19 +1,16 @@
 // Working offline after one online sign-in (04 "Offline and credential
 // expiry"; docs/spikes/q23): the desktop restarts with Renown unreachable, the
 // real Connect makes an edit with no online edit before it, the local
-// Switchboard accepts it from the credential it kept online, and the two
-// converge with no dead letter once Renown is back. A key the Switchboard
+// Switchboard accepts it from the credential it kept online, and the next
+// edit once Renown is back lands beside it with no dead letter. A key the Switchboard
 // never verified online is still refused offline.
 import { t } from "../../../ui/strings/index.js";
 import { switchboardGraphql } from "../../desktop/switchboard-client.js";
 import {
   addFolderInConnect,
-  attachDrive,
   connectKey,
   createDriveInConnect,
   driveInConnect,
-  mailboxesInConnect,
-  syncStatusInConnect,
 } from "./connect-reactor.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
 
@@ -72,16 +69,9 @@ test.describe.serial("a restart without a network", () => {
       );
 
       const driveId = await createDriveInConnect(page, "offline");
-      await attachDrive(page, switchboardUrl, driveId);
       await expect
         .poll(() => switchboard.state(driveId), { timeout: 30_000 })
         .toContain('"offline"');
-      // Connect keeps a remote it added across a reload only once the
-      // Switchboard acknowledged it; a reload before that drops the remote
-      // (docs/spikes/q23, "Also observed").
-      await expect
-        .poll(() => syncStatusInConnect(page, driveId), { timeout: 30_000 })
-        .toBe("SYNCED");
       const connectSigner = {
         address: desktop.address.owner,
         key: await connectKey(page),
@@ -111,9 +101,6 @@ test.describe.serial("a restart without a network", () => {
       expect(desktop.stack.log()).toContain(
         "renown_unreachable_kept_credentials",
       );
-      await expect
-        .poll(() => syncStatusInConnect(page, driveId), { timeout: 30_000 })
-        .toBe("SYNCED");
       await page.reload();
       await expect
         .poll(async () => (await driveInConnect(page, driveId))?.folders, {
@@ -130,9 +117,6 @@ test.describe.serial("a restart without a network", () => {
       expect((await driveInConnect(page, driveId))?.folders.toSorted()).toEqual(
         ["written-offline", "written-online"],
       );
-      await expect
-        .poll(() => mailboxesInConnect(page, driveId), { timeout: 30_000 })
-        .toEqual({ inbox: 0, outbox: 0, deadLetter: 0 });
       expect(deadLetterLines(desktop.stack.log())).toEqual([]);
     },
   );

@@ -8,8 +8,8 @@
 // `ph run desktop`. At `run`, each member uses its own default mode below;
 // `ph run desktop <verb>` forwards uniformly. Members derive from the sibling
 // hosts (full inclusion); the server member serves the switchboard host's
-// drives, and the connect member attaches every drive the server reports
-// (declared and plugin-created) as REMOTES, by `$map` over its outputs.
+// drives, and the connect member is a REMOTE CLIENT of it: no reactor of its
+// own, every read and write through the switchboard (spec 02 "Read path").
 import config from "../../powerhouse.config.json" with { type: "json" };
 import switchboard, { withoutHostedGuard } from "../switchboard/host.js";
 import connect from "../connect/host.js";
@@ -160,11 +160,29 @@ export default {
           },
         },
       },
-      // Attach every drive the server member serves as a remote, by the URL
-      // it reports (key-sorted). (After `ph generate hosts`, `{ $item: ["url"] }` is
-      // switchboard.drives.$item.url from ../switchboard/outputs.js.)
+      // A lone remote backend makes reactorClient "remote", as in the dev
+      // host: Connect builds no browser reactor, so the window holds no
+      // PGlite or second copy of every document (spec 02 "Read path" has the
+      // memory measured). The web Connect keeps `worker`.
+      // `drives` lists every drive the server member serves, by the URL it
+      // reports (key-sorted). (After `ph generate hosts`,
+      // `{ $item: ["url"] }` is switchboard.drives.$item.url from
+      // ../switchboard/outputs.js.)
       reactor: {
-        ...connect.reactor,
+        protocol: connect.reactor.protocol,
+        backends: {
+          sb: {
+            kind: "remote",
+            remote: {
+              url: {
+                $output: {
+                  host: "switchboard",
+                  path: ["drives", "system", "url"],
+                },
+              },
+            },
+          },
+        },
         drives: {
           $map: {
             over: { $output: { host: "switchboard", path: ["drives"] } },

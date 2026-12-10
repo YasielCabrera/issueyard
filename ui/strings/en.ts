@@ -82,6 +82,7 @@ export const en = {
   "onboarding.hostKey.tryAgain": "Try again",
 
   "banner.renewalFailed": "Your sign-in expires soon.",
+  "banner.signInRefused": "Your sign-in has expired.",
   "banner.signInAgain": "Sign in again",
 
   "invite.title": "Invite",

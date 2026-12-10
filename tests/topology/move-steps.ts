@@ -1,8 +1,6 @@
 // What the move test of the topology shares: a workspace that desktop A owns,
-// the phases of `moveWorkspace` on each Switchboard, Connect's second remote
-// that carries the drives to the cloud, and the counts that tell the two
-// copies apart.
-import { DriveCollectionId, PollBehavior } from "@powerhousedao/reactor";
+// the phases of `moveWorkspace` on each Switchboard, and the counts that tell
+// the two copies apart.
 import { expect } from "vitest";
 import { generateId } from "document-model";
 import { readOperations } from "../harness/two-reactors/index.ts";
@@ -65,45 +63,6 @@ export async function phase(
     phase: name,
     peerUrl,
   });
-}
-
-/**
- * Connect's second remote for the drive: the cloud, beside the desktop the
- * peer already syncs with. The cloud doesn't hold the drive yet, so no
- * exchange has told the remote what the cloud supports, and a remote with an
- * unknown peer holds every document back as if the peer ran base-reducer 1 or
- * 2. The manifest of the desktop's remote, the same release (15 "Move a
- * workspace to a cloud home", step 1), is passed to `add`.
- */
-export async function carry(
-  peer: ClientPeer,
-  graphqlUrl: string,
-  driveId: string,
-): Promise<string> {
-  const name = `${peer.name}-carry-${driveId}`;
-  const collection = DriveCollectionId.forDrive(driveId);
-  const manifest = peer.syncManager
-    .list()
-    .find((remote) => remote.meta.collectionId.equals(collection))?.meta
-    .peer?.manifest;
-  await peer.syncManager.add(
-    name,
-    collection,
-    {
-      type: "gql",
-      parameters: {
-        url: graphqlUrl,
-        fetchFn: peer.link.fetch,
-        retryBaseDelayMs: 50,
-        retryMaxDelayMs: 250,
-      },
-    },
-    undefined,
-    undefined,
-    undefined,
-    manifest,
-  );
-  return name;
 }
 
 /** Asks every remote of the peer for what it hasn't pulled yet. */

@@ -199,18 +199,21 @@ export type WindowReactor =
  * Discards Connect's copy of the documents in this window, as Connect's own
  * Clear storage does, so that after a restore the window loads what the
  * restored Switchboard holds instead of sending back what it synced after
- * the backup (15 "What the window shows"). The Renown keys stay.
+ * the backup (15 "What the window shows"). The Renown keys stay. A window
+ * without a reactor of its own, the desktop's (02 "Read path"), holds no
+ * copy, so nothing is cleared.
  */
 export async function clearWindowStore(
   reactor: WindowReactor | undefined,
   idb: Pick<IDBFactory, "databases" | "deleteDatabase"> = indexedDB,
 ): Promise<void> {
-  if (reactor?.kind === "worker") {
+  if (!reactor) return;
+  if (reactor.kind === "worker") {
     await reactor.adminClient.clearStorage();
     return;
   }
   const storage =
-    reactor?.reactorModule?.groupCommitStorage ?? reactor?.reactorModule?.pg;
+    reactor.reactorModule?.groupCommitStorage ?? reactor.reactorModule?.pg;
   await storage?.close?.().catch(() => undefined);
   const names = (await idb.databases())
     .map((database) => database.name)

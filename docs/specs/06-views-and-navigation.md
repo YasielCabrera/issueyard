@@ -330,7 +330,7 @@ On the board, cards drag with the pointer after 6 px of movement (dnd-kit). Drag
 - Dragging a selection moves every selected issue, keeping their order, with keys spaced between the neighbours.
 - **Undo unit.** One drop is one undo unit, however many operations it dispatched: a lane change sends the group field's operation and the sub-group field's, and an assignee move sends `REMOVE_ASSIGNEE` and `ADD_ASSIGNEE`. Undo inverts the unit's operations in reverse order, and is offered only while they are a contiguous run of the user's own operations and still the newest on the issue ([undo rules](05-issues.md#undo)).
 - A move that would close or reopen GitHub issues shows the confirmation from [05](05-issues.md#editing), listing the GitHub issues; Cancel puts the cards back.
-- The local reactor applies the operation at once, so the card stays where it was dropped. If dispatch throws, the card returns and a toast explains why.
+- Connect's reactor client applies the operation at once (the browser reactor on the web, the local Switchboard on the desktop), so the card stays where it was dropped. If dispatch throws, the card returns and a toast explains why.
 - After a drop, a toast shows "Moved IY-42 to Done · Undo" ([undo rules](05-issues.md#undo)).
 - Table rows drag between groups with the same rules, and within a group in manual ordering. Timeline and calendar drags are described in their layouts.
 
@@ -427,7 +427,7 @@ Rules that keep shortcuts clear of the browser's:
 - **Page**: navigates to the issue route ([12](12-design-system.md)). Escape returns to the view it came from, or to the project's All tab.
 - Middle-click and "Open in new tab" always open the full page in a new tab. `⌘`-click is selection, not open.
 - `?issue=` accepts current keys, moved keys (the URL is rewritten to the current key), provisional keys and document ids. An issue that doesn't exist or that the viewer can't read shows the same "Issue not found", so restricted issues aren't revealed. A key whose number is `DELETED` shows "IY-42 was deleted".
-- The panel reads the issue from the local reactor ([architecture](02-architecture.md#read-path)), so it opens without waiting for the index.
+- The panel reads the issue through Connect's reactor client ([architecture](02-architecture.md#read-path)): the browser reactor's copy on the web, the local Switchboard on the desktop. It opens without waiting for the index.
 
 ## Empty and loading states
 
@@ -456,7 +456,7 @@ Measured on the seeded workspaces of [16](16-testing-and-verification.md#shared-
 | `listIssues` and `issueGroups` | p95 ≤ 100 ms on 10,000 issues | CI |
 | Drop on the board | Card at its new place in the frame after the drop; other open views updated ≤ 1 s | CI |
 | Search and palette | Results ≤ 200 ms after the last keystroke (debounce included); `searchIssues` p95 ≤ 50 ms. [Degraded search](#degraded-search) has its own budget. | CI |
-| Open the side panel | ≤ 150 ms from click for an issue in the local reactor | CI |
+| Open the side panel | ≤ 150 ms from click for an issue held on the device (the browser reactor on the web, the local Switchboard on the desktop) | CI |
 | Change made by another member appears | ≤ 2 s (another tab on the same Switchboard) | CI |
 | Drop on the board, hosted Switchboard | Other open views updated ≤ 3 s | Manual |
 | Change made by another member appears, hosted Switchboard | ≤ 5 s | Manual |

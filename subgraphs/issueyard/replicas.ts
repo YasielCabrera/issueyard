@@ -15,7 +15,7 @@ import type { SubgraphHost } from "./sharing-types.js";
  * refuses to bundle from a project that lists it only in devDependencies.
  * The key is the wire form, `drive.<branch>.<driveId>`.
  */
-function collectionOf(driveId: string, branch = "main") {
+export function collectionOf(driveId: string, branch = "main") {
   const key = `drive.${branch}.${driveId}`;
   return {
     driveId,

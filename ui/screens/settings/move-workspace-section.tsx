@@ -4,7 +4,7 @@ import {
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { Workspace } from "document-models/workspace";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { useAccount } from "../../lib/account.js";
 import { at, dispatchAsync } from "../../lib/dispatch.js";
@@ -13,12 +13,9 @@ import { graphqlIndexApi, type IndexApi } from "../../lib/index-api.js";
 import { useDispatch } from "../../lib/reactor.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import type { Role, WorkspaceDocument } from "../../lib/workspace.js";
-import { useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { MoveWorkspaceDialog } from "./move-workspace-dialog.js";
 import {
-  carryDrives,
-  uncarryDrives,
   moveOffered,
   ownerKeyOf,
   type MoveDeps,
@@ -31,7 +28,6 @@ export function MoveWorkspaceSection(props: {
 }) {
   const account = useAccount();
   const local = useIndexApi();
-  const { driveId } = useWorkspace();
   const [, dispatch] = useDispatch(props.workspace);
   const localOrigin = localSwitchboardOrigin(useDefaultDrivesUrl());
   const [localKey, setLocalKey] = useState<string>();
@@ -55,17 +51,6 @@ export function MoveWorkspaceSection(props: {
       }),
     [],
   );
-  const driveIds = useMemo(
-    () => [
-      ...new Set([
-        driveId,
-        ...(props.workspace.state.global.projects ?? []).map(
-          (entry) => entry.driveId,
-        ),
-      ]),
-    ],
-    [props.workspace, driveId],
-  );
   return (
     <MoveWorkspaceEntry
       workspace={props.workspace}
@@ -75,7 +60,6 @@ export function MoveWorkspaceSection(props: {
       localKey={localKey}
       local={local}
       apiFor={apiFor}
-      driveIds={driveIds}
       sign={(identity) =>
         dispatchAsync(
           dispatch,
@@ -98,10 +82,7 @@ export function MoveWorkspaceEntry(props: {
   localKey: string | undefined;
   local: IndexApi | undefined;
   apiFor: (url: string) => IndexApi;
-  driveIds: readonly string[];
   sign: MoveDeps["sign"];
-  carry?: MoveDeps["carry"];
-  uncarry?: MoveDeps["uncarry"];
 }) {
   const [open, setOpen] = useState(false);
   const { homeUrl, localOrigin, local } = props;
@@ -117,13 +98,10 @@ export function MoveWorkspaceEntry(props: {
   const home = new URL(homeUrl).host;
   const deps: MoveDeps = {
     workspaceId: props.workspace.header.id,
-    driveIds: props.driveIds,
     local,
     localUrl: localOrigin,
     cloud: props.apiFor(homeUrl),
     cloudUrl: new URL(homeUrl).origin,
-    carry: props.carry ?? carryDrives,
-    uncarry: props.uncarry ?? uncarryDrives,
     sign: props.sign,
   };
   return (
