@@ -580,10 +580,9 @@ describe("issueyard-mcp serve", () => {
     const got = (await session.call("iy_issue_get", {
       issue: issue.ref,
     })) as ToolAnswer;
-    const activity = got.structuredContent.activity as {
-      type: string;
-      summary: string;
-    }[];
+    const { activity } = got.structuredContent.issue as {
+      activity: { type: string; summary: string }[];
+    };
     const createdEntry = activity.find(
       (entry) => entry.type === "issue_created",
     );

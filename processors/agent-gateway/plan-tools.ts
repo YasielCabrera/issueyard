@@ -183,7 +183,6 @@ async function failedWrites(ctx: Ctx, planId: string) {
 async function planGet(ctx: Ctx, args: Args): Promise<Perform> {
   const found = await resolvePlan(ctx, str(args.plan)!);
   if (isToolError(found)) return fail(found);
-  const summary = summaryOf(ctx, found);
   if (typeof args.revision === "number") {
     const revision = await ctx.deps.index
       .selectFrom("plan_revisions")
@@ -198,7 +197,14 @@ async function planGet(ctx: Ctx, args: Args): Promise<Perform> {
           ref: String(args.revision),
         }),
       );
-    return ok({ plan: summary, title: revision.title, body: revision.body });
+    return ok({
+      revision: {
+        plan: { id: found.plan.id, ref: summaryOf(ctx, found).ref },
+        number: args.revision,
+        title: revision.title,
+        body: revision.body,
+      },
+    });
   }
   const { workspace, agent } = ctx.session;
   const { body } = found.plan.state;
@@ -252,11 +258,12 @@ async function planGet(ctx: Ctx, args: Args): Promise<Perform> {
       };
     });
   return ok({
-    plan: summary,
-    title: found.plan.state.title,
-    body,
-    attachments: attachmentsOf(found),
-    comments: threads,
+    plan: {
+      ...summaryOf(ctx, found),
+      body,
+      attachments: attachmentsOf(found),
+      comments: threads,
+    },
     failedWrites: await failedWrites(ctx, found.plan.id),
   });
 }

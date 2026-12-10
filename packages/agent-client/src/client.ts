@@ -115,9 +115,10 @@ export function toolError(
   message: string,
   details: Record<string, unknown> = {},
 ): ToolResult {
+  const structuredContent = { code, message, details };
   return {
-    content: [{ type: "text", text: `${code}: ${message}` }],
-    structuredContent: { code, message, details },
+    content: [{ type: "text", text: JSON.stringify(structuredContent) }],
+    structuredContent,
     isError: true,
   };
 }
@@ -382,10 +383,11 @@ export class AgentClient {
     const hint = `${upper} is a project in ${holders.map((entry) => entry.slug).join(" and ")}. If the user means ${holders.length === 1 ? "that workspace" : "one of them"}, pass ${holders.map((entry) => `workspace: "${entry.slug}"`).join(" or ")}.`;
     const message =
       `${typeof failure.message === "string" ? failure.message : ""} ${hint}`.trim();
+    const structuredContent = { ...failure, message };
     return {
       ...result,
-      content: [{ type: "text", text: `not_found: ${message}` }],
-      structuredContent: { ...failure, message },
+      content: [{ type: "text", text: JSON.stringify(structuredContent) }],
+      structuredContent,
     };
   }
 

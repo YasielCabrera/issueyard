@@ -128,10 +128,14 @@ describe("tools.json", () => {
       (
         issueGet.outputSchema as {
           properties: {
-            links: { items: { properties: { kind: unknown } } };
+            issue: {
+              properties: {
+                links: { items: { properties: { kind: unknown } } };
+              };
+            };
           };
         }
-      ).properties.links.items.properties.kind,
+      ).properties.issue.properties.links.items.properties.kind,
     ).toEqual({
       type: "string",
       enum: ["pull_request", "github_issue", "branch", "url"],

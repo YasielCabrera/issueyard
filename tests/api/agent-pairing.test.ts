@@ -15,7 +15,6 @@ import {
   CLIENT_VERSION_HEADER,
   claimPairing,
   fingerprint,
-  outputErrors,
   pollPairing,
   refreshWorkspaces,
   WORKSPACE_HEADER,
@@ -23,7 +22,7 @@ import {
 import agentRevocation from "../../hosts/switchboard/plugins/agent-revocation.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
-  callChecked,
+  checkedClient,
   errorOf,
   grantsOf,
   memberFetch,
@@ -298,7 +297,7 @@ describe("revocation", () => {
     });
     agents.push(agent);
     const created = structured<{ issue: { id: string; ref: string } }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Before revoke",
         project: "IY",
       }),
@@ -353,9 +352,10 @@ describe("revocation", () => {
     });
     agents.push(witness);
     const seen = structured<{
-      createdBy: string;
-      activity: { summary: string }[];
-    }>(await callChecked(witness, "iy_issue_get", { issue: created.ref }));
+      issue: { createdBy: string; activity: { summary: string }[] };
+    }>(
+      await witness.client.callTool("iy_issue_get", { issue: created.ref }),
+    ).issue;
     expect(seen.createdBy).toContain("Claude Code on old-laptop");
     expect(seen.createdBy).toContain("revoked");
     expect(seen.activity[0].summary).toContain("Claude Code on old-laptop");
@@ -412,10 +412,12 @@ describe("one agent in several workspaces", () => {
       (entry) => entry.id === target.workspaceId,
     );
     if (!workspace) throw new Error(`${target.slug} isn't granted`);
-    return AgentClient.open(
-      { configDir: agent.configDir },
-      connection,
-      workspace,
+    return checkedClient(
+      await AgentClient.open(
+        { configDir: agent.configDir },
+        connection,
+        workspace,
+      ),
     );
   };
 
@@ -437,7 +439,7 @@ describe("one agent in several workspaces", () => {
       agent.connection.workspaces.map((entry) => entry.slug).sort(),
     ).toEqual(["second", "solo"]);
     const inSolo = structured<{ slug: string }>(
-      await callChecked(agent, "iy_workspace_get"),
+      await agent.client.callTool("iy_workspace_get", {}),
     );
     expect(inSolo.slug).toBe("solo");
     const secondClient = await clientIn(second);
@@ -673,7 +675,7 @@ describe("one agent in several workspaces", () => {
       code: "denied",
       details: { reason: "access_level" },
     });
-    const elsewhere = await callChecked(agent, "iy_issue_create", {
+    const elsewhere = await agent.client.callTool("iy_issue_create", {
       title: "Allowed in solo",
       project: "IY",
     });
@@ -697,15 +699,19 @@ describe("one agent in several workspaces", () => {
     ).toBe("third");
 
     expect((await revoke(second, agent.agentId)).errors).toEqual([]);
-    const secondClient = await AgentClient.open(
-      { configDir: agent.configDir },
-      agent.connection,
-      agent.connection.workspaces.find((entry) => entry.slug === "second")!,
+    const secondClient = checkedClient(
+      await AgentClient.open(
+        { configDir: agent.configDir },
+        agent.connection,
+        agent.connection.workspaces.find((entry) => entry.slug === "second")!,
+      ),
     );
     expect(
       errorOf(await secondClient.callTool("iy_workspace_get", {})),
     ).toMatchObject({ code: "denied", details: { reason: "revoked" } });
-    expect((await callChecked(agent, "iy_workspace_get")).isError).toBeFalsy();
+    expect(
+      (await agent.client.callTool("iy_workspace_get", {})).isError,
+    ).toBeFalsy();
     const again = await grant(agent.agentId, second);
     expect(again.errors[0]?.extensions?.code).toBe("AGENT_REVOKED");
 
@@ -832,7 +838,7 @@ describe("project scope", () => {
   // AC 10-26
   it("shows an agent granted one project only that project, and creates there by default", async () => {
     const seen = structured<{ projects: { key: string }[] }>(
-      await callChecked(agent, "iy_workspace_get"),
+      await agent.client.callTool("iy_workspace_get", {}),
     );
     expect(seen.projects.map((project) => project.key)).toEqual(["AA"]);
     expect(
@@ -844,7 +850,7 @@ describe("project scope", () => {
       ),
     ).toMatchObject({ code: "not_found", details: { kind: "project" } });
     const created = structured<{ issue: { ref: string } }>(
-      await callChecked(agent, "iy_issue_create", { title: "Defaulted" }),
+      await agent.client.callTool("iy_issue_create", { title: "Defaulted" }),
     );
     expect(created.issue.ref).toMatch(/^AA-/);
   });
@@ -853,7 +859,7 @@ describe("project scope", () => {
   it("widens to every project and narrows again with grantAgent", async () => {
     expect((await scope(agent.agentId, scoped, null)).errors).toEqual([]);
     const made = structured<{ issue: { id: string; ref: string } }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "In BB while allowed",
         project: "BB",
       }),
@@ -915,16 +921,16 @@ describe("the workspaces an agent may use", () => {
     );
     const granted = (entries: typeof connection.workspaces) =>
       entries.find((entry) => entry.id === target.workspaceId);
-    const session = await AgentClient.open(
-      { configDir: agent.configDir },
-      connection,
-      (granted(connection.workspaces) ?? granted(agent.connection.workspaces))!,
+    const session = checkedClient(
+      await AgentClient.open(
+        { configDir: agent.configDir },
+        connection,
+        (granted(connection.workspaces) ??
+          granted(agent.connection.workspaces))!,
+      ),
     );
     const result = await session.callTool("iy_workspace_get", {});
     if (result.isError) return { error: errorOf(result) };
-    expect(outputErrors("iy_workspace_get", result.structuredContent)).toEqual(
-      [],
-    );
     return {
       slugs: structured<Listed>(result).workspaces.map((entry) => entry.slug),
       listed: structured<Listed>(result).workspaces,

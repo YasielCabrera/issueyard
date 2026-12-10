@@ -3,7 +3,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
-  callChecked,
   pairAgent,
   structured,
   useRenownDouble,
@@ -28,7 +27,7 @@ let workspace: TrackerWorkspace;
 let agent: PairedAgent;
 
 const search = async (args: Record<string, unknown>) =>
-  structured<Search>(await callChecked(agent, "iy_search", args));
+  structured<Search>(await agent.client.callTool("iy_search", args));
 
 beforeAll(async () => {
   tracker = await startTracker();
@@ -47,7 +46,7 @@ afterAll(async () => {
 
 describe("iy_search", () => {
   it("ranks issues by full text, with a snippet of the match", async () => {
-    await callChecked(agent, "iy_issue_create", {
+    await agent.client.callTool("iy_issue_create", {
       title: "Ship the importer",
       project: "IY",
       description: "Move every quokka record across before the freeze.",
@@ -64,7 +63,7 @@ describe("iy_search", () => {
   // AC 10-14
   it("lists an issue's plans for IY-n/, and finds a plan by a title word but not a body word", async () => {
     const issue = structured<{ issue: { ref: string } }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Planned work",
         project: "IY",
       }),
@@ -73,7 +72,7 @@ describe("iy_search", () => {
       ["Rollout checklist", "Only the body says zebra."],
       ["Database migration", "Steps."],
     ])
-      await callChecked(agent, "iy_plan_create", {
+      await agent.client.callTool("iy_plan_create", {
         issue: issue.ref,
         title,
         body,

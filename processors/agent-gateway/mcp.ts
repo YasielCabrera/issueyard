@@ -72,25 +72,24 @@ const rpcError = (
   body: { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
 });
 
-/** A result with `structuredContent` and a short text copy (10 "Results"). */
-export function toolResult(value: Record<string, unknown>) {
+/** A result with `structuredContent` and its JSON as the text (10 "Results"). */
+export function toolResult(value: Record<string, unknown>, isError = false) {
   return {
     content: [{ type: "text", text: JSON.stringify(value) }],
     structuredContent: value,
-    isError: false,
+    isError,
   };
 }
 
 export function toolFailure(error: ToolError) {
-  return {
-    content: [{ type: "text", text: `${error.code}: ${error.message}` }],
-    structuredContent: {
+  return toolResult(
+    {
       code: error.code,
       message: error.message,
       details: error.details,
     },
-    isError: true,
-  };
+    true,
+  );
 }
 
 /** `invalid_input` for arguments that don't fit `tools.json`; an enum miss lists the allowed values. */

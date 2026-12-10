@@ -9,6 +9,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   agentCrypto,
   AgentClient,
@@ -19,6 +20,7 @@ import {
   loadConnections,
   outputErrors,
   pollPairing,
+  toolNamed,
   saveConnection,
   WORKSPACE_HEADER,
   type Connection,
@@ -219,7 +221,9 @@ export async function pairAgent(
     (entry) => entry.id === workspace.workspaceId,
   );
   if (!home) throw new Error("pair poll: the workspace isn't granted");
-  const client = await AgentClient.open({ configDir }, connection, home);
+  const client = checkedClient(
+    await AgentClient.open({ configDir }, connection, home),
+  );
   const bearer = () => crypto.getBearerToken(poll.address, { expiresIn: 3600 });
   return {
     client,
@@ -257,24 +261,45 @@ export function structured<T = Record<string, unknown>>(result: ToolResult): T {
 }
 
 /**
- * Calls a tool and checks a result against the tool's output schema in
- * `tools.json`, as every api test's results must (10 criterion 1).
+ * Throws unless a tool result has the form 10 "Results" and "Errors" give
+ * it: an error's text is the JSON of its `{code, message, details}`
+ * (criterion 40), and any other result of a `tools.json` tool fits its
+ * output schema (criterion 1).
  */
-export async function callChecked(
-  agent: PairedAgent,
-  name: string,
-  args: Record<string, unknown> = {},
-  context: { project?: string; label?: string } = {},
-): Promise<ToolResult> {
-  const result = await agent.client.callTool(name, args, context);
-  if (!result.isError) {
-    const problems = outputErrors(name, result.structuredContent);
-    if (problems.length > 0)
+export function checkResult(name: string, result: ToolResult): ToolResult {
+  if (result.isError) {
+    const text = result.content.map((part) => part.text).join("");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error(`${name} error text isn't JSON: ${text}`);
+    }
+    const keys = Object.keys(result.structuredContent ?? {}).sort();
+    if (
+      !isDeepStrictEqual(parsed, result.structuredContent) ||
+      !isDeepStrictEqual(keys, ["code", "details", "message"])
+    )
       throw new Error(
-        `${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`,
+        `${name} error text doesn't equal {code, message, details}: ${text}`,
       );
+    return result;
   }
+  if (!toolNamed(name)) return result;
+  const problems = outputErrors(name, result.structuredContent);
+  if (problems.length > 0)
+    throw new Error(
+      `${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`,
+    );
   return result;
+}
+
+/** The client with every `callTool` result passed through `checkResult`. */
+export function checkedClient(client: AgentClient): AgentClient {
+  const call = client.callTool.bind(client);
+  client.callTool = async (name, args, context) =>
+    checkResult(name, await call(name, args, context));
+  return client;
 }
 
 export function errorOf(result: ToolResult): {
@@ -481,7 +506,7 @@ export function mcpSession(
       args: Record<string, unknown> = {},
     ): Promise<ToolResult> {
       const answer = await request("tools/call", { name, arguments: args });
-      return answer.result as ToolResult;
+      return checkResult(name, answer.result as ToolResult);
     },
     close() {
       bridge.child.stdin.end();

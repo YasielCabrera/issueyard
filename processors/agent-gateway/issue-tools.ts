@@ -675,10 +675,12 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   const commentsLimit =
     typeof args.commentsLimit === "number" ? args.commentsLimit : 50;
   const before = str(args.commentsBefore);
-  const beforeAt = before
-    ? (issue.state.comments.find((comment) => comment.id === before)
-        ?.createdAt ?? before)
-    : undefined;
+  // A comment id cuts in document order, so comments that share the
+  // boundary's time aren't skipped; anything else is a time.
+  const cut = before
+    ? issue.state.comments.findIndex((comment) => comment.id === before)
+    : -1;
+  const beforeAt = before && cut < 0 ? before : undefined;
   type StoredComment = (typeof issue.state.comments)[number];
   const line = (comment: StoredComment) => ({
     id: comment.id,
@@ -689,9 +691,10 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   // Threads: a page of top-level comments, each with its replies (one level).
   const comments = issue.state.comments
     .filter(
-      (comment) =>
+      (comment, index) =>
         !comment.deletedAt &&
         !comment.parentId &&
+        (cut < 0 || index < cut) &&
         (!beforeAt || comment.createdAt < beforeAt),
     )
     .slice(-commentsLimit)
@@ -707,6 +710,7 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   let activityQuery = ctx.deps.index
     .selectFrom("activity")
     .select([
+      "id",
       "type",
       "at",
       "actor_address",
@@ -716,14 +720,34 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
       "summary",
     ])
     .where("issue_id", "=", issue.id);
-  if (str(args.activityBefore))
-    activityQuery = activityQuery.where(
-      "at",
-      "<",
-      new Date(str(args.activityBefore)!),
+  const activityBefore = str(args.activityBefore);
+  if (activityBefore) {
+    // `<time>~<id>` from activityNextBefore, or a bare time: rows that share
+    // the boundary's time stay on the next page.
+    const cut = activityBefore.indexOf("~");
+    const at = new Date(
+      cut < 0 ? activityBefore : activityBefore.slice(0, cut),
     );
+    const id = cut < 0 ? "" : activityBefore.slice(cut + 1);
+    if (Number.isNaN(at.getTime()))
+      return fail(
+        invalid(
+          "activityBefore",
+          "Send activityNextBefore from the last iy_issue_get, or an ISO time.",
+        ),
+      );
+    activityQuery = activityQuery.where((eb) =>
+      id
+        ? eb.or([
+            eb("at", "<", at),
+            eb.and([eb("at", "=", at), eb("id", "<", id)]),
+          ])
+        : eb("at", "<", at),
+    );
+  }
   const activityRows = await activityQuery
     .orderBy("at", "desc")
+    .orderBy("id", "desc")
     .limit(activityLimit + 1)
     .execute();
   const activityPage = activityRows.slice(0, activityLimit).reverse();
@@ -747,27 +771,31 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   });
 
   return ok({
-    ...summary,
-    description: issue.state.description,
-    relations,
-    links: issue.state.links.map((link) => ({
-      kind: link.kind.toLowerCase(),
-      key: link.key,
-      ...(link.url ? { url: link.url } : {}),
-      ...(link.title ? { title: link.title } : {}),
-    })),
-    attachments: issue.state.attachments.map((attachment) => ({
-      id: attachment.id,
-      name: attachment.name,
-      mimeType: attachment.mimeType,
-      plans: usedBy
-        .filter((row) => row.attachment_id === attachment.id)
-        .map((row) => row.plan_id),
-    })),
-    comments,
-    activity,
+    issue: {
+      ...summary,
+      description: issue.state.description,
+      relations,
+      links: issue.state.links.map((link) => ({
+        kind: link.kind.toLowerCase(),
+        key: link.key,
+        ...(link.url ? { url: link.url } : {}),
+        ...(link.title ? { title: link.title } : {}),
+      })),
+      attachments: issue.state.attachments.map((attachment) => ({
+        id: attachment.id,
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        plans: usedBy
+          .filter((row) => row.attachment_id === attachment.id)
+          .map((row) => row.plan_id),
+      })),
+      comments,
+      activity,
+    },
     ...(activityRows.length > activityLimit && activityPage[0]
-      ? { activityNextBefore: activityPage[0].at }
+      ? {
+          activityNextBefore: `${new Date(activityPage[0].at).toISOString()}~${activityPage[0].id}`,
+        }
       : {}),
   });
 }
