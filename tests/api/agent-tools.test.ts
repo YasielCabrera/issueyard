@@ -872,20 +872,22 @@ describe("issues in full", () => {
   // AC 10-61
   it("return the id of a new comment, for a reply and an edit", async () => {
     type Added = { comment: { id: string; createdAt: string } };
+    // Its own key, so its writes don't share the other tests' writes bucket.
+    const { client } = await paired(alice, { label: "Claude Code commenting" });
     const created = structured<WriteResult>(
-      await agent.client.callTool("iy_issue_create", {
+      await client.callTool("iy_issue_create", {
         title: "Comment ids",
         project: "IY",
       }),
     );
     const issue = created.issue.id;
     const added = structured<WriteResult & Added>(
-      await agent.client.callTool("iy_comment_add", { issue, body: "Top" }),
+      await client.callTool("iy_comment_add", { issue, body: "Top" }),
     );
     expect(added.issue.id).toBe(issue);
     expect(Date.parse(added.comment.createdAt)).not.toBeNaN();
     const reply = structured<Added>(
-      await agent.client.callTool("iy_comment_add", {
+      await client.callTool("iy_comment_add", {
         issue,
         body: "Under it",
         parentCommentId: added.comment.id,
@@ -893,14 +895,14 @@ describe("issues in full", () => {
     );
     expect(reply.comment.id).not.toBe(added.comment.id);
     const second = structured<Added>(
-      await agent.client.callTool("iy_comment_add", {
+      await client.callTool("iy_comment_add", {
         issue,
         body: "Under the reply",
         parentCommentId: reply.comment.id,
       }),
     );
     structured(
-      await agent.client.callTool("iy_comment_edit", {
+      await client.callTool("iy_comment_edit", {
         issue,
         commentId: added.comment.id,
         body: "Top, edited",
@@ -915,7 +917,7 @@ describe("issues in full", () => {
           replies: { id: string; body: string }[];
         }[];
       };
-    }>(await agent.client.callTool("iy_issue_get", { issue })).issue;
+    }>(await client.callTool("iy_issue_get", { issue })).issue;
     expect(read.comments).toEqual([
       expect.objectContaining({
         id: added.comment.id,
@@ -932,21 +934,21 @@ describe("issues in full", () => {
     ]);
 
     const plan = structured<{ plan: { id: string } }>(
-      await agent.client.callTool("iy_plan_create", {
+      await client.callTool("iy_plan_create", {
         issue,
         title: "Plan",
         body: "Step one.",
       }),
     ).plan;
     const onPlan = structured<{ plan: { id: string } } & Added>(
-      await agent.client.callTool("iy_plan_comment", {
+      await client.callTool("iy_plan_comment", {
         plan: plan.id,
         body: "Why?",
       }),
     );
     expect(onPlan.plan.id).toBe(plan.id);
     const planReply = structured<Added>(
-      await agent.client.callTool("iy_plan_comment", {
+      await client.callTool("iy_plan_comment", {
         plan: plan.id,
         body: "Because.",
         parentCommentId: onPlan.comment.id,
@@ -960,7 +962,7 @@ describe("issues in full", () => {
           replies: { id: string }[];
         }[];
       };
-    }>(await agent.client.callTool("iy_plan_get", { plan: plan.id })).plan;
+    }>(await client.callTool("iy_plan_get", { plan: plan.id })).plan;
     expect(planRead.comments).toEqual([
       expect.objectContaining({
         id: onPlan.comment.id,
