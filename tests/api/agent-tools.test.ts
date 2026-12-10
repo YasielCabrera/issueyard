@@ -2632,4 +2632,94 @@ describe("external refs", () => {
       { code: "invalid_input", details: { field: "relations", index: 1 } },
     ]);
   });
+
+  // AC 10-58
+  it("refuse to add a relation onto an archived issue or project, and still remove one", async () => {
+    const live = structured<Created>(
+      await createWith(importer, "vetra-code:T-330", "Live end"),
+    ).issue;
+    const gone = structured<Created>(
+      await createWith(importer, "vetra-code:T-331", "Archived end"),
+    ).issue;
+    const shelved = await tracker.createProject(alice, workspace, "EZ");
+    const inShelved = structured<Created>(
+      await createWith(
+        importer,
+        "vetra-code:T-332",
+        "In a shelved project",
+        "EZ",
+      ),
+    ).issue;
+    expect(
+      structured<WriteResult>(
+        await importer.client.callTool("iy_issue_relate", {
+          issue: live.id,
+          kind: "blocked_by",
+          target: gone.id,
+        }),
+      ).applied,
+    ).toEqual([{ operation: "ADD_RELATION", documentId: gone.id }]);
+    const at = new Date().toISOString();
+    await asMember(alice, gone.id, Issue.actions.archive({ at }));
+    await asMember(alice, shelved, Project.actions.archiveProject({ at }));
+    const before = await operationCount(gone.id);
+
+    const spied = network(() => "send");
+    const refused: ReturnType<typeof errorOf>[] = [];
+    try {
+      for (const [issue, kind, target] of [
+        [live.id, "blocked_by", gone.id],
+        [live.id, "duplicate_of", gone.id],
+        [live.id, "relates", gone.id],
+        [live.id, "blocked_by", inShelved.id],
+        [gone.id, "blocked_by", live.id],
+      ])
+        refused.push(
+          errorOf(
+            await importer.client.callTool("iy_issue_relate", {
+              issue,
+              kind,
+              target,
+            }),
+          ),
+        );
+      refused.push(
+        errorOf(
+          await importer.client.callTool("iy_issue_create", {
+            title: "Never blocked",
+            project: "EX",
+            externalRef: "vetra-code:T-333",
+            relations: [
+              { kind: "relates", target: live.id },
+              { kind: "blocked_by", target: "ext:vetra-code:T-331" },
+            ],
+          }),
+        ),
+      );
+      expect(spied.count("iy_commit")).toBe(0);
+    } finally {
+      spied.restore();
+    }
+    const archived = { code: "denied", details: { reason: "archived" } };
+    expect(refused).toMatchObject([
+      archived,
+      archived,
+      archived,
+      archived,
+      archived,
+      { ...archived, details: { reason: "archived", index: 1 } },
+    ]);
+    expect(await operationCount(gone.id)).toBe(before);
+
+    expect(
+      structured<WriteResult>(
+        await importer.client.callTool("iy_issue_relate", {
+          issue: live.id,
+          kind: "blocked_by",
+          target: gone.id,
+          remove: true,
+        }),
+      ).applied,
+    ).toEqual([{ operation: "REMOVE_RELATION", documentId: gone.id }]);
+  });
 });

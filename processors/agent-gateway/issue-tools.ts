@@ -986,6 +986,8 @@ export async function issueCreate(
       return atIndex(invalid("relations", "An issue can't relate to itself."));
     const target = await issueContext(ctx, item.target);
     if (isToolError(target)) return atIndex(target);
+    const archived = archivedTarget(target);
+    if (archived) return atIndex(archived);
     related.push({ kind: item.kind, targetId: target.issue.id });
   }
   const publish = publishDecision(
@@ -1526,6 +1528,27 @@ function storedRelation(
   };
 }
 
+/**
+ * 10 `iy_issue_relate` and "Relations on create": a target archived, or in an
+ * archived project, takes no new relation.
+ */
+function archivedTarget({
+  issue,
+  project,
+}: IssueContext): ToolError | undefined {
+  if (project.archivedAt)
+    return denied(
+      "archived",
+      "The target issue's project is archived. Relate to an issue of an active project.",
+    );
+  if (issue.state.archivedAt)
+    return denied(
+      "archived",
+      "The target issue is archived. A member can restore it in Connect.",
+    );
+  return undefined;
+}
+
 function addRelation(stored: StoredRelation, at: string): Action {
   return Issue.actions.addRelation({
     id: generateId(),
@@ -1542,6 +1565,9 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(other)) return fail(other);
   if (other.issue.id === context.issue.id)
     return fail(invalid("target", "An issue can't relate to itself."));
+  // 10 `iy_issue_relate`: adding refuses an archived target; removing doesn't.
+  const archived = args.remove === true ? undefined : archivedTarget(other);
+  if (archived) return fail(archived);
   const stored = storedRelation(
     str(args.kind)!,
     context.issue.id,
