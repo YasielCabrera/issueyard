@@ -44,8 +44,25 @@ export interface PreparedWritesTable {
   workspace_id: string;
 }
 
+/** `pending` from prepare until the commit settles it, then `final`. */
+export type ExternalRefState = "pending" | "final";
+
+export interface AgentExternalRefsTable {
+  agent_id: string;
+  created_at: Timestamp;
+  external_ref: string;
+  issue_id: string;
+  /** Reserved; stays null. */
+  origin_json: Json | null;
+  prepare_id: string | null;
+  project_id: string;
+  state: ExternalRefState;
+  workspace_id: string;
+}
+
 export interface DB {
   agent_calls: AgentCallsTable;
+  agent_external_refs: AgentExternalRefsTable;
   agent_pairings: AgentPairingsTable;
   prepared_writes: PreparedWritesTable;
 }

@@ -251,7 +251,7 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | What | How | Loss tolerated |
 |---|---|---|
 | Owner reactor store | Database backup (Postgres `pg_dump` or snapshot) every hour, kept 30 days. It holds every document, the account documents of the home drives included | One hour of operations; Connects and replicas re-send what they hold, so in practice less |
-| Owner read model | Same backup; every table is rebuildable from the reactor store except `notifications`, `agent_calls`, `invites`, `devices`, `attachment_links` and the token store ([03](03-domain-model.md#switchboard-private-tables)) | None for the non-rebuildable tables beyond the backup interval |
+| Owner read model | Same backup; every table is rebuildable from the reactor store except `notifications`, `agent_calls`, `agent_external_refs`, `invites`, `devices`, `attachment_links` and the token store ([03](03-domain-model.md#switchboard-private-tables)) | None for the non-rebuildable tables beyond the backup interval |
 | Attachment bytes | S3 versioning and replication | None |
 | Bot identity | `/data/.ph/.keypair.json` and `/data/.ph/.renown.json`, copied to the deployment's secret store when created and at each renewal | None. A lost keypair costs a `SET_SWITCHBOARD` per workspace ([A lost or changed key](#a-lost-or-changed-key)) |
 | Environment secrets | `ISSUEYARD_TOKEN_KEY`, the GitHub App private key, the webhook secret and the privacy secret, in the secret store | None. Without the token key, every GitHub connection is connected again |
@@ -272,7 +272,7 @@ A desktop is the only copy of the workspaces it owns until they move to a cloud 
 
 | Item | In the backup | Why |
 |---|---|---|
-| `reactor-storage` and `read-storage` | Yes, both from one point in time | Every document, and the read model's tables that can't be rebuilt: notifications, agent calls, invites, devices, attachment links and the encrypted GitHub tokens ([03](03-domain-model.md#switchboard-private-tables)) |
+| `reactor-storage` and `read-storage` | Yes, both from one point in time | Every document, and the read model's tables that can't be rebuilt: notifications, agent calls, external refs, invites, devices, attachment links and the encrypted GitHub tokens ([03](03-domain-model.md#switchboard-private-tables)) |
 | `attachments` | Yes | The bytes the documents reference. On a desktop nothing else holds them |
 | `.keypair.json` and `.renown.json` | Yes | The bot's identity. Without it every workspace stays idle until an owner confirms a new key, and as built a new key works only on the same wallet ([A lost or changed key](#a-lost-or-changed-key)). It makes the backup as secret as the data folder: the backup's folders are mode `0700` and its files `0600`, and the page says to keep it private |
 | `issueyard/install.json`, `issueyard/version.json` and `issueyard/kept-credentials.json` | Yes | The admin, the release that last opened the stores, and the credentials the read model verifies offline |

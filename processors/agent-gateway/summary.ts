@@ -99,6 +99,7 @@ export function issueSummary(input: {
   plans: PlanLine[];
   cycle?: { id: string; name: string };
   initiative?: { id: string; title: string };
+  externalRef?: string;
 }) {
   const { issue, project, workspace } = input;
   const state = issue.state;
@@ -167,6 +168,7 @@ export function issueSummary(input: {
     archived: state.archivedAt != null,
     descriptionRevision: state.descriptionRevision,
     descriptionRevisionId: state.descriptionRevisionId,
+    ...(input.externalRef ? { externalRef: input.externalRef } : {}),
     plans: input.plans,
     commentCount: state.comments.filter((comment) => !comment.deletedAt).length,
     linkCount: state.links.length,

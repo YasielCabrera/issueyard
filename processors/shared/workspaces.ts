@@ -100,16 +100,51 @@ export class WorkspaceDirectory {
 
 type DocumentView = { get(id: string): Promise<StoredDocument> };
 
-/** Reads documents through the reactor's `document-view` read model. */
-export function documentViewReader(
+/** The errors the view gives for a document it doesn't hold. */
+const ABSENT = new Set([
+  "DocumentNotFoundError",
+  "DocumentPurgedError",
+  "DocumentDeletedError",
+]);
+
+const isAbsent = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  ABSENT.has((error as { name?: unknown }).name as string);
+
+/**
+ * With `documentDecisions` on, the view answers a deleted document with its
+ * state at deletion, marked `state.document.isDeleted`.
+ */
+const isDeleted = (document: StoredDocument) =>
+  (document.state as { document?: { isDeleted?: boolean } }).document
+    ?.isDeleted === true;
+
+/**
+ * Reads documents through the reactor's `document-view` read model.
+ * Undefined only for a document the view doesn't hold or holds as deleted:
+ * any other failed read throws.
+ */
+export function strictDocumentViewReader(
   module: IProcessorHostModuleBase,
 ): DocumentReader {
   const view = module.getReadModel<DocumentView>("document-view");
   return async (id) => {
+    let document: StoredDocument;
     try {
-      return await view.get(id);
-    } catch {
-      return undefined;
+      document = await view.get(id);
+    } catch (error) {
+      if (isAbsent(error)) return undefined;
+      throw error;
     }
+    return isDeleted(document) ? undefined : document;
   };
+}
+
+/** Reads documents through the reactor's `document-view` read model; a failed read is undefined. */
+export function documentViewReader(
+  module: IProcessorHostModuleBase,
+): DocumentReader {
+  const read = strictDocumentViewReader(module);
+  return (id) => read(id).catch(() => undefined);
 }

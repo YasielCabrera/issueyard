@@ -6,7 +6,7 @@
  */
 import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
 import type { Action } from "document-model";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { mcpCode, sentence } from "./errors.js";
 import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
@@ -72,16 +72,54 @@ async function headOf(read: ReadApi, documentId: string): Promise<number> {
   return document?.header.revision?.global ?? -1;
 }
 
+/** The `externalRef` a create batch claims (10 "External refs"). */
+export type RefClaim = {
+  ref: string;
+  issueId: string;
+  projectId: string;
+  agentId: string;
+};
+
+export type Prepared = {
+  prepareId: string;
+  expiresAt: string;
+  items: SignItem[];
+};
+
+type PrepareInput = {
+  workspaceId: string;
+  appKey: string;
+  body: BatchBody;
+  now: Date;
+};
+
+/** Stores a batch for the bridge to sign. */
 export async function prepareBatch(
   db: Kysely<DB>,
   read: ReadApi,
-  input: {
-    workspaceId: string;
-    appKey: string;
-    body: BatchBody;
-    now: Date;
-  },
-): Promise<{ prepareId: string; expiresAt: string; items: SignItem[] }> {
+  input: PrepareInput,
+): Promise<Prepared> {
+  return (await storeBatch(db, read, input)) as Prepared;
+}
+
+/**
+ * Stores a create batch and, in the same transaction, the `pending` row
+ * that claims its ref; `refTaken` when another row holds the ref.
+ */
+export async function prepareClaimed(
+  db: Kysely<DB>,
+  read: ReadApi,
+  input: PrepareInput & { claim: RefClaim },
+): Promise<Prepared | { refTaken: true }> {
+  return storeBatch(db, read, input, input.claim);
+}
+
+async function storeBatch(
+  db: Kysely<DB>,
+  read: ReadApi,
+  input: PrepareInput,
+  claim?: RefClaim,
+): Promise<Prepared | { refTaken: true }> {
   const created = new Set(
     input.body.created.map((entry) => entry.document.header.id),
   );
@@ -92,19 +130,42 @@ export async function prepareBatch(
   }
   const prepareId = randomHex();
   const expiresAt = new Date(input.now.getTime() + PREPARE_TTL_MS);
-  await db
-    .insertInto("prepared_writes")
-    .values({
-      prepare_id: prepareId,
-      workspace_id: input.workspaceId,
-      agent_app_key: input.appKey,
-      expires_at: expiresAt,
-      items: JSON.stringify(input.body) as never,
-      heads: JSON.stringify(heads) as never,
-      result: null,
-      committed_at: null,
-    })
-    .execute();
+  const stored = await db.transaction().execute(async (trx) => {
+    if (claim) {
+      const claimed = await trx
+        .insertInto("agent_external_refs")
+        .values({
+          workspace_id: input.workspaceId,
+          external_ref: claim.ref,
+          issue_id: claim.issueId,
+          project_id: claim.projectId,
+          agent_id: claim.agentId,
+          state: "pending",
+          prepare_id: prepareId,
+          origin_json: null,
+          created_at: input.now,
+        })
+        .onConflict((oc) => oc.doNothing())
+        .returning("external_ref")
+        .executeTakeFirst();
+      if (!claimed) return false;
+    }
+    await trx
+      .insertInto("prepared_writes")
+      .values({
+        prepare_id: prepareId,
+        workspace_id: input.workspaceId,
+        agent_app_key: input.appKey,
+        expires_at: expiresAt,
+        items: JSON.stringify(input.body) as never,
+        heads: JSON.stringify(heads) as never,
+        result: null,
+        committed_at: null,
+      })
+      .execute();
+    return true;
+  });
+  if (!stored) return { refTaken: true };
   // The bridge signs what the batch stores: a JSON round trip drops the
   // `undefined` fields an action creator leaves.
   return {
@@ -112,6 +173,86 @@ export async function prepareBatch(
     expiresAt: expiresAt.toISOString(),
     items: (JSON.parse(JSON.stringify(input.body)) as BatchBody).sign,
   };
+}
+
+/**
+ * Deletes the `pending` ref rows of these batches. Only a batch's end calls
+ * it, so a `final` row is never released.
+ */
+async function releaseRefs(
+  db: Kysely<DB> | Transaction<DB>,
+  prepareIds: string[],
+): Promise<void> {
+  if (prepareIds.length === 0) return;
+  await db
+    .deleteFrom("agent_external_refs")
+    .where("prepare_id", "in", prepareIds)
+    .where("state", "=", "pending")
+    .execute();
+}
+
+/**
+ * Drops a batch no commit has claimed, with its ref, in one transaction;
+ * with `expiredBy`, only a batch expired by then. False when a commit
+ * claimed the batch first, or it's gone.
+ */
+export async function dropBatch(
+  db: Kysely<DB>,
+  prepareId: string,
+  expiredBy?: Date,
+): Promise<boolean> {
+  return db.transaction().execute(async (trx) => {
+    let drop = trx
+      .deleteFrom("prepared_writes")
+      .where("prepare_id", "=", prepareId)
+      .where("committed_at", "is", null);
+    if (expiredBy) drop = drop.where("expires_at", "<=", expiredBy);
+    const dropped = await drop.executeTakeFirst();
+    if (dropped.numDeletedRows === 0n) return false;
+    await releaseRefs(trx, [prepareId]);
+    return true;
+  });
+}
+
+/**
+ * The ref rows a committed batch claimed: `final` once its issue's
+ * `INIT_ISSUE` applied, kept `pending` while that outcome is unknown (the
+ * action may still apply; the holder lookup settles the row), and deleted
+ * when the document or `INIT_ISSUE` failed.
+ */
+async function settleRefs(
+  trx: Transaction<DB>,
+  prepareId: string,
+  outcomes: Outcome[],
+  failedCreate: Set<string>,
+): Promise<void> {
+  const inits = outcomes.filter(
+    (outcome) => outcome.operation === "INIT_ISSUE",
+  );
+  const created = inits
+    .filter((outcome) => !outcome.code)
+    .map((outcome) => outcome.documentId);
+  const unknown = inits
+    .filter(
+      (outcome) =>
+        outcome.code === "unavailable" && !failedCreate.has(outcome.documentId),
+    )
+    .map((outcome) => outcome.documentId);
+  if (created.length > 0)
+    await trx
+      .updateTable("agent_external_refs")
+      .set({ state: "final" })
+      .where("prepare_id", "=", prepareId)
+      .where("state", "=", "pending")
+      .where("issue_id", "in", created)
+      .execute();
+  let release = trx
+    .deleteFrom("agent_external_refs")
+    .where("prepare_id", "=", prepareId)
+    .where("state", "=", "pending");
+  if (unknown.length > 0)
+    release = release.where("issue_id", "not in", unknown);
+  await release.execute();
 }
 
 function parsed<T>(value: unknown): T {
@@ -218,14 +359,8 @@ export async function commitBatch(
   }
   // A commit that arrived before expiry may still claim the batch, so a late
   // one drops it only while it's unclaimed.
-  const drop = async () => {
-    const dropped = await db
-      .deleteFrom("prepared_writes")
-      .where("prepare_id", "=", input.prepareId)
-      .where("committed_at", "is", null)
-      .executeTakeFirst();
-    return dropped.numDeletedRows > 0n ? expiredBatch() : runningBatch();
-  };
+  const drop = async () =>
+    (await dropBatch(db, input.prepareId)) ? expiredBatch() : runningBatch();
   if (new Date(row.expires_at).getTime() <= input.now.getTime()) return drop();
   if (input.items.length !== body.sign.length)
     return {
@@ -328,11 +463,15 @@ export async function commitBatch(
   const outcomes = body.sign.map(
     (prepared) => byAction.get(prepared.action.id) as Outcome,
   );
-  await db
-    .updateTable("prepared_writes")
-    .set({ result: JSON.stringify({ outcomes }) as never })
-    .where("prepare_id", "=", input.prepareId)
-    .execute();
+  // A repeat that sees the result sees the ref settled too.
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("prepared_writes")
+      .set({ result: JSON.stringify({ outcomes }) as never })
+      .where("prepare_id", "=", input.prepareId)
+      .execute();
+    await settleRefs(trx, input.prepareId, outcomes, failedCreate);
+  });
   return { ok: true, body, outcomes, repeated: false };
 }
 
@@ -353,16 +492,26 @@ export function appliedAndFailed(outcomes: Outcome[]) {
   };
 }
 
-/** Drops a revoked agent's prepared batches in one workspace (10 "Expiry and revocation"). */
+/**
+ * Drops a revoked agent's unclaimed batches in one workspace, with their
+ * refs (10 "Expiry and revocation").
+ */
 export async function dropBatches(
   db: Kysely<DB>,
   appKey: string,
   workspaceId: string,
 ): Promise<void> {
-  await db
-    .deleteFrom("prepared_writes")
-    .where("agent_app_key", "=", appKey)
-    .where("workspace_id", "=", workspaceId)
-    .where("committed_at", "is", null)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const dropped = await trx
+      .deleteFrom("prepared_writes")
+      .where("agent_app_key", "=", appKey)
+      .where("workspace_id", "=", workspaceId)
+      .where("committed_at", "is", null)
+      .returning("prepare_id")
+      .execute();
+    await releaseRefs(
+      trx,
+      dropped.map((row) => row.prepare_id),
+    );
+  });
 }

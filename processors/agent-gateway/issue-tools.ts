@@ -10,6 +10,14 @@ import { issuePolicy } from "../../document-models/issue/policy.js";
 import { fullTextAvailable, tsQuery } from "../issue-index/index.js";
 import { workspaceMoving } from "../shared/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
+import {
+  issueOfRef,
+  liveness,
+  refHolder,
+  refInUse,
+  refPending,
+  refUnreadable,
+} from "./external-refs.js";
 import { accessName, grantDenial, ownedWorkspaces } from "./grants.js";
 import { linkTarget } from "./links.js";
 import {
@@ -552,6 +560,15 @@ async function issueList(ctx: Ctx, args: Args): Promise<Perform> {
   }
   if (args.source === "native" || args.source === "github")
     q = q.where("issues.source", "=", args.source.toUpperCase());
+  if (str(args.externalRef)) {
+    const id = await issueOfRef(
+      ctx.deps.db,
+      ctx.session.workspace.id,
+      str(args.externalRef)!,
+    );
+    if (!id) return ok({ issues: [] });
+    q = q.where("issues.id", "=", id);
+  }
   const query = str(args.query)?.trim();
   if (query) {
     const ts = tsQuery(query);
@@ -802,7 +819,60 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
 
 // ---- Issue writes ----
 
+/**
+ * 10 "External refs": the issue that holds `ref`, as a create's result, or
+ * the error a held ref gives; undefined when the ref is free.
+ */
+function indexedIssue(ctx: Ctx, id: string) {
+  return ctx.deps.index
+    .selectFrom("issues")
+    .select("project_id")
+    .where("id", "=", id)
+    .executeTakeFirst();
+}
+
+async function heldRef(ctx: Ctx, ref: string): Promise<Perform | undefined> {
+  const holder = await refHolder(ctx.deps.db, {
+    workspaceId: ctx.session.workspace.id,
+    ref,
+    live: (id) =>
+      liveness(id, {
+        issue: (issueId) =>
+          loadIssue({ get: (id) => ctx.deps.read.find(id) }, issueId),
+        indexed: async (issueId) =>
+          (await indexedIssue(ctx, issueId)) !== undefined,
+      }),
+    now: new Date(),
+  });
+  if (holder.kind === "free") return undefined;
+  if (holder.kind === "pending") return fail(refPending());
+  const context = await issueContext(ctx, holder.issueId);
+  if (isToolError(context)) {
+    // "In use" only for an issue the index puts in a project the caller
+    // can't see; otherwise the issue's read failed.
+    const row = await indexedIssue(ctx, holder.issueId);
+    const hidden =
+      row &&
+      !(await workspaceProjects(ctx)).some(
+        (project) => project.id === row.project_id,
+      );
+    return fail(hidden ? refInUse() : refUnreadable());
+  }
+  return ok({
+    issue: await summarize(ctx, context),
+    published: false,
+    existing: true,
+    applied: [],
+    failed: [],
+  });
+}
+
 async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
+  const externalRef = str(args.externalRef);
+  if (externalRef) {
+    const held = await heldRef(ctx, externalRef);
+    if (held) return held;
+  }
   const project = await projectRequired(ctx, str(args.project));
   if (isToolError(project)) return fail(project);
   if (project.archivedAt)
@@ -933,7 +1003,11 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
       issueId: id,
       published: publish.publish,
       ...(publish.reason ? { publishReason: publish.reason } : {}),
+      existing: false,
     },
+    ...(externalRef
+      ? { claim: { ref: externalRef, issueId: id, projectId: project.id } }
+      : {}),
   });
 }
 

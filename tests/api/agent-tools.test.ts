@@ -2001,3 +2001,346 @@ describe("labels", () => {
     expect((await unknown(plain)).message).not.toContain(hint);
   });
 });
+
+describe("external refs", () => {
+  type Created = WriteResult & {
+    existing: boolean;
+    issue: Summary & { externalRef?: string; archived: boolean };
+  };
+  // Its own write bucket: the tests above spend the shared agent's.
+  let importer: PairedAgent;
+  let scoped: PairedAgent;
+  const gatewayDb = async () => {
+    const { api } = tracker.switchboard.handle as unknown as {
+      api: { relationalDb: IRelationalDb };
+    };
+    return api.relationalDb.createNamespace<GatewayDB>("AgentGateway");
+  };
+  const operationCount = async (id: string) =>
+    (
+      await tracker.switchboard.client.read.getOperations(id, {
+        branch: "main",
+        scopes: ["global"],
+      })
+    ).results.length;
+  const createWith = (
+    caller: PairedAgent,
+    externalRef: string,
+    title = externalRef,
+    project = "EX",
+  ) =>
+    caller.client.callTool("iy_issue_create", { title, project, externalRef });
+
+  beforeAll(async () => {
+    await tracker.createProject(alice, workspace, "EX");
+    const other = await tracker.createProject(alice, workspace, "EY");
+    importer = await paired(alice, { label: "Importer" });
+    scoped = await paired(alice, { projectIds: [other] });
+  }, 60_000);
+
+  // AC 10-44
+  it("give one issue to two creates, and the second writes nothing", async () => {
+    const first = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Imported once",
+        project: "EX",
+        externalRef: "vetra-code:T-301",
+      }),
+    );
+    expect(first.existing).toBe(false);
+    expect(first.issue.externalRef).toBe("vetra-code:T-301");
+    const before = await operationCount(first.issue.id);
+
+    const again = await importer.client.callTool("iy_issue_create", {
+      title: "Imported twice",
+      project: "EX",
+      externalRef: "vetra-code:T-301",
+    });
+    expect(structured<Created>(again)).toMatchObject({
+      existing: true,
+      applied: [],
+      failed: [],
+      issue: { id: first.issue.id, title: "Imported once" },
+    });
+    expect(await operationCount(first.issue.id)).toBe(before);
+
+    const got = structured<{ issue: { externalRef?: string } }>(
+      await importer.client.callTool("iy_issue_get", {
+        issue: first.issue.ref,
+      }),
+    ).issue;
+    expect(got.externalRef).toBe("vetra-code:T-301");
+    const listed = await until(
+      async () =>
+        structured<{ issues: (Summary & { externalRef?: string })[] }>(
+          await importer.client.callTool("iy_issue_list", {
+            project: "*",
+            externalRef: "vetra-code:T-301",
+          }),
+        ).issues,
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(listed.map((issue) => [issue.id, issue.externalRef])).toEqual([
+      [first.issue.id, "vetra-code:T-301"],
+    ]);
+    const titled = structured<{ issues: Summary[] }>(
+      await importer.client.callTool("iy_issue_list", {
+        project: "EX",
+        limit: 200,
+      }),
+    ).issues.filter((issue) => issue.title.startsWith("Imported"));
+    expect(titled).toHaveLength(1);
+    expect(
+      structured<{ issues: unknown[] }>(
+        await importer.client.callTool("iy_issue_list", {
+          project: "*",
+          externalRef: "vetra-code:T-999",
+        }),
+      ).issues,
+    ).toEqual([]);
+
+    await asMember(
+      alice,
+      first.issue.id,
+      Issue.actions.archive({ at: new Date().toISOString() }),
+    );
+    expect(
+      structured<Created>(await createWith(importer, "vetra-code:T-301")),
+    ).toMatchObject({
+      existing: true,
+      issue: { id: first.issue.id, archived: true },
+    });
+  });
+
+  // AC 10-44
+  it("free a deleted issue's ref for the next create", async () => {
+    const gone = structured<Created>(
+      await createWith(importer, "vetra-code:T-305", "Deleted later"),
+    ).issue;
+    const deleted = await tracker.switchboard.client.write.deleteDocument(
+      gone.id,
+    );
+    await deleted.readable;
+    // documentDecisions is on, so the view still returns the deleted issue.
+    const stored = await tracker.switchboard.client.read.get(gone.id);
+    expect(
+      (stored.state as unknown as { document: { isDeleted: boolean } }).document
+        .isDeleted,
+    ).toBe(true);
+
+    for (const issue of [gone.id, "ext:vetra-code:T-305"])
+      expect(
+        errorOf(await importer.client.callTool("iy_issue_get", { issue })),
+        issue,
+      ).toMatchObject({ code: "not_found" });
+
+    // Until the index drops the issue, a create gets `unavailable`. Wait with a
+    // read, which costs no write slot, then create once.
+    await until(
+      async () =>
+        structured<{ issues: Summary[] }>(
+          await importer.client.callTool("iy_issue_list", {
+            project: "*",
+            externalRef: "vetra-code:T-305",
+          }),
+        ).issues,
+      (issues) => issues.length === 0,
+      10_000,
+    );
+    const made = structured<Created>(
+      await createWith(importer, "vetra-code:T-305", "Made again"),
+    );
+    expect(made).toMatchObject({
+      existing: false,
+      issue: { title: "Made again", externalRef: "vetra-code:T-305" },
+    });
+    expect(made.issue.id).not.toBe(gone.id);
+    expect(
+      structured<{ issue: Summary }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-305",
+        }),
+      ).issue.id,
+    ).toBe(made.issue.id);
+  });
+
+  // AC 10-45
+  it("give one issue to two creates at once, and the second waits", async () => {
+    let sendFirst = () => {};
+    const held = new Promise<void>((resolve) => (sendFirst = resolve));
+    const spied = network(async (tool, nth): Promise<Fate> => {
+      if (tool === "iy_commit" && nth === 0) await held;
+      return "send";
+    });
+    let first;
+    let second;
+    try {
+      first = createWith(importer, "vetra-code:T-302", "Raced");
+      await expect.poll(() => spied.count("iy_commit")).toBe(1);
+      second = await createWith(importer, "vetra-code:T-302", "Raced again");
+      sendFirst();
+      first = await first;
+    } finally {
+      sendFirst();
+      spied.restore();
+    }
+    expect(errorOf(second)).toMatchObject({
+      code: "unavailable",
+      details: { retryAfter: 1, reason: "external_ref_pending" },
+    });
+    expect(spied.count("iy_issue_create")).toBe(2);
+    expect(spied.count("iy_commit")).toBe(1);
+    const made = structured<Created>(first);
+    expect(made.existing).toBe(false);
+    expect(
+      structured<Created>(await createWith(importer, "vetra-code:T-302")),
+    ).toMatchObject({ existing: true, issue: { id: made.issue.id } });
+  });
+
+  // AC 10-46
+  it("free a ref whose prepare expired for the next create", async () => {
+    const prepared = await importer.rpc("tools/call", {
+      name: "iy_issue_create",
+      arguments: {
+        title: "Never signed",
+        project: "EX",
+        externalRef: "vetra-code:T-303",
+      },
+    });
+    const sign = (
+      prepared.body.result as {
+        _meta: { "issueyard/sign": { prepareId: string } };
+      }
+    )._meta["issueyard/sign"];
+    expect(
+      errorOf(await createWith(importer, "vetra-code:T-303")),
+    ).toMatchObject({
+      code: "unavailable",
+      details: { reason: "external_ref_pending" },
+    });
+
+    const db = await gatewayDb();
+    await db
+      .updateTable("prepared_writes")
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where("prepare_id", "=", sign.prepareId)
+      .execute();
+    const made = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Signed after all",
+        project: "EX",
+        externalRef: "vetra-code:T-303",
+      }),
+    );
+    expect(made).toMatchObject({
+      existing: false,
+      issue: { title: "Signed after all", externalRef: "vetra-code:T-303" },
+    });
+  });
+
+  // AC 10-47
+  it("resolve as ext: in get, update and relate, and after a move", async () => {
+    const made = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Known by its source id",
+        project: "EX",
+        externalRef: "vetra-code:T-280",
+      }),
+    ).issue;
+    const other = structured<Created>(
+      await createWith(importer, "vetra-code:T-279", "Its neighbour"),
+    ).issue;
+
+    expect(
+      structured<{ issue: Summary }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-280",
+        }),
+      ).issue.id,
+    ).toBe(made.id);
+    expect(
+      structured<WriteResult>(
+        await importer.client.callTool("iy_issue_update", {
+          issue: "ext:vetra-code:T-280",
+          title: "Renamed by its source id",
+        }),
+      ).issue.title,
+    ).toBe("Renamed by its source id");
+    const related = await importer.client.callTool("iy_issue_relate", {
+      issue: "ext:vetra-code:T-280",
+      kind: "relates",
+      target: "ext:vetra-code:T-279",
+    });
+    expect(related.isError).toBeFalsy();
+    const relations = structured<{ issue: { relations: unknown[] } }>(
+      await importer.client.callTool("iy_issue_get", { issue: other.id }),
+    ).issue.relations;
+    expect(JSON.stringify(relations)).toContain(made.id);
+
+    await importer.client.callTool("iy_issue_move", {
+      issue: "ext:vetra-code:T-280",
+      project: "EY",
+    });
+    const moved = structured<{
+      issue: Summary & { project: { key: string } };
+    }>(
+      await importer.client.callTool("iy_issue_get", {
+        issue: "ext:vetra-code:T-280",
+      }),
+    ).issue;
+    expect(moved).toMatchObject({ id: made.id, project: { key: "EY" } });
+  });
+
+  // AC 10-48
+  it("refuse a ref in another form, and say nothing of an issue the caller can't see", async () => {
+    for (const externalRef of [
+      "Vetra:T-1",
+      "vetra-code:",
+      "-vetra:T-1",
+      "vetra-code:T 1",
+      `vetra-code:${"x".repeat(190)}`,
+    ]) {
+      expect(
+        errorOf(await createWith(importer, externalRef)),
+        externalRef,
+      ).toMatchObject({
+        code: "invalid_input",
+        details: { field: "externalRef" },
+      });
+    }
+    expect(
+      errorOf(
+        await importer.client.callTool("iy_issue_list", { externalRef: "Bad" }),
+      ).code,
+    ).toBe("invalid_input");
+
+    await importer.client.callTool("iy_issue_create", {
+      title: "Hidden from the scoped agent",
+      project: "EX",
+      externalRef: "vetra-code:T-304",
+    });
+    expect(
+      errorOf(await createWith(scoped, "vetra-code:T-304", "Mine", "EY")),
+    ).toEqual({
+      code: "invalid_input",
+      message: "externalRef is in use.",
+      details: { field: "externalRef" },
+    });
+    expect(
+      errorOf(
+        await scoped.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-304",
+        }),
+      ),
+    ).toMatchObject({ code: "not_found", details: { kind: "issue" } });
+    expect(
+      structured<{ issues: unknown[] }>(
+        await scoped.client.callTool("iy_issue_list", {
+          project: "*",
+          externalRef: "vetra-code:T-304",
+        }),
+      ).issues,
+    ).toEqual([]);
+  });
+});

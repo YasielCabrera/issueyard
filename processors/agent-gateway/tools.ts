@@ -9,6 +9,7 @@ import { generateId, type Action } from "document-model";
 import { Issue } from "../../document-models/issue/index.js";
 import type { Kysely } from "kysely";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
+import { refOfIssue, refPending } from "./external-refs.js";
 import { indexLag } from "./lag.js";
 import { planTool, planResult } from "./plan-tools.js";
 import { planningOf } from "./planning.js";
@@ -25,9 +26,11 @@ import { labelTool, labelResult } from "./label-tools.js";
 import {
   appliedAndFailed,
   prepareBatch,
+  prepareClaimed,
   type BatchBody,
   type Outcome,
   type PreparedDocument,
+  type RefClaim,
   type SignItem,
 } from "./writes.js";
 import {
@@ -269,6 +272,7 @@ export async function issueContext(
     ctx.deps.read,
     ctx.session.workspace.id,
     ref,
+    ctx.deps.db,
   );
   if (isToolError(issue)) return issue;
   const rows = await workspaceProjects(ctx);
@@ -330,6 +334,7 @@ export async function summarize(
     workspace: ctx.session.workspace,
     base: base(ctx),
     updatedAt,
+    externalRef: await refOfIssue(ctx.deps.db, issue.id),
     parentRef,
     plans: await planLines(ctx, issue, ref),
     ...(await planningOf(
@@ -368,6 +373,7 @@ export async function prepare(
   options: {
     created?: PreparedDocument[];
     extra?: Record<string, unknown>;
+    claim?: Omit<RefClaim, "agentId">;
   } = {},
 ): Promise<Perform> {
   const body: BatchBody = {
@@ -378,12 +384,20 @@ export async function prepare(
     sign,
     extra: options.extra,
   };
-  const prepared = await prepareBatch(ctx.deps.db, ctx.deps.read, {
+  const input = {
     workspaceId: ctx.session.workspace.id,
     appKey: ctx.session.agent.appKey,
     body,
     now: new Date(),
-  });
+  };
+  const prepared = options.claim
+    ? await prepareClaimed(ctx.deps.db, ctx.deps.read, {
+        ...input,
+        claim: { ...options.claim, agentId: ctx.session.agent.id },
+      })
+    : await prepareBatch(ctx.deps.db, ctx.deps.read, input);
+  // Another create claimed the ref since the lookup.
+  if ("refTaken" in prepared) return fail(refPending());
   return { kind: "sign", ...prepared };
 }
 
