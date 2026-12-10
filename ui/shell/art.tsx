@@ -60,11 +60,7 @@ const SPOT_SIZE: Record<SpotSize, string> = {
   sm: "size-20",
 };
 
-/**
- * A spot illustration. Its images have a solid white or near-black ground,
- * which `multiply` (light) and `lighten` (dark) drop into whatever surface is
- * behind, so no ancestor between it and that surface may isolate it.
- */
+/** A spot illustration, transparent around its cobble patch. */
 export function Spot(props: {
   name: SpotName;
   size: SpotSize;
@@ -84,7 +80,7 @@ export function Spot(props: {
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={cn(image, "mix-blend-multiply dark:hidden")}
+        className={cn(image, "dark:hidden")}
       />
       <img
         src={dark}
@@ -93,7 +89,7 @@ export function Spot(props: {
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={cn(image, "hidden mix-blend-lighten dark:block")}
+        className={cn(image, "hidden dark:block")}
       />
     </span>
   );
@@ -153,8 +149,7 @@ export function Scenery(props: {
 /**
  * A full page without the shell (first run, invite) over the courtyard:
  * full-bleed from 700 px with the card left over the open sky from 900 px,
- * a band across the top below 700 px. The card's blur is a layer of its
- * own, so a spot inside it blends with the page rather than an isolated card.
+ * a band across the top below 700 px.
  */
 export function SceneryPage(props: {
   banner?: ReactNode;

@@ -24,7 +24,7 @@ import {
   type HostKeyResult,
 } from "../lib/first-run.js";
 import { shortAddress } from "../shell/account-menu.js";
-import { SceneryPage, Spot } from "../shell/art.js";
+import { SceneryPage } from "../shell/art.js";
 import { BrandMark } from "../shell/brand.js";
 import { CredentialBanner } from "../shell/credential-banner.js";
 import { EmptyState } from "../shell/empty-state.js";
@@ -295,7 +295,6 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
     case "pending":
       return (
         <div className="flex flex-col items-center gap-4 text-center">
-          <Spot name="locked" size="md" />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">
               {t("onboarding.hostKey.title")}
