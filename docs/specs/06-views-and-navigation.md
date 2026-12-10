@@ -37,6 +37,7 @@ All four layouts are v1 and work in both scopes; board and table ship in M2, tim
 - `subGroup` adds **swimlanes**: one lane per sub-group value, each with the same columns. A lane header shows the value and count and can collapse. Each lane-column cell loads and shows its first 20 cards, then "Show N more", which pages the cell 20 at a time.
 - Cards show the properties in `properties` ([Display schema](#display-schema)). Blocked issues get the rose tint; overdue due dates are red; selected cards the blue tint ([12](12-design-system.md)).
 - With `subIssues.nested`, a card lists its children under the title with a progress bar; `subIssues.collapsed` starts that list folded ([Sub-issue rows](#sub-issue-rows)). With `showRelations`, a card lists its blocking and duplicate relations as small rows, read with `issueRelations`.
+- Dragging the board's empty space with the mouse pans it, as in Trello: the gaps between columns, column headers and padding, empty column bodies and lane backgrounds. The pan starts after 6 px of movement, the distance of a card drag ([Drag and drop](#drag-and-drop)), so a click stays a click. It follows the pointer on both axes, shows the grabbing cursor, selects no text, and swallows the click that ends it. Presses on cards, buttons, links, fields and scroll bars keep their own behavior; touch, pen, wheel and trackpad scroll natively. Guests and narrow screens pan too.
 
 ### Table
 

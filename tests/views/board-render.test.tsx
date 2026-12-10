@@ -72,6 +72,39 @@ describe("the board", () => {
     );
   });
 
+  // 06 "Board"
+  it("pans when its empty space is dragged, and not when a card is", async () => {
+    const index = new FakeIndexApi();
+    index.rows = [row({ statusId: "iy-todo", title: "Ship the pan" })];
+    renderView({ index });
+    const todo = await screen.findByRole("region", { name: "Todo" });
+    const board = screen.getByTestId("board");
+    const sweep = (from: Element) => {
+      const mouse = { pointerId: 1, pointerType: "mouse", isPrimary: true };
+      fireEvent.pointerDown(from, {
+        ...mouse,
+        button: 0,
+        buttons: 1,
+        clientX: 400,
+        clientY: 300,
+      });
+      fireEvent.pointerMove(document, {
+        ...mouse,
+        buttons: 1,
+        clientX: 300,
+        clientY: 300,
+      });
+      const panning = board.hasAttribute("data-panning");
+      fireEvent.pointerUp(document, { ...mouse, clientX: 300, clientY: 300 });
+      return panning;
+    };
+
+    expect(sweep(await screen.findByTestId("issue-card"))).toBe(false);
+    expect(board.scrollLeft).toBe(0);
+    expect(sweep(todo.querySelector("header")!)).toBe(true);
+    expect(board.scrollLeft).toBe(100);
+  });
+
   it("keeps the gap between cards when live changes add issues above them", async () => {
     const index = new FakeIndexApi();
     index.rows = [row({ sortKey: "a5" })];
