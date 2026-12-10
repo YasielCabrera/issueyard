@@ -41,6 +41,7 @@ import {
 import { at } from "../../lib/dispatch.js";
 import { errorSentence } from "../../lib/errors.js";
 import { AppLink, paths } from "../../lib/links.js";
+import { openPage } from "../../lib/open-page.js";
 import { shownStatus } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import type { IssueAction } from "../../lib/workspace.js";
@@ -363,11 +364,7 @@ function IssueDetailBody(props: DetailProps) {
                     {t("issue.github.refresh")}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem
-                  onSelect={() =>
-                    window.open(state.github!.url, "_blank", "noopener")
-                  }
-                >
+                <DropdownMenuItem onSelect={() => openPage(state.github!.url)}>
                   {t("issue.github.open")}
                 </DropdownMenuItem>
                 {can.edit && state.github.tracking === "TRACKED" && (

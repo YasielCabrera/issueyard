@@ -4,7 +4,12 @@ import {
   useRenownUrl,
 } from "@powerhousedao/reactor-browser";
 import { useMemo } from "react";
+import {
+  desktopAgents,
+  type PairArrival,
+} from "../../../lib/desktop-agents.js";
 import { useWorkspace } from "../../../lib/workspace-context.js";
+import { openPage } from "../../../lib/open-page.js";
 import { switchboardOrigin } from "../../../lib/use-index-api.js";
 import { httpAgentsApi } from "./api.js";
 import { MyAgentsSettings } from "./my-agents.js";
@@ -30,6 +35,7 @@ function useAgentsApi() {
             origin,
             renownUrl,
             token: ambientRenownTokenProvider,
+            openWindow: openPage,
           })
         : undefined,
     [origin, renownUrl],
@@ -43,7 +49,21 @@ export function AgentsRoute() {
   return <AgentsSettings workspace={workspace} me={me} role={role} api={api} />;
 }
 
-export function MyAgentsRoute() {
+export function MyAgentsRoute(props: {
+  workspaceSlug: string;
+  claim: PairArrival | undefined;
+  onClaimHandled: () => void;
+}) {
   const { origin, api } = useAgentsApi();
-  return <MyAgentsSettings serverUrl={origin} api={api} />;
+  const desktop = useMemo(() => desktopAgents(), []);
+  return (
+    <MyAgentsSettings
+      serverUrl={origin}
+      api={api}
+      desktop={desktop}
+      workspaceSlug={props.workspaceSlug}
+      claim={props.claim}
+      onClaimHandled={props.onClaimHandled}
+    />
+  );
 }

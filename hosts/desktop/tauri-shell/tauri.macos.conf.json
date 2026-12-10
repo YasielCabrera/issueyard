@@ -8,5 +8,8 @@
         "applicationFolderPosition": { "x": 520, "y": 335 }
       }
     }
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["issueyard"] } }
   }
 }

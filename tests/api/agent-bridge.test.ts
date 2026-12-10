@@ -1,8 +1,16 @@
 // The issueyard-mcp binary (10 "The bridge") against an in-process
 // Switchboard: `pair` approved the way Connect approves, then `serve` driven
 // by a scripted MCP client over stdio.
-import { mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
@@ -10,6 +18,8 @@ import { fingerprint } from "../../packages/agent-client/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   approve,
+  claimStartedPairing,
+  fakeClient,
   memberFetch,
   mcpSession,
   openPairing,
@@ -17,6 +27,7 @@ import {
   serverUrl,
   useRenownDouble,
 } from "../harness/agents/index.js";
+import { REPO_ROOT } from "../harness/switchboard/index.js";
 import {
   startTracker,
   until,
@@ -24,15 +35,47 @@ import {
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
 
+const anyString: unknown = expect.any(String);
+const containing = (text: string): unknown => expect.stringContaining(text);
+
 let tracker: Tracker;
 let restore: () => void;
 let alice: TestIdentity;
 let workspace: TrackerWorkspace;
-const configDir = mkdtempSync(join(tmpdir(), "iy-bridge-"));
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), "iy-bridge-")));
+const configDir = join(scratch, "config");
+const BIN = realpathSync(join(REPO_ROOT, "packages/mcp-bridge/bin.mjs"));
 const bridges: ReturnType<typeof runBridge>[] = [];
 let session: ReturnType<typeof mcpSession>;
 
 const LABEL = "Claude Code on alice-laptop";
+
+/**
+ * A home of its own with fake `claude` and `codex` on the only PATH the
+ * bridge searches, so `--install` never reaches the real ones.
+ */
+function fakeHome(name: string) {
+  const home = join(scratch, name);
+  mkdirSync(home);
+  return {
+    home,
+    config: join(home, "config"),
+    claude: fakeClient(home, "claude"),
+    codex: fakeClient(home, "codex"),
+    env: { PATH: home, HOME: home, ISSUEYARD_MCP_BIN_DIRS: "" },
+  };
+}
+
+/** The member's view of a pairing once the bridge's key is on it. */
+const requested = (pairingId: string) =>
+  until(
+    async () =>
+      (await (
+        await memberFetch(tracker, alice, `agents/pairings/${pairingId}`)
+      ).json()) as { status: string; fingerprint?: string; did?: string },
+    (state) => state.status === "requested",
+    10_000,
+  );
 
 type ToolAnswer = {
   isError?: boolean;
@@ -64,7 +107,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const bridge of bridges) bridge.child.kill();
-  rmSync(configDir, { recursive: true, force: true });
+  rmSync(scratch, { recursive: true, force: true });
   restore?.();
   // The last test stopped the Switchboard already.
   await tracker?.switchboard.stop().catch(() => undefined);
@@ -77,17 +120,16 @@ describe("issueyard-mcp pair", () => {
     const { pairingId, code } = await openPairing(tracker, alice, {
       label: LABEL,
     });
-    const pair = runBridge(
-      [
-        "pair",
-        serverUrl(tracker),
-        "--config-dir",
-        configDir,
-        "--poll-ms",
-        "200",
-      ],
-      { input: `${code}\n` },
-    );
+    const pair = runBridge([
+      "pair",
+      serverUrl(tracker),
+      "--code",
+      code,
+      "--config-dir",
+      configDir,
+      "--poll-ms",
+      "200",
+    ]);
     bridges.push(pair);
     const shown = (await pair.waitFor(/fingerprint is (\S{8})\./))[1];
     // Connect polls the pairing and shows the same fingerprint before approving.
@@ -110,9 +152,11 @@ describe("issueyard-mcp pair", () => {
     const config = JSON.parse(pair.stdout()) as {
       mcpServers: { issueyard: { command: string; args: string[] } };
     };
-    expect(config.mcpServers["issueyard"].args).toEqual(
-      expect.arrayContaining(["issueyard-mcp", "serve", "--workspace", "acme"]),
-    );
+    // The bridge names itself as it runs, with the only workspace granted.
+    expect(config.mcpServers["issueyard"]).toEqual({
+      command: process.execPath,
+      args: [BIN, "serve", "--workspace", "acme", "--config-dir", configDir],
+    });
     const stored = join(
       configDir,
       "servers",
@@ -136,6 +180,237 @@ describe("issueyard-mcp pair", () => {
     expect(names).not.toContain("iy_commit");
     expect(names).not.toContain("iy_attachment_upload");
   });
+});
+
+describe("issueyard-mcp pair without a code", () => {
+  // AC 10-27
+  // AC 10-28
+  // AC 10-30
+  it("starts a pairing that the member claims and approves, then adds itself to Claude Code", async () => {
+    const fake = fakeHome("claude-home");
+    const pair = runBridge(
+      [
+        "pair",
+        serverUrl(tracker),
+        "--install",
+        "claude",
+        "--no-open",
+        "--json",
+        "--config-dir",
+        fake.config,
+        "--poll-ms",
+        "200",
+      ],
+      { env: fake.env, cwd: fake.home },
+    );
+    bridges.push(pair);
+    const started = await pair.event("started");
+    const code = started.code as string;
+    expect(code).toMatch(/^[2-9A-HJ-NP-Z]{10}$/);
+    expect(started.approveUrl).toBe(
+      `issueyard://pair?server=${encodeURIComponent(tracker.switchboard.url)}&code=${code}&label=${encodeURIComponent(`Claude Code on ${hostname()}`)}`,
+    );
+    const shown = await pair.event("fingerprint");
+    expect(shown.pairingId).toBe(started.pairingId);
+
+    const { pairingId } = await claimStartedPairing(
+      tracker,
+      alice,
+      code,
+      LABEL,
+    );
+    expect(pairingId).toBe(started.pairingId);
+    const view = await requested(pairingId);
+    expect(view.fingerprint).toBe(shown.fingerprint);
+    await approve(tracker, workspace, alice, pairingId, view.did!);
+
+    expect(await pair.exited).toBe(0);
+    // stdout carries the events and nothing else.
+    expect(pair.events().map((entry) => entry.event)).toEqual([
+      "started",
+      "fingerprint",
+      "paired",
+      "installed",
+    ]);
+    const serve = [
+      BIN,
+      "serve",
+      "--workspace",
+      "acme",
+      "--config-dir",
+      fake.config,
+    ];
+    expect(pair.events()[2]).toMatchObject({
+      agentId: anyString,
+      workspaces: [{ slug: "acme", name: anyString, access: "issues" }],
+      keychain: false,
+      config: {
+        mcpServers: { issueyard: { command: process.execPath, args: serve } },
+      },
+    });
+    expect(pair.events()[3]).toEqual({
+      event: "installed",
+      client: "claude",
+      scope: "user",
+    });
+    expect(fake.claude()).toEqual([
+      ["mcp", "remove", "--scope", "user", "issueyard"],
+      [
+        "mcp",
+        "add",
+        "--scope",
+        "user",
+        "issueyard",
+        "--",
+        process.execPath,
+        ...serve,
+      ],
+    ]);
+  }, 30_000);
+
+  // AC 10-28
+  it("keeps the key and exits 1 when the client refuses the server", async () => {
+    const fake = fakeHome("codex-home");
+    writeFileSync(join(fake.home, "codex.fail"), "");
+    const { pairingId, code } = await openPairing(tracker, alice);
+    const pair = runBridge(
+      [
+        "pair",
+        serverUrl(tracker),
+        "--code",
+        code,
+        "--install",
+        "codex",
+        "--json",
+        "--config-dir",
+        fake.config,
+        "--poll-ms",
+        "200",
+      ],
+      { env: fake.env, cwd: fake.home },
+    );
+    bridges.push(pair);
+    await pair.event("fingerprint");
+    await approve(
+      tracker,
+      workspace,
+      alice,
+      pairingId,
+      (await requested(pairingId)).did!,
+    );
+    expect(await pair.exited).toBe(1);
+    expect(pair.events().map((entry) => entry.event)).toEqual([
+      "fingerprint",
+      "paired",
+      "install_failed",
+    ]);
+    expect(pair.events()[2]).toMatchObject({
+      client: "codex",
+      message: containing("codex mcp add issueyard --"),
+    });
+    expect(fake.codex().map((call) => call.slice(0, 3))).toEqual([
+      ["mcp", "remove", "issueyard"],
+      ["mcp", "add", "issueyard"],
+    ]);
+    expect(existsSync(pair.events()[1].path as string)).toBe(true);
+  }, 30_000);
+
+  // AC 10-28
+  it("refuses a project scope for Codex before it pairs", async () => {
+    const pair = runBridge([
+      "pair",
+      serverUrl(tracker),
+      "--install",
+      "codex",
+      "--scope",
+      "project",
+      "--json",
+    ]);
+    expect(await pair.exited).toBe(2);
+    expect(pair.events()).toEqual([
+      { event: "failed", message: containing("--scope project") },
+    ]);
+  });
+});
+
+describe("issueyard-mcp serve on a machine that isn't paired", () => {
+  // AC 10-29
+  it("offers iy_pair only, and serves the workspace's tools once the member approves", async () => {
+    const own = join(scratch, "unpaired");
+    const bridge = runBridge([
+      "serve",
+      "--config-dir",
+      own,
+      "--server",
+      serverUrl(tracker),
+      "--no-open",
+      "--poll-ms",
+      "200",
+      "--project",
+      "IY",
+    ]);
+    bridges.push(bridge);
+    const unpaired = mcpSession(bridge);
+    const init = (await unpaired.initialize()).result as {
+      capabilities: { tools: { listChanged: boolean } };
+    };
+    expect(init.capabilities.tools.listChanged).toBe(true);
+    expect((await unpaired.tools()).map((tool) => tool.name)).toEqual([
+      "iy_pair",
+    ]);
+
+    const answer = (await unpaired.call("iy_pair", {
+      label: LABEL,
+    })) as ToolAnswer & {
+      content: { text: string }[];
+    };
+    const {
+      code,
+      fingerprint: shown,
+      link,
+    } = answer.structuredContent as {
+      code: string;
+      fingerprint: string;
+      link: string;
+    };
+    expect(link).toBe(
+      `issueyard://pair?server=${encodeURIComponent(tracker.switchboard.url)}&code=${code}&label=${encodeURIComponent(LABEL)}`,
+    );
+    expect(answer.content[0].text).toContain(link);
+    expect(answer.content[0].text).toContain(`shows fingerprint ${shown}`);
+    // A second call answers the same pairing.
+    const again = (await unpaired.call("iy_pair")) as ToolAnswer;
+    expect(again.structuredContent).toMatchObject({ status: "waiting", code });
+
+    const { pairingId } = await claimStartedPairing(
+      tracker,
+      alice,
+      code,
+      LABEL,
+    );
+    const view = await requested(pairingId);
+    expect(view.fingerprint).toBe(shown);
+    await approve(tracker, workspace, alice, pairingId, view.did!);
+
+    await unpaired.notification("notifications/tools/list_changed");
+    expect((await unpaired.tools()).map((tool) => tool.name)).toEqual(
+      catalog.tools
+        .map((tool) => tool.name)
+        .filter(
+          (name) => name !== "iy_commit" && name !== "iy_attachment_upload",
+        ),
+    );
+    const created = (await unpaired.call("iy_issue_create", {
+      title: "Paired from inside the agent",
+    })) as ToolAnswer;
+    expect(created.isError).toBeFalsy();
+    expect(
+      (created.structuredContent.issue as { project: { key: string } }).project
+        .key,
+    ).toBe("IY");
+    unpaired.close();
+    expect(await bridge.exited).toBe(0);
+  }, 30_000);
 });
 
 describe("issueyard-mcp serve", () => {
@@ -178,6 +453,23 @@ describe("issueyard-mcp serve", () => {
     );
     expect(createdEntry?.summary).toContain(LABEL);
     expect(createdEntry?.summary).toMatch(/\(for [^)]+\)/);
+  });
+
+  // AC 10-29
+  it("keeps the machine's key for a workspace the agent wasn't granted, and says where to add it", async () => {
+    const bridge = runBridge([
+      "serve",
+      "--workspace",
+      "not-granted",
+      "--server",
+      serverUrl(tracker),
+      "--config-dir",
+      configDir,
+    ]);
+    bridges.push(bridge);
+    expect(await bridge.exited).toBe(2);
+    expect(bridge.stderr()).toContain("needs no new pairing");
+    expect(bridge.stderr()).not.toContain("iy_pair");
   });
 
   // AC 10-22

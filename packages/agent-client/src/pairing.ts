@@ -1,7 +1,7 @@
 /**
  * Pairing (10 "Pairing"): the code and fingerprint rules shared by the
- * Switchboard and the bridge, and the bridge's two calls that need no
- * bearer token.
+ * Switchboard and the bridge, and the bridge's calls that need no bearer
+ * token.
  */
 import {
   CLIENT_VERSION,
@@ -79,6 +79,47 @@ export async function claimPairing(
       response.status === 429
         ? "Too many wrong codes from this machine. Wait an hour and pair again."
         : (body.error ?? `The server answered ${response.status}.`),
+  };
+}
+
+export type StartedPairing = {
+  pairingId: string;
+  code: string;
+  expiresAt: string;
+  /** The hosted app's URL, where a member claims the code; null on a desktop. */
+  connectUrl: string | null;
+};
+
+/** `POST …/agents/pair/start`: opens a pairing with this key, for a member to claim with the code. */
+export async function startPairing(
+  serverUrl: string,
+  input: { did: string; client: string; clientVersion: string; label?: string },
+): Promise<StartedPairing | { error: string; status: number }> {
+  const response = await fetch(`${apiBase(serverUrl)}/agents/pair/start`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+    },
+    body: JSON.stringify(input),
+  });
+  const body = (await response.json().catch(() => ({}))) as Partial<
+    StartedPairing & { error: string }
+  >;
+  if (response.ok && body.pairingId && body.code && body.expiresAt)
+    return {
+      pairingId: body.pairingId,
+      code: body.code,
+      expiresAt: body.expiresAt,
+      connectUrl: body.connectUrl ?? null,
+    };
+  return {
+    status: response.status,
+    error:
+      body.error ??
+      (response.status === 404
+        ? "This server's Issueyard is too old to start a pairing from here. Update it, or open Settings → Your agents → Authorize agent and run the command it shows."
+        : `The server answered ${response.status}.`),
   };
 }
 

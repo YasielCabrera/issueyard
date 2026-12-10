@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
 import { Input } from "../../../components/ui/input.js";
@@ -10,7 +10,15 @@ import {
   SelectValue,
 } from "../../../components/ui/select.js";
 import { Switch } from "../../../components/ui/switch.js";
+import {
+  bridgeCommandLine,
+  pairArrivalFromSearch,
+  type BridgeCommand,
+  type DesktopAgents,
+  type PairArrival,
+} from "../../../lib/desktop-agents.js";
 import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
+import { IndexApiError } from "../../../lib/index-api.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
 import { formatDate, formatRelative, t } from "../../../strings/index.js";
 import {
@@ -37,13 +45,17 @@ const RENEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 const workspaceList = new Intl.ListFormat("en", { type: "conjunction" });
 
-/** The pairing's steps: the form, the code, the request, then an outcome. */
+/**
+ * The pairing's steps: the form, the code, the request, then an outcome.
+ * A claimed pairing skips the code; Connect Claude Code runs on its own.
+ */
 type Pairing =
-  | { step: "form" }
+  | { step: "form"; claim?: PairArrival }
   | {
       step: "code";
       pairingId: string;
-      code: string;
+      /** Null for a pairing the member claimed: the agent already has it. */
+      code: string | null;
       label: string;
       names: string[];
       grants: AgentGrant[];
@@ -60,7 +72,14 @@ type Pairing =
       error?: string;
       busy?: boolean;
     }
-  | { step: "done"; message: string };
+  | {
+      step: "connect";
+      label: string;
+      stage: "starting" | "renown" | "finishing";
+      pairingId?: string;
+      fingerprint?: string;
+    }
+  | { step: "done"; message: string; failed?: boolean };
 
 const grantOf = (grant: GrantState): AgentGrant => ({
   workspaceId: grant.workspaceId,
@@ -78,10 +97,65 @@ const newGrant = (workspaceId: string): AgentGrant => ({
   projectIds: null,
 });
 
+/** A server's origin, with localhost and 127.0.0.1 as one. */
+const originOf = (url: string | undefined) => {
+  try {
+    const parsed = new URL(url ?? "");
+    if (parsed.hostname === "localhost") parsed.hostname = "127.0.0.1";
+    return parsed.origin;
+  } catch {
+    return url;
+  }
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Why Connect Claude Code stopped: a server's sentence, or the bridge's own
+ * message, which a shell command rejects with as a string.
+ */
+function reasonOf(error: unknown): string {
+  if (error instanceof IndexApiError) return errorSentence(errorCodeOf(error));
+  if (typeof error === "string" && error) return error;
+  if (error instanceof Error && error.message) return error.message;
+  return errorSentence("UNKNOWN");
+}
+
+/** Polls until the pairing is requested by the key that printed `fingerprint`. */
+async function requestedBy(
+  api: AgentsApi,
+  pairingId: string,
+  fingerprint: string,
+  live: () => boolean,
+): Promise<string> {
+  for (;;) {
+    const state = await api.pairing(pairingId);
+    if (state.status === "requested" && state.did) {
+      if (state.fingerprint !== fingerprint)
+        throw new Error(t("settings.agents.otherKey"));
+      return state.did;
+    }
+    if (state.status === "expired")
+      throw new Error(t("settings.agents.expired"));
+    if (state.status === "rejected")
+      throw new Error(t("settings.agents.rejected"));
+    if (!live()) throw new Error(t("settings.agents.rejected"));
+    await sleep(POLL_MS);
+  }
+}
+
 export type MyAgentsSettingsProps = {
   /** The Switchboard the bridge pairs with. */
   serverUrl: string | undefined;
   api: AgentsApi | undefined;
+  /** The desktop shell's agent functions; undefined in a browser. */
+  desktop?: DesktopAgents;
+  /** The open workspace, which Connect Claude Code prefers. */
+  workspaceSlug?: string;
+  /** A pairing a terminal or an agent started, for the member to claim. */
+  claim?: PairArrival;
+  /** The claim reached the form, so the route can drop it from the URL. */
+  onClaimHandled?: () => void;
   now?: () => Date;
 };
 
@@ -92,13 +166,42 @@ export type MyAgentsSettingsProps = {
  * revoking an agent in one workspace or all of them.
  */
 export function MyAgentsSettings(props: MyAgentsSettingsProps) {
-  const { api } = props;
+  const { api, desktop, claim, onClaimHandled } = props;
   const now = props.now ?? (() => new Date());
   const [data, setData] = useState<MyAgents>();
   const [loadError, setLoadError] = useState<string>();
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [offline, setOffline] = useState(false);
   const { state: saveState, save } = useSaveState();
+  /** The app's bridge; undefined while the shell answers or outside the app. */
+  const [bridge, setBridge] = useState<BridgeCommand | null>();
+  /** Bumped to abandon a running Connect Claude Code. */
+  const connectRun = useRef(0);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let current = true;
+    desktop.bridgeCommand().then(
+      (found) => current && setBridge(found),
+      () => current && setBridge(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [desktop]);
+
+  // A claim opens the form once; the route then drops it from the URL.
+  const claimKey = claim ? JSON.stringify(claim) : undefined;
+  const [shownClaim, setShownClaim] = useState<string>();
+  if (claimKey !== shownClaim) {
+    setShownClaim(claimKey);
+    if (claim) setPairing({ step: "form", claim });
+  }
+  useEffect(() => {
+    if (!claimKey) return;
+    connectRun.current++;
+    onClaimHandled?.();
+  }, [claimKey, onClaimHandled]);
 
   const refresh = useCallback(
     () =>
@@ -157,6 +260,16 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
     workspaces.find((entry) => entry.id === workspaceId)?.name ??
     t("settings.myAgents.unknownWorkspace");
 
+  function failed(error: unknown) {
+    if (errorCodeOf(error as Error) === "NETWORK") setOffline(true);
+    else
+      setPairing({
+        step: "done",
+        message: errorSentence(errorCodeOf(error as Error)),
+        failed: true,
+      });
+  }
+
   async function start(label: string, grants: AgentGrant[]) {
     if (!api) return;
     setOffline(false);
@@ -170,12 +283,138 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
         grants,
       });
     } catch (error) {
-      if (errorCodeOf(error as Error) === "NETWORK") setOffline(true);
-      else
-        setPairing({
-          step: "done",
-          message: errorSentence(errorCodeOf(error as Error)),
-        });
+      failed(error);
+    }
+  }
+
+  /** Flow B: the agent already holds the pairing; the member makes it theirs. */
+  async function claimPairing(
+    code: string,
+    label: string,
+    grants: AgentGrant[],
+  ) {
+    if (!api) return;
+    setOffline(false);
+    try {
+      const { pairingId } = await api.claim({ code, label });
+      const state = await api.pairing(pairingId).catch(() => undefined);
+      const names = grants.map((grant) => nameOf(grant.workspaceId));
+      setPairing(
+        state?.status === "requested"
+          ? {
+              step: "request",
+              pairingId,
+              label,
+              names,
+              grants,
+              state,
+              typed: "",
+            }
+          : { step: "code", pairingId, code: null, label, names, grants },
+      );
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  /**
+   * Flow C: the shell runs the app's bridge with this pairing's code and
+   * reads the fingerprint it printed, the pairing must be requested by that
+   * key, and approveAgent checks it once more after Renown.
+   */
+  async function connect(label: string, grants: AgentGrant[]) {
+    const connector = desktop?.connector;
+    const server = props.serverUrl;
+    if (!api || !connector || !server) return;
+    const run = ++connectRun.current;
+    const live = () => connectRun.current === run;
+    setOffline(false);
+    setPairing({ step: "connect", label, stage: "starting" });
+    const slugs = grants.flatMap((grant) => {
+      const slug = workspaces.find(
+        (entry) => entry.id === grant.workspaceId,
+      )?.slug;
+      return slug ? [slug] : [];
+    });
+    const workspace =
+      grants.length === 1
+        ? undefined
+        : (slugs.find((slug) => slug === props.workspaceSlug) ?? slugs[0]);
+    let pairingId: string | undefined;
+    let approved = false;
+    try {
+      const opened = await api.open({ label });
+      pairingId = opened.pairingId;
+      if (!live()) return;
+      setPairing({ step: "connect", label, stage: "starting", pairingId });
+      const started = await connector.connectAgent({
+        server,
+        code: opened.code,
+        client: "claude",
+        ...(workspace ? { workspace } : {}),
+      });
+      const did = await requestedBy(
+        api,
+        opened.pairingId,
+        started.fingerprint,
+        live,
+      );
+      if (!live()) return;
+      setPairing({
+        step: "connect",
+        label,
+        stage: "renown",
+        pairingId,
+        fingerprint: started.fingerprint,
+      });
+      await api.delegate(did);
+      if (!live()) return;
+      await api.approve({
+        pairingId,
+        fingerprint: started.fingerprint,
+        grants,
+      });
+      approved = true;
+      void refresh();
+      setPairing({
+        step: "connect",
+        label,
+        stage: "finishing",
+        fingerprint: started.fingerprint,
+      });
+      const outcome = await connector.connectAgentResult(started.id);
+      if (!live()) return;
+      setPairing(
+        outcome.ok
+          ? {
+              step: "done",
+              message: outcome.installed
+                ? t("settings.agents.connected")
+                : t("settings.agents.approved", { label }),
+            }
+          : {
+              step: "done",
+              failed: true,
+              message: t("settings.agents.installFailed", {
+                label,
+                reason: outcome.message,
+              }),
+            },
+      );
+    } catch (error) {
+      if (!live()) return;
+      if (pairingId && !approved)
+        void api.reject(pairingId).catch(() => undefined);
+      setPairing({
+        step: "done",
+        failed: true,
+        message: approved
+          ? t("settings.agents.installFailed", {
+              label,
+              reason: reasonOf(error),
+            })
+          : t("settings.agents.connectFailed", { reason: reasonOf(error) }),
+      });
     }
   }
 
@@ -272,34 +511,66 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
       )}
       {pairing && (
         <SettingsGroup title={t("settings.agents.authorize")}>
-          {pairing.step === "form" && (
+          {pairing.step === "form" && data && (
             <PairingForm
+              key={pairing.claim?.code ?? ""}
               workspaces={workspaces}
+              claim={pairing.claim}
+              claimError={
+                pairing.claim?.server &&
+                originOf(pairing.claim.server) !== originOf(props.serverUrl)
+                  ? t("settings.agents.claimServer", {
+                      server: pairing.claim.server,
+                      here: props.serverUrl ?? "",
+                    })
+                  : undefined
+              }
+              connectLabel={
+                desktop?.connector && bridge && props.serverUrl
+                  ? t("settings.agents.connectLabel", {
+                      hostname: bridge.hostname,
+                    })
+                  : undefined
+              }
               onCancel={() => setPairing(null)}
-              onSubmit={(label, grants) => void start(label, grants)}
+              onSubmit={(label, grants, typed) => {
+                const code = pairing.claim?.code ?? typed;
+                void (code
+                  ? claimPairing(code, label, grants)
+                  : start(label, grants));
+              }}
+              onConnect={(label, grants) => void connect(label, grants)}
             />
           )}
           {pairing.step === "code" && (
             <div className="flex flex-col gap-3 text-sm">
+              {pairing.code !== null && (
+                <>
+                  <span className="text-muted-foreground">
+                    {t("settings.agents.code")}
+                  </span>
+                  <code
+                    data-testid="pairing-code"
+                    className="font-mono text-2xl tracking-widest"
+                  >
+                    {pairing.code}
+                  </code>
+                  {(!desktop || bridge !== undefined) && (
+                    <PairCommand
+                      command={t("settings.agents.pairCommand", {
+                        command: bridgeCommandLine(bridge ?? null),
+                        server: props.serverUrl ?? "",
+                        code: pairing.code,
+                      })}
+                      bundled={Boolean(bridge)}
+                    />
+                  )}
+                </>
+              )}
               <span className="text-muted-foreground">
-                {t("settings.agents.code")}
-              </span>
-              <code
-                data-testid="pairing-code"
-                className="font-mono text-2xl tracking-widest"
-              >
-                {pairing.code}
-              </code>
-              <span className="text-muted-foreground">
-                {t("settings.agents.command")}
-              </span>
-              <code className="rounded-md bg-muted px-3 py-2 font-mono text-xs">
-                {t("settings.agents.pairCommand", {
-                  server: props.serverUrl ?? "",
-                })}
-              </code>
-              <span className="text-muted-foreground">
-                {t("settings.agents.waiting")}
+                {pairing.code === null
+                  ? t("settings.agents.claimWaiting")
+                  : t("settings.agents.waiting")}
               </span>
               <div>
                 <Button
@@ -378,9 +649,49 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
               </div>
             </form>
           )}
+          {pairing.step === "connect" && (
+            <div className="flex flex-col gap-3 text-sm">
+              <p role="status">
+                {pairing.stage === "starting"
+                  ? t("settings.agents.connectStarting")
+                  : pairing.stage === "renown"
+                    ? t("settings.agents.approving")
+                    : t("settings.agents.connectFinishing")}
+              </p>
+              {pairing.fingerprint && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  {t("settings.myAgents.key", {
+                    fingerprint: pairing.fingerprint,
+                  })}
+                </span>
+              )}
+              {pairing.stage !== "finishing" && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      connectRun.current++;
+                      const { pairingId } = pairing;
+                      if (pairingId)
+                        void api?.reject(pairingId).catch(() => undefined);
+                      setPairing(null);
+                    }}
+                  >
+                    {t("settings.agents.cancel")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           {pairing.step === "done" && (
             <div className="flex items-center justify-between gap-3 text-sm">
-              <p role="status">{pairing.message}</p>
+              <p
+                role={pairing.failed ? "alert" : "status"}
+                className={pairing.failed ? "text-destructive" : undefined}
+              >
+                {pairing.message}
+              </p>
               <Button
                 type="button"
                 variant="outline"
@@ -618,13 +929,63 @@ function GrantControls(props: {
   );
 }
 
+/** The pair command with the code, and a button that copies it. */
+function PairCommand(props: { command: string; bundled: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <>
+      <span className="text-muted-foreground">
+        {t("settings.agents.command")}
+      </span>
+      <div className="flex items-start gap-2">
+        <code
+          data-testid="pair-command"
+          className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-xs break-all"
+        >
+          {props.command}
+        </code>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            void navigator.clipboard
+              .writeText(props.command)
+              .then(() => setCopied(true))
+          }
+        >
+          {copied ? t("settings.agents.copied") : t("settings.agents.copy")}
+        </Button>
+      </div>
+      {!props.bundled && (
+        <span className="text-xs text-muted-foreground">
+          {t("settings.agents.bridgeHint")}
+        </span>
+      )}
+    </>
+  );
+}
+
 function PairingForm(props: {
   workspaces: GrantableWorkspace[];
+  /** Claim mode: the agent's code, and the label its link suggested. */
+  claim?: PairArrival;
+  /** Why this claim can't go ahead here. */
+  claimError?: string;
+  /** Connect Claude Code's label when the label is empty; unset hides it. */
+  connectLabel?: string;
   onCancel: () => void;
-  onSubmit: (label: string, grants: AgentGrant[]) => void;
+  /** `code`: one the member typed, from a terminal or an agent that started the pairing. */
+  onSubmit: (label: string, grants: AgentGrant[], code?: string) => void;
+  onConnect: (label: string, grants: AgentGrant[]) => void;
 }) {
-  const { workspaces } = props;
-  const [label, setLabel] = useState("");
+  const { workspaces, connectLabel } = props;
+  const [label, setLabel] = useState(props.claim?.label ?? "");
+  const [typed, setTyped] = useState("");
+  const typedClaim = props.claim
+    ? undefined
+    : pairArrivalFromSearch({ pairAgent: typed.replace(/[\s-]/g, "") });
+  const claim = props.claim ?? typedClaim;
   const [grants, setGrants] = useState<Map<string, AgentGrant>>(new Map());
   const choose = (chosen: GrantableWorkspace[]) =>
     setGrants(
@@ -643,20 +1004,51 @@ function PairingForm(props: {
   };
   const update = (grant: AgentGrant) =>
     setGrants(new Map(grants).set(grant.workspaceId, grant));
+  const chosen = () =>
+    workspaces.flatMap((workspace) => {
+      const grant = grants.get(workspace.id);
+      return grant ? [grant] : [];
+    });
   return (
     <form
       className="flex flex-col"
       onSubmit={(event) => {
         event.preventDefault();
-        props.onSubmit(
-          label.trim(),
-          workspaces.flatMap((workspace) => {
-            const grant = grants.get(workspace.id);
-            return grant ? [grant] : [];
-          }),
-        );
+        props.onSubmit(label.trim(), chosen(), typedClaim?.code);
       }}
     >
+      {!props.claim && (
+        <SettingsRow
+          label={t("settings.agents.typedCode")}
+          description={t("settings.agents.typedCodeHint")}
+        >
+          <Input
+            aria-label={t("settings.agents.typedCode")}
+            value={typed}
+            maxLength={16}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setTyped(event.target.value)}
+            className="w-full font-mono uppercase"
+          />
+        </SettingsRow>
+      )}
+      {claim && (
+        <div className="flex flex-col gap-2 pb-4 text-sm">
+          <p>{t("settings.agents.claim", { code: claim.code })}</p>
+          <code
+            data-testid="pairing-code"
+            className="font-mono text-2xl tracking-widest"
+          >
+            {claim.code}
+          </code>
+          {props.claimError && (
+            <p role="alert" className="text-destructive">
+              {props.claimError}
+            </p>
+          )}
+        </div>
+      )}
       <SettingsRow
         label={t("settings.agents.label")}
         description={t("settings.agents.labelHint")}
@@ -664,6 +1056,7 @@ function PairingForm(props: {
         <Input
           aria-label={t("settings.agents.label")}
           value={label}
+          placeholder={claim ? undefined : connectLabel}
           maxLength={80}
           onChange={(event) => setLabel(event.target.value)}
           className="w-full"
@@ -745,13 +1138,29 @@ function PairingForm(props: {
           })
         )}
       </div>
-      <div className="flex gap-2 pt-4">
+      <div className="flex flex-wrap gap-2 pt-4">
         <Button
           type="submit"
-          disabled={label.trim().length === 0 || grants.size === 0}
+          disabled={
+            label.trim().length === 0 ||
+            grants.size === 0 ||
+            props.claimError !== undefined
+          }
         >
-          {t("settings.agents.create")}
+          {claim ? t("settings.agents.continue") : t("settings.agents.create")}
         </Button>
+        {!claim && connectLabel && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={grants.size === 0}
+            onClick={() =>
+              props.onConnect(label.trim() || connectLabel, chosen())
+            }
+          >
+            {t("settings.agents.connect")}
+          </Button>
+        )}
         <Button type="button" variant="outline" onClick={props.onCancel}>
           {t("settings.agents.cancel")}
         </Button>

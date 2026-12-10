@@ -107,4 +107,23 @@ describe("agent gateway tables", () => {
       [...COLUMNS.agent_pairings].sort(),
     );
   });
+
+  it("lets a pairing of an older table go without a member, for one the bridge started", async () => {
+    db = createTestRelationalDb();
+    const store = await db.createNamespace("AgentGateway");
+    await store.schema
+      .createTable("agent_pairings")
+      .addColumn("id", "varchar(255)", (col) => col.primaryKey())
+      .addColumn("member_address", "text", (col) => col.notNull())
+      .execute();
+    await up(store);
+    await up(store);
+
+    const { rows } = await sql<{ is_nullable: string }>`
+      select is_nullable from information_schema.columns
+      where table_name = 'agent_pairings' and column_name = 'member_address'`.execute(
+      store,
+    );
+    expect(rows).toEqual([{ is_nullable: "YES" }]);
+  });
 });

@@ -19,7 +19,7 @@ export interface AgentPairingsTable {
   fingerprint: string | null;
   id: string;
   label: string;
-  member_address: string;
+  member_address: string | null;
   status: string;
 }
 

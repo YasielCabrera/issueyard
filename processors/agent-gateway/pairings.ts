@@ -2,7 +2,9 @@
  * Pairing (10 "Pairing", 14 §5): a member opens a pairing in Connect, the
  * bridge claims it with the code and its `did:key`, the member approves it
  * through `approveAgent` after matching the fingerprint and picking the
- * workspaces it may work in, and the bridge polls for the result.
+ * workspaces it may work in, and the bridge polls for the result. Started
+ * from the terminal instead, the bridge opens the pairing with its key
+ * (`started`, no member yet) and the member claims it with the code.
  */
 import type { Kysely } from "kysely";
 import {
@@ -15,7 +17,8 @@ import type { DB } from "./schema.js";
 const HOUR_MS = 60 * 60 * 1000;
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 const PAIRINGS_PER_HOUR = 20;
-const WRONG_CODES_PER_HOUR = 20;
+export const WRONG_CODES_PER_HOUR = 20;
+export const STARTS_PER_HOUR = 20;
 export const FINGERPRINT_TRIES = 5;
 const LABEL_MAX = 80;
 
@@ -74,19 +77,27 @@ export type NewPairing = {
   renew?: { agentId: string; appKey: string; label: string };
 };
 
-/** `POST …/agents/pairings`: at most 20 per member per hour. */
+async function pairingsInLastHour(
+  db: Kysely<DB>,
+  member: string,
+  now: Date,
+): Promise<number> {
+  const recent = await db
+    .selectFrom("agent_pairings")
+    .select(db.fn.countAll<number>().as("count"))
+    .where("member_address", "=", member)
+    .where("created_at", ">", new Date(now.getTime() - HOUR_MS))
+    .executeTakeFirstOrThrow();
+  return Number(recent.count);
+}
+
+/** `POST …/agents/pairings`: at most 20 per member per hour, with the pairings it claimed. */
 export async function createPairing(
   db: Kysely<DB>,
   input: NewPairing,
   now: Date,
 ): Promise<{ pairingId: string; code: string; expiresAt: string }> {
-  const recent = await db
-    .selectFrom("agent_pairings")
-    .select(db.fn.countAll<number>().as("count"))
-    .where("member_address", "=", input.member)
-    .where("created_at", ">", new Date(now.getTime() - HOUR_MS))
-    .executeTakeFirstOrThrow();
-  if (Number(recent.count) >= PAIRINGS_PER_HOUR)
+  if ((await pairingsInLastHour(db, input.member, now)) >= PAIRINGS_PER_HOUR)
     throw new PairingError(
       "RATE_LIMITED",
       "You opened 20 pairings in the last hour. Wait before you open another.",
@@ -172,21 +183,26 @@ export async function rejectPairing(
   return result !== undefined;
 }
 
-/** Wrong codes per source address in the last hour (14 §5). */
-export class WrongCodes {
+/** Events per key (a source address, a member) in the last hour, up to a limit (14 §5). */
+export class PerHour {
   readonly #seen = new Map<string, number[]>();
+  readonly #limit: number;
 
-  /** Whether `ip` is already over the limit. */
-  blocked(ip: string, now: number): boolean {
-    const recent = (this.#seen.get(ip) ?? []).filter(
-      (at) => now - at < HOUR_MS,
-    );
-    this.#seen.set(ip, recent);
-    return recent.length >= WRONG_CODES_PER_HOUR;
+  constructor(limit: number) {
+    this.#limit = limit;
   }
 
-  record(ip: string, now: number): void {
-    this.#seen.set(ip, [...(this.#seen.get(ip) ?? []), now]);
+  /** Whether `key` is already at the limit. */
+  blocked(key: string, now: number): boolean {
+    const recent = (this.#seen.get(key) ?? []).filter(
+      (at) => now - at < HOUR_MS,
+    );
+    this.#seen.set(key, recent);
+    return recent.length >= this.#limit;
+  }
+
+  record(key: string, now: number): void {
+    this.#seen.set(key, [...(this.#seen.get(key) ?? []), now]);
   }
 
   clear(): void {
@@ -196,6 +212,163 @@ export class WrongCodes {
 
 const DID_KEY = /^did:key:z[1-9A-HJ-NP-Za-km-z]{20,200}$/;
 
+/** The key and client a bridge sends, or undefined without a valid `did:key`. */
+function agentOf(body: Record<string, unknown>) {
+  const did = typeof body.did === "string" ? body.did : "";
+  if (!DID_KEY.test(did)) return undefined;
+  return {
+    did,
+    fingerprint: fingerprintOf(did),
+    client: typeof body.client === "string" ? body.client.slice(0, 80) : null,
+    client_version:
+      typeof body.clientVersion === "string"
+        ? body.clientVersion.slice(0, 40)
+        : null,
+  };
+}
+
+/**
+ * `POST …/agents/pair/start`: the bridge opens a pairing with its key, which
+ * a member claims with the code. At most 20 per source address per hour.
+ */
+export async function startPairing(
+  db: Kysely<DB>,
+  starts: PerHour,
+  input: { ip: string; body: unknown; connectUrl: string | null },
+  now: Date,
+): Promise<
+  | {
+      status: 201;
+      body: {
+        pairingId: string;
+        code: string;
+        expiresAt: string;
+        connectUrl: string | null;
+      };
+    }
+  | { status: 400 | 429; body: { error: string } }
+> {
+  if (starts.blocked(input.ip, now.getTime()))
+    return {
+      status: 429,
+      body: {
+        error: `This machine started ${STARTS_PER_HOUR} pairings in the last hour. Try again in an hour.`,
+      },
+    };
+  const body = (input.body ?? {}) as Record<string, unknown>;
+  const agent = agentOf(body);
+  if (!agent)
+    return { status: 400, body: { error: "Send the agent's did:key." } };
+  starts.record(input.ip, now.getTime());
+  const label =
+    (typeof body.label === "string"
+      ? body.label.trim().slice(0, LABEL_MAX)
+      : "") || `${agent.client ?? "issueyard-mcp"} agent`.slice(0, LABEL_MAX);
+  const id = randomHex();
+  const code = pairingCode();
+  const expiresAt = new Date(now.getTime() + PAIRING_TTL_MS);
+  await db
+    .insertInto("agent_pairings")
+    .values({
+      id,
+      // No member until one claims it with the code.
+      member_address: null,
+      label,
+      code,
+      expires_at: expiresAt,
+      status: "started",
+      ...agent,
+      agent_id: null,
+      failed_fingerprints: 0,
+      created_at: now,
+    })
+    .execute();
+  return {
+    status: 201,
+    body: {
+      pairingId: id,
+      code,
+      expiresAt: expiresAt.toISOString(),
+      connectUrl: input.connectUrl,
+    },
+  };
+}
+
+/**
+ * `POST …/agents/pairings/claim`: a member takes a pairing the bridge
+ * started, which then waits for their approval as one they opened would.
+ * Wrong codes are counted per member, 20 per hour; the 21st is refused
+ * before the code is looked at.
+ */
+export async function claimStarted(
+  db: Kysely<DB>,
+  wrongClaims: PerHour,
+  input: { member: string; body: unknown },
+  now: Date,
+): Promise<
+  | { status: 200; body: { pairingId: string; expiresAt: string } }
+  | { status: 400 | 404 | 429; body: { error: string; code?: string } }
+> {
+  if (wrongClaims.blocked(input.member, now.getTime()))
+    return {
+      status: 429,
+      body: {
+        error: "Too many wrong codes. Try again in an hour.",
+        code: "RATE_LIMITED",
+      },
+    };
+  const body = (input.body ?? {}) as Record<string, unknown>;
+  const label = body.label;
+  if (typeof label !== "string" || !label.trim() || label.length > LABEL_MAX)
+    return {
+      status: 400,
+      body: {
+        error: "Enter a label of 1 to 80 characters.",
+        code: "INVALID_INPUT",
+      },
+    };
+  if ((await pairingsInLastHour(db, input.member, now)) >= PAIRINGS_PER_HOUR)
+    return {
+      status: 429,
+      body: {
+        error:
+          "You opened 20 pairings in the last hour. Wait before you open another.",
+        code: "RATE_LIMITED",
+      },
+    };
+  const code =
+    typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+  const claimed = await db
+    .updateTable("agent_pairings")
+    .set({
+      member_address: input.member,
+      label: label.trim(),
+      status: "requested",
+    })
+    .where("code", "=", code)
+    .where("status", "=", "started")
+    .where("member_address", "is", null)
+    .where("expires_at", ">", now)
+    .returning(["id", "expires_at"])
+    .executeTakeFirst();
+  if (!claimed) {
+    wrongClaims.record(input.member, now.getTime());
+    return {
+      status: 404,
+      body: {
+        error: "This code doesn't name a pairing. Check it and try again.",
+      },
+    };
+  }
+  return {
+    status: 200,
+    body: {
+      pairingId: claimed.id,
+      expiresAt: new Date(claimed.expires_at).toISOString(),
+    },
+  };
+}
+
 /**
  * `POST …/agents/pair`: the bridge spends the code. A wrong code answers
  * nothing about any pairing; the 21st from one address in an hour is
@@ -203,7 +376,7 @@ const DID_KEY = /^did:key:z[1-9A-HJ-NP-Za-km-z]{20,200}$/;
  */
 export async function claimCode(
   db: Kysely<DB>,
-  wrongCodes: WrongCodes,
+  wrongCodes: PerHour,
   input: { ip: string; body: unknown },
   now: Date,
 ): Promise<
@@ -218,21 +391,12 @@ export async function claimCode(
   const body = (input.body ?? {}) as Record<string, unknown>;
   const code =
     typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-  const did = typeof body.did === "string" ? body.did : "";
-  if (!DID_KEY.test(did))
+  const agent = agentOf(body);
+  if (!agent)
     return { status: 400, body: { error: "Send the agent's did:key." } };
   const claimed = await db
     .updateTable("agent_pairings")
-    .set({
-      status: "requested",
-      did,
-      fingerprint: fingerprintOf(did),
-      client: typeof body.client === "string" ? body.client.slice(0, 80) : null,
-      client_version:
-        typeof body.clientVersion === "string"
-          ? body.clientVersion.slice(0, 40)
-          : null,
-    })
+    .set({ status: "requested", ...agent })
     .where("code", "=", code)
     .where("status", "=", "waiting")
     .where("did", "is", null)
@@ -268,7 +432,12 @@ export async function bridgeView(
     .where("id", "=", pairingId)
     .executeTakeFirst();
   if (!row) return { status: "expired" };
-  if (row.status === "approved" && row.agent_id && row.did)
+  if (
+    row.status === "approved" &&
+    row.agent_id &&
+    row.did &&
+    row.member_address
+  )
     return approved({
       agent_id: row.agent_id,
       did: row.did,

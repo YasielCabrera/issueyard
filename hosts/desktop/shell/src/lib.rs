@@ -9,7 +9,9 @@
 // (`ph run desktop` under uniform-runners, or a legacy bundled sidecar), and
 // points the webview at Connect once the stack answers on its port.
 
+pub mod agent;
 pub mod backup;
+pub mod deeplink;
 pub mod diag;
 pub mod external;
 pub mod gate;
@@ -396,6 +398,9 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
             // another process, single-instance forwards us its argv, and that
             // process exits. This is the `focus-existing` launch handler
             // Connect declares in its web manifest.
+            // Issueyard: an `issueyard://` link arrives the same way on
+            // Windows and Linux.
+            deeplink::arrived(app, deeplink::from_args(&argv));
             let launched = launch::paths_from_args(argv, Path::new(&cwd));
             diag::log(format!("second instance: {} launch arg(s)", launched.len()));
             app.state::<LaunchQueue>().push(launched);
@@ -408,6 +413,8 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
         .manage(Sidecar::default())
         .manage(LaunchQueue::default())
         .manage(update::Updates::default())
+        .manage(agent::AgentRuns::default())
+        .manage(deeplink::DeepLinks::default())
         .invoke_handler(tauri::generate_handler![
             launch::take_launch_files,
             launch::read_launch_file,
@@ -416,6 +423,10 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
             backup::pick_backup_folder,
             backup::restart_stack,
             notify::show_notification,
+            agent::bridge_command,
+            agent::connect_agent,
+            agent::connect_agent_result,
+            deeplink::take_deep_links,
             gate::desktop_state,
             gate::pick_root,
             gate::save_renown_url,
@@ -494,6 +505,9 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
                 diag::log(format!("launch arg     : {}", path.display()));
             }
             app.state::<LaunchQueue>().push(launched);
+            // Issueyard: an `issueyard://` link that started the app (Windows,
+            // Linux); the page takes it once it asks for links.
+            deeplink::launched(&handle, deeplink::from_args(std::env::args_os()));
 
             // Env wins (dev flows wire it); then the bundled stack resource
             // (the packaged-app path); then the legacy sidecar.
@@ -688,9 +702,20 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
         .build(context)
         .expect("error building the desktop shell")
         .run(|app, event| {
+            // Issueyard: macOS hands over an `issueyard://` link as an event,
+            // whether it started the app or the app was running.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Opened { urls } = &event {
+                let links = urls
+                    .iter()
+                    .filter_map(|url| deeplink::accepted(url.as_str()))
+                    .collect();
+                deeplink::arrived(app, links);
+            }
             // Past `quit`, as when Windows is shutting down: nothing's left to
             // hold the window for, so waiting here does no harm.
             if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {
+                app.state::<agent::AgentRuns>().kill_all();
                 app.state::<Sidecar>().stop();
             }
         });

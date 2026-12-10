@@ -1,27 +1,31 @@
 /**
  * `issueyard-mcp` (10 "The bridge"): `pair` gives this machine an agent key
  * on a server, which the member lets work in one or more workspaces; `serve`
- * is a stdio MCP server for one of them, which any MCP client starts.
+ * is a stdio MCP server for one of them, which any MCP client starts, and
+ * offers `iy_pair` while the machine isn't paired for it.
  */
-import { createInterface } from "node:readline";
 import {
-  agentCrypto,
   AgentClient,
-  claimPairing,
-  CLIENT_NAME,
-  CLIENT_VERSION,
   apiBase,
-  fingerprint,
   loadConnections,
   loadWorkspace,
   pairedWorkspaces,
-  pollPairing,
   refreshWorkspaces,
-  saveConnection,
   updateRequired,
   type StoreOptions,
 } from "../../agent-client/src/index.js";
-import { serveStdio } from "./serve.js";
+import {
+  approveHint,
+  defaultLabel,
+  mcpServer,
+  openLink,
+  openPairing,
+  saveApproved,
+  waitForApproval,
+} from "./flow.js";
+import { CLIENTS, install, isClient } from "./install.js";
+import { PairingTools } from "./pairing-tools.js";
+import { clientTools, serveStdio } from "./serve.js";
 
 type Flags = Record<string, string | true>;
 
@@ -52,122 +56,161 @@ const text = (flags: Flags, name: string) => {
 };
 
 const USAGE = `Usage:
-  issueyard-mcp pair <server URL>
-  issueyard-mcp serve [--workspace <slug>] [--project <key>] [--label <text>]`;
+  issueyard-mcp pair <server URL> [--code <CODE>] [--label <text>]
+                     [--install claude|codex|cursor] [--scope user|project]
+                     [--workspace <slug>] [--project <key>] [--no-open] [--json]
+  issueyard-mcp serve [--workspace <slug>] [--project <key>] [--label <text>] [--server <URL>]`;
 
-async function ask(question: string): Promise<string> {
-  const lines = createInterface({ input: process.stdin, terminal: false });
-  process.stderr.write(question);
-  for await (const line of lines) {
-    lines.close();
-    return line.trim();
-  }
-  return "";
+/** The desktop app's Switchboard, which `serve` pairs with when it names no server. */
+const DEFAULT_SERVER = "http://127.0.0.1:7879";
+
+type BridgeEvent = { event: string; [field: string]: unknown };
+
+/** Human text on stderr; with `--json`, one event per line on stdout and nothing else there. */
+function reporter(json: boolean) {
+  const say = (line: string) => process.stderr.write(`${line}\n`);
+  const emit = (event: BridgeEvent) => {
+    if (json) process.stdout.write(`${JSON.stringify(event)}\n`);
+  };
+  return {
+    json,
+    say,
+    emit,
+    fail(message: string, code = 1): number {
+      say(message);
+      emit({ event: "failed", message });
+      return code;
+    },
+  };
 }
+
+const describe = (
+  workspaces: { name: string; slug: string; access: string }[],
+) =>
+  workspaces
+    .map(
+      (workspace) =>
+        `${workspace.name} (${workspace.slug}, ${workspace.access})`,
+    )
+    .join(", ");
 
 async function pair(
   url: string | undefined,
   flags: Flags,
   options: StoreOptions,
 ): Promise<number> {
-  if (!url) {
-    process.stderr.write(`${USAGE}\n`);
-    return 2;
-  }
+  const out = reporter(flags.json === true);
+  if (!url) return out.fail(USAGE, 2);
+  const client = text(flags, "install");
+  const scope = text(flags, "scope") ?? "user";
+  if (client !== undefined && !isClient(client))
+    return out.fail("--install takes claude, codex or cursor.", 2);
+  if (scope !== "user" && scope !== "project")
+    return out.fail("--scope takes user or project.", 2);
+  if (client === "codex" && scope === "project")
+    return out.fail(
+      "Codex reads MCP servers from your user configuration only: leave out --scope project.",
+      2,
+    );
   let base: string;
   try {
     base = apiBase(url);
   } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
-    return 1;
+    return out.fail((error as Error).message);
   }
   const outdated = await updateRequired(url);
-  if (outdated) {
-    process.stderr.write(`${outdated}\n`);
+  if (outdated) return out.fail(outdated);
+  out.say(`Pairing with ${new URL(base).origin}`);
+  const label =
+    text(flags, "label")?.trim().slice(0, 80) ||
+    defaultLabel(client ? CLIENTS[client] : undefined);
+  const opened = await openPairing(url, { code: text(flags, "code"), label });
+  if ("error" in opened) return out.fail(opened.error);
+  const { started } = opened;
+  if (started) {
+    out.emit({
+      event: "started",
+      pairingId: opened.pairingId,
+      code: started.code,
+      expiresAt: started.expiresAt,
+      approveUrl: started.link,
+    });
+    out.say(`Pairing code: ${started.code}`);
+    out.say(approveHint(started));
+  }
+  out.emit({
+    event: "fingerprint",
+    fingerprint: opened.fingerprint,
+    pairingId: opened.pairingId,
+  });
+  out.say(
+    `This agent's key fingerprint is ${opened.fingerprint}. Check that Issueyard shows the same before you approve.`,
+  );
+  if (started?.link && flags["no-open"] !== true) openLink(started.link);
+  out.say("Waiting for approval in Issueyard (Settings → Your agents)…");
+  const poll = await waitForApproval(url, opened.pairingId, {
+    intervalMs: Number(text(flags, "poll-ms") ?? 2000),
+  });
+  if (poll.status === "rejected")
+    return out.fail("The member rejected this pairing.");
+  if (poll.status !== "approved")
+    return out.fail(
+      started
+        ? "The pairing code expired. Run issueyard-mcp pair again."
+        : "The pairing code expired. Start a new pairing in Issueyard.",
+    );
+  const stored = await saveApproved(options, url, poll, opened.keys);
+  const granted = poll.workspaces;
+  const named = text(flags, "workspace");
+  const only = granted.length === 1 ? granted[0].slug : undefined;
+  const project = text(flags, "project");
+  const server = (workspace: string | undefined) =>
+    mcpServer({ workspace, project, configDir: options.configDir });
+  const config = { mcpServers: { issueyard: server(named ?? only) } };
+  out.emit({
+    event: "paired",
+    agentId: poll.agentId,
+    workspaces: granted.map(({ slug, name, access }) => ({
+      slug,
+      name,
+      access,
+    })),
+    keychain: stored.keychain,
+    path: stored.path,
+    config,
+  });
+  out.say(
+    `Paired. This agent may work in ${describe(granted)}. The key is ${stored.keychain ? "in the OS keychain" : `in ${stored.path}`}.`,
+  );
+  if (named && !granted.some((workspace) => workspace.slug === named))
+    out.say(
+      `Issueyard didn't grant this agent ${named}, so serve won't work there.`,
+    );
+  if (!client || !out.json) {
+    out.say(
+      `MCP configuration for a project (.mcp.json)${(named ?? only) ? "" : ", with <slug> replaced by the workspace the project uses"}:`,
+    );
+    if (!out.json) process.stdout.write(`${JSON.stringify(config, null, 2)}\n`);
+  }
+  if (!client) return 0;
+  const workspace = named ?? only ?? granted[0]?.slug;
+  if (!named && !only && workspace)
+    out.say(
+      `Adding the server with --workspace ${workspace}, the first workspace granted. Change --workspace in ${CLIENTS[client]}'s configuration for another.`,
+    );
+  try {
+    await install(client, scope, server(workspace));
+  } catch (error) {
+    const message = (error as Error).message;
+    out.say(message);
+    out.emit({ event: "install_failed", client, message });
     return 1;
   }
-  process.stderr.write(`Pairing with ${new URL(base).origin}\n`);
-  const code = (
-    text(flags, "code") ?? (await ask("Pairing code from issueyard: "))
-  ).toUpperCase();
-  const { crypto, keys } = await agentCrypto();
-  process.stderr.write(
-    `This agent's key fingerprint is ${fingerprint(crypto.did)}. Check that issueyard shows the same before you approve.\n`,
+  out.emit({ event: "installed", client, scope });
+  out.say(
+    `Added issueyard to ${CLIENTS[client]} (${scope} scope). Restart ${CLIENTS[client]}, or reload its MCP servers, to load it.`,
   );
-  const claimed = await claimPairing(url, {
-    code,
-    did: crypto.did,
-    client: CLIENT_NAME,
-    clientVersion: CLIENT_VERSION,
-  }).catch(() => ({ error: `Can't reach ${url}.`, status: 0 }));
-  if ("error" in claimed) {
-    process.stderr.write(`${claimed.error}\n`);
-    return 1;
-  }
-  process.stderr.write(
-    "Waiting for approval in issueyard (Settings → Agents)…\n",
-  );
-  const interval = Number(text(flags, "poll-ms") ?? 2000);
-  const deadline = Date.now() + 10 * 60 * 1000;
-  for (;;) {
-    const poll = await pollPairing(url, claimed.pairingId).catch(() => ({
-      status: "pending" as const,
-    }));
-    if (poll.status === "approved") {
-      const stored = await saveConnection(
-        options,
-        {
-          serverUrl: url,
-          agentId: poll.agentId,
-          address: poll.address,
-          workspaces: poll.workspaces,
-          pairedAt: new Date().toISOString(),
-        },
-        keys,
-      );
-      const first = poll.workspaces.at(0);
-      const project = first?.projects.at(0)?.key;
-      const config = {
-        mcpServers: {
-          issueyard: {
-            command: "npx",
-            args: [
-              "-y",
-              "issueyard-mcp",
-              "serve",
-              "--workspace",
-              first?.slug ?? "<slug>",
-              ...(project ? ["--project", project] : []),
-            ],
-          },
-        },
-      };
-      const names = poll.workspaces
-        .map(
-          (workspace) =>
-            `${workspace.name} (${workspace.slug}, ${workspace.access})`,
-        )
-        .join(", ");
-      process.stderr.write(
-        `Paired. This agent may work in ${names}. The key is ${stored.keychain ? "in the OS keychain" : `in ${stored.path}`}.\nAdd this to the project's MCP configuration (.mcp.json)${poll.workspaces.length > 1 ? ", with --workspace naming the workspace the project uses" : ""}:\n`,
-      );
-      process.stdout.write(`${JSON.stringify(config, null, 2)}\n`);
-      return 0;
-    }
-    if (
-      poll.status === "rejected" ||
-      poll.status === "expired" ||
-      Date.now() > deadline
-    ) {
-      process.stderr.write(
-        poll.status === "rejected"
-          ? "The member rejected this pairing.\n"
-          : "The pairing code expired. Start a new pairing in issueyard.\n",
-      );
-      return 1;
-    }
-    await new Promise((resolve) => setTimeout(resolve, interval));
-  }
+  return 0;
 }
 
 /** The paired workspace `slug` names, asking each server again when none lists it. */
@@ -185,21 +228,56 @@ async function findWorkspace(options: StoreOptions, slug: string) {
 }
 
 async function serve(flags: Flags, options: StoreOptions): Promise<number> {
+  const context = {
+    project: text(flags, "project"),
+    label: text(flags, "label")?.slice(0, 80),
+  };
+  const named = text(flags, "workspace");
+  const server = text(flags, "server") ?? DEFAULT_SERVER;
+  let origin: string;
+  try {
+    origin = new URL(apiBase(server)).origin;
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    return 1;
+  }
+  // Pairing again would replace this machine's key for the server, and with
+  // it the agent's other workspaces, so iy_pair is only for a server without one.
+  const hasKey = loadConnections(options).some(
+    (connection) => new URL(connection.serverUrl).origin === origin,
+  );
+  const pairing = async (reason: string) => {
+    process.stderr.write(
+      `${reason} Serving iy_pair, which pairs this machine with ${server}.\n`,
+    );
+    await serveStdio(
+      new PairingTools({
+        server,
+        options,
+        workspace: named,
+        open: flags["no-open"] !== true,
+        pollMs: Number(text(flags, "poll-ms") ?? 2000),
+        context,
+      }),
+    );
+    return 0;
+  };
   const paired = pairedWorkspaces(options);
-  const slug =
-    text(flags, "workspace") ?? (paired.length === 1 ? paired[0] : undefined);
+  if (paired.length === 0)
+    return pairing("This machine isn't paired with Issueyard yet.");
+  const slug = named ?? (paired.length === 1 ? paired[0] : undefined);
   if (!slug) {
     process.stderr.write(
-      paired.length === 0
-        ? "This machine isn't paired with a workspace. Run issueyard-mcp pair first.\n"
-        : `This agent may work in ${paired.join(", ")}: name one with --workspace.\n`,
+      `This agent may work in ${paired.join(", ")}: name one with --workspace.\n`,
     );
     return 2;
   }
   const found = await findWorkspace(options, slug);
   if (!found) {
+    if (!hasKey)
+      return pairing(`This machine's agents may not work in ${slug}.`);
     process.stderr.write(
-      `This machine's agents may not work in ${slug}. Add the workspace to the agent in Settings → Your agents, or run issueyard-mcp pair.\n`,
+      `This machine's agent for ${origin} may not work in ${slug}. Add the workspace to the agent in Settings → Your agents; it needs no new pairing.\n`,
     );
     return 2;
   }
@@ -213,10 +291,7 @@ async function serve(flags: Flags, options: StoreOptions): Promise<number> {
     found.connection,
     found.workspace,
   );
-  await serveStdio(client, {
-    project: text(flags, "project"),
-    label: text(flags, "label")?.slice(0, 80),
-  });
+  await serveStdio(clientTools(client, context));
   return 0;
 }
 

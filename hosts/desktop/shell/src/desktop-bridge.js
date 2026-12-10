@@ -5,6 +5,13 @@
   // The click handlers of shown notifications, by id; the newest 100 are kept.
   const clicks = new Map();
   let lastNotification = 0;
+  // The page's handler of `issueyard://` links; the latest one registered.
+  let deepLinkHandler = null;
+  const takeDeepLinks = async () => {
+    if (!deepLinkHandler) return;
+    const links = await window.__TAURI_INTERNALS__.invoke("take_deep_links");
+    for (const link of links) deepLinkHandler?.(link);
+  };
   window.phDesktop = {
     openExternal: (url) =>
       window.__TAURI_INTERNALS__.invoke("open_external", { url }),
@@ -31,5 +38,25 @@
       clicks.delete(id);
       onClick?.();
     },
+    // Issueyard's agent pairing (PATCHES.md).
+    bridgeCommand: () => window.__TAURI_INTERNALS__.invoke("bridge_command"),
+    connectAgent: ({ server, code, client, workspace }) =>
+      window.__TAURI_INTERNALS__.invoke("connect_agent", {
+        server,
+        code,
+        client,
+        workspace: workspace ?? null,
+      }),
+    connectAgentResult: (id) =>
+      window.__TAURI_INTERNALS__.invoke("connect_agent_result", { id }),
+    // Links that came before the handler, then each as it comes.
+    onDeepLink: (handler) => {
+      deepLinkHandler = handler;
+      void takeDeepLinks();
+      return () => {
+        if (deepLinkHandler === handler) deepLinkHandler = null;
+      };
+    },
+    deepLinkArrived: () => void takeDeepLinks(),
   };
 })();
