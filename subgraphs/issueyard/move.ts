@@ -1,19 +1,21 @@
 /**
  * Owner: lane L7b. Moving a workspace to a cloud home (02 "Moving a workspace
  * to a cloud home"; 18 `moveWorkspace`). One phase per call; the owner's
- * Connect makes the calls and carries the drives in between.
+ * Connect makes the calls, and the desktop's Switchboard carries the drives.
  *
  * - `PREPARE`, on the cloud: checks the account, returns the identity that
  *   `SET_SWITCHBOARD` names and, once the replicated workspace has arrived,
  *   reserves its slug and protects its drives. Calling it again is how the
  *   arrival is noticed.
- * - `FREEZE`, on the desktop: sets the `moving` flag.
+ * - `FREEZE`, on the desktop: sets the `moving` flag and adds a `move:`
+ *   remote per drive that pushes it to the cloud.
  * - `FINALIZE`, on the cloud once `SET_SWITCHBOARD` has replicated: rebuilds
  *   the private tables and takes ownership. On the desktop, after the same
- *   operation: adds the cloud to the bots roster and becomes its replica.
+ *   operation: adds the cloud to the bots roster, becomes its replica and
+ *   removes the `move:` remotes.
  * - `CANCEL`, before `SET_SWITCHBOARD`: undoes `PREPARE` or `FREEZE`.
  */
-import { setGrant, type Action } from "document-model";
+import { setGrant } from "document-model";
 import { Account } from "../../document-models/account/index.js";
 import {
   dropSlug,
@@ -44,7 +46,7 @@ import {
 } from "./admin.js";
 import { fail, forbidden, invalid, notFound } from "./errors.js";
 import { forgetWorkspace } from "./move-forget.js";
-import { attachReplica } from "./replicas.js";
+import { attachReplica, collectionOf } from "./replicas.js";
 import { syncOwnedNow } from "./roster-sync.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import type {
@@ -283,6 +285,73 @@ async function requireSettled(
     );
 }
 
+/**
+ * The remote that carries a drive to the cloud: one per drive, so a retry
+ * finds it, named by its workspace, so a cancel or the handover finds every
+ * carrier the move added, including one for a drive removed during the freeze.
+ */
+const carrierPrefix = (workspaceId: string) => `move:${workspaceId}:`;
+const carrierName = (workspaceId: string, driveId: string) =>
+  `${carrierPrefix(workspaceId)}${driveId}`;
+
+/**
+ * The carrier sends this Switchboard's bearer token, which the cloud admits
+ * as the owner (15 "Move a workspace to a cloud home", step 8). A desktop
+ * Switchboard is signed in as its device's account, so only that account's
+ * own move can be carried.
+ */
+function requireCarrier(context: AdminContext): void {
+  const own = context.host.address?.toLowerCase();
+  if (!own)
+    fail(
+      "MOVE_NOT_READY",
+      "This Switchboard isn't signed in, so it can't carry the workspace to the cloud home.",
+    );
+  if (own !== context.caller) forbidden("local account");
+}
+
+/**
+ * Step 3: a remote per drive on the cloud's GraphQL endpoint. The cloud holds
+ * none of the drive yet, and the topology run saw such a remote hold every
+ * document back until it knew the peer's manifest. This Switchboard's own
+ * manifest stands in for the cloud's: both run the same release (15 "Move a
+ * workspace to a cloud home", step 1).
+ */
+async function carryDrives(
+  host: SubgraphHost,
+  cloudOrigin: string,
+  workspaceId: string,
+  driveIds: string[],
+) {
+  const sync = host.syncManager;
+  const url = `${cloudOrigin}/graphql`;
+  for (const driveId of driveIds) {
+    const name = carrierName(workspaceId, driveId);
+    const known = sync.list().find((remote) => remote.meta.name === name);
+    const knownUrl = (
+      known?.meta.channelConfig.parameters as { url?: unknown } | undefined
+    )?.url;
+    if (known && knownUrl === url) continue;
+    if (known) await sync.remove(name);
+    await sync.add(
+      name,
+      collectionOf(driveId),
+      { type: "gql", parameters: { url } },
+      undefined,
+      undefined,
+      undefined,
+      sync.localManifest(),
+    );
+  }
+}
+
+async function uncarryWorkspace(host: SubgraphHost, workspaceId: string) {
+  const prefix = carrierPrefix(workspaceId);
+  for (const remote of host.syncManager.list())
+    if (remote.meta.name.startsWith(prefix))
+      await host.syncManager.remove(remote.meta.name);
+}
+
 async function freeze(
   context: AdminContext,
   host: SubgraphHost,
@@ -292,14 +361,11 @@ async function freeze(
   const { state } = await workspaceOf(context, args.workspaceId);
   await requireOwner(context, state);
   const origin = peerOrigin(context, args.peerUrl, true);
+  requireCarrier(context);
+  const drives = (await drivesOf(context, args.workspaceId, state)).all;
   const db = await sharing();
   const known = await moveOf(db, args.workspaceId);
-  if (known?.state !== "moving")
-    await requireSettled(
-      host,
-      state,
-      (await drivesOf(context, args.workspaceId, state)).all,
-    );
+  if (known?.state !== "moving") await requireSettled(host, state, drives);
   await saveMove(db, {
     workspaceId: args.workspaceId,
     targetUrl: origin,
@@ -307,6 +373,7 @@ async function freeze(
     startedAt: known?.startedAt ?? context.now(),
   });
   setWorkspaceMoving(args.workspaceId, true);
+  await carryDrives(host, origin, args.workspaceId, drives);
   return status("FREEZE");
 }
 
@@ -315,6 +382,7 @@ const handedOver = (state: WorkspaceState, hostKey: string) =>
 
 async function cancel(
   context: AdminContext,
+  host: SubgraphHost,
   args: Args,
 ): Promise<MoveStatusRow> {
   const db = await sharing();
@@ -330,6 +398,7 @@ async function cancel(
     moveFinal();
   if (!row) return status("CANCEL");
   if (row.state === "moving") {
+    await uncarryWorkspace(host, args.workspaceId);
     await clearMove(db, args.workspaceId);
     setWorkspaceMoving(args.workspaceId, false);
     await numberWaitingIssues();
@@ -463,6 +532,7 @@ async function demote(
   const drives = await drivesOf(context, args.workspaceId, state);
   for (const driveId of drives.all)
     await attachReplica(context, host, { ownerUrl, driveId });
+  await uncarryWorkspace(host, args.workspaceId);
   await forgetWorkspace({
     workspaceId: args.workspaceId,
     slug: state.slug,
@@ -487,6 +557,6 @@ export function moveWorkspace(
     case "FINALIZE":
       return finalize(context, host, args);
     case "CANCEL":
-      return cancel(context, args);
+      return cancel(context, host, args);
   }
 }

@@ -43,8 +43,6 @@ function entry(
 ) {
   const local = new FakeIndexApi();
   const cloud = new FakeIndexApi();
-  const carried: string[][] = [];
-  const uncarried: string[][] = [];
   const signed: unknown[] = [];
   const doc = workspace({ name: "Acme" });
   const props = {
@@ -55,20 +53,13 @@ function entry(
     localKey: "did:key:bot" as string | undefined,
     local: local as FakeIndexApi | undefined,
     apiFor: () => cloud,
-    driveIds: ["drive-1"],
     sign: async (identity: unknown) => {
       signed.push(identity);
-    },
-    carry: async (_url: string, ids: readonly string[]) => {
-      carried.push([...ids]);
-    },
-    uncarry: async (ids: readonly string[]) => {
-      uncarried.push([...ids]);
     },
     ...overrides,
   };
   render(<MoveWorkspaceEntry {...props} />);
-  return { local, cloud, carried, uncarried, signed };
+  return { local, cloud, signed };
 }
 
 describe("Settings → Workspace → Move workspace", () => {
@@ -93,7 +84,7 @@ describe("Settings → Workspace → Move workspace", () => {
   // AC 04-16, AC 12-19
   it("names the cloud home and what must be connected again, then runs the phases in order and asks once more before the handover", async () => {
     const user = userEvent.setup();
-    const { local, cloud, carried, signed } = entry();
+    const { local, cloud, signed } = entry();
     await user.click(screen.getByRole("button", { name: t("move.open") }));
     expect(screen.getByText(t("move.dialog.reconnect"))).toBeTruthy();
     expect(screen.getAllByText(/home\.test/).length).toBeGreaterThan(0);
@@ -107,7 +98,6 @@ describe("Settings → Workspace → Move workspace", () => {
       "PREPARE",
     ]);
     expect(local.moveFake.phases.map((p) => p.phase)).toEqual(["FREEZE"]);
-    expect(carried).toEqual([["drive-1"]]);
     expect(signed).toEqual([]);
 
     await user.click(
@@ -129,9 +119,20 @@ describe("Settings → Workspace → Move workspace", () => {
   });
 
   // AC 04-16
-  it("cancels on both Switchboards before the handover", async () => {
+  it("cancels on both Switchboards before the handover, the desktop first", async () => {
     const user = userEvent.setup();
-    const { local, cloud, uncarried, signed } = entry();
+    const { local, cloud, signed } = entry();
+    const order: string[] = [];
+    for (const [name, api] of [
+      ["desktop", local],
+      ["cloud", cloud],
+    ] as const) {
+      const record = api.moveFake.moveWorkspace;
+      api.moveFake.moveWorkspace = (input) => {
+        if (input.phase === "CANCEL") order.push(name);
+        return record(input);
+      };
+    }
     await user.click(screen.getByRole("button", { name: t("move.open") }));
     await user.click(
       screen.getByRole("button", { name: t("move.dialog.start") }),
@@ -145,7 +146,7 @@ describe("Settings → Workspace → Move workspace", () => {
     );
     expect(cloud.moveFake.phases.at(-1)?.phase).toBe("CANCEL");
     expect(local.moveFake.phases.at(-1)?.phase).toBe("CANCEL");
-    expect(uncarried).toEqual([["drive-1"]]);
+    expect(order).toEqual(["desktop", "cloud"]);
     expect(signed).toEqual([]);
   });
 

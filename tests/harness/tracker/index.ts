@@ -85,6 +85,10 @@ export type TrackerOptions = {
   /** Replaces entries of the project's own package, such as the seeded ones. */
   package?: { subgraphs?: string; processors?: string };
   keypairPath?: string;
+  /** Another Switchboard's double, so one identity is trusted by both; the caller stops it. */
+  renown?: RenownDouble;
+  /** The wallet the Switchboard signs in as: `bot` for a hosted one, the device's account for a desktop. */
+  signInAs?: string;
 };
 
 const CREATE_WORKSPACE = `mutation ($name: String!, $slug: String!) {
@@ -101,10 +105,10 @@ function failed(step: string, result: GraphQLResult): never {
 export async function startTracker(
   options: TrackerOptions = {},
 ): Promise<Tracker> {
-  const renown = await RenownDouble.start();
+  const renown = options.renown ?? (await RenownDouble.start());
   const switchboard = await startTestSwitchboard({
     renown,
-    signInAs: "bot",
+    signInAs: options.signInAs ?? "bot",
     auth: {
       enabled: true,
       resolveIdentity: true,
@@ -275,7 +279,7 @@ export async function startTracker(
     },
     async stop() {
       await switchboard.stop();
-      await renown.stop();
+      if (!options.renown) await renown.stop();
     },
   };
 }

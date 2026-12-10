@@ -1,7 +1,7 @@
 // Moving a workspace from a desktop to the cloud home, across processes (02
 // "Moving a workspace to a cloud home", 04): the phases of `moveWorkspace` on
-// the hosted Switchboard and on desktop A, with the owner's Connect carrying
-// the drive to the cloud between them. Afterwards the cloud is the bot, the
+// the hosted Switchboard and on desktop A, whose `FREEZE` carries the drive to
+// the cloud. Afterwards the cloud is the bot, the
 // desktop is a replica that signs nothing as the bot, and the next issue is
 // numbered by the cloud.
 import { describe, expect, it } from "vitest";
@@ -26,7 +26,8 @@ import { REPLICATION_MS } from "./replica-steps.ts";
 // and fixed: the issue index's concurrent instances inserted a project's
 // statuses twice (statuses_pk), see processors/issue-index/processor.ts. A
 // second remote on a drive the cloud doesn't hold also holds every document
-// until the remote knows the peer's manifest, which `carry` passes in. When
+// until the remote knows the peer's manifest, which the desktop's `FREEZE`
+// passes in. When
 // the push is applied once, these tests fail as `it.fails` and the marker
 // comes off; they then prove 02-11 and 04-16 across processes. The desktop's
 // half of the move runs in tests/api/move-freeze.test.ts and the screens in
@@ -92,8 +93,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         await new Promise((resolve) => setTimeout(resolve, 8_000));
         expect(await keyOf(a.url, waiting)).toBeFalsy();
 
-        // 3. Connect carries the drive to the cloud.
-        await move.carry(owner.peer, `${world.homeUrl}/graphql`, driveId);
+        // 3. The desktop's FREEZE carries the drive to the cloud.
         const arrived = await eventually(
           "the workspace's issues on the cloud",
           async () => {
@@ -295,11 +295,6 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         await move.phase(world, world.homeUrl, workspaceId, "PREPARE", a.url);
         await move.phase(world, a.url, workspaceId, "FREEZE", world.homeUrl);
         const waiting = await write("during the freeze");
-        const carried = await move.carry(
-          owner.peer,
-          `${world.homeUrl}/graphql`,
-          driveId,
-        );
         await eventually(
           "the copy on the cloud",
           async () => {
@@ -312,15 +307,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
           REPLICATION_MS,
         );
 
-        await owner.peer.syncManager.remove(carried);
-        const cancelledCloud = await move.phase(
-          world,
-          world.homeUrl,
-          workspaceId,
-          "CANCEL",
-          a.url,
-        );
-        expect(cancelledCloud.errors).toBeUndefined();
+        // The desktop first: its CANCEL removes the carrying remotes, so the cloud's deletion of its copy stays there.
         const cancelled = await move.phase(
           world,
           a.url,
@@ -329,6 +316,14 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
           world.homeUrl,
         );
         expect(cancelled.errors).toBeUndefined();
+        const cancelledCloud = await move.phase(
+          world,
+          world.homeUrl,
+          workspaceId,
+          "CANCEL",
+          a.url,
+        );
+        expect(cancelledCloud.errors).toBeUndefined();
 
         const info = await steps.appKeyOf(a);
         const state = await steps.readGlobal<{
