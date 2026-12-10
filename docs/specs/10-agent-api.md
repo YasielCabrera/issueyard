@@ -206,7 +206,7 @@ Writes return the updated summary, so agents don't need a follow-up read. The `d
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `iy_comment_add` | `issue`, `body` (≤20,000), `parentCommentId?`, `internal?` (true) | `ADD_COMMENT`. Internal comments never leave Issueyard. With `internal: false` on a GitHub-linked issue, the comment syncs to the GitHub issue like the member's own ([GitHub](08-github-sync.md#comments-outbound)), which needs "may post to GitHub" ([Limits on agents](#limits-on-agents)). |
+| `iy_comment_add` | `issue`, `body` (≤20,000), `parentCommentId?`, `internal?` (true) | `ADD_COMMENT`. Returns the new comment as `comment {id, createdAt}` beside `issue`; its `id` is the `parentCommentId` of a reply and the `commentId` of `iy_comment_edit`. A `parentCommentId` that names a reply attaches the new reply to that reply's top-level comment ([issues](05-issues.md#comments)). Internal comments never leave Issueyard. With `internal: false` on a GitHub-linked issue, the comment syncs to the GitHub issue like the member's own ([GitHub](08-github-sync.md#comments-outbound)), which needs "may post to GitHub" ([Limits on agents](#limits-on-agents)). |
 | `iy_comment_edit` | `issue`, `commentId`, `body` | `EDIT_COMMENT`, only on comments this agent key wrote. |
 
 #### Labels
@@ -226,7 +226,7 @@ Plan behavior is in [plans](07-plans.md).
 | `iy_plan_history` | `plan`, `before?`, `limit?` (default 20, ≤200) | Revisions newest first: number, author, time, title, size change, `restoredFrom`. |
 | `iy_plan_create` | `issue`, `title`, `body?`, `attachments?` | A new Draft plan. Waits up to 2 seconds for the plan number and may return a provisional ref. |
 | `iy_plan_update` | `plan`, `expectedRevision` (`plan.revisionId` from `iy_plan_get`), `title?`, `body?` or `edits?` (≤50), `status?` (`active`, `archived`), `reviewStatus?` (`draft`, `ready`), `resolveCommentIds?` (≤100), `attachments?` | `UPDATE_PLAN` with every rule in [plans](07-plans.md#update_plan-is-a-compare-and-set). `expectedRevision` is checked exactly. The bridge generates `revisionId`. |
-| `iy_plan_comment` | `plan`, `body`, `parentCommentId?`, `quote?` | A whole-plan comment, an anchored comment (`quote` is Markdown source copied exactly, occurring once), or a reply. The anchor comes from `anchorFromSourceQuote` on the current body. |
+| `iy_plan_comment` | `plan`, `body`, `parentCommentId?`, `quote?` | A whole-plan comment, an anchored comment (`quote` is Markdown source copied exactly, occurring once), or a reply. The anchor comes from `anchorFromSourceQuote` on the current body. Returns the new comment as `comment {id, createdAt}` beside `plan`; its `id` is the `parentCommentId` of a reply and, for a top-level comment, a `resolveCommentIds` entry of `iy_plan_update` and the `commentId` of `iy_plan_reopen_comment`. |
 | `iy_plan_reopen_comment` | `plan`, `commentId` | `REOPEN_PLAN_COMMENT`. Reopening an open comment succeeds. |
 
 #### Attachments
@@ -319,7 +319,7 @@ A row the commit's result settled is `final` or gone, so a `pending` row of a co
 
 Every result follows one rule, so a client reads every tool the same way:
 
-- A tool about one issue or one plan nests it under `issue` or `plan`, with its detail fields inside that object: `iy_issue_get` returns `{issue: {…summary, description, relations, links, attachments, comments, activity}, activityNextBefore?}`, and `iy_plan_get` returns `{plan: {…summary, body, attachments, comments}, failedWrites}`, or `{revision: {plan {id, ref}, number, title, body}}` when it reads one revision. Comment writes return the issue they changed under `issue`, and `iy_label_create` returns its label under `label`.
+- A tool about one issue or one plan nests it under `issue` or `plan`, with its detail fields inside that object: `iy_issue_get` returns `{issue: {…summary, description, relations, links, attachments, comments, activity}, activityNextBefore?}`, and `iy_plan_get` returns `{plan: {…summary, body, attachments, comments}, failedWrites}`, or `{revision: {plan {id, ref}, number, title, body}}` when it reads one revision. Issue comment writes return the issue they changed under `issue`, and `iy_plan_comment` returns its plan under `plan`; `iy_comment_add` and `iy_plan_comment` also return the comment they added under `comment` (`{id, createdAt}`). `iy_label_create` returns its label under `label`.
 - A list uses a plural key: `issues`, `plans`, `revisions`, `workspaces`, `projects`, `statuses`.
 - A write adds `applied` and `failed` at the top level, beside the object it changed.
 - `iy_workspace_get` and `iy_project_get` describe the session's workspace and one project, so their fields are the top level.
@@ -513,6 +513,7 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 57. [M4] An `iy_issue_create_many` call with N items takes N writes from the writes bucket. With fewer left, it returns `rate_limited` with `bucket: "writes"` and prepares nothing. A call without `_meta["issueyard/sign-many"]` returns `invalid_input` that says to update Issueyard, takes no write and prepares nothing.
 58. [M4] `iy_issue_relate {kind: "blocked_by"}` whose target is archived, or in an archived project, returns `denied: archived` and writes nothing, and so does `relates` from an issue to an archived one. An `iy_issue_create` whose `relations` name an archived target returns `denied: archived` with that item's `index` and creates nothing. Removing a relation stored on an archived target, with the other issue as `issue`, removes it.
 60. [M4] A bridge whose session workspace is `read-only`, for a key with `issues` access in a second workspace, lists the write tools, and a write with `workspace: "<second slug>"` succeeds. The same write without `workspace` returns `denied: access_level`, whose message names the read-only workspace and says to pass `workspace: "<second slug>"`. The workspaces the bridge stores at pairing and on refresh leave out a restricted project the agent's member may not read.
+61. [M4] `iy_comment_add` returns `comment {id, createdAt}` beside `issue`. That `id` works as `parentCommentId` in a second `iy_comment_add`, which adds a reply to it, and as `commentId` in `iy_comment_edit`, which changes its body. The reply's own `id` as `parentCommentId` adds a reply to the same top-level comment. `iy_plan_comment` returns `comment {id, createdAt}` beside `plan`, and that `id` works as `parentCommentId` in a reply.
 
 ## Later
 

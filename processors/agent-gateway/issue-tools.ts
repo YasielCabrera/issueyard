@@ -1661,22 +1661,24 @@ async function commentAdd(ctx: Ctx, args: Args): Promise<Perform> {
   });
   if (posting) return fail(posting);
   const parentId = str(args.parentCommentId);
-  if (
-    parentId &&
-    !context.issue.state.comments.some(
-      (comment) => comment.id === parentId && !comment.deletedAt,
-    )
-  )
+  const parent = parentId
+    ? context.issue.state.comments.find(
+        (comment) => comment.id === parentId && !comment.deletedAt,
+      )
+    : undefined;
+  if (parentId && !parent)
     return fail(
       toolError("COMMENT_NOT_FOUND", { kind: "comment", ref: parentId }),
     );
+  const comment = { id: generateId(), createdAt: now() };
   const action = Issue.actions.addComment({
-    id: generateId(),
+    id: comment.id,
     body: str(args.body)!,
-    parentId: parentId ?? null,
+    // Replying to a reply attaches to its top-level comment (05 "Comments").
+    parentId: parent ? (parent.parentId ?? parent.id) : null,
     internal,
     actorLabel: ctx.session.label ?? null,
-    at: now(),
+    at: comment.createdAt,
   });
   return prepare(
     ctx,
@@ -1684,7 +1686,7 @@ async function commentAdd(ctx: Ctx, args: Args): Promise<Perform> {
     args,
     onDocument(context.issue.id, [action]),
     {
-      extra: { issueId: context.issue.id },
+      extra: { issueId: context.issue.id, comment },
     },
   );
 }
