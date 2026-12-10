@@ -21,6 +21,7 @@ import {
   joinElection,
   permission,
   remember,
+  showNotification,
   toShow,
 } from "./desktop.js";
 import { lineOf, type NameSource } from "./format.js";
@@ -159,21 +160,15 @@ async function notify(api: InboxApi, workspaceId: string, live: Live) {
     const { show, newest } = toShow(workspaceId, page.rows, chosen, new Date());
     remember(workspaceId, newest);
     if (show.length === 0) return;
-    const open = (href: string, n: Notification) => {
-      n.onclick = () => {
-        window.focus();
-        live.go(href);
-        n.close();
-      };
-    };
     if (isBurst(show)) {
-      const n = new Notification(
+      showNotification(
         t("inbox.desktop.burst", {
           count: show.length,
           workspace: target.name,
         }),
+        {},
+        () => live.go(`/${target.slug}/inbox`),
       );
-      open(`/${target.slug}/inbox`, n);
       return;
     }
     for (const item of show) {
@@ -184,11 +179,12 @@ async function notify(api: InboxApi, workspaceId: string, live: Live) {
         ? item.excerpt?.slice(0, 100)
         : null;
       const line = lineOf({ ...item, excerpt: null }, live.source);
-      const n = new Notification(title, {
-        body: excerpt ? `${line}: ${excerpt}` : line,
-        tag: item.id,
-      });
-      open(`/${target.slug}/inbox?item=${encodeURIComponent(item.id)}`, n);
+      showNotification(
+        title,
+        { body: excerpt ? `${line}: ${excerpt}` : line, tag: item.id },
+        () =>
+          live.go(`/${target.slug}/inbox?item=${encodeURIComponent(item.id)}`),
+      );
     }
   } catch {
     // The next change tries again.

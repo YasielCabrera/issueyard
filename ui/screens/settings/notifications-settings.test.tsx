@@ -132,3 +132,33 @@ describe("Auto-watch", () => {
     expect(s.document.state.global.settings.autoWatch).toBe(true);
   });
 });
+
+describe("Desktop notifications per host", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("in a browser that denied them, says to allow the site", () => {
+    vi.stubGlobal("Notification", { permission: "denied" });
+    render(<DesktopNotifications />);
+    expect(screen.getByText(t("settings.desktop.blocked"))).toBeTruthy();
+    expect(
+      screen
+        .getByLabelText(t("settings.desktop.device"))
+        .hasAttribute("disabled"),
+    ).toBe(true);
+  });
+
+  it("in the desktop app, turns on through the shell although the webview denies them", async () => {
+    vi.stubGlobal("Notification", { permission: "denied" });
+    vi.stubGlobal("phDesktop", { notify: () => Promise.resolve() });
+    render(<DesktopNotifications />);
+    expect(screen.queryByText(t("settings.desktop.blocked"))).toBeNull();
+    expect(
+      screen.getByText(t("settings.desktop.device.descriptionApp")),
+    ).toBeTruthy();
+    const device = screen.getByLabelText(t("settings.desktop.device"));
+    act(() => device.click());
+    await waitFor(() =>
+      expect(device.getAttribute("aria-checked")).toBe("true"),
+    );
+  });
+});

@@ -5,6 +5,7 @@ import { t } from "../../strings/index.js";
 import {
   askPermission,
   deviceEnabled,
+  nativeNotifications,
   permission,
   setDeviceEnabled,
 } from "./desktop.js";
@@ -17,7 +18,7 @@ export function PromptBanner() {
     gone ||
     preferences["notifications.desktopPrompt"] === "dismissed" ||
     deviceEnabled() ||
-    permission() !== "default"
+    (permission() !== "default" && !nativeNotifications())
   )
     return null;
   const dismiss = () => {

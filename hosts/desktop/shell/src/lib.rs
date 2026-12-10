@@ -15,6 +15,7 @@ pub mod external;
 pub mod gate;
 pub mod identity;
 pub mod launch;
+pub mod notify;
 pub mod root;
 pub mod serve;
 pub mod settings;
@@ -414,6 +415,7 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
             external::open_external,
             backup::pick_backup_folder,
             backup::restart_stack,
+            notify::show_notification,
             gate::desktop_state,
             gate::pick_root,
             gate::save_renown_url,
