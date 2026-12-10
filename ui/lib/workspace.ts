@@ -386,12 +386,12 @@ export function notifyDriveChanged(driveId: string) {
 
 /**
  * The documents a drive holds, read from the drive's outgoing
- * relationships. On 6.3.0-dev.17 a workspace drive is a reactor-drive,
- * whose files are `drive/child` edges, and Connect can list them neither
- * through `find({ parentId })`, which follows only `child` edges, nor
- * through `drives.listNodes`, which needs a node source only the Switchboard
- * registers (Q29). The relationship subscription reports edges of every
- * type, so it keeps the listing current. Undefined until the first listing.
+ * relationships: `drive/child` edges with the document type in their
+ * metadata, or `child` edges without one, as the Switchboard reports a
+ * workspace drive's on 6.3.0-dev.20. `drives.listNodes` needs a node source
+ * only the Switchboard registers (Q29). The relationship subscription
+ * reports edges of every type, so it keeps the listing current. Undefined
+ * until the first listing.
  */
 export function useDriveFiles(driveId: string): FileNode[] | undefined {
   // The hook's client narrows the reads to the hooks' own; the full client
@@ -403,13 +403,16 @@ export function useDriveFiles(driveId: string): FileNode[] | undefined {
     const client = browserClient && getFullReactorClient();
     if (!client) return;
     let current = true;
+    // A `child` edge carries no type. The cache loads the listed documents
+    // anyway, in one `getMany`, and answers the next listing itself.
     const typeOf = async (ids: string[]) => {
-      const types = new Map<string, string>();
-      for (const id of ids) {
-        const document = await client.get(id).catch(() => undefined);
-        if (document) types.set(id, document.header.documentType);
-      }
-      return types;
+      const documents = await getDocuments(ids).catch(() => []);
+      return new Map(
+        documents.map((document) => [
+          document.header.id,
+          document.header.documentType,
+        ]),
+      );
     };
     const load = async () => {
       const edges: DriveEdge[] = [];
