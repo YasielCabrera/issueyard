@@ -16,4 +16,4 @@ Upstream tracks the defect as T-331 in the powerhouse-cf project. When a `ph-des
 
 Dropping the fork also drops the macOS tray template, and the tray goes back to the full-colour app icon. Before you delete the folder, ask upstream for a tray-icon field in `app.json`, or keep the fork for the tray alone.
 
-Dropping the fork also drops the backup's two commands, and with them **Back up now**. Before you delete the folder, ask upstream for a restart command, or keep the fork for the backup.
+Dropping the fork also drops the backup's two commands, and with them **Back up now** and the restore, which uses the same two. Before you delete the folder, ask upstream for a restart command, or keep the fork for the backup and the restore.

@@ -3,7 +3,13 @@ import {
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { useRouterState } from "@tanstack/react-router";
-import { Download, HardDriveDownload } from "lucide-react";
+import {
+  Archive,
+  Download,
+  FolderOpen,
+  HardDriveDownload,
+  History,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import packageJson from "../../../package.json" with { type: "json" };
 import { Button } from "../../components/ui/button.js";
@@ -19,9 +25,14 @@ import {
   backupStatus,
   type BackupCall,
   type BackupState,
+  type BackupSummary,
   desktopShell,
   type DesktopShell,
+  type ListedBackup,
   requestBackup,
+  requestRestore,
+  restoreStatus,
+  type RestoreState,
 } from "../../lib/desktop-backup.js";
 import { localSwitchboardOrigin } from "../../lib/first-run.js";
 import type { IndexApi, ServerInfo } from "../../lib/index-api.js";
@@ -50,6 +61,11 @@ export function AccountAboutRoute() {
       status: async () => backupStatus(origin, await token()),
       request: async (destination) =>
         requestBackup(origin, await token(), destination),
+      restoreStatus: async () => restoreStatus(origin, await token()),
+      checkRestore: async (source) =>
+        requestRestore(origin, await token(), source, true),
+      requestRestore: async (source) =>
+        requestRestore(origin, await token(), source, false),
     };
   }, [shell, origin, role, returnTo]);
   return <AccountAbout api={api} backup={backup} />;
@@ -74,6 +90,15 @@ export type BackupAccess = {
   returnTo: string;
   status: () => Promise<BackupCall<BackupState>>;
   request: (destination: string) => Promise<BackupCall<BackupState>>;
+  restoreStatus: () => Promise<BackupCall<RestoreState>>;
+  /** Checks a backup folder; writes nothing. */
+  checkRestore: (
+    source: string,
+  ) => Promise<BackupCall<{ backup: BackupSummary }>>;
+  /** Checks a backup folder again and asks for its restore at the next start. */
+  requestRestore: (
+    source: string,
+  ) => Promise<BackupCall<{ backup: BackupSummary }>>;
 };
 
 /**
@@ -179,11 +204,17 @@ function formatWhen(iso: string) {
 function BackupGroup(props: { access: BackupAccess }) {
   const { access } = props;
   const [state, setState] = useState<BackupState | "unavailable">();
-  const [confirming, setConfirming] = useState(false);
+  const [restore, setRestore] = useState<RestoreState>();
+  const [confirming, setConfirming] = useState<
+    { kind: "backup" } | { kind: "restore"; source?: string }
+  >();
   useEffect(() => {
     let current = true;
     void access.status().then((result) => {
       if (current) setState(result.ok ? result.value : "unavailable");
+    });
+    void access.restoreStatus().then((result) => {
+      if (current && result.ok) setRestore(result.value);
     });
     return () => {
       current = false;
@@ -196,15 +227,26 @@ function BackupGroup(props: { access: BackupAccess }) {
       title={t("settings.account.about.backup")}
       description={t("settings.account.about.backup.description")}
       action={
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!info}
-          onClick={() => setConfirming(true)}
-        >
-          <HardDriveDownload aria-hidden />
-          {t("settings.account.about.backup.now")}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!info}
+            onClick={() => setConfirming({ kind: "restore" })}
+          >
+            <FolderOpen aria-hidden />
+            {t("settings.account.about.restore.open")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!info}
+            onClick={() => setConfirming({ kind: "backup" })}
+          >
+            <HardDriveDownload aria-hidden />
+            {t("settings.account.about.backup.now")}
+          </Button>
+        </div>
       }
     >
       <SettingsRow label={t("settings.account.about.backup.dataDir")}>
@@ -251,14 +293,292 @@ function BackupGroup(props: { access: BackupAccess }) {
           )}
         </div>
       </SettingsRow>
-      {confirming && info && (
+      {(restore?.last || restore?.pending) && (
+        <SettingsRow label={t("settings.account.about.restore.last")}>
+          <LastRestore state={restore} />
+        </SettingsRow>
+      )}
+      {restore && (
+        <BackupList
+          backups={restore.backups}
+          disabled={!info}
+          onRestore={(source) => setConfirming({ kind: "restore", source })}
+        />
+      )}
+      {confirming?.kind === "backup" && info && (
         <BackupDialog
           access={access}
           bytes={info.bytes}
-          onClose={() => setConfirming(false)}
+          onClose={() => setConfirming(undefined)}
+        />
+      )}
+      {confirming?.kind === "restore" && (
+        <RestoreDialog
+          access={access}
+          source={confirming.source}
+          onClose={() => setConfirming(undefined)}
         />
       )}
     </SettingsGroup>
+  );
+}
+
+/** The backups the restore route found, each with Restore (15 "The backups About lists"). */
+function BackupList(props: {
+  backups: ListedBackup[];
+  disabled: boolean;
+  onRestore: (source: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5 pt-4">
+      <h3 className="text-sm">{t("settings.account.about.restore.list")}</h3>
+      <p className="text-xs text-muted-foreground">
+        {t("settings.account.about.restore.list.description")}
+      </p>
+      {props.backups.length === 0 ? (
+        <p className="py-4 text-sm text-muted-foreground">
+          {t("settings.account.about.restore.list.empty")}
+        </p>
+      ) : (
+        <ul
+          aria-label={t("settings.account.about.restore.list")}
+          className="mt-2 flex flex-col divide-y"
+        >
+          {props.backups.map((backup) => {
+            const when = backup.createdAt
+              ? formatWhen(backup.createdAt)
+              : backup.path;
+            const Icon = backup.beforeRestore ? History : Archive;
+            return (
+              <li key={backup.path} className="flex items-center gap-4 py-3">
+                <Icon
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <p className="text-sm tabular-nums">
+                    {t(
+                      backup.beforeRestore
+                        ? "settings.account.about.restore.list.before"
+                        : "settings.account.about.restore.list.backup",
+                      { when, size: formatSize(backup.bytes) },
+                    )}
+                    {backup.version && (
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {t("settings.account.about.restore.list.version", {
+                          version: backup.version,
+                        })}
+                      </span>
+                    )}
+                  </p>
+                  <p className="font-mono text-xs break-all text-muted-foreground">
+                    {backup.path}
+                  </p>
+                  {backup.refusal && (
+                    <p className="text-xs text-destructive-text">
+                      {backup.refusal.reason}
+                    </p>
+                  )}
+                </div>
+                {!backup.refusal && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={props.disabled}
+                    aria-label={t(
+                      "settings.account.about.restore.list.restoreLabel",
+                      { when },
+                    )}
+                    onClick={() => props.onRestore(backup.path)}
+                  >
+                    {t("settings.account.about.restore.list.restore")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function LastRestore(props: { state: RestoreState }) {
+  const { last, pending } = props.state;
+  return (
+    <div className="flex min-w-0 flex-col gap-1 text-sm sm:items-end sm:text-right">
+      {last?.ok && (
+        <>
+          <p className="tabular-nums">
+            {t("settings.account.about.restore.made", {
+              when: formatWhen(last.at),
+              backup: last.backup.createdAt
+                ? formatWhen(last.backup.createdAt)
+                : last.source,
+            })}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.account.about.restore.before")}
+          </p>
+          <p className="font-mono text-xs break-all text-muted-foreground">
+            {last.before}
+          </p>
+        </>
+      )}
+      {last && !last.ok && (
+        <p role="alert" className="text-destructive">
+          {t("settings.account.about.restore.failed", {
+            when: formatWhen(last.at),
+            reason: last.reason,
+          })}
+        </p>
+      )}
+      {pending && (
+        <p className="text-xs text-muted-foreground">
+          {t("settings.account.about.restore.pending", {
+            source: pending.source,
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Checks a listed backup, or one in a folder the owner picks, shows what the
+ * Switchboard's check found and what a restore replaces, then asks for the
+ * restore and restarts.
+ */
+function RestoreDialog(props: {
+  access: BackupAccess;
+  /** A listed backup; without one the dialog asks for a folder. */
+  source?: string | undefined;
+  onClose: () => void;
+}) {
+  const { access, source } = props;
+  const [phase, setPhase] = useState<"idle" | "working" | "restarting">(
+    source ? "working" : "idle",
+  );
+  const [backup, setBackup] = useState<BackupSummary>();
+  const [error, setError] = useState<string>();
+  // The folder to check: the listed backup, then each folder the owner picks.
+  const [target, setTarget] = useState(source ? { folder: source } : undefined);
+  useEffect(() => {
+    if (!target) return;
+    let current = true;
+    void access.checkRestore(target.folder).then((checked) => {
+      if (!current) return;
+      setPhase("idle");
+      if (checked.ok) setBackup(checked.value.backup);
+      else setError(checked.message || checked.code);
+    });
+    return () => {
+      current = false;
+    };
+  }, [access, target]);
+  const choose = async () => {
+    setError(undefined);
+    setPhase("working");
+    const picked = await access.shell.pickBackupFolder().catch(() => null);
+    if (picked) setTarget({ folder: picked });
+    else setPhase("idle");
+  };
+  const restore = async (chosen: BackupSummary) => {
+    setError(undefined);
+    setPhase("working");
+    const requested = await access.requestRestore(chosen.path);
+    if (!requested.ok) {
+      setError(requested.message || requested.code);
+      setPhase("idle");
+      return;
+    }
+    setPhase("restarting");
+    try {
+      await access.shell.restartStack(
+        access.returnTo,
+        t("settings.account.about.restore.restarting"),
+      );
+    } catch (reason) {
+      setError(
+        t("settings.account.about.restore.notRestarted", {
+          reason: String(reason),
+        }),
+      );
+      setPhase("idle");
+    }
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && phase === "idle" && props.onClose()}
+    >
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>
+            {t("settings.account.about.restore.confirm.title")}
+          </DialogTitle>
+          <DialogDescription>
+            {backup
+              ? t("settings.account.about.restore.confirm.backup", {
+                  when: backup.createdAt
+                    ? formatWhen(backup.createdAt)
+                    : backup.path,
+                  size: formatSize(backup.bytes),
+                })
+              : source
+                ? t("settings.account.about.restore.confirm.checking")
+                : t("settings.account.about.restore.confirm.pick")}
+          </DialogDescription>
+        </DialogHeader>
+        {backup && (
+          <>
+            <p className="font-mono text-xs break-all text-muted-foreground">
+              {backup.path}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t("settings.account.about.restore.confirm.replace")}
+            </p>
+            {!backup.sameKey && (
+              <p className="text-sm text-destructive-text">
+                {t("settings.account.about.restore.confirm.otherKey")}
+              </p>
+            )}
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {phase === "restarting" && (
+          <p role="status" className="text-sm">
+            {t("settings.account.about.restore.restarting")}
+          </p>
+        )}
+        <DialogFooter>
+          <Button
+            variant="outline"
+            disabled={phase !== "idle"}
+            onClick={props.onClose}
+          >
+            {t("common.cancel")}
+          </Button>
+          {backup ? (
+            <Button
+              variant="destructive"
+              disabled={phase !== "idle"}
+              onClick={() => void restore(backup)}
+            >
+              {t("settings.account.about.restore.confirm.submit")}
+            </Button>
+          ) : source ? null : (
+            <Button disabled={phase !== "idle"} onClick={() => void choose()}>
+              {t("settings.account.about.restore.confirm.choose")}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
