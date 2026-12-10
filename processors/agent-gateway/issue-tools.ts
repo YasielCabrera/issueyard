@@ -21,7 +21,7 @@ import {
 } from "./planning.js";
 import { planSearch } from "./plan-tools.js";
 import { postingDenial, publishDecision } from "./posting.js";
-import { memberToolDenial, roleOf } from "./roles.js";
+import { mayCreateLabels, memberToolDenial, roleOf } from "./roles.js";
 import { actorText } from "./summary.js";
 import {
   archivedDenial,
@@ -98,23 +98,33 @@ function priorityOf(value: unknown): Priority | ToolError {
   );
 }
 
-/** Label names in the issue's project, case-insensitive; unknown names list the project's labels. */
-function labelIds(
+/**
+ * Label names in the issue's project, case-insensitive; unknown names list
+ * the project's labels. Given the writing session, the error also names
+ * `iy_label_create` when that session may create the label.
+ */
+async function labelIds(
   project: ProjectRecord,
   names: string[],
   field: string,
-): string[] | ToolError {
+  writer?: Ctx,
+): Promise<string[] | ToolError> {
   const ids: string[] = [];
   for (const name of names) {
     const label = project.labels.find(
       (entry) => entry.name.toLowerCase() === name.trim().toLowerCase(),
     );
-    if (!label)
+    if (!label) {
+      const create =
+        writer && (await mayCreateLabels(writer, project))
+          ? " Create it with iy_label_create first."
+          : "";
       return invalid(
         field,
-        `There is no label "${name}" in ${project.key}. Its labels are: ${project.labels.map((entry) => entry.name).join(", ") || "none"}.`,
+        `There is no label "${name}" in ${project.key}. Its labels are: ${project.labels.map((entry) => entry.name).join(", ") || "none"}.${create}`,
         { labels: project.labels.map((entry) => entry.name) },
       );
+    }
     ids.push(label.id);
   }
   return ids;
@@ -237,6 +247,7 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
         ? { group: groups.get(label.groupId) }
         : {}),
     })),
+    canCreateLabels: await mayCreateLabels(ctx, project),
     members: ctx.session.workspace.members.map((member) => ({
       name: member.displayName || member.handle,
       address: member.address,
@@ -488,7 +499,7 @@ async function issueList(ctx: Ctx, args: Args): Promise<Perform> {
   if (labelNames.length > 0) {
     if (!project)
       return fail(invalid("labels", "Name a project to filter by labels."));
-    const ids = labelIds(project, labelNames, "labels");
+    const ids = await labelIds(project, labelNames, "labels");
     if (isToolError(ids)) return fail(ids);
     for (const id of ids)
       q = q.where((eb) =>
@@ -787,7 +798,7 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
     if (isToolError(member)) return fail(member);
     assignees.push({ address: member.address });
   }
-  const labels = labelIds(project, strings(args.labels), "labels");
+  const labels = await labelIds(project, strings(args.labels), "labels", ctx);
   if (isToolError(labels)) return fail(labels);
   const startDate =
     args.startDate === undefined ? null : dateOf(args.startDate, "startDate");
@@ -998,7 +1009,7 @@ async function issueUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     ["addLabels", true],
     ["removeLabels", false],
   ] as const) {
-    const ids = labelIds(project, strings(args[field]), field);
+    const ids = await labelIds(project, strings(args[field]), field, ctx);
     if (isToolError(ids)) return fail(ids);
     for (const labelId of ids) {
       if (state.labelIds.includes(labelId) === adding) continue;
@@ -1209,7 +1220,7 @@ async function issueMove(ctx: Ctx, args: Args): Promise<Perform> {
       statusId = status.id;
     }
     if (index === 0 && Array.isArray(args.labels)) {
-      const ids = labelIds(target, strings(args.labels), "labels");
+      const ids = await labelIds(target, strings(args.labels), "labels", ctx);
       if (isToolError(ids)) return fail(ids);
       labels = ids;
     } else map.dropped.forEach((name) => dropped.add(name));

@@ -21,6 +21,7 @@ import {
   type IssueSummary,
 } from "./summary.js";
 import { issueTool, issueResult } from "./issue-tools.js";
+import { labelTool, labelResult } from "./label-tools.js";
 import {
   appliedAndFailed,
   prepareBatch,
@@ -456,7 +457,9 @@ export async function perform(
 ): Promise<Perform> {
   const ctx: Ctx = { deps, session };
   const result =
-    (await issueTool(ctx, name, args)) ?? (await planTool(ctx, name, args));
+    (await issueTool(ctx, name, args)) ??
+    (await labelTool(ctx, name, args)) ??
+    (await planTool(ctx, name, args));
   return result ?? fail(toolError("NOT_FOUND", { kind: "tool", ref: name }));
 }
 
@@ -487,7 +490,10 @@ export async function finish(
       },
     };
   }
-  const value = (await issueResult(ctx, body)) ?? (await planResult(ctx, body));
+  const value =
+    (await issueResult(ctx, body)) ??
+    (await labelResult(ctx, body)) ??
+    (await planResult(ctx, body));
   if (!value)
     return {
       kind: "error",

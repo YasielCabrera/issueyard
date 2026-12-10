@@ -19,6 +19,7 @@ import { Ajv } from "ajv";
 import { Initiative } from "../../document-models/initiative/index.js";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import { Project } from "../../document-models/project/index.js";
+import { defaultLabelColor } from "../../processors/agent-gateway/label-tools.js";
 import {
   outputErrors,
   toolsAt,
@@ -160,8 +161,12 @@ describe("tools/list", () => {
     expect(listed.tools.every((tool) => tool.annotations.readOnlyHint)).toBe(
       true,
     );
+    // AC 10-37
     expect(listed.tools.map((tool) => tool.name)).not.toContain(
       "iy_issue_create",
+    );
+    expect(listed.tools.map((tool) => tool.name)).not.toContain(
+      "iy_label_create",
     );
     const write = await reader.client.callTool("iy_issue_create", {
       title: "Nope",
@@ -1463,5 +1468,151 @@ describe("a commit with no answer", () => {
     expect(spied.count("iy_issue_create")).toBe(1);
     expect(spied.count("iy_commit")).toBe(0);
     expect(spied.count("iy_issue_list")).toBe(1);
+  });
+});
+
+describe("labels", () => {
+  type Label = { id: string; name: string; color: string; group?: string };
+  type Created = {
+    label: Label;
+    existing?: boolean;
+    applied: unknown[];
+    failed: unknown[];
+  };
+  type ProjectView = {
+    labels: { name: string; color: string; group?: string }[];
+    canCreateLabels: boolean;
+  };
+  let projectId: string;
+  let admin: PairedAgent;
+  let plain: PairedAgent;
+
+  const projectOperations = async () =>
+    (
+      await tracker.switchboard.client.read.getOperations(projectId, {
+        branch: "main",
+        scopes: ["global"],
+      })
+    ).results.length;
+
+  beforeAll(async () => {
+    projectId = await tracker.createProject(alice, workspace, "LB");
+    await asMember(
+      alice,
+      projectId,
+      Project.actions.createLabelGroup({
+        id: generateId(),
+        name: "Area",
+        color: "#123456",
+        at: new Date().toISOString(),
+      }),
+    );
+    const carol = await tracker.identity("carol");
+    await tracker.addMember(workspace, carol, "admins");
+    admin = await paired(carol, { projectIds: [projectId] });
+    plain = await paired(await member("dave"));
+  }, 120_000);
+
+  // AC 10-36
+  it("let an admin's agent create a label once, and return it with existing: true after", async () => {
+    const created = structured<Created>(
+      await callChecked(admin, "iy_label_create", {
+        project: "LB",
+        name: "portal",
+        group: "area",
+      }),
+    );
+    expect(created.existing).toBeUndefined();
+    expect(created.failed).toEqual([]);
+    expect(created.applied).toHaveLength(1);
+    expect(created.label).toMatchObject({ name: "portal", group: "Area" });
+    expect(created.label.color).toBe(defaultLabelColor("portal"));
+    expect(defaultLabelColor("Portal ")).toBe(created.label.color);
+    const seen = structured<ProjectView>(
+      await callChecked(admin, "iy_project_get", { project: "LB" }),
+    );
+    expect(seen.labels).toContainEqual({
+      name: "portal",
+      color: created.label.color,
+      group: "Area",
+    });
+
+    const before = await projectOperations();
+    const again = structured<Created>(
+      await callChecked(admin, "iy_label_create", {
+        project: "LB",
+        name: "Portal",
+        color: "#000000",
+      }),
+    );
+    expect(again).toEqual({
+      label: created.label,
+      existing: true,
+      applied: [],
+      failed: [],
+    });
+    expect(await projectOperations()).toBe(before);
+
+    const group = await admin.client.callTool("iy_label_create", {
+      project: "LB",
+      name: "docs",
+      group: "Nowhere",
+    });
+    expect(errorOf(group)).toMatchObject({
+      code: "invalid_input",
+      details: { field: "group", groups: ["Area"] },
+    });
+  }, 60_000);
+
+  // AC 10-37
+  it("deny a member's agent, and answer not_found for a project outside the grant", async () => {
+    const before = await projectOperations();
+    const refused = await plain.client.callTool("iy_label_create", {
+      project: "LB",
+      name: "backend",
+    });
+    expect(errorOf(refused)).toEqual({
+      code: "denied",
+      message:
+        "Ask a workspace admin to create the label, or create it in the project's settings.",
+      details: { reason: "role" },
+    });
+    expect(await projectOperations()).toBe(before);
+
+    const outside = await admin.client.callTool("iy_label_create", {
+      project: "IY",
+      name: "backend",
+    });
+    expect(errorOf(outside)).toMatchObject({
+      code: "not_found",
+      details: { kind: "project" },
+    });
+  });
+
+  // AC 10-38
+  it("tell who may create labels, and point an admin's agent to the tool for an unknown label", async () => {
+    const view = async (who: PairedAgent) =>
+      structured<ProjectView>(
+        await callChecked(who, "iy_project_get", { project: "LB" }),
+      ).canCreateLabels;
+    expect(await view(agent)).toBe(true);
+    expect(await view(admin)).toBe(true);
+    expect(await view(plain)).toBe(false);
+
+    const hint = "Create it with iy_label_create first.";
+    const unknown = async (who: PairedAgent) =>
+      errorOf(
+        await who.client.callTool("iy_issue_create", {
+          project: "LB",
+          title: "Labelled",
+          labels: ["frontend"],
+        }),
+      );
+    expect(await unknown(admin)).toMatchObject({
+      code: "invalid_input",
+      details: { field: "labels" },
+    });
+    expect((await unknown(admin)).message).toContain(hint);
+    expect((await unknown(plain)).message).not.toContain(hint);
   });
 });
