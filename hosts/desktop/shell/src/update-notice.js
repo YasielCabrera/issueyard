@@ -6,7 +6,7 @@
 //
 // The same state is there for the page: window.phDesktop.update
 //   .state()            the status now
-//   .check()            ask the feed now
+//   .check()            ask the feed now; rejects when it can't be reached
 //   .install()          download, install and restart
 //   .subscribe(fn)      called at every change; returns the way to stop
 //   .takeOver()         the page draws the notice itself; this one goes away
