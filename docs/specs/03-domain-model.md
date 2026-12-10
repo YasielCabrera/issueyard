@@ -592,6 +592,7 @@ Per-person state is not an index table: it lives in the account document's `pref
 | `favorites` | List of `{id, kind: "view" \| "dashboard" \| "initiative", position}`; `id` is the document id | Workspace | 100 | Per item | [06](06-views-and-navigation.md), [09](09-planning.md), [11](11-notifications-and-dashboards.md) |
 | `starredProjects` | List of `{id, position}`; `id` is the project id | Workspace | 50 | Per item | [12](12-design-system.md) |
 | `hiddenProjects` | List of `{id}` | Workspace | 200 | Per item | [12](12-design-system.md) |
+| `projectOrder` | List of project ids, in the order the sidebar's Projects group shows them | Workspace | 200 | Whole value | [12](12-design-system.md) |
 | `recentProjects` | List of `{id, at}`, newest first | Workspace | 10 | Per item; the oldest is dropped | [12](12-design-system.md) |
 | `recentIssues` | List of `{id, at}`, newest first | Workspace | 10 | Per item; the oldest is dropped | [06](06-views-and-navigation.md) |
 | `lastProject` | Project id | Workspace | 1 | Whole value | [05](05-issues.md#new-issue-dialog), [12](12-design-system.md) |
