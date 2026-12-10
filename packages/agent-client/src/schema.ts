@@ -75,9 +75,46 @@ export function listedTools(access: Access): ToolSpec[] {
     : tools;
 }
 
-/** What the bridge shows a model: the server's list minus the protocol tools. */
-export function modelTools(listed: readonly ToolSpec[]): ToolSpec[] {
-  return listed.filter((tool) => !BRIDGE_ONLY.has(tool.name));
+/** The session's workspace and the other workspaces a bridge may call. */
+export type BridgeWorkspaces = { session: string; others: string[] };
+
+/**
+ * The bridge's per-call `workspace` argument (10 "The bridge"). The server
+ * never sees it: the bridge sends the workspace in `X-Issueyard-Workspace`.
+ */
+export function workspaceProperty({ session, others }: BridgeWorkspaces) {
+  const also =
+    others.length > 0
+      ? ` This agent may also work in ${others.join(", ")}.`
+      : "";
+  return {
+    type: "string",
+    description: `The slug of the workspace to call. Pass it only when the user names that workspace; otherwise the session's workspace, ${session}, applies.${also}`,
+  };
+}
+
+/**
+ * What the bridge shows a model: the server's list minus the protocol tools,
+ * each with the optional `workspace` argument unless the bridge is locked to
+ * one workspace (`workspaces` undefined).
+ */
+export function modelTools(
+  listed: readonly ToolSpec[],
+  workspaces?: BridgeWorkspaces,
+): ToolSpec[] {
+  const shown = listed.filter((tool) => !BRIDGE_ONLY.has(tool.name));
+  if (!workspaces) return shown;
+  const workspace = workspaceProperty(workspaces);
+  return shown.map((tool) => ({
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        ...(tool.inputSchema.properties as Record<string, unknown>),
+        workspace,
+      },
+    },
+  }));
 }
 
 const ajv = new Ajv({ strict: false, allErrors: false });
@@ -91,6 +128,12 @@ function validator(schema: object): ValidateFunction {
   return validate;
 }
 
+/** The item of an array field a schema error names, as `invalid_input`'s `index`. */
+function indexOf(error: ErrorObject): number | undefined {
+  const item = /^\/[^/]+\/(\d+)(?:\/|$)/.exec(error.instancePath);
+  return item ? Number(item[1]) : undefined;
+}
+
 /** The field a schema error names, as `invalid_input` details carry it. */
 function fieldOf(error: ErrorObject): string {
   const path = error.instancePath.replace(/^\//, "").split("/")[0];
@@ -101,22 +144,71 @@ function fieldOf(error: ErrorObject): string {
   return path || missing || extra || "arguments";
 }
 
+/**
+ * The tools whose `items` each take another tool's input. The call's check
+ * covers only its shape; each item is checked on its own, so one bad item
+ * fails alone (10 "Many issues in one call").
+ */
+export const ITEM_TOOL: Readonly<Record<string, string>> = {
+  iy_issue_create_many: "iy_issue_create",
+};
+
+const shapes = new Map<string, object>();
+
+/** The schema a call is checked against: for an items tool, its items as plain objects. */
+function callSchema(tool: ToolSpec): object {
+  if (!ITEM_TOOL[tool.name]) return tool.inputSchema;
+  let shape = shapes.get(tool.name);
+  if (!shape) {
+    const properties = tool.inputSchema.properties as Record<string, object>;
+    shape = {
+      ...tool.inputSchema,
+      properties: {
+        ...properties,
+        items: { ...properties.items, items: { type: "object" } },
+      },
+    };
+    shapes.set(tool.name, shape);
+  }
+  return shape;
+}
+
 /** Undefined when the arguments fit the tool's input schema. */
 export function inputError(
   name: string,
   args: unknown,
-): { field: string; message: string } | undefined {
+):
+  | {
+      field: string;
+      message: string;
+      index?: number;
+      allowed?: readonly unknown[];
+    }
+  | undefined {
   const tool = byName.get(name);
   if (!tool) return { field: "name", message: `There is no tool ${name}.` };
-  const validate = validator(tool.inputSchema);
+  const validate = validator(callSchema(tool));
   if (validate(args)) return undefined;
   const error = validate.errors?.[0];
   if (!error)
     return { field: "arguments", message: "The arguments are invalid." };
   const field = fieldOf(error);
+  const index = indexOf(error);
+  const at = index === undefined ? {} : { index };
+  if (error.keyword === "enum") {
+    const allowed = (error.params as { allowedValues: readonly unknown[] })
+      .allowedValues;
+    return {
+      field,
+      message: `${field}${index === undefined ? "" : `[${index}]`} must be one of ${allowed.join(", ")}. Call the tool again with one of them.`,
+      ...at,
+      allowed,
+    };
+  }
   return {
     field,
     message: `${field}: ${error.message ?? "is invalid"}. Check the tool's input schema and call it again.`,
+    ...at,
   };
 }
 

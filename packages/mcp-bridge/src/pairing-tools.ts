@@ -10,6 +10,7 @@ import {
   toolError,
   type AgentWorkspace,
   type CallContext,
+  type ClientSettings,
   type StoreOptions,
   type ToolResult,
 } from "../../agent-client/src/index.js";
@@ -58,6 +59,7 @@ export type PairingSettings = {
   open: boolean;
   pollMs: number;
   context: CallContext;
+  settings?: ClientSettings;
 };
 
 type Waiting = {
@@ -89,6 +91,7 @@ export class PairingTools implements ToolSource {
   #state: State = { status: "idle" };
   #active: ToolSource | undefined;
   #changed: () => void = () => undefined;
+  #roots: string[] = [];
 
   constructor(settings: PairingSettings) {
     this.#settings = settings;
@@ -100,6 +103,11 @@ export class PairingTools implements ToolSource {
 
   close(): void {
     this.#abort.abort();
+  }
+
+  setRoots(roots: string[]): void {
+    this.#roots = roots;
+    this.#active?.setRoots?.(roots);
   }
 
   async listTools(): Promise<unknown[]> {
@@ -196,7 +204,13 @@ export class PairingTools implements ToolSource {
       (entry) => entry.path === stored.path,
     );
     if (!connection) throw new Error(`${stored.path} wasn't stored.`);
-    const client = await AgentClient.open(options, connection, workspace);
+    const client = await AgentClient.open(
+      options,
+      connection,
+      workspace,
+      this.#settings.settings,
+    );
+    client.setRoots(this.#roots);
     this.#active = clientTools(client, this.#settings.context);
     this.#state = { status: "paired", workspace };
     this.#changed();

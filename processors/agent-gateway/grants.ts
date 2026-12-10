@@ -4,6 +4,7 @@
  * entry with its own access level, GitHub switch, default project and the
  * projects it covers.
  */
+import { denied, type ToolError } from "./errors.js";
 import type { BridgeWorkspace } from "./pairings.js";
 import { revokedAgentKeys } from "./revoked.js";
 import { rosterRole } from "./roles.js";
@@ -19,8 +20,36 @@ import {
 
 type Deps = Pick<GatewayDeps, "index" | "read">;
 
-const accessName = (access: AgentRecord["access"]) =>
+export const accessName = (access: AgentRecord["access"]) =>
   access === "READ_ONLY" ? "read-only" : "issues";
+
+/**
+ * Why the key's grant in `workspace` opens no session (10 "Expiry and
+ * revocation"): revoked, expired, or its member left the workspace.
+ */
+export async function grantDenial(
+  deps: Pick<GatewayDeps, "isMember">,
+  workspace: WorkspaceRecord,
+  agent: AgentRecord,
+  now: Date,
+): Promise<ToolError | undefined> {
+  if (agent.revokedAt)
+    return denied(
+      "revoked",
+      "This agent was revoked. Ask the member to pair it again in Settings → Agents.",
+    );
+  if (agent.expiresAt && Date.parse(agent.expiresAt) <= now.getTime())
+    return denied(
+      "expired",
+      "This agent's delegation expired. Renew it in Settings → Agents, then call again.",
+    );
+  if (!(await deps.isMember(workspace, agent.onBehalfOf)))
+    return denied(
+      "revoked",
+      "The member this agent acts for left the workspace.",
+    );
+  return undefined;
+}
 
 /** The workspaces this Switchboard owns, loaded. */
 export async function ownedWorkspaces(

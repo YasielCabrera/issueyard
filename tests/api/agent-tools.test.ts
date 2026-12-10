@@ -9,21 +9,33 @@ import {
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import { generateId, type Action } from "document-model";
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import { Ajv } from "ajv";
 import { Initiative } from "../../document-models/initiative/index.js";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
 import { Project } from "../../document-models/project/index.js";
-import { toolsAt } from "../../packages/agent-client/src/schema.js";
+import { defaultLabelColor } from "../../processors/agent-gateway/label-tools.js";
+import {
+  outputErrors,
+  toolsAt,
+} from "../../packages/agent-client/src/schema.js";
+import {
+  AgentClient,
+  type ClientSettings,
+  type ToolResult,
+} from "../../packages/agent-client/src/index.js";
 import { Issue } from "../../document-models/issue/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
+import type { IRelationalDb } from "@powerhousedao/shared/processors";
+import type { DB as GatewayDB } from "../../processors/agent-gateway/schema.js";
 import {
-  callChecked,
+  checkResult,
+  checkedClient,
   errorOf,
   pairAgent,
   structured,
@@ -40,6 +52,7 @@ import {
 type Summary = {
   id: string;
   ref: string;
+  url: string;
   title: string;
   status: { id: string; name: string; category: string };
   agent?: { label: string };
@@ -76,6 +89,35 @@ async function member(name: string) {
   const identity = await tracker.identity(name);
   await tracker.addMember(workspace, identity);
   return identity;
+}
+
+const ROUTES = join(import.meta.dirname, "../../ui/routes");
+
+/**
+ * The id of the Connect route under ui/routes that serves `pathname`: pathless
+ * `_` segments match nothing, `$param` matches one segment, and the route with
+ * the most static segments wins, as in TanStack Router.
+ */
+function routeOf(pathname: string): string | undefined {
+  const ids = readdirSync(ROUTES, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx"))
+    .flatMap((file) => {
+      const id = /createFileRoute\(\s*"([^"]+)"/.exec(
+        readFileSync(join(ROUTES, file), "utf8"),
+      )?.[1];
+      return id ? [id] : [];
+    });
+  const wanted = pathname.split("/").filter(Boolean);
+  const matches = ids.filter((id) => {
+    const parts = id.split("/").filter((part) => part && !part.startsWith("_"));
+    return (
+      parts.length === wanted.length &&
+      parts.every((part, i) => part.startsWith("$") || part === wanted[i])
+    );
+  });
+  const statics = (id: string) =>
+    id.split("/").filter((part) => part && !/^[_$]/.test(part)).length;
+  return matches.sort((a, b) => statics(b) - statics(a))[0];
 }
 
 async function globalState<T>(id: string): Promise<T> {
@@ -151,8 +193,12 @@ describe("tools/list", () => {
     expect(listed.tools.every((tool) => tool.annotations.readOnlyHint)).toBe(
       true,
     );
+    // AC 10-37
     expect(listed.tools.map((tool) => tool.name)).not.toContain(
       "iy_issue_create",
+    );
+    expect(listed.tools.map((tool) => tool.name)).not.toContain(
+      "iy_label_create",
     );
     const write = await reader.client.callTool("iy_issue_create", {
       title: "Nope",
@@ -162,7 +208,7 @@ describe("tools/list", () => {
       code: "denied",
       details: { reason: "access_level" },
     });
-    const read = await callChecked(reader, "iy_workspace_get");
+    const read = await reader.client.callTool("iy_workspace_get", {});
     expect(structured<{ caller: { access: string } }>(read).caller.access).toBe(
       "read-only",
     );
@@ -173,17 +219,17 @@ describe("writes", () => {
   // AC 10-3
   it("are operations signed by the agent's key for its member, never by the Switchboard", async () => {
     const created = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Signed by the agent",
         project: "IY",
       }),
     );
     expect(created.failed).toEqual([]);
-    await callChecked(agent, "iy_comment_add", {
+    await agent.client.callTool("iy_comment_add", {
       issue: created.issue.id,
       body: "A note",
     });
-    await callChecked(agent, "iy_issue_update", {
+    await agent.client.callTool("iy_issue_update", {
       issue: created.issue.id,
       priority: "high",
     });
@@ -215,12 +261,12 @@ describe("writes", () => {
   // AC 10-11
   it("list what applied and what failed when a reducer refuses the second operation", async () => {
     const issue = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Partly updated",
         project: "IY",
       }),
     ).issue;
-    const result = await callChecked(agent, "iy_issue_update", {
+    const result = await agent.client.callTool("iy_issue_update", {
       issue: issue.ref,
       title: "Renamed by the agent",
       startDate: "2027-02-10",
@@ -244,20 +290,20 @@ describe("writes", () => {
   // AC 10-13
   it("link a pull request by ref or URL under one closing key, and refuse other forms", async () => {
     const issue = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Linked",
         project: "IY",
       }),
     ).issue;
     const byRef = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_link", {
+      await agent.client.callTool("iy_issue_link", {
         issue: issue.ref,
         target: { kind: "pull_request", ref: "acme/api#30" },
       }),
     );
     expect(byRef.applied).toHaveLength(1);
     const byUrl = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_link", {
+      await agent.client.callTool("iy_issue_link", {
         issue: issue.ref,
         target: {
           kind: "pull_request",
@@ -283,19 +329,68 @@ describe("writes", () => {
     });
     expect(errorOf(wrong).code).toBe("invalid_input");
   });
+
+  // AC 10-39
+  it("take a priority and an unlink kind only from their fixed sets, and name the set otherwise", async () => {
+    const issue = structured<WriteResult>(
+      await agent.client.callTool("iy_issue_create", {
+        title: "Prioritized",
+        project: "IY",
+      }),
+    ).issue;
+    const set = structured<{ issue: { priority: string } }>(
+      await agent.client.callTool("iy_issue_update", {
+        issue: issue.ref,
+        priority: "high",
+      }),
+    );
+    expect(set.issue.priority).toBe("high");
+
+    const priorities = ["urgent", "high", "medium", "low", "none"];
+    for (const priority of ["p1", "High"]) {
+      const refused = errorOf(
+        await agent.client.callTool("iy_issue_update", {
+          issue: issue.ref,
+          priority,
+        }),
+      );
+      expect(refused).toMatchObject({
+        code: "invalid_input",
+        details: { field: "priority", allowed: priorities },
+      });
+      for (const value of priorities) expect(refused.message).toContain(value);
+    }
+    expect((await globalState<{ priority: string }>(issue.id)).priority).toBe(
+      "HIGH",
+    );
+
+    const kinds = ["pull_request", "github_issue", "branch", "url"];
+    const unlink = errorOf(
+      await agent.client.callTool("iy_issue_unlink", {
+        issue: issue.ref,
+        kind: "commit",
+        key: "abc123",
+      }),
+    );
+    expect(unlink).toMatchObject({
+      code: "invalid_input",
+      details: { field: "kind", allowed: kinds },
+    });
+    for (const kind of kinds) expect(unlink.message).toContain(kind);
+  });
 });
 
 describe("plans", () => {
   // AC 10-10
   it("refuse a body change against an old revision and change nothing", async () => {
     const issue = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Planned",
         project: "IY",
       }),
     ).issue;
     const created = structured<{ plan: { id: string; revisionId: string } }>(
-      await callChecked(agent, "iy_plan_create", {
+      await agent.client.callTool("iy_plan_create", {
         issue: issue.ref,
         title: "First plan",
         body: "Step one.",
@@ -303,7 +398,7 @@ describe("plans", () => {
     ).plan;
     const old = created.revisionId;
     const updated = structured<{ plan: { revisionId: string } }>(
-      await callChecked(agent, "iy_plan_update", {
+      await agent.client.callTool("iy_plan_update", {
         plan: created.id,
         expectedRevision: old,
         body: "Step one.\n\nStep two.",
@@ -336,7 +431,7 @@ describe("the agent field", () => {
   // AC 10-19
   it("moves a Todo issue to In Progress once, and a person's move back stays", async () => {
     const issue = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Agent work",
         project: "IY",
         status: "Todo",
@@ -344,7 +439,7 @@ describe("the agent field", () => {
     ).issue;
     expect(issue.status.name).toBe("Todo");
     const set = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_set_agent", {
+      await agent.client.callTool("iy_issue_set_agent", {
         issue: issue.ref,
         working: true,
         note: "on it",
@@ -398,7 +493,7 @@ describe("rate limits", () => {
     const dave = await member("dave");
     const rater = await paired(dave);
     const issue = structured<WriteResult>(
-      await callChecked(rater, "iy_issue_create", {
+      await rater.client.callTool("iy_issue_create", {
         title: "Rated",
         project: "IY",
       }),
@@ -416,9 +511,10 @@ describe("rate limits", () => {
         `write ${call}`,
       ).toBeFalsy();
     }
-    const refused = (await prepare()).body.result as {
-      structuredContent: Record<string, unknown>;
-    };
+    const refused = checkResult(
+      "iy_issue_set_agent",
+      (await prepare()).body.result as ToolResult,
+    );
     expect(refused.structuredContent).toMatchObject({
       code: "rate_limited",
       details: { bucket: "writes", retryAfter: expect.any(Number) as number },
@@ -594,7 +690,7 @@ describe("GitHub and the posting switch", () => {
   // AC 10-7
   it("keeps an agent from moving a GitHub-linked issue across the closed line", async () => {
     const issue = await tracked("TWO_WAY");
-    const done = await callChecked(agent, "iy_issue_update", {
+    const done = await agent.client.callTool("iy_issue_update", {
       issue,
       status: "Done",
     });
@@ -603,7 +699,7 @@ describe("GitHub and the posting switch", () => {
       details: { reason: "github_closed_line" },
     });
     const review = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_update", {
+      await agent.client.callTool("iy_issue_update", {
         issue,
         status: "In Review",
       }),
@@ -617,7 +713,7 @@ describe("GitHub and the posting switch", () => {
   // AC 14-19
   it("refuses synced fields of a tracked two-way issue while the switch is off, and allows the rest", async () => {
     const twoWay = await tracked("TWO_WAY");
-    const refused = await callChecked(agent, "iy_issue_update", {
+    const refused = await agent.client.callTool("iy_issue_update", {
       issue: twoWay,
       title: "Renamed by the agent",
       priority: "high",
@@ -633,7 +729,7 @@ describe("GitHub and the posting switch", () => {
     const native = await tracker.createIssue(workspace, projectId, "Native");
     for (const issue of [native, await tracked("OFF")]) {
       const result = structured<WriteResult>(
-        await callChecked(agent, "iy_issue_update", {
+        await agent.client.callTool("iy_issue_update", {
           issue,
           title: "Renamed by the agent",
           priority: "high",
@@ -644,14 +740,14 @@ describe("GitHub and the posting switch", () => {
     }
 
     const imported = await tracked("IMPORT");
-    const label = await callChecked(agent, "iy_issue_update", {
+    const label = await agent.client.callTool("iy_issue_update", {
       issue: imported,
       addLabels: ["Bug"],
     });
     expect(structured<WriteResult>(label).failed).toEqual([]);
     expect(
       errorOf(
-        await callChecked(agent, "iy_issue_update", {
+        await agent.client.callTool("iy_issue_update", {
           issue: imported,
           title: "Renamed by the agent",
         }),
@@ -663,14 +759,14 @@ describe("GitHub and the posting switch", () => {
 
     expect(
       errorOf(
-        await callChecked(agent, "iy_comment_add", {
+        await agent.client.callTool("iy_comment_add", {
           issue: twoWay,
           body: "Posted to the issue",
           internal: false,
         }),
       ),
     ).toMatchObject({ code: "denied", details: { reason: "github_posting" } });
-    await callChecked(agent, "iy_comment_add", {
+    await agent.client.callTool("iy_comment_add", {
       issue: twoWay,
       body: "Only here",
       internal: true,
@@ -688,7 +784,7 @@ describe("GitHub and the posting switch", () => {
       publishReason?: string;
     };
     const quiet = structured<Created>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Not on GitHub",
         project: "GH",
       }),
@@ -701,10 +797,10 @@ describe("GitHub and the posting switch", () => {
       (await globalState<IssueState>(quiet.issue.id)).publishRequest,
     ).toBeNull();
 
-    const before = (await callChecked(agent, "iy_issue_list", {
+    const before = (await agent.client.callTool("iy_issue_list", {
       project: "GH",
     })) as { structuredContent?: { issues: unknown[] } };
-    const explicit = await callChecked(agent, "iy_issue_create", {
+    const explicit = await agent.client.callTool("iy_issue_create", {
       title: "Asked to publish",
       project: "GH",
       publish: true,
@@ -713,7 +809,7 @@ describe("GitHub and the posting switch", () => {
       code: "denied",
       details: { reason: "github_posting" },
     });
-    const after = (await callChecked(agent, "iy_issue_list", {
+    const after = (await agent.client.callTool("iy_issue_list", {
       project: "GH",
     })) as { structuredContent?: { issues: unknown[] } };
     expect(after.structuredContent?.issues.length).toBe(
@@ -725,7 +821,7 @@ describe("GitHub and the posting switch", () => {
       mayPostToGitHub: true,
     });
     const published = structured<Created>(
-      await callChecked(poster, "iy_issue_create", {
+      await poster.client.callTool("iy_issue_create", {
         title: "On GitHub",
         project: "GH",
       }),
@@ -742,7 +838,7 @@ describe("issues in full", () => {
   // AC 10-1
   it("return comment threads with their replies, and estimates with two decimals", async () => {
     const created = structured<WriteResult & { issue: { estimate: number } }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Threads",
         project: "IY",
         estimate: 2.5,
@@ -750,17 +846,17 @@ describe("issues in full", () => {
     );
     expect(created.issue.estimate).toBe(2.5);
     const issue = created.issue.id;
-    await callChecked(agent, "iy_comment_add", { issue, body: "First" });
+    await agent.client.callTool("iy_comment_add", { issue, body: "First" });
     const [first] = (await globalState<{ comments: { id: string }[] }>(issue))
       .comments;
-    await callChecked(agent, "iy_comment_add", {
+    await agent.client.callTool("iy_comment_add", {
       issue,
       body: "A reply",
       parentCommentId: first.id,
     });
     const read = structured<{
-      comments: { body: string; replies: { body: string }[] }[];
-    }>(await callChecked(agent, "iy_issue_get", { issue }));
+      issue: { comments: { body: string; replies: { body: string }[] }[] };
+    }>(await agent.client.callTool("iy_issue_get", { issue })).issue;
     expect(read.comments).toEqual([
       expect.objectContaining({
         body: "First",
@@ -768,7 +864,7 @@ describe("issues in full", () => {
       }),
     ]);
     const updated = structured<WriteResult & { issue: { estimate: number } }>(
-      await callChecked(agent, "iy_issue_update", { issue, estimate: 0.25 }),
+      await agent.client.callTool("iy_issue_update", { issue, estimate: 0.25 }),
     );
     expect(updated.issue.estimate).toBe(0.25);
   }, 60_000);
@@ -781,7 +877,7 @@ describe("issues in full", () => {
     const path = join(mkdtempSync(join(tmpdir(), "iy-upload-")), "shot.png");
     writeFileSync(path, bytes);
     const created = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "With a screenshot",
         project: "IY",
         description: "See ![shot](attachment-alias://shot)",
@@ -815,7 +911,7 @@ describe("issues in full", () => {
 
     // The same bytes again: nothing to upload, and the issue keeps one entry.
     const again = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_update", {
+      await agent.client.callTool("iy_issue_update", {
         issue: created.issue.id,
         attachments: [{ path }],
       }),
@@ -824,6 +920,271 @@ describe("issues in full", () => {
     expect(
       (await globalState<Stored>(created.issue.id)).attachments,
     ).toHaveLength(1);
+  }, 60_000);
+});
+
+describe("result shapes", () => {
+  type Detailed = Summary & {
+    description: string;
+    descriptionRevisionId: string;
+    relations: unknown[];
+    links: unknown[];
+    attachments: unknown[];
+    comments: unknown[];
+    activity: { at: string }[];
+  };
+  type PlanView = {
+    plan: {
+      id: string;
+      ref: string;
+      title: string;
+      body: string;
+      revisionId: string;
+      attachments?: { id: string; name: string }[];
+      comments?: unknown[];
+    };
+    failedWrites?: unknown[];
+  };
+
+  // AC 10-41
+  it("nest one issue or plan under issue or plan, with its details inside", async () => {
+    const created = structured<WriteResult>(
+      await agent.client.callTool("iy_issue_create", {
+        title: "Nested",
+        project: "IY",
+        description: "First words",
+      }),
+    ).issue;
+    await agent.client.callTool("iy_comment_add", {
+      issue: created.id,
+      body: "A note",
+    });
+    // Two activity rows at one time, so a page boundary falls between them.
+    const moment = new Date().toISOString();
+    for (const title of ["Nested once", "Nested twice"])
+      await asMember(alice, created.id, {
+        ...Issue.actions.setTitle({ title, at: moment }),
+        timestampUtcMs: moment,
+      });
+    const got = await until(
+      async () =>
+        structured<{ issue: Detailed; activityNextBefore?: string }>(
+          await agent.client.callTool("iy_issue_get", { issue: created.ref }),
+        ),
+      (view) =>
+        view.issue.activity.filter((entry) => entry.at === moment).length === 2,
+      10_000,
+    );
+    expect(Object.keys(got)).toEqual(["issue"]);
+    expect(got.issue).toMatchObject({
+      id: created.id,
+      ref: created.ref,
+      description: "First words",
+      relations: [],
+      links: [],
+      attachments: [],
+      comments: [expect.objectContaining({ body: "A note" })],
+    });
+    expect(got.issue.activity.length).toBeGreaterThan(0);
+
+    const paged = structured<{ issue: Detailed; activityNextBefore: string }>(
+      await agent.client.callTool("iy_issue_get", {
+        issue: created.ref,
+        activityLimit: 1,
+      }),
+    );
+    expect(paged.issue.activity).toHaveLength(1);
+    // Walking the pages back with activityNextBefore as activityBefore yields
+    // the whole activity once, rows sharing a time included.
+    const walked = [...paged.issue.activity];
+    let cursor: string | undefined = paged.activityNextBefore;
+    while (cursor) {
+      const page: { issue: Detailed; activityNextBefore?: string } = structured(
+        await agent.client.callTool("iy_issue_get", {
+          issue: created.ref,
+          activityLimit: 1,
+          activityBefore: cursor,
+        }),
+      );
+      walked.unshift(...page.issue.activity);
+      cursor = page.activityNextBefore;
+    }
+    expect(walked).toEqual(got.issue.activity);
+    expect(
+      errorOf(
+        await agent.client.callTool("iy_issue_get", {
+          issue: created.ref,
+          activityBefore: "garbage~x",
+        }),
+      ),
+    ).toMatchObject({
+      code: "invalid_input",
+      details: { field: "activityBefore" },
+    });
+
+    // Two comments at one time: paging by the later one's id still returns
+    // the earlier one.
+    for (const id of ["tie-1", "tie-2"])
+      await asMember(alice, created.id, {
+        ...Issue.actions.addComment({
+          id,
+          body: id,
+          parentId: null,
+          internal: true,
+          at: moment,
+        }),
+        timestampUtcMs: moment,
+      });
+    const before = await until(
+      async () =>
+        structured<{ issue: Detailed }>(
+          await agent.client.callTool("iy_issue_get", {
+            issue: created.ref,
+            commentsBefore: "tie-2",
+          }),
+        ).issue.comments.map((comment) => (comment as { body: string }).body),
+      (bodies) => bodies.includes("tie-1"),
+      10_000,
+    );
+    expect(before).toEqual(["A note", "tie-1"]);
+
+    const updated = structured<WriteResult>(
+      await agent.client.callTool("iy_issue_update", {
+        issue: created.ref,
+        expectedRevision: got.issue.descriptionRevisionId,
+        description: "Second words",
+      }),
+    );
+    expect(updated.failed).toEqual([]);
+
+    const plan = structured<{ plan: { id: string; revisionId: string } }>(
+      await agent.client.callTool("iy_plan_create", {
+        issue: created.ref,
+        title: "Old title",
+        body: "Old body.",
+      }),
+    ).plan;
+    await agent.client.callTool("iy_plan_update", {
+      plan: plan.id,
+      expectedRevision: plan.revisionId,
+      title: "New title",
+      body: "New body.",
+    });
+    const current = structured<PlanView>(
+      await agent.client.callTool("iy_plan_get", { plan: plan.id }),
+    );
+    expect(Object.keys(current).sort()).toEqual(["failedWrites", "plan"]);
+    expect(current.plan).toMatchObject({
+      id: plan.id,
+      title: "New title",
+      body: "New body.",
+      attachments: [],
+      comments: [],
+    });
+    const first = structured(
+      await agent.client.callTool("iy_plan_get", {
+        plan: plan.id,
+        revision: 1,
+      }),
+    );
+    expect(first).toEqual({
+      revision: {
+        plan: { id: plan.id, ref: current.plan.ref },
+        number: 1,
+        title: "Old title",
+        body: "Old body.",
+      },
+    });
+  }, 60_000);
+
+  // AC 10-42
+  it("give every error a text that is the JSON of its code, message and details", async () => {
+    const fromServer = await agent.client.callTool("iy_issue_get", {
+      issue: "IY-99999",
+    });
+    const fromBridge = await agent.client.callTool("iy_issue_update", {
+      issue: "IY-1",
+      attachments: [{ path: "/etc/hosts" }],
+    });
+    for (const [result, code] of [
+      [fromServer, "not_found"],
+      [fromBridge, "invalid_input"],
+    ] as const) {
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text)).toEqual(
+        result.structuredContent,
+      );
+      const error = errorOf(result);
+      expect(error.code).toBe(code);
+      expect(error.message).not.toBe("");
+      expect(error.details).toBeTypeOf("object");
+    }
+  });
+
+  // AC 10-43
+  it("take a status by name, number a new issue, carry a plan's attachment in one call and list the labels an unknown one misses", async () => {
+    const created = structured<
+      WriteResult & { issue: { numberPending: boolean } }
+    >(
+      await agent.client.callTool("iy_issue_create", {
+        title: "Started",
+        project: "IY",
+        status: "in progress",
+      }),
+    ).issue;
+    expect(created.status.name).toBe("In Progress");
+    expect(created.numberPending).toBe(false);
+    expect(created.ref).toMatch(/^IY-\d+$/);
+
+    const bytes = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 41,
+    ]);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const path = join(mkdtempSync(join(tmpdir(), "iy-plan-")), "diagram.png");
+    writeFileSync(path, bytes);
+    const plan = structured<{ plan: { id: string }; failed: unknown[] }>(
+      await agent.client.callTool("iy_plan_create", {
+        issue: created.ref,
+        title: "With a diagram",
+        body: "See ![diagram](attachment-alias://diagram)",
+        attachments: [{ path, alias: "diagram" }],
+      }),
+    );
+    expect(plan.failed).toEqual([]);
+    const stored = await globalState<{ attachments: { ref: string }[] }>(
+      created.id,
+    );
+    expect(stored.attachments.map((entry) => entry.ref)).toEqual([
+      `attachment://v1:${hash}`,
+    ]);
+    const read = structured<PlanView>(
+      await agent.client.callTool("iy_plan_get", { plan: plan.plan.id }),
+    ).plan;
+    expect(read.body).toBe(`See ![diagram](attachment://v1:${hash})`);
+    expect(read.attachments?.map((entry) => entry.name)).toEqual([
+      "diagram.png",
+    ]);
+
+    await agent.client.callTool("iy_label_create", {
+      project: "IY",
+      name: "triage",
+    });
+    const names = structured<{ labels: { name: string }[] }>(
+      await agent.client.callTool("iy_project_get", { project: "IY" }),
+    ).labels.map((label) => label.name);
+    expect(names).toContain("triage");
+    const unknown = errorOf(
+      await agent.client.callTool("iy_issue_create", {
+        title: "Labelled",
+        project: "IY",
+        labels: ["nope"],
+      }),
+    );
+    expect(unknown).toMatchObject({
+      code: "invalid_input",
+      details: { field: "labels", labels: names },
+    });
+    expect(unknown.message).toContain(`Its labels are: ${names.join(", ")}.`);
   }, 60_000);
 });
 
@@ -903,7 +1264,7 @@ describe("cycles and initiatives", () => {
   // AC 10-23
   it("set an issue's cycle and initiative, list the current cycle's issues and describe the cycles of the project", async () => {
     const inCycle = structured<WriteResult & { issue: Planned }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Planned",
         project: "PL",
         cycle: "sprint 1",
@@ -915,21 +1276,21 @@ describe("cycles and initiatives", () => {
       name: "Sprint 1",
     });
     const outside = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Unplanned",
         project: "PL",
       }),
     );
 
     const current = structured<{ issues: Planned[] }>(
-      await callChecked(agent, "iy_issue_list", {
+      await agent.client.callTool("iy_issue_list", {
         project: "PL",
         cycle: "current",
       }),
     );
     expect(current.issues.map((issue) => issue.id)).toEqual([inCycle.issue.id]);
     const everywhere = structured<{ issues: Planned[] }>(
-      await callChecked(agent, "iy_issue_list", {
+      await agent.client.callTool("iy_issue_list", {
         project: "*",
         cycle: "current",
       }),
@@ -939,7 +1300,7 @@ describe("cycles and initiatives", () => {
     ]);
 
     const moved = structured<WriteResult & { issue: Planned }>(
-      await callChecked(agent, "iy_issue_update", {
+      await agent.client.callTool("iy_issue_update", {
         issue: outside.issue.id,
         cycle: cycleIds.next,
         initiative: initiativeId,
@@ -952,7 +1313,7 @@ describe("cycles and initiatives", () => {
       title: "Launch",
     });
     const byInitiative = structured<{ issues: Planned[] }>(
-      await callChecked(agent, "iy_issue_list", {
+      await agent.client.callTool("iy_issue_list", {
         project: "PL",
         initiative: initiativeId,
       }),
@@ -961,7 +1322,7 @@ describe("cycles and initiatives", () => {
       outside.issue.id,
     ]);
     const cleared = structured<WriteResult & { issue: Planned }>(
-      await callChecked(agent, "iy_issue_update", {
+      await agent.client.callTool("iy_issue_update", {
         issue: outside.issue.id,
         cycle: null,
         initiative: null,
@@ -972,7 +1333,7 @@ describe("cycles and initiatives", () => {
 
     const project = structured<{
       cycles: { id: string; name: string; state: string }[];
-    }>(await callChecked(agent, "iy_project_get", { project: "PL" }));
+    }>(await agent.client.callTool("iy_project_get", { project: "PL" }));
     expect(project.cycles.map((cycle) => [cycle.name, cycle.state])).toEqual([
       ["Sprint 1", "active"],
       ["Sprint 2", "upcoming"],
@@ -981,10 +1342,36 @@ describe("cycles and initiatives", () => {
     ]);
   }, 60_000);
 
+  // AC 10-40
+  it("link the project's repository settings, which no tool changes", async () => {
+    const { settingsUrl } = structured<{ settingsUrl: string }>(
+      await agent.client.callTool("iy_project_get", { project: "PL" }),
+    );
+    const issue = structured<{ issue: { url: string } }>(
+      await agent.client.callTool("iy_issue_create", {
+        title: "Next to the settings",
+        project: "PL",
+      }),
+    ).issue;
+    const app = issue.url.slice(0, issue.url.indexOf("/issue/"));
+    expect(app.endsWith(`/${workspace.slug}`)).toBe(true);
+    expect(settingsUrl).toBe(`${app}/PL/settings/repositories`);
+    const settings = new URL(settingsUrl);
+    expect(
+      settings.pathname.endsWith(`/${workspace.slug}/PL/settings/repositories`),
+    ).toBe(true);
+    expect(routeOf(`/${workspace.slug}/PL/settings/repositories`)).toBe(
+      "/_app/$workspace/$projectKey/settings/repositories",
+    );
+    expect(
+      catalog.tools.filter((tool) => /repositor/i.test(tool.name)),
+    ).toEqual([]);
+  });
+
   // AC 10-23
   it("refuse a cycle name that two cycles share or nobody has, and an unknown initiative", async () => {
     const issue = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Refusals",
         project: "PL",
       }),
@@ -1039,7 +1426,7 @@ describe("cycles and initiatives", () => {
       details: { reason: "initiative_not_linked", kind: "initiative" },
     });
     const issue = structured<WriteResult>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Stays out",
         project: "PL",
       }),
@@ -1052,9 +1439,9 @@ describe("cycles and initiatives", () => {
         }),
       ),
     ).toMatchObject({ code: "denied" });
-    const read = structured<Planned>(
-      await callChecked(agent, "iy_issue_get", { issue }),
-    );
+    const read = structured<{ issue: Planned }>(
+      await agent.client.callTool("iy_issue_get", { issue }),
+    ).issue;
     expect(read.id).toBe(issue);
     expect(read.initiative).toBeUndefined();
   }, 60_000);
@@ -1081,5 +1468,1168 @@ describe("cycles and initiatives", () => {
       expect(validate(args)).toBe(false);
       expect(validate.errors?.[0]?.keyword).toBe("additionalProperties");
     }
+  });
+});
+
+/**
+ * What happens to one request: sent, lost on the way out or back, sent with
+ * its answer's body cut off after the headers, or answered by the test.
+ */
+type Fate =
+  | "send"
+  | "lose request"
+  | "lose answer"
+  | "cut answer"
+  | (() => Response);
+
+/**
+ * Spies on `fetch` for the MCP route: `fate` decides each request's fate
+ * from its tool and how many requests of that tool came before.
+ */
+function network(
+  fate: (
+    tool: string,
+    nth: number,
+    params: Record<string, unknown>,
+  ) => Fate | Promise<Fate>,
+) {
+  const real = globalThis.fetch;
+  const calls: string[] = [];
+  const sentAt: number[] = [];
+  const spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init) => {
+      const body =
+        typeof input === "string" &&
+        input.endsWith("/mcp") &&
+        typeof init?.body === "string"
+          ? (JSON.parse(init.body) as {
+              method: string;
+              params: { name?: string; arguments?: Record<string, unknown> };
+            })
+          : undefined;
+      if (!body) return real(input, init);
+      const tool = body.params.name ?? body.method;
+      const nth = calls.filter((call) => call === tool).length;
+      calls.push(tool);
+      if (tool === "iy_commit") sentAt.push(Date.now());
+      const what = await fate(tool, nth, body.params.arguments ?? {});
+      if (what === "lose request") throw new TypeError("fetch failed");
+      if (typeof what === "function") return what();
+      const response = await real(input, init);
+      if (what === "lose answer") {
+        await response.text();
+        throw new TypeError("fetch failed");
+      }
+      if (what === "cut answer") {
+        await response.text();
+        const cut = new ReadableStream({
+          pull: (controller) => controller.error(new TypeError("terminated")),
+        });
+        return new Response(cut, {
+          status: response.status,
+          headers: response.headers,
+        });
+      }
+      return response;
+    });
+  return {
+    count: (tool: string) => calls.filter((call) => call === tool).length,
+    /** When each `iy_commit` was sent. */
+    commitsSentAt: sentAt,
+    restore: () => spy.mockRestore(),
+  };
+}
+
+/** An `iy_commit` tool error, as the route would answer it. */
+const commitError = (error: {
+  code: string;
+  message: string;
+  details: Record<string, unknown>;
+}) =>
+  Response.json({
+    jsonrpc: "2.0",
+    id: 1,
+    result: {
+      content: [{ type: "text", text: JSON.stringify(error) }],
+      structuredContent: error,
+      isError: true,
+    },
+  });
+
+const running = () =>
+  commitError({
+    code: "unavailable",
+    message: "An earlier commit of this batch is still running.",
+    details: { retryAfter: 1, reason: "commit_running" },
+  });
+
+describe("a commit with no answer", () => {
+  let retrying: AgentClient;
+  let hurried: AgentClient;
+  let floored: AgentClient;
+  // Its own key, so its writes don't share the other tests' writes bucket.
+  let own: PairedAgent;
+  /** The audit rows of `iy_issue_create` calls that wrote the issue. */
+  const auditRows = async (issueId: string) => {
+    const { api } = tracker.switchboard.handle as unknown as {
+      api: { relationalDb: IRelationalDb };
+    };
+    const db =
+      await api.relationalDb.createNamespace<GatewayDB>("AgentGateway");
+    const rows = await db
+      .selectFrom("agent_calls")
+      .select("operation_ids")
+      .where("tool", "=", "iy_issue_create")
+      .execute();
+    return rows.filter((row) =>
+      JSON.stringify(row.operation_ids).includes(issueId),
+    ).length;
+  };
+  const titled = async (title: string) => {
+    const listed = structured<{ issues: { title: string }[] }>(
+      await own.client.callTool("iy_issue_list", {
+        project: "RT",
+        limit: 100,
+      }),
+    );
+    return listed.issues.filter((issue) => issue.title === title);
+  };
+  const create = async (client: AgentClient, title: string) =>
+    client.callTool("iy_issue_create", { title, project: "RT" });
+
+  beforeAll(async () => {
+    await tracker.createProject(alice, workspace, "RT");
+    own = await paired(alice, { label: "Claude Code on a flaky network" });
+    const open = async (commit: ClientSettings["commit"]) =>
+      checkedClient(
+        await AgentClient.open(
+          { configDir: own.configDir },
+          own.connection,
+          own.client.workspace,
+          { commit },
+        ),
+      );
+    retrying = await open({
+      retryDelaysMs: [0, 0, 0],
+      pollMs: 0,
+      minPollMs: 0,
+    });
+    hurried = await open({
+      retryDelaysMs: [0, 0, 0],
+      pollMs: 10,
+      minPollMs: 0,
+      deadlineMs: 300,
+    });
+    floored = await open({ retryDelaysMs: [0, 0, 0] });
+  }, 60_000);
+
+  // AC 10-34
+  it("is sent again with the same prepareId and writes once", async () => {
+    const prepareIds: unknown[] = [];
+    const spied = network((tool, nth, args) => {
+      if (tool !== "iy_commit") return "send";
+      prepareIds.push(args.prepareId);
+      if (nth === 0) return "lose answer";
+      return nth === 1 ? "lose request" : "send";
+    });
+    let result;
+    try {
+      result = await create(retrying, "Committed once");
+    } finally {
+      spied.restore();
+    }
+    expect(outputErrors("iy_issue_create", result.structuredContent)).toEqual(
+      [],
+    );
+    expect(structured<WriteResult>(result).issue.title).toBe("Committed once");
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(3);
+    expect(new Set(prepareIds).size).toBe(1);
+    const found = await until(
+      () => titled("Committed once"),
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(found).toHaveLength(1);
+    expect(await auditRows(structured<WriteResult>(result).issue.id)).toBe(1);
+  });
+
+  // AC 10-34
+  it("is sent again when its answer breaks off mid-body", async () => {
+    const spied = network((tool, nth) =>
+      tool === "iy_commit" && nth === 0 ? "cut answer" : "send",
+    );
+    let result;
+    try {
+      result = await create(retrying, "Cut off once");
+    } finally {
+      spied.restore();
+    }
+    expect(structured<WriteResult>(result).issue.title).toBe("Cut off once");
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(2);
+    const found = await until(
+      () => titled("Cut off once"),
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  // AC 10-34
+  it("says the write may have applied when a repeat gets an answer that isn't a tool result", async () => {
+    const timedOut = () =>
+      new Response("<html>Request Timeout</html>", { status: 408 });
+    const spied = network((tool, nth) => {
+      if (tool !== "iy_commit") return "send";
+      return nth === 0 ? "lose answer" : timedOut;
+    });
+    let result;
+    try {
+      result = await create(retrying, "Timed out by a proxy");
+    } finally {
+      spied.restore();
+    }
+    const error = errorOf(result);
+    expect(typeof error.details.prepareId).toBe("string");
+    expect(error).toEqual({
+      code: "unavailable",
+      message: "The write may have applied. Look before calling again.",
+      details: { prepareId: error.details.prepareId },
+    });
+    expect(spied.count("iy_commit")).toBe(2);
+  });
+
+  // AC 10-34
+  it("waits at least 250 ms between polls when the server says retryAfter 0", async () => {
+    const soon = () =>
+      commitError({
+        code: "unavailable",
+        message: "An earlier commit of this batch is still running.",
+        details: { retryAfter: 0, reason: "commit_running" },
+      });
+    const spied = network((tool, nth) => {
+      if (tool !== "iy_commit") return "send";
+      return nth === 0 ? "lose answer" : nth <= 2 ? soon : "send";
+    });
+    let result;
+    try {
+      result = await create(floored, "Polled at the floor");
+    } finally {
+      spied.restore();
+    }
+    expect(structured<WriteResult>(result).issue.title).toBe(
+      "Polled at the floor",
+    );
+    const sent = spied.commitsSentAt;
+    expect(sent).toHaveLength(4);
+    expect(sent[2] - sent[1]).toBeGreaterThanOrEqual(245);
+    expect(sent[3] - sent[2]).toBeGreaterThanOrEqual(245);
+  });
+
+  // AC 10-34
+  it("polls a commit that still runs until it answers, past the retries for no answer", async () => {
+    const spied = network((tool, nth) => {
+      if (tool !== "iy_commit") return "send";
+      if (nth === 0) return "lose answer";
+      return nth <= 5 ? running : "send";
+    });
+    let result;
+    try {
+      result = await create(retrying, "Committed slowly");
+    } finally {
+      spied.restore();
+    }
+    expect(structured<WriteResult>(result).issue.title).toBe(
+      "Committed slowly",
+    );
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(7);
+    const found = await until(
+      () => titled("Committed slowly"),
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  // AC 10-34
+  it("says the write may have applied when no attempt gets the outcome, and prepares nothing again", async () => {
+    const proxy = () => new Response("Bad Gateway", { status: 502 });
+    const crashed = () =>
+      commitError({
+        code: "unavailable",
+        message: "The server couldn't finish this call. Try again shortly.",
+        details: { retryAfter: 5, reason: "server_error" },
+      });
+    const cases: [string, AgentClient, Fate, (count: number) => boolean][] = [
+      ["Lost at the network", retrying, "lose request", (n) => n === 4],
+      ["Answered by a proxy", retrying, proxy, (n) => n === 4],
+      ["Failed on the server", retrying, crashed, (n) => n === 4],
+      ["Still committing elsewhere", hurried, running, (n) => n > 4],
+    ];
+    for (const [title, client, commitFate, sent] of cases) {
+      const spied = network((tool) =>
+        tool === "iy_commit" ? commitFate : "send",
+      );
+      let result;
+      try {
+        result = await create(client, title);
+      } finally {
+        spied.restore();
+      }
+      const error = errorOf(result);
+      expect(typeof error.details.prepareId, title).toBe("string");
+      expect(error, title).toEqual({
+        code: "unavailable",
+        message: "The write may have applied. Look before calling again.",
+        details: { prepareId: error.details.prepareId },
+      });
+      expect(spied.count("iy_issue_create"), title).toBe(1);
+      expect(sent(spied.count("iy_commit")), title).toBe(true);
+    }
+  });
+
+  // AC 10-34
+  it("returns an unavailable that is the commit's outcome without sending it again", async () => {
+    const outcomes: [string, ReturnType<typeof errorOf>][] = [
+      [
+        "Refused by a server that doesn't own the workspace",
+        {
+          code: "unavailable",
+          message: "Only the workspace's own server can do this.",
+          details: { retryAfter: 60 },
+        },
+      ],
+      [
+        "Committed with every item failed",
+        {
+          code: "unavailable",
+          message: "The document couldn't be created.",
+          details: {
+            failed: [
+              {
+                operation: "CREATE_ISSUE",
+                documentId: "issue-1",
+                code: "unavailable",
+                message: "The document couldn't be created.",
+              },
+            ],
+          },
+        },
+      ],
+    ];
+    for (const [title, outcome] of outcomes) {
+      const spied = network((tool) =>
+        tool === "iy_commit" ? () => commitError(outcome) : "send",
+      );
+      let result;
+      try {
+        result = await create(retrying, title);
+      } finally {
+        spied.restore();
+      }
+      expect(errorOf(result), title).toEqual(outcome);
+      expect(spied.count("iy_commit"), title).toBe(1);
+    }
+  });
+
+  // AC 10-34
+  it("leaves a prepare and a read that fail at the network unrepeated", async () => {
+    const spied = network((tool) =>
+      tool === "iy_commit" ? "send" : "lose request",
+    );
+    let created;
+    let listed;
+    try {
+      created = await create(retrying, "Never prepared");
+      listed = await retrying.callTool("iy_issue_list", { project: "RT" });
+    } finally {
+      spied.restore();
+    }
+    expect(errorOf(created).code).toBe("unavailable");
+    expect(errorOf(listed).code).toBe("unavailable");
+    expect(spied.count("iy_issue_create")).toBe(1);
+    expect(spied.count("iy_commit")).toBe(0);
+    expect(spied.count("iy_issue_list")).toBe(1);
+  });
+});
+
+describe("labels", () => {
+  type Label = { id: string; name: string; color: string; group?: string };
+  type Created = {
+    label: Label;
+    existing?: boolean;
+    applied: unknown[];
+    failed: unknown[];
+  };
+  type ProjectView = {
+    labels: { name: string; color: string; group?: string }[];
+    canCreateLabels: boolean;
+  };
+  let projectId: string;
+  let admin: PairedAgent;
+  let plain: PairedAgent;
+
+  const projectOperations = async () =>
+    (
+      await tracker.switchboard.client.read.getOperations(projectId, {
+        branch: "main",
+        scopes: ["global"],
+      })
+    ).results.length;
+
+  beforeAll(async () => {
+    projectId = await tracker.createProject(alice, workspace, "LB");
+    await asMember(
+      alice,
+      projectId,
+      Project.actions.createLabelGroup({
+        id: generateId(),
+        name: "Area",
+        color: "#123456",
+        at: new Date().toISOString(),
+      }),
+    );
+    const carol = await tracker.identity("carol");
+    await tracker.addMember(workspace, carol, "admins");
+    admin = await paired(carol, { projectIds: [projectId] });
+    plain = await paired(await member("dave"));
+  }, 120_000);
+
+  // AC 10-36
+  it("let an admin's agent create a label once, and return it with existing: true after", async () => {
+    const created = structured<Created>(
+      await admin.client.callTool("iy_label_create", {
+        project: "LB",
+        name: "portal",
+        group: "area",
+      }),
+    );
+    expect(created.existing).toBeUndefined();
+    expect(created.failed).toEqual([]);
+    expect(created.applied).toHaveLength(1);
+    expect(created.label).toMatchObject({ name: "portal", group: "Area" });
+    expect(created.label.color).toBe(defaultLabelColor("portal"));
+    expect(defaultLabelColor("Portal ")).toBe(created.label.color);
+    const seen = structured<ProjectView>(
+      await admin.client.callTool("iy_project_get", { project: "LB" }),
+    );
+    expect(seen.labels).toContainEqual({
+      name: "portal",
+      color: created.label.color,
+      group: "Area",
+    });
+
+    const before = await projectOperations();
+    const again = structured<Created>(
+      await admin.client.callTool("iy_label_create", {
+        project: "LB",
+        name: "Portal",
+        color: "#000000",
+      }),
+    );
+    expect(again).toEqual({
+      label: created.label,
+      existing: true,
+      applied: [],
+      failed: [],
+    });
+    expect(await projectOperations()).toBe(before);
+
+    const group = await admin.client.callTool("iy_label_create", {
+      project: "LB",
+      name: "docs",
+      group: "Nowhere",
+    });
+    expect(errorOf(group)).toMatchObject({
+      code: "invalid_input",
+      details: { field: "group", groups: ["Area"] },
+    });
+  }, 60_000);
+
+  // AC 10-37
+  it("deny a member's agent, and answer not_found for a project outside the grant", async () => {
+    const before = await projectOperations();
+    const refused = await plain.client.callTool("iy_label_create", {
+      project: "LB",
+      name: "backend",
+    });
+    expect(errorOf(refused)).toEqual({
+      code: "denied",
+      message:
+        "Ask a workspace admin to create the label, or create it in the project's settings.",
+      details: { reason: "role" },
+    });
+    expect(await projectOperations()).toBe(before);
+
+    const outside = await admin.client.callTool("iy_label_create", {
+      project: "IY",
+      name: "backend",
+    });
+    expect(errorOf(outside)).toMatchObject({
+      code: "not_found",
+      details: { kind: "project" },
+    });
+  });
+
+  // AC 10-38
+  it("tell who may create labels, and point an admin's agent to the tool for an unknown label", async () => {
+    const view = async (who: PairedAgent) =>
+      structured<ProjectView>(
+        await who.client.callTool("iy_project_get", { project: "LB" }),
+      ).canCreateLabels;
+    expect(await view(agent)).toBe(true);
+    expect(await view(admin)).toBe(true);
+    expect(await view(plain)).toBe(false);
+
+    const hint = "Create it with iy_label_create first.";
+    const unknown = async (who: PairedAgent) =>
+      errorOf(
+        await who.client.callTool("iy_issue_create", {
+          project: "LB",
+          title: "Labelled",
+          labels: ["frontend"],
+        }),
+      );
+    expect(await unknown(admin)).toMatchObject({
+      code: "invalid_input",
+      details: { field: "labels" },
+    });
+    expect((await unknown(admin)).message).toContain(hint);
+    expect((await unknown(plain)).message).not.toContain(hint);
+  });
+});
+
+describe("external refs", () => {
+  type Created = WriteResult & {
+    existing: boolean;
+    issue: Summary & { externalRef?: string; archived: boolean };
+  };
+  // Its own write bucket: the tests above spend the shared agent's.
+  let importer: PairedAgent;
+  let scoped: PairedAgent;
+  const gatewayDb = async () => {
+    const { api } = tracker.switchboard.handle as unknown as {
+      api: { relationalDb: IRelationalDb };
+    };
+    return api.relationalDb.createNamespace<GatewayDB>("AgentGateway");
+  };
+  const operationCount = async (id: string) =>
+    (
+      await tracker.switchboard.client.read.getOperations(id, {
+        branch: "main",
+        scopes: ["global"],
+      })
+    ).results.length;
+  const createWith = (
+    caller: PairedAgent,
+    externalRef: string,
+    title = externalRef,
+    project = "EX",
+  ) =>
+    caller.client.callTool("iy_issue_create", { title, project, externalRef });
+
+  beforeAll(async () => {
+    await tracker.createProject(alice, workspace, "EX");
+    const other = await tracker.createProject(alice, workspace, "EY");
+    importer = await paired(alice, { label: "Importer" });
+    scoped = await paired(alice, { projectIds: [other] });
+  }, 60_000);
+
+  // AC 10-44
+  it("give one issue to two creates, and the second writes nothing", async () => {
+    const first = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Imported once",
+        project: "EX",
+        externalRef: "vetra-code:T-301",
+      }),
+    );
+    expect(first.existing).toBe(false);
+    expect(first.issue.externalRef).toBe("vetra-code:T-301");
+    const before = await operationCount(first.issue.id);
+
+    const again = await importer.client.callTool("iy_issue_create", {
+      title: "Imported twice",
+      project: "EX",
+      externalRef: "vetra-code:T-301",
+    });
+    expect(structured<Created>(again)).toMatchObject({
+      existing: true,
+      applied: [],
+      failed: [],
+      issue: { id: first.issue.id, title: "Imported once" },
+    });
+    expect(await operationCount(first.issue.id)).toBe(before);
+
+    const got = structured<{ issue: { externalRef?: string } }>(
+      await importer.client.callTool("iy_issue_get", {
+        issue: first.issue.ref,
+      }),
+    ).issue;
+    expect(got.externalRef).toBe("vetra-code:T-301");
+    const listed = await until(
+      async () =>
+        structured<{ issues: (Summary & { externalRef?: string })[] }>(
+          await importer.client.callTool("iy_issue_list", {
+            project: "*",
+            externalRef: "vetra-code:T-301",
+          }),
+        ).issues,
+      (issues) => issues.length > 0,
+      10_000,
+    );
+    expect(listed.map((issue) => [issue.id, issue.externalRef])).toEqual([
+      [first.issue.id, "vetra-code:T-301"],
+    ]);
+    const titled = structured<{ issues: Summary[] }>(
+      await importer.client.callTool("iy_issue_list", {
+        project: "EX",
+        limit: 200,
+      }),
+    ).issues.filter((issue) => issue.title.startsWith("Imported"));
+    expect(titled).toHaveLength(1);
+    expect(
+      structured<{ issues: unknown[] }>(
+        await importer.client.callTool("iy_issue_list", {
+          project: "*",
+          externalRef: "vetra-code:T-999",
+        }),
+      ).issues,
+    ).toEqual([]);
+
+    await asMember(
+      alice,
+      first.issue.id,
+      Issue.actions.archive({ at: new Date().toISOString() }),
+    );
+    expect(
+      structured<Created>(await createWith(importer, "vetra-code:T-301")),
+    ).toMatchObject({
+      existing: true,
+      issue: { id: first.issue.id, archived: true },
+    });
+  });
+
+  // AC 10-44
+  it("free a deleted issue's ref for the next create", async () => {
+    const gone = structured<Created>(
+      await createWith(importer, "vetra-code:T-305", "Deleted later"),
+    ).issue;
+    const deleted = await tracker.switchboard.client.write.deleteDocument(
+      gone.id,
+    );
+    await deleted.readable;
+    // documentDecisions is on, so the view still returns the deleted issue.
+    const stored = await tracker.switchboard.client.read.get(gone.id);
+    expect(
+      (stored.state as unknown as { document: { isDeleted: boolean } }).document
+        .isDeleted,
+    ).toBe(true);
+
+    for (const issue of [gone.id, "ext:vetra-code:T-305"])
+      expect(
+        errorOf(await importer.client.callTool("iy_issue_get", { issue })),
+        issue,
+      ).toMatchObject({ code: "not_found" });
+
+    // Until the index drops the issue, a create gets `unavailable`. Wait with a
+    // read, which costs no write slot, then create once.
+    await until(
+      async () =>
+        structured<{ issues: Summary[] }>(
+          await importer.client.callTool("iy_issue_list", {
+            project: "*",
+            externalRef: "vetra-code:T-305",
+          }),
+        ).issues,
+      (issues) => issues.length === 0,
+      10_000,
+    );
+    const made = structured<Created>(
+      await createWith(importer, "vetra-code:T-305", "Made again"),
+    );
+    expect(made).toMatchObject({
+      existing: false,
+      issue: { title: "Made again", externalRef: "vetra-code:T-305" },
+    });
+    expect(made.issue.id).not.toBe(gone.id);
+    expect(
+      structured<{ issue: Summary }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-305",
+        }),
+      ).issue.id,
+    ).toBe(made.issue.id);
+  });
+
+  // AC 10-45
+  it("give one issue to two creates at once, and the second waits", async () => {
+    let sendFirst = () => {};
+    const held = new Promise<void>((resolve) => (sendFirst = resolve));
+    const spied = network(async (tool, nth): Promise<Fate> => {
+      if (tool === "iy_commit" && nth === 0) await held;
+      return "send";
+    });
+    let first;
+    let second;
+    try {
+      first = createWith(importer, "vetra-code:T-302", "Raced");
+      await expect.poll(() => spied.count("iy_commit")).toBe(1);
+      second = await createWith(importer, "vetra-code:T-302", "Raced again");
+      sendFirst();
+      first = await first;
+    } finally {
+      sendFirst();
+      spied.restore();
+    }
+    expect(errorOf(second)).toMatchObject({
+      code: "unavailable",
+      details: { retryAfter: 1, reason: "external_ref_pending" },
+    });
+    expect(spied.count("iy_issue_create")).toBe(2);
+    expect(spied.count("iy_commit")).toBe(1);
+    const made = structured<Created>(first);
+    expect(made.existing).toBe(false);
+    expect(
+      structured<Created>(await createWith(importer, "vetra-code:T-302")),
+    ).toMatchObject({ existing: true, issue: { id: made.issue.id } });
+  });
+
+  // AC 10-46
+  it("free a ref whose prepare expired for the next create", async () => {
+    const prepared = await importer.rpc("tools/call", {
+      name: "iy_issue_create",
+      arguments: {
+        title: "Never signed",
+        project: "EX",
+        externalRef: "vetra-code:T-303",
+      },
+    });
+    const sign = (
+      prepared.body.result as {
+        _meta: { "issueyard/sign": { prepareId: string } };
+      }
+    )._meta["issueyard/sign"];
+    expect(
+      errorOf(await createWith(importer, "vetra-code:T-303")),
+    ).toMatchObject({
+      code: "unavailable",
+      details: { reason: "external_ref_pending" },
+    });
+
+    const db = await gatewayDb();
+    await db
+      .updateTable("prepared_writes")
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where("prepare_id", "=", sign.prepareId)
+      .execute();
+    const made = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Signed after all",
+        project: "EX",
+        externalRef: "vetra-code:T-303",
+      }),
+    );
+    expect(made).toMatchObject({
+      existing: false,
+      issue: { title: "Signed after all", externalRef: "vetra-code:T-303" },
+    });
+  });
+
+  // AC 10-47
+  it("resolve as ext: in get, update and relate, and after a move", async () => {
+    const made = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Known by its source id",
+        project: "EX",
+        externalRef: "vetra-code:T-280",
+      }),
+    ).issue;
+    const other = structured<Created>(
+      await createWith(importer, "vetra-code:T-279", "Its neighbour"),
+    ).issue;
+
+    expect(
+      structured<{ issue: Summary }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-280",
+        }),
+      ).issue.id,
+    ).toBe(made.id);
+    expect(
+      structured<WriteResult>(
+        await importer.client.callTool("iy_issue_update", {
+          issue: "ext:vetra-code:T-280",
+          title: "Renamed by its source id",
+        }),
+      ).issue.title,
+    ).toBe("Renamed by its source id");
+    const related = await importer.client.callTool("iy_issue_relate", {
+      issue: "ext:vetra-code:T-280",
+      kind: "relates",
+      target: "ext:vetra-code:T-279",
+    });
+    expect(related.isError).toBeFalsy();
+    const relations = structured<{ issue: { relations: unknown[] } }>(
+      await importer.client.callTool("iy_issue_get", { issue: other.id }),
+    ).issue.relations;
+    expect(JSON.stringify(relations)).toContain(made.id);
+
+    await importer.client.callTool("iy_issue_move", {
+      issue: "ext:vetra-code:T-280",
+      project: "EY",
+    });
+    const moved = structured<{
+      issue: Summary & { project: { key: string } };
+    }>(
+      await importer.client.callTool("iy_issue_get", {
+        issue: "ext:vetra-code:T-280",
+      }),
+    ).issue;
+    expect(moved).toMatchObject({ id: made.id, project: { key: "EY" } });
+  });
+
+  // AC 10-48
+  it("refuse a ref in another form, and say nothing of an issue the caller can't see", async () => {
+    for (const externalRef of [
+      "Vetra:T-1",
+      "vetra-code:",
+      "-vetra:T-1",
+      "vetra-code:T 1",
+      `vetra-code:${"x".repeat(190)}`,
+    ]) {
+      expect(
+        errorOf(await createWith(importer, externalRef)),
+        externalRef,
+      ).toMatchObject({
+        code: "invalid_input",
+        details: { field: "externalRef" },
+      });
+    }
+    expect(
+      errorOf(
+        await importer.client.callTool("iy_issue_list", { externalRef: "Bad" }),
+      ).code,
+    ).toBe("invalid_input");
+
+    await importer.client.callTool("iy_issue_create", {
+      title: "Hidden from the scoped agent",
+      project: "EX",
+      externalRef: "vetra-code:T-304",
+    });
+    expect(
+      errorOf(await createWith(scoped, "vetra-code:T-304", "Mine", "EY")),
+    ).toEqual({
+      code: "invalid_input",
+      message: "externalRef is in use.",
+      details: { field: "externalRef" },
+    });
+    expect(
+      errorOf(
+        await scoped.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-304",
+        }),
+      ),
+    ).toMatchObject({
+      code: "not_found",
+      details: { kind: "externalRef", ref: "vetra-code:T-304" },
+    });
+    expect(
+      structured<{ issues: unknown[] }>(
+        await scoped.client.callTool("iy_issue_list", {
+          project: "*",
+          externalRef: "vetra-code:T-304",
+        }),
+      ).issues,
+    ).toEqual([]);
+  });
+
+  type Origin = { createdAt?: string; author?: string; url?: string };
+  type Got = Summary & {
+    externalRef?: string;
+    origin?: Origin;
+    createdAt: string;
+    createdBy: string;
+  };
+
+  // AC 10-49
+  it("store an origin with the ref, and keep the issue's own createdAt and createdBy", async () => {
+    const before = Date.now();
+    const made = structured<Created>(
+      await importer.client.callTool("iy_issue_create", {
+        title: "Imported with its origin",
+        project: "EX",
+        externalRef: "vetra-code:T-306",
+        origin: {
+          createdAt: "2024-03-01T10:30:00+01:00",
+          author: " Dana from the old tracker ",
+          url: "HTTPS://Tracker.Example/T-306",
+        },
+      }),
+    );
+    expect(made.existing).toBe(false);
+    const got = structured<{ issue: Got }>(
+      await importer.client.callTool("iy_issue_get", {
+        issue: "ext:vetra-code:T-306",
+      }),
+    ).issue;
+    expect(got.origin).toEqual({
+      createdAt: "2024-03-01T09:30:00.000Z",
+      author: "Dana from the old tracker",
+      url: "https://tracker.example/T-306",
+    });
+    expect(Date.parse(got.createdAt)).toBeGreaterThanOrEqual(before - 60_000);
+    expect(got.createdBy).toContain("Importer");
+    expect(got.createdBy).not.toContain("Dana");
+
+    expect(
+      structured<Created>(
+        await importer.client.callTool("iy_issue_create", {
+          title: "Imported again",
+          project: "EX",
+          externalRef: "vetra-code:T-306",
+          origin: { createdAt: "2020-01-01", author: "Someone else" },
+        }),
+      ),
+    ).toMatchObject({ existing: true, issue: { id: made.issue.id } });
+    expect(
+      structured<{ issue: Got }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: made.issue.ref,
+        }),
+      ).issue.origin,
+    ).toEqual(got.origin);
+
+    const plain = structured<Created>(
+      await createWith(importer, "vetra-code:T-307", "Imported bare"),
+    );
+    expect(
+      structured<{ issue: Got }>(
+        await importer.client.callTool("iy_issue_get", {
+          issue: plain.issue.ref,
+        }),
+      ).issue,
+    ).not.toHaveProperty("origin");
+  });
+
+  it("refuse a start or due date that isn't a real day", async () => {
+    for (const date of ["2024-02-30", "2023-02-29", "2024-04-31"])
+      expect(
+        errorOf(
+          await importer.client.callTool("iy_issue_create", {
+            title: "Impossible date",
+            project: "EX",
+            dueDate: date,
+          }),
+        ),
+        date,
+      ).toMatchObject({ code: "invalid_input", details: { field: "dueDate" } });
+  });
+
+  // AC 10-50
+  it("refuse an origin without externalRef, or in another form", async () => {
+    const origins: [Record<string, unknown>, string | undefined][] = [
+      [{ author: "Dana" }, undefined],
+      [{}, "vetra-code:T-308"],
+      [{ createdAt: "2024-03-01T09:30:00" }, "vetra-code:T-308"],
+      [{ createdAt: "01/03/2024" }, "vetra-code:T-308"],
+      [{ author: "" }, "vetra-code:T-308"],
+      [{ author: "   " }, "vetra-code:T-308"],
+      [{ author: "x".repeat(201) }, "vetra-code:T-308"],
+      [{ author: "Da\nna" }, "vetra-code:T-308"],
+      [{ author: "\u202Eanad" }, "vetra-code:T-308"],
+      [{ createdAt: "2024-02-30" }, "vetra-code:T-308"],
+      [{ createdAt: "9999-12-31T23:59:59-23:59" }, "vetra-code:T-308"],
+      [{ url: "javascript:alert(1)" }, "vetra-code:T-308"],
+      [
+        { url: `https://tracker.example/${"x".repeat(2000)}` },
+        "vetra-code:T-308",
+      ],
+      [{ author: "Dana", extra: true }, "vetra-code:T-308"],
+    ];
+    for (const [origin, externalRef] of origins)
+      expect(
+        errorOf(
+          await importer.client.callTool("iy_issue_create", {
+            title: "Refused origin",
+            project: "EX",
+            origin,
+            ...(externalRef ? { externalRef } : {}),
+          }),
+        ),
+        JSON.stringify(origin),
+      ).toMatchObject({ code: "invalid_input", details: { field: "origin" } });
+    expect(
+      structured<{ issues: Summary[] }>(
+        await importer.client.callTool("iy_issue_list", {
+          project: "EX",
+          limit: 200,
+        }),
+      ).issues.filter((issue) => issue.title === "Refused origin"),
+    ).toEqual([]);
+  });
+
+  type Related = { relations: { kind: string; issue: { id: string } }[] };
+  /** The issue's relations as `[kind, issue id]`, once it has `count`. */
+  const relationsOf = async (issue: string, count: number) =>
+    (
+      await until(
+        async () =>
+          structured<{ issue: Related }>(
+            await importer.client.callTool("iy_issue_get", { issue }),
+          ).issue.relations,
+        (relations) => relations.length >= count,
+        10_000,
+      )
+    ).map((relation) => [relation.kind, relation.issue.id]);
+  const notFound = (result: Parameters<typeof errorOf>[0]) => {
+    const { code, details } = errorOf(result);
+    return { code, details };
+  };
+
+  // AC 10-51
+  it("relate two imported issues by ext:, and answer an ext: ref nobody can see as an externalRef", async () => {
+    const blocked = structured<Created>(
+      await createWith(importer, "vetra-code:T-310", "Imported, blocked"),
+    ).issue;
+    const blocker = structured<Created>(
+      await createWith(importer, "vetra-code:T-311", "Imported, blocking"),
+    ).issue;
+    const related = structured<WriteResult>(
+      await importer.client.callTool("iy_issue_relate", {
+        issue: "ext:vetra-code:T-310",
+        kind: "blocked_by",
+        target: "ext:vetra-code:T-311",
+      }),
+    );
+    expect(related.applied).toEqual([
+      { operation: "ADD_RELATION", documentId: blocker.id },
+    ]);
+    expect(await relationsOf(blocker.id, 1)).toEqual([["blocks", blocked.id]]);
+    expect(await relationsOf(blocked.id, 1)).toEqual([
+      ["blocked_by", blocker.id],
+    ]);
+
+    const unknown = {
+      code: "not_found",
+      details: { kind: "externalRef", ref: "vetra-code:T-399" },
+    };
+    for (const args of [
+      { issue: "ext:vetra-code:T-310", target: "ext:vetra-code:T-399" },
+      { issue: "ext:vetra-code:T-399", target: blocker.id },
+    ])
+      expect(
+        notFound(
+          await importer.client.callTool("iy_issue_relate", {
+            ...args,
+            kind: "blocked_by",
+          }),
+        ),
+        args.issue,
+      ).toEqual(unknown);
+    expect(
+      notFound(
+        await importer.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-399",
+        }),
+      ),
+    ).toEqual(unknown);
+    expect(
+      notFound(
+        await scoped.client.callTool("iy_issue_get", {
+          issue: "ext:vetra-code:T-310",
+        }),
+      ),
+    ).toEqual({
+      ...unknown,
+      details: { kind: "externalRef", ref: "vetra-code:T-310" },
+    });
+  });
+
+  // AC 10-52
+  it("write a create's relations in the same call, and refuse a bad target before writing", async () => {
+    const blocker = structured<Created>(
+      await createWith(importer, "vetra-code:T-320", "Imported first"),
+    ).issue;
+    const key = (
+      await until(
+        async () =>
+          structured<{ issue: Summary }>(
+            await importer.client.callTool("iy_issue_get", {
+              issue: blocker.id,
+            }),
+          ).issue.ref,
+        (ref) => /^EX-\d+$/.test(ref),
+        10_000,
+      )
+    ).toString();
+
+    const spied = network(() => "send");
+    let made: Created;
+    const refused: ReturnType<typeof errorOf>[] = [];
+    try {
+      made = structured<Created>(
+        await importer.client.callTool("iy_issue_create", {
+          title: "Blocked from the start",
+          project: "EX",
+          externalRef: "vetra-code:T-321",
+          relations: [
+            { kind: "blocked_by", target: key },
+            { kind: "relates", target: "ext:vetra-code:T-320" },
+            { kind: "blocked_by", target: blocker.id },
+          ],
+        }),
+      );
+      expect(spied.count("iy_commit")).toBe(1);
+      for (const relations of [
+        [
+          { kind: "relates", target: key },
+          { kind: "blocks", target: "ext:vetra-code:T-398" },
+        ],
+        [{ kind: "relates", target: "ext:vetra-code:T-322" }],
+        [
+          { kind: "relates", target: key },
+          { kind: "parent_of", target: key },
+        ],
+      ])
+        refused.push(
+          errorOf(
+            await importer.client.callTool("iy_issue_create", {
+              title: "Never made",
+              project: "EX",
+              externalRef: "vetra-code:T-322",
+              relations,
+            }),
+          ),
+        );
+      expect(spied.count("iy_commit")).toBe(1);
+    } finally {
+      spied.restore();
+    }
+    expect(made.failed).toEqual([]);
+    expect(made.applied).toEqual([
+      { operation: "INIT_ISSUE", documentId: made.issue.id },
+      { operation: "ADD_RELATION", documentId: made.issue.id },
+      { operation: "ADD_RELATION", documentId: blocker.id },
+    ]);
+    expect(
+      (await relationsOf(made.issue.id, 2)).sort(([left], [right]) =>
+        left.localeCompare(right),
+      ),
+    ).toEqual([
+      ["blocked_by", blocker.id],
+      ["relates", blocker.id],
+    ]);
+    expect(refused).toMatchObject([
+      {
+        code: "not_found",
+        details: { kind: "externalRef", ref: "vetra-code:T-398", index: 1 },
+      },
+      { code: "invalid_input", details: { field: "relations", index: 0 } },
+      { code: "invalid_input", details: { field: "relations", index: 1 } },
+    ]);
   });
 });

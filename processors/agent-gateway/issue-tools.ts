@@ -8,7 +8,22 @@ import { sql, type SqlBool } from "kysely";
 import { Issue } from "../../document-models/issue/index.js";
 import { issuePolicy } from "../../document-models/issue/policy.js";
 import { fullTextAvailable, tsQuery } from "../issue-index/index.js";
+import { workspaceMoving } from "../shared/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
+import {
+  EXT_PREFIX,
+  issueOfRef,
+  liveness,
+  type Origin,
+  originOfIssue,
+  parseOrigin,
+  refHolder,
+  refInUse,
+  refPending,
+  refUnreadable,
+  isDay,
+} from "./external-refs.js";
+import { accessName, grantDenial, ownedWorkspaces } from "./grants.js";
 import { linkTarget } from "./links.js";
 import {
   activeCycles,
@@ -19,11 +34,13 @@ import {
 } from "./planning.js";
 import { planSearch } from "./plan-tools.js";
 import { postingDenial, publishDecision } from "./posting.js";
-import { memberToolDenial, roleOf } from "./roles.js";
+import { issueCreateMany } from "./create-many.js";
+import { mayCreateLabels, memberToolDenial, roleOf } from "./roles.js";
 import { actorText } from "./summary.js";
 import {
   archivedDenial,
   attachmentActions,
+  base,
   draftDocument,
   fail,
   indexBehind,
@@ -64,19 +81,35 @@ async function topSortKey(
   ctx: Ctx,
   projectId: string,
   statusId: string,
+  tops?: ColumnTops,
 ): Promise<string> {
-  const row = await ctx.deps.index
-    .selectFrom("issues")
-    .select(({ fn }) => fn.min("sort_key").as("first"))
-    .where("project_id", "=", projectId)
-    .where("status_id", "=", statusId)
-    .executeTakeFirst();
+  const column = `${projectId}:${statusId}`;
+  const first = tops?.has(column)
+    ? tops.get(column)!
+    : ((
+        await ctx.deps.index
+          .selectFrom("issues")
+          .select(({ fn }) => fn.min("sort_key").as("first"))
+          .where("project_id", "=", projectId)
+          .where("status_id", "=", statusId)
+          .executeTakeFirst()
+      )?.first ?? null);
+  let key: string;
   try {
-    return generateKeyBetween(null, row?.first ?? null);
+    key = generateKeyBetween(null, first);
   } catch {
-    return generateKeyBetween(null, null);
+    key = generateKeyBetween(null, null);
   }
+  tops?.set(column, key);
+  return key;
 }
+
+/**
+ * The top sort key each status column got in this call: the items of
+ * `iy_issue_create_many` are prepared before any commits, so the index
+ * doesn't show the ones before.
+ */
+export type ColumnTops = Map<string, string>;
 
 type Priority = "URGENT" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
 const PRIORITY: Record<string, Priority> = {
@@ -88,31 +121,39 @@ const PRIORITY: Record<string, Priority> = {
 };
 
 function priorityOf(value: unknown): Priority | ToolError {
-  const priority = PRIORITY[str(value)?.toLowerCase() ?? ""] as
-    | Priority
-    | undefined;
+  const priority = PRIORITY[str(value) ?? ""] as Priority | undefined;
   return (
     priority ?? invalid("priority", "Use urgent, high, medium, low or none.")
   );
 }
 
-/** Label names in the issue's project, case-insensitive; unknown names list the project's labels. */
-function labelIds(
+/**
+ * Label names in the issue's project, case-insensitive; unknown names list
+ * the project's labels. Given the writing session, the error also names
+ * `iy_label_create` when that session may create the label.
+ */
+async function labelIds(
   project: ProjectRecord,
   names: string[],
   field: string,
-): string[] | ToolError {
+  writer?: Ctx,
+): Promise<string[] | ToolError> {
   const ids: string[] = [];
   for (const name of names) {
     const label = project.labels.find(
       (entry) => entry.name.toLowerCase() === name.trim().toLowerCase(),
     );
-    if (!label)
+    if (!label) {
+      const create =
+        writer && (await mayCreateLabels(writer, project))
+          ? " Create it with iy_label_create first."
+          : "";
       return invalid(
         field,
-        `There is no label "${name}" in ${project.key}. Its labels are: ${project.labels.map((entry) => entry.name).join(", ") || "none"}.`,
+        `There is no label "${name}" in ${project.key}. Its labels are: ${project.labels.map((entry) => entry.name).join(", ") || "none"}.${create}`,
         { labels: project.labels.map((entry) => entry.name) },
       );
+    }
     ids.push(label.id);
   }
   return ids;
@@ -121,12 +162,52 @@ function labelIds(
 function dateOf(value: unknown, field: string): string | null | ToolError {
   if (value === null) return null;
   const text = str(value) ?? "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text)))
-    return invalid(field, "Give a date as YYYY-MM-DD.");
+  if (!isDay(text)) return invalid(field, "Give a date as YYYY-MM-DD.");
   return text;
 }
 
 // ---- Discovery ----
+
+/**
+ * The session's workspace, then by slug every other workspace of this
+ * Switchboard where a session of the agent's key would open now, each with
+ * the unarchived projects that session would see. Lists no grant a call
+ * there would refuse. The bridge's own list (`bridgeWorkspaces`) is looser:
+ * it keeps every unrevoked grant, so the bridge can say why a session there
+ * is refused.
+ */
+async function grantedWorkspaces(ctx: Ctx) {
+  const { workspace: current, agent: self } = ctx.session;
+  const entry = async (session: Ctx["session"]) => ({
+    slug: session.workspace.slug,
+    name: session.workspace.name,
+    access: session.access,
+    current: session.workspace.id === current.id,
+    projects: (await workspaceProjects({ deps: ctx.deps, session }))
+      .filter((row) => !row.archived)
+      .map((row) => ({ key: row.key, name: row.name })),
+  });
+  const listed = [await entry(ctx.session)];
+  const now = new Date();
+  const owned = await ownedWorkspaces(ctx.deps, current.switchboard.appKey);
+  owned.sort((a, b) => a.slug.localeCompare(b.slug));
+  for (const workspace of owned) {
+    if (workspace.id === current.id || workspaceMoving(workspace.id)) continue;
+    const agent = workspace.agents.find(
+      (candidate) => candidate.appKey === self.appKey,
+    );
+    if (
+      !agent ||
+      agent.onBehalfOf !== self.onBehalfOf ||
+      (await grantDenial(ctx.deps, workspace, agent, now))
+    )
+      continue;
+    listed.push(
+      await entry({ agent, workspace, access: accessName(agent.access) }),
+    );
+  }
+  return listed;
+}
 
 async function workspaceGet(ctx: Ctx): Promise<Perform> {
   const { workspace, agent } = ctx.session;
@@ -164,6 +245,7 @@ async function workspaceGet(ctx: Ctx): Promise<Perform> {
       name: row.name,
       archived: row.archived,
     })),
+    workspaces: await grantedWorkspaces(ctx),
   });
 }
 
@@ -193,6 +275,7 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
         ? { group: groups.get(label.groupId) }
         : {}),
     })),
+    canCreateLabels: await mayCreateLabels(ctx, project),
     members: ctx.session.workspace.members.map((member) => ({
       name: member.displayName || member.handle,
       address: member.address,
@@ -203,6 +286,7 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
       name: repository.name,
       syncMode: repository.syncMode.toLowerCase(),
     })),
+    settingsUrl: `${base(ctx)}/${ctx.session.workspace.slug}/${encodeURIComponent(project.key)}/settings/repositories`,
     cycles: cycleLines(project),
     automation: {
       ...(automation.agentStartedStatusId
@@ -444,7 +528,7 @@ async function issueList(ctx: Ctx, args: Args): Promise<Perform> {
   if (labelNames.length > 0) {
     if (!project)
       return fail(invalid("labels", "Name a project to filter by labels."));
-    const ids = labelIds(project, labelNames, "labels");
+    const ids = await labelIds(project, labelNames, "labels");
     if (isToolError(ids)) return fail(ids);
     for (const id of ids)
       q = q.where((eb) =>
@@ -497,6 +581,15 @@ async function issueList(ctx: Ctx, args: Args): Promise<Perform> {
   }
   if (args.source === "native" || args.source === "github")
     q = q.where("issues.source", "=", args.source.toUpperCase());
+  if (str(args.externalRef)) {
+    const id = await issueOfRef(
+      ctx.deps.db,
+      ctx.session.workspace.id,
+      str(args.externalRef)!,
+    );
+    if (!id) return ok({ issues: [] });
+    q = q.where("issues.id", "=", id);
+  }
   const query = str(args.query)?.trim();
   if (query) {
     const ts = tsQuery(query);
@@ -572,6 +665,7 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   const { workspace, agent } = ctx.session;
   const caller = agent.onBehalfOf;
   const summary = await summarize(ctx, context);
+  const origin = await originOfIssue(ctx.deps.db, issue.id);
 
   const relations: {
     kind: string;
@@ -620,10 +714,12 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   const commentsLimit =
     typeof args.commentsLimit === "number" ? args.commentsLimit : 50;
   const before = str(args.commentsBefore);
-  const beforeAt = before
-    ? (issue.state.comments.find((comment) => comment.id === before)
-        ?.createdAt ?? before)
-    : undefined;
+  // A comment id cuts in document order, so comments that share the
+  // boundary's time aren't skipped; anything else is a time.
+  const cut = before
+    ? issue.state.comments.findIndex((comment) => comment.id === before)
+    : -1;
+  const beforeAt = before && cut < 0 ? before : undefined;
   type StoredComment = (typeof issue.state.comments)[number];
   const line = (comment: StoredComment) => ({
     id: comment.id,
@@ -634,9 +730,10 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   // Threads: a page of top-level comments, each with its replies (one level).
   const comments = issue.state.comments
     .filter(
-      (comment) =>
+      (comment, index) =>
         !comment.deletedAt &&
         !comment.parentId &&
+        (cut < 0 || index < cut) &&
         (!beforeAt || comment.createdAt < beforeAt),
     )
     .slice(-commentsLimit)
@@ -652,6 +749,7 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   let activityQuery = ctx.deps.index
     .selectFrom("activity")
     .select([
+      "id",
       "type",
       "at",
       "actor_address",
@@ -661,14 +759,34 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
       "summary",
     ])
     .where("issue_id", "=", issue.id);
-  if (str(args.activityBefore))
-    activityQuery = activityQuery.where(
-      "at",
-      "<",
-      new Date(str(args.activityBefore)!),
+  const activityBefore = str(args.activityBefore);
+  if (activityBefore) {
+    // `<time>~<id>` from activityNextBefore, or a bare time: rows that share
+    // the boundary's time stay on the next page.
+    const cut = activityBefore.indexOf("~");
+    const at = new Date(
+      cut < 0 ? activityBefore : activityBefore.slice(0, cut),
     );
+    const id = cut < 0 ? "" : activityBefore.slice(cut + 1);
+    if (Number.isNaN(at.getTime()))
+      return fail(
+        invalid(
+          "activityBefore",
+          "Send activityNextBefore from the last iy_issue_get, or an ISO time.",
+        ),
+      );
+    activityQuery = activityQuery.where((eb) =>
+      id
+        ? eb.or([
+            eb("at", "<", at),
+            eb.and([eb("at", "=", at), eb("id", "<", id)]),
+          ])
+        : eb("at", "<", at),
+    );
+  }
   const activityRows = await activityQuery
     .orderBy("at", "desc")
+    .orderBy("id", "desc")
     .limit(activityLimit + 1)
     .execute();
   const activityPage = activityRows.slice(0, activityLimit).reverse();
@@ -692,34 +810,106 @@ async function issueGet(ctx: Ctx, args: Args): Promise<Perform> {
   });
 
   return ok({
-    ...summary,
-    description: issue.state.description,
-    relations,
-    links: issue.state.links.map((link) => ({
-      kind: link.kind.toLowerCase(),
-      key: link.key,
-      ...(link.url ? { url: link.url } : {}),
-      ...(link.title ? { title: link.title } : {}),
-    })),
-    attachments: issue.state.attachments.map((attachment) => ({
-      id: attachment.id,
-      name: attachment.name,
-      mimeType: attachment.mimeType,
-      plans: usedBy
-        .filter((row) => row.attachment_id === attachment.id)
-        .map((row) => row.plan_id),
-    })),
-    comments,
-    activity,
+    issue: {
+      ...summary,
+      ...(origin ? { origin } : {}),
+      description: issue.state.description,
+      relations,
+      links: issue.state.links.map((link) => ({
+        kind: link.kind.toLowerCase(),
+        key: link.key,
+        ...(link.url ? { url: link.url } : {}),
+        ...(link.title ? { title: link.title } : {}),
+      })),
+      attachments: issue.state.attachments.map((attachment) => ({
+        id: attachment.id,
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        plans: usedBy
+          .filter((row) => row.attachment_id === attachment.id)
+          .map((row) => row.plan_id),
+      })),
+      comments,
+      activity,
+    },
     ...(activityRows.length > activityLimit && activityPage[0]
-      ? { activityNextBefore: activityPage[0].at }
+      ? {
+          activityNextBefore: `${new Date(activityPage[0].at).toISOString()}~${activityPage[0].id}`,
+        }
       : {}),
   });
 }
 
 // ---- Issue writes ----
 
-async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
+/**
+ * 10 "External refs": the issue that holds `ref`, as a create's result, or
+ * the error a held ref gives; undefined when the ref is free.
+ */
+function indexedIssue(ctx: Ctx, id: string) {
+  return ctx.deps.index
+    .selectFrom("issues")
+    .select("project_id")
+    .where("id", "=", id)
+    .executeTakeFirst();
+}
+
+async function heldRef(ctx: Ctx, ref: string): Promise<Perform | undefined> {
+  const holder = await refHolder(ctx.deps.db, {
+    workspaceId: ctx.session.workspace.id,
+    ref,
+    live: (id) =>
+      liveness(id, {
+        issue: (issueId) =>
+          loadIssue({ get: (id) => ctx.deps.read.find(id) }, issueId),
+        indexed: async (issueId) =>
+          (await indexedIssue(ctx, issueId)) !== undefined,
+      }),
+    now: new Date(),
+  });
+  if (holder.kind === "free") return undefined;
+  if (holder.kind === "pending") return fail(refPending());
+  const context = await issueContext(ctx, holder.issueId);
+  if (isToolError(context)) {
+    // "In use" only for an issue the index puts in a project the caller
+    // can't see; otherwise the issue's read failed.
+    const row = await indexedIssue(ctx, holder.issueId);
+    const hidden =
+      row &&
+      !(await workspaceProjects(ctx)).some(
+        (project) => project.id === row.project_id,
+      );
+    return fail(hidden ? refInUse() : refUnreadable());
+  }
+  return ok({
+    issue: await summarize(ctx, context),
+    published: false,
+    existing: true,
+    applied: [],
+    failed: [],
+  });
+}
+
+export async function issueCreate(
+  ctx: Ctx,
+  args: Args,
+  tops?: ColumnTops,
+): Promise<Perform> {
+  const externalRef = str(args.externalRef);
+  let origin: Origin | undefined;
+  if (args.origin !== undefined) {
+    if (!externalRef)
+      return fail(
+        invalid("origin", "origin needs externalRef. Give both, or neither."),
+      );
+    const parsedOrigin = parseOrigin(args.origin as Record<string, unknown>);
+    if (isToolError(parsedOrigin)) return fail(parsedOrigin);
+    origin = parsedOrigin;
+  }
+  if (externalRef) {
+    const held = await heldRef(ctx, externalRef);
+    if (held) return held;
+  }
   const project = await projectRequired(ctx, str(args.project));
   if (isToolError(project)) return fail(project);
   if (project.archivedAt)
@@ -743,7 +933,7 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
     if (isToolError(member)) return fail(member);
     assignees.push({ address: member.address });
   }
-  const labels = labelIds(project, strings(args.labels), "labels");
+  const labels = await labelIds(project, strings(args.labels), "labels", ctx);
   if (isToolError(labels)) return fail(labels);
   const startDate =
     args.startDate === undefined ? null : dateOf(args.startDate, "startDate");
@@ -784,6 +974,20 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
       return fail({ ...link, details: { ...link.details, index } });
     links.push(link);
   }
+  // 10 "Relations on create": every target resolves before anything is written.
+  const related: { kind: string; targetId: string }[] = [];
+  for (const [index, item] of (Array.isArray(args.relations)
+    ? (args.relations as { kind: string; target: string }[])
+    : []
+  ).entries()) {
+    const atIndex = (error: ToolError) =>
+      fail({ ...error, details: { ...error.details, index } });
+    if (externalRef && item.target.trim() === `${EXT_PREFIX}${externalRef}`)
+      return atIndex(invalid("relations", "An issue can't relate to itself."));
+    const target = await issueContext(ctx, item.target);
+    if (isToolError(target)) return atIndex(target);
+    related.push({ kind: item.kind, targetId: target.issue.id });
+  }
   const publish = publishDecision(
     project,
     ctx.session.agent,
@@ -801,6 +1005,14 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
     issuePolicy(workspace.rosters, workspace.switchboard.address ?? ""),
   );
   const id = draft.document.header.id;
+  const relations = new Map<string, StoredRelation>();
+  for (const { kind, targetId } of related) {
+    const stored = storedRelation(kind, id, targetId);
+    relations.set(
+      `${stored.documentId} ${stored.kind} ${stored.targetIssueId}`,
+      stored,
+    );
+  }
   const actions: Action[] = [
     Issue.actions.initIssue({
       projectId: project.id,
@@ -808,7 +1020,7 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
       description: str(args.description) ?? "",
       revisionId: revisionIdOf(ctx, generateId),
       statusId: status.id,
-      sortKey: await topSortKey(ctx, project.id, status.id),
+      sortKey: await topSortKey(ctx, project.id, status.id, tops),
       priority,
       source: "NATIVE",
       assignees,
@@ -834,6 +1046,9 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
         at,
       }),
     ),
+    ...[...relations.values()]
+      .filter((stored) => stored.documentId === id)
+      .map((stored) => addRelation(stored, at)),
     ...files,
     ...(publish.publish && publish.repositoryId
       ? [
@@ -844,13 +1059,32 @@ async function issueCreate(ctx: Ctx, args: Args): Promise<Perform> {
         ]
       : []),
   ];
-  return prepare(ctx, "iy_issue_create", args, onDocument(id, actions), {
+  const onTargets = [...relations.values()]
+    .filter((stored) => stored.documentId !== id)
+    .map((stored) => ({
+      documentId: stored.documentId,
+      action: addRelation(stored, at),
+    }));
+  const sign = [...onDocument(id, actions), ...onTargets];
+  return prepare(ctx, "iy_issue_create", args, sign, {
     created: [draft],
     extra: {
       issueId: id,
       published: publish.publish,
       ...(publish.reason ? { publishReason: publish.reason } : {}),
+      existing: false,
     },
+    ...(externalRef
+      ? {
+          claim: {
+            ref: externalRef,
+            issueId: id,
+            projectId: project.id,
+            ...(origin ? { origin } : {}),
+          },
+        }
+      : {}),
+    ...(tops ? { many: true as const } : {}),
   });
 }
 
@@ -954,7 +1188,7 @@ async function issueUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     ["addLabels", true],
     ["removeLabels", false],
   ] as const) {
-    const ids = labelIds(project, strings(args[field]), field);
+    const ids = await labelIds(project, strings(args[field]), field, ctx);
     if (isToolError(ids)) return fail(ids);
     for (const labelId of ids) {
       if (state.labelIds.includes(labelId) === adding) continue;
@@ -1165,7 +1399,7 @@ async function issueMove(ctx: Ctx, args: Args): Promise<Perform> {
       statusId = status.id;
     }
     if (index === 0 && Array.isArray(args.labels)) {
-      const ids = labelIds(target, strings(args.labels), "labels");
+      const ids = await labelIds(target, strings(args.labels), "labels", ctx);
       if (isToolError(ids)) return fail(ids);
       labels = ids;
     } else map.dropped.forEach((name) => dropped.add(name));
@@ -1259,6 +1493,48 @@ async function issueUnlink(ctx: Ctx, args: Args): Promise<Perform> {
   );
 }
 
+type StoredRelation = {
+  documentId: string;
+  kind: "BLOCKS" | "DUPLICATES" | "RELATES";
+  targetIssueId: string;
+};
+
+/**
+ * Where a relation of `iy_issue_relate`'s `kind` lives: `blocked_by` and
+ * `duplicate_of` on the target, as its `BLOCKS` or `DUPLICATES`.
+ */
+function storedRelation(
+  kind: string,
+  issueId: string,
+  targetId: string,
+): StoredRelation {
+  if (kind === "blocked_by" || kind === "duplicate_of")
+    return {
+      documentId: targetId,
+      kind: kind === "blocked_by" ? "BLOCKS" : "DUPLICATES",
+      targetIssueId: issueId,
+    };
+  return {
+    documentId: issueId,
+    kind:
+      kind === "relates"
+        ? "RELATES"
+        : kind === "duplicates"
+          ? "DUPLICATES"
+          : "BLOCKS",
+    targetIssueId: targetId,
+  };
+}
+
+function addRelation(stored: StoredRelation, at: string): Action {
+  return Issue.actions.addRelation({
+    id: generateId(),
+    kind: stored.kind,
+    targetIssueId: stored.targetIssueId,
+    at,
+  });
+}
+
 async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableIssue(ctx, args);
   if (isToolError(context)) return fail(context);
@@ -1266,27 +1542,17 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(other)) return fail(other);
   if (other.issue.id === context.issue.id)
     return fail(invalid("target", "An issue can't relate to itself."));
-  const kind = str(args.kind)!;
-  const stored =
-    kind === "blocked_by" || kind === "duplicate_of"
-      ? {
-          source: other.issue,
-          target: context.issue.id,
-          kind: kind === "blocked_by" ? "BLOCKS" : "DUPLICATES",
-        }
-      : {
-          source: context.issue,
-          target: other.issue.id,
-          kind:
-            kind === "relates"
-              ? "RELATES"
-              : kind === "duplicates"
-                ? "DUPLICATES"
-                : "BLOCKS",
-        };
-  const existing = stored.source.state.relations.find(
+  const stored = storedRelation(
+    str(args.kind)!,
+    context.issue.id,
+    other.issue.id,
+  );
+  const source =
+    stored.documentId === context.issue.id ? context.issue : other.issue;
+  const existing = source.state.relations.find(
     (relation) =>
-      relation.kind === stored.kind && relation.targetIssueId === stored.target,
+      relation.kind === stored.kind &&
+      relation.targetIssueId === stored.targetIssueId,
   );
   const at = now();
   let action: Action | undefined;
@@ -1294,12 +1560,7 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
     if (existing)
       action = Issue.actions.removeRelation({ id: existing.id, at });
   } else if (!existing) {
-    action = Issue.actions.addRelation({
-      id: generateId(),
-      kind: stored.kind as never,
-      targetIssueId: stored.target,
-      at,
-    });
+    action = addRelation(stored, at);
   }
   if (!action)
     return ok({
@@ -1311,7 +1572,7 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
     ctx,
     "iy_issue_relate",
     args,
-    onDocument(stored.source.id, [action]),
+    onDocument(source.id, [action]),
     {
       extra: { issueId: context.issue.id },
     },
@@ -1527,6 +1788,8 @@ export async function issueTool(
       return issueGet(ctx, args);
     case "iy_issue_create":
       return issueCreate(ctx, args);
+    case "iy_issue_create_many":
+      return issueCreateMany(ctx, args, issueCreate);
     case "iy_issue_update":
       return issueUpdate(ctx, args);
     case "iy_issue_move":
@@ -1562,8 +1825,9 @@ export async function issueResult(
     return undefined;
   const issueId = str(body.extra?.issueId) ?? "";
   let context = await issueContext(ctx, issueId);
-  if (body.tool === "iy_issue_create") {
-    // Wait up to 2 seconds for the number; else the provisional key.
+  if (body.tool === "iy_issue_create" && !body.many) {
+    // Wait up to 2 seconds for the number; else the provisional key. An
+    // item of a create-many call doesn't wait: 25 waits would add up.
     const deadline = Date.now() + NUMBER_WAIT_MS;
     while (
       (isToolError(context) || context.issue.state.number == null) &&

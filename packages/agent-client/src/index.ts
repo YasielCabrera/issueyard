@@ -1,13 +1,19 @@
 export {
+  readAttachment,
+  bridgeFiles,
+  type ReadDirs,
+} from "./attachment-dirs.js";
+export {
   agentCrypto,
   AgentClient,
-  attachmentPathError,
   CLIENT_NAME,
   fingerprint,
   refreshWorkspaces,
   toolError,
   WORKSPACE_HEADER,
   type CallContext,
+  type ClientSettings,
+  type CommitTiming,
   type ToolResult,
 } from "./client.js";
 export {
@@ -31,7 +37,9 @@ export {
   outputErrors,
   toolNamed,
   tools,
+  workspaceProperty,
   type Access,
+  type BridgeWorkspaces,
   type ToolSpec,
 } from "./schema.js";
 export {

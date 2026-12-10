@@ -40,10 +40,17 @@ function take(key: string, cost: number, budget: number, now: number): Slot {
   const used = recent.reduce((sum, hit) => sum + hit.cost, 0);
   buckets.set(key, recent);
   if (used + cost > budget) {
-    const oldest = recent[0]?.at ?? now;
+    // The wait until enough of the oldest hits leave the window.
+    let left = used;
+    let freedAt = now;
+    for (const hit of recent) {
+      if (left + cost <= budget) break;
+      left -= hit.cost;
+      freedAt = hit.at;
+    }
     return {
       ok: false,
-      retryAfter: Math.max(1, Math.ceil((WINDOW_MS - (now - oldest)) / 1000)),
+      retryAfter: Math.max(1, Math.ceil((WINDOW_MS - (now - freedAt)) / 1000)),
     };
   }
   recent.push({ at: now, cost });
@@ -64,7 +71,14 @@ export function consumeSearch(
   );
 }
 
-/** One write call of a session; `iy_commit` isn't one. */
-export function consumeWrite(sessionKey: string, now = Date.now()): Slot {
-  return take(`writes:${sessionKey}`, 1, WRITES_PER_MINUTE, now);
+/**
+ * `count` writes of a session, all or none: a write call is one, and
+ * `iy_issue_create_many` one per item. `iy_commit` isn't one.
+ */
+export function consumeWrite(
+  sessionKey: string,
+  now = Date.now(),
+  count = 1,
+): Slot {
+  return take(`writes:${sessionKey}`, count, WRITES_PER_MINUTE, now);
 }

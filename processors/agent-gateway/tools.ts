@@ -8,7 +8,9 @@ import type { IProcessorDispatch } from "@powerhousedao/shared/processors";
 import { generateId, type Action } from "document-model";
 import { Issue } from "../../document-models/issue/index.js";
 import type { Kysely } from "kysely";
+import type { ManyEntry } from "../../packages/agent-client/src/many.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
+import { refOfIssue, refPending } from "./external-refs.js";
 import { indexLag } from "./lag.js";
 import { planTool, planResult } from "./plan-tools.js";
 import { planningOf } from "./planning.js";
@@ -21,12 +23,15 @@ import {
   type IssueSummary,
 } from "./summary.js";
 import { issueTool, issueResult } from "./issue-tools.js";
+import { labelTool, labelResult } from "./label-tools.js";
 import {
   appliedAndFailed,
   prepareBatch,
+  prepareClaimed,
   type BatchBody,
   type Outcome,
   type PreparedDocument,
+  type RefClaim,
   type SignItem,
 } from "./writes.js";
 import {
@@ -37,6 +42,7 @@ import {
   loadIssue,
   projectsOf,
   resolveProject,
+  issueNotFound,
   resolveIssue,
   issueRef,
   type AgentRecord,
@@ -76,7 +82,8 @@ export type Args = Record<string, unknown>;
 export type Perform =
   | { kind: "ok"; value: Record<string, unknown> }
   | { kind: "error"; error: ToolError }
-  | { kind: "sign"; prepareId: string; expiresAt: string; items: SignItem[] };
+  | { kind: "sign"; prepareId: string; expiresAt: string; items: SignItem[] }
+  | { kind: "many"; results: ManyEntry<SignItem>[] };
 
 export type Ctx = { deps: GatewayDeps; session: Session };
 
@@ -268,14 +275,14 @@ export async function issueContext(
     ctx.deps.read,
     ctx.session.workspace.id,
     ref,
+    ctx.deps.db,
   );
   if (isToolError(issue)) return issue;
   const rows = await workspaceProjects(ctx);
   const row = rows.find((item) => item.id === issue.state.projectId);
-  if (!row) return toolError("NOT_FOUND", { kind: "issue", ref });
+  if (!row) return issueNotFound(ref);
   const project = await readableProject(ctx, row);
-  if (isToolError(project))
-    return toolError("NOT_FOUND", { kind: "issue", ref });
+  if (isToolError(project)) return issueNotFound(ref);
   return { issue, project };
 }
 
@@ -329,6 +336,7 @@ export async function summarize(
     workspace: ctx.session.workspace,
     base: base(ctx),
     updatedAt,
+    externalRef: await refOfIssue(ctx.deps.db, issue.id),
     parentRef,
     plans: await planLines(ctx, issue, ref),
     ...(await planningOf(
@@ -367,6 +375,8 @@ export async function prepare(
   options: {
     created?: PreparedDocument[];
     extra?: Record<string, unknown>;
+    claim?: Omit<RefClaim, "agentId">;
+    many?: true;
   } = {},
 ): Promise<Perform> {
   const body: BatchBody = {
@@ -376,13 +386,22 @@ export async function prepare(
     created: options.created ?? [],
     sign,
     extra: options.extra,
+    ...(options.many ? { many: options.many } : {}),
   };
-  const prepared = await prepareBatch(ctx.deps.db, ctx.deps.read, {
+  const input = {
     workspaceId: ctx.session.workspace.id,
     appKey: ctx.session.agent.appKey,
     body,
     now: new Date(),
-  });
+  };
+  const prepared = options.claim
+    ? await prepareClaimed(ctx.deps.db, ctx.deps.read, {
+        ...input,
+        claim: { ...options.claim, agentId: ctx.session.agent.id },
+      })
+    : await prepareBatch(ctx.deps.db, ctx.deps.read, input);
+  // Another create claimed the ref since the lookup.
+  if ("refTaken" in prepared) return fail(refPending());
   return { kind: "sign", ...prepared };
 }
 
@@ -456,7 +475,9 @@ export async function perform(
 ): Promise<Perform> {
   const ctx: Ctx = { deps, session };
   const result =
-    (await issueTool(ctx, name, args)) ?? (await planTool(ctx, name, args));
+    (await issueTool(ctx, name, args)) ??
+    (await labelTool(ctx, name, args)) ??
+    (await planTool(ctx, name, args));
   return result ?? fail(toolError("NOT_FOUND", { kind: "tool", ref: name }));
 }
 
@@ -487,7 +508,10 @@ export async function finish(
       },
     };
   }
-  const value = (await issueResult(ctx, body)) ?? (await planResult(ctx, body));
+  const value =
+    (await issueResult(ctx, body)) ??
+    (await labelResult(ctx, body)) ??
+    (await planResult(ctx, body));
   if (!value)
     return {
       kind: "error",

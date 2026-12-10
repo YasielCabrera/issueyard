@@ -16,7 +16,7 @@ import {
   clientTooOld,
   tooOldDetails,
 } from "../shared/index.js";
-import { documentViewReader, globalOperations } from "../shared/index.js";
+import { globalOperations, strictDocumentViewReader } from "../shared/index.js";
 import { IssueIndex } from "../issue-index/index.js";
 import {
   bridgeWorkspaces,
@@ -92,9 +92,10 @@ export function resetPairingLimits(): void {
 }
 
 function readApi(module: IProcessorHostModule): ReadApi {
-  const view = documentViewReader(module);
+  const find = strictDocumentViewReader(module);
   return {
-    get: (id) => view(id),
+    get: (id) => find(id).catch(() => undefined),
+    find,
     async operations(id) {
       const operations = await globalOperations(module.read, id).catch(
         () => [],

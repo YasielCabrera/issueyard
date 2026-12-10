@@ -9,6 +9,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   agentCrypto,
   AgentClient,
@@ -19,6 +20,7 @@ import {
   loadConnections,
   outputErrors,
   pollPairing,
+  toolNamed,
   saveConnection,
   WORKSPACE_HEADER,
   type Connection,
@@ -219,7 +221,9 @@ export async function pairAgent(
     (entry) => entry.id === workspace.workspaceId,
   );
   if (!home) throw new Error("pair poll: the workspace isn't granted");
-  const client = await AgentClient.open({ configDir }, connection, home);
+  const client = checkedClient(
+    await AgentClient.open({ configDir }, connection, home),
+  );
   const bearer = () => crypto.getBearerToken(poll.address, { expiresIn: 3600 });
   return {
     client,
@@ -257,24 +261,45 @@ export function structured<T = Record<string, unknown>>(result: ToolResult): T {
 }
 
 /**
- * Calls a tool and checks a result against the tool's output schema in
- * `tools.json`, as every api test's results must (10 criterion 1).
+ * Throws unless a tool result has the form 10 "Results" and "Errors" give
+ * it: an error's text is the JSON of its `{code, message, details}`
+ * (criterion 40), and any other result of a `tools.json` tool fits its
+ * output schema (criterion 1).
  */
-export async function callChecked(
-  agent: PairedAgent,
-  name: string,
-  args: Record<string, unknown> = {},
-  context: { project?: string; label?: string } = {},
-): Promise<ToolResult> {
-  const result = await agent.client.callTool(name, args, context);
-  if (!result.isError) {
-    const problems = outputErrors(name, result.structuredContent);
-    if (problems.length > 0)
+export function checkResult(name: string, result: ToolResult): ToolResult {
+  if (result.isError) {
+    const text = result.content.map((part) => part.text).join("");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error(`${name} error text isn't JSON: ${text}`);
+    }
+    const keys = Object.keys(result.structuredContent ?? {}).sort();
+    if (
+      !isDeepStrictEqual(parsed, result.structuredContent) ||
+      !isDeepStrictEqual(keys, ["code", "details", "message"])
+    )
       throw new Error(
-        `${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`,
+        `${name} error text doesn't equal {code, message, details}: ${text}`,
       );
+    return result;
   }
+  if (!toolNamed(name)) return result;
+  const problems = outputErrors(name, result.structuredContent);
+  if (problems.length > 0)
+    throw new Error(
+      `${name} result doesn't fit tools.json: ${problems.join("; ")}\n${JSON.stringify(result.structuredContent)}`,
+    );
   return result;
+}
+
+/** The client with every `callTool` result passed through `checkResult`. */
+export function checkedClient(client: AgentClient): AgentClient {
+  const call = client.callTool.bind(client);
+  client.callTool = async (name, args, context) =>
+    checkResult(name, await call(name, args, context));
+  return client;
 }
 
 export function errorOf(result: ToolResult): {
@@ -378,11 +403,22 @@ export function runBridge(
   };
 }
 
-/** A scripted MCP client over a running `issueyard-mcp serve`. */
-export function mcpSession(bridge: ReturnType<typeof runBridge>) {
+/**
+ * A scripted MCP client over a running `issueyard-mcp serve`. `client.capabilities` is what it declares, and
+ * `client.answer` answers the bridge's requests, such as `roots/list`.
+ */
+export function mcpSession(
+  bridge: ReturnType<typeof runBridge>,
+  client: {
+    capabilities?: Record<string, unknown>;
+    answer?: (method: string) => unknown;
+  } = {},
+) {
   let next = 1;
   let buffer = "";
   const answers = new Map<number, (message: Record<string, unknown>) => void>();
+  /** Answers to no request of this client: what the bridge said to its answers. */
+  const strays: Record<string, unknown>[] = [];
   const notifications: string[] = [];
   const notified = new Set<() => void>();
   bridge.child.stdout.on("data", (chunk: Buffer) => {
@@ -393,14 +429,26 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
       buffer = buffer.slice(newline + 1);
       newline = buffer.indexOf("\n");
       if (!line.trim()) continue;
-      const message = JSON.parse(line) as { id?: number; method?: string };
+      const message = JSON.parse(line) as {
+        id?: number | string;
+        method?: string;
+      };
       if (message.id === undefined) {
         notifications.push(message.method ?? "");
         notified.forEach((wake) => wake());
         continue;
       }
-      answers.get(message.id)?.(message);
-      answers.delete(message.id);
+      if (message.method !== undefined) {
+        bridge.child.stdin.write(
+          `${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: client.answer?.(message.method) ?? {} })}\n`,
+        );
+        continue;
+      }
+      const waiting =
+        typeof message.id === "number" ? answers.get(message.id) : undefined;
+      if (!waiting) strays.push(message);
+      waiting?.(message);
+      answers.delete(message.id as number);
     }
   });
   const request = (method: string, params: Record<string, unknown> = {}) =>
@@ -413,6 +461,12 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
     });
   return {
     request,
+    strays,
+    notify(method: string) {
+      bridge.child.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", method })}\n`,
+      );
+    },
     /** Resolves once the bridge has sent the notification `method`. */
     notification(method: string, ms = 20_000): Promise<void> {
       return new Promise((resolve, reject) => {
@@ -433,11 +487,15 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
       });
     },
     async initialize() {
-      return request("initialize", {
+      const answer = await request("initialize", {
         protocolVersion: "2025-06-18",
-        capabilities: {},
+        capabilities: client.capabilities ?? {},
         clientInfo: { name: "test", version: "1" },
       });
+      bridge.child.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+      );
+      return answer;
     },
     async tools(): Promise<{ name: string }[]> {
       const answer = await request("tools/list");
@@ -448,7 +506,7 @@ export function mcpSession(bridge: ReturnType<typeof runBridge>) {
       args: Record<string, unknown> = {},
     ): Promise<ToolResult> {
       const answer = await request("tools/call", { name, arguments: args });
-      return answer.result as ToolResult;
+      return checkResult(name, answer.result as ToolResult);
     },
     close() {
       bridge.child.stdin.end();

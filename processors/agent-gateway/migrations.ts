@@ -6,11 +6,14 @@ import { sql } from "kysely";
  * The agent gateway's Switchboard-private tables (03 "Switchboard-private
  * tables", 10). `agent_calls` is the audit log the index reads for
  * `agents.lastUsedAt`. Pairings and prepared batches are transient.
+ * `agent_external_refs` holds the `externalRef` of agent-created issues,
+ * which the frozen issue model can't (10 "External refs").
  */
 export const TABLES = [
   "agent_pairings",
   "agent_calls",
   "prepared_writes",
+  "agent_external_refs",
 ] as const;
 
 const ID = "varchar(255)";
@@ -74,6 +77,36 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("heads", "jsonb", (col) => col.notNull())
     .addColumn("result", "jsonb")
     .addColumn("committed_at", "timestamptz")
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("agent_external_refs")
+    .addColumn("workspace_id", ID, (col) => col.notNull())
+    .addColumn("external_ref", "varchar(200)", (col) => col.notNull())
+    .addColumn("issue_id", ID, (col) => col.notNull())
+    .addColumn("project_id", ID, (col) => col.notNull())
+    .addColumn("agent_id", ID, (col) => col.notNull())
+    .addColumn("state", "text", (col) => col.notNull())
+    .addColumn("prepare_id", ID)
+    .addColumn("origin_json", "jsonb")
+    .addColumn("created_at", "timestamptz", (col) => col.notNull())
+    .addPrimaryKeyConstraint("agent_external_refs_pkey", [
+      "workspace_id",
+      "external_ref",
+    ])
+    .ifNotExists()
+    .execute();
+  await db.schema
+    .createIndex("agent_external_refs_issue")
+    .on("agent_external_refs")
+    .column("issue_id")
+    .ifNotExists()
+    .execute();
+  await db.schema
+    .createIndex("agent_external_refs_prepare")
+    .on("agent_external_refs")
+    .column("prepare_id")
     .ifNotExists()
     .execute();
 }

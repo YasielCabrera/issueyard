@@ -1,6 +1,6 @@
 import { toolError, type ToolError } from "./errors.js";
 import type { Ctx } from "./tools.js";
-import type { ReadApi, WorkspaceRecord } from "./world.js";
+import type { ProjectRecord, ReadApi, WorkspaceRecord } from "./world.js";
 
 /**
  * The write tools a guest's agent can't call (04 "Roles as rosters"): a
@@ -10,6 +10,7 @@ import type { ReadApi, WorkspaceRecord } from "./world.js";
  */
 const MEMBER_TOOLS = new Set([
   "iy_issue_create",
+  "iy_issue_create_many",
   "iy_issue_update",
   "iy_issue_move",
   "iy_issue_link",
@@ -54,6 +55,28 @@ export async function roleOf(ctx: Ctx): Promise<string> {
       ctx.session.workspace,
       ctx.session.agent.onBehalfOf,
     )) ?? "member"
+  );
+}
+
+/**
+ * Whether the caller's member changes project configuration: an owner or
+ * an admin (04 "Roles as rosters"). The route checks it itself, because
+ * trusted-team mode doesn't enforce document policies.
+ */
+export async function mayConfigureProjects(ctx: Ctx): Promise<boolean> {
+  const role = await roleOf(ctx);
+  return role === "owner" || role === "admin";
+}
+
+/** Whether `iy_label_create` would write in this project for the session. */
+export async function mayCreateLabels(
+  ctx: Ctx,
+  project: Pick<ProjectRecord, "archivedAt">,
+): Promise<boolean> {
+  return (
+    ctx.session.access === "issues" &&
+    !project.archivedAt &&
+    (await mayConfigureProjects(ctx))
   );
 }
 

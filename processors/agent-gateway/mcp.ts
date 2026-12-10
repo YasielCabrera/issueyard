@@ -15,17 +15,25 @@ import {
   outputErrors,
 } from "../../packages/agent-client/src/schema.js";
 import {
+  CREATE_MANY,
+  SIGN_MANY,
+  MAX_REQUEST_BYTES,
+  manyResult,
+  type ManyEntry,
+  type Settled,
+} from "../../packages/agent-client/src/many.js";
+import {
   CLIENT_TOO_OLD_MESSAGE,
   clientTooOld,
   workspaceMoving,
 } from "../shared/index.js";
 import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
+import { accessName, grantDenial } from "./grants.js";
 import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
 import { commitBatch } from "./writes.js";
 import { loadWorkspace, type WorkspaceRecord } from "./world.js";
 
-const MAX_BODY = 1024 * 1024;
 const WORKSPACE_HEADER = "x-issueyard-workspace";
 const PROTOCOL = "2025-06-18";
 
@@ -71,25 +79,34 @@ const rpcError = (
   body: { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
 });
 
-/** A result with `structuredContent` and a short text copy (10 "Results"). */
-export function toolResult(value: Record<string, unknown>) {
+/** A result with `structuredContent` and its JSON as the text (10 "Results"). */
+export function toolResult(value: Record<string, unknown>, isError = false) {
   return {
     content: [{ type: "text", text: JSON.stringify(value) }],
     structuredContent: value,
-    isError: false,
+    isError,
   };
 }
 
 export function toolFailure(error: ToolError) {
-  return {
-    content: [{ type: "text", text: `${error.code}: ${error.message}` }],
-    structuredContent: {
+  return toolResult(
+    {
       code: error.code,
       message: error.message,
       details: error.details,
     },
-    isError: true,
-  };
+    true,
+  );
+}
+
+/** `invalid_input` for arguments that don't fit `tools.json`; an enum miss lists the allowed values. */
+function schemaError(
+  shape: NonNullable<ReturnType<typeof inputError>>,
+): ToolError {
+  return invalid(shape.field, shape.message, {
+    ...(shape.index === undefined ? {} : { index: shape.index }),
+    ...(shape.allowed ? { allowed: shape.allowed } : {}),
+  });
 }
 
 async function readBody(req: IncomingMessage): Promise<string | undefined> {
@@ -97,7 +114,7 @@ async function readBody(req: IncomingMessage): Promise<string | undefined> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY) return undefined;
+    if (size > MAX_REQUEST_BYTES) return undefined;
     chunks.push(Buffer.from(chunk as Buffer));
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -225,33 +242,10 @@ async function resolveSession(
         details: { retryAfter: 60 },
       },
     };
-  if (agent.revokedAt)
-    return {
-      error: denied(
-        "revoked",
-        "This agent was revoked. Ask the member to pair it again in Settings → Agents.",
-      ),
-    };
-  if (agent.expiresAt && Date.parse(agent.expiresAt) <= now.getTime())
-    return {
-      error: denied(
-        "expired",
-        "This agent's delegation expired. Renew it in Settings → Agents, then call again.",
-      ),
-    };
-  if (!(await deps.isMember(workspace, address)))
-    return {
-      error: denied(
-        "revoked",
-        "The member this agent acts for left the workspace.",
-      ),
-    };
+  const refusal = await grantDenial(deps, workspace, agent, now);
+  if (refusal) return { error: refusal };
   return {
-    session: {
-      agent,
-      workspace,
-      access: agent.access === "READ_ONLY" ? "read-only" : "issues",
-    },
+    session: { agent, workspace, access: accessName(agent.access) },
   };
 }
 
@@ -346,7 +340,8 @@ async function answer(
     | {
         kind: "sign";
         sign: { prepareId: string; expiresAt: string; items: unknown };
-      };
+      }
+    | { kind: "many"; results: ManyEntry[] };
   const fail = (error: ToolError): Called => ({ kind: "error", error });
   const call = async (): Promise<Called> => {
     if ("error" in resolved) return fail(resolved.error);
@@ -365,10 +360,22 @@ async function answer(
           "This agent is read-only. A member can pair an issues agent in Settings → Agents.",
         ),
       );
+    // A bridge from before this tool would drop its batches unsigned.
+    if (name === CREATE_MANY && message.params?._meta?.[SIGN_MANY] !== true)
+      return fail(
+        invalid(
+          "items",
+          "This issueyard-mcp can't sign iy_issue_create_many. Update Issueyard, or create the issues one at a time with iy_issue_create.",
+        ),
+      );
     const shape = inputError(name, args);
-    if (shape) return fail(invalid(shape.field, shape.message));
+    if (shape) return fail(schemaError(shape));
     if (isWriteTool(name)) {
-      const slot = consumeWrite(session.agent.appKey, now.getTime());
+      const slot = consumeWrite(
+        session.agent.appKey,
+        now.getTime(),
+        name === CREATE_MANY ? (args.items as unknown[]).length : 1,
+      );
       if (!slot.ok)
         return fail({
           code: "rate_limited",
@@ -392,6 +399,18 @@ async function answer(
     }
     const outcome = await perform(deps, session, name, args);
     if (outcome.kind === "error") return outcome;
+    if (outcome.kind === "many") {
+      // The bridge commits the items to sign and builds the result.
+      if (outcome.results.some((entry) => "prepare" in entry)) {
+        await recordCall(deps, session, name, []);
+        return { kind: "many", results: outcome.results };
+      }
+      const built = manyResult(outcome.results as Settled[]);
+      // Like a single create that fails, a call whose every item failed leaves no row.
+      if ("error" in built) return fail(built.error);
+      await recordCall(deps, session, name, []);
+      return { kind: "ok", tool: name, value: built.value };
+    }
     if (outcome.kind === "sign")
       return {
         kind: "sign",
@@ -408,12 +427,13 @@ async function answer(
   try {
     called = await call();
   } catch (error) {
-    // A route bug shows as a retryable error, never as a stack trace.
+    // A route bug shows as a retryable error, never as a stack trace. It can
+    // follow a commit's submit, so the bridge repeats a commit that gets it.
     console.error("issueyard MCP tool failed", error);
     called = fail({
       code: "unavailable",
       message: "The server couldn't finish this call. Try again shortly.",
-      details: { retryAfter: 5 },
+      details: { retryAfter: 5, reason: "server_error" },
     });
   }
   if (called.kind === "error")
@@ -422,6 +442,11 @@ async function answer(
     return rpcResult(message.id, {
       content: [],
       _meta: { "issueyard/sign": called.sign },
+    });
+  if (called.kind === "many")
+    return rpcResult(message.id, {
+      content: [],
+      _meta: { [SIGN_MANY]: { results: called.results } },
     });
   const problems = outputErrors(called.tool, called.value);
   if (problems.length > 0)
@@ -445,7 +470,7 @@ async function commit(
   if (session.access === "read-only")
     return fail(denied("access_level", "This agent is read-only."));
   const shape = inputError("iy_commit", args);
-  if (shape) return fail(invalid(shape.field, shape.message));
+  if (shape) return fail(schemaError(shape));
   const committed = await commitBatch(deps.db, deps, {
     prepareId: String(args.prepareId),
     workspaceId: session.workspace.id,
@@ -460,9 +485,14 @@ async function commit(
     return fail({
       code: committed.code,
       message: committed.message,
-      details: {},
+      details:
+        committed.code === "unavailable"
+          ? { retryAfter: 1, reason: "commit_running" }
+          : {},
     });
-  await recordCall(deps, session, committed.body.tool, committed.body.sign);
+  // When this throws after the result was stored, the repeat writes no audit row.
+  if (!committed.repeated)
+    await recordCall(deps, session, committed.body.tool, committed.body.sign);
   const done = await finish(
     deps,
     { ...session, label: committed.body.label },

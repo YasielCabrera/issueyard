@@ -1,10 +1,12 @@
 // The issueyard-mcp binary (10 "The bridge") against an in-process
 // Switchboard: `pair` approved the way Connect approves, then `serve` driven
 // by a scripted MCP client over stdio.
+import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -12,7 +14,9 @@ import {
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
 import { fingerprint } from "../../packages/agent-client/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
@@ -97,7 +101,12 @@ function serve(...flags: string[]) {
 }
 
 beforeAll(async () => {
-  tracker = await startTracker();
+  tracker = await startTracker({
+    plugins: {
+      "./hosts/switchboard/plugins/attachment-guard.js": attachmentGuard,
+      "@powerhousedao/switchboard/plugins/attachments": attachmentsPlugin,
+    },
+  });
   restore = useRenownDouble(tracker);
   alice = await tracker.identity("alice");
   workspace = await tracker.createWorkspace(alice, "acme");
@@ -333,6 +342,133 @@ describe("issueyard-mcp pair without a code", () => {
   });
 });
 
+describe("issueyard-mcp with two workspaces", () => {
+  let beta: TrackerWorkspace;
+  let fake: ReturnType<typeof fakeHome>;
+  let pair: ReturnType<typeof runBridge>;
+
+  beforeAll(async () => {
+    beta = await tracker.createWorkspace(alice, "beta");
+    await tracker.createProject(alice, beta, "BE");
+    fake = fakeHome("two-home");
+    const { pairingId, code } = await openPairing(tracker, alice);
+    pair = runBridge(
+      [
+        "pair",
+        serverUrl(tracker),
+        "--code",
+        code,
+        "--install",
+        "claude",
+        "--config-dir",
+        fake.config,
+        "--poll-ms",
+        "200",
+      ],
+      { env: fake.env, cwd: fake.home },
+    );
+    bridges.push(pair);
+    await pair.waitFor(/fingerprint is/);
+    await approve(
+      tracker,
+      workspace,
+      alice,
+      pairingId,
+      (await requested(pairingId)).did!,
+      { also: [beta] },
+    );
+    await pair.exited;
+  }, 60_000);
+
+  // AC 10-25
+  it("pair --install names both workspaces and says how to reach the other", async () => {
+    expect(await pair.exited).toBe(0);
+    const added = fake.claude().find((call) => call[1] === "add");
+    const slug = added?.[added.indexOf("--workspace") + 1];
+    const other = slug === "acme" ? "beta" : "acme";
+    expect(pair.stderr()).toContain(
+      `Adding the server with --workspace ${slug}`,
+    );
+    expect(pair.stderr()).toMatch(
+      new RegExp(
+        `Its tools reach [^\\n]*\\(${other}, issues\\) too: a call names one with the workspace argument`,
+      ),
+    );
+    expect(pair.stderr()).toContain("(acme, issues)");
+    expect(pair.stderr()).toContain("(beta, issues)");
+  });
+
+  const serveIn = (...flags: string[]) => {
+    const bridge = runBridge([
+      "serve",
+      "--workspace",
+      "acme",
+      "--config-dir",
+      fake.config,
+      ...flags,
+    ]);
+    bridges.push(bridge);
+    return mcpSession(bridge);
+  };
+
+  // AC 10-25
+  it("serve lists the workspace argument and creates in the workspace a call names", async () => {
+    const two = serveIn();
+    await two.initialize();
+    const tools = (await two.tools()) as {
+      name: string;
+      inputSchema: { properties: Record<string, unknown> };
+    }[];
+    for (const tool of tools)
+      expect(tool.inputSchema.properties, tool.name).toHaveProperty(
+        "workspace",
+      );
+    const created = (await two.call("iy_issue_create", {
+      title: "Made in beta from an acme session",
+      project: "BE",
+      workspace: "beta",
+    })) as ToolAnswer;
+    expect(created.isError).toBeFalsy();
+    const issue = created.structuredContent.issue as {
+      id: string;
+      ref: string;
+    };
+    expect(issue.ref).toMatch(/^BE-/);
+    const missing = (await two.call("iy_issue_get", {
+      issue: issue.ref,
+    })) as ToolAnswer;
+    expect(missing.structuredContent).toMatchObject({ code: "not_found" });
+    expect(missing.structuredContent.message).toContain(
+      'BE is a project in beta. If the user means that workspace, pass workspace: "beta".',
+    );
+    two.close();
+  }, 30_000);
+
+  // AC 10-25
+  it("serve --lock-workspace hides the argument and refuses it", async () => {
+    const locked = serveIn("--lock-workspace");
+    await locked.initialize();
+    const tools = (await locked.tools()) as {
+      name: string;
+      inputSchema: { properties: Record<string, unknown> };
+    }[];
+    expect(tools.length).toBeGreaterThan(20);
+    for (const tool of tools)
+      expect(tool.inputSchema.properties, tool.name).not.toHaveProperty(
+        "workspace",
+      );
+    const refused = (await locked.call("iy_workspace_get", {
+      workspace: "beta",
+    })) as ToolAnswer;
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent).toMatchObject({
+      code: "invalid_input",
+      details: { field: "workspace" },
+    });
+    locked.close();
+  }, 30_000);
+});
+
 describe("issueyard-mcp serve on a machine that isn't paired", () => {
   // AC 10-29
   it("offers iy_pair only, and serves the workspace's tools once the member approves", async () => {
@@ -444,10 +580,9 @@ describe("issueyard-mcp serve", () => {
     const got = (await session.call("iy_issue_get", {
       issue: issue.ref,
     })) as ToolAnswer;
-    const activity = got.structuredContent.activity as {
-      type: string;
-      summary: string;
-    }[];
+    const { activity } = got.structuredContent.issue as {
+      activity: { type: string; summary: string }[];
+    };
     const createdEntry = activity.find(
       (entry) => entry.type === "issue_created",
     );
@@ -473,7 +608,7 @@ describe("issueyard-mcp serve", () => {
   });
 
   // AC 10-22
-  it("refuses an attachment path outside the working and temp directories and uploads nothing", async () => {
+  it("refuses an attachment path outside the working and temp directories, names both, and uploads nothing", async () => {
     const result = (await session.call("iy_issue_create", {
       title: "With a file",
       attachments: [{ path: "/etc/hosts" }],
@@ -481,6 +616,9 @@ describe("issueyard-mcp serve", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({
       code: "invalid_input",
+      message: containing(
+        `the working directory ${REPO_ROOT}, the temp directory ${tmpdir()}`,
+      ),
       details: { field: "attachments", index: 0 },
     });
     const listed = (await session.call("iy_issue_list", {
@@ -492,13 +630,122 @@ describe("issueyard-mcp serve", () => {
     expect(titles).not.toContain("With a file");
   });
 
+  // AC 10-22
+  it("uploads a file under --attachment-dir or a client's root, follows the roots as they change, and never its own configuration", async () => {
+    const place = (name: string) => {
+      const dir = join(scratch, name);
+      mkdirSync(dir, { recursive: true });
+      return dir;
+    };
+    const png = (dir: string, name: string) => {
+      const path = join(dir, name);
+      writeFileSync(
+        path,
+        Uint8Array.from([0x89, 0x50, 0x4e, 0x47, name.length]),
+      );
+      return path;
+    };
+    const [cwd, temp, attached, first, second] = [
+      "agent-cwd",
+      "agent-tmp",
+      "attached",
+      "root-a",
+      "root-b",
+    ].map(place);
+    let roots = [first];
+    const bridge = runBridge(
+      [
+        "serve",
+        "--workspace",
+        "acme",
+        "--config-dir",
+        configDir,
+        "--project",
+        "IY",
+        "--attachment-dir",
+        attached,
+      ],
+      { cwd, env: { TMPDIR: temp } },
+    );
+    bridges.push(bridge);
+    const agent = mcpSession(bridge, {
+      capabilities: { roots: { listChanged: true } },
+      answer: (method) =>
+        method === "roots/list"
+          ? { roots: roots.map((dir) => ({ uri: pathToFileURL(dir).href })) }
+          : undefined,
+    });
+    await agent.initialize();
+    const listed = (await agent.tools()) as unknown as {
+      name: string;
+      inputSchema: {
+        properties: {
+          attachments: {
+            items: {
+              anyOf: { properties: { path?: { description: string } } }[];
+            };
+          };
+        };
+      };
+    }[];
+    const create = listed.find((tool) => tool.name === "iy_issue_create");
+    expect(
+      create?.inputSchema.properties.attachments.items.anyOf[0].properties.path
+        ?.description,
+    ).toEqual(
+      containing(
+        `the working directory ${cwd}, the temp directory ${temp}, the attachment directory ${attached}, the client's root ${first}`,
+      ),
+    );
+    const attach = async (path: string) =>
+      (await agent.call("iy_issue_create", {
+        title: `With ${path}`,
+        attachments: [{ path }],
+      })) as ToolAnswer;
+    const uploaded = (answer: ToolAnswer) => {
+      expect(answer.isError, JSON.stringify(answer.structuredContent)).toBe(
+        undefined,
+      );
+      expect(answer.structuredContent.failed).toEqual([]);
+    };
+
+    uploaded(await attach(png(attached, "a.png")));
+    uploaded(await attach(png(first, "b.png")));
+
+    roots = [second, configDir];
+    agent.notify("notifications/roots/list_changed");
+    await agent.notification("notifications/tools/list_changed");
+    uploaded(await attach(png(second, "c.png")));
+    const left = await attach(png(first, "d.png"));
+    expect(left.structuredContent).toMatchObject({ code: "invalid_input" });
+    const key = join(
+      configDir,
+      "servers",
+      readdirSync(join(configDir, "servers"))[0],
+    );
+    const own = await attach(key);
+    expect(own.structuredContent).toMatchObject({
+      code: "invalid_input",
+      message: containing("the bridge's own configuration"),
+    });
+    expect(agent.strays).toEqual([]);
+    agent.close();
+  }, 30_000);
+
   // AC 10-21
   it("answers unavailable for every tool while the Switchboard is stopped", async () => {
     await tracker.switchboard.stop();
     const tools = await session.tools();
     expect(tools.length).toBeGreaterThan(20);
+    // The bridge checks this call's shape before it sends anything.
+    const args: Record<string, Record<string, unknown>> = {
+      iy_issue_create_many: { items: [{ title: "Offline" }] },
+    };
     for (const tool of tools) {
-      const answer = (await session.call(tool.name, {})) as ToolAnswer;
+      const answer = (await session.call(
+        tool.name,
+        args[tool.name] ?? {},
+      )) as ToolAnswer;
       expect(answer.isError, tool.name).toBe(true);
       expect(answer.structuredContent.code, tool.name).toBe("unavailable");
     }

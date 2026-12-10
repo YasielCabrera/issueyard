@@ -1,7 +1,13 @@
 // Pairing, its limits and revocation (10 "Pairing", "Expiry and
 // revocation", 14 §5), on a Switchboard with the hosted auth settings and
 // the agent-revocation plugin.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Action } from "document-model";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Project } from "../../document-models/project/index.js";
+import { Workspace } from "../../document-models/workspace/index.js";
 import {
   agentCrypto,
   AgentClient,
@@ -11,11 +17,12 @@ import {
   fingerprint,
   pollPairing,
   refreshWorkspaces,
+  WORKSPACE_HEADER,
 } from "../../packages/agent-client/src/index.js";
 import agentRevocation from "../../hosts/switchboard/plugins/agent-revocation.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
-  callChecked,
+  checkedClient,
   errorOf,
   grantsOf,
   memberFetch,
@@ -290,7 +297,7 @@ describe("revocation", () => {
     });
     agents.push(agent);
     const created = structured<{ issue: { id: string; ref: string } }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "Before revoke",
         project: "IY",
       }),
@@ -345,9 +352,10 @@ describe("revocation", () => {
     });
     agents.push(witness);
     const seen = structured<{
-      createdBy: string;
-      activity: { summary: string }[];
-    }>(await callChecked(witness, "iy_issue_get", { issue: created.ref }));
+      issue: { createdBy: string; activity: { summary: string }[] };
+    }>(
+      await witness.client.callTool("iy_issue_get", { issue: created.ref }),
+    ).issue;
     expect(seen.createdBy).toContain("Claude Code on old-laptop");
     expect(seen.createdBy).toContain("revoked");
     expect(seen.activity[0].summary).toContain("Claude Code on old-laptop");
@@ -404,10 +412,12 @@ describe("one agent in several workspaces", () => {
       (entry) => entry.id === target.workspaceId,
     );
     if (!workspace) throw new Error(`${target.slug} isn't granted`);
-    return AgentClient.open(
-      { configDir: agent.configDir },
-      connection,
-      workspace,
+    return checkedClient(
+      await AgentClient.open(
+        { configDir: agent.configDir },
+        connection,
+        workspace,
+      ),
     );
   };
 
@@ -429,7 +439,7 @@ describe("one agent in several workspaces", () => {
       agent.connection.workspaces.map((entry) => entry.slug).sort(),
     ).toEqual(["second", "solo"]);
     const inSolo = structured<{ slug: string }>(
-      await callChecked(agent, "iy_workspace_get"),
+      await agent.client.callTool("iy_workspace_get", {}),
     );
     expect(inSolo.slug).toBe("solo");
     const secondClient = await clientIn(second);
@@ -463,6 +473,211 @@ describe("one agent in several workspaces", () => {
     expect(await response.text()).toContain("--workspace");
   });
 
+  /** Runs `act` and returns the MCP requests it sent: the tool called and the workspace header. */
+  const sent = async (act: () => Promise<unknown>) => {
+    const real = globalThis.fetch;
+    const seen: { url: string; tool?: string; workspace?: string }[] = [];
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const headers = new Headers(init?.headers);
+        const body =
+          typeof init?.body === "string"
+            ? (JSON.parse(init.body) as { params?: { name?: string } })
+            : undefined;
+        seen.push({
+          url,
+          tool: body?.params?.name,
+          workspace: headers.get(WORKSPACE_HEADER) ?? undefined,
+        });
+        return real(input, init);
+      });
+    try {
+      await act();
+    } finally {
+      spy.mockRestore();
+    }
+    return seen;
+  };
+
+  // AC 10-25
+  it("lists an optional workspace argument on every tool, and routes a call to the workspace it names", async () => {
+    const tools = await agent.client.listTools();
+    for (const tool of tools) {
+      const schema = tool.inputSchema as {
+        properties: Partial<Record<string, { type: string }>>;
+        required?: string[];
+      };
+      expect(schema.properties.workspace?.type, tool.name).toBe("string");
+      expect(schema.required ?? []).not.toContain("workspace");
+    }
+    expect(
+      (
+        tools[0].inputSchema as {
+          properties: { workspace: { description: string } };
+        }
+      ).properties.workspace.description,
+    ).toContain("Pass it only when the user names that workspace");
+
+    let created: Awaited<ReturnType<typeof agent.client.callTool>> | undefined;
+    const requests = await sent(async () => {
+      created = await agent.client.callTool("iy_issue_create", {
+        title: "Created from solo into second",
+        project: "SE",
+        workspace: "second",
+      });
+    });
+    const issue = structured<{ issue: { ref: string; url: string } }>(
+      created!,
+    ).issue;
+    expect(issue.ref).toMatch(/^SE-/);
+    expect(issue.url).toContain("/second/");
+    const mcp = requests.filter((entry) => entry.url.endsWith("/mcp"));
+    expect(mcp.map((entry) => entry.tool)).toEqual([
+      "iy_issue_create",
+      "iy_commit",
+    ]);
+    expect(mcp.map((entry) => entry.workspace)).toEqual([
+      second.workspaceId,
+      second.workspaceId,
+    ]);
+
+    // An attachment's upload goes to the named workspace too. This server
+    // takes no uploads, so the call ends there.
+    const note = join(mkdtempSync(join(tmpdir(), "two-desks-")), "note.txt");
+    writeFileSync(note, "uploaded to second");
+    const uploads = await sent(() =>
+      agent.client.callTool("iy_issue_create", {
+        title: "With a file",
+        project: "SE",
+        attachments: [{ path: note }],
+        workspace: "second",
+      }),
+    );
+    const upload = uploads.find(
+      (entry) => entry.tool === "iy_attachment_upload",
+    );
+    expect(upload?.workspace).toBe(second.workspaceId);
+
+    // Without the argument, the session's workspace applies.
+    const home = await sent(() =>
+      agent.client.callTool("iy_workspace_get", {}),
+    );
+    expect(home.find((entry) => entry.url.endsWith("/mcp"))?.workspace).toBe(
+      workspace.workspaceId,
+    );
+
+    // iy_issue_create_many sends its call and each item's commit there too.
+    let many: Awaited<ReturnType<typeof agent.client.callTool>> | undefined;
+    const batch = await sent(async () => {
+      many = await agent.client.callTool("iy_issue_create_many", {
+        items: [{ title: "Created many into second", project: "SE" }],
+        workspace: "second",
+      });
+    });
+    expect(
+      structured<{ results: { issue: { url: string } }[] }>(many!).results[0]
+        .issue.url,
+    ).toContain("/second/");
+    expect(
+      batch
+        .filter((entry) => entry.url.endsWith("/mcp"))
+        .map((entry) => [entry.tool, entry.workspace]),
+    ).toEqual([
+      ["iy_issue_create_many", second.workspaceId],
+      ["iy_commit", second.workspaceId],
+    ]);
+  });
+
+  // AC 10-25
+  it("asks the server again for a slug it doesn't know, then names the granted ones", async () => {
+    let result: Awaited<ReturnType<typeof agent.client.callTool>> | undefined;
+    const requests = await sent(async () => {
+      result = await agent.client.callTool("iy_workspace_get", {
+        workspace: "third",
+      });
+    });
+    expect(requests.map((entry) => new URL(entry.url).pathname)).toEqual([
+      expect.stringMatching(/\/agents\/workspaces$/),
+    ]);
+    const error = errorOf(result!);
+    expect(error).toMatchObject({
+      code: "invalid_input",
+      details: { field: "workspace" },
+    });
+    expect((error.details.workspaces as string[]).sort()).toEqual([
+      "second",
+      "solo",
+    ]);
+    expect(error.message).toContain("second");
+    expect(error.message).toContain("solo");
+  });
+
+  // AC 10-25
+  it("points a not_found key at the granted workspace that has its project", async () => {
+    const error = errorOf(
+      await agent.client.callTool("iy_issue_get", { issue: "SE-1" }),
+    );
+    expect(error.code).toBe("not_found");
+    expect(error.message).toContain(
+      'SE is a project in second. If the user means that workspace, pass workspace: "second".',
+    );
+    const elsewhere = await agent.client.callTool("iy_issue_get", {
+      issue: "SE-1",
+      workspace: "second",
+    });
+    expect(elsewhere.isError).toBeFalsy();
+    const item = errorOf(
+      await agent.client.callTool("iy_issue_create_many", {
+        items: [{ title: "Meant for second", project: "SE" }],
+      }),
+    );
+    expect(item.code).toBe("not_found");
+    expect(item.message).toContain('pass workspace: "second".');
+  });
+
+  // AC 10-25
+  it("adds no hint to a not_found status whose name looks like a project key", async () => {
+    const error = errorOf(
+      await agent.client.callTool("iy_issue_create", {
+        title: "Status that is only a key",
+        project: "IY",
+        status: "SE",
+      }),
+    );
+    expect(error).toMatchObject({
+      code: "not_found",
+      details: { kind: "status", ref: "SE" },
+    });
+    expect(error.message).not.toContain("is a project in");
+  });
+
+  // AC 10-25
+  it("hides and refuses the workspace argument with --lock-workspace", async () => {
+    const locked = await AgentClient.open(
+      { configDir: agent.configDir },
+      agent.connection,
+      agent.client.workspace,
+      { lockWorkspace: true },
+    );
+    for (const tool of await locked.listTools())
+      expect(
+        (tool.inputSchema as { properties: Record<string, unknown> })
+          .properties,
+        tool.name,
+      ).not.toHaveProperty("workspace");
+    expect(
+      errorOf(
+        await locked.callTool("iy_workspace_get", { workspace: "second" }),
+      ),
+    ).toMatchObject({ code: "invalid_input", details: { field: "workspace" } });
+    const missing = errorOf(
+      await locked.callTool("iy_issue_get", { issue: "SE-1" }),
+    );
+    expect(missing.message).not.toContain("pass workspace");
+  });
+
   // AC 10-25
   it("keeps a different access level in each workspace", async () => {
     const changed = await grant(agent.agentId, second, "READ_ONLY");
@@ -478,7 +693,17 @@ describe("one agent in several workspaces", () => {
       code: "denied",
       details: { reason: "access_level" },
     });
-    const elsewhere = await callChecked(agent, "iy_issue_create", {
+    // The same write from the solo session, naming second, is refused by the server too.
+    const named = await agent.client.callTool("iy_issue_create", {
+      title: "Read-only here",
+      project: "SE",
+      workspace: "second",
+    });
+    expect(errorOf(named)).toMatchObject({
+      code: "denied",
+      details: { reason: "access_level" },
+    });
+    const elsewhere = await agent.client.callTool("iy_issue_create", {
       title: "Allowed in solo",
       project: "IY",
     });
@@ -488,6 +713,12 @@ describe("one agent in several workspaces", () => {
   // AC 10-25
   it("adds a workspace without a new pairing, and a removed workspace stays removed while the others work", async () => {
     expect((await grant(agent.agentId, third)).errors).toEqual([]);
+    // The bridge's stored list lacks third, so it asks the server again.
+    expect(
+      structured<{ slug: string }>(
+        await agent.client.callTool("iy_workspace_get", { workspace: "third" }),
+      ).slug,
+    ).toBe("third");
     const thirdClient = await clientIn(third);
     expect(
       structured<{ slug: string }>(
@@ -496,15 +727,19 @@ describe("one agent in several workspaces", () => {
     ).toBe("third");
 
     expect((await revoke(second, agent.agentId)).errors).toEqual([]);
-    const secondClient = await AgentClient.open(
-      { configDir: agent.configDir },
-      agent.connection,
-      agent.connection.workspaces.find((entry) => entry.slug === "second")!,
+    const secondClient = checkedClient(
+      await AgentClient.open(
+        { configDir: agent.configDir },
+        agent.connection,
+        agent.connection.workspaces.find((entry) => entry.slug === "second")!,
+      ),
     );
     expect(
       errorOf(await secondClient.callTool("iy_workspace_get", {})),
     ).toMatchObject({ code: "denied", details: { reason: "revoked" } });
-    expect((await callChecked(agent, "iy_workspace_get")).isError).toBeFalsy();
+    expect(
+      (await agent.client.callTool("iy_workspace_get", {})).isError,
+    ).toBeFalsy();
     const again = await grant(agent.agentId, second);
     expect(again.errors[0]?.extensions?.code).toBe("AGENT_REVOKED");
 
@@ -631,7 +866,7 @@ describe("project scope", () => {
   // AC 10-26
   it("shows an agent granted one project only that project, and creates there by default", async () => {
     const seen = structured<{ projects: { key: string }[] }>(
-      await callChecked(agent, "iy_workspace_get"),
+      await agent.client.callTool("iy_workspace_get", {}),
     );
     expect(seen.projects.map((project) => project.key)).toEqual(["AA"]);
     expect(
@@ -643,7 +878,7 @@ describe("project scope", () => {
       ),
     ).toMatchObject({ code: "not_found", details: { kind: "project" } });
     const created = structured<{ issue: { ref: string } }>(
-      await callChecked(agent, "iy_issue_create", { title: "Defaulted" }),
+      await agent.client.callTool("iy_issue_create", { title: "Defaulted" }),
     );
     expect(created.issue.ref).toMatch(/^AA-/);
   });
@@ -652,7 +887,7 @@ describe("project scope", () => {
   it("widens to every project and narrows again with grantAgent", async () => {
     expect((await scope(agent.agentId, scoped, null)).errors).toEqual([]);
     const made = structured<{ issue: { id: string; ref: string } }>(
-      await callChecked(agent, "iy_issue_create", {
+      await agent.client.callTool("iy_issue_create", {
         title: "In BB while allowed",
         project: "BB",
       }),
@@ -689,6 +924,165 @@ describe("project scope", () => {
     const foreign = await tracker.createProject(alice, workspace, "FX");
     const elsewhere = await scope(agent.agentId, scoped, [beta, foreign]);
     expect(elsewhere.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
+  });
+});
+
+describe("the workspaces an agent may use", () => {
+  type Listed = {
+    workspaces: {
+      slug: string;
+      name: string;
+      access: string;
+      current: boolean;
+      projects: { key: string; name: string }[];
+    }[];
+  };
+  let home: TrackerWorkspace;
+  let away: TrackerWorkspace;
+  let agent: PairedAgent;
+
+  const listedFrom = async (target: TrackerWorkspace) => {
+    // The bridge's refresh drops a revoked workspace; its stored entry still opens one.
+    const connection = await refreshWorkspaces(
+      { configDir: agent.configDir },
+      agent.connection,
+    );
+    const granted = (entries: typeof connection.workspaces) =>
+      entries.find((entry) => entry.id === target.workspaceId);
+    const session = checkedClient(
+      await AgentClient.open(
+        { configDir: agent.configDir },
+        connection,
+        (granted(connection.workspaces) ??
+          granted(agent.connection.workspaces))!,
+      ),
+    );
+    const result = await session.callTool("iy_workspace_get", {});
+    if (result.isError) return { error: errorOf(result) };
+    return {
+      slugs: structured<Listed>(result).workspaces.map((entry) => entry.slug),
+      listed: structured<Listed>(result).workspaces,
+    };
+  };
+  const run = async (documentId: string, actions: Action[]) =>
+    (
+      await tracker.switchboard.client.write.execute(
+        documentId,
+        "main",
+        actions,
+      )
+    ).readable;
+  const expireIn = (target: TrackerWorkspace, expiresAt: string | null) =>
+    run(target.workspaceId, [
+      Workspace.actions.updateAgent({
+        id: agent.agentId,
+        expiresAt,
+        at: new Date().toISOString(),
+      }),
+    ]);
+  const ownersRoster = async (
+    target: TrackerWorkspace,
+    change: "addMember" | "removeMember",
+  ) => {
+    const group = await tracker.switchboard.client.read.getDocumentModelModule(
+      "powerhouse/reactor-group",
+    );
+    const action = (group.actions as Record<string, (input: object) => Action>)[
+      change
+    ];
+    await run(target.rosters.owners, [
+      action({ address: alice.address.toLowerCase() }),
+    ]);
+  };
+
+  beforeAll(async () => {
+    home = await tracker.createWorkspace(alice, "home");
+    const ha = await tracker.createProject(alice, home, "HA");
+    await tracker.createProject(alice, home, "HB");
+    away = await tracker.createWorkspace(alice, "away");
+    await tracker.createProject(alice, away, "AW");
+    const archived = await tracker.createProject(alice, away, "AX");
+    await run(archived, [
+      Project.actions.archiveProject({ at: new Date().toISOString() }),
+    ]);
+    agent = await pairAgent(tracker, home, alice, {
+      label: "Claude Code on migrating",
+      projectIds: [ha],
+      also: [away],
+    });
+    agents.push(agent);
+    const readOnly = await tracker.call(
+      GRANT,
+      {
+        agentId: agent.agentId,
+        grant: {
+          workspaceId: away.workspaceId,
+          access: "READ_ONLY",
+          mayPostToGitHub: false,
+        },
+      },
+      alice,
+    );
+    expect(readOnly.errors).toEqual([]);
+  }, 60_000);
+
+  // AC 10-35
+  it("lists every granted workspace from either session, with its own access and granted unarchived projects", async () => {
+    const entries = (current: TrackerWorkspace) => [
+      {
+        slug: "away",
+        name: "away",
+        access: "read-only",
+        current: current === away,
+        projects: [{ key: "AW", name: "AW" }],
+      },
+      {
+        slug: "home",
+        name: "home",
+        access: "issues",
+        current: current === home,
+        projects: [{ key: "HA", name: "HA" }],
+      },
+    ];
+    for (const current of [home, away]) {
+      const { listed } = await listedFrom(current);
+      expect(listed![0].slug).toBe(current.slug);
+      expect([...listed!].sort((a, b) => a.slug.localeCompare(b.slug))).toEqual(
+        entries(current),
+      );
+    }
+  });
+
+  // AC 10-35
+  it("leaves out a workspace whose grant expired or was revoked, or whose member left", async () => {
+    await expireIn(away, new Date(Date.now() - 60_000).toISOString());
+    expect(await listedFrom(away)).toMatchObject({
+      error: { code: "denied", details: { reason: "expired" } },
+    });
+    expect((await listedFrom(home)).slugs).toEqual(["home"]);
+    await expireIn(away, null);
+
+    await ownersRoster(away, "removeMember");
+    expect(await listedFrom(away)).toMatchObject({
+      error: { code: "denied", details: { reason: "revoked" } },
+    });
+    expect((await listedFrom(home)).slugs).toEqual(["home"]);
+    await ownersRoster(away, "addMember");
+    expect((await listedFrom(home)).slugs?.sort()).toEqual(["away", "home"]);
+
+    expect(
+      (
+        await tracker.call(
+          REVOKE,
+          { workspaceId: away.workspaceId, agentId: agent.agentId },
+          alice,
+        )
+      ).errors,
+    ).toEqual([]);
+    expect(await listedFrom(away)).toMatchObject({
+      error: { code: "denied", details: { reason: "revoked" } },
+    });
+    expect((await listedFrom(home)).slugs).toEqual(["home"]);
   });
 });
 

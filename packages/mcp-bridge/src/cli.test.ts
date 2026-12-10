@@ -15,6 +15,7 @@ describe("issueyard-mcp", () => {
     expect(run.status).toBe(0);
     expect(run.stderr).toContain("issueyard-mcp pair <server URL>");
     expect(run.stderr).toContain("issueyard-mcp serve");
+    expect(run.stderr).toContain("--lock-workspace");
   });
 
   // AC 10-24

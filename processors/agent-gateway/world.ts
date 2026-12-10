@@ -11,6 +11,8 @@ import type { Issue } from "../../document-models/issue/index.js";
 import type { Workspace } from "../../document-models/workspace/index.js";
 import type { DB as IndexDB } from "../issue-index/index.js";
 import { toolError, type ToolError } from "./errors.js";
+import { EXT_PREFIX, issueOfRef } from "./external-refs.js";
+import type { DB as GatewayDB } from "./schema.js";
 
 export type WorkspaceState = GlobalStateOf<typeof Workspace>;
 export type ProjectState = GlobalStateOf<typeof Project>;
@@ -67,7 +69,10 @@ export type JobOutcome = {
 };
 
 export type ReadApi = {
+  /** A document, or undefined when it's missing or the read failed. */
   get(id: string): Promise<Stored | undefined>;
+  /** A document, or undefined when it's missing; a failed read throws. */
+  find(id: string): Promise<Stored | undefined>;
   operations(id: string): Promise<StoredOperation[]>;
   newDocument(
     type: string,
@@ -86,7 +91,7 @@ export const TYPES = {
 } as const;
 
 async function stateOf<T>(
-  read: ReadApi,
+  read: Pick<ReadApi, "get">,
   id: string,
   type: string,
 ): Promise<T | undefined> {
@@ -125,7 +130,7 @@ export async function loadProject(
 }
 
 export async function loadIssue(
-  read: ReadApi,
+  read: Pick<ReadApi, "get">,
   id: string,
 ): Promise<IssueRecord | undefined> {
   const state = await stateOf<IssueState>(read, id, TYPES.issue);
@@ -228,23 +233,38 @@ const GITHUB_ISSUE =
   /^(?:([a-z0-9.-]+)\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/i;
 
 /**
+ * `not_found` for an issue reference. An `ext:` one names the external ref,
+ * the same whether no issue holds it or the caller can't see the one that
+ * does (10 "Relations in an import").
+ */
+export function issueNotFound(ref: string, provisional = false): ToolError {
+  const text = ref.trim();
+  if (text.startsWith(EXT_PREFIX))
+    return toolError("NOT_FOUND", {
+      kind: "externalRef",
+      ref: text.slice(EXT_PREFIX.length),
+    });
+  return toolError("NOT_FOUND", {
+    kind: "issue",
+    ref: text,
+    ...(provisional ? { provisional: true } : {}),
+  });
+}
+
+/**
  * An issue reference: `IY-42`, a provisional key, `acme/api#123` (the
- * issue linked to that GitHub issue) or a document id. An issue outside the
- * workspace looks the same as a missing one.
+ * issue linked to that GitHub issue), `ext:<externalRef>` or a document id.
+ * An issue outside the workspace looks the same as a missing one.
  */
 export async function resolveIssue(
   index: Indexes,
   read: ReadApi,
   workspaceId: string,
   ref: string,
+  refs: Pick<Kysely<GatewayDB>, "selectFrom">,
 ): Promise<IssueRecord | ToolError> {
   const text = ref.trim();
-  const missing = (provisional = false) =>
-    toolError("NOT_FOUND", {
-      kind: "issue",
-      ref: text,
-      ...(provisional ? { provisional: true } : {}),
-    });
+  const missing = (provisional = false) => issueNotFound(text, provisional);
   const inWorkspace = async (id: string) => {
     const issue = await loadIssue(read, id);
     if (!issue) return undefined;
@@ -262,6 +282,15 @@ export async function resolveIssue(
       .where("workspace_id", "=", workspaceId)
       .where(({ fn, eb }) => eb(fn("upper", ["key"]), "=", key.toUpperCase()))
       .executeTakeFirst();
+
+  if (text.startsWith(EXT_PREFIX)) {
+    const id = await issueOfRef(
+      refs,
+      workspaceId,
+      text.slice(EXT_PREFIX.length),
+    );
+    return (id ? await inWorkspace(id) : undefined) ?? missing();
+  }
 
   const keyed = KEY.exec(text);
   if (keyed) {

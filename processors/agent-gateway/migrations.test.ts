@@ -46,6 +46,17 @@ const COLUMNS: Record<(typeof TABLES)[number], string[]> = {
     "result",
     "committed_at",
   ],
+  agent_external_refs: [
+    "workspace_id",
+    "external_ref",
+    "issue_id",
+    "project_id",
+    "agent_id",
+    "state",
+    "prepare_id",
+    "origin_json",
+    "created_at",
+  ],
 };
 
 describe("agent gateway tables", () => {

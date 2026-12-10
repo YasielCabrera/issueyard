@@ -19,7 +19,6 @@ import { Plan } from "../../document-models/plan/index.js";
 import { planPolicy } from "../../document-models/plan/policy.js";
 import { Issue } from "../../document-models/issue/index.js";
 import {
-  callChecked,
   errorOf,
   pairAgent,
   structured,
@@ -376,12 +375,12 @@ describe("a guest's agent", () => {
     await demote.readable;
     await tracker.addMember(workspace, dora, "guests");
     expect(
-      structured<{ id: string }>(
-        await callChecked(agent, "iy_issue_get", { issue: issueId }),
-      ).id,
+      structured<{ issue: { id: string } }>(
+        await agent.client.callTool("iy_issue_get", { issue: issueId }),
+      ).issue.id,
     ).toBe(issueId);
 
-    await callChecked(agent, "iy_comment_add", {
+    await agent.client.callTool("iy_comment_add", {
       issue: issueId,
       body: "From a guest's agent",
       internal: true,
@@ -397,7 +396,7 @@ describe("a guest's agent", () => {
     ] as const;
     for (const [tool, args] of refusals)
       expect(
-        errorOf(await callChecked(agent, tool, { ...args })),
+        errorOf(await agent.client.callTool(tool, { ...args })),
         tool,
       ).toMatchObject({
         code: "denied",
