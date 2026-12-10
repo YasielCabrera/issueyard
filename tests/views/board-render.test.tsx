@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 // The board as rendered on the fake index: paging a column on scroll, cells
 // of 20 with swimlanes, and the "Too many groups" message.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { t } from "../../ui/strings/index.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
@@ -63,6 +69,30 @@ describe("the board", () => {
         method: "listIssues",
         input: { groupKey: "status:iy-todo", after: "50" },
       }),
+    );
+  });
+
+  it("keeps the gap between cards when live changes add issues above them", async () => {
+    const index = new FakeIndexApi();
+    index.rows = [row({ sortKey: "a5" })];
+    renderView({ index });
+    const cards = () => screen.getAllByTestId("issue-card");
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    for (const sortKey of ["a4", "a3", "a2"]) {
+      const added = row({ sortKey });
+      index.rows = [...index.rows, added];
+      act(() =>
+        index.push({
+          cursor: sortKey,
+          changes: [{ kind: "ISSUE", id: added.id, projectId: "project-iy" }],
+          reset: false,
+        }),
+      );
+      await waitFor(() => expect(cards()[0].dataset.issue).toBe(added.key));
+    }
+    // stubLayout makes every card 800 px tall; the column's gap is 8 px.
+    expect(cards().map((card) => card.parentElement!.style.transform)).toEqual(
+      [0, 808, 1616, 2424].map((y) => `translateY(${y}px)`),
     );
   });
 

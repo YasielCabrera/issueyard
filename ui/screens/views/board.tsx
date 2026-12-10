@@ -448,6 +448,7 @@ function CardList(props: {
     count: rows.length,
     getScrollElement: () => parent.current,
     estimateSize: () => 112,
+    getItemKey: (index) => rows[index].id,
     gap: 8,
     overscan: 6,
   });
