@@ -1,6 +1,6 @@
 // AC 16-5
 // The Q17 fixtures on a Switchboard and two client peers, asserting the sync
-// behavior observed on 6.3.0-dev.17 (spikes/q17/README.md): operations are
+// behavior observed on 6.3.0-dev.17 (docs/spikes/q17/README.md): operations are
 // reordered by timestamp and reducers re-run, a losing operation is stored
 // with its error, and nothing is dead-lettered. If an upgrade changes that,
 // this suite fails and Q17 is run again.
@@ -104,7 +104,7 @@ describe("Q17 fixtures on two reactors", () => {
       }
       // Observed on 6.3.0-dev.17: the first sync page passes the 30 s job
       // timeout on each client peer and is dead-lettered. If this starts to
-      // merge, record it in 13 and spikes/q17/README.md.
+      // merge, record it in 13 and docs/spikes/q17/README.md.
       expect(result.converged).toBe(false);
       for (const name of ["peer", "bob"]) {
         expect(result.peers[name]?.syncStatus).toBe("ERROR");

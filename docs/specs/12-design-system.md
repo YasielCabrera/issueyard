@@ -61,7 +61,7 @@ Rules:
 
 ### 2.3 Fonts
 
-Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". That build lacks the `cv05` and `cv08` character variants, which separate `l`, `I` and `1`, and the slashed zero (Q14, [spikes/q14](../../spikes/q14/README.md)). The host file therefore loads the upstream build (`inter-ui`, family `InterVariable`) and sets `--font-sans: "InterVariable", "Inter", sans-serif`. The `html` element gets `font-feature-settings: "cv05" 1, "cv08" 1, "zero" 1` (slashed zero).
+Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". That build lacks the `cv05` and `cv08` character variants, which separate `l`, `I` and `1`, and the slashed zero (Q14, [docs/spikes/q14](../spikes/q14/README.md)). The host file therefore loads the upstream build (`inter-ui`, family `InterVariable`) and sets `--font-sans: "InterVariable", "Inter", sans-serif`. The `html` element gets `font-feature-settings: "cv05" 1, "cv08" 1, "zero" 1` (slashed zero).
 
 ### 2.4 Dark mode
 
@@ -576,7 +576,7 @@ The research inferred, but did not test, that `_app/$workspace` at the root coex
 
 If check 1 or 2 fails, every workspace route moves under `_app/w/$workspace/` (URLs gain a `/w` prefix) and the reserved slug list is dropped. If check 7 fails, the shell and overrides move back to `hosts/connect/routes/`, the theme moves to `hosts/connect/style.css`, and the pages stay in `ui/routes/`. Nothing else in this map changes. Record the result in [13-open-questions.md](13-open-questions.md).
 
-**Result (Q1, [spikes/q01](../../spikes/q01/README.md)):** all seven checks pass on 6.3.0-dev.17. Workspace routes stay at the root.
+**Result (Q1, [docs/spikes/q01](../spikes/q01/README.md)):** all seven checks pass on 6.3.0-dev.17. Workspace routes stay at the root.
 
 ### 6.3 Build limits on 6.3.0-dev.17
 

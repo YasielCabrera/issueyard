@@ -29,13 +29,13 @@ Even on loopback a web page can reach the Switchboard (DNS rebinding, CSRF). So 
 
 ### Callers without a token
 
-`REQUIRE_AUTHENTICATED_CALLER` guards GraphQL only: the supergraph, every subgraph path and its SSE handler. A package route, a webhook endpoint and a drive endpoint (`/d/<id>`) are outside it, and each decides by its own `auth` or by the drive's protection ([Q34](../../spikes/q34/README.md)). `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` lists the GraphQL paths that stay open. Each entry is matched against the whole path, so a prefix exempts nothing below it, and one field of a GraphQL endpoint can't be exempted alone.
+`REQUIRE_AUTHENTICATED_CALLER` guards GraphQL only: the supergraph, every subgraph path and its SSE handler. A package route, a webhook endpoint and a drive endpoint (`/d/<id>`) are outside it, and each decides by its own `auth` or by the drive's protection ([Q34](../spikes/q34/README.md)). `REQUIRE_AUTHENTICATED_CALLER_EXEMPT_PATHS` lists the GraphQL paths that stay open. Each entry is matched against the whole path, so a prefix exempts nothing below it, and one field of a GraphQL endpoint can't be exempted alone.
 
 | Path | Caller | How it stays reachable |
 |---|---|---|
 | `/health`, `/ready` | Probes | Outside the setting; they are on the exempt list too, in every shape |
-| `POST /api/issueyard/agents/pair`, `GET /api/issueyard/agents/pair/<id>` | The bridge, before the agent has a delegation ([10](10-agent-api.md#pairing)) | Package routes with `auth: "public"`, outside the setting ([Q34](../../spikes/q34/README.md)) |
-| `/webhooks/<token>` | GitHub ([08](08-github-sync.md#hosted-switchboards)) | Switchboard serves webhook endpoints as public routes, outside the setting ([Q34](../../spikes/q34/README.md)) |
+| `POST /api/issueyard/agents/pair`, `GET /api/issueyard/agents/pair/<id>` | The bridge, before the agent has a delegation ([10](10-agent-api.md#pairing)) | Package routes with `auth: "public"`, outside the setting ([Q34](../spikes/q34/README.md)) |
+| `/webhooks/<token>` | GitHub ([08](08-github-sync.md#hosted-switchboards)) | Switchboard serves webhook endpoints as public routes, outside the setting ([Q34](../spikes/q34/README.md)) |
 | `/graphql/renown-read-model`, the desktop Switchboard's Renown read model | Connect's trust policy and Renown client, which send no token ([04](04-identity-and-access.md#offline-and-credential-expiry)) | On the desktop's exempt list only. It answers credential and profile reads, which Renown serves to anyone; it takes nothing a caller writes, and what it keeps comes from Renown and passes the proof check. |
 | The `serverInfo` and `invite` fields of the index subgraph, which [18](18-index-api.md#schema) serves without sign-in | Connect, before the user signs in | A second subgraph, `issueyard-public` at `/graphql/issueyard-public`, serves these two fields, as `publicServerInfo` and `publicInvite`, and nothing else, and that path is exempt in every shape. The path of the index subgraph itself is never exempt, because that would leave every other field to its resolver's own check. |
 

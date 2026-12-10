@@ -9,7 +9,7 @@
 // a variable set here never reaches the attachment signer or the auth
 // services. The hook writes the admins and the signing secret into
 // `ctx.config`, and the attachment service URL into `ctx.options`, which are
-// the objects the Switchboard reads after this hook (spikes/q33).
+// the objects the Switchboard reads after this hook (docs/spikes/q33).
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,

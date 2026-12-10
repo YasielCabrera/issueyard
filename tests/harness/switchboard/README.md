@@ -13,7 +13,9 @@ const renown = await RenownDouble.start();
 const switchboard = await startTestSwitchboard({
   renown,
   signInAs: "bot",
-  package: { documentModels: `${REPO_ROOT}/spikes/q18/model/index.ts` },
+  package: {
+    documentModels: `${REPO_ROOT}/tests/harness/spike-model/index.ts`,
+  },
 });
 await switchboard.client.write.drives.create({
   global: { name: "d" },
@@ -38,7 +40,7 @@ The result has `url`, `graphqlUrl`, `driveUrl(slug)`, `client` (the full reactor
 
 ## How the package is loaded
 
-Switchboard's own `ImportPackageLoader` loads the package, so a test exercises the same path a published package takes. The harness writes `test-package/dist/node/<entry>/index.mjs` files that re-export the test's TypeScript modules, and `enableNativeTs()` (`../native-ts.ts`) lets Node load those `.ts` files: Node strips the types, and the hook maps a relative `./x.js` import to `./x.ts`. The Switchboard therefore holds its own instance of each module, separate from the one Vitest loaded. To read what a processor saw, have it write to a table or to a `globalThis` value (see `spikes/q18/processor.ts`).
+Switchboard's own `ImportPackageLoader` loads the package, so a test exercises the same path a published package takes. The harness writes `test-package/dist/node/<entry>/index.mjs` files that re-export the test's TypeScript modules, and `enableNativeTs()` (`../native-ts.ts`) lets Node load those `.ts` files: Node strips the types, and the hook maps a relative `./x.js` import to `./x.ts`. The Switchboard therefore holds its own instance of each module, separate from the one Vitest loaded. To read what a processor saw, have it write to a table or to a `globalThis` value (see [Q18's processor](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q18/processor.ts)).
 
 A script outside Vitest loads the same way with `node --import ./tests/harness/register-native-ts.mjs <script>.ts`.
 

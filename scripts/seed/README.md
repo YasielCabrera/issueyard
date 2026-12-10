@@ -11,13 +11,13 @@ pnpm seed --dataset registry --count 10000 --seed 7                             
 
 It prints the drive id, the first document ids, `idsDigest` (sha256 over every id in creation order) and the time taken. Two runs with the same seed and count print the same ids and digest.
 
-| Flag         | Default                     | Meaning                                                                |
-| ------------ | --------------------------- | ---------------------------------------------------------------------- |
-| `--dataset`  | `documents`                 | `documents` or `registry`.                                             |
-| `--seed`     | `7`                         | The seed.                                                              |
-| `--count`    | `10000`                     | Documents, or registry operations.                                     |
-| `--data-dir` | a temporary dir, removed    | Keep the stores here, for a later `startTestSwitchboard({ dataDir })`. |
-| `--package`  | `spikes/q18/model/index.ts` | The model package the Switchboard loads.                               |
+| Flag         | Default                              | Meaning                                                                |
+| ------------ | ------------------------------------ | ---------------------------------------------------------------------- |
+| `--dataset`  | `documents`                          | `documents` or `registry`.                                             |
+| `--seed`     | `7`                                  | The seed.                                                              |
+| `--count`    | `10000`                              | Documents, or registry operations.                                     |
+| `--data-dir` | a temporary dir, removed             | Keep the stores here, for a later `startTestSwitchboard({ dataDir })`. |
+| `--package`  | `tests/harness/spike-model/index.ts` | The model package the Switchboard loads.                               |
 
 ## The tracker dataset
 
@@ -62,7 +62,7 @@ The seed creates issues through the Switchboard's client from actions the timeli
 
 ## Rules
 
-- The seed never imports a document model. It builds actions with `createAction` and names the model by type id and package path. M0's datasets use the throwaway model, which only `spikes/` and tests may import.
+- The seed never imports a document model. It builds actions with `createAction` and names the model by type id and package path. M0's datasets use the throwaway model, which only tests may import.
 - `seedDocumentsInDrive` takes `start`, the first index, so a drive can be seeded in steps (Q24 times creation between steps). It returns every id in `ids`; the CLI doesn't print them.
 - Large datasets stream: at most 8 creates, or one batch of 250 operations, are in flight.
 - Times measured on this machine: 20 documents in about 3 s; 10,000 registry operations in about 2.5 min. Seed once into `--data-dir` and reuse the directory.

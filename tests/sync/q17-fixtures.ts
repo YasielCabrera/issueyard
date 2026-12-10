@@ -1,6 +1,5 @@
 // The Q17 fixtures (16 "Spikes", AC 16-5): concurrent offline edits run on a
 // Switchboard and two client peers, and what each side ends up holding.
-// Shared by tests/sync/q17.test.ts and spikes/q17/run.ts.
 import { SyncStatus } from "@powerhousedao/reactor";
 import type { Action } from "document-model";
 import {
@@ -8,7 +7,7 @@ import {
   registryBatches,
   seedHeader,
 } from "../../scripts/seed/datasets.js";
-import { Spike } from "../../spikes/q18/model/index.js";
+import { Spike } from "../harness/spike-model/index.js";
 import { RenownDouble } from "../harness/renown/index.js";
 import { REPO_ROOT } from "../harness/switchboard/index.js";
 import {
@@ -129,7 +128,9 @@ export async function startQ17(seed = 17): Promise<Q17Run> {
     documentModels: [Spike],
     switchboard: {
       signInAs: `q17-bot-${seed}`,
-      package: { documentModels: `${REPO_ROOT}/spikes/q18/model/index.ts` },
+      package: {
+        documentModels: `${REPO_ROOT}/tests/harness/spike-model/index.ts`,
+      },
     },
   });
   const bob = await pair.addPeer("bob", bobId);

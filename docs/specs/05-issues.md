@@ -337,7 +337,7 @@ The composer sits under the activity timeline. It uses the same editor (Write an
 
 ### If reducers can't read the signer
 
-They can. Q18 showed that a reducer sees the operation's verified signer in `action.context.signer` ([spikes/q18](../../spikes/q18/README.md)), so author fields and author-only rules stay in the reducers. No operation takes an `actor` input, and editing and deleting a comment stay ordinary operations that work offline.
+They can. Q18 showed that a reducer sees the operation's verified signer in `action.context.signer` ([docs/spikes/q18](../spikes/q18/README.md)), so author fields and author-only rules stay in the reducers. No operation takes an `actor` input, and editing and deleting a comment stay ordinary operations that work offline.
 
 ## Activity timeline
 

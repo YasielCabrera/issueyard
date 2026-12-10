@@ -3,7 +3,7 @@
 // runner creates them (spec 14 §3). The Switchboard runs DEFAULT_PROTECTION
 // off, so a drive with no table row is open to every authenticated caller;
 // createWorkspace protects each workspace drive the same way, by id, before
-// the drive exists (spikes/q38). The runner seeds the declared drives after
+// the drive exists (docs/spikes/q38). The runner seeds the declared drives after
 // the start hooks, so `onReactorReady` comes first. A row that already exists
 // keeps its owner and grants; only `protected` is set.
 import { z } from "zod";

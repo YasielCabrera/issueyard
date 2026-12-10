@@ -1,5 +1,5 @@
 // Working offline after one online sign-in (04 "Offline and credential
-// expiry"; spikes/q23): the desktop restarts with Renown unreachable, the
+// expiry"; docs/spikes/q23): the desktop restarts with Renown unreachable, the
 // real Connect makes an edit with no online edit before it, the local
 // Switchboard accepts it from the credential it kept online, and the two
 // converge with no dead letter once Renown is back. A key the Switchboard
@@ -78,7 +78,7 @@ test.describe.serial("a restart without a network", () => {
         .toContain('"offline"');
       // Connect keeps a remote it added across a reload only once the
       // Switchboard acknowledged it; a reload before that drops the remote
-      // (spikes/q23, "Also observed").
+      // (docs/spikes/q23, "Also observed").
       await expect
         .poll(() => syncStatusInConnect(page, driveId), { timeout: 30_000 })
         .toBe("SYNCED");

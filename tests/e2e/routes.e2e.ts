@@ -1,5 +1,5 @@
 // Q1 (12 §6.2): a root-level `_app/$workspace` beside Connect's routes.
-// Checks 3 and 6 run at build time; spikes/q01/README.md records them.
+// Checks 3 and 6 run at build time; docs/spikes/q01/README.md records them.
 import { expect, test } from "@playwright/test";
 import { t } from "../../ui/strings/index.js";
 import { main, matchedRoutes, openShell, sidebar, WORKSPACE } from "./shell.js";

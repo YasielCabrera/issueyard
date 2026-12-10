@@ -84,7 +84,7 @@ Lanes:
 | Lane | Owns | Builds | Spikes |
 |---|---|---|---|
 | Repository and CI | Root config, `hosts/`, `scripts/criteria/`, `.github/` | The twelve [scaffold edits](specs/02-architecture.md#scaffold-edits-m0-checklist), the toolchain pins and the folder layout of [17](specs/17-engineering-conventions.md#repository-layout), the CI jobs, the `criteria` check with its checks, `MILESTONE: 0` | None |
-| Harnesses and model spikes | `tests/sync/`, `scripts/seed/`, `spikes/` | The in-process Switchboard, the two-reactor harness, the Renown double, the clock seam, the seed generator with the spike datasets, the throwaway model in `spikes/q18/` | Q18, Q17, Q20, Q2, Q3, Q29, Q30, Q31, Q24, Q6 |
+| Harnesses and model spikes | `tests/sync/`, `scripts/seed/`, `docs/spikes/` | The in-process Switchboard, the two-reactor harness, the Renown double, the clock seam, the seed generator with the spike datasets, the throwaway model in `tests/harness/spike-model/` | Q18, Q17, Q20, Q2, Q3, Q29, Q30, Q31, Q24, Q6 |
 | Shell and design system | `ui/` | The tokens in `ui/style.css`, the `_app.tsx` shell, the [route map](specs/12-design-system.md#6-route-map), the shadcn components, light and dark themes, the loading screen, `ui/strings/en.ts`, the token and contrast tests | Q1, Q14 |
 | Desktop host and sign-in | `hosts/desktop/`, `subgraphs/issueyard/`, `tests/e2e/` | The `desktop` host on loopback with the enforcement flags, run headless and opened in a browser, the [desktop bootstrap](specs/15-deployment-and-operations.md#desktop-bootstrap) with its claim route, Renown redirect sign-in, the offline start, the `desktop` host in CI mode | Q28, Q8, Q23, the browser parts of Q33, Q37, then Q26 and Q27 |
 
@@ -96,7 +96,7 @@ Entry: nothing from outside the repository. A person with a browser wallet signs
 
 Exit, on top of the common rules:
 
-- Every spike of the two first tables of 16, plus Q26 and Q27, has a script under `spikes/` and a result in [13](specs/13-open-questions.md#already-checked-on-630-dev17). Q33 records its browser parts and lists its window parts as open until chunk 5. Where a spike failed, the spec sections its row names are rewritten in this pull request.
+- Every spike of the two first tables of 16, plus Q26 and Q27, has a README under `docs/spikes/` and a result in [13](specs/13-open-questions.md#already-checked-on-630-dev17). Q33 records its browser parts and lists its window parts as open until chunk 5. Where a spike failed, the spec sections its row names are rewritten in this pull request.
 - The product owner fills the four rows of [Spike outcomes and what ships](specs/13-open-questions.md#spike-outcomes-and-what-ships). That decision sets the enforcement flags once, and it settles whether chunk 6 builds enforced roles or trusted-team mode, and replicas or the minimum topology.
 - The reference capture of the empty shell, light and dark, is approved and committed.
 
@@ -119,7 +119,7 @@ Lanes:
 | Issue screens | `ui/screens/`, `editors/` | Onboarding with create workspace, workspace and project settings, the issue panel and page, the description editor, comments, activity, attachments, relations, archive, delete, move, undo, changes that didn't apply |
 | Views | `ui/screens/`, `ui/shell/` | Board, table, filters, display options, saved views, search, the command palette, shortcuts, bulk edit, the context menu |
 | Data and budgets | `scripts/seed/`, `tests/perf/`, `tests/e2e/` | The M1 seed datasets, the second-member harness, the `perf` job on 2,000 and 10,000 issues, the three reference screenshots |
-| Later spikes | `spikes/` | Q16 once the M1 index runs. Q7, Q19, Q34 and Q5 ran on the throwaway model on 2026-12-02 and all passed |
+| Later spikes | `docs/spikes/` | Q16 once the M1 index runs. Q7, Q19, Q34 and Q5 ran on the throwaway model on 2026-12-02 and all passed |
 
 The Models lane goes first and is short. The Issue screens and the Views lanes both write under `ui/screens/`, so give each its own subfolders when the chunk starts.
 
@@ -294,7 +294,7 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites), with t
 | Exit of chunk 6 | B4: a private S3 bucket with CORS for the Connect origin, and a key limited to it | Open. The topology uses filesystem attachments |
 | Exit of chunk 6 | B5: the operator addresses for `ADMINS`, the list for `ISSUEYARD_ALLOWED_ACCOUNTS`, and a destination for the alerts | Open. Gates 15-1, 15-6, 15-11, 14-22 |
 | Exit of chunk 6 | B6: the production GitHub App with its webhook URL, secret, App ID, client id and private key, plus a sandbox organization with the App installed | Open (carried from chunk 5). The webhook tests use recorded payloads and an HMAC the test computes |
-| Exit of chunk 6 | B7: two people with browser wallets and two devices, for invite and accept on the real Renown, device sign-out, 06-28, 06-29 on a real 50 Mbit link, and the 15-13 walk-through from a clean machine | Open. Gates 06-28, 06-29, 15-13 and the real-Renown rows of [spikes/open-parts.md](../spikes/open-parts.md) |
+| Exit of chunk 6 | B7: two people with browser wallets and two devices, for invite and accept on the real Renown, device sign-out, 06-28, 06-29 on a real 50 Mbit link, and the 15-13 walk-through from a clean machine | Open. Gates 06-28, 06-29, 15-13 and the real-Renown rows of [docs/spikes/open-parts.md](spikes/open-parts.md) |
 | Exit of chunk 6 | B8: a container registry and authorization to push images and branches, so the nightly and staging jobs run on GitHub | Open |
 | Exit of chunk 6 | B9: allow Account v1 to change in place instead of shipping v2 | Not needed: Account v2 shipped with an `upgrades/` transition |
 | Exit of chunk 6 | B10: the OS deep link `issueyard://`, a `tauri-plugin-deep-link` in the desktop shell (an upstream request, or a forked shell) | Open. The in-app `/invite/<token>` route works; the OS half of 12-13 doesn't |

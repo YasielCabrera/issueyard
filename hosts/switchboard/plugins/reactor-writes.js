@@ -2,7 +2,7 @@
 // Closes the reactor subgraph's write mutations to callers outside ADMINS
 // (spec 14 §3). They check only the permission tables and sign an unsigned
 // action as the Switchboard, which every document policy grants, so any caller
-// with table WRITE could have the bot sign anything (spikes/q38).
+// with table WRITE could have the bot sign anything (docs/spikes/q38).
 //
 // The gate wraps the write checks on `ReactorSubgraph.prototype` in
 // `transformServerOptions`, before the Switchboard mounts `/graphql/r` and

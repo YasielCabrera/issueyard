@@ -4,8 +4,10 @@
 // StaleRevision, carrying their text. That stored operation is what the
 // issue screen's "changes that didn't apply" finds: the test runs the
 // screen's own journal match (ui/screens/issue/journal.ts) over the
-// author's local operations.
-import { generateId, type Operation } from "document-model";
+// author's local operations. The merge reorders the log, and each operation
+// keeps its id on every side (Q5), which the notifier keys its rows on; the
+// owner's notifier receives the stored error and tells its author (Q6).
+import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AccountV1,
@@ -79,6 +81,18 @@ async function operationsOn(client: ClientPeer["client"], id: string) {
   return page.results;
 }
 
+async function idsOf(
+  client: ClientPeer["client"],
+  issueId: string,
+  actionId: string,
+) {
+  return (await operationsOn(client, issueId))
+    .filter((operation) => operation.action.id === actionId)
+    .map((operation) => operation.id);
+}
+
+const INBOX = `query ($w: PHID!) { inbox(workspaceId: $w, first: 20) { rows { type issueId payload } } }`;
+
 beforeAll(async () => {
   tracker = await startTracker();
   alice = await tracker.identity("alice");
@@ -138,6 +152,10 @@ describe("description edits made offline on two machines", () => {
     expect(
       (await descriptionOn(second.peer.client, issueId))?.description,
     ).toBe("Bob's notes: ship on Monday.");
+    const [aliceId] = await idsOf(first.peer.client, issueId, aliceEdit.id);
+    const [bobId] = await idsOf(second.peer.client, issueId, bobEdit.id);
+    expect(aliceId).toBeTruthy();
+    expect(bobId).toBeTruthy();
 
     first.peer.link.online = true;
     await until(
@@ -184,6 +202,34 @@ describe("description edits made offline on two machines", () => {
     const failed = bobs.filter((operation) => operation.error);
     expect(failed).toHaveLength(1);
     expect(failed[0]).toBe(bobs.at(-1));
+    expect(bobs.length).toBeGreaterThan(1);
+    expect(new Set(bobs.map((operation) => operation.id))).toStrictEqual(
+      new Set([bobId]),
+    );
+    // Alice's text wins on every side before Bob's edit reaches her machine,
+    // so wait for the edit itself.
+    expect(
+      await until(
+        async () => {
+          first.pull();
+          return Promise.all(
+            [tracker.switchboard.client, first.peer.client].map((client) =>
+              idsOf(client, issueId, bobEdit.id),
+            ),
+          );
+        },
+        (sides) => sides.every((ids) => ids.length > 0),
+        30_000,
+      ),
+    ).toEqual([[bobId], [bobId]]);
+    for (const client of [
+      tracker.switchboard.client,
+      first.peer.client,
+      second.peer.client,
+    ])
+      expect(new Set(await idsOf(client, issueId, aliceEdit.id))).toStrictEqual(
+        new Set([aliceId]),
+      );
     expect(
       history.some(
         (operation) =>
@@ -212,6 +258,38 @@ describe("description edits made offline on two machines", () => {
     expect(
       (await operationsOn(first.peer.client, issueId)).filter(
         (operation) => operation.action.id === aliceEdit.id && operation.error,
+      ),
+    ).toEqual([]);
+
+    // The owner stored Bob's edit with the error too, and its notifier
+    // tells Bob, and only Bob, that the edit didn't apply.
+    expect(
+      (await operationsOn(tracker.switchboard.client, issueId))
+        .filter((operation) => operation.action.id === bobEdit.id)
+        .map((operation) => errorCodeOf({ message: operation.error ?? "" })),
+    ).toEqual(["STALE_REVISION"]);
+    type Inbox = { inbox: { rows: { type: string; issueId: string }[] } };
+    const inboxOf = (identity: TestIdentity) =>
+      tracker.call<Inbox>(INBOX, { w: workspace.workspaceId }, identity);
+    const told = await until(
+      () => inboxOf(bob),
+      (result) =>
+        !!result.data?.inbox.rows.some(
+          (row) => row.type === "EDIT_NOT_APPLIED",
+        ),
+      30_000,
+    );
+    expect(told.errors).toEqual([]);
+    expect(told.data?.inbox.rows).toEqual([
+      {
+        type: "EDIT_NOT_APPLIED",
+        issueId,
+        payload: { target: "description", error: "StaleRevision" },
+      },
+    ]);
+    expect(
+      (await inboxOf(alice)).data?.inbox.rows.filter(
+        (row) => row.type === "EDIT_NOT_APPLIED",
       ),
     ).toEqual([]);
   }, 180_000);

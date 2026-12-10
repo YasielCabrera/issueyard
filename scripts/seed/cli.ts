@@ -20,7 +20,7 @@ const { values } = parseArgs({
     seed: { type: "string", default: "7" },
     count: { type: "string" },
     "data-dir": { type: "string" },
-    package: { type: "string", default: "spikes/q18/model/index.ts" },
+    package: { type: "string", default: "tests/harness/spike-model/index.ts" },
     issues: { type: "string" },
     projects: { type: "string", default: "2" },
     members: { type: "string", default: "1" },

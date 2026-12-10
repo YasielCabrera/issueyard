@@ -77,8 +77,8 @@ export function jsxLiteralsIn(file: string, source: string): string[] {
 }
 
 /**
- * Every `.tsx` file outside `ui/strings/`. Test files, `tests/` and
- * `spikes/` are left out: nothing in them reaches a user.
+ * Every `.tsx` file outside `ui/strings/`. Test files and `tests/` are left
+ * out: nothing in them reaches a user.
  */
 export function isProductTsx(path: string): boolean {
   return (
@@ -87,7 +87,6 @@ export function isProductTsx(path: string): boolean {
     // shadcn's generated components stay unedited (12 §2.1).
     !path.startsWith("ui/components/ui/") &&
     !path.startsWith("tests/") &&
-    !path.startsWith("spikes/") &&
     !isTestFile(path)
   );
 }
