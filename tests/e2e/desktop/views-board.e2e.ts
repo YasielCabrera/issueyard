@@ -1,8 +1,9 @@
 // The board of 06 on the desktop stack: columns with counts, a card moved
-// to another column, a reorder in manual ordering, and the merged In Review
-// column of All issues.
+// to another column, a reorder in manual ordering, the merged In Review
+// column of All issues, and a pan by dragging empty space.
 import { t } from "../../../ui/strings/index.js";
 import {
+  board,
   card,
   column,
   drag,
@@ -100,5 +101,46 @@ test(
     ).toBeVisible();
     await drag(page, card(page, "Polish the board cards"), review);
     await expect(review.getByText("Polish the board cards")).toBeVisible();
+  },
+);
+
+// 06 "Board"
+test(
+  "pans the board by dragging its empty space, and a card still drags",
+  { tag: "@slow" },
+  async ({ page, world }) => {
+    await openWorkspace(page, world, "/IY");
+    const scroller = board(page);
+    const progress = column(page, "In Progress");
+    await expect(progress.getByText("Fix label sync")).toBeVisible();
+    await scroller.evaluate((el) => el.scrollTo(0, 0));
+    expect(
+      await scroller.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeGreaterThan(200);
+
+    // The empty space under the short In Progress column.
+    const short = (await progress.boundingBox())!;
+    const area = (await scroller.boundingBox())!;
+    const x = Math.round(short.x + short.width / 2);
+    const y = Math.round((short.y + short.height + area.y + area.height) / 2);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 200, y, { steps: 10 });
+    await page.mouse.up();
+    expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(200);
+
+    // Adjacent columns, so the card stays in view when the helper
+    // centres the target.
+    await drag(
+      page,
+      card(page, "Speed up the palette"),
+      column(page, "In Review"),
+    );
+    await expect(
+      column(page, "In Review").getByText("Speed up the palette"),
+    ).toBeVisible();
+    // The seeded world is shared: the card goes back to its status.
+    await drag(page, card(page, "Speed up the palette"), progress);
+    await expect(progress.getByText("Speed up the palette")).toBeVisible();
   },
 );

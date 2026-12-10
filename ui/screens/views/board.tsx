@@ -1,5 +1,6 @@
 // The board of 06 "Board" and 12 §5.1: 348 px columns of cards, collapsed
-// and hidden columns, swimlanes, and drag and drop (06 "Drag and drop").
+// and hidden columns, swimlanes, drag to pan, and drag and drop (06 "Drag
+// and drop").
 import {
   DndContext,
   DragOverlay,
@@ -37,6 +38,7 @@ import { PriorityIcon, StatusIcon } from "./marks.js";
 import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
+import { useDragScroll } from "./drag-scroll.js";
 import { useIsNarrow } from "./hooks.js";
 import { cellId, type LoadedGroup } from "./model/compose.js";
 import type { BoardDisplay, Property } from "./model/display.js";
@@ -71,6 +73,9 @@ import { viewerClock } from "./model/query.js";
 /** Cards list blocking and duplicate relations (06 "Board"). */
 const BOARD_RELATIONS = ["BLOCKS", "DUPLICATES"] as const;
 
+/** Cards drag, and the board pans, after this much movement (06 "Drag and drop"). */
+const DRAG_DISTANCE = 6;
+
 const has = (properties: readonly Property[], p: Property) =>
   properties.includes(p);
 
@@ -81,8 +86,12 @@ export function Board() {
   const narrow = useIsNarrow(640);
   const dragEnabled = view.canEdit && !narrow;
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: DRAG_DISTANCE },
+    }),
   );
+  const scroller = useRef<HTMLDivElement>(null);
+  useDragScroll(scroller, DRAG_DISTANCE);
 
   const lanes = useMemo(() => {
     if (display.subGroup === "none") return [null];
@@ -149,8 +158,9 @@ export function Board() {
       }}
     >
       <div
+        ref={scroller}
         data-testid="board"
-        className="flex h-full min-h-0 flex-col gap-4 overflow-auto p-4"
+        className="flex h-full min-h-0 flex-col gap-4 overflow-auto p-4 data-[panning]:cursor-grabbing data-[panning]:select-none data-[panning]:**:cursor-grabbing"
       >
         {lanes.map((lane) => (
           <Lane key={lane ?? "all"} lane={lane}>
