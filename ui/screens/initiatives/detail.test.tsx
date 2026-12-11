@@ -174,6 +174,13 @@ describe("the initiative detail", () => {
         ownerAddress: BOB,
       }),
     );
+    // The select names the owner; the avatar beside it adds no second name.
+    const owner = screen.getByLabelText(t("initiatives.detail.owner"));
+    const outside = [...owner.closest("label")!.childNodes]
+      .filter((node) => node !== owner)
+      .map((node) => node.textContent)
+      .join("");
+    expect(outside).toBe("");
   });
 
   it("sets a date on blur or Enter, not on every keystroke", async () => {
