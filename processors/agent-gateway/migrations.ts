@@ -54,6 +54,9 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
   await sql`alter table ${pairings} alter column member_address drop not null`.execute(
     db as never,
   );
+  await sql`alter table ${pairings} add column if not exists tailnet_device jsonb`.execute(
+    db as never,
+  );
 
   await db.schema
     .createTable("agent_calls")

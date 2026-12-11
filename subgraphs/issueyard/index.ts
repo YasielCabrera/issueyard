@@ -43,10 +43,14 @@ import { noteGitHubActivity } from "../../processors/github-sync/index.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
+import { bridgeBundle, setupScript } from "./bridge-setup.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 import { handleBackup } from "./desktop-backup.js";
 import { handleRestore } from "./desktop-restore.js";
-import { agentLastUsed } from "../../processors/agent-gateway/index.js";
+import {
+  agentLastUsed,
+  tailnet,
+} from "../../processors/agent-gateway/index.js";
 import { delegationHeld } from "./agent-delegation.js";
 import {
   AccountInfo,
@@ -881,6 +885,57 @@ export class IssueyardSubgraph extends Subgraph {
             backup,
           ),
       ),
+    );
+    this.routes.push(
+      this.http.nodeRoute({
+        method: "GET",
+        path: "bridge/issueyard-mcp.mjs",
+        auth: "public",
+        handler: (_req, res) => {
+          let bundle: Buffer;
+          try {
+            bundle = readFileSync(bridgeBundle());
+          } catch {
+            res.writeHead(404, { "content-type": "text/plain" });
+            res.end("This build carries no issueyard-mcp bundle.\n");
+            return;
+          }
+          res.writeHead(200, { "content-type": "text/javascript" });
+          res.end(bundle);
+        },
+      }),
+      this.http.get(
+        "bridge/tailnet",
+        { auth: "renown", body: "none" },
+        async (_request, ctx) => {
+          const resolver = tailnet();
+          const owner = resolver?.owner();
+          if (!resolver || !owner || owner !== ctx.user?.address.toLowerCase())
+            return Response.json({
+              state: "unavailable",
+              dnsName: null,
+              serving: null,
+              missing: [],
+            });
+          return Response.json(await resolver.status());
+        },
+      ),
+      this.http.nodeRoute({
+        method: "GET",
+        path: "bridge/setup.mjs",
+        auth: "public",
+        handler: (req, res) => {
+          const client = new URL(req.url ?? "/", "http://x").searchParams.get(
+            "client",
+          );
+          const script = setupScript(req.headers.host, client);
+          res.writeHead(script.status, {
+            "content-type":
+              script.status === 200 ? "text/javascript" : "text/plain",
+          });
+          res.end(script.body);
+        },
+      }),
     );
     const restore = { ...backup, version: packageVersion() };
     this.routes.push(

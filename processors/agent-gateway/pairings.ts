@@ -13,6 +13,7 @@ import {
 } from "../../packages/agent-client/src/pairing.js";
 import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
+import type { TailnetCaller } from "./tailnet.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
@@ -229,12 +230,20 @@ function agentOf(body: Record<string, unknown>) {
 
 /**
  * `POST …/agents/pair/start`: the bridge opens a pairing with its key, which
- * a member claims with the code. At most 20 per source address per hour.
+ * a member claims with the code. At most 20 per source address per hour. A
+ * pairing from one of the install owner's Tailscale devices keeps the
+ * device as its `source`, and the desktop app lists it for the owner, so
+ * nobody types the code (`approval: "device"`).
  */
 export async function startPairing(
   db: Kysely<DB>,
   starts: PerHour,
-  input: { ip: string; body: unknown; connectUrl: string | null },
+  input: {
+    ip: string;
+    body: unknown;
+    connectUrl: string | null;
+    source?: TailnetCaller | null;
+  },
   now: Date,
 ): Promise<
   | {
@@ -244,6 +253,7 @@ export async function startPairing(
         code: string;
         expiresAt: string;
         connectUrl: string | null;
+        approval: "device" | "code";
       };
     }
   | { status: 400 | 429; body: { error: string } }
@@ -281,6 +291,7 @@ export async function startPairing(
       agent_id: null,
       failed_fingerprints: 0,
       created_at: now,
+      tailnet_device: input.source ? JSON.stringify(input.source) : null,
     })
     .execute();
   return {
@@ -290,8 +301,60 @@ export async function startPairing(
       code,
       expiresAt: expiresAt.toISOString(),
       connectUrl: input.connectUrl,
+      approval: input.source ? "device" : "code",
     },
   };
+}
+
+/** A started pairing from one of the owner's Tailscale devices, as the desktop prompt shows it. */
+export type IncomingPairing = {
+  pairingId: string;
+  code: string;
+  label: string;
+  fingerprint: string;
+  client: string | null;
+  device: { name: string; os: string; dnsName: string };
+  expiresAt: string;
+};
+
+/** `GET …/agents/incoming-pairings`: unclaimed device pairings, newest first, at most 5. */
+export async function incomingPairings(
+  db: Kysely<DB>,
+  now: Date,
+): Promise<IncomingPairing[]> {
+  const rows = await db
+    .selectFrom("agent_pairings")
+    .selectAll()
+    .where("status", "=", "started")
+    .where("member_address", "is", null)
+    .where("tailnet_device", "is not", null)
+    .where("expires_at", ">", now)
+    .orderBy("created_at", "desc")
+    .limit(5)
+    .execute();
+  return rows.flatMap((row) => {
+    const source = (
+      typeof row.tailnet_device === "string"
+        ? JSON.parse(row.tailnet_device)
+        : row.tailnet_device
+    ) as Partial<TailnetCaller> | null;
+    if (!source?.device || !row.fingerprint) return [];
+    return [
+      {
+        pairingId: row.id,
+        code: row.code,
+        label: row.label,
+        fingerprint: row.fingerprint,
+        client: row.client,
+        device: {
+          name: source.device,
+          os: source.os ?? "",
+          dnsName: source.dnsName ?? "",
+        },
+        expiresAt: new Date(row.expires_at).toISOString(),
+      },
+    ];
+  });
 }
 
 /**

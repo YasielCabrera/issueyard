@@ -30,6 +30,7 @@ import {
   claimCode,
   claimStarted,
   createPairing,
+  incomingPairings,
   memberView,
   PairingError,
   PerHour,
@@ -43,6 +44,7 @@ import { AgentGateway } from "./processor.js";
 import { revokedAgentKeys } from "./revoked.js";
 import { rosterRole } from "./roles.js";
 import type { DB } from "./schema.js";
+import { tailnet } from "./tailnet.js";
 import type { GatewayDeps } from "./tools.js";
 import type { ReadApi } from "./world.js";
 
@@ -379,6 +381,24 @@ function register(
   );
 
   http.get(
+    "agents/incoming-pairings",
+    current(async (_req, ctx) => {
+      if (!ctx.user) return unauthenticated();
+      const resolver = tailnet();
+      if (!resolver)
+        return Response.json(
+          { error: "This server prompts for no device pairings." },
+          { status: 404 },
+        );
+      const owner = resolver.owner();
+      if (!owner || owner !== ctx.user.address.toLowerCase())
+        return Response.json([]);
+      const { db } = await ready;
+      return Response.json(await incomingPairings(db, new Date()));
+    }, true),
+  );
+
+  http.get(
     "agents/pairings/:id",
     current(async (_req, ctx) => {
       if (!ctx.user) return unauthenticated();
@@ -455,6 +475,10 @@ function register(
       const { db } = await ready;
       const read = await nodeBody(req, res);
       if (!read) return;
+      const source =
+        (await tailnet()
+          ?.callerOf(req)
+          .catch(() => null)) ?? null;
       const outcome = await startPairing(
         db,
         pairStarts,
@@ -462,6 +486,7 @@ function register(
           ip: req.socket.remoteAddress ?? "unknown",
           body: read.body,
           connectUrl: process.env.ISSUEYARD_CONNECT_URL?.trim() || null,
+          source,
         },
         new Date(),
       );

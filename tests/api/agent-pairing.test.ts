@@ -20,6 +20,7 @@ import {
   WORKSPACE_HEADER,
 } from "../../packages/agent-client/src/index.js";
 import agentRevocation from "../../hosts/switchboard/plugins/agent-revocation.js";
+import type { Tailnet } from "../../processors/agent-gateway/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   checkedClient,
@@ -82,10 +83,24 @@ async function listAgents(caller: TestIdentity): Promise<AgentRow[]> {
 let starts = 0;
 
 /** `POST …/agents/pair/start` without a token, as `issueyard-mcp pair` without a code does. */
-async function start(body: Record<string, unknown> = {}) {
+async function start(
+  body: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
+) {
   const did = (await agentCrypto()).crypto.did;
-  const response = await memberFetch(tracker, undefined, "agents/pair/start", {
-    body: { did, client: "issueyard-mcp", clientVersion: "test", ...body },
+  const response = await fetch(`${serverUrl(tracker)}/agents/pair/start`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+      ...headers,
+    },
+    body: JSON.stringify({
+      did,
+      client: "issueyard-mcp",
+      clientVersion: "test",
+      ...body,
+    }),
   });
   if (response.status === 201) starts++;
   return {
@@ -96,6 +111,7 @@ async function start(body: Record<string, unknown> = {}) {
       code: string;
       expiresAt: string;
       connectUrl: string | null;
+      approval: "device" | "code";
       error?: string;
     },
   };
@@ -207,6 +223,7 @@ describe("route authentication", () => {
       ["agents/pairings", { label: "x" }],
       ["agents/pairings/claim", { code: "ZZZZZZZZZZ", label: "x" }],
       ["agents/mine", undefined],
+      ["agents/incoming-pairings", undefined],
       ["agents/workspaces", undefined],
       [`agents/pairings/${pairingId}`, undefined],
       [`agents/pairings/${pairingId}/reject`, {}],
@@ -215,6 +232,9 @@ describe("route authentication", () => {
       const response = await memberFetch(tracker, undefined, path, { body });
       expect(response.status, path).toBe(401);
     }
+    expect(
+      (await memberFetch(tracker, alice, "agents/incoming-pairings")).status,
+    ).toBe(404);
   });
 });
 
@@ -229,6 +249,7 @@ describe("pairings the bridge starts", () => {
       code: pairingCodeShape,
       expiresAt: anyString,
       connectUrl: null,
+      approval: "code",
     });
     // Nobody reads a started pairing through the member view.
     expect(
@@ -1215,6 +1236,128 @@ describe("pairing codes", () => {
       clientVersion: "t",
     });
     expect(blocked).toMatchObject({ status: 429 });
+  });
+});
+
+describe("pairings from the owner's Tailscale devices", () => {
+  const TAILNET = Symbol.for("issueyard.tailnet");
+  const DEVICE = "100.64.0.7";
+  type Incoming = {
+    pairingId: string;
+    code: string;
+    label: string;
+    fingerprint: string;
+    client: string | null;
+    device: { name: string; os: string; dnsName: string };
+    expiresAt: string;
+  };
+  const incoming = async (member: TestIdentity) => {
+    const response = await memberFetch(
+      tracker,
+      member,
+      "agents/incoming-pairings",
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as Incoming[];
+  };
+
+  beforeAll(() => {
+    const device = {
+      device: "alice-win",
+      os: "windows",
+      dnsName: "alice-win.tail1234.ts.net",
+    };
+    const tailnet: Tailnet = {
+      callerOf: (req) => {
+        const forwarded = req.headers["x-forwarded-for"];
+        const last = String(forwarded).split(",").at(-1)?.trim();
+        return Promise.resolve(last === DEVICE ? device : null);
+      },
+      status: () =>
+        Promise.resolve({
+          state: "running",
+          dnsName: null,
+          serving: null,
+          missing: [],
+        }),
+      owner: () => alice.address,
+    };
+    Reflect.set(globalThis, TAILNET, tailnet);
+  });
+  afterAll(() => Reflect.deleteProperty(globalThis, TAILNET));
+
+  // AC 10-62
+  it("are listed for the install owner only, and approve with the listed fingerprint", async () => {
+    const url = serverUrl(tracker);
+    const {
+      status,
+      did,
+      body: started,
+    } = await start(
+      { label: "Claude Code on alice-win" },
+      { "x-forwarded-for": DEVICE },
+    );
+    expect(status).toBe(201);
+    expect(started.approval).toBe("device");
+    const [listed] = await incoming(alice);
+    expect(listed).toEqual({
+      pairingId: started.pairingId,
+      code: started.code,
+      label: "Claude Code on alice-win",
+      fingerprint: fingerprint(did),
+      client: "issueyard-mcp",
+      device: {
+        name: "alice-win",
+        os: "windows",
+        dnsName: "alice-win.tail1234.ts.net",
+      },
+      expiresAt: started.expiresAt,
+    });
+    expect(await incoming(await tracker.identity("bob"))).toEqual([]);
+
+    const claimed = await claim(listed.code, listed.label);
+    expect(claimed.status).toBe(200);
+    expect(await incoming(alice)).toEqual([]);
+    await tracker.renown.issue(alice.wallet, did, "issueyard-mcp");
+    expect(
+      (await approve(listed.pairingId, listed.fingerprint)).errors,
+    ).toEqual([]);
+    expect(await pollPairing(url, started.pairingId)).toMatchObject({
+      status: "approved",
+      workspaces: [{ slug: "solo" }],
+    });
+  });
+
+  // AC 10-62
+  it("leave a start from anywhere else hidden, with the code to type", async () => {
+    const { body: started } = await start(
+      {},
+      { "x-forwarded-for": "100.64.0.8" },
+    );
+    expect(started.approval).toBe("code");
+    expect(
+      (await incoming(alice)).map((entry) => entry.pairingId),
+    ).not.toContain(started.pairingId);
+  });
+
+  it("reject through the claim", async () => {
+    const { body: started } = await start({}, { "x-forwarded-for": DEVICE });
+    const [listed] = await incoming(alice);
+    expect(listed.pairingId).toBe(started.pairingId);
+    expect((await claim(listed.code, listed.label)).status).toBe(200);
+    expect(
+      (
+        await memberFetch(
+          tracker,
+          alice,
+          `agents/pairings/${listed.pairingId}/reject`,
+          { body: {} },
+        )
+      ).status,
+    ).toBe(200);
+    expect(await pollPairing(serverUrl(tracker), started.pairingId)).toEqual({
+      status: "rejected",
+    });
   });
 });
 

@@ -17,3 +17,4 @@ export {
 } from "./pairings.js";
 export { consumeSearch, resetRates } from "./rate.js";
 export type { DB } from "./schema.js";
+export { tailnet, type Tailnet, type TailnetStatus } from "./tailnet.js";
