@@ -461,11 +461,13 @@ The agent prompt is plain text in two parts: an instruction ("Work on IY-42. Rea
 
 ## Issue references
 
-- In rendered Markdown (descriptions, comments, plans, initiative text), a token `KEY-n` whose key is a project key of this workspace becomes a chip: status icon plus key, with a hover card showing title, status and assignees. Matching is on uppercase tokens (`\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b`) so ordinary words with a hyphen and number stay text.
+- In rendered Markdown (descriptions, comments, plans, initiative text), a token `KEY-n` whose key is a project key of this workspace becomes a chip: status icon plus key, at 0.9 of the surrounding text's size, on its baseline, upright inside italics, with a hairline border. Matching is on uppercase tokens (`\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b`) so ordinary words with a hyphen and number stay text.
+- Hovering a chip for 350 ms, or focusing it from the keyboard, opens a preview card: status icon, key and project; the title on up to two lines; status, priority and assignees; up to three labels and "+n"; and Copy key and Open issue. Leaving closes it after 200 ms, so the pointer can move into the card.
+- A click pins the card, with focus on Open issue; a hover leaves focus where it was. Escape, a click outside or a second click on the chip closes it, and Escape returns focus to the chip. A modified or middle click opens the issue the browser's way. On touch, a tap pins the card.
 - `KEY-n/Pm` links to the plan ([07](07-plans.md)). `owner/repo#n` links to the issue linked to that GitHub issue, otherwise to GitHub.
 - Tokens inside code spans, code blocks, links and URLs aren't linked.
 - Resolution uses the index's `resolveRef` ([18](18-index-api.md#schema)): case-insensitive, following a moved issue's former numbers. Unknown keys and keys of issues the reader can't see stay plain text, so a restricted issue's existence isn't revealed.
-- Stored text never changes. In Write mode the editor shows the same chips as decorations.
+- Stored text never changes. In Write mode the editor shows the same chips as decorations, and hovering one opens the preview card. A click there places the caret, so the card never pins.
 - Text pushed to GitHub keeps the plain key ([08](08-github-sync.md)).
 
 ## Undo

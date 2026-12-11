@@ -18,9 +18,17 @@ import {
   Table,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
+import { shownStatus } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
+import { EditorIssuePreview } from "../../screens/issue/issue-preview.js";
 import {
   issueRefMatcher,
   type MarkdownContext,
@@ -223,8 +231,22 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
           source.current ? saveMarkdown(doc, source.current).length : 0,
       ),
       IssueRefs(() => {
-        const match = issueRefMatcher(latest.current.context);
-        return (token) => match(token)?.state.global.title;
+        const { context } = latest.current;
+        const match = issueRefMatcher(context);
+        return (token) => {
+          const issue = match(token);
+          if (!issue) return undefined;
+          const project = context.projects.find(
+            (p) => p.header.id === issue.state.global.projectId,
+          );
+          const status = project
+            ? shownStatus(project.state.global, issue.state.global.statusId)
+            : undefined;
+          return {
+            category: status?.category ?? "",
+            color: status?.color ?? "",
+          };
+        };
       }),
       Picker<MentionCandidate>({
         name: "mentions",
@@ -372,10 +394,20 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       editor.view.dispatch(editor.state.tr.setMeta(issueRefsKey, true));
   }, [editor, issues, projects, props.ariaLabel, props.className]);
 
+  const editorRoot = useCallback(
+    () => (editor.isDestroyed ? null : editor.view.dom),
+    [editor],
+  );
+
   return (
     <EditorMarkdownContext.Provider value={props.context}>
       <EditorContent editor={editor} />
       <FormatBubble editor={editor} />
+      <EditorIssuePreview
+        root={editorRoot}
+        context={props.context}
+        find={issueRefMatcher(props.context)}
+      />
       {mentions &&
         mentions.items.length > 0 &&
         createPortal(

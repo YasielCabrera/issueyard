@@ -7,17 +7,24 @@ import { KEY_TOKEN } from "../../screens/issue/markdown.js";
 
 export const issueRefsKey = new PluginKey<DecorationSet>("issueRefs");
 
+/** A color that can't leave its declaration: no `;`, `:` or quotes, so no `url()` either. */
+const SAFE_COLOR = /^[#a-z0-9(),.%\s/-]+$/i;
+
+/** How Write mode draws a reference: its status, for the chip's icon. */
+export type IssueRefLook = { category: string; color: string };
+
 /**
  * 05 "Issue references": in Write mode a `KEY-n` of this workspace looks
- * like the read view's chip, its title on hover, and the text stays as
- * typed. Tokens in code and links stay plain. A transaction with
- * `issueRefsKey` meta redraws them after the issues change.
+ * like the read view's chip, and the text stays as typed. Hovering it shows
+ * the preview card (EditorIssuePreview). Tokens in code and links stay
+ * plain. A transaction with `issueRefsKey` meta redraws them after the
+ * issues change.
  */
 export function IssueRefs(
-  titleOf: () => (token: string) => string | undefined,
+  lookOf: () => (token: string) => IssueRefLook | undefined,
 ) {
   const build = (doc: PMNode) => {
-    const title = titleOf();
+    const look = lookOf();
     const decorations: Decoration[] = [];
     doc.descendants((node, pos) => {
       if (node.type.spec.code) return false;
@@ -25,14 +32,17 @@ export function IssueRefs(
       if (node.marks.some((mark) => ["code", "link"].includes(mark.type.name)))
         return false;
       for (const match of (node.text ?? "").matchAll(KEY_TOKEN)) {
-        const text = title(match[0]);
-        if (text === undefined) continue;
+        const ref = look(match[0]);
+        if (ref === undefined) continue;
         const from = pos + match.index;
         decorations.push(
           Decoration.inline(from, from + match[0].length, {
-            class: "rounded-sm bg-muted px-0.5",
-            title: text,
+            class: "iy-issue-chip",
+            style: SAFE_COLOR.test(ref.color)
+              ? `--iy-status-color: ${ref.color}`
+              : "",
             "data-issue-ref": match[0],
+            "data-category": ref.category,
           }),
         );
       }
