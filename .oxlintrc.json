@@ -42,7 +42,9 @@
     "ui/routes",
     // shadcn's components, kept as its CLI writes them (12 §2.1).
     "ui/components/ui",
-    "ui/hooks"
+    "ui/hooks",
+    // Its imports resolve only once new-run.sh copies it to .verify/<run>/.
+    ".claude/skills/verify-issueyard/templates"
   ],
   "rules": {
     "typescript/await-thenable": "error",

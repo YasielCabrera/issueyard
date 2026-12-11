@@ -11,3 +11,4 @@ projects-import.js
 
 deploy/.env
 deploy/rehearsal/caddy-root.crt
+.verify
