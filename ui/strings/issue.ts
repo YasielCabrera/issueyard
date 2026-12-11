@@ -163,6 +163,11 @@ export const issueStrings = {
   "issue.attachment.unavailable": "Available when online",
   "issue.attachment.removed": "Removed attachment",
   "issue.image.remote": "Load image from {host}",
+  "issue.preview.label": "{key} preview",
+  "issue.preview.pinned": "Pinned",
+  "issue.preview.copyKey": "Copy key",
+  "issue.preview.copyFailed": "Couldn't copy the key",
+  "issue.preview.open": "Open issue",
   "issue.attachment.offline":
     "Attachments need a connection to the workspace server",
   "issue.attachment.empty": "{name} is empty.",

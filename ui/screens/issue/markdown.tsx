@@ -4,9 +4,6 @@ import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { allowedUrl } from "../../components/markdown-editor/urls.js";
-import { StatusIcon } from "../../components/status-icon.js";
-import { AppLink, withIssue } from "../../lib/links.js";
-import { shownStatus } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import {
   findIssue,
@@ -15,6 +12,7 @@ import {
 } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { AttachmentViewer, isImage } from "./attachment-viewer.js";
+import { IssueReference } from "./issue-preview.js";
 
 export const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
 
@@ -175,7 +173,7 @@ export function Markdown(props: {
   );
 }
 
-/** An issue reference chip: status icon and key, the title on hover; opens the panel. */
+/** An issue reference: a chip with the status icon and key, and the preview card (05 "Issue references"). */
 export function IssueChip(props: {
   refText: string;
   context: MarkdownContext;
@@ -186,24 +184,7 @@ export function IssueChip(props: {
     props.context.projects,
   );
   if (!issue) return <>{props.refText}</>;
-  const project = props.context.projects.find(
-    (p) => p.header.id === issue.state.global.projectId,
-  );
-  const status = project
-    ? shownStatus(project.state.global, issue.state.global.statusId)
-    : undefined;
-  const key = props.context.keyOf(issue);
-  return (
-    <AppLink
-      data-issue-chip={key}
-      href={withIssue(`/${props.context.slug}`, key)}
-      title={`${issue.state.global.title}${status ? ` · ${status.name}` : ""}`}
-      className="inline-flex items-center gap-1 rounded-sm bg-muted px-1 align-baseline text-xs no-underline"
-    >
-      {status && <StatusIcon category={status.category} color={status.color} />}
-      {key}
-    </AppLink>
-  );
+  return <IssueReference issue={issue} context={props.context} />;
 }
 
 /** An `attachment://` image of the issue, which opens in the viewer. */

@@ -247,12 +247,20 @@ describe("what Write mode shows", () => {
     expect(sources).toEqual(["[d]: https://example.com", "[^1]: The source."]);
   });
 
-  it("marks an issue key with the issue's title", () => {
+  it("draws an issue key as a chip with its status, and previews it on hover", async () => {
     const { box } = open("See IY-42 and IY-99.");
-    const refs = box.querySelectorAll("[data-issue-ref]");
-    expect([...refs].map((ref) => ref.getAttribute("title"))).toEqual([
-      "Fix login",
+    const refs = [...box.querySelectorAll("[data-issue-ref]")];
+    expect(refs.map((ref) => ref.getAttribute("data-issue-ref"))).toEqual([
+      "IY-42",
     ]);
+    expect(refs[0]?.getAttribute("data-category")).toBe("UNSTARTED");
+    fireEvent.pointerOver(refs[0], { pointerType: "mouse" });
+    const card = await screen.findByRole("dialog");
+    expect(card.textContent).toContain("Fix login");
+    expect(
+      within(card).getByRole("button", { name: t("issue.preview.open") }),
+    ).toBeTruthy();
+    expect(card.contains(document.activeElement)).toBe(false);
   });
 });
 
