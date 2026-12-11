@@ -27,6 +27,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { shownStatus } from "../../lib/statuses.js";
+import { ATTACHMENT_DRAG } from "../../lib/attachment-drag.js";
 import { cn } from "../../lib/utils.js";
 import { EditorIssuePreview } from "../../screens/issue/issue-preview.js";
 import {
@@ -324,19 +325,31 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       },
       transformPasted: (slice, view) => reopened(slice, view.state.doc),
       handleDrop(view, event, _slice, moved) {
+        if (moved) return false;
+        const caretAtDrop = () => {
+          const at = view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+          })?.pos;
+          if (at !== undefined)
+            view.dispatch(
+              view.state.tr.setSelection(
+                TextSelection.near(view.state.doc.resolve(at)),
+              ),
+            );
+        };
+        // A card dragged from the Attachments section: its Markdown, parsed.
+        const attachment = event.dataTransfer?.getData(ATTACHMENT_DRAG);
+        if (attachment) {
+          caretAtDrop();
+          insertMarkdown(editorOf(view), view.state.selection, attachment);
+          event.preventDefault();
+          event.stopPropagation();
+          return true;
+        }
         const files = [...(event.dataTransfer?.files ?? [])];
-        if (moved || !latest.current.onFiles || files.length === 0)
-          return false;
-        const at = view.posAtCoords({
-          left: event.clientX,
-          top: event.clientY,
-        })?.pos;
-        if (at !== undefined)
-          view.dispatch(
-            view.state.tr.setSelection(
-              TextSelection.near(view.state.doc.resolve(at)),
-            ),
-          );
+        if (!latest.current.onFiles || files.length === 0) return false;
+        caretAtDrop();
         insertFiles(editorOf(view), files, latest.current.onFiles);
         event.preventDefault();
         event.stopPropagation();

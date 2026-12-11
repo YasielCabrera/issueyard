@@ -26,7 +26,7 @@ export type MentionCandidate = {
 
 /**
  * The issue's attachments, for the `@` picker: picking one writes the
- * Markdown that shows it, `![name](attachment://…)` for an image.
+ * Markdown that shows it, `![name](attachment://…)` for an image or a page.
  */
 export function attachmentCandidates(
   documentId: string,

@@ -1,5 +1,5 @@
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
-import { FileText, Image, ImageOff, Maximize2 } from "lucide-react";
+import { FileCode, FileText, Image, ImageOff, Maximize2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -11,7 +11,13 @@ import {
   type IssueDocument,
 } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { AttachmentViewer, isImage } from "./attachment-viewer.js";
+import {
+  AttachmentViewer,
+  isPreviewable,
+  type ShownAttachment,
+} from "./attachment-viewer.js";
+import { HtmlEmbed } from "./html-frame.js";
+import { isHtml, isPreviewableHtml } from "./html-preview.js";
 import { IssueReference } from "./issue-preview.js";
 
 export const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
@@ -82,7 +88,7 @@ export type MarkdownContext = {
   projects: ProjectDocument[];
   issues: IssueDocument[];
   /** The refs this issue carries; others render "Removed attachment". */
-  attachments: { ref: string; name: string; mimeType: string }[];
+  attachments: ShownAttachment[];
   keyOf: (issue: IssueDocument) => string;
   /** Members, for mention chips: the chip shows the current name and falls back to the link text. */
   members?: { address: string; handle: string; displayName?: string | null }[];
@@ -187,8 +193,60 @@ export function IssueChip(props: {
   return <IssueReference issue={issue} context={props.context} />;
 }
 
-/** An `attachment://` image of the issue, which opens in the viewer. */
+/** `![name](attachment://…)`: an image, or the embed of an HTML page; it opens in the viewer. */
 export function AttachmentImage(props: {
+  src: string;
+  alt: string;
+  context: MarkdownContext;
+  compact?: boolean;
+}) {
+  const held = props.context.attachments.find((a) => a.ref === props.src);
+  if (held && isHtml(held))
+    return (
+      <AttachmentPage
+        attachment={held}
+        context={props.context}
+        compact={props.compact}
+      />
+    );
+  return <AttachmentPicture {...props} />;
+}
+
+function AttachmentPage(props: {
+  attachment: ShownAttachment;
+  context: MarkdownContext;
+  compact?: boolean;
+}) {
+  const [viewing, setViewing] = useState<number | null>(null);
+  const { attachment } = props;
+  if (!isPreviewableHtml(attachment))
+    return (
+      <span className="inline-flex items-center gap-1">
+        <FileCode aria-hidden className="size-3.5" />
+        {attachment.name}
+      </span>
+    );
+  const items = props.context.attachments.filter(isPreviewable);
+  return (
+    <>
+      <HtmlEmbed
+        documentId={props.context.issueId}
+        attachment={attachment}
+        compact={props.compact}
+        onView={() => setViewing(items.indexOf(attachment))}
+        unavailable={<Missing text={t("issue.attachment.unavailable")} />}
+      />
+      <AttachmentViewer
+        documentId={props.context.issueId}
+        items={items}
+        index={viewing}
+        onIndex={setViewing}
+      />
+    </>
+  );
+}
+
+function AttachmentPicture(props: {
   src: string;
   alt: string;
   context: MarkdownContext;
@@ -202,8 +260,8 @@ export function AttachmentImage(props: {
   });
   if (!held) return <Missing text={t("issue.attachment.removed")} />;
   if (url) {
-    const images = props.context.attachments.filter(isImage);
-    const view = () => setViewing(images.indexOf(held));
+    const items = props.context.attachments.filter(isPreviewable);
+    const view = () => setViewing(items.indexOf(held));
     return (
       <>
         <span className="group/image relative inline-block align-top">
@@ -229,7 +287,7 @@ export function AttachmentImage(props: {
         </span>
         <AttachmentViewer
           documentId={props.context.issueId}
-          images={images}
+          items={items}
           index={viewing}
           onIndex={setViewing}
         />

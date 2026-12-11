@@ -67,7 +67,11 @@ import {
   plansUsing,
   useNewPlan,
 } from "../plan/section.js";
-import { DescriptionEditor, type SaveNote } from "./description-editor.js";
+import {
+  DescriptionEditor,
+  type DescriptionHandle,
+  type SaveNote,
+} from "./description-editor.js";
 import { journal, type JournalEntry } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
 import { PRIORITY_LABEL, personName } from "./properties.js";
@@ -175,6 +179,7 @@ function IssueDetailBody(props: DetailProps) {
   const publishTo = publishTarget(scope);
   const service = useAttachmentService();
   const fileInput = useRef<HTMLInputElement>(null);
+  const description = useRef<DescriptionHandle>(null);
   const state = scope.issue.state.global;
   const key = keyOf(scope, scope.issue);
   const issuePlans = plansOfIssue(scope.plans, scope.issue.header.id);
@@ -519,6 +524,7 @@ function IssueDetailBody(props: DetailProps) {
               context={context}
               onNote={setNote}
               onFiles={attach}
+              handle={description}
             />
             {can.edit && (
               <div
@@ -642,6 +648,11 @@ function IssueDetailBody(props: DetailProps) {
               documentId={scope.issue.header.id}
               attachments={state.attachments}
               editable={can.edit}
+              onAddToDescription={
+                can.editText
+                  ? (markdown) => description.current?.append(markdown) ?? false
+                  : undefined
+              }
               usedBy={(a) => {
                 const [plan] = plansUsing(issuePlans, a.ref);
                 return plan

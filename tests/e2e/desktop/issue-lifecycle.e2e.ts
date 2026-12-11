@@ -174,8 +174,11 @@ test(
     // removed placeholder.
     await attachments
       .getByRole("button", {
-        name: t("issue.attachment.remove", { name: "bug.png" }),
+        name: t("issue.attachment.actions", { name: "bug.png" }),
       })
+      .click();
+    await page
+      .getByRole("menuitem", { name: t("issue.attachment.removeItem") })
       .click();
     const confirm = page.getByRole("dialog", {
       name: t("issue.attachment.removeTitle"),

@@ -299,6 +299,8 @@ Creating or editing a plan never changes the issue's `descriptionRevision`, so a
 ## Attachments
 
 - A plan has no attachments of its own. Files a plan uses are issue attachments (`ADD_ATTACHMENT` on the issue), referenced from the plan body by their `AttachmentRef` in the same Markdown form as issue descriptions ([05](05-issues.md)). The attachment service serves bytes only for a document whose history holds the ref in an `AttachmentRef` field, which the issue does and a plan body string doesn't.
+- The plan body renders attachments as descriptions do: `![name](…)` of an image shows the image, and of an HTML page the live embed of [05](05-issues.md#attachments), with its resize handle and viewer. A plan an agent creates with an `.html` file and `attachment-alias://` in its body shows the embed, because the bridge declares `.html` as `text/html` and rewrites the alias to the stored ref.
+- In the body editor, `@` offers the issue's attachments and inserts each in the form of [05](05-issues.md#attachments), and a card dragged from the issue's Attachments section drops in the same way.
 - Pasting or dropping a file in the plan editor uploads it, adds it to the issue and inserts an embed for images and videos or a link for other files.
 - Agents pass `attachments` to `iy_plan_create` and `iy_plan_update`. Images and videos the body doesn't reference are appended as embeds and other files as links; that counts as a content change and needs the current revision.
 - The `plan_attachments` index table ([03](03-domain-model.md#index-tables)) records which plans reference each attachment. The issue's file list shows "Used by IY-42/P1". Removing a file used by an active or archived plan is refused with that message. Deleting a plan leaves its files on the issue.
@@ -371,6 +373,7 @@ Each criterion carries the milestone that delivers it ([README](README.md#build-
 17. [M4] `INIT_PLAN` has no input for `revision`, `reviewStatus`, `status`, `updatedBy` or `updatedAt` (D25 removed the import overrides): a new plan starts at revision 1, `DRAFT` and `ACTIVE`, whoever signs it, and the model's input schema rejects those fields.
 18. [M4] An `ADD_PLAN_COMMENT` with `actorLabel` stores it as `author.label`, and the thread card shows it as secondary text beside the author.
 19. [M8] A guest can comment, reply and delete their own comment on a plan, and can't edit the plan, change its review status, resolve or reopen.
+20. [M4] A plan whose body holds `![report.html](attachment://v1:…)` of the issue's HTML attachment renders the embed's sandboxed frame. `iy_plan_create` with a `.html` file and `![report](attachment-alias://report)` stores the file as `text/html` and the body with its ref.
 
 ## Later
 
