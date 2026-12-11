@@ -234,6 +234,9 @@ describe("the Editing table of 05", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const ctx = await setup();
     const before = ctx.harness.dispatched.length;
+    fireEvent.click(
+      screen.getByRole("button", { name: t("editor.markdownMode") }),
+    );
     fireEvent.change(screen.getByLabelText(t("issue.description.label")), {
       target: { value: "Steps to reproduce" },
     });

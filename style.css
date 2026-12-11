@@ -139,6 +139,11 @@
     font-weight: 600;
     line-height: 1.25;
   }
+  /* A heading that opens the text has nothing above it to stand off from;
+     its margin would move the whole field between Write and Markdown mode. */
+  .iy-md > :first-child {
+    margin-top: 0;
+  }
   .iy-md h1 {
     font-size: 1.25em;
   }
@@ -148,21 +153,108 @@
   .iy-md h3 {
     font-size: 1em;
   }
-  .iy-md li + li {
+  .iy-md :is(h4, h5, h6) {
+    font-weight: 600;
+  }
+  /* Preflight strips list markers, link colors and cell padding, so the
+     read view and Write mode put them back here. */
+  .iy-md :is(ul, ol) {
+    padding-inline-start: 1.5em;
+  }
+  .iy-md ul {
+    list-style: disc;
+  }
+  .iy-md ol {
+    list-style: decimal;
+  }
+  .iy-md li + li,
+  .iy-md li > :is(ul, ol) {
     margin-top: 0.25em;
+  }
+  .iy-md :is(ul.contains-task-list, ul[data-type="taskList"]) {
+    list-style: none;
+    padding-inline-start: 0;
+  }
+  .iy-md .task-list-item .contains-task-list {
+    padding-inline-start: 1.5em;
+  }
+  .iy-md input[type="checkbox"] {
+    width: 0.875em;
+    height: 0.875em;
+    margin-inline-end: 0.5em;
+    vertical-align: -0.075em;
+    accent-color: var(--primary);
+  }
+  .iy-md ul[data-type="taskList"] li {
+    display: flex;
+    align-items: flex-start;
+  }
+  .iy-md ul[data-type="taskList"] li > label {
+    flex: none;
+    user-select: none;
+  }
+  .iy-md ul[data-type="taskList"] li > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .iy-md :is(li.task-list-item:has(> input:checked), li[data-checked="true"]) {
+    color: var(--muted-foreground);
+  }
+  .iy-md blockquote {
+    border-inline-start: 3px solid var(--border);
+    padding-inline-start: 1em;
+    color: var(--muted-foreground);
+  }
+  .iy-md a:not([data-issue-chip], [data-slot="mention"]) {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--primary) 40%, transparent);
+    text-underline-offset: 2px;
+  }
+  .iy-md :not(pre) > code {
+    border-radius: calc(var(--radius) * 0.6);
+    background: var(--muted);
+    padding: 0.125em 0.3em;
+    font-size: 0.875em;
+  }
+  .iy-md pre {
+    overflow-x: auto;
+    border-radius: calc(var(--radius) * 0.8);
+    background: var(--muted);
+    padding: 0.75em 1em;
+    font-size: 0.857em;
+    line-height: 1.667;
+  }
+  .iy-md hr {
+    border-top: 1px solid var(--border);
+  }
+  .iy-md .tableWrapper {
+    overflow-x: auto;
   }
   .iy-md table {
     border-collapse: collapse;
   }
   .iy-md :is(th, td) {
     border: 1px solid var(--border);
+    padding: 0.25em 0.75em;
     line-height: 1.667;
+    text-align: start;
+    vertical-align: top;
   }
   .iy-md th {
     background: var(--muted);
   }
   .iy-md .is-empty::before {
+    content: attr(data-placeholder);
+    float: inline-start;
+    height: 0;
+    pointer-events: none;
     color: var(--muted-foreground);
+  }
+  .iy-md .ProseMirror-selectednode {
+    border-radius: calc(var(--radius) * 0.6);
+    outline: 2px solid color-mix(in oklab, var(--ring) 50%, transparent);
+    outline-offset: 2px;
   }
   /* 12 §5.4: on the plan page the body is text-base at 28 px, and the
      passages of open comments sit on secondary (07 "Document"). */

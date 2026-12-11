@@ -64,14 +64,18 @@ async function comment(body: string) {
   return comments().locator("[data-comment-id]", { hasText: body });
 }
 
-/** Replaces the body in edit mode and waits for the autosave. */
+const editor = () =>
+  plan().getByRole("textbox", { name: t("plan.body.label"), exact: true });
+const markdownMode = () =>
+  plan().getByRole("button", { name: t("editor.markdownMode") });
+
+/** Replaces the body in Markdown mode and waits for the autosave. */
 async function rewrite(body: string) {
   await plan()
     .getByRole("button", { name: t("plan.edit") })
     .click();
-  await plan()
-    .getByRole("textbox", { name: t("plan.body.label"), exact: true })
-    .fill(body);
+  await markdownMode().click();
+  await editor().fill(body);
   await expect(plan().locator("[data-unsaved]")).toHaveCount(0);
   await plan()
     .getByRole("button", { name: t("plan.done") })
@@ -124,12 +128,10 @@ test("a new plan opens in edit mode and gets its number from the Switchboard", a
   );
   await expect(plan()).toHaveAttribute("data-plan-page", `${key()}/P1`);
   await expect(page).toHaveURL(new RegExp(`/acme/issue/${key()}/plans/1$`));
-  const editor = plan().getByRole("textbox", {
-    name: t("plan.body.label"),
-    exact: true,
-  });
-  await expect(editor).toBeVisible();
-  await editor.fill(FIRST);
+  await expect(editor()).toBeVisible();
+  await expect(markdownMode()).toHaveAttribute("aria-pressed", "false");
+  await markdownMode().click();
+  await editor().fill(FIRST);
   await expect(plan().locator("[data-unsaved]")).toHaveCount(0);
   await plan()
     .getByRole("button", { name: t("plan.done") })
@@ -208,6 +210,45 @@ test("the History tab lists the revisions and restores one as a new revision", a
   await expect(history.locator("[data-history-revision='4']")).toContainText(
     t("plan.history.restoredFrom", { revision: 2 }),
   );
+});
+
+// 05 "Description editor": Write mode saves only the blocks an edit touched,
+// so the comments on the others keep their anchors.
+test("an edit in Write mode shows in the plan and leaves the other blocks' comments current", async () => {
+  await comments()
+    .getByRole("tab", { name: new RegExp(t("plan.tabs.open")) })
+    .click();
+  const card = (body: string) =>
+    comments().locator("[data-comment-id]", { hasText: body });
+  for (const body of ["Note on the p block", "Note on the table block"])
+    await expect(card(body)).toHaveAttribute("data-anchor-status", "current");
+
+  await plan()
+    .getByRole("button", { name: t("plan.edit") })
+    .click();
+  await editor().getByText("Intro about the rollout of the importer.").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(", from Monday.");
+  await plan()
+    .getByRole("button", { name: t("plan.done") })
+    .click();
+  await expect(plan().locator("[data-plan-document] p").first()).toHaveText(
+    "Intro about the rollout of the importer, from Monday.",
+  );
+  // The edited paragraph no longer holds its comment's source, only its quote.
+  await expect(card("Note on the p block")).toHaveAttribute(
+    "data-anchor-status",
+    "moved",
+  );
+  for (const body of [
+    "Note on the h2 block",
+    "Note on the ul block",
+    "Note on the table block",
+    "Note on the pre block",
+    "On the whole code block",
+  ])
+    await expect(card(body)).toHaveAttribute("data-anchor-status", "current");
 });
 
 // AC 07-16

@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
+import { cn } from "../../lib/utils.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { AttachmentThumb, type ShownAttachment } from "./attachment-viewer.js";
@@ -77,6 +78,18 @@ export function useMentionCandidates(projectId?: string): MentionCandidate[] {
   return [...members, ...agents];
 }
 
+/** The first candidates whose name or handle contains `query`. */
+export function matchCandidates(
+  candidates: readonly MentionCandidate[],
+  query: string,
+): MentionCandidate[] {
+  return candidates
+    .filter((c) =>
+      `${c.name} ${c.handle}`.toLowerCase().includes(query.toLowerCase()),
+    )
+    .slice(0, 8);
+}
+
 const TRIGGER = /(^|[\s(])@([\w.-]*)$/;
 
 type Props = Omit<
@@ -94,14 +107,7 @@ export function MentionTextarea(props: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
-  const found =
-    query === null
-      ? []
-      : candidates
-          .filter((c) =>
-            `${c.name} ${c.handle}`.toLowerCase().includes(query.toLowerCase()),
-          )
-          .slice(0, 8);
+  const found = query === null ? [] : matchCandidates(candidates, query);
   const update = (text: string, caret: number) => {
     const match = TRIGGER.exec(text.slice(0, caret));
     setQuery(match ? match[2] : null);
@@ -160,36 +166,56 @@ export function MentionTextarea(props: Props) {
         }}
       />
       {found.length > 0 && (
-        <ul
-          role="listbox"
-          aria-label={t("mention.picker")}
-          className="absolute z-20 mt-1 w-64 rounded-md border bg-popover p-1 text-sm shadow-md"
-        >
-          {found.map((c, i) => (
-            <li
-              key={c.link}
-              role="option"
-              aria-selected={i === active}
-              className={`flex cursor-pointer flex-wrap items-center gap-x-1.5 rounded px-2 py-1 ${i === active ? "bg-accent" : ""}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                pick(c);
-              }}
-            >
-              {c.icon}
-              <span className="min-w-0 truncate">{c.name}</span>
-              <span className="shrink-0 text-muted-foreground">
-                {c.detail ?? `@${c.handle}`}
-              </span>
-              {c.unreadable && (
-                <span role="note" className="basis-full text-xs text-warning">
-                  {t("mention.unreadable", { name: c.name })}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <MentionList
+          className="absolute z-20 mt-1"
+          candidates={found}
+          active={active}
+          onPick={pick}
+        />
       )}
     </div>
+  );
+}
+
+/** The `@` picker's options; it warns about a member who can't read the project. */
+export function MentionList(props: {
+  candidates: MentionCandidate[];
+  active: number;
+  onPick: (candidate: MentionCandidate) => void;
+  className?: string;
+}) {
+  return (
+    <ul
+      role="listbox"
+      aria-label={t("mention.picker")}
+      className={cn(
+        "w-64 rounded-md border bg-popover p-1 text-sm shadow-md",
+        props.className,
+      )}
+    >
+      {props.candidates.map((c, i) => (
+        <li
+          key={c.link}
+          role="option"
+          aria-selected={i === props.active}
+          className={`flex cursor-pointer flex-wrap items-center gap-x-1.5 rounded px-2 py-1 ${i === props.active ? "bg-accent" : ""}`}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            props.onPick(c);
+          }}
+        >
+          {c.icon}
+          <span className="min-w-0 truncate">{c.name}</span>
+          <span className="shrink-0 text-muted-foreground">
+            {c.detail ?? `@${c.handle}`}
+          </span>
+          {c.unreadable && (
+            <span role="note" className="basis-full text-xs text-warning">
+              {t("mention.unreadable", { name: c.name })}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

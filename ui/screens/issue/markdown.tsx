@@ -3,6 +3,7 @@ import { FileText, Image, ImageOff, Maximize2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { allowedUrl } from "../../components/markdown-editor/urls.js";
 import { StatusIcon } from "../../components/status-icon.js";
 import { AppLink, withIssue } from "../../lib/links.js";
 import { shownStatus } from "../../lib/statuses.js";
@@ -15,8 +16,7 @@ import {
 import { t } from "../../strings/index.js";
 import { AttachmentViewer, isImage } from "./attachment-viewer.js";
 
-const SCHEMES = /^(https?:|mailto:|attachment:|issue:|mention:)/i;
-const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
+export const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
 
 type Node = {
   type: string;
@@ -90,6 +90,22 @@ export type MarkdownContext = {
   members?: { address: string; handle: string; displayName?: string | null }[];
 };
 
+/**
+ * The issue a `KEY-n` token names when it is a key of this workspace's
+ * projects (05 "Issue references"); other tokens stay text.
+ */
+export function issueRefMatcher(
+  context: MarkdownContext,
+): (token: string) => IssueDocument | undefined {
+  const keys = new Set(
+    context.projects.map((p) => (p.state.global.key ?? "").toUpperCase()),
+  );
+  return (token) =>
+    keys.has(token.slice(0, token.lastIndexOf("-")))
+      ? findIssue(token, context.issues, context.projects)
+      : undefined;
+}
+
 /** Rendered Markdown (`.iy-md`) of descriptions and comments, read-only. */
 export function Markdown(props: {
   text: string;
@@ -102,13 +118,8 @@ export function Markdown(props: {
   components?: Components;
 }) {
   const { context } = props;
-  const keys = new Set(
-    context.projects.map((p) => (p.state.global.key ?? "").toUpperCase()),
-  );
-  const isKey = (token: string) => {
-    if (!keys.has(token.slice(0, token.lastIndexOf("-")))) return false;
-    return findIssue(token, context.issues, context.projects) !== undefined;
-  };
+  const match = issueRefMatcher(context);
+  const isKey = (token: string) => match(token) !== undefined;
   const components: Components = {
     a: ({ href, children }) => {
       if (href?.startsWith("issue:"))
@@ -155,9 +166,7 @@ export function Markdown(props: {
           remarkIssues(isKey),
           ...(props.remarkPlugins ?? []),
         ]}
-        urlTransform={(url) =>
-          SCHEMES.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : ""
-        }
+        urlTransform={(url) => (allowedUrl(url) ? url : "")}
         components={{ ...components, ...props.components }}
       >
         {props.text}
@@ -197,7 +206,8 @@ export function IssueChip(props: {
   );
 }
 
-function AttachmentImage(props: {
+/** An `attachment://` image of the issue, which opens in the viewer. */
+export function AttachmentImage(props: {
   src: string;
   alt: string;
   context: MarkdownContext;
@@ -260,7 +270,11 @@ function AttachmentImage(props: {
  * A remote image waits behind a placeholder until the reader clicks it, so
  * opening an issue never tells another host who read it (14 §8).
  */
-function RemoteImage(props: { src: string; alt: string; compact?: boolean }) {
+export function RemoteImage(props: {
+  src: string;
+  alt: string;
+  compact?: boolean;
+}) {
   const [shown, setShown] = useState(false);
   if (shown)
     return (

@@ -6,10 +6,9 @@ import {
   useImperativeHandle,
   useRef,
   useState,
-  type ClipboardEvent,
-  type DragEvent,
   type Ref,
 } from "react";
+import { MarkdownField } from "../../components/markdown-editor/markdown-field.js";
 import { Button } from "../../components/ui/button.js";
 import { systemClock, type Clock } from "../../lib/clock.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
@@ -17,6 +16,7 @@ import { errorCodeOf } from "../../lib/errors.js";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { journal } from "../issue/journal.js";
+import type { MarkdownContext } from "../issue/markdown.js";
 
 export const AUTOSAVE_MS = 800;
 export const BODY_MAX = 100_000;
@@ -43,6 +43,8 @@ export type PlanEditorHandle = {
 export function PlanBodyEditor(props: {
   plan: PlanDocument;
   dispatch: Dispatch<PlanAction>;
+  /** What the body's chips, mentions and attachments render against. */
+  context: MarkdownContext;
   clock?: Clock;
   handle?: Ref<PlanEditorHandle>;
   onDirty?: (dirty: boolean) => void;
@@ -189,17 +191,6 @@ export function PlanBodyEditor(props: {
     void save();
   };
 
-  const insert = async (files: File[], target: HTMLTextAreaElement) => {
-    if (!props.onFiles || files.length === 0) return;
-    const snippets = await props.onFiles(files);
-    if (snippets.length === 0) return;
-    const position = target.selectionStart;
-    const current = latest.current;
-    schedule(
-      `${current.slice(0, position)}${snippets.join("\n")}${current.slice(position)}`,
-    );
-  };
-
   return (
     <div className="flex flex-col gap-2">
       {conflict && (
@@ -218,27 +209,16 @@ export function PlanBodyEditor(props: {
           </Button>
         </div>
       )}
-      <textarea
-        aria-label={t("plan.body.label")}
+      <MarkdownField
         value={text}
+        onChange={schedule}
+        context={props.context}
+        ariaLabel={t("plan.body.label")}
         maxLength={BODY_MAX}
-        spellCheck
-        className="field-sizing-content min-h-80 w-full resize-none rounded-sm bg-transparent font-mono text-sm leading-relaxed outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onChange={(e) => schedule(e.target.value.slice(0, BODY_MAX))}
         onBlur={() => void save()}
-        onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {
-          const files = [...e.clipboardData.files];
-          if (files.length === 0) return;
-          e.preventDefault();
-          void insert(files, e.currentTarget);
-        }}
-        onDrop={(e: DragEvent<HTMLTextAreaElement>) => {
-          const files = [...e.dataTransfer.files];
-          if (files.length === 0) return;
-          e.preventDefault();
-          e.stopPropagation();
-          void insert(files, e.currentTarget);
-        }}
+        onFiles={props.onFiles}
+        className="min-h-80"
+        writeClassName="text-base leading-7"
       />
     </div>
   );

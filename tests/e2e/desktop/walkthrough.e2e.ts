@@ -290,6 +290,9 @@ test(
     await expect(
       detail.locator("[data-issue-key^=OPS-]").first(),
     ).toHaveAttribute("data-issue-key", /^OPS-\d+$/);
+    // The dialog moves the sub-issue after its parent, from this page, so
+    // the test leaves only once the sub-issue has its OPS key too.
+    await expect(subIssues.locator("[data-issue-row^=OPS-]")).toBeVisible();
     await page.goto("/acme/issue/IY-1");
     await expect(page).toHaveURL(/\/acme\/issue\/OPS-\d+$/);
     await screen(page, "issue-page-moved");

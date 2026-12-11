@@ -1,0 +1,27 @@
+/** Strings of the Markdown editor that descriptions and plans share (05 "Description editor"). */
+export const editorStrings = {
+  "editor.markdownMode": "Edit as Markdown",
+  "editor.unavailable":
+    "This text couldn't open in the rich editor, so it opens as Markdown.",
+  "editor.source.hint": "Edit this block in Markdown mode",
+  "editor.format": "Formatting",
+  "editor.format.heading1": "Heading 1",
+  "editor.format.heading2": "Heading 2",
+  "editor.format.bold": "Bold",
+  "editor.format.italic": "Italic",
+  "editor.format.strike": "Strikethrough",
+  "editor.format.code": "Inline code",
+  "editor.format.codeBlock": "Code block",
+  "editor.format.link": "Link",
+  "editor.format.quote": "Quote",
+  "editor.format.bulletList": "Bulleted list",
+  "editor.format.orderedList": "Numbered list",
+  "editor.format.taskList": "To-do list",
+  "editor.link.url": "Link address",
+  "editor.link.placeholder": "Paste or type a link",
+  "editor.link.remove": "Remove link",
+  "editor.insert": "Insert a block",
+  "editor.insert.table": "Table",
+  "editor.insert.image": "Image",
+  "editor.insert.file": "Attach file",
+} as const;

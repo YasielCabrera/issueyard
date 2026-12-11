@@ -93,8 +93,8 @@ describe("a description edit that lost the merge", () => {
     const banner = await screen.findByRole("alert");
     expect(banner.textContent).toContain(t("issue.description.conflict"));
     expect(
-      screen.getByLabelText<HTMLTextAreaElement>(t("issue.description.label"))
-        .value,
+      screen.getByRole("textbox", { name: t("issue.description.label") })
+        .textContent,
     ).toBe("Bob's notes: ship on Monday.");
     expect(
       screen.getByRole("button", {

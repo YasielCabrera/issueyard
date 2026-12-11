@@ -1,0 +1,181 @@
+import { Extension, type Editor, type Range } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
+import { KEY_TOKEN } from "../../screens/issue/markdown.js";
+
+export const issueRefsKey = new PluginKey<DecorationSet>("issueRefs");
+
+/**
+ * 05 "Issue references": in Write mode a `KEY-n` of this workspace looks
+ * like the read view's chip, its title on hover, and the text stays as
+ * typed. Tokens in code and links stay plain. A transaction with
+ * `issueRefsKey` meta redraws them after the issues change.
+ */
+export function IssueRefs(
+  titleOf: () => (token: string) => string | undefined,
+) {
+  const build = (doc: PMNode) => {
+    const title = titleOf();
+    const decorations: Decoration[] = [];
+    doc.descendants((node, pos) => {
+      if (node.type.spec.code) return false;
+      if (!node.isText) return true;
+      if (node.marks.some((mark) => ["code", "link"].includes(mark.type.name)))
+        return false;
+      for (const match of (node.text ?? "").matchAll(KEY_TOKEN)) {
+        const text = title(match[0]);
+        if (text === undefined) continue;
+        const from = pos + match.index;
+        decorations.push(
+          Decoration.inline(from, from + match[0].length, {
+            class: "rounded-sm bg-muted px-0.5",
+            title: text,
+            "data-issue-ref": match[0],
+          }),
+        );
+      }
+      return false;
+    });
+    return DecorationSet.create(doc, decorations);
+  };
+  return Extension.create({
+    name: "issueRefs",
+    addProseMirrorPlugins: () => [
+      new Plugin<DecorationSet>({
+        key: issueRefsKey,
+        state: {
+          init: (_, state) => build(state.doc),
+          apply: (tr, set) =>
+            tr.docChanged || tr.getMeta(issueRefsKey) ? build(tr.doc) : set,
+        },
+        props: { decorations: (state) => issueRefsKey.getState(state) },
+      }),
+    ],
+  });
+}
+
+/**
+ * Refuses an edit that makes the Markdown longer than `limit()`, counted as
+ * `measure` counts it; an edit that shortens text over the limit passes.
+ * Markdown runs a little longer than the document's size, a few times
+ * longer only where links and images crowd the text, so a document under a
+ * quarter of the limit isn't measured.
+ */
+export function MaxLength(
+  limit: () => number | undefined,
+  measure: (doc: PMNode) => number,
+) {
+  return Extension.create({
+    name: "maxLength",
+    addProseMirrorPlugins: () => [
+      new Plugin({
+        filterTransaction(tr, state) {
+          const max = limit();
+          if (!tr.docChanged || max === undefined) return true;
+          if (tr.doc.content.size * 4 < max) return true;
+          const next = measure(tr.doc);
+          return next <= max || next <= measure(state.doc);
+        },
+      }),
+    ],
+  });
+}
+
+/** An open picker: the items that match, the highlighted one, and where it renders. */
+export type PickerState<T> = {
+  items: T[];
+  active: number;
+  element: HTMLElement;
+  choose: (item: T) => void;
+};
+
+/**
+ * A menu that a character opens, such as `@` for mentions or `/` for
+ * blocks, built on Tiptap's suggestion utility. The editor renders
+ * `onState`'s state into its `element`, which the utility positions.
+ */
+export function Picker<T>(options: {
+  name: string;
+  char: string;
+  items: (query: string) => T[];
+  choose: (editor: Editor, range: Range, item: T) => void;
+  onState: (state: PickerState<T> | null) => void;
+}) {
+  return Extension.create({
+    name: options.name,
+    // An open picker takes Enter before the keymaps that split blocks.
+    priority: 200,
+    addProseMirrorPlugins() {
+      let open: {
+        props: SuggestionProps<T, T>;
+        active: number;
+        element: HTMLElement;
+        unmount: () => void;
+      } | null = null;
+      const publish = () => {
+        const current = open;
+        options.onState(
+          current && {
+            items: current.props.items,
+            active: current.active,
+            element: current.element,
+            choose: (item) => current.props.command(item),
+          },
+        );
+      };
+      return [
+        Suggestion<T, T>({
+          editor: this.editor,
+          char: options.char,
+          pluginKey: new PluginKey(options.name),
+          allowedPrefixes: [" ", "("],
+          allow: ({ state, range }) =>
+            !state.doc.resolve(range.from).parent.type.spec.code,
+          items: ({ query }) => options.items(query),
+          command: ({ editor, range, props }) =>
+            options.choose(editor, range, props),
+          render: () => ({
+            onStart: (props) => {
+              const element = document.createElement("div");
+              element.className = "z-50";
+              open = {
+                props,
+                active: 0,
+                element,
+                unmount: props.mount(element),
+              };
+              publish();
+            },
+            onUpdate: (props) => {
+              if (!open) return;
+              open = { ...open, props, active: 0 };
+              publish();
+            },
+            onKeyDown: ({ event }) => {
+              const items = open?.props.items ?? [];
+              if (!open || items.length === 0) return false;
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                const step = event.key === "ArrowDown" ? 1 : items.length - 1;
+                open = { ...open, active: (open.active + step) % items.length };
+                publish();
+                return true;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                open.props.command(items[open.active]);
+                return true;
+              }
+              return false;
+            },
+            onExit: () => {
+              open?.unmount();
+              open = null;
+              publish();
+            },
+          }),
+        }),
+      ];
+    },
+  });
+}

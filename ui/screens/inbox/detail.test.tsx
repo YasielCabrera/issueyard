@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
@@ -109,12 +109,13 @@ describe("the detail pane", () => {
       </GitHubStateAskProvider>,
       "/acme/inbox",
     );
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: t("issue.description.preview"),
-      }),
-    );
-    const body = (await screen.findByText(/onerror=alert/)).closest(".iy-md")!;
+    const editor = await screen.findByRole("textbox", {
+      name: t("issue.description.label"),
+    });
+    const body = (await within(editor).findByText(/onerror=alert/)).closest(
+      ".iy-md",
+    )!;
+    expect(editor.querySelector("img, iframe, script")).toBeNull();
     expect(body.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(body.querySelector("img, iframe, script")).toBeNull();
     const link = [...body.querySelectorAll("a")].find(

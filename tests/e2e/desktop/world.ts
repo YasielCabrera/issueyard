@@ -38,6 +38,8 @@ export type IssueSeed = {
   /** The status's name. */
   status: string;
   priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
+  /** Markdown the issue is born with, as the new-issue dialog writes it. */
+  description?: string;
 };
 
 export type ProjectSeed = {
@@ -210,7 +212,7 @@ export async function seedWorld(
       const init = Issue.actions.initIssue({
         projectId,
         title: issue.title,
-        description: "",
+        description: issue.description ?? "",
         revisionId: generateId(),
         statusId: statuses[issue.status],
         sortKey: `a${String(n).padStart(3, "0")}`,
