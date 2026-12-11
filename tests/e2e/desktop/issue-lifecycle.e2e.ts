@@ -136,12 +136,18 @@ test(
     );
 
     // The upload has started and is held: no byte has reached the Switchboard,
-    // and the issue already holds the ADD_ATTACHMENT.
+    // and the issue already holds the ADD_ATTACHMENT. The description's
+    // Markdown links the image, which Markdown mode shows.
     await expect.poll(() => uploads.length).toBe(1);
     expect(await operationTypes("Screenshot of the bug")).toContain(
       "ADD_ATTACHMENT",
     );
-    await expect(editor).toHaveValue(/!\[bug\.png\]\(/);
+    const markdownMode = detail.getByRole("button", {
+      name: t("editor.markdownMode"),
+    });
+    await markdownMode.click();
+    await expect(editor).toHaveValue(/^!\[bug\.png\]\(attachment:\/\/v\d+:/);
+    await markdownMode.click();
     const attachments = detail.getByRole("region", {
       name: t("issue.section.attachments"),
     });
@@ -155,17 +161,9 @@ test(
     await expect(attachments).not.toContainText(/Uploading/);
     await page.context().unroute("**/attachments/reservations/*");
 
-    // The inserted image renders from the uploaded bytes.
-    await editor.blur();
-    await detail
-      .getByRole("button", { name: t("issue.description.preview") })
-      .click();
-    // The preview shares its box with the toggle, which now offers Write; the
-    // attachments section has a thumbnail with the same name.
-    const description = detail
-      .getByRole("button", { name: t("issue.description.write") })
-      .locator("..");
-    const image = description.getByRole("img", { name: "bug.png" });
+    // Write mode renders the inserted image from the uploaded bytes. The
+    // attachments section has a thumbnail with the same name, outside it.
+    const image = editor.getByRole("img", { name: "bug.png" });
     await expect
       .poll(() =>
         image.evaluate((element: HTMLImageElement) => element.naturalWidth),
@@ -191,10 +189,8 @@ test(
     await expect(
       attachments.locator("[data-attachment='bug.png']"),
     ).toHaveCount(0);
-    await expect(description.getByRole("img", { name: "bug.png" })).toHaveCount(
-      0,
-    );
-    await expect(description).toContainText(t("issue.attachment.removed"));
+    await expect(image).toHaveCount(0);
+    await expect(editor).toContainText(t("issue.attachment.removed"));
   },
 );
 

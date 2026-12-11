@@ -1,33 +1,25 @@
 import { Issue } from "document-models/issue";
-import { Eye, FileText, PencilLine, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
-  type ClipboardEvent,
-  type DragEvent,
 } from "react";
 import { toast } from "sonner";
+import { MarkdownField } from "../../components/markdown-editor/markdown-field.js";
 import { Button } from "../../components/ui/button.js";
 import { systemClock, type Clock } from "../../lib/clock.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import type { IssueAction, IssueDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import {
-  AttachmentThumb,
-  AttachmentViewer,
-  isImage,
-  type ShownAttachment,
-} from "./attachment-viewer.js";
 import { journal } from "./journal.js";
 import { useIssueFocus } from "./focus.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 import {
   attachmentCandidates,
-  MentionTextarea,
   useMentionCandidates,
 } from "./mention-picker.js";
 
@@ -62,7 +54,6 @@ export function DescriptionEditor(props: {
   ];
   const focused = useIssueFocus()?.description === true;
   const [text, setText] = useState(remote.description);
-  const [preview, setPreview] = useState(false);
   const [conflict, setConflictState] = useState(false);
   const initial = {
     base: remote.descriptionRevisionId,
@@ -236,17 +227,6 @@ export function DescriptionEditor(props: {
     void save();
   };
 
-  const insert = async (files: File[], target: HTMLTextAreaElement | null) => {
-    if (!props.onFiles || files.length === 0) return;
-    const snippets = await props.onFiles(files);
-    if (snippets.length === 0) return;
-    const position = target?.selectionStart ?? latest.current.length;
-    const current = latest.current;
-    schedule(
-      `${current.slice(0, position)}${snippets.join("\n")}${current.slice(position)}`,
-    );
-  };
-
   if (!props.editable) {
     return remote.description ? (
       <Markdown text={remote.description} context={props.context} />
@@ -275,66 +255,25 @@ export function DescriptionEditor(props: {
         </div>
       )}
       <div
-        className={`relative ${focused ? "rounded-md ring-2 ring-primary/40" : ""}`}
+        className={focused ? "rounded-md ring-2 ring-primary/40" : undefined}
         data-focused={focused || undefined}
       >
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="absolute end-0 top-0 z-10 size-7"
-          aria-label={
-            preview
-              ? t("issue.description.write")
-              : t("issue.description.preview")
-          }
-          aria-pressed={preview}
-          onClick={() => setPreview((p) => !p)}
-        >
-          {preview ? <PencilLine aria-hidden /> : <Eye aria-hidden />}
-        </Button>
-        {preview ? (
-          <Markdown
-            text={text}
-            context={props.context}
-            className="min-h-16 pe-8"
-          />
-        ) : (
-          <MentionTextarea
-            aria-label={t("issue.description.label")}
-            placeholder={t(
-              props.context.attachments.length > 0
-                ? "issue.description.placeholderAttachments"
-                : "issue.description.placeholder",
-            )}
-            value={text}
-            maxLength={DESCRIPTION_MAX}
-            spellCheck
-            className="field-sizing-content min-h-24 w-full resize-none bg-transparent pe-8 font-mono text-sm leading-relaxed rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 placeholder:text-muted-foreground"
-            candidates={candidates}
-            onText={(value) => schedule(value.slice(0, DESCRIPTION_MAX))}
-            onBlur={() => void save()}
-            onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {
-              const files = [...e.clipboardData.files];
-              if (files.length === 0) return;
-              e.preventDefault();
-              void insert(files, e.currentTarget);
-            }}
-            onDrop={(e: DragEvent<HTMLTextAreaElement>) => {
-              const files = [...e.dataTransfer.files];
-              if (files.length === 0) return;
-              e.preventDefault();
-              e.stopPropagation();
-              void insert(files, e.currentTarget);
-            }}
-          />
-        )}
-        {!preview && (
-          <ReferencedAttachments
-            documentId={props.context.issueId}
-            attachments={referencedAttachments(text, props.context.attachments)}
-          />
-        )}
+        <MarkdownField
+          value={text}
+          onChange={schedule}
+          context={props.context}
+          candidates={candidates}
+          ariaLabel={t("issue.description.label")}
+          placeholder={t(
+            props.context.attachments.length > 0
+              ? "issue.description.placeholderAttachments"
+              : "issue.description.placeholder",
+          )}
+          maxLength={DESCRIPTION_MAX}
+          onBlur={() => void save()}
+          onFiles={props.onFiles}
+          className="min-h-24"
+        />
       </div>
       {text.length > COUNTER_FROM && (
         <p className="text-end text-xs text-muted-foreground tabular-nums">
@@ -345,79 +284,5 @@ export function DescriptionEditor(props: {
         </p>
       )}
     </div>
-  );
-}
-
-const ATTACHMENT_LINK = /\]\((attachment:\/\/v\d+:[^)\s]+)\)/g;
-
-/** The issue's attachments that `text` links to, in the order it first does. */
-export function referencedAttachments<T extends ShownAttachment>(
-  text: string,
-  attachments: readonly T[],
-): T[] {
-  const found: T[] = [];
-  for (const [, ref] of text.matchAll(ATTACHMENT_LINK)) {
-    const attachment = attachments.find((a) => a.ref === ref);
-    if (attachment && !found.includes(attachment)) found.push(attachment);
-  }
-  return found;
-}
-
-/**
- * Previews of what the Markdown shows, under the text while it is edited:
- * the raw `![name](attachment://…)` says little, the picture says what it is.
- */
-function ReferencedAttachments(props: {
-  documentId: string;
-  attachments: ShownAttachment[];
-}) {
-  const [viewing, setViewing] = useState<number | null>(null);
-  if (props.attachments.length === 0) return null;
-  const images = props.attachments.filter(isImage);
-  return (
-    <>
-      <ul
-        aria-label={t("issue.description.attachments")}
-        className="mt-2 flex flex-wrap gap-2"
-      >
-        {props.attachments.map((attachment) => (
-          <li key={attachment.ref} data-referenced={attachment.name}>
-            {isImage(attachment) ? (
-              <button
-                type="button"
-                title={attachment.name}
-                aria-label={t("issue.attachment.view", {
-                  name: attachment.name,
-                })}
-                className="block cursor-zoom-in rounded-sm outline-none ring-1 ring-border hover:ring-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                onClick={() => setViewing(images.indexOf(attachment))}
-              >
-                <AttachmentThumb
-                  documentId={props.documentId}
-                  attachment={attachment}
-                  className="h-16 w-24"
-                />
-              </button>
-            ) : (
-              <span
-                title={attachment.name}
-                className="flex h-16 w-24 flex-col items-center justify-center gap-1 rounded-sm bg-muted px-1 text-[11px] text-muted-foreground"
-              >
-                <FileText aria-hidden className="size-4" />
-                <span className="w-full truncate text-center">
-                  {attachment.name}
-                </span>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      <AttachmentViewer
-        documentId={props.documentId}
-        images={images}
-        index={viewing}
-        onIndex={setViewing}
-      />
-    </>
   );
 }

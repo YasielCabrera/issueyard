@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Untrusted Markdown in an issue (14 §8): raw HTML stays source text, script
 // links are inert, and a remote image waits for the reader's click.
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
 import { project, issue, workspace } from "../testing/documents.js";
@@ -46,14 +46,14 @@ describe("a hostile description", () => {
         workspace: workspace(),
         container,
       });
-      fireEvent.click(
-        await screen.findByRole("button", {
-          name: t("issue.description.preview"),
-        }),
-      );
-      const body = (await screen.findByText(/onerror=alert/)).closest(
+      // Write mode shows the paragraph as the read view renders it.
+      const editor = await screen.findByRole("textbox", {
+        name: t("issue.description.label"),
+      });
+      const body = (await within(editor).findByText(/onerror=alert/)).closest(
         ".iy-md",
       )!;
+      expect(editor.querySelector("img, iframe, script")).toBeNull();
       expect(body.textContent).toContain("<img src=x onerror=alert(1)>");
       expect(body.textContent).toContain('<iframe src="https://evil.example">');
       expect(body.querySelector("img, iframe, script")).toBeNull();

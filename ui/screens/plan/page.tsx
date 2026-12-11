@@ -643,6 +643,7 @@ export function PlanScreen(props: {
             <PlanBodyEditor
               plan={plan}
               dispatch={props.dispatch}
+              context={context}
               clock={clock}
               handle={editor}
               onDirty={setDirty}

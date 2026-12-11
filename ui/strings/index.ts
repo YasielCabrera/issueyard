@@ -4,6 +4,7 @@ import { breadcrumbStrings } from "./breadcrumb.js";
 import { cyclesStrings } from "./cycles.js";
 import { dashboardStrings } from "./dashboards.js";
 import { devicesStrings } from "./devices.js";
+import { editorStrings } from "./editor.js";
 import { en } from "./en.js";
 import { githubStrings } from "./github.js";
 import { homeStrings } from "./home.js";
@@ -54,6 +55,7 @@ export const messages = {
   ...devicesStrings,
   ...moveStrings,
   ...offlineStrings,
+  ...editorStrings,
 } as const;
 
 export const AREAS = {
@@ -80,6 +82,7 @@ export const AREAS = {
   devices: devicesStrings,
   move: moveStrings,
   offline: offlineStrings,
+  editor: editorStrings,
 };
 
 export type MessageKey = keyof typeof messages;
