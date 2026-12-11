@@ -17,6 +17,7 @@ import { StartTasks } from "./start-tasks.js";
 import { UpdateNotice } from "./update-notice.js";
 import { UpdateRequired } from "./update-required.js";
 import { GitHubStatePreference } from "../screens/issue/github-state.js";
+import { AgentRequestsHost } from "../screens/settings/agents/agent-requests.js";
 
 /** The sidebar's open state persists per device in shadcn's cookie. */
 function sidebarOpenAtStart() {
@@ -64,6 +65,7 @@ export function Shell(props: { children: ReactNode }) {
               <NewInitiativeHost />
               <StartTasks />
               <PairAgentArrival />
+              <AgentRequestsHost />
             </ClientOnly>
           </TooltipProvider>
         </CreateProjectHost>
