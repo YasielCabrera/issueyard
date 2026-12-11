@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileCode,
   FileText,
   Image,
 } from "lucide-react";
@@ -19,14 +20,25 @@ import {
 } from "../../components/ui/dialog.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
+import { HtmlFrame, OpenWindowButton, useHtmlText } from "./html-frame.js";
+import { isHtml, isPreviewableHtml } from "./html-preview.js";
 
 export type AttachmentRef = `attachment://v${number}:${string}`;
 
 /** What the viewer and thumbnails need of an attachment. */
-export type ShownAttachment = { ref: string; name: string; mimeType: string };
+export type ShownAttachment = {
+  ref: string;
+  name: string;
+  mimeType: string;
+  sizeBytes?: number;
+};
 
 export const isImage = (attachment: { mimeType: string }) =>
   attachment.mimeType.startsWith("image/");
+
+/** What the viewer shows: images, and HTML pages under the preview cap. */
+export const isPreviewable = (attachment: ShownAttachment) =>
+  isImage(attachment) || isPreviewableHtml(attachment);
 
 /** A small preview: the image itself, or a file icon. */
 export function AttachmentThumb(props: {
@@ -57,6 +69,8 @@ export function AttachmentThumb(props: {
     >
       {image ? (
         <Image className="size-3.5" />
+      ) : isHtml(props.attachment) ? (
+        <FileCode className="size-3.5" />
       ) : (
         <FileText className="size-3.5" />
       )}
@@ -65,22 +79,23 @@ export function AttachmentThumb(props: {
 }
 
 /**
- * The image viewer (05 "Attachments": click opens images in a viewer).
- * `images` are the issue's images in order; the arrows and the arrow keys
- * step through them.
+ * The attachment viewer (05 "Attachments": click opens images and HTML
+ * pages in a viewer). `items` are the issue's previewable attachments in
+ * order; the arrows and the arrow keys step through them. The keys reach the
+ * dialog only while focus is outside a page's frame.
  */
 export function AttachmentViewer(props: {
   documentId: string;
-  images: ShownAttachment[];
+  items: ShownAttachment[];
   index: number | null;
   onIndex: (index: number | null) => void;
 }) {
-  const { images, index, onIndex } = props;
-  const shown = index === null ? undefined : images[index];
+  const { items, index, onIndex } = props;
+  const shown = index === null ? undefined : items[index];
   const step = (by: number) =>
-    index !== null && onIndex((index + by + images.length) % images.length);
+    index !== null && onIndex((index + by + items.length) % items.length);
   const keys = (event: KeyboardEvent) => {
-    if (images.length < 2) return;
+    if (items.length < 2) return;
     if (event.key === "ArrowLeft") step(-1);
     if (event.key === "ArrowRight") step(1);
   };
@@ -100,22 +115,36 @@ export function AttachmentViewer(props: {
                 {shown.name}
               </DialogTitle>
               <DialogDescription className="shrink-0 text-xs tabular-nums">
-                {images.length > 1
+                {items.length > 1
                   ? t("issue.attachment.position", {
                       index: (index ?? 0) + 1,
-                      count: images.length,
+                      count: items.length,
                     })
                   : ""}
               </DialogDescription>
               <span className="flex-1" />
+              {isHtml(shown) && (
+                <OpenWindowButton
+                  documentId={props.documentId}
+                  attachment={shown}
+                />
+              )}
               <DownloadButton
                 documentId={props.documentId}
                 attachment={shown}
               />
             </div>
             <div className="relative flex min-h-0 flex-1 items-center justify-center">
-              <FullImage documentId={props.documentId} attachment={shown} />
-              {images.length > 1 && (
+              {isImage(shown) ? (
+                <FullImage documentId={props.documentId} attachment={shown} />
+              ) : (
+                <FullPage
+                  key={shown.ref}
+                  documentId={props.documentId}
+                  attachment={shown}
+                />
+              )}
+              {items.length > 1 && (
                 <>
                   <Button
                     size="icon"
@@ -163,6 +192,25 @@ function FullImage(props: { documentId: string; attachment: ShownAttachment }) {
       src={url}
       alt={props.attachment.name}
       className="max-h-[calc(100vh-8rem)] max-w-full rounded-sm object-contain"
+    />
+  );
+}
+
+function FullPage(props: { documentId: string; attachment: ShownAttachment }) {
+  const { text, status } = useHtmlText(props.documentId, props.attachment.ref);
+  if (text === undefined)
+    return (
+      <p className="py-16 text-sm text-muted-foreground">
+        {status === "unavailable"
+          ? t("issue.attachment.unavailable")
+          : t("issue.attachment.loading")}
+      </p>
+    );
+  return (
+    <HtmlFrame
+      html={text}
+      name={props.attachment.name}
+      className="h-[calc(100vh-8rem)] w-full rounded-sm border"
     />
   );
 }

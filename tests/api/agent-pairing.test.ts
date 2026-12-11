@@ -1286,7 +1286,7 @@ describe("pairings from the owner's Tailscale devices", () => {
   });
   afterAll(() => Reflect.deleteProperty(globalThis, TAILNET));
 
-  // AC 10-62
+  // AC 10-63
   it("are listed for the install owner only, and approve with the listed fingerprint", async () => {
     const url = serverUrl(tracker);
     const {
@@ -1328,7 +1328,7 @@ describe("pairings from the owner's Tailscale devices", () => {
     });
   });
 
-  // AC 10-62
+  // AC 10-63
   it("leave a start from anywhere else hidden, with the code to type", async () => {
     const { body: started } = await start(
       {},

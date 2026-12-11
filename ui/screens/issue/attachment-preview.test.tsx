@@ -2,17 +2,21 @@
 // Seeing attachments (05 "Attachments"): a thumbnail opens the image viewer,
 // the description's `@` picker inserts an attachment, and the editor shows
 // previews of the attachments its text links to.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IssueAction } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { issue } from "../testing/documents.js";
+import { referencedAttachments } from "../../components/markdown-editor/markdown-field.js";
 import { AttachmentsSection } from "./attachments.js";
-import {
-  DescriptionEditor,
-  referencedAttachments,
-} from "./description-editor.js";
+import { DescriptionEditor } from "./description-editor.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
@@ -124,6 +128,9 @@ describe("attachments in the description", () => {
         editable
         context={context}
       />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("editor.markdownMode") }),
     );
     return screen.getByLabelText<HTMLTextAreaElement>(
       t("issue.description.label"),

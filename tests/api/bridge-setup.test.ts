@@ -41,7 +41,7 @@ function get(path: string, host?: string) {
 }
 
 describe("the bridge's setup script", () => {
-  // AC 10-63
+  // AC 10-64
   it("pairs with the tailnet name it was fetched through and installs the client", async () => {
     const script = await get(
       "bridge/setup.mjs?client=claude",
@@ -59,7 +59,7 @@ describe("the bridge's setup script", () => {
     expect(script.body).toContain("homedir()");
   });
 
-  // AC 10-63
+  // AC 10-64
   it("refuses another Host, and a client off the list", async () => {
     for (const host of [
       "evil.example",

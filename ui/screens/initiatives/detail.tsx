@@ -41,7 +41,7 @@ import { useInitiativeRead, useInitiativesApi } from "./api.js";
 import { InitiativeDescription } from "./description.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 import { HealthBadge } from "./health-badge.js";
-import { OwnerChip } from "./list.js";
+import { OwnerAvatar } from "./list.js";
 import { RemoveProjectDialog } from "./remove-project.js";
 import { InitiativeProgress } from "./progress.js";
 import { StarButton, useInitiativeStar } from "./star.js";
@@ -299,7 +299,7 @@ function Body(props: {
             disabled={!can}
             icon={
               state.ownerAddress ? (
-                <OwnerChip member={owner} address={state.ownerAddress} />
+                <OwnerAvatar member={owner} address={state.ownerAddress} />
               ) : undefined
             }
             onChange={(address) =>

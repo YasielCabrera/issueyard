@@ -162,7 +162,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       rmSync(dir, { recursive: true, force: true });
     });
 
-    // AC 10-62
+    // AC 10-63
     it("pairs with one approval on the desktop and no code", async () => {
       if (!stack || !proxy) throw new Error("no stack");
       const token = await owner.bearerToken();

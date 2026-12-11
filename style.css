@@ -139,6 +139,11 @@
     font-weight: 600;
     line-height: 1.25;
   }
+  /* A heading that opens the text has nothing above it to stand off from;
+     its margin would move the whole field between Write and Markdown mode. */
+  .iy-md > :first-child {
+    margin-top: 0;
+  }
   .iy-md h1 {
     font-size: 1.25em;
   }
@@ -148,21 +153,160 @@
   .iy-md h3 {
     font-size: 1em;
   }
-  .iy-md li + li {
+  .iy-md :is(h4, h5, h6) {
+    font-weight: 600;
+  }
+  /* Preflight strips list markers, link colors and cell padding, so the
+     read view and Write mode put them back here. */
+  .iy-md :is(ul, ol) {
+    padding-inline-start: 1.5em;
+  }
+  .iy-md ul {
+    list-style: disc;
+  }
+  .iy-md ol {
+    list-style: decimal;
+  }
+  .iy-md li + li,
+  .iy-md li > :is(ul, ol) {
     margin-top: 0.25em;
+  }
+  .iy-md :is(ul.contains-task-list, ul[data-type="taskList"]) {
+    list-style: none;
+    padding-inline-start: 0;
+  }
+  .iy-md .task-list-item .contains-task-list {
+    padding-inline-start: 1.5em;
+  }
+  .iy-md input[type="checkbox"] {
+    width: 0.875em;
+    height: 0.875em;
+    margin-inline-end: 0.5em;
+    vertical-align: -0.075em;
+    accent-color: var(--primary);
+  }
+  .iy-md ul[data-type="taskList"] li {
+    display: flex;
+    align-items: flex-start;
+  }
+  .iy-md ul[data-type="taskList"] li > label {
+    flex: none;
+    user-select: none;
+  }
+  .iy-md ul[data-type="taskList"] li > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .iy-md :is(li.task-list-item:has(> input:checked), li[data-checked="true"]) {
+    color: var(--muted-foreground);
+  }
+  .iy-md blockquote {
+    border-inline-start: 3px solid var(--border);
+    padding-inline-start: 1em;
+    color: var(--muted-foreground);
+  }
+  .iy-md a:not([data-issue-chip], [data-slot="mention"]) {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--primary) 40%, transparent);
+    text-underline-offset: 2px;
+  }
+  .iy-md :not(pre) > code {
+    border-radius: calc(var(--radius) * 0.6);
+    background: var(--muted);
+    padding: 0.125em 0.3em;
+    font-size: 0.875em;
+  }
+  .iy-md pre {
+    overflow-x: auto;
+    border-radius: calc(var(--radius) * 0.8);
+    background: var(--muted);
+    padding: 0.75em 1em;
+    font-size: 0.857em;
+    line-height: 1.667;
+  }
+  .iy-md hr {
+    border-top: 1px solid var(--border);
+  }
+  .iy-md .tableWrapper {
+    overflow-x: auto;
   }
   .iy-md table {
     border-collapse: collapse;
   }
   .iy-md :is(th, td) {
     border: 1px solid var(--border);
+    padding: 0.25em 0.75em;
     line-height: 1.667;
+    text-align: start;
+    vertical-align: top;
   }
   .iy-md th {
     background: var(--muted);
   }
   .iy-md .is-empty::before {
+    content: attr(data-placeholder);
+    float: inline-start;
+    height: 0;
+    pointer-events: none;
     color: var(--muted-foreground);
+  }
+  .iy-md .ProseMirror-selectednode {
+    border-radius: calc(var(--radius) * 0.6);
+    outline: 2px solid color-mix(in oklab, var(--ring) 50%, transparent);
+    outline-offset: 2px;
+  }
+  /* 05 "Issue references": a chip at the text's size, on its baseline and
+     upright inside italics. Write mode's decorations wear the same class and
+     draw the status icon (12 §3.3) as a mask in the status's color. */
+  .iy-issue-chip {
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 0.6);
+    background: var(--card);
+    padding: 0.08em 0.38em 0.08em 0.3em;
+    color: inherit;
+    font-size: 0.9em;
+    font-weight: 500;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-decoration: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .iy-issue-chip:is(:hover, [data-open]) {
+    border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+    background: var(--accent);
+  }
+  .iy-issue-chip:focus-visible,
+  .iy-issue-chip[data-pinned] {
+    outline: 2px solid color-mix(in oklab, var(--ring) 55%, transparent);
+    outline-offset: 1px;
+  }
+  .iy-issue-chip[data-issue-ref]::before {
+    content: "";
+    display: inline-block;
+    width: 0.95em;
+    height: 0.95em;
+    margin-inline-end: 0.3em;
+    vertical-align: -0.12em;
+    background-color: var(--iy-status-color, var(--muted-foreground));
+    mask: var(--iy-status-mask) center / contain no-repeat;
+  }
+  .iy-issue-chip[data-category="BACKLOG"] {
+    --iy-status-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5.5' fill='none' stroke='black' stroke-width='1.5' stroke-dasharray='2 1.6'/%3E%3C/svg%3E");
+  }
+  .iy-issue-chip[data-category="UNSTARTED"] {
+    --iy-status-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5.5' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+  .iy-issue-chip[data-category="STARTED"] {
+    --iy-status-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5.5' fill='none' stroke='black' stroke-width='1.5'/%3E%3Cpath d='M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z'/%3E%3C/svg%3E");
+  }
+  .iy-issue-chip[data-category="COMPLETED"] {
+    --iy-status-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cmask id='m'%3E%3Crect width='14' height='14' fill='white'/%3E%3Cpath d='M4.4 7.2 6.2 9 9.7 5.3' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Ccircle cx='7' cy='7' r='6.25' mask='url(%23m)'/%3E%3C/svg%3E");
+  }
+  .iy-issue-chip[data-category="CANCELED"] {
+    --iy-status-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cmask id='m'%3E%3Crect width='14' height='14' fill='white'/%3E%3Cpath d='M4.9 4.9 9.1 9.1 M9.1 4.9 4.9 9.1' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Ccircle cx='7' cy='7' r='6.25' mask='url(%23m)'/%3E%3C/svg%3E");
   }
   /* 12 §5.4: on the plan page the body is text-base at 28 px, and the
      passages of open comments sit on secondary (07 "Document"). */

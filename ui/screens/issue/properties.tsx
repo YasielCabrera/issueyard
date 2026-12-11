@@ -118,6 +118,7 @@ export const Trigger = ({
   label,
   muted,
   readOnly,
+  wrap,
   children,
   ...props
 }: {
@@ -125,6 +126,8 @@ export const Trigger = ({
   label: string;
   muted?: boolean;
   readOnly?: boolean;
+  /** In a sidebar row, grow onto more lines instead of squeezing the content. */
+  wrap?: boolean;
   children: ReactNode;
 } & React.ComponentProps<"button">) => (
   <button
@@ -136,7 +139,9 @@ export const Trigger = ({
       "inline-flex min-w-0 items-center gap-1.5 rounded-sm text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default",
       layout === "pills"
         ? "h-7 bg-muted px-2"
-        : "h-8 w-full px-2 hover:bg-accent disabled:hover:bg-transparent",
+        : "w-full px-2 hover:bg-accent disabled:hover:bg-transparent",
+      layout === "rows" &&
+        (wrap ? "min-h-8 flex-wrap gap-x-2 gap-y-1 py-1" : "h-8"),
       layout === "pills" && !readOnly && "hover:bg-accent",
       muted && "text-muted-foreground",
     )}
@@ -152,8 +157,8 @@ export function Row(props: {
 }) {
   if (props.layout === "pills") return <>{props.children}</>;
   return (
-    <div className="flex min-h-8 items-center gap-2">
-      <span className="w-24 shrink-0 text-xs text-muted-foreground">
+    <div className="flex min-h-8 items-start gap-2">
+      <span className="w-24 shrink-0 text-xs leading-8 text-muted-foreground">
         {props.label}
       </span>
       <div className="min-w-0 flex-1">{props.children}</div>
@@ -444,6 +449,7 @@ export function LabelsControl(props: {
             label={t("issue.property.labels")}
             readOnly={!can.edit}
             muted={known.length === 0}
+            wrap
           >
             {known.length === 0 ? (
               <>
@@ -452,13 +458,17 @@ export function LabelsControl(props: {
               </>
             ) : (
               known.map((label) => (
-                <span key={label.id} className="inline-flex items-center gap-1">
+                <span
+                  key={label.id}
+                  title={label.name}
+                  className="inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap"
+                >
                   <span
                     aria-hidden
-                    className="size-1.5 rounded-full"
+                    className="size-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: label.color }}
                   />
-                  {label.name}
+                  <span className="truncate">{label.name}</span>
                 </span>
               ))
             )}

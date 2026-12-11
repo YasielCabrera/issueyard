@@ -24,6 +24,7 @@ export type ProjectInfo = {
   features: ProjectState["features"];
   statuses: readonly StatusInfo[];
   labels: readonly LabelInfo[];
+  labelGroups: ProjectState["labelGroups"];
   cycles: ProjectState["cycles"];
 };
 
@@ -37,6 +38,8 @@ export type MemberInfo = {
 
 export type AgentInfo = { id: string; label: string; onBehalfOf: string };
 
+export type InitiativeInfo = { title: string; status: string };
+
 export type ViewsWorkspace = {
   driveId: string;
   workspaceId: string;
@@ -49,6 +52,8 @@ export type ViewsWorkspace = {
   /** The signed-in address, lowercase. */
   viewer: string | undefined;
   role: Role | null;
+  /** The workspace's initiatives by id, once loaded by a view whose projects have them on. */
+  initiatives?: ReadonlyMap<string, InitiativeInfo>;
 };
 
 /** The list screens' reading of the route's workspace. */
@@ -81,6 +86,7 @@ export function projectInfo(id: string, state: ProjectState): ProjectInfo {
     features: state.features,
     statuses: state.statuses,
     labels: state.labels,
+    labelGroups: state.labelGroups,
     cycles: state.cycles,
   };
 }

@@ -35,6 +35,9 @@ const PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
 ]);
 const HTML = new TextEncoder().encode("<html><script>alert(1)</script></html>");
+const PAGE = new TextEncoder().encode(
+  "<!doctype html><h1>Report</h1><script>parent.x = 1</script>",
+);
 const SVG = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
 );
@@ -213,6 +216,8 @@ describe("attachment service", () => {
   it("serves HTML declared as an image and SVG as downloads that can't run as script", async () => {
     for (const [bytes, declared, name] of [
       [HTML, "image/png", "fake.png"],
+      // A page Connect previews (05 "Attachments") still downloads.
+      [PAGE, "text/html", "report.html"],
       [SVG, "image/svg+xml", "logo.svg"],
       // An SVG uploaded under a raster type is still never shown inline.
       [SVG_AS_PNG, "image/png", "logo.png"],

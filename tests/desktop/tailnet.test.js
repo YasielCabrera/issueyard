@@ -72,7 +72,7 @@ describe("the tailnet resolver", () => {
     });
   });
 
-  // AC 10-62
+  // AC 10-63
   it("refuses another user's, a tagged and a shared device", async () => {
     const tailnet = resolver(
       fakeCli({

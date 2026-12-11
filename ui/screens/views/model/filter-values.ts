@@ -9,9 +9,33 @@ import {
   statusesInScope,
   type Scope,
 } from "./groups.js";
-import { memberName, type ViewsWorkspace } from "./workspace.js";
+import {
+  memberName,
+  type ProjectInfo,
+  type ViewsWorkspace,
+} from "./workspace.js";
 
-export type ValueOption = { value: string | boolean | null; label: string };
+export type ValueOption = {
+  value: string | boolean | null;
+  label: string;
+  /** The heading the option is listed under; options of one group are adjacent. */
+  group?: string;
+  /** A label's color, shown as a dot. */
+  color?: string;
+};
+
+type LabelOption = ValueOption & { group: string | undefined };
+
+/** Labels under their label groups in first-seen order, ungrouped ones last. */
+function groupLabels(options: LabelOption[]): ValueOption[] {
+  if (options.every((o) => o.group === undefined)) return options;
+  const ungrouped = t("issue.labels.ungrouped");
+  const named = options.map((o) => ({ ...o, group: o.group ?? ungrouped }));
+  const order = [...new Set(named.map((o) => o.group))].sort(
+    (a, b) => (a === ungrouped ? 1 : 0) - (b === ungrouped ? 1 : 0),
+  );
+  return order.flatMap((group) => named.filter((o) => o.group === group));
+}
 
 /** Fields offered in a scope, in menu order; disabled features are left out. */
 export function offeredFields(
@@ -99,24 +123,38 @@ export function valueOptions(
         { value: "github", label: t("views.value.github") },
       ];
     case "labels": {
+      const groupOf = (p: ProjectInfo, groupId: string | null | undefined) =>
+        p.labelGroups.find((g) => g.id === groupId)?.name;
       if (scope.kind === "project") {
         const project = data.projects.find((p) => p.id === scope.projectId);
         return [
-          ...(project?.labels ?? []).map((l) => ({
-            value: l.id,
-            label: l.name,
-          })),
+          ...groupLabels(
+            (project?.labels ?? []).map((l) => ({
+              value: l.id,
+              label: l.name,
+              color: l.color,
+              group: project && groupOf(project, l.groupId),
+            })),
+          ),
           { value: null, label: t("views.value.noLabels") },
         ];
       }
-      const names = new Map<string, string>();
+      // One option per name across projects; its color and group come from
+      // the first project that has them.
+      const byName = new Map<string, LabelOption>();
       for (const p of data.projects)
-        for (const l of p.labels) names.set(l.name.toLowerCase(), l.name);
+        for (const l of p.labels) {
+          const key = l.name.toLowerCase();
+          const seen = byName.get(key);
+          byName.set(key, {
+            value: `name:${key}`,
+            label: l.name,
+            color: seen?.color ?? l.color,
+            group: seen?.group ?? groupOf(p, l.groupId),
+          });
+        }
       return [
-        ...[...names].map(([key, name]) => ({
-          value: `name:${key}`,
-          label: name,
-        })),
+        ...groupLabels([...byName.values()]),
         { value: null, label: t("views.value.noLabels") },
       ];
     }
@@ -142,6 +180,9 @@ export function valueOptions(
           value: "status:PROPOSED",
           label: t("views.value.initiativeProposed"),
         },
+        ...[...(data.initiatives ?? [])]
+          .map(([id, i]) => ({ value: id, label: i.title }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
         { value: null, label: t("views.value.noInitiative") },
       ];
     case "parent":
@@ -215,5 +256,8 @@ export function valueLabel(
     (o) => o.value === value,
   );
   if (option) return { label: option.label, deleted: false };
+  // An initiative's name arrives after the view opens; until then it isn't deleted.
+  if (field === "initiative" && !data.initiatives)
+    return { label: "…", deleted: false };
   return { label: t(`views.deleted.${field}` as MessageKey), deleted: true };
 }

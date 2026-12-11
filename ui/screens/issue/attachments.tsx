@@ -5,7 +5,17 @@ import {
   useDefaultDrivesUrl,
 } from "@powerhousedao/reactor-browser";
 import { Issue } from "document-models/issue";
-import { Copy, FileText, LoaderCircle, RotateCw, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Download,
+  Ellipsis,
+  FileCode,
+  FileText,
+  LoaderCircle,
+  RotateCw,
+  TextCursorInput,
+  Trash2,
+} from "lucide-react";
 import {
   createContext,
   useContext,
@@ -23,7 +33,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu.js";
 import { useAccount } from "../../lib/account.js";
+import { ATTACHMENT_DRAG } from "../../lib/attachment-drag.js";
 import { at, newId } from "../../lib/dispatch.js";
 import { localSwitchboardOrigin } from "../../lib/first-run.js";
 import {
@@ -36,9 +54,11 @@ import type { IssueAction, IssueState } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import {
   AttachmentViewer,
-  DownloadButton,
   isImage,
+  isPreviewable,
 } from "./attachment-viewer.js";
+import { HtmlThumbnail } from "./html-frame.js";
+import { isHtml } from "./html-preview.js";
 
 export const IMAGE_MAX = 10 * 1024 * 1024;
 export const FILE_MAX = 50 * 1024 * 1024;
@@ -144,13 +164,18 @@ const usePending = () =>
     () => pending,
   );
 
-/** Markdown for an attachment: an image, or a link (05 "Attachments"). */
+/**
+ * Markdown for an attachment (05 "Attachments"): the embed form for an image
+ * or an HTML page, a link for anything else.
+ */
 export const attachmentMarkdown = (
   name: string,
   ref: string,
   mimeType: string,
 ) =>
-  mimeType.startsWith("image/") ? `![${name}](${ref})` : `[${name}](${ref})`;
+  mimeType.startsWith("image/") || isHtml({ name, mimeType })
+    ? `![${name}](${ref})`
+    : `[${name}](${ref})`;
 
 /** The file's size check before any operation (05: limits are enforced twice). */
 export function sizeProblem(sizeBytes: number, mimeType: string) {
@@ -227,7 +252,11 @@ const sizeText = (bytes: number) =>
 
 type Attachment = IssueState["attachments"][number];
 
-/** The Attachments section: thumbnails for images, icon, name and size for files. */
+/**
+ * The Attachments section: thumbnails for images and pages, icon, name and
+ * size for files. A card drags into a description, comment or plan as its
+ * Markdown, and its "⋯" menu names every action.
+ */
 export function AttachmentsSection(props: {
   documentId: string;
   attachments: Attachment[];
@@ -235,12 +264,14 @@ export function AttachmentsSection(props: {
   /** The plan ref that uses a file; such a file can't be removed (07 "Attachments"). */
   usedBy?: (attachment: Attachment) => string | undefined;
   onRemove: (attachment: Attachment) => void;
+  /** Adds the Markdown at the end of the description; false when it doesn't fit. */
+  onAddToDescription?: (markdown: string) => boolean;
 }) {
   const uploads = usePending();
   const [removing, setRemoving] = useState<Attachment>();
   const [viewing, setViewing] = useState<number | null>(null);
   if (props.attachments.length === 0) return null;
-  const images = props.attachments.filter(isImage);
+  const previewable = props.attachments.filter(isPreviewable);
   return (
     <section
       className="flex flex-col gap-2"
@@ -260,21 +291,48 @@ export function AttachmentsSection(props: {
             <li
               key={attachment.id}
               data-attachment={attachment.name}
-              className="flex w-48 flex-col gap-1 rounded-md bg-muted p-2"
+              draggable
+              title={t("issue.attachment.dragHint")}
+              onDragStart={(event) => {
+                const markdown = attachmentMarkdown(
+                  attachment.name,
+                  attachment.ref,
+                  attachment.mimeType,
+                );
+                event.dataTransfer.clearData();
+                event.dataTransfer.setData(ATTACHMENT_DRAG, markdown);
+                event.dataTransfer.setData("text/plain", markdown);
+                event.dataTransfer.effectAllowed = "copy";
+              }}
+              className="flex w-48 cursor-grab flex-col gap-1 rounded-md bg-muted p-2 active:cursor-grabbing"
             >
-              {isImage(attachment) ? (
+              {isPreviewable(attachment) ? (
                 <button
                   type="button"
-                  className="cursor-zoom-in rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="relative cursor-zoom-in rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   aria-label={t("issue.attachment.view", {
                     name: attachment.name,
                   })}
-                  onClick={() => setViewing(images.indexOf(attachment))}
+                  onClick={() => setViewing(previewable.indexOf(attachment))}
                 >
-                  <Thumbnail
-                    documentId={props.documentId}
-                    attachment={attachment}
-                  />
+                  {isImage(attachment) ? (
+                    <Thumbnail
+                      documentId={props.documentId}
+                      attachment={attachment}
+                    />
+                  ) : (
+                    <>
+                      <HtmlThumbnail
+                        documentId={props.documentId}
+                        attachment={attachment}
+                        className="h-[110px] w-full"
+                      />
+                      <span className="absolute start-1.5 bottom-1.5 inline-flex h-[18px] items-center gap-1 rounded-full bg-background/90 px-1.5 text-[11px] font-medium text-foreground backdrop-blur-sm">
+                        <FileCode aria-hidden className="size-3" />
+                        {t("issue.attachment.html")}
+                      </span>
+                    </>
+                  )}
                 </button>
               ) : (
                 <FileText
@@ -282,9 +340,27 @@ export function AttachmentsSection(props: {
                   className="size-8 text-muted-foreground"
                 />
               )}
-              <span className="truncate text-xs" title={attachment.name}>
-                {attachment.name}
-              </span>
+              <div className="flex items-center gap-1">
+                <span
+                  className="min-w-0 flex-1 truncate text-xs"
+                  title={attachment.name}
+                >
+                  {attachment.name}
+                </span>
+                <AttachmentMenu
+                  documentId={props.documentId}
+                  attachment={attachment}
+                  editable={props.editable}
+                  onAddToDescription={props.onAddToDescription}
+                  onRemove={() =>
+                    usedBy
+                      ? toast.error(
+                          t("plan.attachment.usedBy", { ref: usedBy }),
+                        )
+                      : setRemoving(attachment)
+                  }
+                />
+              </div>
               <span className="text-[11px] text-muted-foreground">
                 {upload?.stage === "uploading"
                   ? t("issue.attachment.uploading", {
@@ -302,76 +378,34 @@ export function AttachmentsSection(props: {
                   {t("plan.attachment.usedBy", { ref: usedBy })}
                 </span>
               )}
-              <div className="flex gap-1">
-                {upload?.stage === "failed" && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-6"
-                    aria-label={t("issue.attachment.retry")}
-                    onClick={upload.retry}
-                  >
-                    <RotateCw aria-hidden />
-                  </Button>
-                )}
-                {upload?.stage === "uploading" && (
-                  <LoaderCircle
-                    aria-hidden
-                    className="size-4 animate-spin text-muted-foreground"
-                  />
-                )}
-                <DownloadButton
-                  documentId={props.documentId}
-                  attachment={attachment}
-                />
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6"
-                  aria-label={t("issue.attachment.copyMarkdown", {
-                    name: attachment.name,
-                  })}
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(
-                        attachmentMarkdown(
-                          attachment.name,
-                          attachment.ref,
-                          attachment.mimeType,
-                        ),
-                      )
-                      .then(() => toast(t("issue.copied")))
-                  }
-                >
-                  <Copy aria-hidden />
-                </Button>
-                {props.editable && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-6"
-                    aria-label={t("issue.attachment.remove", {
-                      name: attachment.name,
-                    })}
-                    onClick={() =>
-                      usedBy
-                        ? toast.error(
-                            t("plan.attachment.usedBy", { ref: usedBy }),
-                          )
-                        : setRemoving(attachment)
-                    }
-                  >
-                    <Trash2 aria-hidden />
-                  </Button>
-                )}
-              </div>
+              {upload && (
+                <div className="flex gap-1">
+                  {upload.stage === "failed" && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-6"
+                      aria-label={t("issue.attachment.retry")}
+                      onClick={upload.retry}
+                    >
+                      <RotateCw aria-hidden />
+                    </Button>
+                  )}
+                  {upload.stage === "uploading" && (
+                    <LoaderCircle
+                      aria-hidden
+                      className="size-4 animate-spin text-muted-foreground"
+                    />
+                  )}
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
       <AttachmentViewer
         documentId={props.documentId}
-        images={images}
+        items={previewable}
         index={viewing}
         onIndex={setViewing}
       />
@@ -408,6 +442,85 @@ export function AttachmentsSection(props: {
   );
 }
 
+/** A card's "⋯" menu: add to the description, copy as Markdown, download, remove. */
+function AttachmentMenu(props: {
+  documentId: string;
+  attachment: Attachment;
+  editable: boolean;
+  onAddToDescription?: (markdown: string) => boolean;
+  onRemove: () => void;
+}) {
+  const client = useAttachments();
+  const { attachment, onAddToDescription } = props;
+  const markdown = attachmentMarkdown(
+    attachment.name,
+    attachment.ref,
+    attachment.mimeType,
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-6 shrink-0"
+          aria-label={t("issue.attachment.actions", { name: attachment.name })}
+        >
+          <Ellipsis aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {onAddToDescription && (
+          <DropdownMenuItem
+            onSelect={() =>
+              onAddToDescription(markdown)
+                ? toast(t("issue.attachment.added"))
+                : toast.error(t("issue.attachment.addFailed"))
+            }
+          >
+            <TextCursorInput aria-hidden />
+            {t("issue.attachment.addToDescription")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onSelect={() =>
+            void navigator.clipboard
+              .writeText(markdown)
+              .then(() => toast(t("issue.copied")))
+          }
+        >
+          <Copy aria-hidden />
+          {t("issue.attachment.copyMarkdown")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!client}
+          onSelect={() =>
+            void client?.saveAttachment(
+              {
+                documentId: props.documentId,
+                ref: attachment.ref,
+              },
+              { fileName: attachment.name, mimeType: attachment.mimeType },
+            )
+          }
+        >
+          <Download aria-hidden />
+          {t("issue.attachment.downloadItem")}
+        </DropdownMenuItem>
+        {props.editable && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={props.onRemove}>
+              <Trash2 aria-hidden />
+              {t("issue.attachment.removeItem")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function Thumbnail(props: { documentId: string; attachment: Attachment }) {
   const { url } = useAttachmentPreview({
     documentId: props.documentId,
@@ -415,7 +528,7 @@ function Thumbnail(props: { documentId: string; attachment: Attachment }) {
   });
   if (!url)
     return (
-      <div className="flex h-20 items-center justify-center text-[11px] text-muted-foreground">
+      <div className="flex h-[110px] items-center justify-center text-[11px] text-muted-foreground">
         {t("issue.attachment.loading")}
       </div>
     );
@@ -423,7 +536,8 @@ function Thumbnail(props: { documentId: string; attachment: Attachment }) {
     <img
       src={url}
       alt={props.attachment.name}
-      className="h-20 w-full rounded-sm object-cover"
+      draggable={false}
+      className="h-[110px] w-full rounded-sm object-cover"
     />
   );
 }

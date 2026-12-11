@@ -1,11 +1,9 @@
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
-import { FileText, Image, ImageOff, Maximize2 } from "lucide-react";
+import { FileCode, FileText, Image, ImageOff, Maximize2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { StatusIcon } from "../../components/status-icon.js";
-import { AppLink, withIssue } from "../../lib/links.js";
-import { shownStatus } from "../../lib/statuses.js";
+import { allowedUrl } from "../../components/markdown-editor/urls.js";
 import { cn } from "../../lib/utils.js";
 import {
   findIssue,
@@ -13,10 +11,16 @@ import {
   type IssueDocument,
 } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { AttachmentViewer, isImage } from "./attachment-viewer.js";
+import {
+  AttachmentViewer,
+  isPreviewable,
+  type ShownAttachment,
+} from "./attachment-viewer.js";
+import { HtmlEmbed } from "./html-frame.js";
+import { isHtml, isPreviewableHtml } from "./html-preview.js";
+import { IssueReference } from "./issue-preview.js";
 
-const SCHEMES = /^(https?:|mailto:|attachment:|issue:|mention:)/i;
-const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
+export const KEY_TOKEN = /\b[A-Z][A-Z0-9]{0,9}-[0-9]+\b/g;
 
 type Node = {
   type: string;
@@ -84,11 +88,27 @@ export type MarkdownContext = {
   projects: ProjectDocument[];
   issues: IssueDocument[];
   /** The refs this issue carries; others render "Removed attachment". */
-  attachments: { ref: string; name: string; mimeType: string }[];
+  attachments: ShownAttachment[];
   keyOf: (issue: IssueDocument) => string;
   /** Members, for mention chips: the chip shows the current name and falls back to the link text. */
   members?: { address: string; handle: string; displayName?: string | null }[];
 };
+
+/**
+ * The issue a `KEY-n` token names when it is a key of this workspace's
+ * projects (05 "Issue references"); other tokens stay text.
+ */
+export function issueRefMatcher(
+  context: MarkdownContext,
+): (token: string) => IssueDocument | undefined {
+  const keys = new Set(
+    context.projects.map((p) => (p.state.global.key ?? "").toUpperCase()),
+  );
+  return (token) =>
+    keys.has(token.slice(0, token.lastIndexOf("-")))
+      ? findIssue(token, context.issues, context.projects)
+      : undefined;
+}
 
 /** Rendered Markdown (`.iy-md`) of descriptions and comments, read-only. */
 export function Markdown(props: {
@@ -102,13 +122,8 @@ export function Markdown(props: {
   components?: Components;
 }) {
   const { context } = props;
-  const keys = new Set(
-    context.projects.map((p) => (p.state.global.key ?? "").toUpperCase()),
-  );
-  const isKey = (token: string) => {
-    if (!keys.has(token.slice(0, token.lastIndexOf("-")))) return false;
-    return findIssue(token, context.issues, context.projects) !== undefined;
-  };
+  const match = issueRefMatcher(context);
+  const isKey = (token: string) => match(token) !== undefined;
   const components: Components = {
     a: ({ href, children }) => {
       if (href?.startsWith("issue:"))
@@ -155,9 +170,7 @@ export function Markdown(props: {
           remarkIssues(isKey),
           ...(props.remarkPlugins ?? []),
         ]}
-        urlTransform={(url) =>
-          SCHEMES.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : ""
-        }
+        urlTransform={(url) => (allowedUrl(url) ? url : "")}
         components={{ ...components, ...props.components }}
       >
         {props.text}
@@ -166,7 +179,7 @@ export function Markdown(props: {
   );
 }
 
-/** An issue reference chip: status icon and key, the title on hover; opens the panel. */
+/** An issue reference: a chip with the status icon and key, and the preview card (05 "Issue references"). */
 export function IssueChip(props: {
   refText: string;
   context: MarkdownContext;
@@ -177,27 +190,63 @@ export function IssueChip(props: {
     props.context.projects,
   );
   if (!issue) return <>{props.refText}</>;
-  const project = props.context.projects.find(
-    (p) => p.header.id === issue.state.global.projectId,
-  );
-  const status = project
-    ? shownStatus(project.state.global, issue.state.global.statusId)
-    : undefined;
-  const key = props.context.keyOf(issue);
+  return <IssueReference issue={issue} context={props.context} />;
+}
+
+/** `![name](attachment://…)`: an image, or the embed of an HTML page; it opens in the viewer. */
+export function AttachmentImage(props: {
+  src: string;
+  alt: string;
+  context: MarkdownContext;
+  compact?: boolean;
+}) {
+  const held = props.context.attachments.find((a) => a.ref === props.src);
+  if (held && isHtml(held))
+    return (
+      <AttachmentPage
+        attachment={held}
+        context={props.context}
+        compact={props.compact}
+      />
+    );
+  return <AttachmentPicture {...props} />;
+}
+
+function AttachmentPage(props: {
+  attachment: ShownAttachment;
+  context: MarkdownContext;
+  compact?: boolean;
+}) {
+  const [viewing, setViewing] = useState<number | null>(null);
+  const { attachment } = props;
+  if (!isPreviewableHtml(attachment))
+    return (
+      <span className="inline-flex items-center gap-1">
+        <FileCode aria-hidden className="size-3.5" />
+        {attachment.name}
+      </span>
+    );
+  const items = props.context.attachments.filter(isPreviewable);
   return (
-    <AppLink
-      data-issue-chip={key}
-      href={withIssue(`/${props.context.slug}`, key)}
-      title={`${issue.state.global.title}${status ? ` · ${status.name}` : ""}`}
-      className="inline-flex items-center gap-1 rounded-sm bg-muted px-1 align-baseline text-xs no-underline"
-    >
-      {status && <StatusIcon category={status.category} color={status.color} />}
-      {key}
-    </AppLink>
+    <>
+      <HtmlEmbed
+        documentId={props.context.issueId}
+        attachment={attachment}
+        compact={props.compact}
+        onView={() => setViewing(items.indexOf(attachment))}
+        unavailable={<Missing text={t("issue.attachment.unavailable")} />}
+      />
+      <AttachmentViewer
+        documentId={props.context.issueId}
+        items={items}
+        index={viewing}
+        onIndex={setViewing}
+      />
+    </>
   );
 }
 
-function AttachmentImage(props: {
+function AttachmentPicture(props: {
   src: string;
   alt: string;
   context: MarkdownContext;
@@ -211,8 +260,8 @@ function AttachmentImage(props: {
   });
   if (!held) return <Missing text={t("issue.attachment.removed")} />;
   if (url) {
-    const images = props.context.attachments.filter(isImage);
-    const view = () => setViewing(images.indexOf(held));
+    const items = props.context.attachments.filter(isPreviewable);
+    const view = () => setViewing(items.indexOf(held));
     return (
       <>
         <span className="group/image relative inline-block align-top">
@@ -238,7 +287,7 @@ function AttachmentImage(props: {
         </span>
         <AttachmentViewer
           documentId={props.context.issueId}
-          images={images}
+          items={items}
           index={viewing}
           onIndex={setViewing}
         />
@@ -260,7 +309,11 @@ function AttachmentImage(props: {
  * A remote image waits behind a placeholder until the reader clicks it, so
  * opening an issue never tells another host who read it (14 §8).
  */
-function RemoteImage(props: { src: string; alt: string; compact?: boolean }) {
+export function RemoteImage(props: {
+  src: string;
+  alt: string;
+  compact?: boolean;
+}) {
   const [shown, setShown] = useState(false);
   if (shown)
     return (

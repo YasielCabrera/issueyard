@@ -50,6 +50,37 @@ async function panelMasks(root: Page): Promise<Locator[]> {
 }
 
 const key = (title: string) => world.issues[title].key;
+const description = () =>
+  panel().getByRole("textbox", { name: t("issue.description.label") });
+const markdownMode = () =>
+  panel().getByRole("button", { name: t("editor.markdownMode") });
+/** The description's save state: saved, saving or unsaved. */
+const note = () => panel().locator("[data-note]");
+
+const STEPS = [
+  "## Steps to reproduce",
+  "",
+  "- open /login",
+  "- sign in",
+  "",
+  "See [the runbook](https://example.com/runbook)",
+  "before you retry.",
+].join("\n");
+
+/** A table without padding and `*` bullets, which Write mode would write differently. */
+const KEPT = [
+  "Steps to reproduce below.",
+  "",
+  "|step|result|",
+  "|-|-|",
+  "|sign in|lands on /|",
+  "",
+  "* Chrome",
+  "* Firefox",
+  "",
+  "Seen since the release.",
+  "",
+].join("\n");
 
 async function pick(
   scope: Locator,
@@ -84,7 +115,7 @@ test.beforeAll(async ({ browser, desktop }) => {
         name: "Tracker",
         labels: ["bug"],
         issues: [
-          { title: "Fix login redirect", status: "Todo" },
+          { title: "Fix login redirect", status: "Todo", description: STEPS },
           { title: "Write the docs", status: "Todo" },
           {
             title: "Fix label sync when the repository is archived",
@@ -160,6 +191,92 @@ for (const theme of ["light", "dark"] as const) {
     });
   });
 }
+
+// 05 "Description editor": Write mode is the default, and shows the
+// Markdown rendered.
+test("a description written in Markdown opens rendered in Write mode", async () => {
+  await page.goto(`/${world.slug}/IY?issue=${key("Fix login redirect")}`);
+  const editor = description();
+  await expect(editor.getByRole("heading", { level: 2 })).toHaveText(
+    "Steps to reproduce",
+  );
+  await expect(editor.getByRole("listitem")).toHaveText([
+    "open /login",
+    "sign in",
+  ]);
+  await expect(
+    editor.getByRole("link", { name: "the runbook" }),
+  ).toHaveAttribute("href", "https://example.com/runbook");
+  // A hard-wrapped paragraph reads as one line, as it does in the read view.
+  await expect(
+    editor.locator("p", { hasText: "before you retry." }),
+  ).toHaveJSProperty("textContent", "See the runbook before you retry.");
+  await expect(editor).not.toContainText("#");
+  await expect(editor).not.toContainText("](");
+  await expect(markdownMode()).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a heading and a list typed in Write mode save as Markdown, and an undone list marker as text", async () => {
+  await page.goto(
+    `/${world.slug}/IY?issue=${key("Fix label sync when the repository is archived")}`,
+  );
+  const editor = description();
+  await editor.click();
+  // Backspace right after `- ` turns the list back into the text typed.
+  await page.keyboard.type("- ");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("not structure");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("# Archived repositories");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- stop the label sync");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("say why on the issue");
+  await expect(editor.getByRole("heading", { level: 1 })).toHaveText(
+    "Archived repositories",
+  );
+  await expect(editor.getByRole("listitem")).toHaveText([
+    "stop the label sync",
+    "say why on the issue",
+  ]);
+  await markdownMode().click();
+  await expect(markdownMode()).toHaveAttribute("aria-pressed", "true");
+  await expect(description()).toHaveValue(
+    "\\- not structure\n\n# Archived repositories\n\n- stop the label sync\n- say why on the issue",
+  );
+  // Read after Markdown mode shows the new text, so the note covers it.
+  await expect(note()).toHaveAttribute("data-note", "saved");
+  await markdownMode().click();
+  await expect(description().locator("p").first()).toHaveText(
+    "- not structure",
+  );
+  await expect(description().getByRole("listitem")).toHaveCount(2);
+});
+
+test("an edit in Write mode keeps the bytes of the blocks it didn't touch", async () => {
+  await page.goto(`/${world.slug}/IY?issue=${key("Fix login redirect")}`);
+  await markdownMode().click();
+  await description().fill(KEPT);
+  await markdownMode().click();
+  const editor = description();
+  await expect(editor.getByRole("table")).toBeVisible();
+  await editor.getByText("Seen since the release.").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Not before.");
+  const edited = KEPT.replace(
+    "Seen since the release.",
+    "Seen since the release. Not before.",
+  );
+  await markdownMode().click();
+  await expect(description()).toHaveValue(edited);
+  await expect(note()).toHaveAttribute("data-note", "saved");
+
+  // Write mode opens the stored text again without changing it.
+  await page.reload();
+  await expect(description().getByRole("table")).toBeVisible();
+  await markdownMode().click();
+  await expect(description()).toHaveValue(edited);
+});
 
 // AC 05-25
 test(
