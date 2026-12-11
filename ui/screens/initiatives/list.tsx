@@ -500,15 +500,24 @@ export function OwnerChip(props: {
   const name = memberName(props.member, props.address);
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Avatar size="sm">
-        {props.member?.avatarUrl && (
-          <AvatarImage src={props.member.avatarUrl} alt="" />
-        )}
-        <AvatarFallback className="bg-transparent">
-          <Identicon seed={props.address} size={24} />
-        </AvatarFallback>
-      </Avatar>
+      <OwnerAvatar member={props.member} address={props.address} />
       <span className="truncate">{name}</span>
     </span>
+  );
+}
+
+export function OwnerAvatar(props: {
+  member: MemberInfo | undefined;
+  address: string;
+}) {
+  return (
+    <Avatar size="sm">
+      {props.member?.avatarUrl && (
+        <AvatarImage src={props.member.avatarUrl} alt="" />
+      )}
+      <AvatarFallback className="bg-transparent">
+        <Identicon seed={props.address} size={24} />
+      </AvatarFallback>
+    </Avatar>
   );
 }

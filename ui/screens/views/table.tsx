@@ -48,7 +48,7 @@ import { projectById, issueKey } from "./model/workspace.js";
 import {
   Avatars,
   DuePill,
-  LabelPills,
+  FittedLabelPills,
   Pill,
   PriorityMark,
   SubIssueProgress,
@@ -470,10 +470,8 @@ function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
         );
       case "labels":
         return (
-          <PickerCell row={row}>
-            <span className="flex min-w-0 gap-1 overflow-hidden">
-              <LabelPills row={row} data={view.data} />
-            </span>
+          <PickerCell row={row} className="w-full">
+            <FittedLabelPills row={row} data={view.data} />
           </PickerCell>
         );
       case "assignees":
@@ -616,14 +614,21 @@ function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
 }
 
 /** A cell that opens the same pickers as the issue menu (06: cells edit inline). */
-function PickerCell(props: { row: IssueRow; children: React.ReactNode }) {
+function PickerCell(props: {
+  row: IssueRow;
+  className?: string;
+  children: React.ReactNode;
+}) {
   const view = useView();
   if (!view.canEdit) return <>{props.children}</>;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         onClick={(event) => event.stopPropagation()}
-        className="flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className={cn(
+          "flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          props.className,
+        )}
       >
         {props.children}
       </DropdownMenuTrigger>

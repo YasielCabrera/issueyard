@@ -33,6 +33,7 @@ import {
   offeredFields,
   valueLabel,
   valueOptions,
+  type ValueOption,
 } from "./model/filter-values.js";
 import {
   addCondition,
@@ -166,22 +167,34 @@ function ValueList(props: {
       />
       <CommandList>
         <CommandEmpty>{t("views.filter.noValue")}</CommandEmpty>
-        <CommandGroup>
-          {options.map((option) => (
-            <CommandItem
-              key={String(option.value)}
-              value={`${option.label} ${String(option.value)}`}
-              onSelect={() => props.onPick(option.value)}
-            >
-              <Check
-                className={cn(
-                  !props.selected.includes(option.value) && "invisible",
+        {groupsOf(options).map((group, index) => (
+          <CommandGroup
+            key={`${index}:${group.heading}`}
+            heading={group.heading}
+          >
+            {group.options.map((option) => (
+              <CommandItem
+                key={String(option.value)}
+                value={`${option.label} ${String(option.value)}`}
+                onSelect={() => props.onPick(option.value)}
+              >
+                <Check
+                  className={cn(
+                    !props.selected.includes(option.value) && "invisible",
+                  )}
+                />
+                {option.color && (
+                  <span
+                    aria-hidden
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: option.color }}
+                  />
                 )}
-              />
-              {option.label}
-            </CommandItem>
-          ))}
-        </CommandGroup>
+                {option.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
       </CommandList>
       {kind === "date" && (
         <form
@@ -205,6 +218,17 @@ function ValueList(props: {
       )}
     </Command>
   );
+}
+
+/** Adjacent options that share a `group`, each run under its heading. */
+function groupsOf(options: readonly ValueOption[]) {
+  const groups: { heading: string | undefined; options: ValueOption[] }[] = [];
+  for (const option of options) {
+    const last = groups.at(-1);
+    if (last && last.heading === option.group) last.options.push(option);
+    else groups.push({ heading: option.group, options: [option] });
+  }
+  return groups;
 }
 
 /** The pill row under the view row, shown when the effective set has conditions. */

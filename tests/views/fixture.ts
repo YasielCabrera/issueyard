@@ -68,6 +68,7 @@ export const IY: ProjectInfo = {
       description: null,
     },
   ],
+  labelGroups: [],
   cycles: [],
 };
 
@@ -129,6 +130,7 @@ function projectDocument(info: ProjectInfo, workspaceId: string) {
     features: info.features,
     statuses: info.statuses,
     labels: info.labels,
+    labelGroups: info.labelGroups,
     cycles: info.cycles,
   });
   return document;

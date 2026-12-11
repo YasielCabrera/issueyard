@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Identicon } from "../../components/identicon.js";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PriorityIcon, StatusIcon } from "./marks.js";
 import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
@@ -89,25 +89,128 @@ export function PriorityMark(props: { row: IssueRow }) {
   );
 }
 
+function rowLabels(row: IssueRow, data: ViewsWorkspace) {
+  const project = projectById(data, row.projectId);
+  return row.labelIds.flatMap((id) => {
+    const label = project?.labels.find((l) => l.id === id);
+    return label ? [label] : [];
+  });
+}
+
+function LabelPill(props: {
+  label: { name: string; color: string };
+  className?: string;
+}) {
+  return (
+    <Pill title={props.label.name} className={props.className}>
+      <span
+        aria-hidden
+        className="size-1.5 shrink-0 rounded-full"
+        style={{ background: props.label.color }}
+      />
+      <span className="truncate">{props.label.name}</span>
+    </Pill>
+  );
+}
+
 export function LabelPills(props: { row: IssueRow; data: ViewsWorkspace }) {
-  const project = projectById(props.data, props.row.projectId);
   return (
     <>
-      {props.row.labelIds.map((id) => {
-        const label = project?.labels.find((l) => l.id === id);
-        if (!label) return null;
-        return (
-          <Pill key={id}>
-            <span
-              aria-hidden
-              className="size-1.5 rounded-full"
-              style={{ background: label.color }}
-            />
-            {label.name}
-          </Pill>
-        );
-      })}
+      {rowLabels(props.row, props.data).map((label) => (
+        <LabelPill key={label.id} label={label} />
+      ))}
     </>
+  );
+}
+
+const PILL_GAP = 4;
+
+/**
+ * How many chips of `widths` fit in `available` pixels, keeping room for a
+ * `more`-wide "+N" chip when some don't. At least one, which then truncates.
+ */
+export function chipsThatFit(
+  widths: readonly number[],
+  more: number,
+  available: number,
+): number {
+  const all =
+    widths.reduce((sum, w) => sum + w, 0) +
+    PILL_GAP * Math.max(widths.length - 1, 0);
+  if (all <= available) return widths.length;
+  let used = more;
+  let count = 0;
+  for (const width of widths) {
+    used += width + PILL_GAP;
+    if (used > available) break;
+    count++;
+  }
+  return Math.max(count, Math.min(widths.length, 1));
+}
+
+/**
+ * The labels on one line: whole chips that fit, then "+N" naming the rest on
+ * hover. An invisible copy at natural width gives the measurements.
+ */
+export function FittedLabelPills(props: {
+  row: IssueRow;
+  data: ViewsWorkspace;
+}) {
+  const labels = rowLabels(props.row, props.data);
+  const box = useRef<HTMLSpanElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(labels.length);
+  const shape = labels.map((l) => `${l.id}\u0000${l.name}`).join("\u0001");
+
+  useLayoutEffect(() => {
+    const outer = box.current;
+    const row = ruler.current;
+    if (!outer || !row) return;
+    const measure = () => {
+      const widths = [...row.children].map(
+        (el) => el.getBoundingClientRect().width,
+      );
+      const more = widths.pop() ?? 0;
+      setShown(chipsThatFit(widths, more, outer.clientWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(outer);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [shape]);
+
+  const rest = labels.slice(shown);
+  return (
+    <span
+      ref={box}
+      data-testid="label-pills"
+      className="relative flex min-w-0 flex-1 gap-1 overflow-hidden"
+    >
+      {labels.slice(0, shown).map((label, index) => (
+        <LabelPill
+          key={label.id}
+          label={label}
+          className={index === 0 ? "min-w-0" : "shrink-0"}
+        />
+      ))}
+      {rest.length > 0 && (
+        <Pill title={rest.map((l) => l.name).join(", ")} className="shrink-0">
+          +{rest.length}
+        </Pill>
+      )}
+      <span
+        ref={ruler}
+        aria-hidden
+        className="pointer-events-none invisible absolute flex w-max gap-1"
+      >
+        {labels.map((label) => (
+          <LabelPill key={label.id} label={label} className="shrink-0" />
+        ))}
+        <Pill className="shrink-0">+{labels.length}</Pill>
+      </span>
+    </span>
   );
 }
 
