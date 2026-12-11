@@ -79,16 +79,29 @@ export function findExecutable(
 const quote = (arg: string) =>
   /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`;
 
+const cmdQuote = (arg: string) =>
+  /^[\w@+=:,./\\-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`;
+
+/** How `run` starts `file`: a `.cmd` or `.bat` shim through the shell, with each part quoted. */
+export function spawnArgs(
+  file: string,
+  args: string[],
+): { file: string; args: string[]; shell: boolean } {
+  if (!/\.(cmd|bat)$/i.test(file)) return { file, args, shell: false };
+  return { file: cmdQuote(file), args: args.map(cmdQuote), shell: true };
+}
+
 function run(
   file: string,
   args: string[],
   cwd: string,
 ): Promise<{ code: number; output: string }> {
   return new Promise((resolve) => {
-    const child = spawn(file, args, {
+    const command = spawnArgs(file, args);
+    const child = spawn(command.file, command.args, {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
-      shell: /\.(cmd|bat)$/i.test(file),
+      shell: command.shell,
     });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));

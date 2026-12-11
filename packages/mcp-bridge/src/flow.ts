@@ -27,7 +27,16 @@ export type OpenedPairing = {
   fingerprint: string;
   keys: KeyPair;
   /** Set when this bridge started the pairing: what the member claims it with. */
-  started?: { code: string; expiresAt: string; link: string | null };
+  started?: Started;
+};
+
+export type Started = {
+  code: string;
+  expiresAt: string;
+  link: string | null;
+  approval: "device" | "code";
+  /** The server's host name, which the member approves a `device` request on. */
+  host: string;
 };
 
 /** "Claude Code on alice-laptop". */
@@ -56,10 +65,11 @@ export function approveLink(
 }
 
 /** The line that tells the member where to approve a started pairing. */
-export function approveHint(started: {
-  code: string;
-  link: string | null;
-}): string {
+export function approveHint(
+  started: Pick<Started, "code" | "link" | "approval" | "host">,
+): string {
+  if (started.approval === "device")
+    return `Approve the request in Issueyard on ${started.host}.`;
   return started.link
     ? `Open this link to approve the agent in Issueyard: ${started.link}`
     : `Open Issueyard, go to Settings → Your agents → Authorize agent → I have a pairing code, and enter ${started.code}.`;
@@ -122,7 +132,12 @@ export async function openPairing(
     started: {
       code: started.code,
       expiresAt: started.expiresAt,
-      link: approveLink(server, started, input.label),
+      link:
+        started.approval === "device"
+          ? null
+          : approveLink(server, started, input.label),
+      approval: started.approval,
+      host: new URL(server).hostname,
     },
   };
 }
