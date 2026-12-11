@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
 import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
-import { useInitiativeStatuses } from "./data/use-initiative-statuses.js";
+import { useInitiatives } from "./data/use-initiatives.js";
 import { useViewsWorkspace } from "./data/use-workspace.js";
 import { isMod, isSingleKeyTarget, onShortcut } from "../../shell/shortcuts.js";
 import { t } from "../../strings/index.js";
@@ -95,7 +95,15 @@ export type ViewScreenProps = {
 };
 
 export function ViewScreen(props: ViewScreenProps) {
-  const data = useViewsWorkspace()!;
+  const workspace = useViewsWorkspace()!;
+  const initiatives = useInitiatives(
+    workspace.workspaceId,
+    workspace.projects.some((p) => p.features.initiatives),
+  );
+  const data = useMemo(
+    () => (initiatives ? { ...workspace, initiatives } : workspace),
+    [workspace, initiatives],
+  );
   const navigate = useNavigate();
   const scopeViews = useScopeViews(props.tabScope);
   const viewActions = useSavedViewActions();
@@ -168,13 +176,9 @@ export function ViewScreen(props: ViewScreenProps) {
   );
   const list = useIssueList(query);
 
-  const initiativeStatuses = useInitiativeStatuses(
-    data.workspaceId,
-    data.projects.some((p) => p.features.initiatives),
-  );
   const match = useMemo(
-    () => matchContext(data, props.scope, new Date(), initiativeStatuses),
-    [data, props.scope, initiativeStatuses],
+    () => matchContext(data, props.scope, new Date()),
+    [data, props.scope],
   );
   const listDisplay = display[listLayout];
   const groups = useMemo(

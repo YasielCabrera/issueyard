@@ -186,8 +186,8 @@ export function matchContext(
   data: ViewsWorkspace,
   scope: Scope,
   now = new Date(),
-  initiativeStatuses?: ReadonlyMap<string, string>,
 ): MatchContext {
+  const initiatives = data.initiatives;
   const features = featuresIn(data, scope);
   const project = (id: string) => data.projects.find((p) => p.id === id);
   const cycleToday = now.toISOString().slice(0, 10);
@@ -223,8 +223,8 @@ export function matchContext(
       );
       return state === "COMPLETED" ? null : state;
     },
-    initiativeKnown: (id) => !initiativeStatuses || initiativeStatuses.has(id),
-    initiativeStatus: (id) => initiativeStatuses?.get(id),
+    initiativeKnown: (id) => !initiatives || initiatives.has(id),
+    initiativeStatus: (id) => initiatives?.get(id)?.status,
   };
 }
 

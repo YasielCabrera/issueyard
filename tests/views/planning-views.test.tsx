@@ -29,7 +29,7 @@ import {
   IssueWriterProvider,
   type IssueWriter,
 } from "../../ui/screens/issue/writer.js";
-import { useInitiativeStatuses } from "../../ui/screens/views/data/use-initiative-statuses.js";
+import { useInitiatives } from "../../ui/screens/views/data/use-initiatives.js";
 import { useIssueList } from "../../ui/screens/views/data/use-issue-list.js";
 import { composeGroups } from "../../ui/screens/views/model/compose.js";
 import {
@@ -595,7 +595,7 @@ describe("an issue's initiative", () => {
       values: ["status:ACTIVE"],
     });
     const edited = row({ initiativeId: "i1", priority: "HIGH" });
-    const compose = (statuses: ReadonlyMap<string, string>) =>
+    const compose = (statuses: Record<string, string>) =>
       composeGroups({
         groups: [],
         overlays: new Map([[edited.id, { row: edited, expectHead: 9 }]]),
@@ -604,37 +604,50 @@ describe("an issue's initiative", () => {
         ordering: { field: "manual", direction: "asc" },
         showEmptyGroups: false,
         filterSets: [filter],
-        match: matchContext(workspace, WORKSPACE, new Date(), statuses),
+        match: matchContext(
+          {
+            ...workspace,
+            initiatives: new Map(
+              Object.entries(statuses).map(([id, status]) => [
+                id,
+                { title: id, status },
+              ]),
+            ),
+          },
+          WORKSPACE,
+          new Date(),
+        ),
         data: workspace,
         scope: { kind: "project", projectId: IY.id },
       }).flatMap((g) => g.rows.map((r) => r.id));
-    expect(compose(new Map())).toEqual([]);
-    expect(compose(new Map([["i1", "ACTIVE"]]))).toEqual([edited.id]);
+    expect(compose({})).toEqual([]);
+    expect(compose({ i1: "ACTIVE" })).toEqual([edited.id]);
   });
 
   // 06 "Live refresh"
-  it("reads every initiative's status from the initiatives index", async () => {
+  it("reads every initiative's name and status from the initiatives index", async () => {
     const api = new FakeInitiativesApi();
     api.rows = [
-      initiativeRow({ id: "i1", status: "ACTIVE" }),
-      initiativeRow({ id: "i2", status: "PLANNED" }),
+      initiativeRow({ id: "i1", title: "Launch", status: "ACTIVE" }),
+      initiativeRow({ id: "i2", title: "Platform", status: "PLANNED" }),
     ];
-    const { result } = renderHook(
-      () => useInitiativeStatuses("workspace-1", true),
-      {
-        wrapper: ({ children }: { children: ReactNode }) => (
-          <InitiativesApiProvider api={api}>{children}</InitiativesApiProvider>
-        ),
-      },
-    );
+    const { result } = renderHook(() => useInitiatives("workspace-1", true), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <InitiativesApiProvider api={api}>{children}</InitiativesApiProvider>
+      ),
+    });
     await waitFor(() =>
       expect([...(result.current ?? [])]).toEqual([
-        ["i1", "ACTIVE"],
-        ["i2", "PLANNED"],
+        ["i1", { title: "Launch", status: "ACTIVE" }],
+        ["i2", { title: "Platform", status: "PLANNED" }],
       ]),
     );
-    api.rows = [initiativeRow({ id: "i1", status: "COMPLETED" })];
+    api.rows = [
+      initiativeRow({ id: "i1", title: "Launch", status: "COMPLETED" }),
+    ];
     act(() => api.emit());
-    await waitFor(() => expect(result.current?.get("i1")).toBe("COMPLETED"));
+    await waitFor(() =>
+      expect(result.current?.get("i1")?.status).toBe("COMPLETED"),
+    );
   });
 });

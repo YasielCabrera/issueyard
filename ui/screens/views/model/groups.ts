@@ -192,11 +192,17 @@ export function describeGroup(
         .find((c) => c.id === value);
       return { ...base, label: cycle?.name ?? t("views.group.noCycle") };
     }
-    case "initiative":
+    case "initiative": {
+      if (value === "none")
+        return { ...base, label: t("views.group.noInitiative") };
+      const initiative = data.initiatives?.get(value);
       return {
         ...base,
-        label: value === "none" ? t("views.group.noInitiative") : value,
+        label:
+          initiative?.title ??
+          (data.initiatives ? t("views.group.deleted") : ""),
       };
+    }
     case "none":
       return { ...base, label: t("views.group.all"), droppable: false };
   }
