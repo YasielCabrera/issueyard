@@ -26,7 +26,7 @@ import type {
   MyAgents,
   PairingState,
 } from "./api.js";
-import { MyAgentsSettings } from "./my-agents.js";
+import { MyAgentsSettings, setupCommand } from "./my-agents.js";
 
 afterEach(() => {
   cleanup();
@@ -145,6 +145,8 @@ function fakeApi(initial: MyAgents, states: PairingState[] = []) {
       );
       return Promise.resolve();
     }),
+    incoming: () => Promise.resolve([]),
+    tailnet: () => Promise.reject(new IndexApiError("NOT_FOUND", "404")),
   } satisfies AgentsApi;
   return { api, calls };
 }
@@ -999,5 +1001,39 @@ describe("Account → Your agents", () => {
       }),
     );
     expect(api.reject).not.toHaveBeenCalled();
+  });
+});
+
+describe("other machines", () => {
+  it("shows the setup command when Tailscale Serve shares the app, and why not otherwise", async () => {
+    const serving = "http://alice-mac.tail1234.ts.net:7879";
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show({
+      ...api,
+      tailnet: () =>
+        Promise.resolve({
+          state: "running" as const,
+          dnsName: "alice-mac.tail1234.ts.net",
+          serving,
+          missing: [],
+        }),
+    });
+    expect((await screen.findByTestId("pair-command")).textContent).toBe(
+      setupCommand(serving, "claude"),
+    );
+    cleanup();
+    show({
+      ...api,
+      tailnet: () =>
+        Promise.resolve({
+          state: "stopped" as const,
+          dnsName: null,
+          serving: null,
+          missing: ["/api/issueyard"],
+        }),
+    });
+    expect(
+      await screen.findByText(t("settings.myAgents.tailnet.stopped")),
+    ).toBeTruthy();
   });
 });

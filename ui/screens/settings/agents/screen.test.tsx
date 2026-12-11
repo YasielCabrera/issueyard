@@ -27,6 +27,8 @@ function fakeApi() {
     approve: unused,
     grant: unused,
     revoke,
+    incoming: unused,
+    tailnet: unused,
   };
   return { api, revoke };
 }

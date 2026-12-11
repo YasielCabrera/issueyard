@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveLink } from "./flow.js";
+import { approveHint, approveLink } from "./flow.js";
 
 describe("the approval link of a pairing the bridge started", () => {
   const started = { code: "ABCDEFGHJK", connectUrl: null };
@@ -24,5 +24,21 @@ describe("the approval link of a pairing the bridge started", () => {
 
   it("is absent for a server whose app it can't name", () => {
     expect(approveLink("https://api.iy.acme.dev", started, "Agent")).toBe(null);
+  });
+});
+
+describe("the approval hint of a pairing the bridge started", () => {
+  const started = { code: "ABCDEFGHJK", link: null, host: "alice-mac" };
+
+  it("names the desktop for a request from a Tailscale device", () => {
+    expect(approveHint({ ...started, approval: "device" })).toBe(
+      "Approve the request in Issueyard on alice-mac.",
+    );
+  });
+
+  it("asks for the code otherwise", () => {
+    expect(approveHint({ ...started, approval: "code" })).toContain(
+      "enter ABCDEFGHJK",
+    );
   });
 });

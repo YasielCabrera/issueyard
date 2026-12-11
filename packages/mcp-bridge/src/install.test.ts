@@ -13,7 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeClient } from "../../../tests/harness/agents/fake-client.js";
-import { install } from "./install.js";
+import { install, spawnArgs } from "./install.js";
 
 const SERVER = {
   command: "/opt/node/bin/node",
@@ -91,5 +91,39 @@ describe("--install", () => {
     await expect(install("claude", "user", SERVER, dir)).rejects.toThrow(
       `Can't find claude on this machine. Add the server yourself: claude mcp add --scope user issueyard -- ${SERVER.command} ${SERVER.args.join(" ")}`,
     );
+  });
+});
+
+describe("starting a client's shim", () => {
+  it("quotes a .cmd target and a path with a space for the shell", () => {
+    expect(
+      spawnArgs("C:\\Program Files\\nodejs\\claude.cmd", [
+        "mcp",
+        "add",
+        "--",
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--workspace",
+        "<slug>",
+      ]),
+    ).toEqual({
+      file: '"C:\\Program Files\\nodejs\\claude.cmd"',
+      args: [
+        "mcp",
+        "add",
+        "--",
+        '"C:\\Program Files\\nodejs\\node.exe"',
+        "--workspace",
+        '"<slug>"',
+      ],
+      shell: true,
+    });
+  });
+
+  it("runs an executable as it is", () => {
+    expect(spawnArgs("/usr/bin/claude", ["a b"])).toEqual({
+      file: "/usr/bin/claude",
+      args: ["a b"],
+      shell: false,
+    });
   });
 });

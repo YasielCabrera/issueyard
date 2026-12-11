@@ -100,4 +100,22 @@ export const agentStrings = {
   "settings.myAgents.unknownWorkspace": "A workspace you can no longer open",
   "settings.myAgents.add": "Add to workspace",
   "settings.myAgents.loadFailed": "Your agents didn't load. {reason}",
+  "settings.myAgents.otherMachines": "Other machines",
+  "settings.myAgents.otherMachinesHint":
+    "Paste this in a terminal on another computer of your tailnet. Issueyard then asks you here to approve the agent.",
+  "settings.myAgents.otherMachinesClient": "Agent to set up",
+  "settings.myAgents.tailnet.unavailable":
+    "Tailscale isn't running on this computer, so other machines can't reach Issueyard.",
+  "settings.myAgents.tailnet.stopped":
+    "Tailscale is stopped on this computer. Start it to let other machines reach Issueyard.",
+  "settings.myAgents.tailnet.notServed":
+    "Tailscale Serve doesn't share Issueyard yet. Share {paths} of this app's Switchboard.",
+  "agentRequest.title": "{label} wants to act for you",
+  "agentRequest.device": "{device} · your Tailscale device · {os}",
+  "agentRequest.grant": "{access} · {projects} · {github}",
+  "agentRequest.githubOn": "GitHub posting on",
+  "agentRequest.githubOff": "GitHub posting off",
+  "agentRequest.days": "Key valid for {days}, until {date}",
+  "agentRequest.noWorkspace": "Choose a workspace the agent may work in.",
+  "agentRequest.changeAccess": "Change access",
 } as const;

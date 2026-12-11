@@ -28,7 +28,9 @@ describe("issueyard-mcp", () => {
       },
     );
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain("neither https nor 127.0.0.1");
+    expect(run.stderr).toContain(
+      "neither https, 127.0.0.1 nor a Tailscale name",
+    );
   });
 });
 

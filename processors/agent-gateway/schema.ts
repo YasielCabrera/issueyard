@@ -20,6 +20,7 @@ export interface AgentPairingsTable {
   id: string;
   label: string;
   member_address: string | null;
+  tailnet_device: Json | null;
   status: string;
 }
 

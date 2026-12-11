@@ -26,6 +26,7 @@ const COLUMNS: Record<(typeof TABLES)[number], string[]> = {
     "agent_id",
     "failed_fingerprints",
     "created_at",
+    "tailnet_device",
   ],
   agent_calls: [
     "id",

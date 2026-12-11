@@ -63,6 +63,27 @@ export type MyAgents = {
   agents: MyAgent[];
 };
 
+/** A pairing one of the owner's Tailscale devices started, which this app prompts for. */
+export type IncomingPairing = {
+  pairingId: string;
+  code: string;
+  label: string;
+  fingerprint: string;
+  client: string | null;
+  device: { name: string; os: string; dnsName: string };
+  expiresAt: string;
+};
+
+/** Whether other machines of the tailnet reach this Switchboard through Tailscale Serve. */
+export type TailnetStatus = {
+  state: "unavailable" | "stopped" | "running";
+  dnsName: string | null;
+  /** The URL Serve shares the API at, or null. */
+  serving: string | null;
+  /** Paths Serve still has to share for a remote bridge to work. */
+  missing: string[];
+};
+
 export interface AgentsApi {
   /** The member's agents and the workspaces they may grant them. */
   mine(): Promise<MyAgents>;
@@ -87,6 +108,10 @@ export interface AgentsApi {
   /** Adds the agent to a workspace, or changes what it may do there. */
   grant(agentId: string, grant: AgentGrant): Promise<void>;
   revoke(workspaceId: string, agentId: string): Promise<void>;
+  /** Pairings the owner's Tailscale devices started, or null where this server prompts for none. */
+  incoming(): Promise<IncomingPairing[] | null>;
+  /** NOT_FOUND off the desktop. */
+  tailnet(): Promise<TailnetStatus>;
 }
 
 const grantInput = (grant: AgentGrant) => ({
@@ -248,6 +273,20 @@ export function httpAgentsApi(options: {
         { agentId, grant: grantInput(grant) },
       );
     },
+    async incoming() {
+      try {
+        return await route<IncomingPairing[]>(
+          "agents/incoming-pairings",
+          undefined,
+          "NOT_FOUND",
+        );
+      } catch (error) {
+        if (error instanceof IndexApiError && error.code === "NOT_FOUND")
+          return null;
+        throw error;
+      }
+    },
+    tailnet: () => route("bridge/tailnet", undefined, "NOT_FOUND"),
     async revoke(workspaceId, agentId) {
       await graphql(
         "mutation ($workspaceId: PHID!, $agentId: OID!) { revokeAgent(workspaceId: $workspaceId, agentId: $agentId) }",

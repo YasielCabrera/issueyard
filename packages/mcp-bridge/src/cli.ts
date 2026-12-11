@@ -145,8 +145,9 @@ async function pair(
       code: started.code,
       expiresAt: started.expiresAt,
       approveUrl: started.link,
+      approval: started.approval,
     });
-    out.say(`Pairing code: ${started.code}`);
+    if (started.approval === "code") out.say(`Pairing code: ${started.code}`);
     out.say(approveHint(started));
   }
   out.emit({
@@ -158,7 +159,11 @@ async function pair(
     `This agent's key fingerprint is ${opened.fingerprint}. Check that Issueyard shows the same before you approve.`,
   );
   if (started?.link && flags["no-open"] !== true) openLink(started.link);
-  out.say("Waiting for approval in Issueyard (Settings → Your agents)…");
+  out.say(
+    started?.approval === "device"
+      ? "Waiting for approval in Issueyard…"
+      : "Waiting for approval in Issueyard (Settings → Your agents)…",
+  );
   const poll = await waitForApproval(url, opened.pairingId, {
     intervalMs: Number(text(flags, "poll-ms") ?? 2000),
   });

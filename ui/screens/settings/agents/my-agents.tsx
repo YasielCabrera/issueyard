@@ -44,6 +44,7 @@ import {
   type MyAgent,
   type MyAgents,
   type PairingState,
+  type TailnetStatus,
 } from "./api.js";
 
 const POLL_MS = 1000;
@@ -98,7 +99,7 @@ const grantOf = (grant: GrantState): AgentGrant => ({
   projectIds: grant.projectIds,
 });
 
-const newGrant = (workspaceId: string): AgentGrant => ({
+export const newGrant = (workspaceId: string): AgentGrant => ({
   workspaceId,
   access: "issues",
   mayPostToGitHub: false,
@@ -226,6 +227,18 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const [tailnet, setTailnet] = useState<TailnetStatus | null>(null);
+  useEffect(() => {
+    let current = true;
+    api?.tailnet().then(
+      (status) => current && setTailnet(status),
+      () => current && setTailnet(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api]);
 
   const waitingId = pairing?.step === "code" ? pairing.pairingId : undefined;
   useEffect(() => {
@@ -758,6 +771,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
             {t("settings.myAgents.empty")}
           </CompactEmpty>
         )}
+        {tailnet && <OtherMachines status={tailnet} />}
         {agents.length > 0 && (
           <ul className="flex flex-col">
             {agents.map((agent) => (
@@ -917,7 +931,7 @@ function AgentEntry(props: {
 }
 
 /** Access, projects and the GitHub switch of one grant. */
-function GrantControls(props: {
+export function GrantControls(props: {
   grant: AgentGrant;
   projects: GrantableWorkspace["projects"];
   onChange: (grant: AgentGrant) => void;
@@ -966,6 +980,67 @@ function GrantControls(props: {
   );
 }
 
+const SETUP_CLIENTS = [
+  ["claude", "Claude Code"],
+  ["codex", "Codex"],
+  ["cursor", "Cursor"],
+] as const;
+
+/** One command for PowerShell, cmd and a POSIX shell alike. */
+export const setupCommand = (serving: string, client: string) =>
+  `node -e "fetch('${serving}/api/issueyard/bridge/setup.mjs?client=${client}').then(r=>r.text()).then(s=>import('data:text/javascript,'+encodeURIComponent(s)))"`;
+
+function OtherMachines(props: { status: TailnetStatus }) {
+  const { status } = props;
+  const [client, setClient] = useState<string>("claude");
+  const reason =
+    status.state === "unavailable"
+      ? t("settings.myAgents.tailnet.unavailable")
+      : status.state === "stopped"
+        ? t("settings.myAgents.tailnet.stopped")
+        : !status.serving || status.missing.length > 0
+          ? t("settings.myAgents.tailnet.notServed", {
+              paths: workspaceList.format(status.missing),
+            })
+          : undefined;
+  return (
+    <div
+      role="group"
+      aria-label={t("settings.myAgents.otherMachines")}
+      className="flex flex-col gap-2 border-b border-border py-3 text-sm"
+    >
+      <span>{t("settings.myAgents.otherMachines")}</span>
+      {reason || !status.serving ? (
+        <span className="text-xs text-muted-foreground">{reason}</span>
+      ) : (
+        <>
+          <Select value={client} onValueChange={setClient}>
+            <SelectTrigger
+              aria-label={t("settings.myAgents.otherMachinesClient")}
+              className="w-40"
+              size="sm"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SETUP_CLIENTS.map(([value, name]) => (
+                <SelectItem key={value} value={value}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <PairCommand
+            label={t("settings.myAgents.otherMachinesHint")}
+            command={setupCommand(status.serving, client)}
+            bundled
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
 /** How long the copy button shows its check before it shows Copy again. */
 const COPIED_FOR_MS = 2000;
 
@@ -975,7 +1050,11 @@ const ICON_SWAP =
 const ICON_HIDDEN = "scale-50 opacity-0 blur-[2px]";
 
 /** The pair command with the code, and an icon inside it that copies it. */
-function PairCommand(props: { command: string; bundled: boolean }) {
+function PairCommand(props: {
+  command: string;
+  bundled: boolean;
+  label?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resetTimer.current), []);
@@ -988,7 +1067,7 @@ function PairCommand(props: { command: string; bundled: boolean }) {
   return (
     <>
       <span className="text-muted-foreground">
-        {t("settings.agents.command")}
+        {props.label ?? t("settings.agents.command")}
       </span>
       <div className="relative min-w-0">
         <code
@@ -1265,7 +1344,7 @@ function parseKeyDays(text: string): KeyDays | null {
   return days >= 1 && days <= MAX_KEY_DAYS ? days : null;
 }
 
-const keyDaysLabel = (days: KeyDays) =>
+export const keyDaysLabel = (days: KeyDays) =>
   days === 1
     ? t("settings.agents.keyDays.day")
     : days === 365
@@ -1273,7 +1352,7 @@ const keyDaysLabel = (days: KeyDays) =>
       : t("settings.agents.keyDays.days", { count: days });
 
 /** How long the agent's key stays valid: a preset, or a number of days. */
-function KeyDaysPicker(props: {
+export function KeyDaysPicker(props: {
   days: KeyDays | null;
   onChange: (days: KeyDays | null) => void;
 }) {

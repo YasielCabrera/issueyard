@@ -22,6 +22,7 @@ import {
   saveApproved,
   waitForApproval,
   type Approved,
+  type Started,
 } from "./flow.js";
 import { clientTools, type ToolSource } from "./serve.js";
 
@@ -62,13 +63,7 @@ export type PairingSettings = {
   settings?: ClientSettings;
 };
 
-type Waiting = {
-  status: "waiting";
-  code: string;
-  fingerprint: string;
-  link: string | null;
-  expiresAt: string;
-};
+type Waiting = Started & { status: "waiting"; fingerprint: string };
 
 type State =
   | { status: "idle" | "rejected" | "expired" }
@@ -158,11 +153,9 @@ export class PairingTools implements ToolSource {
     }
     const { started } = opened;
     this.#state = {
+      ...started,
       status: "waiting",
-      code: started.code,
       fingerprint: opened.fingerprint,
-      link: started.link,
-      expiresAt: started.expiresAt,
     };
     if (started.link && this.#settings.open) openLink(started.link);
     void waitForApproval(server, opened.pairingId, {
@@ -222,7 +215,7 @@ export class PairingTools implements ToolSource {
       case "waiting": {
         const text = [
           approveHint(state),
-          `Pairing code: ${state.code}`,
+          ...(state.approval === "code" ? [`Pairing code: ${state.code}`] : []),
           `Fingerprint: ${state.fingerprint}`,
           `Approve in Issueyard; check that it shows fingerprint ${state.fingerprint}. Issueyard's tools appear here once the pairing is approved.`,
         ].join("\n");
@@ -230,6 +223,7 @@ export class PairingTools implements ToolSource {
           content: [{ type: "text", text }],
           structuredContent: {
             status: "waiting",
+            approval: state.approval,
             link: state.link,
             code: state.code,
             fingerprint: state.fingerprint,

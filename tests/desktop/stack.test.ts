@@ -233,7 +233,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           "anonymous callers are rejected with a 401 before any subgraph, except on /health, /ready, /graphql/issueyard-public",
         );
         expect(log).toMatch(
-          /composition: 9 plugin\(s\) in order — issueyard-bootstrap, issueyard-attachment-guard, switchboard-attachments, switchboard-privacy, issueyard-reactor-writes, issueyard-origin-check, issueyard-agent-revocation, issueyard-protect-drives, issueyard-replica-reactor/,
+          /composition: 10 plugin\(s\) in order — issueyard-bootstrap, issueyard-attachment-guard, switchboard-attachments, switchboard-privacy, issueyard-reactor-writes, issueyard-origin-check, issueyard-agent-revocation, issueyard-protect-drives, issueyard-tailnet, issueyard-replica-reactor/,
         );
       });
 

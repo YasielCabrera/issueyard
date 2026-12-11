@@ -26,15 +26,21 @@ export function fingerprintOf(did: string): string {
 }
 
 /**
- * The package's API root on a server URL, which must be `https` or
- * `127.0.0.1` (14 §5). A bare origin uses `/api/issueyard`; a URL that
- * already names `/api/<package>` keeps it.
+ * The package's API root on a server URL, which must be `https`,
+ * `127.0.0.1`, or a Tailscale name under `.ts.net`, whose traffic the
+ * tailnet encrypts (14 §5). A bare `100.x` address is not a tailnet name. A
+ * bare origin uses `/api/issueyard`; a URL that already names
+ * `/api/<package>` keeps it.
  */
 export function apiBase(serverUrl: string): string {
   const url = new URL(serverUrl);
-  if (url.protocol !== "https:" && url.hostname !== "127.0.0.1")
+  if (
+    url.protocol !== "https:" &&
+    url.hostname !== "127.0.0.1" &&
+    !(url.protocol === "http:" && url.hostname.endsWith(".ts.net"))
+  )
     throw new Error(
-      `${serverUrl} is neither https nor 127.0.0.1. Pair only with a server you reach that way.`,
+      `${serverUrl} is neither https, 127.0.0.1 nor a Tailscale name (*.ts.net). Pair only with a server you reach that way.`,
     );
   const path = url.pathname.replace(/\/$/, "");
   return `${url.origin}${path.startsWith("/api/") ? path : "/api/issueyard"}`;
@@ -88,6 +94,8 @@ export type StartedPairing = {
   expiresAt: string;
   /** The hosted app's URL, where a member claims the code; null on a desktop. */
   connectUrl: string | null;
+  /** `device`: the desktop app shows the request itself, so nobody types the code. */
+  approval: "device" | "code";
 };
 
 /** `POST …/agents/pair/start`: opens a pairing with this key, for a member to claim with the code. */
@@ -112,6 +120,7 @@ export async function startPairing(
       code: body.code,
       expiresAt: body.expiresAt,
       connectUrl: body.connectUrl ?? null,
+      approval: body.approval === "device" ? "device" : "code",
     };
   return {
     status: response.status,
