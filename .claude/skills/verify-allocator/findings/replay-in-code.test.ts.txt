@@ -1,0 +1,194 @@
+/**
+ * The four findings of the allocator model, replayed against the real code.
+ * Each test passes while its finding is still in the code: the last
+ * expectation is the wrong outcome. SKILL.md "Known findings" says how to run it.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  ALICE,
+  ALICE_KEY,
+  fixture,
+} from "../../tests/harness/operations/fixtures.js";
+import {
+  ISSUE,
+  World,
+  openDb,
+} from "../../tests/harness/operations/allocator-world.js";
+import { down, up } from "./migrations.js";
+import { AllocatorService } from "./service.js";
+import * as store from "./store.js";
+
+function clockAt(start: number) {
+  const clock = { now: start };
+  return { clock, read: () => new Date(clock.now) };
+}
+
+/** Applies the queued dispatches to the documents and returns the stored operations, undelivered. */
+const storeDispatches = (world: any) =>
+  world.queue
+    .splice(0)
+    .map(({ documentId, action }: any) => world.apply(documentId, action));
+
+/** What recovery.ts readSnapshot reads: live documents only, no issue_keys rows. */
+const snapshot = (world: World) => ({
+  workspaces: [{ id: "w1", slug: "acme" }],
+  projects: [
+    ...new Set([
+      ...world.floors.keys(),
+      ...[...world.issues.values()].map((issue) => issue.projectId),
+    ]),
+  ].map((id) => ({
+    id,
+    workspaceId: "w1",
+    key: id,
+    numberFloor: world.floors.get(id) ?? 0,
+  })),
+  issues: [...world.issues].map(([id, issue]) => ({
+    id,
+    projectId: issue.projectId,
+    number: issue.number,
+    numberAssignedAt: new Date(0),
+    formerNumbers: issue.formerNumbers,
+  })),
+  deletedKeys: [],
+});
+
+describe("allocator model findings, in the code", () => {
+  it("F1: a deletion not yet in numberFloor when the tables are lost frees its number", async () => {
+    const handle = await openDb();
+    const world = new World();
+    const service = new AllocatorService(
+      handle,
+      world.dispatcher,
+      world.ownership,
+    );
+    for (const id of ["a", "b"]) {
+      await service.onOperations([world.create(id, "p1")]);
+      await world.drain(service);
+    }
+    expect(world.issues.get("b")!.number).toBe(2);
+    expect(world.floors.get("p1")).toBe(1);
+    // b is deleted; the allocator has not handled the DELETE_DOCUMENT yet.
+    world.issues.delete("b");
+    const deletion = fixture({
+      documentId: "b",
+      documentType: ISSUE,
+      type: "DELETE_DOCUMENT",
+      scope: "document",
+      input: { documentId: "b" },
+      signer: { address: ALICE, appKey: ALICE_KEY },
+    });
+    // The tables are lost and rebuilt from the documents.
+    await down(handle);
+    await up(handle);
+    await store.rebuild(handle, snapshot(world), new Date());
+    // The deletion arrives: markDeleted finds no row of b and raises no floor.
+    await service.onOperations([deletion]);
+    await world.drain(service);
+    expect(world.floors.get("p1")).toBe(1);
+    await service.onOperations([world.create("c", "p1")]);
+    await world.drain(service);
+    // c shows p1-2, the number the deleted b showed.
+    expect(world.issues.get("c")!.number).toBe(2);
+  });
+
+  it("F2: a number committed and not dispatched is lost with the tables, and the issue is never numbered", async () => {
+    const handle = await openDb();
+    const world = new World();
+    const time = clockAt(Date.UTC(2026, 0, 1));
+    const service = new AllocatorService(
+      handle,
+      world.dispatcher,
+      world.ownership,
+      time.read,
+    );
+    await service.onOperations([world.create("a", "p1")]);
+    await world.drain(service);
+    // takeNumber commits for x and the process stops before the dispatch.
+    const created = world.create("x", "p1");
+    await store.takeNumber(handle, "x", "p1", time.read(), created.operation.id);
+    // After the restart the INIT_ISSUE arrives again and finds its claim.
+    await service.onOperations([created]);
+    expect(world.queue).toEqual([]);
+    // Before the sweep's 60 seconds are over, the tables are lost and rebuilt.
+    await down(handle);
+    await up(handle);
+    await store.rebuild(handle, snapshot(world), new Date());
+    time.clock.now += 10 * 60_000;
+    expect(await service.sweep()).toEqual({ numbers: 0, floors: 0 });
+    await world.drain(service);
+    expect(world.issues.get("x")!.number).toBeNull();
+  });
+
+  it("F3: the sweep gives an issue that went A to B and back its first number again", async () => {
+    const handle = await openDb();
+    const world = new World();
+    const time = clockAt(Date.UTC(2026, 0, 1));
+    const service = new AllocatorService(
+      handle,
+      world.dispatcher,
+      world.ownership,
+      time.read,
+    );
+    await service.onOperations([world.create("t", "A")]);
+    // ASSIGN_NUMBER {1, A} is stored; the allocator has not received it back.
+    const first = storeDispatches(world);
+    expect(world.issues.get("t")).toMatchObject({ projectId: "A", number: 1 });
+    const toB = world.move("t", "B");
+    const toA = world.move("t", "A");
+    expect(world.issues.get("t")).toMatchObject({
+      projectId: "A",
+      number: null,
+    });
+    // Retry on the project's banner (the 60-second sweep does the same later).
+    time.clock.now += 1;
+    expect(await service.sweep({ projectId: "A", graceMs: 0 })).toMatchObject({
+      numbers: 1,
+    });
+    const second = storeDispatches(world);
+    await service.onOperations([...first, toB, toA, ...second]);
+    await world.drain(service);
+    // The issue shows A-1 again, and A-1 is also among its former numbers.
+    expect(world.issues.get("t")).toEqual({
+      projectId: "A",
+      number: 1,
+      formerNumbers: [{ projectId: "A", number: 1, reason: "MOVED" }],
+    });
+  });
+
+  it("F4: a move to B that arrives as a replay after the issue is back in A leaves it without a number", async () => {
+    const handle = await openDb();
+    const world = new World();
+    const time = clockAt(Date.UTC(2026, 0, 1));
+    const service = new AllocatorService(
+      handle,
+      world.dispatcher,
+      world.ownership,
+      time.read,
+    );
+    await service.onOperations([world.create("t", "A")]);
+    await world.drain(service);
+    expect(world.issues.get("t")).toMatchObject({ projectId: "A", number: 1 });
+    // Both moves are stored while the allocator is down.
+    const toB = world.move("t", "B");
+    const toA = world.move("t", "A");
+    // The catch-up after the restart carries the latest state (replayState "latest").
+    const latest = JSON.stringify({ global: world.issues.get("t") });
+    toB.context.resultingState = latest;
+    toA.context.resultingState = latest;
+    await service.onOperations([toB, toA]);
+    await world.drain(service);
+    time.clock.now += 10 * 60_000;
+    expect(await service.sweep()).toMatchObject({ numbers: 0 });
+    await world.drain(service);
+    // In A with no number, and the row of its old number is still ACTIVE.
+    expect(world.issues.get("t")).toMatchObject({
+      projectId: "A",
+      number: null,
+    });
+    expect(await store.lookupNumber(handle, "A", 1)).toMatchObject({
+      issue_id: "t",
+      state: "ACTIVE",
+    });
+  });
+});

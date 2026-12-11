@@ -1,0 +1,57 @@
+# The runs of scripts/check.sh, one per line:
+#
+#   name | group | expected | what TLC checks | overrides of Allocator.cfg
+#
+# group     check: must pass, small bounds, the default (~15 s). deep: must pass, wider
+#           bounds (--deep, ~4 min). finding: a known break of the current code (SKILL.md
+#           "Known findings"). mutant: a deliberately broken guard, which must fail.
+# expected  pass, or the invariant or property the run must break.
+# checks    invariants, or the one temporal property EveryIssueGetsItsNumber. That
+#           property runs under FairSpec, without SYMMETRY and CONSTRAINT.
+#
+# SAFE = NoTwoIssuesShareANumber NumberNeverGivenToAnotherIssue NoDuplicateToRepair TableConstraints
+
+replay                  | check | pass | SAFE | MaxReplays = 1; MaxCrashes = 0; MaxDeletes = 0; MaxLog = 4
+loss-anytime            | check | pass | NoTwoIssuesShareANumber TableConstraints | MaxRestores = 1; QuietLoss = FALSE; MaxCrashes = 0; MaxDeletes = 0
+two-instances           | check | pass | SAFE | Instances = {1, 2}; Projects = {A}; MaxMoves = 0; MaxCrashes = 0
+core                    | check | pass | SAFE | MaxCrashes = 0
+loss-quiet              | check | pass | SAFE ReturningIssueGetsANewNumber | MaxRestores = 1; Issues = {i1}; MaxMoves = 2; MaxSweeps = 0; MaxLog = 6; MaxNum = 4
+live-loss-quiet         | check | pass | EveryIssueGetsItsNumber | PoliteSweep = TRUE; MaxRestores = 1; MaxCrashes = 0
+crash-delete            | check | pass | SAFE | Issues = {i1}; MaxMoves = 1
+crash                   | check | pass | SAFE | MaxDeletes = 0; MaxMoves = 0
+live-crash              | check | pass | EveryIssueGetsItsNumber | PoliteSweep = TRUE; Issues = {i1}; MaxMoves = 1
+there-and-back          | check | pass | SAFE ReturningIssueGetsANewNumber | Issues = {i1}; MaxMoves = 2; MaxDeletes = 0; MaxSweeps = 0; MaxLog = 6; MaxNum = 4
+loss-quiet-two-issues   | check | pass | SAFE | MaxRestores = 1; Projects = {A}; MaxMoves = 0; MaxCrashes = 0
+live-there-and-back     | check | pass | EveryIssueGetsItsNumber | PoliteSweep = TRUE; Issues = {i1}; MaxMoves = 2; MaxCrashes = 0
+loss-after-delete       | check | pass | SAFE | MaxRestores = 1; Issues = {i1, i2, i3}; Projects = {A}; MaxMoves = 0; MaxCrashes = 0; MaxSweeps = 0
+loss-after-move-back    | check | pass | SAFE ReturningIssueGetsANewNumber | MaxRestores = 1; MaxMoves = 2; MaxCrashes = 0; MaxSweeps = 0; MaxDeletes = 0; MaxLog = 6; MaxNum = 4
+
+deep-core                | deep  | pass | SAFE |
+deep-there-and-back      | deep  | pass | SAFE | MaxMoves = 2; MaxDeletes = 0; MaxLog = 6; MaxNum = 4
+deep-replay              | deep  | pass | SAFE | MaxReplays = 1; MaxCrashes = 0
+deep-two-instances       | deep  | pass | SAFE | Instances = {1, 2}; Projects = {A}; MaxMoves = 0
+deep-two-instances-moves | deep  | pass | SAFE ReturningIssueGetsANewNumber | Instances = {1, 2}; Issues = {i1}; MaxMoves = 2; MaxSweeps = 0; MaxLog = 6; MaxNum = 4
+deep-no-sweep            | deep  | pass | SAFE ReturningIssueGetsANewNumber | MaxMoves = 2; MaxSweeps = 0; MaxLog = 6; MaxNum = 4
+deep-no-sweep-replay     | deep  | pass | SAFE ReturningIssueGetsANewNumber | MaxMoves = 2; MaxDeletes = 0; MaxSweeps = 0; MaxCrashes = 0; MaxReplays = 1; MaxLog = 6; MaxNum = 4
+deep-loss-quiet          | deep  | pass | SAFE ReturningIssueGetsANewNumber | MaxRestores = 1; MaxMoves = 2; MaxSweeps = 0; MaxLog = 6; MaxNum = 4
+deep-loss-quiet-three-issues| deep  | pass | SAFE | MaxRestores = 1; Issues = {i1, i2, i3}; Projects = {A}; MaxMoves = 0
+deep-loss-anytime-no-deletion| deep  | pass | SAFE | MaxRestores = 1; QuietLoss = FALSE; MaxCrashes = 0; MaxMoves = 2; MaxDeletes = 0; MaxLog = 6; MaxNum = 4
+deep-loss-anytime        | deep  | pass | NoTwoIssuesShareANumber TableConstraints | MaxRestores = 1; QuietLoss = FALSE; MaxCrashes = 0
+deep-live                | deep  | pass | EveryIssueGetsItsNumber | PoliteSweep = TRUE
+deep-live-there-and-back | deep  | pass | EveryIssueGetsItsNumber | PoliteSweep = TRUE; Issues = {i1}; MaxMoves = 2; MaxCrashes = 0
+deep-live-loss-quiet     | deep  | pass | EveryIssueGetsItsNumber | PoliteSweep = TRUE; MaxRestores = 1; MaxCrashes = 0
+
+finding-1-deleted-number-given-again     | finding | NumberNeverGivenToAnotherIssue | NumberNeverGivenToAnotherIssue | MaxRestores = 1; QuietLoss = FALSE; MaxCrashes = 0; MaxSweeps = 0
+finding-2-waiting-issue-never-numbered   | finding | EveryIssueGetsItsNumber | EveryIssueGetsItsNumber | PoliteSweep = TRUE; MaxRestores = 1; QuietLoss = FALSE; Issues = {i1}; Projects = {A}; MaxMoves = 0; MaxDeletes = 0
+finding-3-first-number-comes-back        | finding | ReturningIssueGetsANewNumber | ReturningIssueGetsANewNumber | MaxMoves = 2; MaxDeletes = 0; MaxCrashes = 0; MaxLog = 6; MaxNum = 4
+finding-4-returned-issue-never-numbered  | finding | EveryIssueGetsItsNumber | EveryIssueGetsItsNumber | PoliteSweep = TRUE; Issues = {i1}; MaxMoves = 2; MaxDeletes = 0
+
+mutant-assign-without-project-check   | mutant | NoTwoIssuesShareANumber | NoTwoIssuesShareANumber | AssignChecksProject = FALSE
+mutant-delete-without-floor           | mutant | NumberNeverGivenToAnotherIssue | NumberNeverGivenToAnotherIssue | DeleteRaisesFloor = FALSE; MaxRestores = 1; Issues = {i1, i2, i3}; Projects = {A}; MaxMoves = 0; MaxCrashes = 0; MaxSweeps = 0
+mutant-rebuild-without-number-floor   | mutant | NumberNeverGivenToAnotherIssue | NumberNeverGivenToAnotherIssue | RebuildReadsNumberFloor = FALSE; MaxRestores = 1; Projects = {A}; MaxMoves = 0; MaxCrashes = 0
+mutant-rebuild-without-former-numbers | mutant | ReturningIssueGetsANewNumber | ReturningIssueGetsANewNumber | RebuildReadsFormerNumbers = FALSE; MaxRestores = 1; MaxMoves = 2; MaxCrashes = 0; MaxSweeps = 0; MaxDeletes = 0; MaxLog = 6; MaxNum = 4
+mutant-move-without-former-number     | mutant | ReturningIssueGetsANewNumber | ReturningIssueGetsANewNumber | MoveKeepsFormerNumber = FALSE; MaxRestores = 1; MaxMoves = 2; MaxCrashes = 0; MaxSweeps = 0; MaxDeletes = 0; MaxLog = 6; MaxNum = 4
+mutant-assign-without-project-check-2 | mutant | NoDuplicateToRepair | NoDuplicateToRepair | AssignChecksProject = FALSE; MaxRestores = 1; MaxMoves = 2; MaxCrashes = 0; MaxSweeps = 0; MaxDeletes = 0; MaxLog = 6; MaxNum = 4
+mutant-take-without-active-row-key    | mutant | TableConstraints | TableConstraints | TakeLooksUpActiveRow = FALSE; ActiveRowIndexIsUnique = FALSE; MaxMoves = 2; MaxDeletes = 0; MaxSweeps = 0; MaxLog = 6; MaxNum = 4
+mutant-sweep-without-numbers          | mutant | EveryIssueGetsItsNumber | EveryIssueGetsItsNumber | SweepRepeatsNumbers = FALSE; PoliteSweep = TRUE; Issues = {i1}; Projects = {A}; MaxMoves = 0; MaxDeletes = 0
+mutant-move-without-moved-out         | mutant | EveryIssueGetsItsNumber | EveryIssueGetsItsNumber | MoveMarksMovedOut = FALSE; PoliteSweep = TRUE; Issues = {i1}; MaxMoves = 2; MaxDeletes = 0; MaxCrashes = 0
