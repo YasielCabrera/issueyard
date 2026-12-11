@@ -280,7 +280,7 @@ function RequestDialog(props: {
               <span className="flex items-center gap-2 text-foreground">
                 <ShieldCheck
                   aria-hidden
-                  className="size-4 shrink-0 text-emerald-600"
+                  className="size-4 shrink-0 text-muted-foreground"
                 />
                 {deviceLine(request)}
               </span>
