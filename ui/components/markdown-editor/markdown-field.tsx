@@ -11,8 +11,10 @@ import {
   AttachmentThumb,
   AttachmentViewer,
   isImage,
+  isPreviewable,
   type ShownAttachment,
 } from "../../screens/issue/attachment-viewer.js";
+import { HtmlThumbnail } from "../../screens/issue/html-frame.js";
 import type { MarkdownContext } from "../../screens/issue/markdown.js";
 import {
   MentionTextarea,
@@ -165,7 +167,7 @@ function ReferencedAttachments(props: {
 }) {
   const [viewing, setViewing] = useState<number | null>(null);
   if (props.attachments.length === 0) return null;
-  const images = props.attachments.filter(isImage);
+  const previewable = props.attachments.filter(isPreviewable);
   return (
     <>
       <ul
@@ -174,7 +176,7 @@ function ReferencedAttachments(props: {
       >
         {props.attachments.map((attachment) => (
           <li key={attachment.ref} data-referenced={attachment.name}>
-            {isImage(attachment) ? (
+            {isPreviewable(attachment) ? (
               <button
                 type="button"
                 title={attachment.name}
@@ -182,13 +184,21 @@ function ReferencedAttachments(props: {
                   name: attachment.name,
                 })}
                 className="block cursor-zoom-in rounded-sm outline-none ring-1 ring-border hover:ring-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                onClick={() => setViewing(images.indexOf(attachment))}
+                onClick={() => setViewing(previewable.indexOf(attachment))}
               >
-                <AttachmentThumb
-                  documentId={props.documentId}
-                  attachment={attachment}
-                  className="h-16 w-24"
-                />
+                {isImage(attachment) ? (
+                  <AttachmentThumb
+                    documentId={props.documentId}
+                    attachment={attachment}
+                    className="h-16 w-24"
+                  />
+                ) : (
+                  <HtmlThumbnail
+                    documentId={props.documentId}
+                    attachment={attachment}
+                    className="h-16 w-24"
+                  />
+                )}
               </button>
             ) : (
               <span
@@ -206,7 +216,7 @@ function ReferencedAttachments(props: {
       </ul>
       <AttachmentViewer
         documentId={props.documentId}
-        images={images}
+        items={previewable}
         index={viewing}
         onIndex={setViewing}
       />

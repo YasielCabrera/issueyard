@@ -1225,6 +1225,8 @@ describe("result shapes", () => {
   });
 
   // AC 10-43
+  // AC 07-20
+  // AC 10-62
   it("take a status by name, number a new issue, carry a plan's attachment in one call and list the labels an unknown one misses", async () => {
     const created = structured<
       WriteResult & { issue: { numberPending: boolean } }
@@ -1267,6 +1269,39 @@ describe("result shapes", () => {
     expect(read.attachments?.map((entry) => entry.name)).toEqual([
       "diagram.png",
     ]);
+
+    // An HTML page is declared text/html, so Connect renders its embed (07-20).
+    const page = new TextEncoder().encode("<!doctype html><h1>Report</h1>");
+    const pageHash = createHash("sha256").update(page).digest("hex");
+    const pagePath = join(
+      mkdtempSync(join(tmpdir(), "iy-plan-")),
+      "report.html",
+    );
+    writeFileSync(pagePath, page);
+    const report = structured<{ plan: { id: string }; failed: unknown[] }>(
+      await agent.client.callTool("iy_plan_create", {
+        issue: created.ref,
+        title: "With a report",
+        body: "![report](attachment-alias://report)",
+        attachments: [{ path: pagePath, alias: "report" }],
+      }),
+    );
+    expect(report.failed).toEqual([]);
+    const withPage = await globalState<{
+      attachments: { ref: string; name: string; mimeType: string }[];
+    }>(created.id);
+    expect(withPage.attachments).toContainEqual(
+      expect.objectContaining({
+        ref: `attachment://v1:${pageHash}`,
+        name: "report.html",
+        mimeType: "text/html",
+      }),
+    );
+    expect(
+      structured<PlanView>(
+        await agent.client.callTool("iy_plan_get", { plan: report.plan.id }),
+      ).plan.body,
+    ).toBe(`![report](attachment://v1:${pageHash})`);
 
     await agent.client.callTool("iy_label_create", {
       project: "IY",

@@ -3,9 +3,11 @@ import { TriangleAlert } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   useSyncExternalStore,
+  type Ref,
 } from "react";
 import { toast } from "sonner";
 import { MarkdownField } from "../../components/markdown-editor/markdown-field.js";
@@ -22,6 +24,12 @@ import {
   attachmentCandidates,
   useMentionCandidates,
 } from "./mention-picker.js";
+
+/** What the page asks of the description editor. */
+export type DescriptionHandle = {
+  /** Adds `markdown` as a paragraph at the end and autosaves; false past the limit. */
+  append(markdown: string): boolean;
+};
 
 export const AUTOSAVE_MS = 800;
 export const DESCRIPTION_MAX = 100_000;
@@ -45,6 +53,8 @@ export function DescriptionEditor(props: {
   onNote?: (note: SaveNote) => void;
   /** Turns files into Markdown to insert; empty when they were only attached. */
   onFiles?: (files: File[]) => Promise<string[]>;
+  /** What the Attachments section's "Add to description" calls. */
+  handle?: Ref<DescriptionHandle>;
 }) {
   const clock = props.clock ?? systemClock;
   const remote = props.issue.state.global;
@@ -179,6 +189,16 @@ export function DescriptionEditor(props: {
     timer.current?.();
     timer.current = clock.after(AUTOSAVE_MS, () => void save());
   };
+
+  useImperativeHandle(props.handle, () => ({
+    append(markdown) {
+      const current = latest.current.trimEnd();
+      const next = current ? `${current}\n\n${markdown}\n` : `${markdown}\n`;
+      if (next.length > DESCRIPTION_MAX) return false;
+      schedule(next);
+      return true;
+    },
+  }));
 
   useEffect(() => {
     const hidden = () => {

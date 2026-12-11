@@ -16,6 +16,7 @@ import { errorCodeOf } from "../../lib/errors.js";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { journal } from "../issue/journal.js";
+import { attachmentCandidates } from "../issue/mention-picker.js";
 import type { MarkdownContext } from "../issue/markdown.js";
 
 export const AUTOSAVE_MS = 800;
@@ -214,6 +215,10 @@ export function PlanBodyEditor(props: {
         onChange={schedule}
         context={props.context}
         ariaLabel={t("plan.body.label")}
+        candidates={attachmentCandidates(
+          props.context.issueId,
+          props.context.attachments,
+        )}
         maxLength={BODY_MAX}
         onBlur={() => void save()}
         onFiles={props.onFiles}

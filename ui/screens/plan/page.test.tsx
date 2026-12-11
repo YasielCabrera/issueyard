@@ -10,6 +10,7 @@ import { Plan } from "document-models/plan";
 import { Issue } from "document-models/issue";
 import { Workspace } from "document-models/workspace";
 import { planThreads, type PlanAnchor } from "@issueyard/plan-anchors";
+import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ActivityRow, PlanRevision } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
@@ -381,6 +382,55 @@ describe("plans on the issue", () => {
     return { ws, iy, tk: tkWithFile, used };
   }
 
+  /** Picks Remove from a card's "⋯" menu. */
+  async function removeFrom(card: HTMLElement) {
+    await userEvent.click(
+      within(card).getByRole("button", {
+        name: t("issue.attachment.actions", { name: "design.png" }),
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", {
+        name: t("issue.attachment.removeItem"),
+      }),
+    );
+  }
+
+  // AC 05-40
+  it("adds a file to the end of the description from its card's menu", async () => {
+    const { ws, iy, tk } = withFile();
+    const h = renderIssue({ issue: tk, projects: [iy], workspace: ws });
+    const card = await screen
+      .findByText("design.png")
+      .then((n) => n.closest("li")!);
+    expect(card.getAttribute("draggable")).toBe("true");
+    await userEvent.click(
+      within(card).getByRole("button", {
+        name: t("issue.attachment.actions", { name: "design.png" }),
+      }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual([
+      t("issue.attachment.addToDescription"),
+      t("issue.attachment.copyMarkdown"),
+      t("issue.attachment.downloadItem"),
+      t("issue.attachment.removeItem"),
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", {
+        name: t("issue.attachment.addToDescription"),
+      }),
+    );
+    await waitFor(
+      () =>
+        expect(h.issue().state.global.description).toBe(
+          `![design.png](${REF})\n`,
+        ),
+      { timeout: 3000 },
+    );
+  });
+
   // AC 07-15
   it("refuses to remove a file a plan uses, and a deleted plan leaves the file removable on the issue", async () => {
     const { ws, iy, tk, used } = withFile();
@@ -396,7 +446,7 @@ describe("plans on the issue", () => {
     expect(card.querySelector("[data-used-by]")?.textContent).toBe(
       "Used by IY-42/P1",
     );
-    fireEvent.click(within(card).getByLabelText(/Remove design.png/));
+    await removeFrom(card);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(h.dispatched.map((d) => d.action.type)).not.toContain(
       "REMOVE_ATTACHMENT",
@@ -416,7 +466,7 @@ describe("plans on the issue", () => {
     expect(after.issue().state.global.attachments.map((a) => a.ref)).toEqual([
       REF,
     ]);
-    fireEvent.click(within(left).getByLabelText(/Remove design.png/));
+    await removeFrom(left);
     fireEvent.click(
       await screen.findByText(t("issue.attachment.removeConfirm")),
     );

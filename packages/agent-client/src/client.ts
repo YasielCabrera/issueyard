@@ -193,6 +193,8 @@ const MEDIA_TYPES: Record<string, string> = {
   ".md": "text/markdown",
   ".csv": "text/csv",
   ".json": "application/json",
+  ".html": "text/html",
+  ".htm": "text/html",
   ".log": "text/plain",
   ".zip": "application/zip",
   ".mp4": "video/mp4",
