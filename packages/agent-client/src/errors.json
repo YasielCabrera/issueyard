@@ -528,10 +528,13 @@
         "INIT_VIEW",
         "SET_VIEW_ICON",
         "INIT_DASHBOARD",
-        "SET_DASHBOARD_DETAILS"
+        "SET_DASHBOARD_DETAILS",
+        "SET_WORKSPACE_APPEARANCE",
+        "SET_PROJECT_DETAILS",
+        "createProject"
       ],
       "sentence": {
-        "en": "Pick one of the offered icons."
+        "en": "This icon can't be used. Pick one of the offered icons, or for a workspace or project, a smaller image."
       }
     },
     {

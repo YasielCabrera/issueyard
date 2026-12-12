@@ -256,6 +256,29 @@ jobs:
           pattern: desktop-*
           path: artifacts
 
+      # The app lists a feed's `notes` beside its update button. They are the
+      # titles of the pull requests GitHub lists for this release, without
+      # the author and link. Only the installers are signed, so changing a
+      # feed breaks no signature.
+      - name: Write the release notes into the feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          notes="$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+              -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" --jq .body \
+            | sed -n 's/^\* \(.*\) by @[^ ]* in https:.*$/- \1/p')"
+          if [[ -z "$notes" ]]; then
+            echo "::warning::GitHub listed no pull requests for v$VERSION; the feeds carry no notes."
+            exit 0
+          fi
+          printf '%s\n' "$notes"
+          for feed in artifacts/*/latest-*.json; do
+            jq --arg notes "$notes" '.notes = $notes' "$feed" > "$feed.tmp"
+            mv "$feed.tmp" "$feed"
+          done
+
       # Not a draft: the updater reads releases/latest/download/, which only
       # a published release answers. The tag targets the commit that was
       # built, not wherever the branch moved during the build.

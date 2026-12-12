@@ -1,3 +1,4 @@
+import { isImageIcon } from "../../document-models/shared/rules.js";
 import { cn } from "../lib/utils.js";
 
 /** Black or white, whichever reads better on the hex color `background`. */
@@ -17,8 +18,9 @@ export function textOn(background: string): "#000" | "#fff" {
 }
 
 /**
- * A workspace's or project's tile (12 §4.1): its icon, else `fallback`, on
- * its color. Without a color, `className` gives the tile its tone.
+ * A workspace's or project's tile (12 §4.1): its logo, else its icon or
+ * `fallback` on its color. Without a color, `className` gives the tile its
+ * tone; a logo without one sits on no background.
  */
 export function Tile(props: {
   icon: string | null | undefined;
@@ -26,12 +28,14 @@ export function Tile(props: {
   fallback: string;
   className?: string;
 }) {
+  const logo = props.icon && isImageIcon(props.icon) ? props.icon : null;
   return (
     <span
       aria-hidden
       className={cn(
         "flex shrink-0 items-center justify-center",
         props.className,
+        logo && "overflow-hidden bg-transparent",
       )}
       style={
         props.color
@@ -39,7 +43,16 @@ export function Tile(props: {
           : undefined
       }
     >
-      {props.icon || props.fallback}
+      {logo ? (
+        <img
+          src={logo}
+          alt=""
+          draggable={false}
+          className="size-full object-contain"
+        />
+      ) : (
+        props.icon || props.fallback
+      )}
     </span>
   );
 }

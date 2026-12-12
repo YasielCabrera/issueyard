@@ -2,7 +2,9 @@ import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { useState } from "react";
+import { isImageIcon } from "../../../document-models/shared/rules.js";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
+import { LogoPicker, LogoPreview } from "../../components/logo-picker.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -67,7 +69,7 @@ export function ProjectGeneralRoute() {
 
 /**
  * Project → General (12 §5.9): name, key (editable until the first issue
- * is numbered), description, icon and color, lead, access, and Archive
+ * is numbered), description, icon or logo and color, lead, access, and Archive
  * project in the last group.
  */
 export function ProjectGeneral(props: {
@@ -84,21 +86,14 @@ export function ProjectGeneral(props: {
   const p = props.project.state.global;
   const canEdit = atLeast(props.role, "admin");
   const keyFixed = p.numberFloor > 0;
+  const logo = !!p.icon && isImageIcon(p.icon);
   const details = (
     patch: Partial<Parameters<typeof Project.actions.setProjectDetails>[0]>,
   ) =>
     save(() =>
       dispatchAsync(
         props.dispatch,
-        Project.actions.setProjectDetails({
-          name: p.name,
-          description: p.description,
-          icon: p.icon,
-          color: p.color,
-          leadAddress: p.leadAddress,
-          ...patch,
-          at: at(),
-        }),
+        Project.actions.setProjectDetails({ ...patch, at: at() }),
       ),
     );
   return (
@@ -173,14 +168,23 @@ export function ProjectGeneral(props: {
           htmlFor="project-icon"
         >
           <div className="flex items-center gap-2">
-            <CommitInput
-              id="project-icon"
-              value={p.icon ?? ""}
-              maxLength={2}
-              allowEmpty
+            {logo ? (
+              <LogoPreview icon={p.icon!} color={p.color} />
+            ) : (
+              <CommitInput
+                id="project-icon"
+                value={p.icon ?? ""}
+                maxLength={2}
+                allowEmpty
+                disabled={!canEdit}
+                placeholder={(p.key ?? "").slice(0, 2)}
+                onCommit={(icon) => void details({ icon: icon || null })}
+              />
+            )}
+            <LogoPicker
+              hasLogo={logo}
               disabled={!canEdit}
-              placeholder={(p.key ?? "").slice(0, 2)}
-              onCommit={(icon) => void details({ icon: icon || null })}
+              onChange={(icon) => void details({ icon })}
             />
             <ColorInput
               label={t("settings.project.color")}

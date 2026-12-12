@@ -1,7 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useDispatch } from "../../lib/reactor.js";
 import { Workspace } from "document-models/workspace";
+import { isImageIcon } from "../../../document-models/shared/rules.js";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
+import { LogoPicker, LogoPreview } from "../../components/logo-picker.js";
 import {
   Select,
   SelectContent,
@@ -50,7 +52,7 @@ export function WorkspaceGeneralRoute() {
   );
 }
 
-/** Workspace → General (12 §5.9): name, slug, icon and color, default project, and leaving or deleting. */
+/** Workspace → General (12 §5.9): name, slug, icon or logo and color, default project, and leaving or deleting. */
 export function WorkspaceGeneral(props: {
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
@@ -66,6 +68,9 @@ export function WorkspaceGeneral(props: {
   const canEdit = atLeast(props.role, "admin");
   const run = (action: WorkspaceAction) =>
     save(() => dispatchAsync(props.dispatch, action));
+  const logo = !!ws.icon && isImageIcon(ws.icon);
+  const appearance = (icon: string | null) =>
+    void run(Workspace.actions.setWorkspaceAppearance({ icon, at: at() }));
   return (
     <SettingsPage
       title={t("settings.general")}
@@ -105,22 +110,23 @@ export function WorkspaceGeneral(props: {
           htmlFor="ws-icon"
         >
           <div className="flex items-center gap-2">
-            <CommitInput
-              id="ws-icon"
-              value={ws.icon ?? ""}
-              maxLength={2}
-              allowEmpty
+            {logo ? (
+              <LogoPreview icon={ws.icon!} color={ws.color} />
+            ) : (
+              <CommitInput
+                id="ws-icon"
+                value={ws.icon ?? ""}
+                maxLength={2}
+                allowEmpty
+                disabled={!canEdit}
+                placeholder={ws.name.slice(0, 1).toUpperCase()}
+                onCommit={(icon) => appearance(icon || null)}
+              />
+            )}
+            <LogoPicker
+              hasLogo={logo}
               disabled={!canEdit}
-              placeholder={ws.name.slice(0, 1).toUpperCase()}
-              onCommit={(icon) =>
-                void run(
-                  Workspace.actions.setWorkspaceAppearance({
-                    icon: icon || null,
-                    color: ws.color,
-                    at: at(),
-                  }),
-                )
-              }
+              onChange={appearance}
             />
             <ColorInput
               label={t("settings.workspace.color")}
@@ -129,7 +135,6 @@ export function WorkspaceGeneral(props: {
               onCommit={(color) =>
                 void run(
                   Workspace.actions.setWorkspaceAppearance({
-                    icon: ws.icon,
                     color,
                     at: at(),
                   }),

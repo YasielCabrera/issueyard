@@ -75,3 +75,12 @@ export function downloadPercent(view: UpdateView): number | null {
   if (view.state !== "downloading" || !view.total) return null;
   return Math.min(100, Math.round((view.received / view.total) * 100));
 }
+
+/** A release's notes as the sidebar lists them: one entry per bullet or line. */
+export function noteLines(notes: string | null): string[] {
+  if (!notes) return [];
+  return notes
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").trim())
+    .filter((line) => line !== "" && !line.startsWith("#"));
+}

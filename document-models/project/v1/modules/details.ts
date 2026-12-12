@@ -2,6 +2,7 @@ import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import {
   isHexColor,
+  isTileIcon,
   normalizeAddress,
   trimmedLengthWithin,
 } from "../../../shared/rules.js";
@@ -85,6 +86,7 @@ export const projectDetails = projectModel.module("details", {
         NameInvalid: { code: "NAME_INVALID" },
         DescriptionTooLong: { code: "DESCRIPTION_TOO_LONG" },
         ColorInvalid: { code: "COLOR_INVALID" },
+        IconInvalid: { code: "ICON_INVALID" },
       },
       reduce(state, input, { errors }) {
         if (
@@ -98,6 +100,9 @@ export const projectDetails = projectModel.module("details", {
         }
         if (input.color != null && !isHexColor(input.color)) {
           throw new errors.ColorInvalid();
+        }
+        if (input.icon != null && !isTileIcon(input.icon)) {
+          throw new errors.IconInvalid();
         }
         if (input.name != null) state.name = input.name.trim();
         if (input.description !== undefined) {

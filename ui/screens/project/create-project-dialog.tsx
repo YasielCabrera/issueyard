@@ -8,6 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.js";
+import { isImageIcon } from "../../../document-models/shared/rules.js";
+import { LogoPicker, LogoPreview } from "../../components/logo-picker.js";
 import { Input } from "../../components/ui/input.js";
 import { Label } from "../../components/ui/label.js";
 import { Switch } from "../../components/ui/switch.js";
@@ -21,7 +23,7 @@ import { keyFromName, keyProblem } from "./project-key.js";
 const DEFAULT_COLOR = "#6b7280";
 
 /**
- * Create project (12 §5.9): name, key, icon and color as in project
+ * Create project (12 §5.9): name, key, icon or logo and color as in project
  * settings, and the Restricted switch, which trusted-team mode doesn't offer
  * (04 "Project restriction").
  */
@@ -45,6 +47,7 @@ export function CreateProjectDialog(props: {
     code: string;
   }>();
   const shownKey = keyEdited ? key : keyFromName(name);
+  const logo = isImageIcon(icon);
   const problem = shownKey === "" ? null : keyProblem(shownKey);
   const canSubmit =
     !!props.api &&
@@ -151,12 +154,20 @@ export function CreateProjectDialog(props: {
               {t("settings.project.appearance")}
             </Label>
             <div className="flex items-center gap-2">
-              <Input
-                id="project-icon"
-                maxLength={2}
-                value={icon}
-                placeholder={shownKey.slice(0, 2)}
-                onChange={(e) => setIcon(e.target.value)}
+              {logo ? (
+                <LogoPreview icon={icon} color={color} />
+              ) : (
+                <Input
+                  id="project-icon"
+                  maxLength={2}
+                  value={icon}
+                  placeholder={shownKey.slice(0, 2)}
+                  onChange={(e) => setIcon(e.target.value)}
+                />
+              )}
+              <LogoPicker
+                hasLogo={logo}
+                onChange={(next) => setIcon(next ?? "")}
               />
               <input
                 type="color"

@@ -78,7 +78,7 @@ const ROLE_LABEL: Record<Role, MessageKey> = {
   guest: "role.guest",
 };
 
-/** A workspace's tile (12 §4.1): its icon on its color, else its first letter. */
+/** A workspace's tile (12 §4.1): its logo, else its icon or first letter on its color. */
 function WorkspaceTile(props: {
   name: string;
   icon?: string | null;
@@ -226,7 +226,22 @@ function SwitcherBody(props: {
                 onFocus={() => setHighlighted(membership.driveId)}
                 onClick={() => openWorkspace(membership)}
               >
-                <WorkspaceTile name={membership.name} />
+                {membership.driveId === current?.driveId ? (
+                  <WorkspaceTile
+                    name={membership.name}
+                    icon={current.workspace.state.global.icon}
+                    color={current.workspace.state.global.color}
+                  />
+                ) : attached.has(membership.driveId) ? (
+                  <Suspense fallback={<WorkspaceTile name={membership.name} />}>
+                    <AttachedTile
+                      driveId={membership.driveId}
+                      name={membership.name}
+                    />
+                  </Suspense>
+                ) : (
+                  <WorkspaceTile name={membership.name} />
+                )}
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {membership.name}
                 </span>
@@ -277,6 +292,14 @@ function RoleLabel(props: { role: Role | null }) {
     <span className="shrink-0 text-xs text-muted-foreground">
       {t(ROLE_LABEL[props.role])}
     </span>
+  );
+}
+
+/** The tile of a workspace this Connect attached, read from its document. */
+function AttachedTile(props: { driveId: string; name: string }) {
+  const state = useWorkspaceSummary(props.driveId)?.workspace.state.global;
+  return (
+    <WorkspaceTile name={props.name} icon={state?.icon} color={state?.color} />
   );
 }
 
