@@ -15,7 +15,7 @@ import {
   createDriveInConnect,
   driveInConnect,
 } from "./connect-reactor.js";
-import { approveHostKey, expect, signIn, test } from "./fixture.js";
+import { approveHostKey, expect, giveName, signIn, test } from "./fixture.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "host-key" } });
 
@@ -66,6 +66,7 @@ test(
 
     // The approval: the console page the link opens, with the owner's wallet.
     await approveHostKey(page, "owner");
+    await giveName(page, "owner");
     await expect(page.getByText(t("onboarding.workspace.title"))).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("host-key-done.png") });
     expect(desktop.renown.consoleApprovals).toEqual([

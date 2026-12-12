@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../../document-models/shared/handles.js";
 import { useEffect, useState } from "react";
 import { Button } from "../../../components/ui/button.js";
 import type { Role, WorkspaceDocument } from "../../../lib/workspace.js";
@@ -45,7 +46,7 @@ export function AgentsSettings(props: AgentsSettingsProps) {
     const member = global.members.find(
       (entry) => entry.address === address.toLowerCase(),
     );
-    return member?.displayName || member?.handle || address;
+    return member ? memberLabel(member) : address;
   };
   const admin = props.role === "owner" || props.role === "admin";
 

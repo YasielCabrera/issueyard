@@ -47,6 +47,14 @@ import {
   type Policy,
   type RosterIds,
 } from "../../processors/shared/index.js";
+import { displayNameOf } from "../../document-models/shared/display-name.js";
+import {
+  HANDLE,
+  handleBase,
+  handleFromName,
+  isAddressHandle,
+  uniqueHandle,
+} from "../../document-models/shared/handles.js";
 import { isHexColor, isTileIcon } from "../../document-models/shared/rules.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
@@ -78,16 +86,16 @@ export const RESERVED_KEYS = new Set([
 ]);
 const SLUG = /^[a-z][a-z0-9-]{1,39}$/;
 const KEY = /^[A-Z][A-Z0-9]{0,9}$/;
-const HANDLE = /^[a-z0-9][a-z0-9-]{0,38}$/;
 
-/**
- * P21: the Renown username, lowercased, when it is a handle; otherwise the
- * address stand-in (the first six hex characters). Not a display name.
- */
-export function handleOf(username: string | null, address: string) {
-  const fromName = username?.toLowerCase() ?? "";
-  if (HANDLE.test(fromName)) return fromName;
-  return address.slice(2, 8).toLowerCase();
+/** The trimmed name, or `DISPLAY_NAME_INVALID` when it breaks the display-name rule (03 "Account"). */
+export function validDisplayName(displayName: string): string {
+  return (
+    displayNameOf(displayName) ??
+    fail(
+      "DISPLAY_NAME_INVALID",
+      "A name has 1 to 60 characters and no control characters.",
+    )
+  );
 }
 
 /**
@@ -485,28 +493,29 @@ export async function rosterActions(context: AdminContext) {
 }
 
 /**
- * The profile `UPSERT_MEMBER_PROFILE` writes for an address that joins: its
- * Renown username as the handle, else its short address, suffixed `-2`, `-3`
- * and so on while another member has it (P21).
+ * The profile `UPSERT_MEMBER_PROFILE` writes for an address that joins. The
+ * name is `displayName` when the caller passed the account's, else the
+ * Renown username. The handle comes from that name, else from the Renown
+ * username, else the address stand-in, suffixed `-2`, `-3` and so on while
+ * another member has it (P21).
  */
 export async function newMemberProfile(
   context: AdminContext,
   taken: readonly { handle: string }[],
   address: string,
+  displayName?: string | null,
 ) {
   const renown = await lookupRenownProfile(address);
-  const base = handleOf(renown?.username ?? null, address);
-  const used = new Set(taken.map((member) => member.handle));
-  let handle = base;
-  for (let n = 2; used.has(handle); n++) {
-    const suffix = `-${n}`;
-    handle = `${base.slice(0, 39 - suffix.length)}${suffix}`;
-  }
+  const name = displayName ?? renown?.username ?? null;
+  const handle = uniqueHandle(
+    handleBase(name, renown?.username, address),
+    taken.map((member) => member.handle),
+  );
   return {
     id: context.ids.id(),
     address,
     handle,
-    displayName: renown?.username ?? null,
+    displayName: name,
     avatarUrl: renown?.userImage ?? null,
     githubLogin: null,
     githubUserId: null,
@@ -541,6 +550,7 @@ export async function accountInfo(context: AdminContext) {
     account.state as unknown as {
       global: {
         address: string;
+        displayName?: string | null;
         homeUrl: string;
         memberships?: unknown[];
         devices?: unknown[];
@@ -549,6 +559,7 @@ export async function accountInfo(context: AdminContext) {
   ).global;
   return {
     address: state.address,
+    displayName: state.displayName ?? null,
     homeUrl: state.homeUrl,
     driveId: drive.header.id,
     documentId: account.header.id,
@@ -654,7 +665,13 @@ export async function createWorkspace(
     ]);
     await run(context, rosters.bots, [addMember({ address: bot })]);
     await addTo(context, driveId, workspace);
-    const renown = await lookupRenownProfile(context.caller);
+    const home = await accountInfo(context);
+    const profile = await newMemberProfile(
+      context,
+      [],
+      context.caller,
+      home?.displayName,
+    );
     await run(context, workspaceId, [
       Workspace.actions.initWorkspace({
         name,
@@ -668,20 +685,7 @@ export async function createWorkspace(
         settings: { defaultProjectId: null, autoWatch: true },
         at: at(context),
       }),
-      Workspace.actions.upsertMemberProfile({
-        profile: {
-          id: context.ids.id(),
-          address: context.caller,
-          handle: handleOf(renown?.username ?? null, context.caller),
-          displayName: renown?.username ?? null,
-          avatarUrl: renown?.userImage ?? null,
-          githubLogin: null,
-          githubUserId: null,
-          autoWatch: null,
-          joinedAt: at(context),
-        },
-        at: at(context),
-      }),
+      Workspace.actions.upsertMemberProfile({ profile, at: at(context) }),
     ]);
     await adopt(context, driveId, driveDraft);
     await adopt(context, workspaceId, workspacePolicyNow);
@@ -692,10 +696,6 @@ export async function createWorkspace(
         "WRITE",
         bot,
       );
-    // When this Switchboard is the caller's home, which it always is on a
-    // desktop, the membership goes into the account here (02, after step 8).
-    // It runs last, so a failure before it leaves no membership behind.
-    const home = await accountInfo(context);
     if (home)
       await run(context, home.documentId, [
         Account.actions.addMembership({
@@ -1031,6 +1031,41 @@ export async function setHandle(
     }),
   ]);
   return args.handle;
+}
+
+/**
+ * `setMemberName`: a member's own profile takes the account's new name. A
+ * handle that is still the address stand-in becomes one derived from the
+ * name, unique in the workspace; a handle the member chose stays.
+ */
+export async function setMemberName(
+  context: AdminContext,
+  args: { workspaceId: string; displayName: string },
+) {
+  const { state } = await requireRole(context, args.workspaceId, "GUEST");
+  const displayName = validDisplayName(args.displayName);
+  const own = state.members.find(
+    (member) => member.address.toLowerCase() === context.caller,
+  );
+  if (!own) return notFound("member");
+  const derived = handleFromName(displayName);
+  const handle =
+    derived && isAddressHandle(own.handle, own.address)
+      ? uniqueHandle(
+          derived,
+          state.members
+            .filter((member) => member !== own)
+            .map((member) => member.handle),
+        )
+      : own.handle;
+  if (own.displayName === displayName && own.handle === handle) return handle;
+  await run(context, args.workspaceId, [
+    Workspace.actions.upsertMemberProfile({
+      profile: { ...own, displayName, handle } as never,
+      at: at(context),
+    }),
+  ]);
+  return handle;
 }
 
 const DELETABLE = new Set([

@@ -7,6 +7,7 @@ import { Account } from "../../document-models/account/index.js";
 import {
   AccountV1,
   AccountV2,
+  AccountV3,
   ProjectV1,
   IssueV1,
   ViewV1,
@@ -48,6 +49,7 @@ async function device(name: string) {
       drive,
       AccountV1,
       AccountV2,
+      AccountV3,
       ProjectV1,
       IssueV1,
       ViewV1,

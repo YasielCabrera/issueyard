@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { Issue } from "document-models/issue";
 import {
   CalendarDays,
@@ -582,7 +583,7 @@ export function NewIssueDialog(props: {
               label:
                 m.address.toLowerCase() === props.me
                   ? t("issue.assignee.me")
-                  : (m.displayName ?? m.handle),
+                  : memberLabel(m),
               disabled:
                 draft.assignees.length >= 10 &&
                 !draft.assignees.includes(m.address.toLowerCase()),

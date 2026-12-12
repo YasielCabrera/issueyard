@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import {
   useRef,
   useState,
@@ -59,7 +60,7 @@ export function useMentionCandidates(projectId?: string): MentionCandidate[] {
   const project = data.projects.find((p) => p.header.id === projectId);
   const restricted = project?.state.global.restricted ?? false;
   const members = ws.members.map((m) => {
-    const name = m.displayName || m.handle;
+    const name = memberLabel(m);
     const role = data.roleFor(m.address);
     return {
       link: `[@${name}](mention:${m.address.toLowerCase()})`,

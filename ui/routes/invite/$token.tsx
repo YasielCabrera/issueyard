@@ -1,6 +1,7 @@
 import {
   ambientRenownTokenProvider,
   useDefaultDrivesUrl,
+  useRenownAuth,
   useRenownAuthAsync,
   useTheme,
 } from "@powerhousedao/reactor-browser";
@@ -27,6 +28,7 @@ function InviteRoute() {
   const { token } = Route.useParams();
   const { owner } = Route.useSearch();
   const auth = useRenownAuthAsync();
+  const renownName = useRenownAuth().displayName;
   const go = useGo();
   const home = useIndexApi();
   const switchboard = switchboardOrigin(useDefaultDrivesUrl());
@@ -43,6 +45,7 @@ function InviteRoute() {
           graphqlIndexApi({ origin, token: ambientRenownTokenProvider })
         }
         home={home}
+        renownName={renownName}
         attach={attachRemoteDrive}
         go={go}
       />

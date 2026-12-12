@@ -2,6 +2,7 @@
 // GitHub dialog. The dialog offers the token sources this Switchboard can
 // use in the order of 08 "Token sources": GitHub CLI first, then Sign in
 // with GitHub when the Switchboard has an app client id, then a token.
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { LoaderCircle } from "lucide-react";
 import { GitHubMark } from "../../components/github-mark.js";
 import { useCallback, useEffect, useState } from "react";
@@ -93,7 +94,7 @@ export function WorkspaceGitHub(props: {
     const member = members.find(
       (item) => item.address.toLowerCase() === address.toLowerCase(),
     );
-    return member ? (member.displayName ?? member.handle) : address.slice(0, 8);
+    return member ? memberLabel(member) : address.slice(0, 8);
   };
   const disconnect = async (id: string) => {
     if (!api) return;

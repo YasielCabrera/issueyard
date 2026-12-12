@@ -1,4 +1,5 @@
 /** Owner: lane L2. Invitations (04 "Invitations"; 18 `createInvite` to `acceptInvite`). */
+import { memberLabel } from "../../document-models/shared/handles.js";
 import { createHash, randomBytes } from "node:crypto";
 import type { PHDocument } from "document-model";
 import { Workspace } from "../../document-models/workspace/index.js";
@@ -18,6 +19,7 @@ import {
   RANK,
   requireAssignableRole,
   requireRole,
+  validDisplayName,
   rosterActions,
   roleOf,
   run,
@@ -221,7 +223,7 @@ export async function invitePreview(
     workspaceIcon: workspace.icon ?? null,
     workspaceColor: workspace.color ?? null,
     role: invite.role,
-    inviterName: inviter ? (inviter.displayName ?? inviter.handle) : null,
+    inviterName: inviter ? memberLabel(inviter) : null,
   };
 }
 
@@ -242,14 +244,18 @@ async function membership(
 
 /**
  * Adds the caller to the role's roster and the listed project rosters,
- * writes the profile, and spends one use (04 "Invitations" step 3). A
- * caller who already holds a role gets that membership and spends nothing.
- * No allowlist applies: an invite admits an account the home refused.
+ * writes the profile, and spends one use (04 "Invitations" step 3). The
+ * profile takes `displayName`, the account's name, which this owner can't
+ * read itself. A caller who already holds a role gets that membership and
+ * spends nothing. No allowlist applies: an invite admits an account the home
+ * refused.
  */
 export async function acceptInvite(
   ctx: AdminContext,
-  args: { token: string },
+  args: { token: string; displayName?: string | null },
 ): Promise<OwnerMembershipRow> {
+  const displayName =
+    args.displayName == null ? null : validDisplayName(args.displayName);
   const tokenHash = hashOf(args.token);
   const first = await inviteByHash(await sharing(), tokenHash);
   if (!first || first.revokedAt)
@@ -277,7 +283,7 @@ export async function acceptInvite(
         "This invitation was already used. Ask for a new one.",
       );
     try {
-      await admit(ctx, workspace.document, state, invite);
+      await admit(ctx, workspace.document, state, invite, displayName);
     } catch (error) {
       await refundInviteUse(db, invite.id);
       throw error;
@@ -299,6 +305,7 @@ async function admit(
   workspace: PHDocument,
   state: WorkspaceView,
   invite: InviteRecord,
+  displayName: string | null,
 ): Promise<void> {
   const roster = await rosterActions(asBot(ctx));
   const everyProject = invite.role === "OWNER" || invite.role === "ADMIN";
@@ -319,7 +326,12 @@ async function admit(
     return;
   await run(ctx, workspace.header.id, [
     Workspace.actions.upsertMemberProfile({
-      profile: await newMemberProfile(ctx, state.members, ctx.caller),
+      profile: await newMemberProfile(
+        ctx,
+        state.members,
+        ctx.caller,
+        displayName,
+      ),
       at: ctx.now().toISOString(),
     }),
   ]);

@@ -4,6 +4,11 @@ export const membersStrings = {
     "Roles are advisory in this workspace: any member can change anything with a raw client. Only add people you trust.",
   "members.roleOf": "Role of {name}",
   "members.remove": "Remove",
+  "members.more": "More for {name}",
+  "members.copyAddress": "Copy wallet address",
+  "members.removeFromWorkspace": "Remove from workspace",
+  "members.noName": "No name yet",
+  "members.noName.title": "Hasn't added a name yet",
   "members.remove.title": "Remove {name}?",
   "members.remove.description":
     "{name} loses access to this workspace and the projects in it. Their issues and comments stay, shown as a former member. Their private views and agents are removed.",

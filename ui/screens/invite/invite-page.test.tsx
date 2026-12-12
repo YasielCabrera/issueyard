@@ -24,6 +24,7 @@ function setup(overrides: Partial<InvitePageProps> = {}) {
   const home = new FakeIndexApi();
   home.account_ = {
     address: home.address,
+    displayName: "Alice",
     homeUrl: OWNER,
     driveId: "home-drive",
     documentId: "account-doc",
@@ -89,6 +90,62 @@ describe("the invite page", () => {
     );
     expect(attach).toHaveBeenCalledWith(OWNER, "drive-ws-1");
     expect(await pendingOwners()).toEqual([]);
+  });
+
+  // AC 04-23
+  it("asks an account without a name for one, then joins with it", async () => {
+    const { owner, home, props, go } = setup({ renownName: "alice" });
+    home.account_ = { ...home.account_!, displayName: null };
+    render(<InvitePage {...props} />);
+    const field = await screen.findByLabelText<HTMLInputElement>(
+      t("onboarding.name.label"),
+      { exact: false },
+    );
+    expect(field.value).toBe("alice");
+    expect(screen.getByText(t("onboarding.name.fromRenown"))).toBeTruthy();
+    expect(
+      screen.getByText(t("invites.page.title", { workspace: "Acme" })),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("invites.page.accept") }),
+    ).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Alice Liddell");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("onboarding.name.join") }),
+    );
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/acme"));
+    expect(
+      home.calls.find((c) => c.method === "setAccountName")?.input,
+    ).toEqual({ displayName: "Alice Liddell" });
+    expect(owner.calls.find((c) => c.method === "acceptInvite")?.input).toEqual(
+      { token: props.token, displayName: "Alice Liddell" },
+    );
+  });
+
+  it("offers no Accept until the account has loaded, so an unnamed account can't join without its name", async () => {
+    const { owner, home, props } = setup();
+    const unnamed = { ...home.account_!, displayName: null };
+    let loaded: (account: typeof unnamed) => void = () => undefined;
+    home.account = () =>
+      new Promise((resolve) => {
+        loaded = resolve;
+      });
+    render(<InvitePage {...props} />);
+    await waitFor(() => expect(methods(owner)).toEqual(["invite"]));
+    expect(screen.getByRole("status").textContent).toBe(
+      t("invites.page.loading"),
+    );
+    expect(
+      screen.queryByRole("button", { name: t("invites.page.accept") }),
+    ).toBeNull();
+    loaded(unnamed);
+    expect(
+      await screen.findByRole("button", { name: t("onboarding.name.join") }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("invites.page.accept") }),
+    ).toBeNull();
   });
 
   // AC 12-13

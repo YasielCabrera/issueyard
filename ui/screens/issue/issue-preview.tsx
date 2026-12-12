@@ -1,6 +1,10 @@
 // The preview card of an issue reference (05 "Issue references"): hovering
 // a reference shows it with Copy key and Open issue, and clicking the read
 // view's chip pins it.
+import {
+  memberLabel,
+  shortAddress,
+} from "../../../document-models/shared/handles.js";
 import { Copy, Pin, SquareArrowOutUpRight } from "lucide-react";
 import {
   useEffect,
@@ -76,10 +80,7 @@ function issuePreview(
       );
       return {
         seed: a.address,
-        name:
-          member?.displayName ||
-          member?.handle ||
-          `${a.address.slice(0, 6)}…${a.address.slice(-4)}`,
+        name: member ? memberLabel(member) : shortAddress(a.address),
       };
     }),
     labels: state.labelIds.flatMap((id) => {

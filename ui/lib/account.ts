@@ -50,6 +50,8 @@ export type AccountState =
   | {
       status: "ready";
       id: string;
+      /** The name teammates see (03 "Account"); null until the account chooses one. */
+      displayName: string | null;
       /** The home the registry names; null before `INIT_ACCOUNT`. */
       homeUrl: string | null;
       devices: AccountDevice[];
@@ -75,10 +77,55 @@ type Store = {
   state: AccountState;
   listeners: Set<() => void>;
   stop?: () => void;
+  /** `displayName` as this Connect's account document holds it. */
+  localName?: string | null;
 };
 
 const stores = new Map<Client, Map<string, Store>>();
 const MISSING: AccountState = { status: "missing" };
+
+/**
+ * Names this session saved on the home, by address, with `baseline`, the
+ * local document's name when it was saved. The saved name shows while the
+ * local document still has `baseline`; any change to it ends the entry.
+ */
+const savedNames = new Map<string, { name: string; baseline: string | null }>();
+
+function shownName(address: string, local: string | null) {
+  const saved = savedNames.get(address);
+  if (!saved) return local;
+  if (local === saved.baseline) return saved.name;
+  savedNames.delete(address);
+  return local;
+}
+
+/** Set when the name gate should stay quiet for the rest of the session. */
+let nameGateQuiet = false;
+
+/** Keeps the name gate from asking again this session: the home has a name, or the user went on without one. */
+export function quietNameGate() {
+  nameGateQuiet = true;
+}
+
+export const isNameGateQuiet = () => nameGateQuiet;
+
+/** Shows `name`, just saved on the home, until this Connect's account document changes. */
+export function showSavedNameUntilSynced(address: string, name: string) {
+  const key = address.toLowerCase();
+  const held = [...stores.values()].flatMap((byAddress) => {
+    const store = byAddress.get(key);
+    return store?.state.status === "ready" ? [store] : [];
+  });
+  savedNames.set(key, { name, baseline: held[0]?.localName ?? null });
+  for (const store of held) {
+    if (store.state.status !== "ready") continue;
+    store.state = {
+      ...store.state,
+      displayName: shownName(key, store.localName ?? null),
+    };
+    for (const listener of store.listeners) listener();
+  }
+}
 
 function storeFor(client: Client, address: string): Store {
   let byAddress = stores.get(client);
@@ -104,11 +151,18 @@ function storeFor(client: Client, address: string): Store {
             d.state as { global?: { address?: string | null } }
           ).global?.address?.toLowerCase() === address,
       );
+      created.localName =
+        (
+          document?.state as
+            | { global?: { displayName?: string | null } }
+            | undefined
+        )?.global?.displayName ?? null;
       publish(
         document
           ? {
               status: "ready",
               id: document.header.id,
+              displayName: shownName(address, created.localName),
               homeUrl:
                 (document.state as { global?: { homeUrl?: string | null } })
                   .global?.homeUrl ?? null,
@@ -282,6 +336,8 @@ export function resetAccountSession() {
   };
   lastWrite.clear();
   pending.clear();
+  savedNames.clear();
+  nameGateQuiet = false;
   for (const byAddress of stores.values())
     for (const store of byAddress.values()) store.stop?.();
   stores.clear();

@@ -4,6 +4,7 @@
  * publish request. Pushes are computed from state against `SyncBase`, never
  * replayed from operations, so a repeated or late row sends nothing twice.
  */
+import { memberLabel } from "../../document-models/shared/handles.js";
 import { Issue } from "../../document-models/issue/index.js";
 import {
   commentBodyHash,
@@ -871,9 +872,7 @@ export class PushQueue {
     );
     const parts: string[] = [];
     if (poster?.asApp)
-      parts.push(
-        `**${member?.displayName ?? member?.handle ?? "Someone"}** wrote:`,
-      );
+      parts.push(`**${member ? memberLabel(member) : "Someone"}** wrote:`);
     if (comment.parentId) {
       const parent = issue.comments.find((c) => c.id === comment.parentId);
       if (parent) {

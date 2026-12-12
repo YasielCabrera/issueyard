@@ -3,6 +3,7 @@
  * changes the index hasn't processed yet, and lists from the index
  * (10 "Reads").
  */
+import { memberLabel } from "../../document-models/shared/handles.js";
 import type { GlobalStateOf } from "document-model";
 import type { Kysely } from "kysely";
 import type { Plan } from "../../document-models/plan/index.js";
@@ -400,7 +401,7 @@ export function resolveMember(
     return toolError("ambiguous_reference", {
       candidates: hits.map((member) => ({
         ref: member.address,
-        title: member.displayName ?? member.handle,
+        title: memberLabel(member),
       })),
     });
   return toolError("NOT_FOUND", { kind: "member", ref: text });
@@ -415,5 +416,5 @@ export function personName(
   const member = workspace.members.find(
     (item) => item.address === address.toLowerCase(),
   );
-  return member?.displayName || member?.handle || address;
+  return member ? memberLabel(member) : address;
 }

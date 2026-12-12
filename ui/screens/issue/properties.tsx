@@ -27,7 +27,11 @@ import type { Priority } from "../../lib/index-api.js";
 import { isClosed, orderedStatuses, shownStatus } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import type { ProjectAction, IssueDocument } from "../../lib/workspace.js";
-import { shortAddress } from "../../shell/account-menu.js";
+import { shortAddress } from "../../lib/short-address.js";
+import {
+  isAddressHandle,
+  memberLabel,
+} from "../../../document-models/shared/handles.js";
 import {
   formatDate,
   formatRelative,
@@ -107,7 +111,7 @@ export function personName(
     (m) => m.address.toLowerCase() === address.toLowerCase(),
   );
   if (member?.displayName) return member.displayName;
-  if (member?.handle && member.handle !== addressHandle(address))
+  if (member?.handle && !isAddressHandle(member.handle, address))
     return member.handle;
   return shortAddress(address);
 }
@@ -322,7 +326,7 @@ export function AssigneesControl(props: {
     if (address === scope.me) continue;
     items.push({
       value: address,
-      label: member.displayName ?? member.handle,
+      label: memberLabel(member),
       keywords: [member.handle],
       disabled: full && !selected.includes(address),
     });

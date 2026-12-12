@@ -95,9 +95,10 @@ type ProjectEntry { id: OID! projectId: PHID! key: String driveId: PHID! restric
 type MemberProfile {
   id: OID! address: EthereumAddress!
   handle: String!               # ^[a-z0-9][a-z0-9-]{0,38}$, unique per workspace; used by @mentions.
-                                # Assigned at join from the Renown username, else the short address; a taken handle gets -2, -3, …;
-                                # changed in Account → Profile through the `setHandle` mutation (P21)
-  displayName: String avatarUrl: URL
+                                # Assigned at join from the account's display name, else the Renown username, else the short address;
+                                # a taken handle gets -2, -3, …; changed in Account → Profile through the `setHandle` mutation (P21)
+  displayName: String           # the account's display name, copied at join and by `setMemberName`; the Renown username before one exists
+  avatarUrl: URL
   githubLogin: String githubUserId: Int
   autoWatch: Boolean            # personal auto-watch in this workspace; null = follow WorkspaceSettings.autoWatch.
                                 # Changed through the `setAutoWatch` mutation (P37)
@@ -426,6 +427,7 @@ One per account, in the account's home drive on its home Switchboard ([02](02-ar
 ```graphql
 type AccountState {
   address: EthereumAddress             # set by INIT_ACCOUNT; optional in the schema because "" is not a valid address
+  displayName: String                  # the name teammates see, chosen in onboarding; null until SET_DISPLAY_NAME (v3). See "Display names" below
   homeUrl: URL                         # the home Switchboard; set by INIT_ACCOUNT, changed by SET_HOME
   memberships: [Membership!]!
   devices: [Device!]!                  # the list the user sees; each owner keeps its own devices table for enforcement
@@ -436,9 +438,9 @@ type Membership { id: OID! workspaceId: PHID! driveId: PHID! ownerUrl: URL! slug
 type Device { id: OID! label: String! switchboardKey: String! registeredAt: DateTime! lastSeenAt: DateTime revokedAt: DateTime }
 ```
 
-Operations: `SET_PREFERENCE {key, scope?, itemId?, value}` is dispatched by the account's own Connect, because the home drive grants the address `execute`. Keys, shapes and limits are under [Account preferences](#account-preferences); anything else fails with `PreferenceInvalid`. The rest are bot-only and reached through the home's mutations (`createAccount`, `changeHome`, `addMembership`, `removeMembership`, `registerDevice`, `revokeDevice`): `INIT_ACCOUNT`, `SET_HOME {homeUrl}` (through `changeHome`), `ADD_MEMBERSHIP`, `UPDATE_MEMBERSHIP` (refreshes `slug` and `name` when a workspace is renamed, and `ownerUrl` when it moves; on a home that owns the workspace the automation job dispatches it after `SET_WORKSPACE_NAME` or `SET_WORKSPACE_SLUG`, and for a workspace another Switchboard owns, Connect calls `addMembership` again when it sees the registry entry differ from the workspace document), `REMOVE_MEMBERSHIP` (sets `leftAt`), `REGISTER_DEVICE`, `TOUCH_DEVICE` (`lastSeenAt`, at most daily), `REVOKE_DEVICE`. The registry feeds the workspace switcher ([12](12-design-system.md)), the device list the user sees ([04](04-identity-and-access.md#devices)) and the owner URL that Connect puts in the pairing dialog ([10](10-agent-api.md#pairing)).
+Operations: `SET_PREFERENCE {key, scope?, itemId?, value}` is dispatched by the account's own Connect, because the home drive grants the address `execute`. Keys, shapes and limits are under [Account preferences](#account-preferences); anything else fails with `PreferenceInvalid`. The rest are bot-only and reached through the home's mutations (`createAccount`, `changeHome`, `addMembership`, `removeMembership`, `registerDevice`, `revokeDevice`, `setAccountName`): `INIT_ACCOUNT`, `SET_HOME {homeUrl}` (through `changeHome`), `SET_DISPLAY_NAME {displayName}` (through `setAccountName`; the name is trimmed and has 1 to 60 characters, else `DisplayNameInvalid`), `ADD_MEMBERSHIP`, `UPDATE_MEMBERSHIP` (refreshes `slug` and `name` when a workspace is renamed, and `ownerUrl` when it moves; on a home that owns the workspace the automation job dispatches it after `SET_WORKSPACE_NAME` or `SET_WORKSPACE_SLUG`, and for a workspace another Switchboard owns, Connect calls `addMembership` again when it sees the registry entry differ from the workspace document), `REMOVE_MEMBERSHIP` (sets `leftAt`), `REGISTER_DEVICE`, `TOUCH_DEVICE` (`lastSeenAt`, at most daily), `REVOKE_DEVICE`. The registry feeds the workspace switcher ([12](12-design-system.md)), the device list the user sees ([04](04-identity-and-access.md#devices)) and the owner URL that Connect puts in the pairing dialog ([10](10-agent-api.md#pairing)).
 
-The account model is at version 2 (shipped in M8): version 2 added the three device operations, with an `upgrades/` transition from version 1, which stays frozen in `released-versions.json`. Owners can't read this document, so the account's `devices` are for display. Each owner keeps its own `devices` table, written by the same `registerDevice` and `revokeDevice` calls that Connect fans out to every owner in the registry ([Switchboard-private tables](#switchboard-private-tables)).
+The account model is at version 3. Version 2 (shipped in M8) added the three device operations, with an `upgrades/` transition from version 1. Version 3 added `displayName` and `SET_DISPLAY_NAME`; its transition gives a stored document a null name. Versions 1 and 2 stay frozen in `released-versions.json`. Releases v1.0.0 to v1.0.6 misread a version 3 document, so the release that brings it, 1.0.7, raises `MIN_CLIENT_VERSION` to 1.0.7 ([15](15-deployment-and-operations.md#upgrades-and-version-skew)). `SET_DISPLAY_NAME` is a bot operation because account documents created before version 3 carry a policy that lets the account's address run only `SET_PREFERENCE`. The home upgrades the document to version 3 before it dispatches the first `SET_DISPLAY_NAME`. Owners can't read this document, so the account's `devices` are for display. Each owner keeps its own `devices` table, written by the same `registerDevice` and `revokeDevice` calls that Connect fans out to every owner in the registry ([Switchboard-private tables](#switchboard-private-tables)).
 
 ## Operation catalog
 
@@ -518,7 +520,10 @@ Issue core, comment, link, attachment and watcher operations are defined with th
 | `REGISTER_DEVICE` (bot, M8) | `id, label, switchboardKey` | `DuplicateDevice` |
 | `TOUCH_DEVICE` (bot, M8) | `id` | `DeviceNotFound` |
 | `REVOKE_DEVICE` (bot, M8) | `id` | `DeviceNotFound` |
+| `SET_DISPLAY_NAME` (bot, v3) | `displayName` (a display name, below) | `DisplayNameInvalid` |
 | `SET_PREFERENCE` (the account's own Connect) | `key, scope?, itemId?, value` (`JSONText`, ≤ 16 KB; [Account preferences](#account-preferences)) | `PreferenceInvalid` |
+
+**Display names.** One rule, in `document-models/shared/display-name.ts`, holds for `SET_DISPLAY_NAME`, `setAccountName`, `setMemberName`, `acceptInvite` and the name fields of Connect. The name is trimmed. It may hold no control character (`\p{Cc}`, newlines included) and none of the bidirectional controls U+202A to U+202E and U+2066 to U+2069. At least one character is neither whitespace nor an invisible format character (`\p{Cf}`), and the trimmed name has 1 to 60 code points. Emoji joined with a zero-width joiner stay valid. Anything else fails with `DISPLAY_NAME_INVALID`.
 
 `errors.json` is the authored source of error codes and their sentences ([17](17-engineering-conventions.md#error-catalog)). This table and the tables in [05](05-issues.md#operation-inputs-and-errors), [07](07-plans.md) and [09](09-planning.md) are checked against it by the `criteria` check ([16](16-testing-and-verification.md#ci-jobs)): an error in a table and not in the file, or the reverse, fails the job.
 

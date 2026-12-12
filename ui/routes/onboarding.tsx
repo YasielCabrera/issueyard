@@ -23,7 +23,7 @@ import {
   type ClaimResult,
   type HostKeyResult,
 } from "../lib/first-run.js";
-import { shortAddress } from "../shell/account-menu.js";
+import { shortAddress } from "../lib/short-address.js";
 import { SceneryPage } from "../shell/art.js";
 import { BrandMark } from "../shell/brand.js";
 import { CredentialBanner } from "../shell/credential-banner.js";

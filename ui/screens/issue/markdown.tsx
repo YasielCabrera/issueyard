@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
 import { FileCode, FileText, Image, ImageOff, Maximize2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -373,7 +374,7 @@ function MentionChip(props: {
   const member = props.context.members?.find(
     (m) => m.address.toLowerCase() === props.target.toLowerCase(),
   );
-  const name = member ? member.displayName || member.handle : undefined;
+  const name = member ? memberLabel(member) : undefined;
   return (
     <span
       data-slot="mention"

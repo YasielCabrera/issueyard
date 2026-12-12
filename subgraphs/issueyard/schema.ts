@@ -277,6 +277,7 @@ export const Device = ph.object("Device", {
 export const AccountInfo = ph.object("AccountInfo", {
   fields: {
     address: ph.EthereumAddress(required),
+    displayName: ph.String(),
     homeUrl: ph.URL(required),
     driveId: ph.PHID(required),
     documentId: ph.PHID(required),

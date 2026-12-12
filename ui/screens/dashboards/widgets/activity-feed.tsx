@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../../document-models/shared/handles.js";
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
 import { useOpenIssue } from "../../../lib/links.js";
 import { formatRelative, t, type MessageKey } from "../../../strings/index.js";
@@ -33,13 +34,14 @@ export function ActivityFeedWidget(props: WidgetProps) {
       signal: props.signal,
     },
   );
-  const nameOf = (row: ActivityRow) =>
-    row.actor.label ??
-    members.find((m) => m.address === row.actor.address)?.displayName ??
-    members.find((m) => m.address === row.actor.address)?.handle ??
-    (row.actor.address
+  const nameOf = (row: ActivityRow) => {
+    if (row.actor.label) return row.actor.label;
+    const member = members.find((m) => m.address === row.actor.address);
+    if (member) return memberLabel(member);
+    return row.actor.address
       ? row.actor.address.slice(0, 8)
-      : t("dashboards.activity.someone"));
+      : t("dashboards.activity.someone");
+  };
   return (
     <StateView state={state} retry={retry}>
       {(rows) =>

@@ -21,6 +21,7 @@ export const accountOperations = {
     "REGISTER_DEVICE",
     "TOUCH_DEVICE",
     "REVOKE_DEVICE",
+    "SET_DISPLAY_NAME",
   ],
 } as const;
 

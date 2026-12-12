@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useRouterState } from "@tanstack/react-router";
 import { Issue } from "document-models/issue";
 import { CalendarDays, Ellipsis, FolderKanban, Plus, X } from "lucide-react";
@@ -313,8 +314,7 @@ function Body(props: {
             options={[
               ["", t("initiatives.detail.unassigned")],
               ...data.members.map(
-                (m) =>
-                  [m.address, m.displayName ?? m.handle] as [string, string],
+                (m) => [m.address, memberLabel(m)] as [string, string],
               ),
             ]}
           />

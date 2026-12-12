@@ -1,4 +1,5 @@
 // The words of an inbox item: who did it and the line it reads (11 "Event types").
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { inboxLine } from "../../../packages/notify/src/index.js";
 import type { InboxItem } from "./api.js";
 import { t } from "../../strings/index.js";
@@ -25,7 +26,7 @@ export function memberName(address: string | null, source: NameSource = NONE) {
   const found = source.members.find(
     (member) => member.address.toLowerCase() === address.toLowerCase(),
   );
-  return found?.displayName || found?.handle || short(address);
+  return found ? memberLabel(found) : short(address);
 }
 
 /** The actor of an item: a member, an agent for its human, GitHub, or the system. */

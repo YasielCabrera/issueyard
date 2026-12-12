@@ -26,7 +26,8 @@ export const en = {
   "account.signedOut": "Not signed in",
   "account.signIn": "Sign in",
   "account.signOut": "Sign out",
-  "account.copyAddress": "Copy address",
+  "account.copyAddress": "Copy wallet address",
+  "account.profileSettings": "Profile settings",
   "account.profile": "Renown profile",
 
   "header.toggleSidebar": "Toggle sidebar",

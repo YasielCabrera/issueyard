@@ -1,6 +1,7 @@
 // What the list screens read from the workspace and project documents that
 // ui/lib/workspace-context.tsx provides, flattened for rows and menus:
 // statuses, labels, features, members, agents and the role.
+import { memberLabel } from "../../../../document-models/shared/handles.js";
 import {
   atLeast,
   type ProjectState,
@@ -112,7 +113,7 @@ export function agentsOf(state: WorkspaceState): AgentInfo[] {
 }
 
 export const memberName = (member: MemberInfo | undefined, address: string) =>
-  member?.displayName || member?.handle || shortAddress(address);
+  member ? memberLabel(member) : shortAddress(address);
 
 export const shortAddress = (address: string) =>
   address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;

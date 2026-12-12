@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import {
   ambientRenownTokenProvider,
   useDefaultDrivesUrl,
@@ -35,7 +36,7 @@ import {
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
-import { shortAddress } from "../../shell/account-menu.js";
+import { shortAddress } from "../../lib/short-address.js";
 import { formatDate, t, type MessageKey } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 import { desktopOwned } from "./workspace-members.js";
@@ -152,9 +153,7 @@ export function WorkspaceInvites(props: {
     const member = members.find(
       (m) => m.address.toLowerCase() === address.toLowerCase(),
     );
-    return member
-      ? (member.displayName ?? member.handle)
-      : shortAddress(address);
+    return member ? memberLabel(member) : shortAddress(address);
   };
   const projectName = (projectId: string) =>
     props.projects.find((p) => p.header.id === projectId)?.state.global.name ??

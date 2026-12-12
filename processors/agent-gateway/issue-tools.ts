@@ -2,6 +2,7 @@
  * Discovery, search, issue and comment tools (10 "Discovery", "Issues",
  * "Comments"). Each write sends the fewest operations that express it.
  */
+import { memberLabel } from "../../document-models/shared/handles.js";
 import { generateId, type Action } from "document-model";
 import { generateKeyBetween } from "fractional-indexing";
 import { sql, type SqlBool } from "kysely";
@@ -221,7 +222,7 @@ async function workspaceGet(ctx: Ctx): Promise<Perform> {
     slug: workspace.slug,
     url: `${(workspace.switchboard.url ?? ctx.deps.origin).replace(/\/$/, "")}/api/issueyard/mcp`,
     caller: {
-      ...(member ? { memberName: member.displayName || member.handle } : {}),
+      ...(member ? { memberName: memberLabel(member) } : {}),
       address: agent.onBehalfOf,
       agentLabel: agent.label,
       access: ctx.session.access,
@@ -277,7 +278,7 @@ async function projectGet(ctx: Ctx, args: Args): Promise<Perform> {
     })),
     canCreateLabels: await mayCreateLabels(ctx, project),
     members: ctx.session.workspace.members.map((member) => ({
-      name: member.displayName || member.handle,
+      name: memberLabel(member),
       address: member.address,
       ...(member.githubLogin ? { githubLogin: member.githubLogin } : {}),
     })),

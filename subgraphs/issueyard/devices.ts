@@ -12,7 +12,7 @@ import {
 } from "../../processors/sharing/index.js";
 import { run, type AdminContext } from "./admin.js";
 import { fail, invalid } from "./errors.js";
-import { ensureAccountV2, isHomeOf, noAccount, notHome } from "./home.js";
+import { ensureAccountVersion, isHomeOf, noAccount, notHome } from "./home.js";
 import type {
   AccountInfoRow,
   DeviceInputArgs,
@@ -131,7 +131,7 @@ export async function registerDevice(
     if (!listed) {
       if ((account.devices as Listed[]).some((entry) => entry.id === device.id))
         fail("DUPLICATE_DEVICE", "This device is already registered.");
-      await ensureAccountV2(context, documentId);
+      await ensureAccountVersion(context, documentId, 2);
       await run(context, documentId, [
         Account.actions.registerDevice({
           id: device.id,
@@ -144,7 +144,7 @@ export async function registerDevice(
       !listed.lastSeenAt ||
       now.getTime() - Date.parse(listed.lastSeenAt) >= DAY_MS
     ) {
-      await ensureAccountV2(context, documentId);
+      await ensureAccountVersion(context, documentId, 2);
       await run(context, documentId, [
         Account.actions.touchDevice({
           id: listed.id,
@@ -193,7 +193,7 @@ export async function revokeDevice(
 
   const now = context.now();
   if (listed && !listed.revokedAt) {
-    await ensureAccountV2(context, account!.documentId);
+    await ensureAccountVersion(context, account!.documentId, 2);
     await run(context, account!.documentId, [
       Account.actions.revokeDevice({ id: listed.id, at: now.toISOString() }),
     ]);

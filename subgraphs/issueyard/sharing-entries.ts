@@ -108,6 +108,12 @@ export function sharingEntries(
       resolve: ({ args, request, subgraph }) =>
         home.changeHome(subgraph.adminContext(request), args) as never,
     }),
+    schema.mutation("setAccountName", {
+      args: { displayName: ph.String(required) },
+      type: ph.ref(AccountInfo, required),
+      resolve: ({ args, request, subgraph }) =>
+        home.setAccountName(subgraph.adminContext(request), args) as never,
+    }),
     schema.mutation("addMembership", {
       args: { input: ph.ref(MembershipInput, required) },
       type: ph.ref(AccountInfo, required),
@@ -250,7 +256,7 @@ export function sharingEntries(
       },
     }),
     schema.mutation("acceptInvite", {
-      args: { token: ph.String(required) },
+      args: { token: ph.String(required), displayName: ph.String() },
       type: ph.ref(OwnerMembership, required),
       resolve: ({ args, request, subgraph }) =>
         invites.acceptInvite(subgraph.adminContext(request), args) as never,

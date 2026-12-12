@@ -29,6 +29,8 @@ export type Membership = {
 
 export type AccountInfo = {
   address: string;
+  /** The name the account chose (03 "Account"); null until it chooses one. */
+  displayName: string | null;
   homeUrl: string;
   driveId: string;
   documentId: string;
@@ -337,6 +339,8 @@ export interface IndexApi {
   changeHome(input: { homeUrl: string }): Promise<AccountInfo>;
   addMembership(input: MembershipInput): Promise<AccountInfo>;
   removeMembership(input: { workspaceId: string }): Promise<AccountInfo>;
+  /** On the home: the name teammates see, for the whole account. */
+  setAccountName(input: { displayName: string }): Promise<AccountInfo>;
   registerDevice(input: DeviceInput): Promise<boolean>;
   revokeDevice(input: { switchboardKey: string }): Promise<boolean>;
   /** On the local Switchboard; `membershipId` is null for the account's home drive. */
@@ -373,7 +377,11 @@ export interface IndexApi {
   }): Promise<MoveStatus>;
   createInvite(input: CreateInviteInput): Promise<Invite>;
   revokeInvite(input: { workspaceId: string; id: string }): Promise<boolean>;
-  acceptInvite(input: { token: string }): Promise<OwnerMembership>;
+  /** `displayName` is the account's name, which the owner can't read itself. */
+  acceptInvite(input: {
+    token: string;
+    displayName?: string | null;
+  }): Promise<OwnerMembership>;
   invites(input: { workspaceId: string }): Promise<Invite[]>;
   invite(input: { token: string }): Promise<InvitePreview>;
   serverInfo(): Promise<ServerInfo>;
@@ -395,6 +403,11 @@ export interface IndexApi {
     key: string;
   }): Promise<string>;
   setHandle(input: { workspaceId: string; handle: string }): Promise<string>;
+  /** On the owner: the caller's profile takes the account's name. Returns the handle. */
+  setMemberName(
+    input: { workspaceId: string; displayName: string },
+    options?: { signal?: AbortSignal },
+  ): Promise<string>;
   deleteWorkspaceDocument(input: {
     workspaceId: string;
     documentId: string;
@@ -476,7 +489,20 @@ export interface IndexApi {
 }
 
 /** The GraphQL operations, by name: one per method, and the change feed. */
-type OperationName = Exclude<keyof IndexApi, "watchChanges"> | "indexChanges";
+type OperationName =
+  | Exclude<keyof IndexApi, "watchChanges">
+  | "indexChanges"
+  | "acceptInviteUnnamed";
+
+/** The field an operation answers in, where it isn't the operation's name. */
+const FIELD: Partial<Record<OperationName, string>> = {
+  acceptInviteUnnamed: "acceptInvite",
+};
+
+/** An owner from before M9 refused `acceptInvite`'s `displayName` argument as unknown. */
+const unknownDisplayNameArgument = (error: unknown) =>
+  error instanceof IndexApiError &&
+  /Unknown argument "displayName"/.test(error.message);
 
 const ROW = `id projectId number key title statusId statusCategory priority sortKey
   assignees { address githubLogin } agentId labelIds estimate startDate dueDate
@@ -486,7 +512,7 @@ const ROW = `id projectId number key title statusId statusCategory priority sort
   openPlanCommentCount commentCount createdAt createdBy createdByKind
   updatedAt statusEnteredAt archivedAt headOperationIndex`;
 const PAGE = `rows { ${ROW} } endCursor hasMore`;
-const ACCOUNT = `address homeUrl driveId documentId createdAt memberships { id workspaceId driveId ownerUrl slug name joinedAt leftAt }`;
+const ACCOUNT = `address displayName homeUrl driveId documentId createdAt memberships { id workspaceId driveId ownerUrl slug name joinedAt leftAt }`;
 const OWNER_MEMBERSHIP = `workspaceId driveId slug name role joinedAt restrictedDriveIds`;
 const INVITE = `id role projectIds expiresAt maxUses uses createdBy createdAt revokedAt state url`;
 const REF = `id key title`;
@@ -499,6 +525,7 @@ export const INDEX_OPERATIONS = {
   changeHome: `mutation ChangeHome($homeUrl: URL!) { changeHome(homeUrl: $homeUrl) { ${ACCOUNT} } }`,
   addMembership: `mutation AddMembership($input: MembershipInput!) { addMembership(input: $input) { ${ACCOUNT} } }`,
   removeMembership: `mutation RemoveMembership($workspaceId: PHID!) { removeMembership(workspaceId: $workspaceId) { ${ACCOUNT} } }`,
+  setAccountName: `mutation SetAccountName($displayName: String!) { setAccountName(displayName: $displayName) { ${ACCOUNT} } }`,
   registerDevice: `mutation RegisterDevice($input: DeviceInput!) { registerDevice(input: $input) }`,
   revokeDevice: `mutation RevokeDevice($switchboardKey: String!) { revokeDevice(switchboardKey: $switchboardKey) }`,
   attachReplica: `mutation AttachReplica($ownerUrl: URL!, $driveId: PHID!, $membershipId: OID) { attachReplica(ownerUrl: $ownerUrl, driveId: $driveId, membershipId: $membershipId) }`,
@@ -514,7 +541,8 @@ export const INDEX_OPERATIONS = {
   moveWorkspace: `mutation MoveWorkspace($workspaceId: PHID!, $phase: MovePhase!, $peerUrl: URL!) { moveWorkspace(workspaceId: $workspaceId, phase: $phase, peerUrl: $peerUrl) { phase switchboard { address appKey url } pendingOperations error } }`,
   createInvite: `mutation CreateInvite($input: CreateInviteInput!) { createInvite(input: $input) { ${INVITE} } }`,
   revokeInvite: `mutation RevokeInvite($workspaceId: PHID!, $id: ID!) { revokeInvite(workspaceId: $workspaceId, id: $id) }`,
-  acceptInvite: `mutation AcceptInvite($token: String!) { acceptInvite(token: $token) { ${OWNER_MEMBERSHIP} } }`,
+  acceptInvite: `mutation AcceptInvite($token: String!, $displayName: String) { acceptInvite(token: $token, displayName: $displayName) { ${OWNER_MEMBERSHIP} } }`,
+  acceptInviteUnnamed: `mutation AcceptInvite($token: String!) { acceptInvite(token: $token) { ${OWNER_MEMBERSHIP} } }`,
   invites: `query Invites($workspaceId: PHID!) { invites(workspaceId: $workspaceId) { ${INVITE} } }`,
   invite: `query Invite($token: String!) { invite(token: $token) { state workspaceName workspaceIcon workspaceColor role inviterName } }`,
   serverInfo: `query ServerInfo { serverInfo { version minimumClientVersion appKey trustedTeamMode } }`,
@@ -522,6 +550,7 @@ export const INDEX_OPERATIONS = {
   createProject: `mutation CreateProject($input: CreateProjectInput!) { createProject(input: $input) { projectId driveId key } }`,
   setProjectKey: `mutation SetProjectKey($workspaceId: PHID!, $projectId: PHID!, $key: String!) { setProjectKey(workspaceId: $workspaceId, projectId: $projectId, key: $key) }`,
   setHandle: `mutation SetHandle($workspaceId: PHID!, $handle: String!) { setHandle(workspaceId: $workspaceId, handle: $handle) }`,
+  setMemberName: `mutation SetMemberName($workspaceId: PHID!, $displayName: String!) { setMemberName(workspaceId: $workspaceId, displayName: $displayName) }`,
   deleteWorkspaceDocument: `mutation DeleteWorkspaceDocument($workspaceId: PHID!, $documentId: PHID!) { deleteWorkspaceDocument(workspaceId: $workspaceId, documentId: $documentId) }`,
   clearDeadLetter: `mutation ClearDeadLetter($remoteName: String!, $id: String!) { clearDeadLetter(remoteName: $remoteName, id: $id) }`,
   resolveRef: `query ResolveRef($workspaceId: PHID!, $ref: String!) { resolveRef(workspaceId: $workspaceId, ref: $ref) { kind issueId planId projectId key } }`,
@@ -589,6 +618,7 @@ export function graphqlIndexApi(options: {
   async function call<T>(
     name: Exclude<OperationName, "indexChanges">,
     variables: Record<string, unknown> = {},
+    signal?: AbortSignal,
   ): Promise<T> {
     refuseWhenOutdated(INDEX_OPERATIONS[name]);
     const token = await options.token();
@@ -602,6 +632,7 @@ export function graphqlIndexApi(options: {
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ query: INDEX_OPERATIONS[name], variables }),
+        signal,
       });
     } catch (error) {
       throw new IndexApiError("NETWORK", String(error));
@@ -622,7 +653,7 @@ export function graphqlIndexApi(options: {
         `HTTP ${response.status}`,
       );
     }
-    return body.data[name] as T;
+    return body.data[FIELD[name] ?? name] as T;
   }
   return {
     account: () => call("account"),
@@ -631,6 +662,7 @@ export function graphqlIndexApi(options: {
     changeHome: (input) => call("changeHome", input),
     addMembership: (input) => call("addMembership", { input }),
     removeMembership: (input) => call("removeMembership", input),
+    setAccountName: (input) => call("setAccountName", input),
     registerDevice: (input) => call("registerDevice", { input }),
     revokeDevice: (input) => call("revokeDevice", input),
     attachReplica: (input) =>
@@ -662,7 +694,15 @@ export function graphqlIndexApi(options: {
         },
       }),
     revokeInvite: (input) => call("revokeInvite", input),
-    acceptInvite: (input) => call("acceptInvite", input),
+    acceptInvite: async ({ token, displayName }) => {
+      if (displayName == null) return call("acceptInviteUnnamed", { token });
+      try {
+        return await call("acceptInvite", { token, displayName });
+      } catch (error) {
+        if (!unknownDisplayNameArgument(error)) throw error;
+        return call("acceptInviteUnnamed", { token });
+      }
+    },
     invites: (input) => call("invites", input),
     invite: (input) => call("invite", input),
     serverInfo: () => call("serverInfo"),
@@ -673,6 +713,8 @@ export function graphqlIndexApi(options: {
       }),
     setProjectKey: (input) => call("setProjectKey", input),
     setHandle: (input) => call("setHandle", input),
+    setMemberName: (input, callOptions) =>
+      call("setMemberName", input, callOptions?.signal),
     deleteWorkspaceDocument: (input) => call("deleteWorkspaceDocument", input),
     clearDeadLetter: (input) => call("clearDeadLetter", input),
     resolveRef: (input) => call("resolveRef", input),

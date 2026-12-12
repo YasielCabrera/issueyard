@@ -101,6 +101,18 @@
       }
     },
     {
+      "code": "DISPLAY_NAME_INVALID",
+      "raisedBy": [
+        "SET_DISPLAY_NAME",
+        "setAccountName",
+        "setMemberName",
+        "acceptInvite"
+      ],
+      "sentence": {
+        "en": "Enter a name of 1 to 60 characters."
+      }
+    },
+    {
       "code": "DUPLICATE_HANDLE",
       "raisedBy": ["UPSERT_MEMBER_PROFILE", "setHandle"],
       "sentence": {
