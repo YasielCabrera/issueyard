@@ -77,18 +77,25 @@ function Issue(props: {
   const inDescription =
     item.type === "MENTIONED" && item.payload.in === "description";
   return (
-    <IssueDetail
-      scope={scope}
-      container="page"
-      operations={operations}
-      activityOrder={preferences["issue.activityOrder"] ?? "oldest"}
-      onActivityOrderChange={(order) => void set("issue.activityOrder", order)}
-      focus={{
-        commentId: item.commentId ?? undefined,
-        description: inDescription || undefined,
-        unapplied: item.type === "EDIT_NOT_APPLIED" || undefined,
-      }}
-    />
+    <div
+      data-slot="inbox-issue"
+      className="mx-auto w-full max-w-3xl px-4 pb-6 @lg/pane:px-8"
+    >
+      <IssueDetail
+        scope={scope}
+        container="page"
+        operations={operations}
+        activityOrder={preferences["issue.activityOrder"] ?? "oldest"}
+        onActivityOrderChange={(order) =>
+          void set("issue.activityOrder", order)
+        }
+        focus={{
+          commentId: item.commentId ?? undefined,
+          description: inDescription || undefined,
+          unapplied: item.type === "EDIT_NOT_APPLIED" || undefined,
+        }}
+      />
+    </div>
   );
 }
 
