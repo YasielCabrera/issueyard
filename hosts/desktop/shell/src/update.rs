@@ -1,7 +1,7 @@
 //! Updates. An app opts in by carrying `plugins.updater` in its
 //! tauri.conf.json (a release feed and the public key its releases are signed
 //! with); without it nothing here runs. With it, the shell asks the feed for a
-//! newer version at start and every few hours, tells the page (update-notice.js
+//! newer version at start and every 5 minutes, tells the page (update-notice.js
 //! draws the notice), and on the person's word downloads it, checks its
 //! signature, installs it and starts the new version.
 //!
@@ -21,7 +21,7 @@ use crate::{diag, show_closing, Sidecar};
 /// The first question, once the app has had time to start.
 const FIRST_CHECK: Duration = Duration::from_secs(20);
 /// How often an app left open asks again.
-const CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
+const CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 /// The least the progress moves between two words to the page.
 const PROGRESS_STEP: u64 = 512 * 1024;
 
