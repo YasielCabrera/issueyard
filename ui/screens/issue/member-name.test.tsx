@@ -4,7 +4,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { Issue } from "document-models/issue";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { t } from "../../strings/index.js";
-import { shortAddress } from "../../shell/account-menu.js";
+import { shortAddress } from "../../lib/short-address.js";
 import {
   ALICE,
   apply,

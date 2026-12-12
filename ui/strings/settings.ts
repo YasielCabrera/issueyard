@@ -50,10 +50,17 @@ export const settingsStrings = {
     "{count, plural, one {# project} other {# projects}}",
 
   "settings.account.preferences.description":
-    "Your handle here and the preferences that follow your account to every device.",
+    "How you appear to the people you work with, and the preferences that follow your account to every device.",
   "settings.account.profile": "Profile",
-  "settings.account.profile.description": "How you appear in {workspace}.",
-  "settings.account.handle": "Handle",
+  "settings.account.name": "Name",
+  "settings.account.name.description":
+    "Shown on issues, comments and mentions in all your workspaces.",
+  "settings.account.advanced": "Advanced",
+  "settings.account.wallet": "Wallet address",
+  "settings.account.wallet.description":
+    "Identifies your account. Teammates don't see it.",
+  "settings.account.wallet.copy": "Copy",
+  "settings.account.handle": "Handle in {workspace}",
   "settings.account.handle.description":
     "Unique in this workspace. Mentions and branch names use it.",
   "settings.account.issues": "Issues",

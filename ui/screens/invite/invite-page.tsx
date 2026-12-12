@@ -1,13 +1,16 @@
 import { LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
+import { showSavedNameUntilSynced } from "../../lib/account.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import type {
+  AccountInfo,
   IndexApi,
   IndexRole,
   InvitePreview,
   OwnerMembership,
 } from "../../lib/index-api.js";
+import { saveAccountName } from "../../lib/member-names.js";
 import {
   forgetPendingOwner,
   rememberPendingOwner,
@@ -15,6 +18,7 @@ import {
 import { Spot, spotForError } from "../../shell/art.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t, type MessageKey } from "../../strings/index.js";
+import { NameStep } from "../onboarding/name-step.js";
 import { desktopLink, ownerOrigin } from "./owner-url.js";
 
 const ROLE: Record<IndexRole, MessageKey> = {
@@ -40,6 +44,8 @@ export type InvitePageProps = {
   apiFor: (origin: string) => IndexApi;
   /** The account's home. */
   home: IndexApi | undefined;
+  /** The Renown username, the name an account without one starts from. */
+  renownName?: string | null;
   attach: (origin: string, driveId: string) => Promise<void>;
   go: (href: string) => void;
 };
@@ -63,6 +69,23 @@ export function InvitePage(props: InvitePageProps) {
   const [step, setStep] = useState<Step>({ kind: "loading" });
   const [accepting, setAccepting] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [account, setAccount] = useState<AccountInfo | null>();
+  const signedIn = props.auth.state === "authenticated";
+  const { home } = props;
+  const accountLoading =
+    signedIn && home !== undefined && account === undefined;
+
+  useEffect(() => {
+    if (!signedIn || !home) return;
+    const alive = { current: true };
+    home.account().then(
+      (found) => alive.current && setAccount(found),
+      () => alive.current && setAccount(null),
+    );
+    return () => {
+      alive.current = false;
+    };
+  }, [signedIn, home]);
 
   useEffect(() => {
     if (!owner || !confirmed) return;
@@ -95,7 +118,10 @@ export function InvitePage(props: InvitePageProps) {
       await rememberPendingOwner(owner);
       const membership: OwnerMembership = await props
         .apiFor(owner)
-        .acceptInvite({ token: props.token });
+        .acceptInvite({
+          token: props.token,
+          displayName: account.displayName,
+        });
       try {
         await props.home.addMembership({
           workspaceId: membership.workspaceId,
@@ -149,7 +175,7 @@ export function InvitePage(props: InvitePageProps) {
         }
       />
     );
-  if (step.kind === "loading")
+  if (step.kind === "loading" || accountLoading)
     return (
       <p
         role="status"
@@ -201,23 +227,48 @@ export function InvitePage(props: InvitePageProps) {
     );
   }
   const role = preview.role ? t(ROLE[preview.role]) : "";
+  const workspace = preview.workspaceName ?? "";
+  const invitedBy = preview.inviterName
+    ? t("invites.page.invitedBy", { inviter: preview.inviterName, role })
+    : t("invites.page.invitedAs", { role });
+  if (signedIn && home && account && !account.displayName) {
+    return (
+      <NameStep
+        context={{ kind: "invite", workspace }}
+        address={account.address}
+        renownName={props.renownName}
+        header={
+          <div className="flex flex-col gap-1 text-center">
+            <h1 className="text-xl font-semibold">
+              {t("invites.page.title", { workspace })}
+            </h1>
+            <p className="text-sm text-muted-foreground">{invitedBy}</p>
+          </div>
+        }
+        onSubmit={async (name) => {
+          const saved = await saveAccountName({
+            home,
+            displayName: name,
+            memberships: account.memberships.filter((m) => !m.leftAt),
+            apiFor: (url) => props.apiFor(new URL(url).origin),
+          });
+          showSavedNameUntilSynced(account.address, saved);
+          setAccount({ ...account, displayName: saved });
+          await accept();
+        }}
+      />
+    );
+  }
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <Spot name="mail" size="md" />
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">
-          {t("invites.page.title", { workspace: preview.workspaceName ?? "" })}
+          {t("invites.page.title", { workspace })}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {preview.inviterName
-            ? t("invites.page.invitedBy", {
-                inviter: preview.inviterName,
-                role,
-              })
-            : t("invites.page.invitedAs", { role })}
-        </p>
+        <p className="text-sm text-muted-foreground">{invitedBy}</p>
       </div>
-      {props.auth.state === "authenticated" ? (
+      {signedIn ? (
         <Button
           disabled={accepting || !props.home}
           onClick={() => void accept()}

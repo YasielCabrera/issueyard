@@ -6,13 +6,14 @@
  */
 import { latestVersionOf, type UpgradeManifest } from "document-model";
 import { v2 } from "./v2.js";
+import { v3 } from "./v3.js";
 
-const supportedVersions = [1, 2] as const;
+const supportedVersions = [1, 2, 3] as const;
 
 export const accountUpgradeManifest: UpgradeManifest<typeof supportedVersions> =
   {
     documentType: "issueyard/account",
     latestVersion: latestVersionOf(supportedVersions),
     supportedVersions,
-    upgrades: { v2 },
+    upgrades: { v2, v3 },
   };

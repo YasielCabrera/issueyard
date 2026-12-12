@@ -1,4 +1,9 @@
-import { addRemoteDrive } from "@powerhousedao/reactor-browser";
+import {
+  addRemoteDrive,
+  logout,
+  useRenownAuth,
+} from "@powerhousedao/reactor-browser";
+import { useRouterState } from "@tanstack/react-router";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.js";
@@ -11,7 +16,9 @@ import {
   type IndexApi,
   type Membership,
 } from "../../lib/index-api.js";
+import { quietNameGate, showSavedNameUntilSynced } from "../../lib/account.js";
 import { lastWorkspace, rememberWorkspace, useGo } from "../../lib/links.js";
+import { ownerApi, saveAccountName } from "../../lib/member-names.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   attachOnSwitchboard,
@@ -20,6 +27,7 @@ import {
 import { spotForError } from "../../shell/art.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
+import { NameStep } from "./name-step.js";
 import { slugFromName, slugProblem } from "./slug.js";
 
 /** Adds the remote for a drive the Switchboard at `origin` serves, once. */
@@ -56,29 +64,51 @@ export function nextInWorkspace(
   search: string,
   slug: string,
 ): string | undefined {
-  const next = new URLSearchParams(search).get("next");
+  const next = nextPage(search);
   if (!next) return undefined;
-  return next === `/${slug}` || next.startsWith(`/${slug}/`) ? next : undefined;
+  const { pathname } = new URL(next, "http://issueyard.invalid");
+  return pathname === `/${slug}` || pathname.startsWith(`/${slug}/`)
+    ? next
+    : undefined;
+}
+
+/** The page to go back to without a name, when the name gate sent the user here (`for=name`). */
+function skipNameTo(search: string): string | undefined {
+  const fromGate = new URLSearchParams(search).get("for") === "name";
+  return fromGate ? nextPage(search) : undefined;
+}
+
+/** The page `?next=` names, when it is a path in this app. */
+function nextPage(search: string): string | undefined {
+  const next = new URLSearchParams(search).get("next");
+  return next?.startsWith("/") && !next.startsWith("//") ? next : undefined;
 }
 
 /**
- * The first run after sign-in (04 "First run", steps 4 and 7): the account
- * on the home Switchboard, then the first workspace for an account with no
- * membership. An account that has workspaces opens the last one.
+ * The first run after sign-in (04 "First run", step 4, the name step, and
+ * step 7): the account on the home Switchboard, its name when it has none,
+ * then the first workspace for an account with no membership. An account
+ * that has workspaces opens the last one.
  */
 export function AccountStep(props: {
   /** The home Switchboard's origin; the local one on a desktop. */
   origin: string;
   api?: IndexApi;
   attach?: AttachDrive;
+  /** The index client of an owner, for the name. */
+  apiFor?: (url: string) => IndexApi;
 }) {
   const fromContext = useIndexApi();
   const api = props.api ?? fromContext;
   const attach = props.attach ?? attachRemoteDrive;
+  const apiFor = props.apiFor ?? ownerApi;
+  const renownName = useRenownAuth().displayName;
   const go = useGo();
+  const search = useRouterState({ select: (s) => s.location.searchStr });
   const [state, setState] = useState<
     | { kind: "loading" }
     | { kind: "failed"; code: string }
+    | { kind: "naming"; account: AccountInfo; target?: Membership }
     | { kind: "ready"; account: AccountInfo }
   >({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -105,6 +135,11 @@ export function AccountStep(props: {
         const memberships = liveMemberships(account);
         if (!alive.current) return;
         const target = workspaceToOpen(memberships);
+        if (!account.displayName) {
+          setState({ kind: "naming", account, target });
+          return;
+        }
+        quietNameGate();
         if (target) await open(target);
         else setState({ kind: "ready", account });
       } catch (error) {
@@ -117,6 +152,7 @@ export function AccountStep(props: {
   }, [api, attach, open, props.origin, attempt]);
 
   if (state.kind === "failed") {
+    const skipTo = skipNameTo(search);
     return (
       <EmptyState
         art={spotForError(state.code)}
@@ -132,21 +168,61 @@ export function AccountStep(props: {
             : errorSentence(state.code)
         }
         action={
-          <Button
-            onClick={() => {
-              setState({ kind: "loading" });
-              setAttempt((n) => n + 1);
-            }}
-          >
-            <RotateCw aria-hidden />
-            {t("onboarding.retry")}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              onClick={() => {
+                setState({ kind: "loading" });
+                setAttempt((n) => n + 1);
+              }}
+            >
+              <RotateCw aria-hidden />
+              {t("onboarding.retry")}
+            </Button>
+            {skipTo && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  quietNameGate();
+                  go(skipTo, { replace: true });
+                }}
+              >
+                {t("onboarding.name.skip")}
+              </Button>
+            )}
+          </div>
         }
       />
     );
   }
   if (state.kind === "loading" || !api) {
     return <Pending label={t("onboarding.account.loading")} />;
+  }
+  if (state.kind === "naming") {
+    const { account, target } = state;
+    return (
+      <NameStep
+        context={
+          target
+            ? { kind: "existing", workspace: target.name }
+            : { kind: "new" }
+        }
+        address={account.address}
+        renownName={renownName}
+        onSignOut={() => void logout()}
+        onSubmit={async (name) => {
+          const saved = await saveAccountName({
+            home: api,
+            displayName: name,
+            memberships: liveMemberships(account),
+            apiFor,
+          });
+          showSavedNameUntilSynced(account.address, saved);
+          const named = { ...account, displayName: saved };
+          if (target) await open(target);
+          else setState({ kind: "ready", account: named });
+        }}
+      />
+    );
   }
   return (
     <CreateWorkspaceForm

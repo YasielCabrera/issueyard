@@ -36,7 +36,7 @@ describe("the account on the home the user chose", () => {
     const { origins, attach } = render(home);
     expect(
       await screen.findByRole("heading", {
-        name: t("onboarding.workspace.title"),
+        name: t("onboarding.name.title"),
       }),
     ).toBeTruthy();
     expect(origins).toEqual([HOME]);

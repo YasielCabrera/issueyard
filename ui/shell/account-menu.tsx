@@ -6,6 +6,9 @@ import {
 import { User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Identicon } from "../components/identicon.js";
+import { useAccount as useAccountDocument } from "../lib/account.js";
+import { useGo } from "../lib/links.js";
+import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,26 +17,34 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+import { shortAddress } from "../lib/short-address.js";
 import { cn } from "../lib/utils.js";
 import { t } from "../strings/index.js";
 import { ThemeRow } from "./theme-menu.js";
 
-export function shortAddress(address: string) {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
-}
-
 /**
- * The signed-in account's address and display data from `useRenownAuth()`
- * (04 "Identity in the app"): the Renown name, else the short address.
+ * The signed-in account's address and the name it shows (04 "Identity in
+ * the app"): the account's own name, else its profile's in this workspace,
+ * else the Renown name, else the short address. `handle` is the profile's
+ * in this workspace, undefined outside one.
  */
 export function useAccount() {
   const auth = useRenownAuth();
+  const document = useAccountDocument();
+  const workspace = useOptionalWorkspace();
   if (!auth.address) return undefined;
   // Renown reports the EIP-55 form; users are identified by the lowercase one.
   const address = auth.address.toLowerCase();
   const short = shortAddress(address);
-  const displayName = auth.displayName;
-  return { address, short, name: displayName ?? short };
+  const profile = workspace?.workspace.state.global.members.find(
+    (member) => member.address.toLowerCase() === address,
+  );
+  const name =
+    (document.status === "ready" ? document.displayName : null) ||
+    profile?.displayName ||
+    auth.displayName ||
+    short;
+  return { address, short, name, handle: profile?.handle };
 }
 
 /** The account's identicon, or a person icon when signed out. */
@@ -62,6 +73,8 @@ export function Avatar(props: {
 export function AccountMenu(props: { trigger: ReactNode }) {
   const account = useAccount();
   const { openProfile } = useRenownAuth();
+  const workspace = useOptionalWorkspace();
+  const go = useGo();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{props.trigger}</DropdownMenuTrigger>
@@ -69,11 +82,23 @@ export function AccountMenu(props: { trigger: ReactNode }) {
         {account ? (
           <>
             <DropdownMenuLabel className="flex flex-col">
-              <span className="text-sm font-medium">{account.name}</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {account.short}
+              <span className="truncate text-sm font-medium">
+                {account.name}
               </span>
+              {account.handle && (
+                <span className="truncate text-xs font-normal text-muted-foreground">
+                  @{account.handle}
+                </span>
+              )}
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {workspace && (
+              <DropdownMenuItem
+                onSelect={() => go(`/${workspace.slug}/settings/preferences`)}
+              >
+                {t("account.profileSettings")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() =>
                 void navigator.clipboard.writeText(account.address)

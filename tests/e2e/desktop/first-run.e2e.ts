@@ -6,9 +6,15 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { shortAddress } from "../../../ui/shell/account-menu.js";
+import { shortAddress } from "../../../ui/lib/short-address.js";
 import { backgroundOf, chooseTheme, main } from "../shell.js";
-import { expect, finishFirstRun, signIn, test } from "./fixture.js";
+import {
+  DISPLAY_NAMES,
+  expect,
+  finishFirstRun,
+  signIn,
+  test,
+} from "./fixture.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -86,24 +92,23 @@ test("signs in through Renown's redirect, claims the install and shows the signe
   expect(record.address).toBe(desktop.address.owner);
   expect(desktop.renown.signIns.map((s) => s.name)).toEqual(["owner"]);
 
-  // The shell's account menu reads useRenownAuth(): the address and the
-  // Renown profile's name.
   await page.goto("/nope/a/b/c");
   await expect(main(page).getByText(t("notFound.title"))).toBeVisible();
   await page
     .getByRole("button", { name: t("account.menu") })
     .first()
     .click();
-  await expect(page.getByRole("menu")).toContainText(ACCOUNT_NAME);
-  await expect(page.getByRole("menu")).toContainText(
+  await expect(page.getByRole("menu")).toContainText(DISPLAY_NAMES.owner);
+  await expect(page.getByRole("menu")).not.toContainText(
     shortAddress(desktop.address.owner),
   );
+  await expect(
+    page.getByRole("menuitem", { name: t("account.copyAddress") }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("signed-in-shell.png") });
 });
-
-const ACCOUNT_NAME = "Owner";
 
 // AC 15-3
 test("another account learns whose install this is, and the record stays", async ({

@@ -62,6 +62,15 @@ const team = () =>
     ],
   });
 
+async function openMore(name: string) {
+  await userEvent.click(
+    screen.getByRole("button", { name: t("members.more", { name }) }),
+  );
+  return (await screen.findAllByRole("menuitem")).map(
+    (item) => item.textContent,
+  );
+}
+
 const optionsOf = (name: string) =>
   within(screen.getByLabelText(t("members.roleOf", { name })))
     .getAllByRole("option")
@@ -156,6 +165,11 @@ describe("Workspace → Members roles", () => {
       screen.queryByLabelText(t("members.roleOf", { name: "bob" })),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: t("members.more", { name: "bob" }),
+      }),
+    ).toBeNull();
   });
 
   it("removes a member after confirmation and shows the owner's refusal", async () => {
@@ -170,8 +184,9 @@ describe("Workspace → Members roles", () => {
         api={api}
       />,
     );
+    await openMore("bob");
     await userEvent.click(
-      screen.getByRole("button", { name: `${t("members.remove")} bob` }),
+      screen.getByRole("menuitem", { name: t("members.removeFromWorkspace") }),
     );
     expect(api.calls.some((call) => call.method === "removeMember")).toBe(
       false,
@@ -194,7 +209,7 @@ describe("Workspace → Members roles", () => {
     );
   });
 
-  it("locks the only owner's role and offers no Remove for them, until a second owner exists", () => {
+  it("locks the only owner's role and offers no Remove for them, until a second owner exists", async () => {
     const api = new FakeIndexApi();
     const ws = team();
     render(
@@ -209,9 +224,7 @@ describe("Workspace → Members roles", () => {
     const alice = screen.getByLabelText(t("members.roleOf", { name: "alice" }));
     expect(alice).toHaveProperty("disabled", true);
     expect(alice.getAttribute("title")).toBe(t("members.lastOwner"));
-    expect(
-      screen.queryByRole("button", { name: `${t("members.remove")} alice` }),
-    ).toBeNull();
+    expect(await openMore("alice")).toEqual([t("members.copyAddress")]);
     cleanup();
 
     render(
@@ -226,9 +239,46 @@ describe("Workspace → Members roles", () => {
     expect(
       screen.getByLabelText(t("members.roleOf", { name: "alice" })),
     ).toHaveProperty("disabled", false);
-    expect(
-      screen.getByRole("button", { name: `${t("members.remove")} alice` }),
-    ).toBeTruthy();
+    expect(await openMore("alice")).toEqual([
+      t("members.copyAddress"),
+      t("members.removeFromWorkspace"),
+    ]);
+  });
+
+  it("shows no address in a row, copies it from More, and marks a member with no name", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const ws = workspace({
+      members: [
+        { address: ALICE, handle: "alice", displayName: "Alice Liddell" },
+        { address: BOB, handle: BOB.slice(2, 8) },
+      ],
+    });
+    render(
+      <WorkspaceMembers
+        workspace={ws}
+        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
+        role="owner"
+        me={ALICE}
+        api={new FakeIndexApi()}
+      />,
+    );
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0].textContent).toContain("Alice Liddell");
+    expect(rows[0].textContent).toContain("@alice");
+    expect(rows[0].textContent).not.toContain(ALICE.slice(0, 6));
+    expect(rows[0].textContent).not.toContain(t("members.noName"));
+    const short = `${BOB.slice(0, 6)}…${BOB.slice(-4)}`;
+    expect(rows[1].textContent).toContain(short);
+    expect(rows[1].textContent).toContain(t("members.noName"));
+    await openMore(short);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: t("members.copyAddress") }),
+    );
+    expect(writeText).toHaveBeenCalledWith(BOB);
   });
 });
 

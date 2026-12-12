@@ -25,6 +25,7 @@ export class FakeHome {
   importAccount = (imported: AccountImport): AccountInfo => {
     this.api.account_ ??= {
       address: this.api.address,
+      displayName: null,
       homeUrl: this.homeUrl,
       driveId: "home-drive",
       documentId: "account-doc",

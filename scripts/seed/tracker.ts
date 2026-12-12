@@ -173,6 +173,9 @@ async function createStampedIssue(
   return id;
 }
 
+/** The seeded owner's name, so the app's name step lets them through. */
+export const SEED_OWNER_NAME = "Seed Owner";
+
 export async function seedTracker(
   target: {
     url: string;
@@ -188,6 +191,13 @@ export async function seedTracker(
   await must(
     "createAccount",
     call(`mutation { createAccount { address } }`, {}),
+  );
+  await must(
+    "setAccountName",
+    call(
+      `mutation ($name: String!) { setAccountName(displayName: $name) { address } }`,
+      { name: SEED_OWNER_NAME },
+    ),
   );
   const slug = `seed-${options.seed}`;
   const { createWorkspace } = await must<{

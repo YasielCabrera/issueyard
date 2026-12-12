@@ -403,6 +403,15 @@ export class IssueyardSubgraph extends Subgraph {
           return admin.setHandle(context, args);
         },
       }),
+      schema.mutation("setMemberName", {
+        args: { workspaceId, displayName: ph.String(required) },
+        type: ph.String(required),
+        resolve: async ({ args, request, subgraph }) => {
+          const context = subgraph.adminContext(request);
+          await requireOwnedWorkspace(context, args.workspaceId);
+          return admin.setMemberName(context, args);
+        },
+      }),
       schema.mutation("setMemberGitHub", {
         args: {
           workspaceId,

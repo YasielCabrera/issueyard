@@ -29,6 +29,12 @@ export const ACCOUNTS = {
 } as const;
 export type AccountName = keyof typeof ACCOUNTS;
 
+/** The name each account gives in the first run's name step. */
+export const DISPLAY_NAMES: Record<AccountName, string> = {
+  owner: "Olive Owner",
+  intruder: "Ivan Intruder",
+};
+
 export type Desktop = {
   renown: RenownDouble;
   /** The running stack; `restart()` replaces it. */
@@ -130,17 +136,35 @@ export async function approveHostKey(page: Page, account: AccountName) {
 }
 
 /**
- * Signs `account` in and finishes the first run: the claim, and the host
- * key's approval unless an earlier test approved it on this stack. Ends on
- * the create-workspace page, after the account exists.
+ * Signs `account` in and finishes the first run: the claim, the host key's
+ * approval unless an earlier test approved it on this stack, and the name
+ * step. Ends on the create-workspace page, or in the workspace for an
+ * account that has one.
  */
 export async function finishFirstRun(page: Page, account: AccountName) {
   await signIn(page, account);
   const done = page.getByText(t("onboarding.workspace.title"));
+  const naming = page.getByText(t("onboarding.name.title"));
+  const existing = page.getByText(t("onboarding.name.existing.title"));
   const approve = page.getByRole("link", {
     name: t("onboarding.hostKey.approve"),
   });
-  await expect(done.or(approve)).toBeVisible({ timeout: 30_000 });
+  await expect(done.or(naming).or(existing).or(approve)).toBeVisible({
+    timeout: 30_000,
+  });
   if (await approve.isVisible()) await approveHostKey(page, account);
+  await expect(done.or(naming).or(existing)).toBeVisible({ timeout: 30_000 });
+  if (await existing.isVisible()) {
+    await giveName(page, account);
+    await expect(existing).toBeHidden({ timeout: 30_000 });
+    return;
+  }
+  if (await naming.isVisible()) await giveName(page, account);
   await expect(done).toBeVisible();
+}
+
+export async function giveName(page: Page, account: AccountName) {
+  const field = page.getByLabel(t("onboarding.name.label"));
+  await field.fill(DISPLAY_NAMES[account]);
+  await field.press("Enter");
 }

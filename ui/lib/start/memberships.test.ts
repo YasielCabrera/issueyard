@@ -53,6 +53,7 @@ function world(
   };
   home.account_ = {
     address: home.address,
+    displayName: "Alice",
     homeUrl: OWNER,
     driveId: "d",
     documentId: "a",

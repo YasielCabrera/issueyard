@@ -37,6 +37,7 @@ function accountOn(origin: string, driveId: string) {
   const fake = fakes.get(origin)!;
   fake.account_ = {
     address: fake.address,
+    displayName: "Alice",
     homeUrl: origin,
     driveId,
     documentId: `doc-${driveId}`,

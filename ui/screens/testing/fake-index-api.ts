@@ -16,6 +16,7 @@ import {
   type IssueQuery,
   type IssueRow,
 } from "../../lib/index-api.js";
+import { displayNameOf } from "../../../document-models/shared/display-name.js";
 import { inDateWindow } from "../views/model/dated.js";
 import { ALICE } from "./documents.js";
 import { FakeDevices } from "./fake-devices.js";
@@ -134,6 +135,7 @@ export class FakeIndexApi implements IndexApi {
       if (input?.import) return this.homeFake.importAccount(input.import);
       this.account_ ??= {
         address: this.address,
+        displayName: null,
         homeUrl: "http://127.0.0.1:7879",
         driveId: "home-drive",
         documentId: "account-doc",
@@ -152,6 +154,20 @@ export class FakeIndexApi implements IndexApi {
     return this.record("addMembership", input, () =>
       this.homeFake.addMembership(input),
     );
+  }
+  setAccountName(input: Input<"setAccountName">) {
+    return this.record("setAccountName", input, () => {
+      const displayName = displayNameOf(input.displayName);
+      if (displayName === null)
+        throw new IndexApiError(
+          "DISPLAY_NAME_INVALID",
+          "A name has 1 to 60 characters.",
+        );
+      if (!this.account_)
+        throw new IndexApiError("ACCOUNT_NOT_FOUND", "No account.");
+      this.account_ = { ...this.account_, displayName };
+      return this.account_;
+    });
   }
   removeMembership(input: Input<"removeMembership">) {
     return this.record("removeMembership", input, () =>
@@ -274,6 +290,17 @@ export class FakeIndexApi implements IndexApi {
   }
   setHandle(input: Input<"setHandle">) {
     return this.record("setHandle", input, () => input.handle);
+  }
+  handleByWorkspace = new Map<string, string>();
+  setMemberName(input: Input<"setMemberName">) {
+    return this.record("setMemberName", input, () => {
+      if (displayNameOf(input.displayName) === null)
+        throw new IndexApiError(
+          "DISPLAY_NAME_INVALID",
+          "A name has 1 to 60 characters.",
+        );
+      return this.handleByWorkspace.get(input.workspaceId) ?? "handle";
+    });
   }
   deleteWorkspaceDocument(input: Input<"deleteWorkspaceDocument">) {
     return this.record("deleteWorkspaceDocument", input, () => {

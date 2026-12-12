@@ -243,7 +243,7 @@ type RepoConflictCount { projectId: PHID! githubRepo: String! linked: Int! confl
 # ---- Accounts, members and the server (02, 04, 10, 15) ----
 
 type AccountInfo {               # not Account: the account document model generates that type name
-  address: EthereumAddress! homeUrl: URL! driveId: PHID! documentId: PHID!
+  address: EthereumAddress! displayName: String homeUrl: URL! driveId: PHID! documentId: PHID!
   memberships: [Membership!]! devices: [Device!]! createdAt: DateTime!
 }
 type Membership { id: OID! workspaceId: PHID! driveId: PHID! ownerUrl: URL! slug: String! name: String! joinedAt: DateTime! leftAt: DateTime }
@@ -415,6 +415,7 @@ type Mutation {
   changeHome(homeUrl: URL!): AccountInfo!                            # on the old home
   addMembership(input: MembershipInput!): AccountInfo!
   removeMembership(workspaceId: PHID!): AccountInfo!
+  setAccountName(displayName: String!): AccountInfo!
   registerDevice(input: DeviceInput!): Boolean!
   revokeDevice(switchboardKey: String!): Boolean!
 
@@ -433,6 +434,7 @@ type Mutation {
 
   # Members (owner)
   setHandle(workspaceId: PHID!, handle: String!): String!
+  setMemberName(workspaceId: PHID!, displayName: String!): String!
   setAutoWatch(workspaceId: PHID!, autoWatch: Boolean): Boolean                   # null = follow the workspace default
   setMemberGitHub(workspaceId: PHID!, address: EthereumAddress, connectionId: OID): Boolean!
   setRole(input: SetRoleInput!): Role!
@@ -440,7 +442,7 @@ type Mutation {
   leaveWorkspace(workspaceId: PHID!): Boolean!
   createInvite(input: CreateInviteInput!): Invite!
   revokeInvite(workspaceId: PHID!, id: ID!): Boolean!
-  acceptInvite(token: String!): OwnerMembership!
+  acceptInvite(token: String!, displayName: String): OwnerMembership!
 
   # Agents and GitHub (owner)
   approveAgent(input: ApproveAgentInput!): [AgentInfo!]!            # one per workspace the agent works in
@@ -475,11 +477,12 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `changeHome` | The new home's URL | Account, on the **old** home, after `createAccount` with `import` succeeded on the new one ([04](04-identity-and-access.md#changing-home)). | Dispatches `SET_HOME` on its copy of the account document, so the account's other devices learn the new home, and from then on answers this account's mutations with `NOT_HOME`. Returns the account. | `ACCOUNT_NOT_FOUND` | M8 |
 | `addMembership` | One membership | Account, on its home | `ADD_MEMBERSHIP`; a membership for the same workspace is refreshed (`UPDATE_MEMBERSHIP`), so a retry is harmless. | `ACCOUNT_NOT_FOUND` | M8 |
 | `removeMembership` | `workspaceId` | Account, on its home | `REMOVE_MEMBERSHIP` (sets `leftAt`). | `ACCOUNT_NOT_FOUND`, `MEMBERSHIP_NOT_FOUND` | M8 |
+| `setAccountName` | Display name | Account, on its home | Upgrades the account document to v3 when it is older, then `SET_DISPLAY_NAME` with the trimmed name ([04](04-identity-and-access.md#first-run)). Returns the account. | `ACCOUNT_NOT_FOUND`, `DISPLAY_NAME_INVALID` | M9 |
 | `registerDevice` | Device id, label, Switchboard key, client version | Account. Connect calls it on the home and on every owner in the registry. | Home: `REGISTER_DEVICE`. Owner: a row in its `devices` table. A known key refreshes the client version and, at most daily, `lastSeenAt` (`TOUCH_DEVICE`). | `ACCOUNT_NOT_FOUND` (home), `DEVICE_REVOKED`, `DUPLICATE_DEVICE` (home: the account document already lists the id under another key) | M8 |
 | `revokeDevice` | Switchboard key | Account, on the home and every owner | Home: `REVOKE_DEVICE`. Owner: marks the row revoked, calls `invalidateCredential`, and roster sync drops the key ([04](04-identity-and-access.md#devices)). | `DEVICE_NOT_FOUND` | M8 |
 | `attachReplica` | Owner URL, drive id, membership id | The local Switchboard's signed-in account | Adds the remote (`this.syncManager.add`), which the sync manager keeps across restarts, and records it in the `replicas` table, the record `detachReplica` uses (Q26, S1). Idempotent. | `INVALID_INPUT` (URL not `https` or loopback) | M8 |
 | `detachReplica` | Drive id | The local account | Removes the remote, its record and the replicated drive. | — | M8 |
-| `createWorkspace` | Name, slug | Account; allowlisted on a hosted Switchboard | The steps of [02](02-architecture.md#creating-workspaces-and-projects). When this Switchboard is also the caller's home, it records the membership itself; otherwise Connect calls `addMembership` on the home. Returns ids and slug. | `NAME_INVALID`, `SLUG_INVALID`, `SLUG_TAKEN`, `ACCOUNT_NOT_ALLOWED` | M1 |
+| `createWorkspace` | Name, slug | Account; allowlisted on a hosted Switchboard | The steps of [02](02-architecture.md#creating-workspaces-and-projects). The creator's profile takes the account's name when this Switchboard is its home (M9). When this Switchboard is also the caller's home, it records the membership itself; otherwise Connect calls `addMembership` on the home. Returns ids and slug. | `NAME_INVALID`, `SLUG_INVALID`, `SLUG_TAKEN`, `ACCOUNT_NOT_ALLOWED` | M1 |
 | `setWorkspaceSlug` | Slug | Admin | Reserves the slug (`reserveSlug`), dispatches `SET_WORKSPACE_SLUG`, releases the old slug after 30 days. Returns the slug. | `SLUG_INVALID`, `SLUG_TAKEN` | M8 |
 | `deleteWorkspace` | The slug, typed | Owner | [04](04-identity-and-access.md#deleting-a-workspace). | `CONFIRMATION_MISMATCH` | M8 |
 | `moveWorkspace` | Phase, the other Switchboard's URL | Owner of the workspace; on the cloud home the address must pass the allowlist; `FREEZE` on the desktop only for the account the desktop is signed in as | One step of the move in [02](02-architecture.md) (D20). `PREPARE` on the cloud home starts replication and returns the identity to put in `SET_SWITCHBOARD`. `FREEZE` on the desktop stops its authoritative jobs and adds a remote per drive that pushes it to the cloud with the desktop's bearer token; `CANCEL` and the desktop's `FINALIZE` remove those remotes. `FINALIZE` on the cloud home, after `SET_SWITCHBOARD` has replicated, rebuilds the private tables and takes ownership. `CANCEL` undoes `PREPARE` and `FREEZE`. | `ACCOUNT_NOT_ALLOWED`, `SLUG_TAKEN`, `MOVE_NOT_READY` (pending sync, the switchboard change missing, or a desktop that isn't signed in), `MOVE_FINAL` (a cancel after the switchboard change) | M8 |
@@ -487,6 +490,7 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `setProjectKey` | Key | Admin | Reserves the key, dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`. Returns the key. | `KEY_INVALID`, `DUPLICATE_KEY`, `KEY_FIXED` | M1 |
 | `deleteWorkspaceDocument` | Document id | By kind (P18): an issue's creator or an admin; members for plans, initiatives, dashboards and shared views; the owner of a private view | Deletes the document and removes its file node. Refuses an issue whose `github` is set: a linked issue stops tracking first ([05](05-issues.md#delete)). | `DOCUMENT_KIND_UNSUPPORTED` (any other type), `ISSUE_LINKED` (from M3) | M1 |
 | `setHandle` | Handle | Any member, for their own profile | `UPSERT_MEMBER_PROFILE`. Returns the handle. | `HANDLE_INVALID`, `DUPLICATE_HANDLE` | M1 |
+| `setMemberName` | Display name | Any member, for their own profile | `UPSERT_MEMBER_PROFILE` with the trimmed name. A handle that is still the address stand-in becomes one made from the name, with `-2`, `-3` added when another member has it; a chosen handle stays. When the profile already has the name and the handle would stay, it writes nothing. Returns the handle. Connect calls it at every start ([04](04-identity-and-access.md#first-run)). | `DISPLAY_NAME_INVALID` | M9 |
 | `setAutoWatch` | `true`, `false` or `null` | Any member, for their own profile | `UPSERT_MEMBER_PROFILE` with `autoWatch` (D22). Returns the stored value. | — | M6 |
 | `setMemberGitHub` | A connection id, or `null` to clear | A member with their own connection; an admin may only clear another member's mapping | `SET_MEMBER_GITHUB` with the login and user id GitHub reports for that connection. They never come from arguments. | `CONNECTION_NOT_FOUND`, `MEMBER_NOT_FOUND` | M3 |
 | `setRole` | Address, role, restricted projects | Admin. Only an owner makes or unmakes an owner. | Moves the address between rosters and updates restricted project rosters. An address in no roster is added, with a profile and a handle (P21). Returns the role. | `LAST_OWNER`, `ROLE_UNAVAILABLE` (guest in trusted-team mode), `PROJECT_NOT_FOUND` | M8 |
@@ -494,7 +498,7 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `leaveWorkspace` | — | Any member, for themselves | The same cleanup as `removeMember`. Connect then calls `removeMembership` on the home. | `LAST_OWNER` | M8 |
 | `createInvite` | Role, projects, expiry, uses | Admin; an owner for an owner invite | Stores the token's hash and returns the invite with its `url`, once. | `ROLE_UNAVAILABLE`, `PROJECT_NOT_FOUND`, `LIMIT_EXCEEDED` | M8 |
 | `revokeInvite` | Invite id | Admin | Marks it revoked. | `INVITE_NOT_FOUND` | M8 |
-| `acceptInvite` | Token | Any signed-in account; on a hosted owner no allowlist applies | Adds the caller to the rosters and writes the profile ([04](04-identity-and-access.md#invitations)). A caller who is already a member gets their membership and spends no use. | `INVITE_INVALID`, `INVITE_EXPIRED`, `INVITE_SPENT` | M8 |
+| `acceptInvite` | Token, optional display name | Any signed-in account; on a hosted owner no allowlist applies | Adds the caller to the rosters and writes the profile, named with the display name when one is given ([04](04-identity-and-access.md#invitations)). A caller who is already a member gets their membership and spends no use. | `INVITE_INVALID`, `INVITE_EXPIRED`, `INVITE_SPENT`, `DISPLAY_NAME_INVALID` | M8; the `displayName` argument M9 |
 | `approveAgent` | Pairing id, key fingerprint, and for a new agent its grants: workspace, access level, GitHub switch, default project | The member who made the pairing code, a member of every granted workspace this Switchboard owns | Checks the delegation, then `REGISTER_AGENT` under one agent id in each granted workspace, or `UPDATE_AGENT` with the new expiry in every workspace that still grants a renewed agent ([10](10-agent-api.md#pairing)). | `PAIRING_NOT_FOUND`, `PAIRING_EXPIRED`, `FINGERPRINT_MISMATCH`, `DELEGATION_MISSING`, `DUPLICATE_AGENT_KEY`, `AGENT_NOT_FOUND`, `INVALID_INPUT` | M4 |
 | `grantAgent` | Agent id, one grant | The agent's member, a member of the granted workspace this Switchboard owns | `REGISTER_AGENT` with the agent's key and id in a workspace it doesn't work in yet, after checking the delegation; `UPDATE_AGENT` with the grant's access level, GitHub switch and default project in one it works in ([10](10-agent-api.md#pairing)). | `AGENT_NOT_FOUND`, `AGENT_REVOKED`, `DELEGATION_MISSING`, `DUPLICATE_AGENT_KEY` | M4 |
 | `revokeAgent` | Workspace id, agent id | The agent's member, or an admin | `REVOKE_AGENT` in that workspace, `invalidateCredential`, drops the agent's prepared batches there. | `AGENT_NOT_FOUND` | M4 |
@@ -551,7 +555,8 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |
 | Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
 | `myMemberships`, `membershipStatus`, `myDevices`, `invite`, `acceptInvite` | Each owner in the registry (for an invite, the owner in the link) | Skipped; retried at the next start | — |
-| Account registry: `account`, `createAccount`, `changeHome`, `addMembership`, `removeMembership` | Home | Reads come from the replicated home drive; writes are disabled | "Connect to *home* to change this." |
+| Account registry: `account`, `createAccount`, `changeHome`, `addMembership`, `removeMembership`, `setAccountName` | Home | Reads come from the replicated home drive; writes are disabled | "Connect to *home* to change this." |
+| `setMemberName` | The owner of every live membership, at its current URL | Skipped after 10 s; sent again at the next start | — |
 | `registerDevice`, `revokeDevice` | Home, then every owner in the registry | Unreached owners are retried at each start until they answer | "Sign-out hasn't reached *host* yet." |
 | `attachReplica`, `detachReplica` | Local Switchboard | Never offline | — |
 | `moveWorkspace` | The desktop owner and the cloud home | The move doesn't start | "Moving needs a connection to *home*." |

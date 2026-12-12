@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
@@ -142,7 +143,7 @@ export function CreateInitiativeDialog(props: {
                 <option value="">{t("initiatives.owner.none")}</option>
                 {props.members.map((member) => (
                   <option key={member.address} value={member.address}>
-                    {member.displayName ?? member.handle}
+                    {memberLabel(member)}
                   </option>
                 ))}
               </select>

@@ -15,7 +15,7 @@ import { codeSpans, proseLines, sections, tables } from "./markdown.ts";
 import { IssueyardSubgraph } from "../../subgraphs/issueyard/index.ts";
 
 /** The schema holds exactly the fields of 18 at or below this milestone. */
-const CONTRACT_MILESTONE = 8;
+const CONTRACT_MILESTONE = 9;
 const ROOTS = new Set(["Query", "Mutation", "Subscription"]);
 
 const spec = readFileSync(
@@ -154,7 +154,7 @@ function normalized(document: DocumentNode): Map<string, string> {
 
 describe("the issueyard subgraph schema", () => {
   // AC 18-1
-  it("equals the SDL of 18 for the fields through M8", () => {
+  it("equals the SDL of 18 for the fields through M9", () => {
     const produced = producedSdl();
     const want = normalized(specSdl());
     const have = normalized(produced);

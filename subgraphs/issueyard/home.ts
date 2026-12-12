@@ -4,7 +4,13 @@ import {
   preferenceRule,
   PREFERENCE_VALUE_MAX_BYTES,
 } from "../../document-models/account/v1/preferences.js";
-import { accountInfo, createAccount, run, type AdminContext } from "./admin.js";
+import {
+  accountInfo,
+  createAccount,
+  run,
+  validDisplayName,
+  type AdminContext,
+} from "./admin.js";
 import { fail, invalid, limit } from "./errors.js";
 import type {
   AccountImportArgs,
@@ -68,18 +74,40 @@ export async function requireHome(
   return account;
 }
 
-/** Upgrades an account document that was born as v1 (D16), before an operation only v2 has. */
-export async function ensureAccountV2(
+/** Upgrades an account document born at an older version (D16) to toVersion. */
+export async function ensureAccountVersion(
   context: AdminContext,
   documentId: string,
+  toVersion: 2 | 3,
 ): Promise<void> {
   const document = await context.clients.read.get(documentId);
   const { version } = (
     document.state as unknown as { document: { version: number } }
   ).document;
-  if (version >= 2) return;
-  const upgrade = await context.clients.write.upgradeDocument(documentId, 2);
+  if (version >= toVersion) return;
+  const upgrade = await context.clients.write.upgradeDocument(
+    documentId,
+    toVersion,
+  );
   await upgrade.readable;
+}
+
+/** `setAccountName`: the account's name, on its home (03 "Account"). */
+export async function setAccountName(
+  context: AdminContext,
+  args: { displayName: string },
+): Promise<AccountInfoRow> {
+  const account = await requireHome(context);
+  const displayName = validDisplayName(args.displayName);
+  if (account.displayName === displayName) return account;
+  await ensureAccountVersion(context, account.documentId, 3);
+  await run(context, account.documentId, [
+    Account.actions.setDisplayName({
+      displayName,
+      at: context.now().toISOString(),
+    }),
+  ]);
+  return (await accountInfo(context))!;
 }
 
 /** One `SET_PREFERENCE` per value the previous home exported that this one accepts. */

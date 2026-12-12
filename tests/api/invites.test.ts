@@ -5,6 +5,7 @@ import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { shortAddress } from "../../document-models/shared/handles.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import { rosterPolicy } from "../../processors/shared/index.js";
 import type { DB } from "../../processors/sharing/schema.js";
@@ -21,6 +22,7 @@ const CREATE = `${INVITE} mutation ($input: CreateInviteInput!) { createInvite(i
 const LIST = `${INVITE} query ($workspaceId: PHID!) { invites(workspaceId: $workspaceId) { ...I } }`;
 const REVOKE = `mutation ($workspaceId: PHID!, $id: ID!) { revokeInvite(workspaceId: $workspaceId, id: $id) }`;
 const ACCEPT = `mutation ($token: String!) { acceptInvite(token: $token) { workspaceId driveId slug name role joinedAt restrictedDriveIds } }`;
+const ACCEPT_NAMED = `mutation ($token: String!, $displayName: String) { acceptInvite(token: $token, displayName: $displayName) { workspaceId } }`;
 const PREVIEW = `query ($token: String!) { invite(token: $token) { state workspaceName role inviterName } }`;
 
 type Invite = {
@@ -394,6 +396,36 @@ describe("accepting an invite", () => {
     expect(handles.map((m) => m.handle).sort()).toEqual([taken, `${taken}-2`]);
   });
 
+  // AC 04-23
+  it("writes the name the invitee passed, with a handle from it, and refuses an empty name", async () => {
+    const named = await tracker.identity("named-one");
+    const token = tokenOf(await created());
+    const blank = await tracker.call(
+      ACCEPT_NAMED,
+      { token, displayName: "  " },
+      named,
+    );
+    expect(code(blank.errors)).toBe("DISPLAY_NAME_INVALID");
+    const joined = await tracker.call(
+      ACCEPT_NAMED,
+      { token, displayName: " Zoë Brien " },
+      named,
+    );
+    expect(joined.errors).toEqual([]);
+    const profile = (
+      (await tracker.switchboard.client.read.get(workspace.workspaceId))
+        .state as unknown as {
+        global: {
+          members: { address: string; handle: string; displayName: string }[];
+        };
+      }
+    ).global.members.find((m) => m.address === named.address.toLowerCase());
+    expect(profile).toMatchObject({
+      displayName: "Zoë Brien",
+      handle: "zoe-brien",
+    });
+  });
+
   // AC 04-10
   it("puts an invitee on the listed restricted projects and returns their drives", async () => {
     const who = await tracker.identity("restricted-one");
@@ -486,7 +518,7 @@ describe("the invite preview", () => {
       state: "VALID",
       workspaceName: "invites",
       role: "ADMIN",
-      inviterName: alice.address.slice(2, 8).toLowerCase(),
+      inviterName: shortAddress(alice.address.toLowerCase()),
     });
     const signedIn = await tracker.call<{ invite: { state: string } }>(
       PREVIEW,
@@ -527,3 +559,84 @@ async function expireInvite(id: string) {
     .where("id", "=", id)
     .execute();
 }
+
+describe("names (18 setMemberName, 02 createWorkspace)", () => {
+  const NAME = `mutation ($name: String!) { setAccountName(displayName: $name) { displayName } }`;
+  const MEMBER_NAME = `mutation ($id: PHID!, $name: String!) { setMemberName(workspaceId: $id, displayName: $name) }`;
+  const membersOf = async (workspaceId: string) =>
+    (
+      (await tracker.switchboard.client.read.get(workspaceId))
+        .state as unknown as {
+        global: {
+          members: {
+            address: string;
+            handle: string;
+            displayName: string | null;
+          }[];
+        };
+      }
+    ).global.members;
+  const renamed = (caller: TestIdentity, name: string) =>
+    tracker.call<{ setMemberName: string }>(
+      MEMBER_NAME,
+      { id: workspace.workspaceId, name },
+      caller,
+    );
+
+  // AC 04-22
+  it("gives the creator of a workspace the account's name and a handle from it", async () => {
+    const named = await tracker.call(NAME, { name: "Alice Liddell" }, alice);
+    expect(named.errors).toEqual([]);
+    const created = await tracker.createWorkspace(alice, "named-team");
+    const [creator] = await membersOf(created.workspaceId);
+    expect(creator).toMatchObject({
+      displayName: "Alice Liddell",
+      handle: "alice-liddell",
+    });
+  });
+
+  // AC 04-22
+  it("replaces only a handle that is the address stand-in, unique in the workspace", async () => {
+    const first = await renamed(alice, "Alice Liddell");
+    expect(first.errors).toEqual([]);
+    expect(first.data!.setMemberName).toBe("alice-liddell");
+    expect((await renamed(member, "Alice Liddell")).data!.setMemberName).toBe(
+      "alice-liddell-2",
+    );
+    expect((await renamed(alice, "Alice L.")).data!.setMemberName).toBe(
+      "alice-liddell",
+    );
+    expect(code((await renamed(alice, " ")).errors)).toBe(
+      "DISPLAY_NAME_INVALID",
+    );
+    const members = await membersOf(workspace.workspaceId);
+    const of = (who: TestIdentity) =>
+      members.find((m) => m.address === who.address.toLowerCase());
+    expect(of(alice)).toMatchObject({
+      displayName: "Alice L.",
+      handle: "alice-liddell",
+    });
+    expect(of(member)).toMatchObject({
+      displayName: "Alice Liddell",
+      handle: "alice-liddell-2",
+    });
+  });
+
+  it("writes nothing when the profile already has the name and the handle stays", async () => {
+    const revision = async () =>
+      (await tracker.switchboard.client.read.get(workspace.workspaceId)).header
+        .revision.global;
+    await renamed(alice, "Alice Again");
+    const before = await revision();
+    const again = await renamed(alice, "  Alice Again ");
+    expect(again.errors).toEqual([]);
+    expect(again.data!.setMemberName).toBe("alice-liddell");
+    expect(await revision()).toBe(before);
+  });
+
+  it("refuses a name with a control character", async () => {
+    expect(code((await renamed(alice, "Alice\nLiddell")).errors)).toBe(
+      "DISPLAY_NAME_INVALID",
+    );
+  });
+});

@@ -116,6 +116,107 @@ describe("the index API client", () => {
     await expect(failure).rejects.toBeInstanceOf(IndexApiError);
     await expect(failure).rejects.toMatchObject({ code: "SLUG_TAKEN" });
   });
+
+  describe("acceptInvite against owners of every version", () => {
+    const MEMBERSHIP = {
+      workspaceId: "w",
+      driveId: "d",
+      slug: "acme",
+      name: "Acme",
+      role: "MEMBER",
+      joinedAt: "2026-12-01T00:00:00.000Z",
+      restrictedDriveIds: [],
+    };
+    type Sent = { query: string; variables: Record<string, unknown> };
+    /** An owner whose schema has `acceptInvite(token)` only, as before M9. */
+    function oldOwner() {
+      const sent: Sent[] = [];
+      const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(init!.body as string) as Sent;
+        sent.push(body);
+        if (body.query.includes("displayName"))
+          return Response.json(
+            {
+              errors: [
+                {
+                  message:
+                    'Unknown argument "displayName" on field "Mutation.acceptInvite".',
+                  extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
+                },
+              ],
+            },
+            { status: 400 },
+          );
+        return Response.json({ data: { acceptInvite: MEMBERSHIP } });
+      });
+      const api = graphqlIndexApi({
+        origin: "http://owner.example",
+        token: async () => "tok",
+        fetch: fetch as unknown as typeof globalThis.fetch,
+      });
+      return { api, sent };
+    }
+
+    it("leaves the argument out when the account has no name", async () => {
+      const { api, sent } = oldOwner();
+      await expect(
+        api.acceptInvite({ token: "t", displayName: null }),
+      ).resolves.toEqual(MEMBERSHIP);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].query).not.toContain("displayName");
+      expect(sent[0].variables).toEqual({ token: "t" });
+    });
+
+    it("joins an owner that doesn't know the argument once more without it", async () => {
+      const { api, sent } = oldOwner();
+      await expect(
+        api.acceptInvite({ token: "t", displayName: "Maya" }),
+      ).resolves.toEqual(MEMBERSHIP);
+      expect(sent.map((body) => body.variables)).toEqual([
+        { token: "t", displayName: "Maya" },
+        { token: "t" },
+      ]);
+    });
+
+    it("sends the name once to an owner that knows it, and raises its other errors", async () => {
+      const sent: Sent[] = [];
+      const api = graphqlIndexApi({
+        origin: "http://owner.example",
+        token: async () => "tok",
+        fetch: (async (_url: string, init?: RequestInit) => {
+          sent.push(JSON.parse(init!.body as string) as Sent);
+          return Response.json({
+            data: null,
+            errors: [
+              { message: "spent", extensions: { code: "INVITE_SPENT" } },
+            ],
+          });
+        }) as unknown as typeof globalThis.fetch,
+      });
+      await expect(
+        api.acceptInvite({ token: "t", displayName: "Maya" }),
+      ).rejects.toMatchObject({ code: "INVITE_SPENT" });
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  it("passes setMemberName's signal to the request", async () => {
+    let signal: AbortSignal | null | undefined;
+    const api = graphqlIndexApi({
+      origin: "http://owner.example",
+      token: async () => undefined,
+      fetch: (async (_url: string, init?: RequestInit) => {
+        signal = init?.signal;
+        return Response.json({ data: { setMemberName: "maya" } });
+      }) as unknown as typeof globalThis.fetch,
+    });
+    const controller = new AbortController();
+    await api.setMemberName(
+      { workspaceId: "w", displayName: "Maya" },
+      { signal: controller.signal },
+    );
+    expect(signal).toBe(controller.signal);
+  });
 });
 
 type Exact<A, B> = [keyof A] extends [keyof B]

@@ -89,7 +89,11 @@ describe("ph model check", () => {
       .map((definition) => `${definition.key}@${definition.version}`)
       .sort();
     expect(checked).toEqual(
-      [...MODELS.map((type) => `${type}@1`), "issueyard/account@2"].sort(),
+      [
+        ...MODELS.map((type) => `${type}@1`),
+        "issueyard/account@2",
+        "issueyard/account@3",
+      ].sort(),
     );
   });
 

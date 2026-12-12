@@ -1,7 +1,23 @@
-import { Info, TriangleAlert, UserMinus } from "lucide-react";
+import {
+  Copy,
+  Info,
+  MoreHorizontal,
+  TriangleAlert,
+  UserMinus,
+} from "lucide-react";
 import { useState } from "react";
+import {
+  isAddressHandle,
+  memberLabel,
+} from "../../../document-models/shared/handles.js";
 import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu.js";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +26,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.js";
-import { shortAddress } from "../../shell/account-menu.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import type { IndexApi, IndexRole } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
@@ -125,6 +140,7 @@ export function WorkspaceMembers(props: {
                 key={member.address}
                 member={member}
                 role={role}
+                canManage={canManage}
                 roles={canManage && role ? offered : undefined}
                 locked={locked}
                 lockedReason={
@@ -161,12 +177,13 @@ export function WorkspaceMembers(props: {
   );
 }
 
-const displayName = (member: MemberProfile) =>
-  member.displayName ?? member.handle;
+const unnamed = (member: MemberProfile) =>
+  !member.displayName && isAddressHandle(member.handle, member.address);
 
 function MemberRow(props: {
   member: MemberProfile;
   role: Role | null;
+  canManage: boolean;
   /** The roles the caller may give; omitted, the role is only shown. */
   roles?: Role[];
   locked: boolean;
@@ -176,14 +193,24 @@ function MemberRow(props: {
   onRemove?: () => void;
 }) {
   const { member, role } = props;
-  const name = displayName(member);
+  const name = memberLabel(member);
   return (
     <li className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-accent">
       <Identicon seed={member.address} size={24} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm">{name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm">{name}</span>
+          {unnamed(member) && (
+            <span
+              title={t("members.noName.title")}
+              className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+            >
+              {t("members.noName")}
+            </span>
+          )}
+        </span>
         <span className="truncate text-xs text-muted-foreground">
-          {`@${member.handle} · ${shortAddress(member.address)}`}
+          {`@${member.handle}`}
           {member.githubLogin ? ` · ${member.githubLogin}` : ""}
         </span>
       </span>
@@ -211,15 +238,34 @@ function MemberRow(props: {
           {role ? t(ROLE_LABEL[role]) : t("role.former")}
         </span>
       )}
-      {props.onRemove && (
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={`${t("members.remove")} ${name}`}
-          onClick={props.onRemove}
-        >
-          <UserMinus aria-hidden />
-        </Button>
+      {props.canManage && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={t("members.more", { name })}
+            >
+              <MoreHorizontal aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-48">
+            <DropdownMenuItem
+              onSelect={() =>
+                void navigator.clipboard.writeText(member.address)
+              }
+            >
+              <Copy aria-hidden />
+              {t("members.copyAddress")}
+            </DropdownMenuItem>
+            {props.onRemove && (
+              <DropdownMenuItem variant="destructive" onSelect={props.onRemove}>
+                <UserMinus aria-hidden />
+                {t("members.removeFromWorkspace")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </li>
   );
@@ -233,7 +279,7 @@ function RemoveMemberDialog(props: {
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
-  const name = displayName(props.member);
+  const name = memberLabel(props.member);
   async function remove() {
     setBusy(true);
     setFailed(undefined);

@@ -2,6 +2,7 @@
 // (home)"): `createAccount` with `import`, `changeHome`, `addMembership`,
 // `removeMembership`, and the NOT_HOME answers of a home the account left.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addV1Home, versionOf } from "../harness/device/accounts.js";
 import { post } from "../harness/device/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import { startTracker, type Tracker } from "../harness/tracker/index.js";
@@ -105,6 +106,36 @@ describe("the account registry on its home", () => {
       ),
     ).toBe("ACCOUNT_NOT_FOUND");
   });
+});
+
+describe("the account's name (03 Account, 18 setAccountName)", () => {
+  const NAME = `mutation ($name: String!) { setAccountName(displayName: $name) { displayName } }`;
+
+  it("sets the account's trimmed name and refuses an empty one", async () => {
+    const maya = await oldHome.identity("maya");
+    await oldHome.call(`mutation { createAccount { address } }`, {}, maya);
+    const named = await oldHome.call<{
+      setAccountName: { displayName: string };
+    }>(NAME, { name: "  Maya Okafor " }, maya);
+    expect(named.data!.setAccountName.displayName).toBe("Maya Okafor");
+    expect(codeOf(await oldHome.call(NAME, { name: "   " }, maya))).toBe(
+      "DISPLAY_NAME_INVALID",
+    );
+    const account = await oldHome.call<{ account: { displayName: string } }>(
+      `{ account { displayName } }`,
+      {},
+      maya,
+    );
+    expect(account.data!.account.displayName).toBe("Maya Okafor");
+  });
+
+  it("upgrades an account born at v1 before its first name", async () => {
+    const erin = await oldHome.identity("erin");
+    const { documentId } = await addV1Home(oldHome, erin.address);
+    const named = await oldHome.call(NAME, { name: "Erin" }, erin);
+    expect(named.errors).toEqual([]);
+    expect(await versionOf(oldHome.switchboard.client, documentId)).toBe(3);
+  }, 30_000);
 });
 
 describe("the account registry without a token", () => {

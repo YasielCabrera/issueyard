@@ -50,6 +50,7 @@ beforeEach(() => {
   next.homeFake.homeUrl = NEW;
   old.account_ = {
     address: old.address,
+    displayName: "Alice",
     homeUrl: OLD,
     driveId: "old-drive",
     documentId: "old-doc",

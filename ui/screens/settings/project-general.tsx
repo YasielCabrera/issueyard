@@ -1,3 +1,4 @@
+import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { useState } from "react";
@@ -208,7 +209,7 @@ export function ProjectGeneral(props: {
               <SelectItem value={NO_LEAD}>{t("common.none")}</SelectItem>
               {props.members.map((m) => (
                 <SelectItem key={m.address} value={m.address}>
-                  {m.displayName ?? m.handle}
+                  {memberLabel(m)}
                 </SelectItem>
               ))}
             </SelectContent>
