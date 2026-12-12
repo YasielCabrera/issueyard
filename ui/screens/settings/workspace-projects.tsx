@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { Tile } from "../../components/tile.js";
 import { Button } from "../../components/ui/button.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import { AppLink, paths } from "../../lib/links.js";
@@ -65,7 +66,12 @@ export function WorkspaceProjects(props: {
                   href={paths.projectSettings(props.slug, state.key)}
                   className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-accent"
                 >
-                  <KeyTile projectKey={state.key} />
+                  <Tile
+                    icon={state.icon}
+                    color={state.color}
+                    fallback={state.key.slice(0, 3)}
+                    className="size-7 rounded-md bg-muted font-mono text-[10px] font-semibold uppercase"
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">{state.name}</span>
                     <span className="text-xs text-muted-foreground">
@@ -91,21 +97,5 @@ export function WorkspaceProjects(props: {
         onCreated={() => undefined}
       />
     </SettingsPage>
-  );
-}
-
-/** A project key tile (12 §4.1): `font-mono` 10 px, uppercase, on `muted`. */
-export function KeyTile(props: { projectKey: string; size?: "sm" | "md" }) {
-  return (
-    <span
-      aria-hidden
-      className={
-        props.size === "sm"
-          ? "flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted font-mono text-[10px] font-semibold uppercase"
-          : "flex size-7 shrink-0 items-center justify-center rounded-md bg-muted font-mono text-[10px] font-semibold uppercase"
-      }
-    >
-      {props.projectKey.slice(0, 3)}
-    </span>
   );
 }

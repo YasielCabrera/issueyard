@@ -46,6 +46,24 @@ export const trimmedLengthWithin = (value: string, min: number, max: number) =>
 export const isHexColor = (value: string) =>
   /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value);
 
+/** The longest workspace or project `icon`, an image's data URL included. */
+export const TILE_ICON_MAX = 32 * 1024;
+
+const IMAGE_DATA_URL =
+  /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** A workspace or project `icon` that is a raster image's base64 data URL. */
+export const isImageIcon = (value: string) =>
+  value.length <= TILE_ICON_MAX && IMAGE_DATA_URL.test(value);
+
+/**
+ * A workspace or project `icon`: short text such as an emoji, or a raster
+ * image's base64 data URL, at most `TILE_ICON_MAX` characters either way.
+ */
+export const isTileIcon = (value: string) =>
+  value.length <= TILE_ICON_MAX &&
+  (!value.startsWith("data:") || IMAGE_DATA_URL.test(value));
+
 /** The longest `actorLabel` an input may carry (03 "Actor"). */
 export const ACTOR_LABEL_MAX = 80;
 

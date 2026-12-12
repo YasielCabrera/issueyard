@@ -486,18 +486,45 @@ describe("issueyard subgraph on a Switchboard", () => {
     expect(resolved.data!.resolveRef.kind).toBe("DELETED");
   }, 30_000);
 
-  it("creates a project with the icon and color the dialog chose, and refuses a color that isn't hex", async () => {
-    const create = `mutation ($workspaceId: PHID!, $key: String!, $color: String) {
-      createProject(input: { workspaceId: $workspaceId, key: $key, name: "Design", icon: "🎨", color: $color }) { projectId }
+  it("creates a project with the icon and color the dialog chose, and refuses a color that isn't hex or an icon that isn't text or an image", async () => {
+    const create = `mutation ($workspaceId: PHID!, $key: String!, $icon: String, $color: String) {
+      createProject(input: { workspaceId: $workspaceId, key: $key, name: "Design", icon: $icon, color: $color }) { projectId }
     }`;
     expect(
       codeOf(
-        await call(create, { workspaceId, key: "BAD", color: "red" }, alice),
+        await call(
+          create,
+          { workspaceId, key: "BAD", icon: "🎨", color: "red" },
+          alice,
+        ),
       ),
     ).toBe("COLOR_INVALID");
+    expect(
+      codeOf(
+        await call(
+          create,
+          { workspaceId, key: "BAD", icon: "data:text/html;base64,PGI+" },
+          alice,
+        ),
+      ),
+    ).toBe("ICON_INVALID");
+    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    const withLogo = await call(
+      create,
+      { workspaceId, key: "LG", icon: logo },
+      alice,
+    );
+    expect(withLogo.errors).toEqual([]);
+    const logoProject = await switchboard.client.read.get(
+      withLogo.data!.createProject.projectId,
+    );
+    expect(
+      (logoProject.state as unknown as { global: { icon: string } }).global
+        .icon,
+    ).toBe(logo);
     const created = await call(
       create,
-      { workspaceId, key: "DS", color: "#0ea5e9" },
+      { workspaceId, key: "DS", icon: "🎨", color: "#0ea5e9" },
       alice,
     );
     expect(created.errors).toEqual([]);
