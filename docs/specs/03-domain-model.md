@@ -221,6 +221,12 @@ Deletions that leave references behind are cleaned up by the automation job, whi
 
 `SET_SYNC_STATUS` is written only when a repository's `lastError` changes: it appears, its text changes, or it clears. `lastSyncedAt` and `openGitHubIssueCount` are recorded with it, as of that moment. The live last sync and open-issue count come from the github-sync status route ([08](08-github-sync.md#idempotency)). The project document's state has nothing that grows with its issues, and no operation is written per issue created or per poll, so its growth budget holds for any number of issues (D9).
 
+### Tile icons
+
+A workspace or project `icon` is what its tile shows ([12](12-design-system.md#41-sidebar)): short text such as an emoji, or a logo as a base64 `data:image/png`, `image/jpeg`, `image/webp` or `image/gif` URL. Either is at most 32 KiB characters. `SET_WORKSPACE_APPEARANCE`, `SET_PROJECT_DETAILS` and `createProject` answer `IconInvalid` (`ICON_INVALID`) for any other `data:` URL or a longer icon.
+
+The logo is the one image a document holds inline rather than as an `attachment://` reference. A tile is drawn wherever the workspace or project is named, including the switcher's rows for workspaces this Connect has not attached, and offline on a replica, where an attachment would need its owner reachable and a fetch per tile. To keep the cost the attachment design avoids small, the UI fits an upload into a square of 128 px, then 96, 64 or 48 px until it is under 16 KiB characters, and only `icon` changes carry it: an edit of another field leaves `icon` out.
+
 ## Issue (`issueyard/issue`)
 
 One per issue. Validation limits and error names are in [05](05-issues.md#fields-and-validation).
@@ -444,7 +450,7 @@ Issue core, comment, link, attachment and watcher operations are defined with th
 | `SET_WORKSPACE_NAME` | `name` (1–80) | `NameInvalid` |
 | `SET_WORKSPACE_SLUG` (bot) | `slug` (`^[a-z][a-z0-9-]{1,39}$`, not reserved; uniqueness is the allocator's slug reservation, taken by `setWorkspaceSlug` first) | `SlugInvalid` |
 | `SET_SWITCHBOARD` (owner-only) | `switchboard: SwitchboardIdentity` | `SwitchboardUnchanged` |
-| `SET_WORKSPACE_APPEARANCE` | `icon?, color?` (hex) | `ColorInvalid` |
+| `SET_WORKSPACE_APPEARANCE` | `icon?` ([tile icon](#tile-icons)), `color?` (hex) | `ColorInvalid`, `IconInvalid` |
 | `SET_WORKSPACE_SETTINGS` | `defaultProjectId?, autoWatch?` | — |
 | `REGISTER_PROJECT` (bot) | `entry: ProjectEntry` | `DuplicateKey` (non-restricted keys), `DuplicateProject` |
 | `UPDATE_PROJECT_ENTRY` (bot) | `id, key?, archived?` | `EntryNotFound`, `DuplicateKey` |
@@ -457,7 +463,7 @@ Issue core, comment, link, attachment and watcher operations are defined with th
 | `ADD_GITHUB_CONNECTION` (bot) | `connection: GitHubConnection` | `DuplicateConnection` |
 | `REMOVE_GITHUB_CONNECTION` (bot) | `id` | `ConnectionNotFound` |
 | `INIT_PROJECT` (bot) | `workspaceId, key, name (1–80), restricted, rosterId?, statuses, features, automation` | `AlreadyInitialized`, `KeyInvalid`, `NameInvalid`, `StatusSetInvalid` (a category without a status or a default) |
-| `SET_PROJECT_DETAILS` | `name? (1–80), description? (≤2,000), icon?, color?, leadAddress?` | `NameInvalid`, `DescriptionTooLong`, `ColorInvalid` |
+| `SET_PROJECT_DETAILS` | `name? (1–80), description? (≤2,000), icon? ([tile icon](#tile-icons)), color?, leadAddress?` | `NameInvalid`, `DescriptionTooLong`, `ColorInvalid`, `IconInvalid` |
 | `SET_FEATURES` | `features: ProjectFeatures` | — |
 | `ARCHIVE_PROJECT` | — | `AlreadyArchived` |
 | `RESTORE_PROJECT` | — | `NotArchived` |

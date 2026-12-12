@@ -2,6 +2,7 @@ import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import {
   isHexColor,
+  isTileIcon,
   normalizeAddress,
   trimmedLengthWithin,
 } from "../../../shared/rules.js";
@@ -111,10 +112,16 @@ export const workspaceDetails = workspaceModel.module("details", {
       input: ph.input({
         fields: { icon: ph.String(), color: ph.String(), at: at() },
       }),
-      errors: { ColorInvalid: { code: "COLOR_INVALID" } },
+      errors: {
+        ColorInvalid: { code: "COLOR_INVALID" },
+        IconInvalid: { code: "ICON_INVALID" },
+      },
       reduce(state, input, { errors }) {
         if (input.color != null && !isHexColor(input.color)) {
           throw new errors.ColorInvalid();
+        }
+        if (input.icon != null && !isTileIcon(input.icon)) {
+          throw new errors.IconInvalid();
         }
         if (input.icon !== undefined) state.icon = input.icon;
         if (input.color !== undefined) state.color = input.color;

@@ -146,6 +146,29 @@ describe("workspace details", () => {
     );
   });
 
+  it("keeps an uploaded logo as the icon", () => {
+    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    const document = reducer(
+      initialized(),
+      actions.setWorkspaceAppearance({ icon: logo, at }),
+    );
+    expect(document.state.global.icon).toBe(logo);
+  });
+
+  // AC 03-2
+  it.each([
+    ["an SVG data URL", "data:image/svg+xml;base64,PHN2Zz4="],
+    ["a non-image data URL", "data:text/html;base64,PGI+"],
+    ["an icon over 32 KiB", `data:image/png;base64,${"A".repeat(32_768)}`],
+  ])("fails SET_WORKSPACE_APPEARANCE with IconInvalid for %s", (_, icon) => {
+    expectRejected(
+      reducer,
+      initialized(),
+      actions.setWorkspaceAppearance({ icon, at }),
+      "IconInvalid",
+    );
+  });
+
   it("changes the settings it is given", () => {
     let document = reducer(
       initialized(),

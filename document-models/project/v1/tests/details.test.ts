@@ -179,11 +179,24 @@ describe("SET_PROJECT_DETAILS", () => {
     });
   });
 
+  it("keeps an uploaded logo as the icon and clears it with null", () => {
+    const logo = "data:image/webp;base64,UklGRhIAAABXRUJQVlA4";
+    let document = reducer(
+      initialized(),
+      actions.setProjectDetails({ icon: logo, at }),
+    );
+    expect(document.state.global.icon).toBe(logo);
+    document = reducer(document, actions.setProjectDetails({ icon: null, at }));
+    expect(document.state.global.icon).toBeNull();
+  });
+
   // AC 03-2
   it.each([
     ["NameInvalid", { name: "" }],
     ["DescriptionTooLong", { description: "x".repeat(2_001) }],
     ["ColorInvalid", { color: "red" }],
+    ["IconInvalid", { icon: "data:text/html;base64,PGI+" }],
+    ["IconInvalid", { icon: `data:image/png;base64,${"A".repeat(32_768)}` }],
   ] as const)("fails with %s", (name, override) => {
     expectRejected(
       reducer,

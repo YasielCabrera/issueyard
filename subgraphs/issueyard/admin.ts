@@ -47,7 +47,7 @@ import {
   type Policy,
   type RosterIds,
 } from "../../processors/shared/index.js";
-import { isHexColor } from "../../document-models/shared/rules.js";
+import { isHexColor, isTileIcon } from "../../document-models/shared/rules.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import type { IndexReader } from "./reads.js";
@@ -839,6 +839,11 @@ export async function createProject(
   const color = input.color || null;
   if (color !== null && !isHexColor(color))
     fail("COLOR_INVALID", "A project color is a hex color like #6b7280.");
+  if (icon !== null && !isTileIcon(icon))
+    fail(
+      "ICON_INVALID",
+      "A project icon is short text or a PNG, JPEG, WebP or GIF data URL of at most 32 KiB.",
+    );
   const restricted = input.restricted === true;
   if (restricted && (await trustedTeam(context)))
     fail(

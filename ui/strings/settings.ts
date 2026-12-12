@@ -32,7 +32,7 @@ export const settingsStrings = {
     "Changing it arrives with cloud homes.",
   "settings.workspace.appearance": "Icon and color",
   "settings.workspace.appearance.description":
-    "One or two characters on the workspace color.",
+    "One or two characters on the workspace color, or an uploaded logo.",
   "settings.workspace.color": "Workspace color",
   "settings.workspace.defaultProject": "Default project",
   "settings.workspace.defaultProject.description":
@@ -148,6 +148,15 @@ export const settingsStrings = {
   "settings.project.description": "Description",
   "settings.project.appearance": "Icon and color",
   "settings.project.color": "Project color",
+  "logo.upload": "Upload logo",
+  "logo.change": "Change logo",
+  "logo.remove": "Remove logo",
+  "logo.current": "Current logo",
+  "logo.notImage":
+    "{name} isn't an image. Pick a PNG, JPEG, WebP, GIF, SVG or ICO file.",
+  "logo.tooLarge":
+    "{name} is too large for a logo. Pick an image under 10 MiB.",
+  "logo.unreadable": "{name} couldn't be read as an image.",
   "settings.project.lead": "Lead",
   "settings.project.access": "Access",
   "settings.project.access.open":
