@@ -276,7 +276,7 @@ Relations are stored on the source issue. The UI always writes to the source: ad
 | `RELATES` → B | Related to B | Related to A |
 | `DUPLICATES` → B | Duplicate of B | Duplicated by A |
 
-- A target can be any issue in the workspace the user can read, including other projects. MCP refuses an archived issue, or one in an archived project, as a target ([10](10-agent-api.md#tools)); the Add relation picker doesn't leave them out yet. Before adding, the UI checks the index for an existing relation of that kind in either direction and doesn't add a second.
+- A target can be any issue in the workspace the user can read, including other projects. An archived issue, or one in an archived project, can't be a target: the Add relation picker leaves them out, and MCP refuses them ([10](10-agent-api.md#tools)). Before adding, the UI checks the index for an existing relation of that kind in either direction and doesn't add a second.
 - Inverse relations ("Blocked by", "Duplicated by", `RELATES` stored on the other issue) come from the index (`issue_relations` is queried in both directions). On a browser-only Connect offline they may be stale.
 - "Mark as duplicate of…" has a "Close as duplicate" checkbox, on by default. It also dispatches `SET_STATUS` to the project's first `CANCELED` status with close reason Duplicate, or to the default `CANCELED` status.
 - An issue is **blocked** while any issue that blocks it is outside `COMPLETED` and `CANCELED`. Blocked cards and rows get the rose tint ([12](12-design-system.md)), and the detail view shows "Blocked by IY-9, IY-15" under the title. The index computes it at query time ([06](06-views-and-navigation.md#index-queries)).
