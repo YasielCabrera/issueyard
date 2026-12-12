@@ -304,12 +304,12 @@ export function InboxPage(props: {
         </p>
       )}
       <PromptBanner />
-      <div className="flex min-h-0 flex-1">
+      <div className="@container/inbox flex min-h-0 flex-1">
         <section
           aria-label={t("inbox.title")}
           className={cn(
-            "flex min-h-0 w-full flex-col border-e md:w-96 md:max-w-96",
-            selected && "max-md:hidden",
+            "flex min-h-0 w-full flex-col border-e md:@2xl/inbox:w-80 md:@5xl/inbox:w-96",
+            selected && "max-md:hidden @max-2xl/inbox:hidden",
           )}
         >
           <header className="flex items-center gap-2 border-b px-3 py-2">
@@ -503,8 +503,8 @@ export function InboxPage(props: {
         <section
           data-slot="inbox-detail"
           className={cn(
-            "min-w-0 flex-1 overflow-y-auto",
-            !selected && "max-md:hidden",
+            "@container/pane min-w-0 flex-1 overflow-y-auto",
+            !selected && "max-md:hidden @max-2xl/inbox:hidden",
           )}
         >
           {selected ? (
@@ -513,7 +513,7 @@ export function InboxPage(props: {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="md:invisible"
+                  className="md:@2xl/inbox:invisible"
                   onClick={() => props.onSelect(undefined)}
                 >
                   {t("inbox.back")}
