@@ -31,6 +31,7 @@ import {
 } from "../screens/settings/settings-nav.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import { WorkspaceNav } from "./sidebar-workspace.js";
+import { SidebarUpdateButton } from "./sidebar-update.js";
 import { WorkspaceSwitcher } from "./workspace-switcher.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
@@ -125,7 +126,7 @@ function Footer() {
   return (
     <>
       <SidebarMenu>
-        <SidebarMenuItem>
+        <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
           {workspace ? (
             <SidebarMenuButton asChild isActive={inSettings}>
               <Link
@@ -142,6 +143,7 @@ function Footer() {
               <span>{t("sidebar.settings")}</span>
             </SidebarMenuButton>
           )}
+          <SidebarUpdateButton />
         </SidebarMenuItem>
         <SidebarMenuItem>
           <AccountMenu

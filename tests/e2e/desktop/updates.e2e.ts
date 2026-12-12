@@ -1,8 +1,8 @@
 // The desktop app's updates (15 "Upgrades and version skew") in the built
 // Connect the desktop host serves. The shell's own scripts run as they do in
 // the window, update-notice.js and no-service-worker.js, against a stand-in
-// for the shell's updater commands. The app draws the notice in place of the
-// shell's, About's "Check for updates" asks the feed and installs what it
+// for the shell's updater commands. The sidebar's update button stands in for
+// the shell's notice, About's "Check for updates" asks the feed and installs what it
 // finds, and the window runs no service worker: none of its own, and one an
 // earlier build registered is dropped with its caches.
 import type { Page } from "@playwright/test";
@@ -31,7 +31,8 @@ const AVAILABLE = {
   ...IDLE,
   state: "available",
   version: "1.0.3",
-  notes: null,
+  notes:
+    "- Pair agents on your own Tailscale devices\n- Preview HTML attachments live",
 };
 
 /**
@@ -176,15 +177,31 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
   await page.addInitScript(shellUpdater, { initial: AVAILABLE, idle: IDLE });
   await page.addInitScript({ path: path.join(SHELL, "update-notice.js") });
 
-  await test.step("the app draws the notice in place of the shell's", async () => {
+  await test.step("the sidebar's update button replaces the shell's notice, lists the notes and updates", async () => {
     await page.goto("/acme");
-    const title = t("update.available.title", {
-      product: "Issueyard",
-      version: "1.0.3",
+    const button = page.getByRole("button", {
+      name: t("update.button.available", {
+        product: "Issueyard",
+        version: "1.0.3",
+      }),
     });
-    const notice = page.locator("[data-slot=update-notice]");
-    await expect(notice.getByText(title)).toBeVisible();
+    await expect(button).toBeVisible();
     expect(await shellNoticeHeight(page)).toBe(0);
+    await button.hover();
+    const details = page.getByRole("dialog");
+    await expect(
+      details.getByText(
+        t("update.available.title", { product: "Issueyard", version: "1.0.3" }),
+      ),
+    ).toBeVisible();
+    await expect(
+      details
+        .getByRole("list", { name: t("update.button.notes") })
+        .getByRole("listitem"),
+    ).toHaveText([
+      "Pair agents on your own Tailscale devices",
+      "Preview HTML attachments live",
+    ]);
     for (const theme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme: theme });
       await expect(page.locator("html")).toHaveClass(
@@ -194,29 +211,21 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
       await page.waitForTimeout(300);
       await page.screenshot({
         animations: "disabled",
-        path: path.join(SHOTS, `card-${theme}.png`),
-        clip: { x: 300, y: 0, width: 840, height: 200 },
+        path: path.join(SHOTS, `sidebar-available-${theme}.png`),
       });
     }
-    // Folds into the pill after a few seconds.
-    const pill = notice.getByRole("button", {
-      name: t("update.pill", { version: "1.0.3" }),
-    });
-    await expect(pill).toBeVisible({ timeout: 10_000 });
-    await expect(notice.getByText(title)).toHaveCount(0);
-    await page.screenshot({
-      animations: "disabled",
-      path: path.join(SHOTS, "pill-light.png"),
-      clip: { x: 300, y: 0, width: 840, height: 120 },
-    });
-    await pill.click();
+    await button.click();
     await expect(
-      notice.getByRole("button", {
+      page.getByRole("button", {
         name: t("update.downloading.percent", { percent: 75 }),
       }),
     ).toBeVisible();
     expect((await fake(page)).installs).toBe(1);
     expect(await shellNoticeHeight(page)).toBe(0);
+    await page.screenshot({
+      animations: "disabled",
+      path: path.join(SHOTS, "sidebar-downloading-light.png"),
+    });
   });
 
   await test.step("About checks, says when there's nothing or no feed, and installs what it finds", async () => {
@@ -226,7 +235,9 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
     );
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/acme/settings/about");
-    const check = page.getByRole("button", { name: t("update.about.check") });
+    const check = page
+      .getByRole("main")
+      .getByRole("button", { name: t("update.about.check") });
     await expect(page.getByText(t("update.about.never"))).toBeVisible();
     await page
       .getByRole("main")
@@ -266,7 +277,10 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
     await page
       .getByRole("main")
       .screenshot({ path: path.join(SHOTS, "about-available.png") });
-    await page.getByRole("button", { name: t("update.about.install") }).click();
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: t("update.about.install") })
+      .click();
     await expect(
       page.getByRole("progressbar", {
         name: t("update.downloading.percent", { percent: 75 }),

@@ -14,7 +14,7 @@ import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
 import { PairAgentArrival } from "./pair-agent-arrival.js";
 import { StartTasks } from "./start-tasks.js";
-import { UpdateNotice } from "./update-notice.js";
+import { UpdateTakeOver } from "./sidebar-update.js";
 import { UpdateRequired } from "./update-required.js";
 import { GitHubStatePreference } from "../screens/issue/github-state.js";
 import { AgentRequestsHost } from "../screens/settings/agents/agent-requests.js";
@@ -60,7 +60,7 @@ export function Shell(props: { children: ReactNode }) {
               mounted, and a toast's content can hold a tooltip. */}
             <Toaster position="bottom-right" visibleToasts={3} />
             <ClientOnly>
-              <UpdateNotice />
+              <UpdateTakeOver />
               <InboxSignals />
               <NewInitiativeHost />
               <StartTasks />

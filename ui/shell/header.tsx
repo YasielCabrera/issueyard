@@ -7,6 +7,7 @@ import { t } from "../strings/index.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { HeaderBreadcrumb } from "./breadcrumb.js";
 import { openPalette } from "./command-palette.js";
+import { useUpdatePending } from "./sidebar-update.js";
 import { NewIssueButton } from "../screens/issue/new-issue-button.js";
 
 /** The 48 px header (12 §4.2). Empty until drives arrive, so the prerendered
@@ -21,7 +22,9 @@ export function Header() {
 }
 
 function HeaderItems() {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile } = useSidebar();
+  // On a narrow window the sidebar is hidden, and with it the update button.
+  const updatePending = useUpdatePending() && isMobile;
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   const workspace = useViewsWorkspace();
   return (
@@ -31,8 +34,18 @@ function HeaderItems() {
         size="icon-sm"
         aria-label={t("header.toggleSidebar")}
         onClick={toggleSidebar}
+        className="relative"
       >
         <PanelLeft />
+        {updatePending && (
+          <>
+            <span
+              aria-hidden
+              className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-foreground ring-2 ring-background"
+            />
+            <span className="sr-only">{t("update.button.pending")}</span>
+          </>
+        )}
       </Button>
       <Separator
         orientation="vertical"

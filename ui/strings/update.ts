@@ -1,5 +1,6 @@
 // The "Update required" banner of 15 "Upgrades and version skew", and the
-// desktop app's own updates: the notice and About's "Check for updates".
+// desktop app's own updates: the sidebar's update button and About's
+// "Check for updates".
 export const updateStrings = {
   "update.required": "Update required",
   "update.explain":
@@ -7,10 +8,6 @@ export const updateStrings = {
   "update.available.title": "{product} {version} is available",
   "update.available.text":
     "Update downloads it, installs it and restarts the app. Your data stays where it is.",
-  "update.now": "Update now",
-  "update.later": "Later",
-  "update.pill": "Update to {version}",
-  "update.pill.label": "Download {product} {version}, install it and restart",
   "update.downloading": "Downloading the update…",
   "update.downloading.percent": "Downloading {percent}%",
   "update.installing.title": "Installing {product} {version}",
@@ -19,10 +16,22 @@ export const updateStrings = {
   "update.failed.title": "The update didn't go in",
   "update.failed.text": "{error} {product} keeps running as it was.",
   "update.tryAgain": "Try again",
+  "update.button.check": "Check for updates",
+  "update.button.checking": "Checking for updates",
+  "update.button.available": "Update to {product} {version}",
+  "update.button.installing":
+    "Installing {version}, the app restarts by itself",
+  "update.button.failed": "Update to {version} failed. Try again",
+  "update.button.pending": "Update available",
+  "update.button.current": "You're on {current}.",
+  "update.button.notes": "What's new",
+  "update.button.downloadingTitle": "Downloading {product} {version}",
+  "update.button.keepWorking":
+    "Keep working. The app restarts by itself when it's ready.",
   "update.about": "Updates",
   "update.about.check": "Check for updates",
   "update.about.checking": "Checking…",
-  "update.about.never": "Checked when the app starts, then every 4 hours.",
+  "update.about.never": "Checked when the app starts, then every 5 minutes.",
   "update.about.current": "You have the latest version.",
   "update.about.available": "{product} {version} is available.",
   "update.about.install": "Update and restart",
