@@ -374,7 +374,7 @@ export function RelationsSection(props: { scope: IssueScope; edit: Edit }) {
   );
 }
 
-/** Add relation (05 "Relations"): a kind and any issue of the workspace but this one. */
+/** Add relation (05 "Relations"): a kind and any active issue of the workspace but this one. */
 export function AddRelationDialog(props: {
   scope: IssueScope;
   edit: Edit;
@@ -386,7 +386,17 @@ export function AddRelationDialog(props: {
   const [closeDuplicate, setCloseDuplicate] = useState(true);
   const self = scope.issue.header.id;
   const existing = relationsOf(scope);
-  const candidates = scope.issues.filter((x) => x.header.id !== self);
+  const archivedProjects = new Set(
+    scope.projects
+      .filter((p) => p.state.global.archivedAt)
+      .map((p) => p.header.id),
+  );
+  const candidates = scope.issues.filter(
+    (x) =>
+      x.header.id !== self &&
+      !x.state.global.archivedAt &&
+      !archivedProjects.has(x.state.global.projectId),
+  );
   const add = async (otherId: string) => {
     const write = relationWrite(choice, self, otherId);
     const exists = existing.some(
