@@ -495,7 +495,7 @@ An operation can be accepted locally and fail later: it was made offline or at t
 - The app keeps a local journal of the user's own dispatched operations (operation id, document, action type, input, time) for 14 days. A rejection at dispatch arrives through the `dispatch` callbacks (`onErrors`, with `OperationRejectedError.kind` `reducer-error` or `denied`); a rejection after sync doesn't, so the app finds it by the match described above. Both become unapplied changes.
 - The issue header shows an amber pill "2 changes didn't apply". Its popover lists each change in plain words ("Set status to Done"), when it was made, and why: the error mapped to a sentence (`StaleRevision`: "Someone else edited the description first"; denied: "This change was reverted because your access changed").
 - Actions per item: **Apply again** re-dispatches the same input with a new timestamp (for the description, it opens the conflict banner first); **Copy text** for descriptions and comments; **Dismiss**.
-- The sync indicator in the sidebar footer ([12](12-design-system.md)) shows the workspace total and lists the affected issues.
+- The sync status in the account menu ([12](12-design-system.md#41-sidebar)) shows the workspace total and lists the affected issues.
 
 ## Guests
 

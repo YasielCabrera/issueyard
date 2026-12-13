@@ -847,7 +847,7 @@ The menu adds Refresh, Open on GitHub, Stop tracking, Resume tracking, and for n
 ### Elsewhere
 
 - Cards and rows of GitHub-linked issues show the GitHub mark (12), a conflict dot when `has_conflict`, and linked PR state pills.
-- Sidebar footer sync status (12) reads `project.syncStatus`: "GitHub sync failed in 2 repositories" links to the first failing project's Repositories page.
+- The account menu's sync status (12) reads `project.syncStatus`: "GitHub sync failed in 2 repositories" links to the first failing project's Repositories page.
 - Confirmations: closing or reopening GitHub issues (05, `confirmGitHubStateChange`), Stop tracking, Remove repository, switching a mode to `TWO_WAY`, and an import of more than 1,000 GitHub issues.
 - Comments that didn't post show the reason inline with the fix.
 
