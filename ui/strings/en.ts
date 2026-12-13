@@ -21,8 +21,15 @@ export const en = {
   "sidebar.unavailable": "Available once you have a workspace",
 
   "sync.synced": "Synced",
+  "sync.connecting": "Connecting…",
+  "sync.offline": "Offline · changes saved on this device",
+  "sync.signIn": "Sign in again to sync",
+  "sync.github.failed":
+    "{count, plural, one {GitHub sync failed in # repository} other {GitHub sync failed in # repositories}}",
+  "sync.github.review": "Review repositories",
 
   "account.menu": "Account",
+  "account.menu.attention": "Account. {status}",
   "account.signedOut": "Not signed in",
   "account.signIn": "Sign in",
   "account.signOut": "Sign out",

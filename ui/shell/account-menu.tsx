@@ -3,7 +3,14 @@ import {
   showPHModal,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
-import { Bell, Bot, CircleUserRound, User } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  Bot,
+  CircleUserRound,
+  LogIn,
+  User,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Identicon } from "../components/identicon.js";
 import { useAccount as useAccountDocument } from "../lib/account.js";
@@ -20,6 +27,7 @@ import {
 import { shortAddress } from "../lib/short-address.js";
 import { cn } from "../lib/utils.js";
 import { t } from "../strings/index.js";
+import { syncLabel, useSyncStatus, type SyncStatus } from "./sync-status.js";
 import { ThemeRow } from "./theme-menu.js";
 
 /**
@@ -90,7 +98,12 @@ export function AccountMenu(props: { trigger: ReactNode }) {
                 </span>
               )}
             </DropdownMenuLabel>
-            {slug && <AccountSettingsItems slug={slug} />}
+            <SyncSection slug={slug} signedIn />
+            {slug ? (
+              <AccountSettingsItems slug={slug} />
+            ) : (
+              <DropdownMenuSeparator />
+            )}
             <DropdownMenuItem
               onSelect={() =>
                 void navigator.clipboard.writeText(account.address)
@@ -113,6 +126,8 @@ export function AccountMenu(props: { trigger: ReactNode }) {
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
               {t("account.signedOut")}
             </DropdownMenuLabel>
+            <SyncSection slug={slug} signedIn={false} />
+            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => showPHModal({ type: "login" })}>
               {t("account.signIn")}
             </DropdownMenuItem>
@@ -121,6 +136,51 @@ export function AccountMenu(props: { trigger: ReactNode }) {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const DOT: Record<SyncStatus["kind"], string> = {
+  synced: "bg-muted-foreground",
+  connecting: "animate-pulse bg-muted-foreground motion-reduce:animate-none",
+  offline: "bg-warning",
+  signIn: "bg-warning",
+  github: "bg-destructive",
+};
+
+/** Where sync stands (12 §4.1), and the way to fix it. */
+function SyncSection(props: { slug: string | undefined; signedIn: boolean }) {
+  const status = useSyncStatus();
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="flex items-center gap-2 text-xs font-normal">
+        <span
+          aria-hidden
+          className={cn("size-1.5 shrink-0 rounded-full", DOT[status.kind])}
+        />
+        {syncLabel(status)}
+      </DropdownMenuLabel>
+      {status.kind === "signIn" && props.signedIn && (
+        <DropdownMenuItem onSelect={() => showPHModal({ type: "login" })}>
+          <LogIn aria-hidden />
+          {t("account.signIn")}
+        </DropdownMenuItem>
+      )}
+      {status.kind === "github" && props.slug && (
+        <DropdownMenuItem asChild>
+          <AppLink
+            href={paths.projectSettings(
+              props.slug,
+              status.projectKey,
+              "repositories",
+            )}
+          >
+            <ArrowRight aria-hidden />
+            {t("sync.github.review")}
+          </AppLink>
+        </DropdownMenuItem>
+      )}
+    </>
   );
 }
 

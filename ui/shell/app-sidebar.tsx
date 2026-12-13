@@ -9,7 +9,6 @@ import {
   Rows3,
   Settings,
 } from "lucide-react";
-import packageJson from "../../package.json" with { type: "json" };
 import {
   Sidebar,
   SidebarContent,
@@ -31,8 +30,10 @@ import {
   useSettingsLocation,
 } from "../screens/settings/settings-nav.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
+import { cn } from "../lib/utils.js";
 import { WorkspaceNav } from "./sidebar-workspace.js";
 import { SidebarUpdateButton } from "./sidebar-update.js";
+import { needsAttention, syncLabel, useSyncStatus } from "./sync-status.js";
 import { WorkspaceSwitcher } from "./workspace-switcher.js";
 
 const mainItems: [MessageKey, LucideIcon][] = [
@@ -124,54 +125,62 @@ function Footer() {
   const account = useAccount();
   const workspace = useOptionalWorkspace();
   const inSettings = settingsRowActive(useSettingsLocation());
+  const sync = useSyncStatus();
+  const attention = needsAttention(sync);
   return (
-    <>
-      <SidebarMenu>
-        <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
-          {workspace ? (
-            <SidebarMenuButton asChild isActive={inSettings}>
-              <Link
-                to="/$workspace/settings"
-                params={{ workspace: workspace.slug }}
-              >
-                <Settings />
-                <span>{t("sidebar.settings")}</span>
-              </Link>
-            </SidebarMenuButton>
-          ) : (
-            <SidebarMenuButton disabled title={t("sidebar.unavailable")}>
+    <SidebarMenu>
+      <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
+        {workspace ? (
+          <SidebarMenuButton asChild isActive={inSettings}>
+            <Link
+              to="/$workspace/settings"
+              params={{ workspace: workspace.slug }}
+            >
               <Settings />
               <span>{t("sidebar.settings")}</span>
-            </SidebarMenuButton>
-          )}
-          <SidebarUpdateButton />
-        </SidebarMenuItem>
-        <SidebarMenuItem>
-          <AccountMenu
-            trigger={
-              <SidebarMenuButton aria-label={t("account.menu")}>
+            </Link>
+          </SidebarMenuButton>
+        ) : (
+          <SidebarMenuButton disabled title={t("sidebar.unavailable")}>
+            <Settings />
+            <span>{t("sidebar.settings")}</span>
+          </SidebarMenuButton>
+        )}
+        <SidebarUpdateButton />
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <AccountMenu
+          trigger={
+            <SidebarMenuButton
+              aria-label={
+                attention
+                  ? t("account.menu.attention", { status: syncLabel(sync) })
+                  : t("account.menu")
+              }
+            >
+              <span className="relative shrink-0">
                 <Avatar address={account?.address} />
-                <span className="truncate">
-                  {account?.name ?? t("account.signedOut")}
-                </span>
-                <ChevronsUpDown className="ms-auto" />
-              </SidebarMenuButton>
-            }
-          />
-        </SidebarMenuItem>
-      </SidebarMenu>
-      <div className="flex items-center gap-2 px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:justify-center">
-        <span
-          aria-hidden
-          className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
+                {attention && (
+                  <span
+                    aria-hidden
+                    data-slot="sync-badge"
+                    className={cn(
+                      "absolute -end-0.5 -bottom-0.5 grid size-3 group-data-[collapsible=icon]:end-0 place-items-center rounded-full text-[9px] leading-none font-bold text-background ring-2 ring-sidebar",
+                      sync.kind === "github" ? "bg-destructive" : "bg-warning",
+                    )}
+                  >
+                    !
+                  </span>
+                )}
+              </span>
+              <span className="truncate">
+                {account?.name ?? t("account.signedOut")}
+              </span>
+              <ChevronsUpDown className="ms-auto" />
+            </SidebarMenuButton>
+          }
         />
-        <span className="group-data-[collapsible=icon]:hidden">
-          {t("sync.synced")}
-        </span>
-        <span className="ms-auto group-data-[collapsible=icon]:hidden">
-          {t("app.version", { version: packageJson.version })}
-        </span>
-      </div>
-    </>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
