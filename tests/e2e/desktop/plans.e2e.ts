@@ -34,23 +34,35 @@ const FIRST = [
   "```",
 ].join("\n");
 
-/** Selects `text` inside the rendered block and releases the mouse there. */
+/**
+ * Selects `text` inside the rendered block, across the text nodes it spans
+ * (a highlighted code block has one per token), and releases the mouse there.
+ */
 async function selectText(block: Locator, text: string) {
   await block.evaluate((element, wanted) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const at = (node as Text).data.indexOf(wanted);
-      if (at < 0) continue;
-      const range = document.createRange();
-      range.setStart(node, at);
-      range.setEnd(node, at + wanted.length);
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-      return;
-    }
-    throw new Error(`"${wanted}" is not in the block`);
+    const nodes: Text[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      nodes.push(node as Text);
+    const at = nodes
+      .map((node) => node.data)
+      .join("")
+      .indexOf(wanted);
+    if (at < 0) throw new Error(`"${wanted}" is not in the block`);
+    const position = (offset: number): [Text, number] => {
+      for (const node of nodes) {
+        if (offset <= node.data.length) return [node, offset];
+        offset -= node.data.length;
+      }
+      throw new Error("The offset is past the block");
+    };
+    const range = document.createRange();
+    range.setStart(...position(at));
+    range.setEnd(...position(at + wanted.length));
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   }, text);
 }
 
