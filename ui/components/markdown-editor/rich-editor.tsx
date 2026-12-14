@@ -43,6 +43,7 @@ import { t, type MessageKey } from "../../strings/index.js";
 import { FormatBubble, PickerList } from "./menus.js";
 import { EditorMarkdownContext, viewExtensions } from "./node-views.js";
 import {
+  CodeHighlight,
   IssueRefs,
   issueRefsKey,
   MaxLength,
@@ -221,6 +222,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const [options] = useState((): UseEditorOptions => ({
     extensions: [
       ...viewExtensions,
+      CodeHighlight,
       OneLineKeys,
       Placeholder.configure({
         placeholder: ({ editor }) =>

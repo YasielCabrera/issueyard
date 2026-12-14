@@ -3,6 +3,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
+import { highlight, onGrammarLoaded, styleText } from "../../lib/highlight.js";
 import { KEY_TOKEN } from "../../screens/issue/markdown.js";
 
 export const issueRefsKey = new PluginKey<DecorationSet>("issueRefs");
@@ -65,6 +66,63 @@ export function IssueRefs(
     ],
   });
 }
+
+const codeHighlightKey = new PluginKey<DecorationSet>("codeHighlight");
+
+function codeDecorations(doc: PMNode): DecorationSet {
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "codeBlock") return true;
+    const lines = highlight(node.textContent, node.attrs.language as string);
+    let at = pos + 1;
+    for (const line of lines ?? []) {
+      for (const token of line) {
+        const end = at + token.content.length;
+        decorations.push(
+          Decoration.inline(at, end, {
+            class: "iy-token",
+            style: styleText(token.style),
+          }),
+        );
+        at = end;
+      }
+      at += 1;
+    }
+    return false;
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+/**
+ * Colors a code block in Write mode as the read view colors its fence, by
+ * the block's language. A grammar that finishes loading redraws the blocks.
+ */
+export const CodeHighlight = Extension.create({
+  name: "codeHighlight",
+  addProseMirrorPlugins: () => [
+    new Plugin<DecorationSet>({
+      key: codeHighlightKey,
+      state: {
+        init: (_, state) => codeDecorations(state.doc),
+        apply: (tr, set) =>
+          tr.docChanged || tr.getMeta(codeHighlightKey)
+            ? codeDecorations(tr.doc)
+            : set,
+      },
+      props: { decorations: (state) => codeHighlightKey.getState(state) },
+      view: (view) => ({
+        destroy: onGrammarLoaded(() => {
+          if (!view.isDestroyed)
+            view.dispatch(
+              view.state.tr
+                .setMeta(codeHighlightKey, true)
+                .setMeta("addToHistory", false),
+            );
+        }),
+      }),
+    }),
+  ],
+});
 
 /**
  * Refuses an edit that makes the Markdown longer than `limit()`, counted as

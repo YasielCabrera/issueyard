@@ -1,10 +1,16 @@
 import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
 import { FileCode, FileText, Image, ImageOff, Maximize2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { allowedUrl } from "../../components/markdown-editor/urls.js";
+import {
+  grammarGeneration,
+  highlight,
+  onGrammarLoaded,
+  styleText,
+} from "../../lib/highlight.js";
 import { cn } from "../../lib/utils.js";
 import {
   findIssue,
@@ -83,6 +89,52 @@ function remarkIssues(isKey: (token: string) => boolean) {
   return () => (tree: Node) => visit(tree);
 }
 
+type HastNode = {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
+
+/**
+ * A rehype plugin that colors a fence whose language has a grammar: the
+ * `code` of each `pre` gets a span per token. Until the grammar loads, and
+ * in any other language, the code stays plain text.
+ */
+function rehypeCode() {
+  const visit = (node: HastNode) => {
+    for (const child of node.children ?? []) {
+      const code = child.tagName === "pre" ? child.children?.[0] : undefined;
+      if (code?.tagName !== "code") {
+        visit(child);
+        continue;
+      }
+      const classes = code.properties?.className;
+      const lang = (Array.isArray(classes) ? classes : [])
+        .map(String)
+        .find((name) => name.startsWith("language-"))
+        ?.slice("language-".length);
+      const text = (code.children ?? []).map((c) => c.value ?? "").join("");
+      const lines = highlight(text, lang);
+      if (!lines) continue;
+      code.children = lines.flatMap((line, index) => [
+        ...(index > 0 ? [{ type: "text", value: "\n" }] : []),
+        ...line.map((token) => ({
+          type: "element",
+          tagName: "span",
+          properties: {
+            className: ["iy-token"],
+            style: styleText(token.style),
+          },
+          children: [{ type: "text", value: token.content }],
+        })),
+      ]);
+    }
+  };
+  return (tree: HastNode) => visit(tree);
+}
+
 export type MarkdownContext = {
   slug: string;
   issueId: string;
@@ -125,6 +177,8 @@ export function Markdown(props: {
   const { context } = props;
   const match = issueRefMatcher(context);
   const isKey = (token: string) => match(token) !== undefined;
+  // A grammar that finishes loading renders this text again, now colored.
+  useSyncExternalStore(onGrammarLoaded, grammarGeneration, grammarGeneration);
   const components: Components = {
     a: ({ href, children }) => {
       if (href?.startsWith("issue:"))
@@ -171,6 +225,7 @@ export function Markdown(props: {
           remarkIssues(isKey),
           ...(props.remarkPlugins ?? []),
         ]}
+        rehypePlugins={[rehypeCode]}
         urlTransform={(url) => (allowedUrl(url) ? url : "")}
         components={{ ...components, ...props.components }}
       >

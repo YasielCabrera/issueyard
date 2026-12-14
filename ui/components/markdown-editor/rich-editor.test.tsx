@@ -10,6 +10,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import type { Window as HappyWindow } from "happy-dom";
@@ -129,6 +130,18 @@ describe("opening and saving", () => {
     const box = screen.getByRole("textbox", { name: "Body" });
     expect(box.textContent).toBe("New bold.");
     expect(box.querySelector("strong")?.textContent).toBe("bold");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("colors a code block by its language without emitting a change", async () => {
+    const { box, onChange } = open("```ts\nconst answer = 42;\n```\n");
+    await waitFor(() => expect(box.querySelector(".iy-token")).not.toBeNull());
+    const code = box.querySelector("pre");
+    expect(code?.textContent).toBe("const answer = 42;");
+    const keyword = [...code!.querySelectorAll<HTMLElement>(".iy-token")].find(
+      (span) => span.textContent === "const",
+    );
+    expect(keyword?.style.getPropertyValue("--shiki-dark")).toMatch(/^#/);
     expect(onChange).not.toHaveBeenCalled();
   });
 
