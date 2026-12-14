@@ -126,6 +126,7 @@ export function serverInfo(trustedTeamMode = false) {
     minimumClientVersion: minimumClientVersion(),
     appKey: hostIdentity()?.key ?? "",
     trustedTeamMode,
+    desktopApp: process.env.ISSUEYARD_DESKTOP_SHELL === "1",
   };
 }
 

@@ -195,6 +195,31 @@ describe("client version gate", () => {
     expect(answer.data?.serverInfo).toEqual({ minimumClientVersion: MINIMUM });
   });
 
+  it("tells a signed-out browser whether the desktop app's window serves this Switchboard", async () => {
+    const desktopApp = async () => {
+      const answer = (await (
+        await send("/graphql/issueyard-public", undefined, {
+          signedIn: false,
+          body: { query: "query { publicServerInfo { desktopApp } }" },
+        })
+      ).json()) as Answer;
+      expect(answer.errors).toBeUndefined();
+      return (
+        answer.data?.publicServerInfo as { desktopApp?: boolean } | undefined
+      )?.desktopApp;
+    };
+    const shell = process.env.ISSUEYARD_DESKTOP_SHELL;
+    try {
+      delete process.env.ISSUEYARD_DESKTOP_SHELL;
+      expect(await desktopApp()).toBe(false);
+      process.env.ISSUEYARD_DESKTOP_SHELL = "1";
+      expect(await desktopApp()).toBe(true);
+    } finally {
+      if (shell === undefined) delete process.env.ISSUEYARD_DESKTOP_SHELL;
+      else process.env.ISSUEYARD_DESKTOP_SHELL = shell;
+    }
+  });
+
   // AC 15-9
   it("answers 426 CLIENT_TOO_OLD on a GitHub route and on each pairing route to a client below the minimum", async () => {
     const routes = [

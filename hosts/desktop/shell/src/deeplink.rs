@@ -1,5 +1,7 @@
 //! `issueyard://pair?…` links (Issueyard's patch, spec 10 "Pairing"): the
 //! bridge's `pair` opens one so the member approves the pairing in the app.
+//! `issueyard://open?path=/…` links (spec 15 "Links open in the app"): a
+//! browser tab on this app's Connect hands its page over to the window.
 //! The bundle registers the scheme (`plugins.deep-link.desktop.schemes` in
 //! `tauri.<os>.conf.json`). macOS hands the app the URL as an event, Windows
 //! and Linux as an argument: of this process on a cold start, or of a second
@@ -25,13 +27,25 @@ pub fn accepted(raw: &str) -> Option<String> {
         return None;
     }
     let url = Url::parse(raw).ok()?;
-    let pair = url.scheme() == "issueyard"
-        && url.host_str() == Some("pair")
+    let plain = url.scheme() == "issueyard"
         && matches!(url.path(), "" | "/")
         && url.username().is_empty()
         && url.password().is_none()
         && url.port().is_none();
-    pair.then(|| url.to_string())
+    let known = match url.host_str() {
+        Some("pair") => true,
+        Some("open") => url
+            .query_pairs()
+            .find(|(key, _)| key == "path")
+            .is_some_and(|(_, path)| app_path(&path)),
+        _ => false,
+    };
+    (plain && known).then(|| url.to_string())
+}
+
+/// A path on the app's own origin: never a scheme-relative `//host` or `/\host`.
+fn app_path(path: &str) -> bool {
+    path.starts_with('/') && !path.starts_with("//") && !path.starts_with("/\\")
 }
 
 pub fn from_args<I, S>(args: I) -> Vec<String>
@@ -95,6 +109,29 @@ mod tests {
         assert_eq!(accepted(link).as_deref(), Some(link));
         assert!(accepted("issueyard://pair/?code=ABCDEFGH23").is_some());
         assert!(accepted("ISSUEYARD://pair?code=ABCDEFGH23").is_some());
+    }
+
+    #[test]
+    fn accepts_links_to_a_page_of_the_app() {
+        let link = "issueyard://open?path=%2Fpowerhouse%2Fissue%2FPH-243%3Ftab%3Dplan";
+        assert_eq!(accepted(link).as_deref(), Some(link));
+        assert!(accepted("issueyard://open/?path=/").is_some());
+    }
+
+    #[test]
+    fn refuses_links_off_the_app() {
+        for raw in [
+            "issueyard://open",
+            "issueyard://open?path=",
+            "issueyard://open?path=powerhouse",
+            "issueyard://open?path=%2F%2Fevil.example%2Fx",
+            "issueyard://open?path=%2F%5Cevil.example",
+            "issueyard://open?path=https%3A%2F%2Fevil.example",
+            "issueyard://open/other?path=%2F",
+            "issueyard://open:80?path=%2F",
+        ] {
+            assert_eq!(accepted(raw), None, "{raw}");
+        }
     }
 
     #[test]

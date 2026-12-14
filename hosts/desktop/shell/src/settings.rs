@@ -213,6 +213,9 @@ impl Settings {
         // unlike the settings above the environment can't either.
         env.push(("PH_NO_TELEMETRY".to_string(), "1".to_string()));
         env.push(("DO_NOT_TRACK".to_string(), "1".to_string()));
+        // This window takes `issueyard://open` links, so a browser tab on its
+        // Connect hands its page over (spec 15 "Links open in the app").
+        env.push(("ISSUEYARD_DESKTOP_SHELL".to_string(), "1".to_string()));
         env
     }
 }
@@ -409,6 +412,12 @@ mod tests {
 
         assert_eq!(value(&env, "PH_NO_TELEMETRY"), Some("1"));
         assert_eq!(value(&env, "DO_NOT_TRACK"), Some("1"));
+    }
+
+    #[test]
+    fn the_stack_knows_a_window_takes_its_links() {
+        let env = env_of(&Settings::default(), 16 * GB);
+        assert_eq!(value(&env, "ISSUEYARD_DESKTOP_SHELL"), Some("1"));
     }
 
     #[test]
