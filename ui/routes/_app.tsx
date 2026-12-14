@@ -3,6 +3,7 @@ import { options } from "@powerhousedao/connect/routes/_app";
 import { createFileRoute } from "@tanstack/react-router";
 import { ContentSkeleton } from "../shell/content-skeleton.js";
 import { ModalFrame } from "../shell/modal-frame.js";
+import { OpenInApp } from "../shell/open-in-app.js";
 import { Shell } from "../shell/shell.js";
 import { letFirstRunOwnSignIn } from "../lib/sign-in-refusal.js";
 
@@ -16,8 +17,11 @@ export const Route = createFileRoute("/_app")({
   // The prerendered loading screen's content, and the layout's pending view.
   pendingComponent: ContentSkeleton,
   component: () => (
-    <Shell>
-      <ContentOutlet />
-    </Shell>
+    <>
+      <Shell>
+        <ContentOutlet />
+      </Shell>
+      <OpenInApp />
+    </>
   ),
 });

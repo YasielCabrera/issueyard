@@ -271,6 +271,7 @@ type ServerInfo {
   version: String! minimumClientVersion: String!
   appKey: String!                       # this Switchboard's did:key
   trustedTeamMode: Boolean!             # roles are advisory (04, D21)
+  desktopApp: Boolean!                  # the desktop app's window serves this Switchboard (15 "Links open in the app")
 }
 
 type Query {

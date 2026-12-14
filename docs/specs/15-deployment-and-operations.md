@@ -114,6 +114,16 @@ The default is `reactor.port` of `powerhouse.config.json`, `7879` in this reposi
 - **The GraphQL URL.** The desktop host passes the Switchboard member's outputs to the Connect member through `$output` tokens, and the Connect host serves them as the runtime config's default drive, `http://localhost:<port>/d/system`. Issueyard's client reads it with `useDefaultDrivesUrl()` (`@powerhousedao/reactor-browser`), takes the origin and rewrites `localhost` to `127.0.0.1` ([14 §2](14-security.md#origin)), so it follows `--switchboard-port`, which a build constant wouldn't (Q33). A default drive that isn't on loopback means the Connect isn't a desktop.
 - **The bearer token.** Connect's Renown session issues it: the token names the Connect app key as its issuer and the user's address as its subject, and the server sees them as `request.user`, and a route as `ctx.user` with `appKey` (Q33). The index client asks `ambientRenownTokenProvider()` for a token for each request (600 seconds, no `aud` claim) and stores none. It is the same identity the browser reactor syncs with, so the local Switchboard needs no second sign-in.
 
+### Links open in the app
+
+A link to the desktop Connect, such as `http://127.0.0.1:6879/powerhouse/issue/PH-243`, opens in the default browser: the operating system sends every `http` link there, and a loopback address can't use Universal Links. So the browser tab hands the page to the app's window:
+
+1. The shell starts the stack with `ISSUEYARD_DESKTOP_SHELL=1`, and `publicServerInfo.desktopApp` answers `true` ([18](18-index-api.md#schema)). A headless `ph run desktop`, as the e2e suite and `verify-issueyard` start it, answers `false`.
+2. A page of the app shell in a browser (no `window.phDesktop`) whose default drive is on loopback asks that field. On `true` it opens `issueyard://open?path=<path, query and hash>`, and covers the tab with **Opened in Issueyard**, **Open in the app again** and **Continue in the browser**. Continue lasts for that tab, in `sessionStorage`.
+3. The operating system hands the link to the app, the shell brings the window forward and passes it to the page, and the page opens the path. The shell and the page accept only a path on the app's own origin: it starts with `/`, and not with `//` or `/\`.
+
+The browser asks before it opens the app; Chrome offers to remember the answer. The tab stays open, since a page can't close a tab it didn't open. The first-run page (`/onboarding`) never hands over.
+
 ## Bot identity
 
 The bot of a workspace is its owning Switchboard's host keypair. Consumers recognize it by its app key, `workspace.switchboard.appKey`, never by its address ([04](04-identity-and-access.md#who-did-what)). The keypair alone signs nothing the fleet accepts: a Renown credential must bind it to an address.

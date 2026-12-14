@@ -8,6 +8,7 @@ import {
   type PairArrival,
 } from "../lib/desktop-agents.js";
 import { lastWorkspace, useGo } from "../lib/links.js";
+import { appPathFromDeepLink } from "../lib/open-in-app.js";
 
 const MY_AGENTS = /^\/[^/]+\/settings\/my-agents\/?$/;
 
@@ -15,7 +16,9 @@ const MY_AGENTS = /^\/[^/]+\/settings\/my-agents\/?$/;
  * Opens Settings → Your agents claiming a pairing a terminal or an agent
  * started (10 "Pairing"): from `?pairAgent=` on any app URL, and from the
  * desktop shell's `issueyard://pair` links. It opens the workspace on
- * screen, else the last one opened on this device.
+ * screen, else the last one opened on this device. The shell takes one
+ * deep-link handler, so this one also opens the page an `issueyard://open`
+ * link names (15 "Links open in the app").
  */
 export function PairAgentArrival() {
   const go = useGo();
@@ -48,9 +51,11 @@ export function PairAgentArrival() {
     () =>
       listenForDeepLinks((url) => {
         const pair = pairArrivalFromDeepLink(url);
-        if (pair) open(pair);
+        if (pair) return open(pair);
+        const path = appPathFromDeepLink(url);
+        if (path) go(path);
       }),
-    [open],
+    [open, go],
   );
   return null;
 }

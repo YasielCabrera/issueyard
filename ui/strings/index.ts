@@ -15,6 +15,7 @@ import { moveStrings } from "./move.js";
 import { notificationStrings } from "./notifications.js";
 import { offlineStrings } from "./offline.js";
 import { onboardingStrings } from "./onboarding.js";
+import { openInAppStrings } from "./open-in-app.js";
 import { palette } from "./palette.js";
 import { planStrings } from "./plan.js";
 import { settingsStrings } from "./settings.js";
@@ -56,6 +57,7 @@ export const messages = {
   ...moveStrings,
   ...offlineStrings,
   ...editorStrings,
+  ...openInAppStrings,
 } as const;
 
 export const AREAS = {
@@ -83,6 +85,7 @@ export const AREAS = {
   move: moveStrings,
   offline: offlineStrings,
   editor: editorStrings,
+  openInApp: openInAppStrings,
 };
 
 export type MessageKey = keyof typeof messages;
