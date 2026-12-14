@@ -38,6 +38,7 @@ import {
   TabsTrigger,
 } from "../../components/ui/tabs.js";
 import { systemClock, type Clock } from "../../lib/clock.js";
+import { grammarGeneration, onGrammarLoaded } from "../../lib/highlight.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import { paths, useGo } from "../../lib/links.js";
@@ -271,6 +272,13 @@ export function PlanScreen(props: {
     });
 
   // Passages of open comments, highlighted with the CSS Custom Highlight API.
+  // A grammar that loads replaces a code block's text nodes, so the ranges
+  // are found again.
+  const grammars = useSyncExternalStore(
+    onGrammarLoaded,
+    grammarGeneration,
+    grammarGeneration,
+  );
   const ranges = useRef(new Map<string, Range>());
   useEffect(() => {
     const root = documentRef.current;
@@ -299,7 +307,7 @@ export function PlanScreen(props: {
       registry.delete("plan-comment");
       registry.delete("plan-comment-focus");
     };
-  }, [open, focused, editing]);
+  }, [open, focused, editing, grammars]);
 
   // Clicking a highlight focuses its thread; repeated clicks cycle overlaps.
   const onDocumentClick = (event: MouseEvent) => {

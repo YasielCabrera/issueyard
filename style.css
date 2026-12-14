@@ -225,6 +225,17 @@
     font-size: 0.857em;
     line-height: 1.667;
   }
+  /* A highlighted token (ui/lib/highlight.ts) carries both themes' colors. */
+  .iy-md .iy-token {
+    color: var(--shiki-light);
+    font-style: var(--shiki-light-font-style);
+    font-weight: var(--shiki-light-font-weight);
+  }
+  :root.dark .iy-md .iy-token {
+    color: var(--shiki-dark);
+    font-style: var(--shiki-dark-font-style);
+    font-weight: var(--shiki-dark-font-weight);
+  }
   .iy-md hr {
     border-top: 1px solid var(--border);
   }

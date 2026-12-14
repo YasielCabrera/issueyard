@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { issueKey } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
@@ -27,6 +27,32 @@ function context(): MarkdownContext {
 }
 
 describe("rendered Markdown", () => {
+  it("colors a TypeScript fence once its grammar loads, keeping its text", async () => {
+    const code = "throw new errors.ItemNotFound(`No item ${input.id}`);";
+    const { container } = renderInRouter(
+      <Markdown text={"```ts\n" + code + "\n```"} context={context()} />,
+    );
+    const pre = await waitFor(() => {
+      const shown = container.querySelector("pre");
+      expect(shown?.querySelector(".iy-token")).toBeTruthy();
+      return shown!;
+    });
+    expect(pre.textContent).toBe(`${code}\n`);
+    const keyword = [...pre.querySelectorAll<HTMLElement>(".iy-token")].find(
+      (span) => span.textContent === "throw",
+    );
+    expect(keyword?.style.getPropertyValue("--shiki-light")).toMatch(/^#/);
+    expect(keyword?.style.getPropertyValue("--shiki-dark")).toMatch(/^#/);
+  });
+
+  it("leaves a fence in a language it has no grammar for plain", async () => {
+    const { container } = renderInRouter(
+      <Markdown text={"```nope\nlet x = 1\n```"} context={context()} />,
+    );
+    await screen.findByText(/let x = 1/);
+    expect(container.querySelector(".iy-token")).toBeNull();
+  });
+
   // AC 05-22
   it("renders IY-42 in a comment as a chip, and leaves iy-42 and IY-42 in a code span as text", async () => {
     const { container } = renderInRouter(
