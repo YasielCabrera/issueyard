@@ -1,7 +1,10 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { CallOrigin } from "../../agent-client/src/index.js";
-import { KeptSessions } from "./keepalive.js";
+import { conversationOf, keptStore, type KeptStore } from "./kept-store.js";
 import { originOf, serveStdio, type ToolSource } from "./serve.js";
 
 type Message = {
@@ -284,9 +287,10 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
   };
   const ORIGIN = { client: "claude-code", host: "alice-mac", cwd: "/w" };
 
-  /** A source that records each call; `answer` gives a keepalive's error code. */
+  /** A source that records each call; `answer` gives a keepalive's error code, `issueId` an issue's document id. */
   function keptSource(
     answer: (args: Record<string, unknown>) => string | null,
+    issueId?: (issue: string) => string,
   ) {
     const sent: Sent[] = [];
     const source: ToolSource = {
@@ -297,7 +301,14 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
         return Promise.resolve(
           code
             ? { content: [], structuredContent: { code }, isError: true }
-            : { content: [] },
+            : {
+                content: [],
+                ...(issueId && typeof args.issue === "string"
+                  ? {
+                      structuredContent: { issue: { id: issueId(args.issue) } },
+                    }
+                  : {}),
+              },
         );
       },
     };
@@ -306,7 +317,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
 
   /** A clock the test moves; each move runs the keepalive timer once. */
   function testClock() {
-    let at = 0;
+    let at = Date.parse("2026-12-15T19:11:47Z");
     let tick: (() => void) | undefined;
     return {
       clock: {
@@ -324,10 +335,18 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
     };
   }
 
-  function start(answer: (args: Record<string, unknown>) => string | null) {
-    const { source, sent } = keptSource(answer);
-    const time = testClock();
+  function start(
+    answer: (args: Record<string, unknown>) => string | null,
+    options: {
+      time?: ReturnType<typeof testClock>;
+      keptStore?: () => KeptStore | undefined;
+      issueId?: (issue: string) => string;
+    } = {},
+  ) {
+    const { source, sent } = keptSource(answer, options.issueId);
+    const time = options.time ?? testClock();
     const client = session(source, {
+      keptStore: options.keptStore,
       host: ORIGIN.host,
       cwd: ORIGIN.cwd,
       clock: time.clock,
@@ -405,34 +424,21 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
     await client.served;
   });
 
-  it("stops keeping sessions after an hour without a call of the agent's own", async () => {
-    const { client, time, call, keepalives } = start(() => null);
-    await call("iy_issue_set_agent", { issue: "IY-1", working: true });
-    for (let tick = 0; tick < 12; tick++) await time.advance(5);
-    // Ticks at 5 to 55 minutes send; the one at 60 finds the agent idle.
-    expect(keepalives()).toHaveLength(11);
-    await call("iy_issue_get", { issue: "IY-1" });
-    await time.advance(5);
-    expect(keepalives()).toHaveLength(11);
-    client.end();
-    await client.served;
-    // Forgotten sessions aren't finished either: they read finished on their own.
-    expect(keepalives()).toHaveLength(11);
-  });
-
   // AC 10-75
-  it("stops keeping a session after an hour without a call of the agent's own on its issue", async () => {
+  it("stops keeping a session after 8 hours without a call of the agent's own on its issue", async () => {
     const { client, time, call, keepalives } = start(() => null);
+    const sent = (issue: string) =>
+      keepalives().filter((entry) => entry.args.issue === issue).length;
     await call("iy_issue_set_agent", {
       issue: "IY-1",
       working: true,
       session: { id: "s-1" },
     });
     await call("iy_issue_set_agent", { issue: "IY-2", working: true });
-    for (let tick = 1; tick <= 12; tick++) {
+    for (let tick = 1; tick <= 96; tick++) {
       // The agent works on IY-2; on IY-1 it only finishes another session.
-      await call("iy_issue_get", { issue: "IY-2" });
-      if (tick === 6)
+      await call("iy_issue_get", { issue: "iy-2" });
+      if (tick === 48)
         await call("iy_issue_set_agent", {
           issue: "IY-1",
           working: false,
@@ -440,19 +446,32 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
         });
       await time.advance(5);
     }
-    const sent = (issue: string) =>
-      keepalives().filter((entry) => entry.args.issue === issue).length;
-    // IY-1's ticks at 5 to 55 minutes send; the one at 60 finds it idle.
-    expect(sent("IY-1")).toBe(11);
-    expect(sent("IY-2")).toBe(12);
+    // IY-1's ticks before 8 hours send; the one at 8 hours finds it idle.
+    expect(sent("IY-1")).toBe(95);
+    expect(sent("IY-2")).toBe(96);
+    // Only a report of the agent's own brings it back.
+    await call("iy_issue_get", { issue: "IY-1" });
+    await time.advance(5);
+    expect(sent("IY-1")).toBe(95);
     client.end();
     await client.served;
-    // The forgotten session isn't finished: it reads finished on its own.
-    expect(keepalives().at(-1)?.args).toEqual({
-      issue: "IY-2",
-      working: false,
+  });
+
+  it("takes an issue's key in any case and its id for the same issue", async () => {
+    const { client, time, call, keepalives } = start(() => null, {
+      issueId: (issue) => (/^(iy-1|doc-1)$/i.test(issue) ? "doc-1" : issue),
     });
-    expect(sent("IY-1")).toBe(11);
+    await call("iy_issue_set_agent", { issue: "IY-1", working: true });
+    await call("iy_issue_set_agent", { issue: "iy-1", working: true });
+    await time.advance(5);
+    expect(keepalives().map((entry) => entry.args)).toEqual([
+      { issue: "doc-1", working: true },
+    ]);
+    await call("iy_issue_set_agent", { issue: "doc-1", working: false });
+    await time.advance(5);
+    expect(keepalives()).toHaveLength(1);
+    client.end();
+    await client.served;
   });
 
   // AC 10-75
@@ -493,126 +512,177 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
   });
 
   // AC 10-75
-  it("finishes the sessions it keeps, each only its own, when the client closes", async () => {
-    const { client, sent, call } = start(() => null);
-    await call("iy_issue_set_agent", {
-      issue: "IY-1",
-      working: true,
-      session: { id: "s-1" },
-    });
-    await call("iy_issue_set_agent", { issue: "IY-2", working: true });
-    await call("iy_issue_set_agent", { issue: "IY-2", working: false });
-    client.end();
-    await client.served;
-    expect(sent.slice(3)).toEqual([
-      {
-        name: "iy_issue_set_agent",
-        args: { issue: "IY-1", session: { id: "s-1" }, working: false },
-        keepalive: true,
-      },
-    ]);
+  it("finishes nothing when the client closes or a signal stops it", async () => {
+    for (const how of ["close", "signal"]) {
+      const { source, sent } = keptSource(() => null);
+      const stop = new AbortController();
+      const client = session(source, { signal: stop.signal });
+      client.send({
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "iy_issue_set_agent",
+          arguments: { issue: "IY-1", working: true },
+        },
+      });
+      await client.next((message) => message.id === 1);
+      if (how === "close") client.end();
+      else stop.abort();
+      await client.served;
+      expect(sent).toHaveLength(1);
+    }
   });
 
-  it("finishes them when a signal stops it, even with stdin still open", async () => {
-    const { source, sent } = keptSource(() => null);
-    const stop = new AbortController();
-    const client = session(source, { signal: stop.signal });
-    client.send({
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "iy_issue_set_agent",
-        arguments: { issue: "IY-1", working: true },
-      },
-    });
-    await client.next((message) => message.id === 1);
-    stop.abort();
-    await client.served;
-    expect(sent.at(-1)).toEqual({
-      name: "iy_issue_set_agent",
-      args: { issue: "IY-1", working: false },
-      keepalive: true,
-    });
-  });
-
-  /** A source whose `iy_issue_get` never answers. */
-  function hangingSource() {
-    const { source, sent } = keptSource(() => null);
+  // AC 10-75
+  it("waits only so long for a running call when it closes", async () => {
+    const { source } = keptSource(() => null);
     const hanging: ToolSource = {
       ...source,
-      callTool: (name, args, extra) =>
-        name === "iy_issue_get"
-          ? new Promise(() => undefined)
-          : source.callTool(name, args, extra),
+      callTool: () => new Promise(() => undefined),
     };
-    return { source: hanging, sent };
-  }
-
-  const startWorking = (client: ReturnType<typeof session>) => {
-    client.send({
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "iy_issue_set_agent",
-        arguments: { issue: "IY-1", working: true },
-      },
-    });
-    return client.next((message) => message.id === 1);
-  };
-
-  // AC 10-75
-  it("finishes at once on a signal, without waiting for a call that still runs", async () => {
-    const { source, sent } = hangingSource();
-    const stop = new AbortController();
-    const client = session(source, { signal: stop.signal });
-    await startWorking(client);
-    client.send({
-      id: 2,
-      method: "tools/call",
-      params: { name: "iy_issue_get", arguments: { issue: "IY-1" } },
-    });
-    stop.abort();
-    await client.served;
-    expect(sent.at(-1)).toEqual({
-      name: "iy_issue_set_agent",
-      args: { issue: "IY-1", working: false },
-      keepalive: true,
-    });
+    for (const how of ["close", "signal"]) {
+      const stop = new AbortController();
+      const client = session(hanging, {
+        signal: stop.signal,
+        pendingWaitMs: 50,
+      });
+      client.send({
+        id: 1,
+        method: "tools/call",
+        params: { name: "iy_issue_get", arguments: { issue: "IY-1" } },
+      });
+      if (how === "close") client.end();
+      else stop.abort();
+      await client.served;
+    }
   });
 
-  // AC 10-75
-  it("waits only so long for a running call when the client closes", async () => {
-    const { source, sent } = hangingSource();
-    const client = session(source, { pendingWaitMs: 50 });
-    await startWorking(client);
-    client.send({
-      id: 2,
-      method: "tools/call",
-      params: { name: "iy_issue_get", arguments: { issue: "IY-1" } },
+  describe("across restarts", () => {
+    const dirs: string[] = [];
+    const folder = () => {
+      const dir = mkdtempSync(join(tmpdir(), "iy-kept-"));
+      dirs.push(dir);
+      return dir;
+    };
+    afterAll(() => {
+      for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
     });
-    client.end();
-    await client.served;
-    expect(sent.at(-1)).toEqual({
-      name: "iy_issue_set_agent",
-      args: { issue: "IY-1", working: false },
-      keepalive: true,
-    });
-  });
+    const conversation = (
+      env: NodeJS.ProcessEnv,
+      client = "claude-code",
+      workspace = "acme",
+    ) =>
+      conversationOf({ env, client, serverUrl: "http://127.0.0.1", workspace });
+    const THREAD = { VETRA_THREAD_ID: "t-1", CLAUDE_CODE_SESSION_ID: "c-1" };
+    const storeIn = (configDir: string, name: string | null) => () =>
+      name === null ? undefined : keptStore({ configDir }, name);
+    const working = {
+      issue: "IY-245",
+      workspace: "powerhouse",
+      working: true,
+      note: "Wave 2",
+      session: { id: "s-1" },
+    };
+    const settle = () => new Promise((done) => setImmediate(done));
 
-  it("waits only so long for a finish the server doesn't answer", async () => {
-    const kept = new KeptSessions(
-      () => new Promise(() => undefined),
-      () => 0,
-    );
-    kept.called(
-      "iy_issue_set_agent",
-      { issue: "IY-1", working: true },
-      {
-        content: [],
-      },
-    );
-    const started = Date.now();
-    await kept.finishAll(50);
-    expect(Date.now() - started).toBeLessThan(1_000);
+    // AC 10-77
+    it("goes on with the conversation's sessions at once, though the bridge before was killed", async () => {
+      const configDir = folder();
+      const keptStore = storeIn(configDir, conversation(THREAD));
+      const time = testClock();
+      // Never closed: SIGKILL ends it without a word.
+      const killed = start(() => null, { time, keptStore });
+      await killed.call("iy_issue_set_agent", working);
+      await time.advance(7);
+      const next = start(() => null, { time, keptStore });
+      await next.client.next((message) => message.id === 0);
+      await settle();
+      const { note: _, ...args } = working;
+      expect(next.keepalives().map((entry) => entry.args)).toEqual([args]);
+      // Hours later and restarted again, it still goes on.
+      for (let tick = 0; tick < 80; tick++) await time.advance(5);
+      expect(next.keepalives()).toHaveLength(81);
+      // The agent's finish ends it for every bridge to come.
+      await next.call("iy_issue_set_agent", { ...working, working: false });
+      const last = start(() => null, { time, keptStore });
+      await last.client.next((message) => message.id === 0);
+      await settle();
+      expect(last.keepalives()).toEqual([]);
+      expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
+    });
+
+    // AC 10-77
+    it("leaves the sessions of other conversations alone", async () => {
+      const configDir = folder();
+      const time = testClock();
+      const own = start(() => null, {
+        time,
+        keptStore: storeIn(configDir, conversation(THREAD)),
+      });
+      await own.call("iy_issue_set_agent", working);
+      for (const other of [
+        conversation({ ...THREAD, VETRA_THREAD_ID: "t-2" }),
+        // An agent started in this agent's shell inherits the thread id.
+        conversation({ ...THREAD, CLAUDE_CODE_SESSION_ID: "c-2" }),
+        conversation(THREAD, "codex"),
+        conversation(THREAD, "claude-code", "powerhouse"),
+        conversation({}),
+      ]) {
+        const next = start(() => null, {
+          time,
+          keptStore: storeIn(configDir, other),
+        });
+        await next.client.next((message) => message.id === 0);
+        await settle();
+        expect(next.keepalives()).toEqual([]);
+      }
+      expect(conversation({})).toBeNull();
+      expect(readdirSync(join(configDir, "sessions"))).toHaveLength(1);
+    });
+
+    // AC 10-77
+    it("counts the 8 hours across restarts, and drops what it can't read", async () => {
+      const configDir = folder();
+      const keptStore = storeIn(configDir, conversation(THREAD));
+      const time = testClock();
+      const first = start(() => null, { time, keptStore });
+      await first.call("iy_issue_set_agent", working);
+      writeFileSync(join(configDir, "sessions", "broken.json"), "{");
+      await time.advance(7 * 60);
+      const second = start(() => null, { time, keptStore });
+      await second.client.next((message) => message.id === 0);
+      await settle();
+      expect(second.keepalives()).toHaveLength(1);
+      expect(readdirSync(join(configDir, "sessions"))).toHaveLength(1);
+      await time.advance(61);
+      const third = start(() => null, { time, keptStore });
+      await third.client.next((message) => message.id === 0);
+      await settle();
+      expect(third.keepalives()).toEqual([]);
+      expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
+    });
+
+    it("forgets a stored session the server says isn't working, and works where it can't write", async () => {
+      const configDir = folder();
+      const time = testClock();
+      const keptStore = storeIn(configDir, conversation(THREAD));
+      const first = start(() => null, { time, keptStore });
+      await first.call("iy_issue_set_agent", working);
+      const second = start(() => "not_found", { time, keptStore });
+      await second.client.next((message) => message.id === 0);
+      await settle();
+      expect(second.keepalives()).toHaveLength(1);
+      expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
+
+      const file = join(folder(), "a-file");
+      writeFileSync(file, "");
+      const blocked = start(() => null, {
+        time,
+        keptStore: storeIn(file, conversation(THREAD)),
+      });
+      await blocked.call("iy_issue_set_agent", working);
+      await time.advance(5);
+      expect(blocked.keepalives()).toHaveLength(1);
+    });
   });
 });

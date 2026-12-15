@@ -208,7 +208,17 @@ export function sameHost(
 export const shortSessionId = (id: string | null | undefined) =>
   id ? id.slice(0, 8) : null;
 
+/** What an issue stores: an agent finishes its session, nothing else does. */
 export type AgentSessionState = "WORKING" | "FINISHED";
+
+/**
+ * How a session reads: SILENT is one stored WORKING that nobody reported on
+ * for a while, so whether its agent still works is unknown.
+ */
+export type SessionReading = AgentSessionState | "SILENT";
+
+/** A session, or the part of one `T` holds, as it reads at some time. */
+export type ReadAs<T> = Omit<T, "state"> & { state: SessionReading };
 
 /** One row of an issue's `agents` (Issue v2). */
 export type AgentSessionRow = {
@@ -274,12 +284,15 @@ export function sessionsOf(state: AgentsState): readonly AgentSessionRow[] {
 }
 
 /**
- * A working session with no report for longer than this reads finished,
- * at its last update: its agent, its tool or its computer stopped without
- * saying so. Only readers apply it; the stored session stays WORKING, and
- * a later report from it resumes it.
+ * A working session with no report for longer than this reads silent: its
+ * agent, its tool or its computer stopped without saying so, or the server
+ * was out of reach. Only readers apply it; the stored session stays WORKING,
+ * and a later report or keepalive brings it back.
  */
 export const SESSION_LIVE_MS = 30 * 60_000;
+
+/** Cards and list rows stop showing a silent session this long after its last update. */
+export const SILENT_SHOWN_MS = 24 * 60 * 60_000;
 
 /**
  * The gateway writes an unchanged report again once the session had no
@@ -299,16 +312,17 @@ export const isStaleAt = (
   new Date(at).getTime() - Date.parse(session.updatedAt) > SESSION_LIVE_MS;
 
 /**
- * The session as it reads at `at`: a stale working session reads finished
- * at its last update. Every reader shows sessions through this, never the
- * stored state alone.
+ * The session as it reads at `at`: a stale working session reads silent
+ * since its last update, never finished. Every reader shows sessions through
+ * this, never the stored state alone.
  */
-export function sessionAt<
-  T extends Pick<AgentSessionRow, "state" | "updatedAt" | "finishedAt">,
->(session: T, at: string | Date): T {
-  if (!isStaleAt(session, at)) return session;
-  return { ...session, state: "FINISHED", finishedAt: session.updatedAt };
-}
+export const sessionAt = <
+  T extends Pick<AgentSessionRow, "state" | "updatedAt">,
+>(
+  session: T,
+  at: string | Date,
+): ReadAs<T> =>
+  isStaleAt(session, at) ? { ...session, state: "SILENT" } : session;
 
 /** The issue's sessions as they read at `at`, in the order the issue holds them. */
 export const sessionsAt = (state: AgentsState, at: string | Date) =>
@@ -316,7 +330,9 @@ export const sessionsAt = (state: AgentsState, at: string | Date) =>
 
 /** The sessions still working at `at`, in the order the issue holds them. */
 export const workingSessions = (state: AgentsState, at: string | Date) =>
-  sessionsAt(state, at).filter((session) => session.state === "WORKING");
+  sessionsOf(state).filter(
+    (session) => session.state === "WORKING" && !isStaleAt(session, at),
+  );
 
 /**
  * The session working at `at` with the latest update, which stands for "the
@@ -367,11 +383,10 @@ export type SetAgentResult<T> =
  * 1. A finish ends the session of the agent and session id, when it is
  *    stored working, at `at`.
  * 2. Otherwise that session works from now on; one stored working keeps
- *    its `startedAt`, even when it read finished for going without a
- *    report. With no such session, the agent's session without a session
- *    id that is stored working takes the id, however long ago its last
- *    update was; with none of those either, a new session gets the row id
- *    `id`.
+ *    its `startedAt`, even when it read silent. With no such session, the
+ *    agent's session without a session id that is stored working takes the
+ *    id, however long ago its last update was; with none of those either, a
+ *    new session gets the row id `id`.
  * 3. At most AGENT_SESSIONS_KEPT sessions stay: the oldest finished go
  *    first, then the working ones updated longest ago. The session this
  *    call names stays.

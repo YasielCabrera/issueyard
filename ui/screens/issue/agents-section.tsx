@@ -1,6 +1,7 @@
 // The issue's Agents section (05 "Agent sessions"): working sessions, then
-// finished ones. A row opens to that session's own activity, where it runs,
-// and its actions; "Open…" offers the ways to reach the session.
+// silent ones, then finished ones. A row opens to that session's own
+// activity, where it runs, and its actions; "Open…" offers the ways to reach
+// the session.
 import { Issue } from "document-models/issue";
 import {
   Bot,
@@ -28,8 +29,9 @@ import { CopyIcon, useCopy } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
 import {
   groupSessions,
+  lastSign,
   toolName,
-  type AgentSessionRow,
+  type AgentSession,
 } from "../../lib/agent-sessions.js";
 import { at } from "../../lib/dispatch.js";
 import { usePlace, type Place } from "../../lib/desktop-sessions.js";
@@ -67,7 +69,7 @@ type Agent = IssueScope["workspace"]["state"]["global"]["agents"][number];
  */
 export function sessionTrail(
   entries: readonly Entry[],
-  session: AgentSessionRow,
+  session: AgentSession,
   appKey: string | null,
 ): Entry[] {
   const start = Date.parse(session.startedAt);
@@ -112,15 +114,17 @@ export function AgentsSection(props: {
     [props.operations, scope.project, scope.issues, scope.workspace],
   );
   if (sessions.length === 0) return null;
-  const { working, finished } = groupSessions(sessions, now);
+  const { working, silent, finished } = groupSessions(sessions, now);
   const agents = scope.workspace.state.global.agents;
   const agentOf = (id: string) => agents.find((a) => a.id === id);
-  const nameOf = (session: AgentSessionRow) =>
+  const nameOf = (session: AgentSession) =>
     toolName(session.tool) ??
     agentOf(session.agentId)?.label ??
     t("agentSessions.agent");
-  const chosen = [...working, ...finished].find((s) => s.id === chooser?.id);
-  const row = (session: AgentSessionRow) => (
+  const chosen = [...working, ...silent, ...finished].find(
+    (s) => s.id === chooser?.id,
+  );
+  const row = (session: AgentSession) => (
     <SessionRow
       key={session.id}
       scope={scope}
@@ -160,6 +164,9 @@ export function AgentsSection(props: {
       {working.length > 0 && (
         <ul className="flex flex-col gap-1.5">{working.map(row)}</ul>
       )}
+      {silent.length > 0 && (
+        <ul className="flex flex-col gap-1.5">{silent.map(row)}</ul>
+      )}
       {finished.length > 0 && (
         <>
           <h3 className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -187,7 +194,7 @@ export function AgentsSection(props: {
 function SessionRow(props: {
   scope: IssueScope;
   edit: Edit;
-  session: AgentSessionRow;
+  session: AgentSession;
   agent: Agent | undefined;
   name: string;
   trail: Entry[];
@@ -203,9 +210,7 @@ function SessionRow(props: {
   const way = choice && directWay(session, choice);
   const direct = useOpensDirectly(session.tool, way);
   const person = agent ? personName(scope, agent.onBehalfOf) : "";
-  const when = new Date(
-    working ? session.updatedAt : (session.finishedAt ?? session.updatedAt),
-  );
+  const when = new Date(lastSign(session));
   const relative = formatRelative(when, now);
   const recipe = choice && recipeOf(choice);
   const onOpen = (event: MouseEvent<HTMLButtonElement>) => {
@@ -405,11 +410,7 @@ function TrailLine(props: { scope: IssueScope; entry: Entry; now: Date }) {
   );
 }
 
-function Where(props: {
-  session: AgentSessionRow;
-  name: string;
-  here: boolean;
-}) {
+function Where(props: { session: AgentSession; name: string; here: boolean }) {
   const { session } = props;
   const short = shortSessionId(session.sessionId);
   const { copied, copy } = useCopy(t("agentSessions.copyFailed"));

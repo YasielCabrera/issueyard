@@ -199,7 +199,7 @@ describe("the agent-started move on Issue v2", () => {
       sessionId: "s2",
       at: "2026-12-14T10:30:00.001Z",
     };
-    // The reducer's own state: row-1 is stored working, but reads finished.
+    // The reducer's own state: row-1 is stored working, but reads silent.
     const after = apply(
       created(),
       actions.setAgent({ id: "row-1", agentId: "agent-1", at: AT }),

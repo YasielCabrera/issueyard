@@ -16,6 +16,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Issue } from "document-models/issue";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
 import { fingerprint } from "../../packages/agent-client/src/index.js";
@@ -88,14 +89,14 @@ type ToolAnswer = {
 };
 
 function serve(...flags: string[]) {
-  const bridge = runBridge([
-    "serve",
-    "--workspace",
-    "acme",
-    "--config-dir",
-    configDir,
-    ...flags,
-  ]);
+  return serveIn({}, ...flags);
+}
+
+function serveIn(env: NodeJS.ProcessEnv, ...flags: string[]) {
+  const bridge = runBridge(
+    ["serve", "--workspace", "acme", "--config-dir", configDir, ...flags],
+    { env },
+  );
   bridges.push(bridge);
   return mcpSession(bridge);
 }
@@ -590,60 +591,98 @@ describe("issueyard-mcp serve", () => {
     expect(createdEntry?.summary).toMatch(/\(for [^)]+\)/);
   });
 
-  // AC 10-75
-  it("finishes the session its agent reported working when the agent's client closes", async () => {
-    const agent = serve("--project", "IY");
-    const bridge = bridges.at(-1)!;
-    await agent.initialize();
-    const created = (await agent.call("iy_issue_create", {
-      title: "The agent's app quits mid-task",
+  // AC 10-75, AC 10-77
+  it("leaves its agent's session working when the agent's app kills it, and the next bridge of the conversation goes on with it", async () => {
+    const conversation = {
+      VETRA_THREAD_ID: "thread-1",
+      CLAUDE_CODE_SESSION_ID: "claude-1",
+    };
+    const start = async (env: NodeJS.ProcessEnv) => {
+      const agent = serveIn(env, "--project", "IY");
+      const bridge = bridges.at(-1)!;
+      await agent.initialize();
+      return { agent, bridge };
+    };
+    const first = await start(conversation);
+    const created = (await first.agent.call("iy_issue_create", {
+      title: "The agent waits for its delegates",
     })) as ToolAnswer;
     const issue = created.structuredContent.issue as {
       id: string;
       ref: string;
     };
-    const other = { id: "window-2" };
-    for (const id of ["window-1", other.id]) {
-      const set = (await agent.call("iy_issue_set_agent", {
-        issue: issue.ref,
-        working: true,
-        session: { id },
-      })) as ToolAnswer;
-      expect(set.isError).toBeFalsy();
-    }
-    // The agent finishes one session itself; the other is still working
-    // when its app quits.
-    await agent.call("iy_issue_set_agent", {
+    for (const id of ["window-1", "window-2"])
+      expect(
+        (
+          (await first.agent.call("iy_issue_set_agent", {
+            issue: issue.ref,
+            working: true,
+            session: { id },
+          })) as ToolAnswer
+        ).isError,
+      ).toBeFalsy();
+    await first.agent.call("iy_issue_set_agent", {
       issue: issue.ref,
       working: false,
-      session: other,
+      session: { id: "window-2" },
     });
     const sessions = async () =>
       (
         (await tracker.switchboard.client.read.get(issue.id))
           .state as unknown as {
           global: {
-            agents: {
-              sessionId: string;
-              state: string;
-              finishedAt: string | null;
-            }[];
+            agents: { sessionId: string; state: string; updatedAt: string }[];
           };
         }
       ).global.agents;
-    expect((await sessions()).map((s) => [s.sessionId, s.state])).toEqual([
+    const states = async () =>
+      (await sessions()).map((s) => [s.sessionId, s.state]);
+    const expected = [
       ["window-1", "WORKING"],
       ["window-2", "FINISHED"],
+    ];
+    expect(await states()).toEqual(expected);
+
+    // As Claude Code stops a server: SIGINT, SIGTERM, then SIGKILL.
+    first.bridge.child.kill("SIGINT");
+    await new Promise((done) => setTimeout(done, 100));
+    first.bridge.child.kill("SIGTERM");
+    await new Promise((done) => setTimeout(done, 400));
+    first.bridge.child.kill("SIGKILL");
+    await first.bridge.exited;
+    expect(await states()).toEqual(expected);
+
+    // Make the last update old enough for a keepalive to write.
+    const { agents } = (
+      (await tracker.switchboard.client.read.get(issue.id))
+        .state as unknown as {
+        global: { agents: { agentId: string }[] };
+      }
+    ).global;
+    const old = new Date(Date.now() - 45 * 60_000).toISOString();
+    await tracker.switchboard.client.write.execute(issue.id, "main", [
+      Issue.actions.setAgent({
+        id: "unused",
+        agentId: agents[0].agentId,
+        sessionId: "window-1",
+        at: old,
+      }),
     ]);
-    const finishedBefore = (await sessions())[1].finishedAt;
-    agent.close();
-    expect(await bridge.exited).toBe(0);
-    const after = await sessions();
-    expect(after.map((s) => [s.sessionId, s.state])).toEqual([
-      ["window-1", "FINISHED"],
-      ["window-2", "FINISHED"],
-    ]);
-    expect(after[1].finishedAt).toBe(finishedBefore);
+    const updatedAt = async () => (await sessions())[0].updatedAt;
+    expect(await updatedAt()).toBe(old);
+
+    const other = await start({ ...conversation, VETRA_THREAD_ID: "thread-2" });
+    await other.agent.call("iy_issue_get", { issue: issue.ref });
+    expect(await updatedAt()).toBe(old);
+
+    const next = await start(conversation);
+    await until(updatedAt, (at) => at !== old, 10_000);
+    expect(await states()).toEqual(expected);
+
+    // The client closes it: still nothing is finished.
+    next.agent.close();
+    expect(await next.bridge.exited).toBe(0);
+    expect(await states()).toEqual(expected);
   }, 30_000);
 
   // AC 10-29

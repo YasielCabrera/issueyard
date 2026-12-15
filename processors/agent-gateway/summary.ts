@@ -109,7 +109,7 @@ export function issueSummary(input: {
   const state = issue.state;
   const ref = issueRef(project.key, state.number, issue.id);
   const status = project.statuses.find((item) => item.id === state.statusId);
-  // A session with no report for 30 minutes reads finished (05 "Agent sessions").
+  // A session with no report for 30 minutes reads silent (05 "Agent sessions").
   const at = new Date();
   const sessions = sessionsAt(state, at);
   // The issue's agent, as the index row holds it.
@@ -157,6 +157,7 @@ export function issueSummary(input: {
       ...(session.sessionId ? { sessionId: session.sessionId } : {}),
       ...(session.note ? { note: session.note } : {}),
       startedAt: session.startedAt,
+      ...(session.state === "SILENT" ? { lastSeenAt: session.updatedAt } : {}),
       ...(session.finishedAt ? { finishedAt: session.finishedAt } : {}),
     })),
     labels: state.labelIds

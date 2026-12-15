@@ -12,6 +12,7 @@ import {
   sameHost,
   sessionLinkKind,
   type AgentSessionRow,
+  type ReadAs,
   type OpenTarget,
 } from "../../../packages/agent-sessions/src/index.js";
 import type { Place } from "../../lib/desktop-sessions.js";
@@ -36,7 +37,10 @@ function isHttps(target: OpenTarget): boolean {
   }
 }
 
-export function openChoice(session: AgentSessionRow, place: Place): OpenChoice {
+export function openChoice(
+  session: ReadAs<AgentSessionRow>,
+  place: Place,
+): OpenChoice {
   const target = openTarget(session);
   if (!target) return { target, way: null, elsewhere: null };
   if (isHttps(target)) return { target, way: "browser", elsewhere: null };
@@ -55,7 +59,7 @@ export function openChoice(session: AgentSessionRow, place: Place): OpenChoice {
 
 /** Opens the session the way `choice` says, with a toast either way. */
 export async function openSession(
-  session: AgentSessionRow,
+  session: ReadAs<AgentSessionRow>,
   choice: OpenChoice,
   place: Place,
   tool: string,

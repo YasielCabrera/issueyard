@@ -208,7 +208,7 @@ describe("agent session entries (05 Agent sessions)", () => {
         set(5, { id: "x", sessionId: "s-1", note: "tests" }),
         set(6, { id: "x", sessionId: "s-1", state: "FINISHED" }),
         set(7, { id: "x", sessionId: "s-1" }),
-        // Quiet for a day: the session read finished, and its next report
+        // Quiet for a day: the session read silent, and its next report
         // resumes it rather than starting it again.
         set(7 + 24 * 60 + 1, { id: "x", sessionId: "s-1", note: "back" }),
       ]).map(([verb]) => verb),

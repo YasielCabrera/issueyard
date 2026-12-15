@@ -29,7 +29,7 @@ import {
   sameHost,
   shortSessionId,
 } from "../../../packages/agent-sessions/src/index.js";
-import type { AgentSessionRow } from "../../lib/agent-sessions.js";
+import type { AgentSession } from "../../lib/agent-sessions.js";
 import type { Place } from "../../lib/desktop-sessions.js";
 import { cn } from "../../lib/utils.js";
 import { t, type MessageKey } from "../../strings/index.js";
@@ -108,7 +108,7 @@ function Option(props: {
 }
 
 export function OpenSessionDialog(props: {
-  session: AgentSessionRow;
+  session: AgentSession;
   /** The tool's name, or the agent's when the session names no tool. */
   name: string;
   place: Place;
@@ -165,7 +165,7 @@ export function OpenSessionDialog(props: {
                   <code className="truncate font-mono">{session.cwd}</code>
                 </span>
               )}
-              <SessionState session={session} now={props.now} />
+              <SessionState session={session} now={props.now} withTime />
             </div>
           </DialogDescription>
         </DialogHeader>

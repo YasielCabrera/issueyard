@@ -27,8 +27,13 @@ import {
 } from "./flow.js";
 import { CLIENTS, install, isClient } from "./install.js";
 import { PairingTools } from "./pairing-tools.js";
-import { FINISH_WAIT_MS } from "./keepalive.js";
-import { clientTools, serveStdio, type ToolSource } from "./serve.js";
+import { conversationOf, keptStore } from "./kept-store.js";
+import {
+  clientTools,
+  PENDING_WAIT_MS,
+  serveStdio,
+  type ToolSource,
+} from "./serve.js";
 
 type Flags = Record<string, string | true>;
 /** Every value of a flag given more than once, such as `--attachment-dir`. */
@@ -327,20 +332,29 @@ async function serve(
     found.workspace,
     settings,
   );
-  await serveUntilSignal(clientTools(client, context));
+  await serveUntilSignal(clientTools(client, context), (mcpClient) => {
+    const conversation = conversationOf({
+      env: process.env,
+      client: mcpClient,
+      serverUrl: found.connection.serverUrl,
+      workspace: found.workspace.slug,
+    });
+    return conversation === null ? undefined : keptStore(options, conversation);
+  });
   return 0;
 }
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /**
- * Serves stdio until the client closes it or a signal stops the bridge.
- * Either way the bridge then finishes the sessions it keeps (10 "Agent
- * sessions"). After a signal it starts the finish at once, without waiting
- * for running calls, and exits at the latest 2 seconds after the finish's
- * own wait ends.
+ * Serves stdio until the client closes it or a signal stops the bridge. It
+ * lets running calls end for PENDING_WAIT_MS, and after a signal exits at the
+ * latest 2 seconds after that.
  */
-async function serveUntilSignal(source: ToolSource): Promise<void> {
+async function serveUntilSignal(
+  source: ToolSource,
+  storeFor?: NonNullable<Parameters<typeof serveStdio>[1]>["keptStore"],
+): Promise<void> {
   const stop = new AbortController();
   let caught: (typeof SIGNALS)[number] | undefined;
   const onSignal = (signal: (typeof SIGNALS)[number]) => {
@@ -348,11 +362,11 @@ async function serveUntilSignal(source: ToolSource): Promise<void> {
     stop.abort();
     setTimeout(
       () => process.exit(128 + constants.signals[signal]),
-      FINISH_WAIT_MS + 2_000,
+      PENDING_WAIT_MS + 2_000,
     ).unref();
   };
   for (const signal of SIGNALS) process.once(signal, onSignal);
-  await serveStdio(source, { signal: stop.signal });
+  await serveStdio(source, { signal: stop.signal, keptStore: storeFor });
   for (const signal of SIGNALS) process.off(signal, onSignal);
   if (caught) process.exit(128 + constants.signals[caught]);
 }

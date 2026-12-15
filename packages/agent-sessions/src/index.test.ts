@@ -328,16 +328,17 @@ describe("sessions of either issue version", () => {
   });
 
   // AC 10-73
-  it("reads a session with no report for more than 30 minutes as finished at its last report", () => {
+  it("reads a session with no report for more than 30 minutes as silent, not finished", () => {
     const working = row({ updatedAt: AT });
     const minutes = (n: number) =>
       new Date(Date.parse(AT) + n * 60_000).toISOString();
     expect(sessionAt(working, minutes(30))).toBe(working);
     expect(sessionAt(working, new Date(minutes(31)))).toEqual({
       ...working,
-      state: "FINISHED",
-      finishedAt: AT,
+      state: "SILENT",
     });
+    const finished = row({ state: "FINISHED", finishedAt: AT });
+    expect(sessionAt(finished, minutes(600))).toBe(finished);
     const v1 = { agent: { agentId: "agent-1", since: AT } };
     expect(latestWorking(v1, minutes(30))?.agentId).toBe("agent-1");
     expect(latestWorking(v1, minutes(31))).toBeNull();
@@ -381,7 +382,7 @@ describe("applySetAgent", () => {
     });
   });
 
-  it("resumes a session that read finished for going without a report, and stores no finish for another", () => {
+  it("resumes a session that read silent, and stores no finish for another", () => {
     const quiet = "2026-12-14T08:00:00.000Z";
     const agents = [
       row({ id: "mine", sessionId: "s1", startedAt: quiet, updatedAt: quiet }),
