@@ -132,8 +132,7 @@ test.afterAll(async () => {
 // AC 07-1
 test("a new plan opens in edit mode and gets its number from the Switchboard", async () => {
   await page.goto(`/acme/issue/${key()}`);
-  await page.getByRole("button", { name: t("plan.add"), exact: true }).click();
-  await page.getByRole("menuitem", { name: t("plan.new") }).click();
+  await page.getByRole("button", { name: t("plan.new"), exact: true }).click();
   await expect(plan()).toHaveAttribute(
     "data-plan-page",
     new RegExp(`^${key()}/P(·[0-9a-zA-Z]{4}|1)$`),

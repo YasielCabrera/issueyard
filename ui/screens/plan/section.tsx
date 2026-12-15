@@ -1,4 +1,4 @@
-import { Check, MessageSquare, Plus } from "lucide-react";
+import { Bot, Check, FileText, MessageSquare, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "../../components/ui/badge.js";
@@ -15,6 +15,7 @@ import { atLeast, type PlanDocument } from "../../lib/workspace.js";
 import { formatRelative, t } from "../../strings/index.js";
 import { actorLabel } from "../issue/activity-view.js";
 import type { MarkdownContext } from "../issue/markdown.js";
+import { SectionHeading } from "../issue/sections.js";
 import { keyOf, type IssueScope } from "../issue/scope.js";
 import { createPlan } from "./create.js";
 import { plansOfIssue } from "./documents.js";
@@ -63,9 +64,11 @@ export function askAgentToPlan(issueKey: string) {
 }
 
 /**
- * The issue's Plans section (07 "Plans on the issue"): rows by number,
- * archived plans behind "Show archived". In the side panel a row opens a
- * read-only preview with Open; on the issue page it opens the plan.
+ * The issue's Plans section (07 "Plans on the issue"): rows by number in one
+ * card, archived plans behind "Show archived". Members see it with no plans
+ * too, as an empty state with New plan and Ask agent to plan. In the side
+ * panel a row opens a read-only preview with Open; on the issue page it opens
+ * the plan.
  */
 export function PlansSection(props: {
   scope: IssueScope;
@@ -78,7 +81,8 @@ export function PlansSection(props: {
   const [preview, setPreview] = useState<PlanDocument | null>(null);
   const newPlan = useNewPlan(scope);
   const issueKey = keyOf(scope, scope.issue);
-  if (plans.length === 0) return null;
+  const member = atLeast(scope.role, "member");
+  if (plans.length === 0 && !member) return null;
   const active = plans.filter((p) => p.state.global.status === "ACTIVE");
   const hidden = plans.length - active.length;
   const shown = archived ? plans : active;
@@ -90,88 +94,135 @@ export function PlansSection(props: {
     );
   return (
     <section aria-label={t("plan.section")} className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">
-          {t("plan.section")}{" "}
-          <span className="text-xs text-muted-foreground">{active.length}</span>
-        </h2>
-        {atLeast(scope.role, "member") && (
+      <SectionHeading
+        icon={FileText}
+        title={t("plan.section")}
+        count={active.length}
+      >
+        {plans.length > 0 && (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => askAgentToPlan(issueKey)}
+            >
+              <Bot aria-hidden />
+              {t("plan.askAgent")}
+            </Button>
+            {member && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t("plan.new")}
+                onClick={newPlan}
+              >
+                <Plus aria-hidden />
+              </Button>
+            )}
+          </>
+        )}
+      </SectionHeading>
+      {plans.length === 0 && (
+        <div
+          data-slot="plans-empty"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground"
+        >
+          <FileText aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 basis-48">{t("plan.empty")}</span>
           <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            aria-label={t("plan.new")}
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
             onClick={newPlan}
           >
-            <Plus aria-hidden />
+            {t("plan.new")}
           </Button>
-        )}
-        <span className="flex-1" />
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 text-xs"
-          onClick={() => askAgentToPlan(issueKey)}
-        >
-          {t("plan.askAgent")}
-        </Button>
-      </div>
-      <ul className="flex flex-col">
-        {shown.map((plan) => {
-          const state = plan.state.global;
-          const ref = planRef(issueKey, state.number, plan.header.id);
-          const count = openComments(plan);
-          return (
-            <li key={plan.header.id} data-plan-row={ref}>
-              <AppLink
-                href={href(plan)}
-                className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-                onClick={(event) => {
-                  if (props.container !== "panel") return;
-                  event.preventDefault();
-                  setPreview(plan);
-                }}
-              >
-                <span className="w-10 shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {ref.slice(issueKey.length + 1)}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{state.title}</span>
-                <Badge
-                  variant={
-                    state.reviewStatus === "READY" ? "default" : "secondary"
-                  }
-                  data-review-status={state.reviewStatus}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => askAgentToPlan(issueKey)}
+          >
+            <Bot aria-hidden />
+            {t("plan.askAgent")}
+          </Button>
+        </div>
+      )}
+      {shown.length > 0 && (
+        <ul className="flex flex-col rounded-lg border bg-card px-3 py-1">
+          {shown.map((plan) => {
+            const state = plan.state.global;
+            const ref = planRef(issueKey, state.number, plan.header.id);
+            const count = openComments(plan);
+            return (
+              <li key={plan.header.id} data-plan-row={ref}>
+                <AppLink
+                  href={href(plan)}
+                  className="-mx-2 flex items-start gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
+                  onClick={(event) => {
+                    if (props.container !== "panel") return;
+                    event.preventDefault();
+                    setPreview(plan);
+                  }}
                 >
-                  {state.reviewStatus === "READY" && <Check aria-hidden />}
-                  {state.reviewStatus === "READY"
-                    ? t("plan.badge.ready")
-                    : t("plan.badge.draft")}
-                </Badge>
-                {count > 0 && (
-                  <span
-                    className="flex items-center gap-1 text-xs text-muted-foreground"
-                    title={t("plan.openComments", { count })}
-                  >
-                    <MessageSquare aria-hidden className="size-3" />
-                    {count}
+                  <span className="w-8 shrink-0 pt-px text-xs text-muted-foreground tabular-nums">
+                    {ref.slice(issueKey.length + 1)}
                   </span>
-                )}
-                <span className="text-xs text-muted-foreground">
-                  {t("plan.updatedBy", {
-                    when: formatRelative(new Date(state.updatedAt)),
-                    name: actorLabel(scope, state.updatedBy),
-                  })}
-                </span>
-              </AppLink>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="font-medium break-words">
+                      {state.title}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <Badge
+                        variant={
+                          state.reviewStatus === "READY"
+                            ? "default"
+                            : "secondary"
+                        }
+                        data-review-status={state.reviewStatus}
+                      >
+                        {state.reviewStatus === "READY" && (
+                          <Check aria-hidden />
+                        )}
+                        {state.reviewStatus === "READY"
+                          ? t("plan.badge.ready")
+                          : t("plan.badge.draft")}
+                      </Badge>
+                      {state.status !== "ACTIVE" && (
+                        <Badge variant="outline">
+                          {t("plan.badge.archived")}
+                        </Badge>
+                      )}
+                      {count > 0 && (
+                        <span
+                          className="flex items-center gap-1"
+                          title={t("plan.openComments", { count })}
+                        >
+                          <MessageSquare aria-hidden className="size-3" />
+                          {count}
+                        </span>
+                      )}
+                      <span>
+                        {t("plan.updatedBy", {
+                          when: formatRelative(new Date(state.updatedAt)),
+                          name: actorLabel(scope, state.updatedBy),
+                        })}
+                      </span>
+                    </span>
+                  </span>
+                </AppLink>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {hidden > 0 && (
         <Button
           size="sm"
           variant="ghost"
-          className="self-start text-xs"
+          className="-ms-2 self-start text-xs text-muted-foreground"
           onClick={() => setArchived((value) => !value)}
         >
           {archived

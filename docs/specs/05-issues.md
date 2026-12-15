@@ -524,13 +524,14 @@ The side panel and the full page render the same content. This section is the si
 1. Notices: unapplied changes, archived, GitHub conflict ([08](08-github-sync.md)), "Blocked by …".
 2. Title.
 3. GitHub line: "Synced with acme/api#12 · open", or "Publishing to acme/api…" ([08](08-github-sync.md)).
-4. Description.
-5. Add bar: Attach file, Sub-issue, Relation, Link, Plan ([07](07-plans.md)). Buttons for disabled features are hidden, and the bar is hidden for guests.
-6. Properties (pill row in the panel; sidebar on the wide full page).
-7. Sections, each shown only when not empty: Sub-issues, Relations, Links, Plans, Attachments.
-8. GitHub section for linked issues ([08](08-github-sync.md)).
-9. Status history, once the issue has been in two or more statuses ([11](11-notifications-and-dashboards.md#status-history-on-an-issue)).
-10. Activity and comment composer.
+4. Properties as the pill row, in the panel and on the narrow full page.
+5. Description.
+6. Add bar: Attach file and Sub-issue. The Sub-issue button is hidden when the project turns sub-issues off, and the bar is hidden for guests. Relations, links and plans are added from their own sections.
+7. Plans ([07](07-plans.md#plans-on-the-issue)), shown to members even with no plans.
+8. Connections, in this order: Sub-issues, Relations, Links, Attachments, GitHub section for linked issues ([08](08-github-sync.md)), Status history once the issue has been in two or more statuses ([11](11-notifications-and-dashboards.md#status-history-on-an-issue)), and cycle history. On the wide full page they sit in the sidebar under the properties. Elsewhere they sit in one bordered box after Plans. Sub-issues and Attachments show only when not empty. Relations and Links show empty to members, with their add button in the heading. A single rule separates groups that show.
+9. Activity and comment composer.
+
+**Relations** list in groups, in this order: Blocked by, Blocks, Duplicate of, Duplicated by, Related. A group whose issues still block this one has a red heading with the blocked icon. Past four related issues, the first three show and "Show N more" opens the rest.
 
 **Property groups**, in this order in both forms:
 

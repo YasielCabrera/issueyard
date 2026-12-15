@@ -110,8 +110,8 @@ export const issueStrings = {
 
   "issue.add.attach": "Attach file",
   "issue.add.subIssue": "Sub-issue",
-  "issue.add.relation": "Relation",
-  "issue.add.link": "Link",
+  "issue.add.relation": "Add or create a relation",
+  "issue.add.link": "Add link",
 
   "issue.section.subIssues": "Sub-issues",
   "issue.section.relations": "Relations",
@@ -136,12 +136,17 @@ export const issueStrings = {
   "issue.relation.relates": "Related to",
   "issue.relation.duplicateOf": "Duplicate of",
   "issue.relation.duplicatedBy": "Duplicated by",
+  "issue.relation.related": "Related",
+  "issue.relation.none": "No related issues",
+  "issue.relation.showMore": "Show {count, number} more",
+  "issue.relation.showFewer": "Show fewer",
   "issue.relation.closeDuplicate": "Close as duplicate",
   "issue.relation.createRelated": "Create related issue",
   "issue.relation.exists": "These issues already have this relation.",
   "issue.relation.remove": "Remove the relation to {key}",
 
   "issue.link.add": "Add link",
+  "issue.link.none": "No pull requests or links",
   "issue.link.addBody": "A GitHub pull request, issue or branch, or any URL.",
   "issue.link.input": "Link",
   "issue.link.placeholder": "https://… or owner/repo#12",
