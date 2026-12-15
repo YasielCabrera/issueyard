@@ -7,6 +7,8 @@ export const settingsStrings = {
   "common.close": "Close",
   "common.none": "None",
   "common.off": "Off",
+  "common.copied": "Copied",
+  "common.copyFailed": "Couldn't copy",
 
   "role.owner": "Owner",
   "role.admin": "Admin",
@@ -120,11 +122,15 @@ export const settingsStrings = {
   "settings.backup.description":
     "A copy of this computer's Issueyard data in a folder you choose. Pick one on another disk or in a synced folder.",
   "settings.backup.dataDir": "Data folder",
+  "settings.backup.copyPath": "Copy folder path",
+  "settings.backup.in": "in {folder}",
+  "settings.backup.inDataDir": "in the data folder",
   "settings.backup.last": "Last backup",
   "settings.backup.never": "None yet",
   "settings.backup.made": "{when} · {size}",
   "settings.backup.failed": "Failed {when}: {reason}",
-  "settings.backup.pending": "Waiting for the app to restart: {destination}",
+  "settings.backup.pending":
+    "Waiting for the app to restart, to back up into {destination}",
   "settings.backup.unavailable": "Can't be read",
   "settings.backup.now": "Back up now",
   "settings.backup.confirm.title": "Back up this computer?",
@@ -143,19 +149,18 @@ export const settingsStrings = {
     "The backups in the folders this app backed up into, newest first. For a backup you moved elsewhere, use Restore from a folder.",
   "settings.restore.list.empty":
     "No backups in the folders this app backed up into.",
-  "settings.restore.list.backup": "{when} · {size}",
+  "settings.restore.list.backup": "{when}",
   "settings.restore.list.version": "Issueyard {version}",
-  "settings.restore.list.before":
-    "Data from before the restore of {when} · {size}",
+  "settings.restore.list.before": "Data from before the restore of {when}",
   "settings.restore.list.restore": "Restore",
   "settings.restore.list.restoreLabel": "Restore the backup of {when}",
   "settings.restore.last": "Last restore",
   "settings.restore.made": "{when}: the backup of {backup}",
-  "settings.restore.before": "The data from before is in:",
+  "settings.restore.before": "The data from before is in {folder}",
   "settings.restore.failed":
     "Failed {when}: {reason} The app kept the data it had.",
   "settings.restore.pending":
-    "Waiting for the app to restart to restore: {source}",
+    "Waiting for the app to restart, to restore {source}",
   "settings.restore.confirm.title": "Restore from a backup?",
   "settings.restore.confirm.pick":
     "Pick the backup's folder, the one named issueyard-backup and a time. Issueyard checks it before anything changes.",

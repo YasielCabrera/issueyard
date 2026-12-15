@@ -6,6 +6,8 @@ import {
 import { useRouterState } from "@tanstack/react-router";
 import { Archive, FolderOpen, HardDriveDownload, History } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { CopyIconButton } from "../../components/copy-button.js";
+import { ShortValue } from "../../components/short-value.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -31,6 +33,7 @@ import {
   type RestoreState,
 } from "../../lib/desktop-backup.js";
 import { localSwitchboardOrigin } from "../../lib/first-run.js";
+import { folderName, parentFolder, pathEnd } from "../../lib/short-names.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { backupOffered } from "./backup-offered.js";
@@ -134,6 +137,34 @@ function formatWhen(iso: string) {
   }).format(new Date(iso));
 }
 
+/** When a backup was made, or its folder's name when it doesn't say. */
+const nameOf = (backup: { createdAt: string | null; path: string }) =>
+  backup.createdAt ? formatWhen(backup.createdAt) : folderName(backup.path);
+
+/** Copies a folder's full path, beside its short name. */
+function CopyPath(props: { path: string }) {
+  return (
+    <CopyIconButton
+      value={props.path}
+      label={t("settings.backup.copyPath")}
+      className="size-7 shrink-0"
+    />
+  );
+}
+
+/** A folder by a short name, with its full path in a tooltip and to copy. */
+function Folder(props: { short: string; path: string }) {
+  return (
+    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      <ShortValue short={props.short} full={props.path} />
+      <CopyPath path={props.path} />
+    </div>
+  );
+}
+
+const inParent = (path: string) =>
+  t("settings.backup.in", { folder: folderName(parentFolder(path)) });
+
 /** The Backup group of 12 §5.9 (15 "Desktop backup"). */
 function BackupGroup(props: { access: BackupAccess }) {
   const { access } = props;
@@ -184,11 +215,13 @@ function BackupGroup(props: { access: BackupAccess }) {
       }
     >
       <SettingsRow stacked label={t("settings.backup.dataDir")}>
-        <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
-          {state === "unavailable"
-            ? t("settings.backup.unavailable")
-            : (info?.dataDir ?? "…")}
-        </p>
+        {info ? (
+          <Folder short={pathEnd(info.dataDir)} path={info.dataDir} />
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {state === "unavailable" ? t("settings.backup.unavailable") : "…"}
+          </p>
+        )}
       </SettingsRow>
       <SettingsRow stacked label={t("settings.backup.last")}>
         <div className="flex min-w-0 flex-col gap-1 text-sm">
@@ -206,9 +239,7 @@ function BackupGroup(props: { access: BackupAccess }) {
                   size: formatSize(last.bytes),
                 })}
               </p>
-              <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
-                {last.path}
-              </p>
+              <Folder short={inParent(last.path)} path={last.path} />
             </>
           ) : (
             <p role="alert" className="text-destructive">
@@ -221,7 +252,7 @@ function BackupGroup(props: { access: BackupAccess }) {
           {info?.pending && (
             <p className="text-xs text-muted-foreground">
               {t("settings.backup.pending", {
-                destination: info.pending.destination,
+                destination: folderName(info.pending.destination),
               })}
             </p>
           )}
@@ -235,6 +266,7 @@ function BackupGroup(props: { access: BackupAccess }) {
       {restore && (
         <BackupList
           backups={restore.backups}
+          dataDir={info?.dataDir}
           disabled={!info}
           onRestore={(source) => setConfirming({ kind: "restore", source })}
         />
@@ -260,6 +292,7 @@ function BackupGroup(props: { access: BackupAccess }) {
 /** The backups the restore route found, each with Restore (15 "The backups About lists"). */
 function BackupList(props: {
   backups: ListedBackup[];
+  dataDir: string | undefined;
   disabled: boolean;
   onRestore: (source: string) => void;
 }) {
@@ -279,9 +312,11 @@ function BackupList(props: {
           className="mt-2 flex flex-col divide-y"
         >
           {props.backups.map((backup) => {
-            const when = backup.createdAt
-              ? formatWhen(backup.createdAt)
-              : backup.path;
+            const when = nameOf(backup);
+            const place =
+              parentFolder(backup.path) === props.dataDir
+                ? t("settings.backup.inDataDir")
+                : inParent(backup.path);
             const Icon = backup.beforeRestore ? History : Archive;
             return (
               <li key={backup.path} className="flex items-center gap-4 py-3">
@@ -295,25 +330,30 @@ function BackupList(props: {
                       backup.beforeRestore
                         ? "settings.restore.list.before"
                         : "settings.restore.list.backup",
-                      { when, size: formatSize(backup.bytes) },
+                      { when },
                     )}
-                    {backup.version && (
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        {t("settings.restore.list.version", {
+                  </p>
+                  <ShortValue
+                    short={[
+                      formatSize(backup.bytes),
+                      backup.version &&
+                        t("settings.restore.list.version", {
                           version: backup.version,
-                        })}
-                      </span>
-                    )}
-                  </p>
-                  <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
-                    {backup.path}
-                  </p>
+                        }),
+                      place,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    full={backup.path}
+                    className="max-w-full self-start text-xs text-muted-foreground"
+                  />
                   {backup.refusal && (
                     <p className="text-xs text-destructive-text">
                       {backup.refusal.reason}
                     </p>
                   )}
                 </div>
+                <CopyPath path={backup.path} />
                 {!backup.refusal && (
                   <Button
                     variant="outline"
@@ -347,15 +387,15 @@ function LastRestore(props: { state: RestoreState }) {
               when: formatWhen(last.at),
               backup: last.backup.createdAt
                 ? formatWhen(last.backup.createdAt)
-                : last.source,
+                : folderName(last.source),
             })}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {t("settings.restore.before")}
-          </p>
-          <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
-            {last.before}
-          </p>
+          <Folder
+            short={t("settings.restore.before", {
+              folder: folderName(last.before),
+            })}
+            path={last.before}
+          />
         </>
       )}
       {last && !last.ok && (
@@ -369,7 +409,7 @@ function LastRestore(props: { state: RestoreState }) {
       {pending && (
         <p className="text-xs text-muted-foreground">
           {t("settings.restore.pending", {
-            source: pending.source,
+            source: folderName(pending.source),
           })}
         </p>
       )}
@@ -460,9 +500,7 @@ function RestoreDialog(props: {
           <DialogDescription>
             {backup
               ? t("settings.restore.confirm.backup", {
-                  when: backup.createdAt
-                    ? formatWhen(backup.createdAt)
-                    : backup.path,
+                  when: nameOf(backup),
                   size: formatSize(backup.bytes),
                 })
               : source
@@ -472,9 +510,7 @@ function RestoreDialog(props: {
         </DialogHeader>
         {backup && (
           <>
-            <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
-              {backup.path}
-            </p>
+            <Folder short={inParent(backup.path)} path={backup.path} />
             <p className="text-sm text-muted-foreground">
               {t("settings.restore.confirm.replace")}
             </p>

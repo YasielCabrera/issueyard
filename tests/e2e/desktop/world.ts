@@ -299,7 +299,7 @@ function writeInConnect(
   }, input);
 }
 
-function executeInConnect(page: Page, id: string, actions: Action[]) {
+export function executeInConnect(page: Page, id: string, actions: Action[]) {
   return page.evaluate(
     async ({ id, actions }) => {
       const client = (

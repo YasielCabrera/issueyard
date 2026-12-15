@@ -138,6 +138,20 @@
   box-shadow: var(--iy-shadow-tile-hover);
 }
 
+/* A hairline at the top or bottom of a scroll area while more content lies
+   past that edge. The `local` layers scroll with the content and cover the
+   fixed hairlines at either end, so an area that fits shows none. The
+   hairlines sit 1px in, so a cover on a half pixel still hides them whole. */
+@utility scroll-edges {
+  background:
+    linear-gradient(var(--background) 0 0) top / 100% 3px no-repeat local,
+    linear-gradient(var(--background) 0 0) bottom / 100% 3px no-repeat local,
+    linear-gradient(var(--border) 0 0) left 0 top 1px / 100% 1px no-repeat
+      scroll,
+    linear-gradient(var(--border) 0 0) left 0 bottom 1px / 100% 1px no-repeat
+      scroll;
+}
+
 /* Editor content (12 §3.5). */
 @layer components {
   .iy-md {

@@ -2,6 +2,7 @@ import { Issue } from "document-models/issue";
 import { describe, expect, it } from "vitest";
 import { signed, issue } from "../testing/documents.js";
 import { agentPrompt } from "./copy-text.js";
+import { linkText } from "./link-input.js";
 import { keyAtTop, smallestKey } from "./sort-keys.js";
 
 describe("copy agent prompt", () => {
@@ -102,5 +103,39 @@ describe("link input", () => {
     });
     expect(parseLink("not a link").kind).toBe("INVALID");
     expect(parseLink("javascript:alert(1)").kind).toBe("INVALID");
+  });
+});
+
+describe("a link row", () => {
+  it.each([
+    [
+      {
+        kind: "URL",
+        key: "https://www.figma.com/design/kX92hQpLmZ71/Form?node=1",
+        title: "Record form",
+      },
+      { name: "Record form", detail: "figma.com" },
+    ],
+    [
+      {
+        kind: "URL",
+        key: "https://ci.example.com/runs/74b2ad936980787d16715bbf/jobs/8841",
+      },
+      { name: "ci.example.com", detail: "jobs/8841" },
+    ],
+    [
+      {
+        kind: "PULL_REQUEST",
+        key: "github.com/acme/api#30",
+        title: "Fix login",
+      },
+      { name: "Fix login", detail: "acme/api#30" },
+    ],
+    [
+      { kind: "BRANCH", key: "github.com/acme/api@feature/login", title: null },
+      { name: "acme/api@feature/login", detail: "" },
+    ],
+  ])("reads %j as %j", (link, text) => {
+    expect(linkText(link)).toEqual(text);
   });
 });

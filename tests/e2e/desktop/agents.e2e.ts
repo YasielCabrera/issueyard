@@ -135,6 +135,9 @@ test(
         .getByRole("button", { name: t("settings.agents.create") })
         .click();
       const code = (await page.getByTestId("pairing-code").textContent())!;
+      await page
+        .getByRole("button", { name: t("settings.agents.showCommand") })
+        .click();
       await expect(page.getByTestId("pair-command")).toHaveText(
         `issueyard-mcp pair ${desktop.stack.switchboardUrl} --code ${code.trim()}`,
       );

@@ -501,12 +501,19 @@ describe("the Agents section", () => {
     expect(trail.textContent).toContain(
       "commented: “Found it: archiveRepo returns early”",
     );
-    expect(row.textContent).toContain("/code/tracker");
-    expect(row.textContent).toContain("4b8e2c1a");
+    expect(within(row).getByText("tracker")).toBeTruthy();
+    expect(within(row).getByText("alice-laptop")).toBeTruthy();
+    expect(row.textContent).not.toContain("/code/tracker");
     await userEvent.click(
       within(row).getByRole("button", { name: t("agentSessions.copyCommand") }),
     );
     expect(writeText).toHaveBeenCalledWith(`claude --resume ${CLAUDE_ID}`);
+    await userEvent.click(
+      within(row).getByRole("button", {
+        name: t("agentSessions.copySessionId"),
+      }),
+    );
+    expect(writeText).toHaveBeenLastCalledWith(CLAUDE_ID);
   });
 
   it("clears a working session, and a finished one, with CLEAR_AGENT", async () => {
@@ -562,16 +569,16 @@ describe("the Open chooser", () => {
     const { dialog } = await openChooser("w1");
     expect(
       within(dialog).getByRole("heading", {
-        name: "Open Claude Code session 4b8e2c1a",
+        name: "Open Claude Code session",
       }),
     ).toBeTruthy();
-    expect(dialog.textContent).toContain("alice-laptop · this computer");
+    expect(dialog.textContent).toContain("Adding the archived check");
+    expect(within(dialog).getByText("This computer")).toBeTruthy();
+    expect(within(dialog).getByText("tracker")).toBeTruthy();
     const primary = within(dialog).getByRole("button", {
       name: new RegExp(t("agentSessions.dialog.terminal")),
     });
-    expect(primary.textContent).toContain(
-      `Runs claude --resume ${CLAUDE_ID} in /code/tracker`,
-    );
+    await waitFor(() => expect(document.activeElement).toBe(primary));
     await userEvent.click(primary);
     expect(open).toHaveBeenCalledWith({
       tool: "claude-code",
@@ -597,7 +604,6 @@ describe("the Open chooser", () => {
     const primary = within(dialog).getByRole("button", {
       name: /Open in Vetra Code/,
     });
-    expect(primary.textContent).toContain("Opens vetra://threads/env/thr_01");
     await userEvent.click(primary);
     expect(open).toHaveBeenCalledWith({
       tool: "vetra-code",
@@ -607,6 +613,50 @@ describe("the Open chooser", () => {
       host: "alice-laptop",
     });
     expect(toast).toHaveBeenCalledWith("Opening Vetra Code…");
+  });
+
+  it("keeps every long value under Show details, in full and to copy", async () => {
+    desktop();
+    const url = `https://agents.example.com/sessions/${CLAUDE_ID}?workspace=tracker`;
+    const cwd =
+      "/Users/alice/.vetra-code/worktrees/tracker/fix-sync-7507c174ce3337fc";
+    setup([start("w1", { host: "build-box-07.tailnet.example", cwd, url })]);
+    const { dialog } = await openChooser("w1");
+    const values = ["build-box-07.tailnet.example", cwd, url, CLAUDE_ID];
+    for (const value of values) expect(dialog.textContent).not.toContain(value);
+    expect(within(dialog).getByText("build-box-07")).toBeTruthy();
+    expect(within(dialog).getByText("tracker / fix-sync")).toBeTruthy();
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("agentSessions.dialog.showDetails"),
+      }),
+    );
+    expect(
+      within(dialog)
+        .getAllByRole("definition")
+        .map((el) => el.textContent),
+    ).toEqual(values);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Copy folder" }),
+    );
+    expect(writeText).toHaveBeenLastCalledWith(cwd);
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("agentSessions.dialog.hideDetails"),
+      }),
+    );
+    expect(dialog.textContent).not.toContain(cwd);
+  });
+
+  it("says when a silent session was last seen, and nothing of one that works", async () => {
+    desktop();
+    setup([start("w1", { at: ago(45) }), start("w2", { sessionId: "s-2" })]);
+    let { dialog } = await openChooser("w1");
+    expect(within(dialog).getByText("Last seen 45m ago")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    ({ dialog } = await openChooser("w2"));
+    expect(dialog.textContent).not.toContain("Last seen");
+    expect(dialog.textContent).not.toContain("Working");
   });
 
   it("shows the shell's refusal as an error toast", async () => {
@@ -635,10 +685,10 @@ describe("the Open chooser", () => {
 
   it("offers only copies for a session on another computer", async () => {
     const open = desktop("bob-desktop");
-    setup([start("w1", { host: "build-box-07" })]);
+    setup([start("w1", { host: "build-box-07.tailnet.example" })]);
     const { dialog } = await openChooser("w1");
     expect(dialog.textContent).toContain(
-      "This session runs on build-box-07, not this computer. Run this there:",
+      "This session runs on build-box-07. Copy the command and run it there to continue.",
     );
     expect(
       within(dialog).queryByRole("button", {
@@ -672,11 +722,12 @@ describe("the Open chooser", () => {
     ]);
     let { dialog } = await openChooser("w1");
     expect(dialog.textContent).toContain(
-      "Open it from the Issueyard desktop app on alice-laptop, or run this there:",
+      "Open it from the Issueyard desktop app on alice-laptop, or copy the command and run it there.",
     );
     await userEvent.keyboard("{Escape}");
     const tab = vi.spyOn(window, "open").mockReturnValue(null);
     ({ dialog } = await openChooser("w2"));
+    expect(within(dialog).getByText("Goes to cursor.com")).toBeTruthy();
     await userEvent.click(
       within(dialog).getByRole("button", {
         name: new RegExp(t("agentSessions.dialog.browser")),
@@ -695,7 +746,7 @@ describe("the Open chooser", () => {
     setup([start("w1", { tool: "cursor", sessionId: "cu-1" })]);
     const { dialog } = await openChooser("w1");
     expect(dialog.textContent).toContain(
-      "Cursor can't be reopened from Issueyard.",
+      "Cursor sessions can't be reopened from Issueyard.",
     );
     expect(
       within(dialog).getByRole("button", {

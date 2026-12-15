@@ -29,13 +29,14 @@ export const agentStrings = {
   "settings.agents.create": "Create pairing code",
   "settings.agents.cancel": "Cancel",
   "settings.agents.code": "Pairing code",
-  "settings.agents.command": "Run this where the agent runs:",
+  "settings.agents.command":
+    "Copy the command and run it where the agent runs.",
   "settings.agents.pairCommand": "{command} pair {server} --code {code}",
   "settings.agents.bridgeHint":
     "The issueyard-mcp command comes with the Issueyard desktop app.",
   "settings.agents.copy": "Copy command",
-  "settings.agents.copied": "Copied",
-  "settings.agents.copyFailed": "Couldn't copy the command.",
+  "settings.agents.showCommand": "Show command",
+  "settings.agents.hideCommand": "Hide command",
   "settings.agents.waiting": "Waiting for the command to run…",
   "settings.agents.claimWaiting": "Waiting for the agent's request…",
   "settings.agents.claim":
@@ -103,7 +104,7 @@ export const agentStrings = {
   "settings.myAgents.loadFailed": "Your agents didn't load. {reason}",
   "settings.myAgents.otherMachines": "Other machines",
   "settings.myAgents.otherMachinesHint":
-    "Paste this in a terminal on another computer of your tailnet. Issueyard then asks you here to approve the agent.",
+    "Copy the command and paste it in a terminal on another computer of your tailnet. Issueyard then asks you here to approve the agent.",
   "settings.myAgents.otherMachinesClient": "Agent to set up",
   "settings.myAgents.tailnet.unavailable":
     "Tailscale isn't running on this computer, so other machines can't reach Issueyard.",

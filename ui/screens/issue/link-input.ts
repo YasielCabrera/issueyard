@@ -2,6 +2,8 @@
 // GitHub issue and branch URLs and `owner/repo#n` are recognized; anything else is
 // a URL, normalized to the key form of its kind.
 
+import { linkDomain, linkEnd } from "../../lib/short-names.js";
+
 export type ParsedLink =
   | { kind: "PULL_REQUEST" | "GITHUB_ISSUE"; key: string; url: string }
   | { kind: "BRANCH"; key: string; url: string }
@@ -84,8 +86,22 @@ export const LINK_ORDER = [
   "URL",
 ] as const;
 
-/** The short ref a link row shows: `acme/api#30`, `acme/api@feature`, or the URL's host and path. */
-export function shortRef(kind: string, key: string) {
-  if (kind === "URL") return key.replace(/^https?:\/\//, "");
-  return key.replace(/^github\.com\//, "");
+/** A GitHub link's short ref: `acme/api#30` or `acme/api@feature`. */
+const shortRef = (key: string) => key.replace(/^github\.com\//, "");
+
+/**
+ * What a link row reads (05 "Links"): the title, then the short ref or the
+ * URL's domain. A link with no title leads with that, and a URL adds the
+ * end of its path.
+ */
+export function linkText(link: {
+  kind: string;
+  key: string;
+  title?: string | null;
+}): { name: string; detail: string } {
+  const isUrl = link.kind === "URL";
+  const ref = isUrl ? linkDomain(link.key) : shortRef(link.key);
+  return link.title
+    ? { name: link.title, detail: ref }
+    : { name: ref, detail: isUrl ? linkEnd(link.key) : "" };
 }

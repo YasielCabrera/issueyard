@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CopyIcon, useCopy } from "../../../components/copy-button.js";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { CopyButton } from "../../../components/copy-button.js";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
 import { Input } from "../../../components/ui/input.js";
@@ -1041,38 +1041,49 @@ function OtherMachines(props: { status: TailnetStatus }) {
   );
 }
 
-/** The pair command with the code, and an icon inside it that copies it. */
+/** A setup command to copy. It shows only on request: people paste it, they don't read it. */
 function PairCommand(props: {
   command: string;
   bundled: boolean;
   label?: string;
 }) {
-  const { copied, copy } = useCopy(t("settings.agents.copyFailed"));
+  const [shown, setShown] = useState(false);
+  const id = useId();
   return (
     <>
       <span className="text-muted-foreground">
         {props.label ?? t("settings.agents.command")}
       </span>
-      <div className="relative min-w-0">
-        <code
-          data-testid="pair-command"
-          className="block rounded-md bg-muted py-2 pr-10 pl-3 font-mono text-xs break-all"
-        >
-          {props.command}
-        </code>
+      <div className="flex flex-wrap items-center gap-2">
+        <CopyButton
+          variant="default"
+          size="sm"
+          value={props.command}
+          label={t("settings.agents.copy")}
+        />
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
-          aria-label={
-            copied ? t("settings.agents.copied") : t("settings.agents.copy")
-          }
-          className="absolute top-1 right-1 text-muted-foreground hover:text-foreground active:scale-[0.97]"
-          onClick={() => copy(props.command)}
+          size="sm"
+          className="text-muted-foreground"
+          aria-expanded={shown}
+          aria-controls={shown ? id : undefined}
+          onClick={() => setShown(!shown)}
         >
-          <CopyIcon copied={copied} />
+          {shown
+            ? t("settings.agents.hideCommand")
+            : t("settings.agents.showCommand")}
         </Button>
       </div>
+      {shown && (
+        <code
+          id={id}
+          data-testid="pair-command"
+          className="block min-w-0 rounded-md bg-muted px-3 py-2 font-mono text-xs wrap-anywhere"
+        >
+          {props.command}
+        </code>
+      )}
       {!props.bundled && (
         <span className="text-xs text-muted-foreground">
           {t("settings.agents.bridgeHint")}
