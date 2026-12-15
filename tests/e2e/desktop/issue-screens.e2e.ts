@@ -4,12 +4,13 @@
 // (12 §8, 16 "Reference screenshots"). tests/e2e/references/README.md
 // records their approval.
 import type { Locator, Page } from "@playwright/test";
+import { Issue } from "../../../document-models/issue/index.js";
 import { t } from "../../../ui/strings/index.js";
 import { screen } from "../screens.js";
 import { chooseTheme } from "../shell.js";
 import { expect, test } from "./fixture.js";
 import { expectPanel, expectSettings } from "./parity.js";
-import { seedWorld, type World } from "./world.js";
+import { executeInConnect, seedWorld, type World } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "issue-screens" } });
 test.describe.configure({ mode: "serial" });
@@ -497,3 +498,108 @@ test(
     await expect(page.getByText(t("settings.saved"))).toBeVisible();
   },
 );
+
+// 05 "Agent sessions". Last in the file: its sessions stay on the issue.
+test("a session's dialog holds long values inside its frame, with every control in view", async () => {
+  const hex =
+    "74b2ad936980787d16715bbf7fecfec43bfa44b1d0a732d5498881934b403f2d";
+  const cwd =
+    "/Users/alice/.vetra-code/worktrees/powerhouse-cf/feat-remove-record-form-7507c174ce3337fc";
+  const host =
+    "ip-10-0-113-27.build-agents.eu-central-1.compute.internal.northwind-holdings.example.com";
+  const sessions = [
+    // No way to reopen it, then a command to copy, then a link to open.
+    { tool: "vetra-code", sessionId: `mcp-launch-${hex}` },
+    { tool: "codex", sessionId: `codex-${hex}` },
+    {
+      tool: "AgentOrchestratorForNorthwindInternalUse",
+      sessionId: `web-${hex}`,
+      url: `https://agents.northwind-holdings.example.com/sessions/${hex}?token=${hex}${hex}`,
+    },
+  ];
+  const title = "Fix label sync when the repository is archived";
+  await executeInConnect(
+    page,
+    world.issues[title].id,
+    sessions.map((session) =>
+      Issue.actions.setAgent({
+        id: session.tool,
+        agentId: "agent-1",
+        host,
+        cwd,
+        at: new Date().toISOString(),
+        ...session,
+      }),
+    ),
+  );
+  await page.goto(`/${world.slug}/issue/${key(title)}`);
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 375, height: 812 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const { tool, sessionId } of sessions) {
+      const at = `${tool} at ${viewport.width} px`;
+      await page
+        .locator(`[data-agent-session="${tool}"]`)
+        .getByRole("button", { name: t("agentSessions.open"), ...exact })
+        .click();
+      const dialog = page
+        .getByRole("dialog")
+        .filter({ hasText: t("agentSessions.copySessionId") });
+      await expect(dialog).toBeVisible();
+      // Long values stay out of the way until "Show details".
+      for (const value of [cwd, host, sessionId])
+        await expect(dialog, at).not.toContainText(value);
+      await dialog
+        .getByRole("button", {
+          name: t("agentSessions.dialog.showDetails"),
+          ...exact,
+        })
+        .click();
+      const outside = await dialog.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((a) => a.finished));
+        const frame = el.getBoundingClientRect();
+        return [...el.querySelectorAll("*:not(.sr-only)")]
+          .filter((child) => {
+            const box = child.getBoundingClientRect();
+            return (
+              !!child.textContent &&
+              (box.left < frame.left || box.right > frame.right)
+            );
+          })
+          .map((child) => child.textContent);
+      });
+      expect(outside, at).toEqual([]);
+      // Neither is scrolled away when the dialog is taller than the window.
+      for (const name of [
+        t("agentSessions.dialog.hideDetails"),
+        t("agentSessions.dialog.cancel"),
+        "Close",
+      ])
+        await expect(
+          dialog.getByRole("button", { name, ...exact }),
+          at,
+        ).toBeInViewport({ ratio: 1 });
+      // Wrapped, not cut short: the worktree's name is at the path's end.
+      for (const value of [cwd, host, sessionId])
+        expect(
+          await dialog
+            .getByText(value, exact)
+            .first()
+            .evaluate(
+              (el) => el.scrollWidth <= el.clientWidth || !el.clientWidth,
+            ),
+          at,
+        ).toBe(true);
+      await dialog
+        .getByRole("button", { name: t("agentSessions.copySessionId") })
+        .first()
+        .scrollIntoViewIfNeeded();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+  }
+});

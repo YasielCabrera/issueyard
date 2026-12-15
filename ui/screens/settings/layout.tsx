@@ -195,7 +195,7 @@ export function SettingsGroup(props: {
 /**
  * A row: name and explanation at the start, the control in an 11rem column
  * at the end. A `stacked` row puts its value under the name at full width,
- * for values that outgrow the column: paths, URLs, free text.
+ * for values that outgrow the column, such as free text.
  */
 export function SettingsRow(props: {
   label: string;

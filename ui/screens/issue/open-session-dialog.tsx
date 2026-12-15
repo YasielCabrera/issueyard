@@ -1,18 +1,23 @@
 // The "Open…" chooser of an agent session (05 "Agent sessions"): where the
-// session runs, then each way to reach it from here.
+// session runs, the one way to reach it from here, and what to copy. Long
+// values show only under "Show details".
 import {
-  Copy,
+  ChevronRight,
   ExternalLink,
-  Folder,
   Globe,
+  Hash,
+  Info,
   Link2,
   Server,
   SquareTerminal,
-  type LucideIcon,
 } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import { HostLabel, SessionState } from "../../components/agent-mark.js";
+import { useId, useRef, useState } from "react";
+import {
+  FolderLabel,
+  HostLabel,
+  SessionState,
+} from "../../components/agent-mark.js";
+import { CopyButton, CopyIconButton } from "../../components/copy-button.js";
 import { ToolLogo } from "../../components/tool-logo.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
@@ -21,89 +26,75 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.js";
 import { Label } from "../../components/ui/label.js";
-import {
-  sameHost,
-  shortSessionId,
-} from "../../../packages/agent-sessions/src/index.js";
+import { sameHost } from "../../../packages/agent-sessions/src/index.js";
 import type { AgentSession } from "../../lib/agent-sessions.js";
 import type { Place } from "../../lib/desktop-sessions.js";
+import { hostName, linkDomain } from "../../lib/short-names.js";
 import { cn } from "../../lib/utils.js";
-import { t, type MessageKey } from "../../strings/index.js";
+import { t } from "../../strings/index.js";
 import {
   directWay,
   openChoice,
   openSession,
   setOpensDirectly,
   type OpenChoice,
+  type OpenWay,
 } from "./agent-open.js";
-
-/** Copies `text` and says so in a toast. */
-export function copyWithToast(text: string) {
-  void navigator.clipboard.writeText(text).then(
-    () => toast(t("agentSessions.copied")),
-    () => toast.error(t("agentSessions.copyFailed")),
-  );
-}
 
 /** The command or link of a session's target, to copy and run elsewhere. */
 export function recipeOf(choice: OpenChoice) {
   const { target } = choice;
   if (!target) return null;
   return target.kind === "url"
-    ? { kind: "link" as const, value: target.url }
-    : { kind: "command" as const, value: target.display };
+    ? {
+        kind: "link" as const,
+        value: target.url,
+        icon: Link2,
+        label: t("agentSessions.copyLink"),
+      }
+    : {
+        kind: "command" as const,
+        value: target.display,
+        icon: SquareTerminal,
+        label: t("agentSessions.copyCommand"),
+      };
 }
 
-/** `key`'s text with the `code` values set as code. */
-function withCode(
-  key: MessageKey,
-  values: Record<string, string>,
-  code: Record<string, string>,
-): ReactNode[] {
-  const marks = Object.fromEntries(
-    Object.keys(code).map((name) => [name, `\u0000${name}\u0000`]),
-  );
-  return t(key, { ...values, ...marks })
-    .split("\u0000")
-    .map((part, i) =>
-      i % 2 === 1 ? (
-        <code key={i} className="font-mono text-[11px] break-all">
-          {code[part]}
-        </code>
-      ) : (
-        part
-      ),
-    );
-}
+const WAY_ICON = {
+  terminal: SquareTerminal,
+  tool: ExternalLink,
+  browser: Globe,
+} as const;
 
-function Option(props: {
-  icon: LucideIcon;
-  title: string;
-  hint: ReactNode;
-  primary?: boolean;
-  onClick: () => void;
-}) {
-  const Icon = props.icon;
+const wayText = (way: OpenWay, tool: string) =>
+  way === "tool"
+    ? t("agentSessions.dialog.tool", { tool })
+    : t(`agentSessions.dialog.${way}`);
+
+/** Every long value of the session in full, each with its copy icon. */
+function Details(props: { id: string; values: (readonly [string, string])[] }) {
   return (
-    <button
-      type="button"
-      data-primary={props.primary || undefined}
-      onClick={props.onClick}
-      className={cn(
-        "grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2.5 text-start text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        props.primary && "border-foreground/70",
-      )}
+    <dl
+      id={props.id}
+      ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+      className="flex flex-col gap-3 rounded-lg bg-muted py-3 ps-3 pe-2 text-xs"
     >
-      <Icon aria-hidden className="row-span-2 mt-0.5 size-4" />
-      <span className="font-medium">{props.title}</span>
-      <span className="min-w-0 text-xs [overflow-wrap:anywhere] text-muted-foreground">
-        {props.hint}
-      </span>
-    </button>
+      {props.values.map(([name, value]) => (
+        <div key={name} className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="wrap-anywhere">{value}</dd>
+          </div>
+          <CopyIconButton
+            value={value}
+            label={t("agentSessions.copyValue", { value: name.toLowerCase() })}
+          />
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -120,157 +111,203 @@ export function OpenSessionDialog(props: {
   const { session, name, place } = props;
   const choice = openChoice(session, place);
   const recipe = recipeOf(choice);
-  const short = shortSessionId(session.sessionId);
+  // Whether its agent still works is unknown, so say when it last did.
+  const silent = session.state === "SILENT";
   // Only the tool's own way on this computer can be remembered, and only
   // when the person opens with the box ticked.
   const way = directWay(session, choice);
   const [remember, setRemember] = useState(false);
-  const rememberId = useId();
+  const [detailed, setDetailed] = useState(false);
+  const id = useId();
+  const main = useRef<HTMLDivElement>(null);
   const here = !!place.desktop && sameHost(session.host, place.host);
-  const host = session.host ?? t("agentSessions.dialog.unknownHost");
   const open = () => {
     if (remember && way && session.tool)
       setOpensDirectly(session.tool, way, true);
     props.onClose();
     void openSession(session, choice, place, name);
   };
+  const details = (
+    [
+      [t("agentSessions.computer"), session.host],
+      [t("agentSessions.folder"), session.cwd],
+      [
+        recipe?.kind === "link"
+          ? t("agentSessions.link")
+          : t("agentSessions.command"),
+        recipe?.value,
+      ],
+      [t("agentSessions.sessionId"), session.sessionId],
+    ] as const
+  ).flatMap(([label, value]) => (value ? [[label, value] as const] : []));
+  const WayIcon = choice.way && WAY_ICON[choice.way];
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent
-        className="gap-3 sm:max-w-md"
+        className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 wrap-anywhere sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          // The main button, not the first short name and its tooltip.
+          event.preventDefault();
+          main.current?.querySelector("button")?.focus();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           props.returnFocus?.focus();
         }}
       >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5">
-            <ToolLogo tool={session.tool} large />
-            <span>
-              {t("agentSessions.dialog.title", { tool: name })}
-              {short && (
-                <>
-                  {" "}
-                  <code className="font-mono text-sm">{short}</code>
-                </>
-              )}
-            </span>
-          </DialogTitle>
+        <DialogTitle className="flex items-center gap-2.5 pe-3">
+          <ToolLogo tool={session.tool} large />
+          <span className="min-w-0">
+            {t("agentSessions.dialog.title", { tool: name })}
+          </span>
+        </DialogTitle>
+        {/* Scrolls on its own, so the title and Cancel stay in view. */}
+        <div className="-mx-6 -mt-2 -mb-1 flex flex-col gap-3.5 overflow-y-auto scroll-edges px-6 py-1">
           <DialogDescription asChild>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              {session.host && <HostLabel host={session.host} here={here} />}
-              {session.cwd && (
-                <span className="inline-flex min-w-0 items-center gap-1">
-                  <Folder aria-hidden className="size-3 shrink-0" />
-                  <code className="truncate font-mono">{session.cwd}</code>
-                </span>
+            <div className="flex flex-col gap-3">
+              {session.note && <p>{session.note}</p>}
+              {(session.host || session.cwd || silent) && (
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
+                  {session.host && (
+                    <HostLabel host={session.host} here={here} />
+                  )}
+                  {session.cwd && <FolderLabel cwd={session.cwd} />}
+                  {silent && (
+                    <SessionState session={session} now={props.now} withTime />
+                  )}
+                </div>
               )}
-              <SessionState session={session} now={props.now} withTime />
             </div>
           </DialogDescription>
-        </DialogHeader>
-        {choice.way && choice.target && (
-          <Option
-            primary
-            icon={
-              choice.way === "terminal"
-                ? SquareTerminal
-                : choice.way === "browser"
-                  ? Globe
-                  : ExternalLink
-            }
-            title={
-              choice.way === "terminal"
-                ? t("agentSessions.dialog.terminal")
-                : choice.way === "browser"
-                  ? t("agentSessions.dialog.browser")
-                  : t("agentSessions.dialog.tool", { tool: name })
-            }
-            hint={
-              choice.target.kind === "command"
-                ? withCode(
-                    "agentSessions.dialog.terminalHint",
-                    { cwd: choice.target.cwd },
-                    { command: choice.target.display },
-                  )
-                : withCode(
-                    "agentSessions.dialog.linkHint",
-                    {},
-                    { url: choice.target.url },
-                  )
-            }
-            onClick={open}
-          />
-        )}
-        {choice.elsewhere && recipe && (
-          <p
-            data-slot="open-elsewhere"
-            className="flex gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground"
-          >
-            <Server aria-hidden className="mt-px size-3.5 shrink-0" />
-            <span>
+          {choice.elsewhere && recipe && (
+            <p
+              data-slot="open-elsewhere"
+              className="flex gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm"
+            >
+              <Server
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              />
               {t(
                 choice.elsewhere === "otherComputer"
                   ? "agentSessions.dialog.elsewhere"
                   : "agentSessions.dialog.browserOnly",
-                { host, kind: recipe.kind },
+                {
+                  host: session.host
+                    ? hostName(session.host)
+                    : t("agentSessions.dialog.unknownHost"),
+                  kind: recipe.kind,
+                },
               )}
-            </span>
-          </p>
-        )}
-        {!choice.target && (
-          <p
-            data-slot="open-unavailable"
-            className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground"
-          >
-            {t("agentSessions.dialog.cantReopen", { tool: name })}
-          </p>
-        )}
-        {recipe && (
-          <Option
-            icon={recipe.kind === "link" ? Link2 : Copy}
-            title={
-              recipe.kind === "link"
-                ? t("agentSessions.copyLink")
-                : t("agentSessions.copyCommand")
-            }
-            hint={
-              <code className="font-mono text-[11px] break-all">
-                {recipe.value}
-              </code>
-            }
-            onClick={() => copyWithToast(recipe.value)}
-          />
-        )}
-        {session.sessionId && (
-          <Option
-            icon={Copy}
-            title={t("agentSessions.copySessionId")}
-            hint={
-              <code className="font-mono text-[11px] break-all">
-                {session.sessionId}
-              </code>
-            }
-            onClick={() => copyWithToast(session.sessionId!)}
-          />
-        )}
-        {way && session.tool && (
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={rememberId}
-              checked={remember}
-              onCheckedChange={(checked) => setRemember(checked === true)}
-            />
-            <Label
-              htmlFor={rememberId}
-              className="text-xs font-normal text-muted-foreground"
+            </p>
+          )}
+          {!choice.target && (
+            <p
+              data-slot="open-unavailable"
+              className="flex gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm"
             >
-              {t("agentSessions.dialog.remember", { tool: name })}
-            </Label>
+              <Info
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              />
+              {t("agentSessions.dialog.cantReopen", { tool: name })}
+            </p>
+          )}
+          <div ref={main} className="flex flex-col gap-3.5 empty:hidden">
+            {choice.way && WayIcon && (
+              <div className="flex flex-col gap-2">
+                <Button
+                  className="h-11 w-full"
+                  aria-describedby={
+                    choice.way === "browser" ? `${id}-goes-to` : undefined
+                  }
+                  onClick={open}
+                >
+                  <WayIcon aria-hidden />
+                  {wayText(choice.way, name)}
+                </Button>
+                {choice.way === "browser" && recipe && (
+                  <p
+                    id={`${id}-goes-to`}
+                    className="text-center text-xs text-muted-foreground"
+                  >
+                    {t("agentSessions.dialog.goesTo", {
+                      domain: linkDomain(recipe.value),
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
+            {way && session.tool && (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id={`${id}-remember`}
+                  checked={remember}
+                  onCheckedChange={(checked) => setRemember(checked === true)}
+                />
+                <Label
+                  htmlFor={`${id}-remember`}
+                  className="text-xs font-normal text-muted-foreground"
+                >
+                  {t("agentSessions.dialog.remember", { tool: name })}
+                </Label>
+              </div>
+            )}
+            {recipe && !choice.way && (
+              <CopyButton
+                variant="default"
+                className="h-11 w-full"
+                icon={recipe.icon}
+                value={recipe.value}
+                label={recipe.label}
+              />
+            )}
+            {(session.sessionId || (recipe && choice.way)) && (
+              <div className="flex flex-wrap gap-2 *:flex-[1_1_8.75rem]">
+                {recipe && choice.way && (
+                  <CopyButton
+                    size="sm"
+                    icon={recipe.icon}
+                    value={recipe.value}
+                    label={recipe.label}
+                  />
+                )}
+                {session.sessionId && (
+                  <CopyButton
+                    size="sm"
+                    icon={Hash}
+                    value={session.sessionId}
+                    label={t("agentSessions.copySessionId")}
+                  />
+                )}
+              </div>
+            )}
           </div>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={props.onClose}>
+          {detailed && <Details id={`${id}-details`} values={details} />}
+        </div>
+        <DialogFooter className="-mx-2 -mb-2 flex-row items-center justify-end">
+          {details.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="me-auto text-xs text-muted-foreground"
+              aria-expanded={detailed}
+              aria-controls={detailed ? `${id}-details` : undefined}
+              onClick={() => setDetailed(!detailed)}
+            >
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  "size-3.5 transition-transform duration-150",
+                  detailed && "rotate-90",
+                )}
+              />
+              {detailed
+                ? t("agentSessions.dialog.hideDetails")
+                : t("agentSessions.dialog.showDetails")}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" onClick={props.onClose}>
             {t("agentSessions.dialog.cancel")}
           </Button>
         </DialogFooter>

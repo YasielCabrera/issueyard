@@ -248,6 +248,16 @@ async function chooseProjects(workspace: string, items: string[]) {
   await userEvent.keyboard("{Escape}");
 }
 
+/** Opens "Show command", which starts closed, and returns the command. */
+async function shownCommand() {
+  const button = await screen.findByRole("button", {
+    name: t("settings.agents.showCommand"),
+  });
+  expect(screen.queryByTestId("pair-command")).toBeNull();
+  await userEvent.click(button);
+  return screen.getByTestId("pair-command");
+}
+
 describe("Account → Your agents", () => {
   it("names the server and shows the empty state", async () => {
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
@@ -306,7 +316,7 @@ describe("Account → Your agents", () => {
     expect((await screen.findByTestId("pairing-code")).textContent).toBe(
       "ABCD2345EF",
     );
-    expect(screen.getByTestId("pair-command").textContent).toBe(
+    expect((await shownCommand()).textContent).toBe(
       `issueyard-mcp pair ${SERVER} --code ABCD2345EF`,
     );
     expect(api.open).toHaveBeenCalledWith({
@@ -675,9 +685,7 @@ describe("Account → Your agents", () => {
       screen.getByRole("button", { name: t("settings.agents.create") }),
     );
     const command = `issueyard-mcp pair ${SERVER} --code ABCD2345EF`;
-    expect((await screen.findByTestId("pair-command")).textContent).toBe(
-      command,
-    );
+    expect((await shownCommand()).textContent).toBe(command);
     expect(screen.getByText(t("settings.agents.bridgeHint"))).toBeTruthy();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await userEvent.click(
@@ -685,7 +693,7 @@ describe("Account → Your agents", () => {
     );
     expect(writeText).toHaveBeenCalledWith(command);
     expect(
-      await screen.findByRole("button", { name: t("settings.agents.copied") }),
+      await screen.findByRole("button", { name: t("common.copied") }),
     ).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(2000);
@@ -716,7 +724,7 @@ describe("Account → Your agents", () => {
     await userEvent.click(
       screen.getByRole("button", { name: t("settings.agents.create") }),
     );
-    expect((await screen.findByTestId("pair-command")).textContent).toBe(
+    expect((await shownCommand()).textContent).toBe(
       `'${spaced.node}' ${BRIDGE.script} pair ${SERVER} --code ABCD2345EF`,
     );
     expect(screen.queryByText(t("settings.agents.bridgeHint"))).toBeNull();
@@ -1005,6 +1013,25 @@ describe("Account → Your agents", () => {
 });
 
 describe("other machines", () => {
+  it("shows the command only on request", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show({
+      ...api,
+      tailnet: () =>
+        Promise.resolve({
+          state: "running" as const,
+          dnsName: "alice-mac.tail1234.ts.net",
+          serving: "http://alice-mac.tail1234.ts.net:7879",
+          missing: [],
+        }),
+    });
+    const command = await shownCommand();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.hideCommand") }),
+    );
+    expect(command.isConnected).toBe(false);
+  });
+
   it("shows the setup command when Tailscale Serve shares the app, and why not otherwise", async () => {
     const serving = "http://alice-mac.tail1234.ts.net:7879";
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
@@ -1018,7 +1045,7 @@ describe("other machines", () => {
           missing: [],
         }),
     });
-    expect((await screen.findByTestId("pair-command")).textContent).toBe(
+    expect((await shownCommand()).textContent).toBe(
       setupCommand(serving, "claude"),
     );
     cleanup();

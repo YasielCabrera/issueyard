@@ -8,12 +8,11 @@ import {
   ChevronRight,
   CircleCheck,
   CircleDot,
-  Folder,
+  Hash,
   Link2,
   MessageSquare,
   Play,
   Square,
-  SquareTerminal,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -21,11 +20,14 @@ import { useMemo, useState, type MouseEvent } from "react";
 import {
   sameHost,
   sessionsOf,
-  shortSessionId,
 } from "../../../packages/agent-sessions/src/index.js";
-import { HostLabel, SessionState } from "../../components/agent-mark.js";
+import {
+  FolderLabel,
+  HostLabel,
+  SessionState,
+} from "../../components/agent-mark.js";
 import { ToolLogo } from "../../components/tool-logo.js";
-import { CopyIcon, useCopy } from "../../components/copy-button.js";
+import { CopyButton } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
 import {
   groupSessions,
@@ -52,11 +54,7 @@ import {
   setOpensDirectly,
   useOpensDirectly,
 } from "./agent-open.js";
-import {
-  OpenSessionDialog,
-  copyWithToast,
-  recipeOf,
-} from "./open-session-dialog.js";
+import { OpenSessionDialog, recipeOf } from "./open-session-dialog.js";
 import { personName, type Edit } from "./properties.js";
 import { permissions, type IssueScope } from "./scope.js";
 import { SectionHeading } from "./sections.js";
@@ -318,28 +316,35 @@ function SessionRow(props: {
               ))}
             </ol>
           )}
-          <Where
-            session={session}
-            name={name}
-            here={!!place?.desktop && sameHost(session.host, place.host)}
-          />
+          {(session.host || session.cwd) && (
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
+              {session.host && (
+                <HostLabel
+                  host={session.host}
+                  here={!!place?.desktop && sameHost(session.host, place.host)}
+                />
+              )}
+              {session.cwd && <FolderLabel cwd={session.cwd} />}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {recipe && (
-              <Button
-                variant="outline"
+              <CopyButton
                 size="xs"
                 className="h-7"
-                onClick={() => copyWithToast(recipe.value)}
-              >
-                {recipe.kind === "link" ? (
-                  <Link2 aria-hidden />
-                ) : (
-                  <SquareTerminal aria-hidden />
-                )}
-                {recipe.kind === "link"
-                  ? t("agentSessions.copyLink")
-                  : t("agentSessions.copyCommand")}
-              </Button>
+                icon={recipe.icon}
+                value={recipe.value}
+                label={recipe.label}
+              />
+            )}
+            {session.sessionId && (
+              <CopyButton
+                size="xs"
+                className="h-7"
+                icon={Hash}
+                value={session.sessionId}
+                label={t("agentSessions.copySessionId")}
+              />
             )}
             {direct && session.tool && way && (
               <Button
@@ -407,54 +412,5 @@ function TrailLine(props: { scope: IssueScope; entry: Entry; now: Date }) {
         </time>
       </span>
     </li>
-  );
-}
-
-function Where(props: { session: AgentSession; name: string; here: boolean }) {
-  const { session } = props;
-  const short = shortSessionId(session.sessionId);
-  const { copied, copy } = useCopy(t("agentSessions.copyFailed"));
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      {session.tool && (
-        <span className="inline-flex items-center gap-1.5">
-          <ToolLogo tool={session.tool} />
-          {props.name}
-        </span>
-      )}
-      {session.host && <HostLabel host={session.host} here={props.here} />}
-      {session.cwd && (
-        <span
-          className="inline-flex min-w-0 items-center gap-1"
-          title={t("agentSessions.folder")}
-        >
-          <Folder aria-hidden className="size-3 shrink-0" />
-          <code className="truncate font-mono">{session.cwd}</code>
-        </span>
-      )}
-      {short && session.sessionId && (
-        <span className="inline-flex items-center gap-0.5">
-          <code
-            className="font-mono"
-            title={`${t("agentSessions.sessionId")}: ${session.sessionId}`}
-          >
-            {short}
-          </code>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={
-              copied
-                ? t("agentSessions.copied")
-                : t("agentSessions.copySessionId")
-            }
-            className="text-muted-foreground hover:text-foreground"
-            onClick={() => copy(session.sessionId!)}
-          >
-            <CopyIcon copied={copied} />
-          </Button>
-        </span>
-      )}
-    </div>
   );
 }

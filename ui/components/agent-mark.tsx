@@ -1,6 +1,12 @@
 // The marks of agent sessions (05 "Agent sessions"): the chip of a working
 // session, and the summary a card or a list row shows.
-import { CircleCheck, CircleDashed, Laptop, Server } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  Folder,
+  Laptop,
+  Server,
+} from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import {
   SILENT_SHOWN_MS,
@@ -13,9 +19,11 @@ import {
   type AgentSession,
   type RowSession,
 } from "../lib/agent-sessions.js";
+import { folderName, hostName } from "../lib/short-names.js";
 import { useNow } from "../lib/use-now.js";
 import { cn } from "../lib/utils.js";
 import { formatElapsed, formatRelative, t } from "../strings/index.js";
+import { ShortValue } from "./short-value.js";
 import { ToolLogo } from "./tool-logo.js";
 import {
   Tooltip,
@@ -250,24 +258,39 @@ export function SessionState(props: {
   );
 }
 
-/** The computer a session runs on, and whether it is this one. */
+/** The computer a session runs on, by its short name or as this one. */
 export function HostLabel(props: { host: string; here: boolean }) {
   const Icon = props.here ? Laptop : Server;
   return (
     <span
       data-here={props.here || undefined}
-      title={props.here ? undefined : t("agentSessions.otherComputer")}
-      className={cn(
-        "inline-flex min-w-0 items-center gap-1",
-        props.here && "text-foreground",
-      )}
+      className="inline-flex max-w-full min-w-0 items-center gap-1"
     >
-      <Icon aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">
-        {props.here
-          ? t("agentSessions.thisComputer", { host: props.host })
-          : props.host}
-      </span>
+      <Icon
+        role="img"
+        aria-label={t("agentSessions.computer")}
+        className="size-3 shrink-0"
+      />
+      <ShortValue
+        short={
+          props.here ? t("agentSessions.thisComputer") : hostName(props.host)
+        }
+        full={props.host}
+      />
+    </span>
+  );
+}
+
+/** The folder a session runs in, by its short name. */
+export function FolderLabel(props: { cwd: string }) {
+  return (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+      <Folder
+        role="img"
+        aria-label={t("agentSessions.folder")}
+        className="size-3 shrink-0"
+      />
+      <ShortValue short={folderName(props.cwd)} full={props.cwd} />
     </span>
   );
 }

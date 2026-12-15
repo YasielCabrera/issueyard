@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -134,10 +140,23 @@ describe("This computer → Backup & restore", () => {
     const bridge = shell();
     const backup = access(bridge);
     render(<AccountBackup backup={backup} />);
-    expect(await screen.findByText(STATE.dataDir)).toBeTruthy();
     expect(
-      screen.getByText(STATE.last!.ok ? STATE.last!.path : ""),
+      await screen.findByText("…/Application Support/com.cabyas.issueyard"),
     ).toBeTruthy();
+    expect(screen.getByText("in Spare")).toBeTruthy();
+    // The full paths are there to copy.
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue();
+    for (const button of screen.getAllByRole("button", {
+      name: t("settings.backup.copyPath"),
+    }))
+      await userEvent.click(button);
+    expect(writeText.mock.calls.flat()).toEqual([
+      STATE.dataDir,
+      STATE.last!.ok && STATE.last!.path,
+    ]);
+    writeText.mockRestore();
 
     await userEvent.click(
       screen.getByRole("button", {
@@ -225,7 +244,9 @@ describe("This computer → Backup & restore", () => {
     expect(
       screen.getByText(t("settings.restore.confirm.otherKey")),
     ).toBeTruthy();
-    expect(screen.getByText(BACKUP.path)).toBeTruthy();
+    expect(
+      within(screen.getByRole("dialog")).getByText("in Spare"),
+    ).toBeTruthy();
     expect(backup.requestRestore).not.toHaveBeenCalled();
     expect(bridge.restartStack).not.toHaveBeenCalled();
 
@@ -332,7 +353,11 @@ describe("This computer → Backup & restore", () => {
     });
     const { unmount } = render(<AccountBackup backup={restored} />);
     expect(await screen.findByText(t("settings.restore.last"))).toBeTruthy();
-    expect(screen.getByText(before)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The data from before is in issueyard-before-restore-20261209-120000",
+      ),
+    ).toBeTruthy();
     unmount();
 
     const failed = access(shell(), undefined, {
@@ -395,18 +420,26 @@ describe("This computer → Backup & restore", () => {
     });
     const rows = [...list.querySelectorAll("li")];
     expect(
-      rows.map((row) => row.querySelector(".font-mono")?.textContent),
-    ).toEqual(listed.map((entry) => entry.path));
+      rows.map((row) => row.querySelector("[tabindex]")?.textContent),
+    ).toEqual([
+      "50 MB · Issueyard 1.0.0 · in the data folder",
+      "48 MB · Issueyard 1.0.0 · in Spare",
+      "10 byte · Issueyard 1.0.0 · in Spare",
+    ]);
     // The pre-restore folder says what it holds.
     expect(rows[0]?.textContent).toContain("Data from before the restore of");
     // A refused backup says why and offers no Restore.
     expect(rows[2]?.textContent).toContain("The backup lacks read-storage.");
-    expect(rows[2]?.querySelector("button")).toBeNull();
+    expect(
+      within(rows[2]).queryByRole("button", { name: /^Restore/ }),
+    ).toBeNull();
     expect(
       screen.getAllByRole("button", { name: /^Restore the backup of / }),
     ).toHaveLength(2);
 
-    await userEvent.click(rows[1].querySelector("button")!);
+    await userEvent.click(
+      within(rows[1]).getByRole("button", { name: /^Restore/ }),
+    );
     expect(backup.checkRestore).toHaveBeenCalledWith(BACKUP.path);
     await screen.findByText(t("settings.restore.confirm.replace"));
     await userEvent.click(

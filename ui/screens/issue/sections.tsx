@@ -3,7 +3,6 @@ import {
   ArrowRightLeft,
   Ban,
   Check,
-  Copy,
   ExternalLink,
   GitBranch,
   GitPullRequest,
@@ -20,6 +19,8 @@ import { cn } from "../../lib/utils.js";
 import { toast } from "sonner";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import { StatusIcon } from "../../components/status-icon.js";
+import { CopyIconButton } from "../../components/copy-button.js";
+import { ShortValue } from "../../components/short-value.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
 import {
@@ -53,9 +54,9 @@ import type { IssueDocument } from "../../lib/workspace.js";
 import { t, type MessageKey } from "../../strings/index.js";
 import {
   LINK_ORDER,
+  linkText,
   parseLink,
   shortLink,
-  shortRef,
   type ParsedLink,
 } from "./link-input.js";
 import { Picker, issueItems } from "./picker.js";
@@ -657,6 +658,7 @@ export function LinksSection(props: {
           const href =
             link.url ??
             (link.kind === "URL" ? link.key : `https://${link.key}`);
+          const { name, detail } = linkText(link);
           return (
             <li
               key={link.id}
@@ -667,14 +669,18 @@ export function LinksSection(props: {
                 aria-hidden
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
-              <span className="truncate" title={shortRef(link.kind, link.key)}>
-                {shortRef(link.kind, link.key)}
+              {/* The detail goes under a name that leaves it no room. */}
+              <span className="flex min-w-0 flex-wrap gap-x-2">
+                <ShortValue
+                  short={name}
+                  full={link.title ? `${link.title}\n${href}` : href}
+                />
+                {detail && (
+                  <span className="max-w-full truncate text-muted-foreground">
+                    {detail}
+                  </span>
+                )}
               </span>
-              {link.title && (
-                <span className="truncate text-muted-foreground">
-                  {link.title}
-                </span>
-              )}
               {link.state && (
                 <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs">
                   {link.state}
@@ -685,7 +691,7 @@ export function LinksSection(props: {
                   {t("issue.link.auto")}
                 </span>
               )}
-              <span className="ms-auto flex shrink-0 gap-0.5">
+              <span className="ms-auto flex shrink-0 gap-0.5 *:text-muted-foreground *:hover:text-foreground">
                 <Button asChild variant="ghost" size="icon" className="size-6">
                   <a
                     href={href}
@@ -693,29 +699,17 @@ export function LinksSection(props: {
                     rel="noreferrer noopener"
                     aria-label={t("issue.link.open")}
                   >
-                    <ExternalLink aria-hidden />
+                    <ExternalLink aria-hidden className="size-3.5" />
                   </a>
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-6"
-                  aria-label={t("issue.link.copy")}
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(href)
-                      .then(() => toast(t("issue.copied")))
-                  }
-                >
-                  <Copy aria-hidden />
-                </Button>
+                <CopyIconButton value={href} label={t("issue.link.copy")} />
                 {permissions(scope).edit && (
                   <Button
                     variant="ghost"
                     size="icon"
                     className="size-6"
                     aria-label={t("issue.link.remove", {
-                      link: shortRef(link.kind, link.key),
+                      link: name,
                     })}
                     onClick={() =>
                       void edit.edit(
@@ -724,7 +718,7 @@ export function LinksSection(props: {
                       )
                     }
                   >
-                    <X aria-hidden />
+                    <X aria-hidden className="size-3.5" />
                   </Button>
                 )}
               </span>
