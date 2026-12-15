@@ -112,9 +112,10 @@ export class PairingTools implements ToolSource {
   async callTool(
     name: string,
     args: Record<string, unknown>,
+    extra?: Pick<CallContext, "origin" | "keepalive">,
   ): Promise<ToolResult> {
     if (name === IY_PAIR.name) return this.#pair(args);
-    if (this.#active) return this.#active.callTool(name, args);
+    if (this.#active) return this.#active.callTool(name, args, extra);
     return toolError(
       "invalid_input",
       `There is no tool ${name} yet. Call iy_pair to connect this agent to Issueyard first.`,

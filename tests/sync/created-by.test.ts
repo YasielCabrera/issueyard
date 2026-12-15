@@ -13,6 +13,7 @@ import {
   AccountV1,
   ProjectV1,
   IssueV1,
+  IssueV2,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -88,6 +89,7 @@ describe("a member's INIT_ISSUE with creator overrides", () => {
         AccountV1,
         ProjectV1,
         IssueV1,
+        IssueV2,
         ViewV1,
         WorkspaceV1,
       ],

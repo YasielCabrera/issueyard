@@ -1,15 +1,5 @@
 import { memberLabel } from "../../../document-models/shared/handles.js";
-import {
-  ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
-} from "@powerhousedao/reactor-browser";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -23,12 +13,10 @@ import { Input } from "../../components/ui/input.js";
 import { Label } from "../../components/ui/label.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import {
-  graphqlIndexApi,
   type IndexApi,
   type IndexRole,
   type Invite,
 } from "../../lib/index-api.js";
-import { switchboardOrigin, useIndexApi } from "../../lib/use-index-api.js";
 import {
   atLeast,
   type ProjectDocument,
@@ -39,6 +27,7 @@ import { useWorkspace } from "../../lib/workspace-context.js";
 import { shortAddress } from "../../lib/short-address.js";
 import { formatDate, t, type MessageKey } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
+import { useOwnerIndexApi } from "./owner-index-api.js";
 import { desktopOwned } from "./workspace-members.js";
 import { CompactEmpty } from "../../shell/empty-state.js";
 
@@ -62,30 +51,10 @@ const STATE_LABEL: Record<Invite["state"], MessageKey> = {
   REVOKED: "invites.state.revoked",
 };
 
-const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/;
-
-/**
- * Settings → Invites against the workspace's owner: the hosted owner's URL
- * when the workspace names one, else the Switchboard this Connect talks to.
- */
+/** Settings → Invites against the workspace's owner. */
 export function WorkspaceInvitesRoute() {
   const { workspace, projects, role } = useWorkspace();
-  const local = useIndexApi();
-  const localOrigin = switchboardOrigin(useDefaultDrivesUrl());
-  const ownerUrl = workspace.state.global.switchboard.url;
-  const hosted = ownerUrl && !LOOPBACK.test(ownerUrl) ? ownerUrl : undefined;
-  const api = useMemo(
-    () =>
-      hosted
-        ? graphqlIndexApi({
-            origin: new URL(hosted).origin,
-            token: ambientRenownTokenProvider,
-          })
-        : localOrigin
-          ? local
-          : undefined,
-    [hosted, local, localOrigin],
-  );
+  const { api } = useOwnerIndexApi(workspace);
   return (
     <WorkspaceInvites
       workspace={workspace}

@@ -3,6 +3,11 @@
 // statuses, labels, features, members, agents and the role.
 import { memberLabel } from "../../../../document-models/shared/handles.js";
 import {
+  isStaleAt,
+  sessionsOf,
+  type AgentSessionRow,
+} from "../../../../packages/agent-sessions/src/index.js";
+import {
   atLeast,
   type ProjectState,
   type Role,
@@ -55,6 +60,10 @@ export type ViewsWorkspace = {
   role: Role | null;
   /** The workspace's initiatives by id, once loaded by a view whose projects have them on. */
   initiatives?: ReadonlyMap<string, InitiativeInfo>;
+  /** Agent sessions by issue id, from this device's copy of the issues. */
+  sessions?: ReadonlyMap<string, readonly AgentSessionRow[]>;
+  /** Every paired agent's label by id, revoked ones too. */
+  agentLabels?: ReadonlyMap<string, string>;
 };
 
 /** The list screens' reading of the route's workspace. */
@@ -72,7 +81,58 @@ export function viewsWorkspace(data: WorkspaceData): ViewsWorkspace {
     agents: agentsOf(state),
     viewer: data.me,
     role: data.role,
+    sessions: sessionsByIssue(data),
+    agentLabels: new Map(state.agents.map((a) => [a.id, a.label])),
   };
+}
+
+function sessionsByIssue(data: WorkspaceData) {
+  const map = new Map<string, readonly AgentSessionRow[]>();
+  for (const issue of data.issues)
+    map.set(issue.header.id, sessionsOf(issue.state.global));
+  return map;
+}
+
+type RowAgent = {
+  agentId?: string | null;
+  agentUpdatedAt?: string | null;
+  updatedAt: string;
+};
+
+/**
+ * The row's agent while it reported in the 30 minutes before `at`, else
+ * null (05 "Agent sessions"): a row fetched earlier may name an agent that
+ * has since gone quiet. The index reads the agent the same way.
+ */
+export function liveAgentOf(row: RowAgent, at = new Date()): string | null {
+  const updatedAt = row.agentUpdatedAt ?? row.updatedAt;
+  return row.agentId && !isStaleAt({ state: "WORKING", updatedAt }, at)
+    ? row.agentId
+    : null;
+}
+
+/**
+ * The row's agent sessions: this device's copy of the issue, else the
+ * index's working agent as one session that names no tool, updated when
+ * the agent last reported.
+ */
+export function rowSessions(
+  data: ViewsWorkspace,
+  row: RowAgent & { id: string },
+): readonly AgentSessionRow[] {
+  const held = data.sessions?.get(row.id);
+  if (held) return held;
+  if (!row.agentId) return [];
+  const updatedAt = row.agentUpdatedAt ?? row.updatedAt;
+  return [
+    {
+      id: `index-${row.id}`,
+      agentId: row.agentId,
+      state: "WORKING",
+      startedAt: updatedAt,
+      updatedAt,
+    },
+  ];
 }
 
 export function projectInfo(id: string, state: ProjectState): ProjectInfo {

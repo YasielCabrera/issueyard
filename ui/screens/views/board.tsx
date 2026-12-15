@@ -49,7 +49,7 @@ import {
   isCollapsed,
   type GroupMeta,
 } from "./model/groups.js";
-import { projectById } from "./model/workspace.js";
+import { projectById, rowSessions } from "./model/workspace.js";
 import {
   Avatars,
   DuePill,
@@ -59,6 +59,7 @@ import {
   Pill,
   PriorityMark,
   PullRequestPills,
+  RowAgentMark,
   SourceMark,
   StatusAgePill,
   SubIssueProgress,
@@ -567,6 +568,8 @@ function CardBody(props: { row: IssueRow; selected?: boolean }) {
   const { today } = viewerClock();
   const now = new Date();
   const project = projectById(view.data, row.projectId);
+  const agents =
+    has(properties, "agent") && rowSessions(view.data, row).length > 0;
   return (
     <article
       className={cn(
@@ -583,8 +586,13 @@ function CardBody(props: { row: IssueRow; selected?: boolean }) {
         {has(properties, "key") && (
           <KeyWithAncestors row={row} data={view.data} />
         )}
+        {agents && (
+          <span className="ms-auto flex min-w-0">
+            <RowAgentMark row={row} data={view.data} />
+          </span>
+        )}
         {has(properties, "priority") && (
-          <span className="ms-auto">
+          <span className={cn(!agents && "ms-auto")}>
             <PriorityMark row={row} />
           </span>
         )}

@@ -4,7 +4,7 @@
 # own permission, which capabilities/issueyard.json grants to Connect.
 [[permission]]
 identifier = "issueyard-shell"
-description = "The desktop backup, notifications, agent pairing and issueyard:// links."
+description = "The desktop backup, notifications, agent pairing, reopening an agent's session and issueyard:// links."
 commands.allow = [
   "pick_backup_folder",
   "restart_stack",
@@ -12,5 +12,7 @@ commands.allow = [
   "bridge_command",
   "connect_agent",
   "connect_agent_result",
+  "this_host",
+  "open_agent_session",
   "take_deep_links",
 ]

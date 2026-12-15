@@ -11,7 +11,7 @@ import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { unitState } from "../../ui/screens/views/undo/undo-unit.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
-import { IssueV1 } from "../../document-models/index.js";
+import { IssueV2 } from "../../document-models/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { BOB, IY, row, workspace } from "./fixture.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
@@ -122,7 +122,7 @@ describe("undoing a gesture", () => {
     );
     reactor.foreign(
       issue.id,
-      IssueV1.actions.setPriority({
+      IssueV2.actions.setPriority({
         priority: "LOW",
         at: new Date().toISOString(),
       }),
@@ -147,7 +147,7 @@ describe("undoing a gesture", () => {
     );
     reactor.foreign(
       other.id,
-      IssueV1.actions.setPriority({
+      IssueV2.actions.setPriority({
         priority: "LOW",
         at: new Date().toISOString(),
       }),

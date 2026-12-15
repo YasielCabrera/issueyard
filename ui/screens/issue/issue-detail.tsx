@@ -62,6 +62,7 @@ import { agentPrompt } from "./copy-text.js";
 import { plansOfIssue } from "../plan/documents.js";
 import { planRef } from "../plan/model.js";
 import { PlansSection, plansUsing } from "../plan/section.js";
+import { AgentsSection } from "./agents-section.js";
 import {
   DescriptionEditor,
   type DescriptionHandle,
@@ -71,7 +72,6 @@ import { journal, type JournalEntry } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
 import { PRIORITY_LABEL, personName } from "./properties.js";
 import {
-  AgentControl,
   AssigneesControl,
   DateControl,
   DetailsGroup,
@@ -475,6 +475,15 @@ function IssueDetailBody(props: DetailProps) {
     />
   );
 
+  const agents = (
+    <AgentsSection
+      scope={scope}
+      edit={edit}
+      operations={props.operations}
+      now={props.now}
+    />
+  );
+
   /* Each child renders nothing while empty, so a rule sits only between
      groups that show. */
   const connections = (
@@ -639,6 +648,7 @@ function IssueDetailBody(props: DetailProps) {
               context={context}
               container={props.container}
             />
+            {!props.wide && agents}
             {!props.wide && (
               <div className="rounded-lg border p-4 has-[>div:empty]:hidden">
                 {connections}
@@ -660,6 +670,7 @@ function IssueDetailBody(props: DetailProps) {
               className="flex w-[340px] shrink-0 flex-col gap-4"
             >
               {properties("rows")}
+              <div className="border-t pt-4 empty:hidden">{agents}</div>
               <div className="border-t pt-4 has-[>div:empty]:hidden">
                 {connections}
               </div>
@@ -1007,7 +1018,6 @@ function Properties(props: {
       <StatusControl {...common} />
       <PriorityControl {...common} />
       <AssigneesControl {...common} />
-      <AgentControl {...common} />
       <WatchingControl {...common} />
       {props.estimates && shows("estimate", state.estimate != null) && (
         <EstimateControl {...common} />

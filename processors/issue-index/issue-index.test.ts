@@ -13,6 +13,7 @@ import {
   ROSTERS,
   documents,
 } from "../../tests/harness/operations/documents.js";
+import { applySetAgent } from "../../packages/agent-sessions/src/index.js";
 import { IssueIndex } from "./processor.js";
 import type { DB } from "./schema.js";
 
@@ -286,6 +287,93 @@ describe("issue-index", () => {
       },
       { type: "set_status", summary: { from: "todo", to: "done" } },
     ]);
+  });
+
+  it("keeps the live session updated last on the row, not the first one working", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    const minutes = (n: number) =>
+      new Date(
+        Date.parse("2026-01-02T10:00:00.000Z") + n * 60_000,
+      ).toISOString();
+    const report = (at: string, agentId: string) => {
+      const input = { id: `r-${agentId}`, agentId, sessionId: "s1", at };
+      return docs.issueOp(
+        "t1",
+        "SET_AGENT",
+        (state) => void applySetAgent(state.agents as never, input),
+        { input, at },
+      );
+    };
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1", { at: minutes(-1) }),
+      // agent-a's computer crashes after this report; agent-b keeps reporting.
+      report(minutes(0), "agent-a"),
+      report(minutes(20), "agent-b"),
+    );
+    const row = await store
+      .selectFrom("issues")
+      .select(["agent_id", "agent_updated_at"])
+      .executeTakeFirstOrThrow();
+    expect(row.agent_id).toBe("agent-b");
+    expect(new Date(row.agent_updated_at!).toISOString()).toBe(minutes(20));
+  });
+
+  // AC 10-76
+  it("keeps the agent's last report on the row, and a report that changes nothing adds no activity and no update", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    const minutes = (n: number) =>
+      new Date(
+        Date.parse("2026-01-02T10:00:00.000Z") + n * 60_000,
+      ).toISOString();
+    const report = (at: string, note: string) => {
+      const input = {
+        id: `r-${at}`,
+        agentId: "agent-1",
+        sessionId: "s1",
+        note,
+        at,
+      };
+      return docs.issueOp(
+        "t1",
+        "SET_AGENT",
+        (state) => void applySetAgent(state.agents as never, input),
+        { input, at },
+      );
+    };
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1", { at: minutes(-1) }),
+      report(minutes(0), "on it"),
+    );
+    const row = () =>
+      store
+        .selectFrom("issues")
+        .select(["agent_id", "agent_updated_at", "updated_at"])
+        .executeTakeFirstOrThrow();
+    const started = await row();
+    // The bridge's keepalive: the same session, note, tool and folder.
+    await deliver(report(minutes(10), "on it"));
+    const kept = await row();
+    expect(kept.agent_id).toBe("agent-1");
+    expect(new Date(kept.agent_updated_at!).toISOString()).toBe(minutes(10));
+    expect(kept.updated_at).toEqual(started.updated_at);
+    await deliver(report(minutes(15), "writing tests"));
+    const activity = await store
+      .selectFrom("activity")
+      .select("type")
+      .orderBy("at")
+      .execute();
+    expect(activity.map((entry) => entry.type)).toEqual([
+      "issue_created",
+      "set_agent",
+      "agent_working",
+    ]);
+    expect(new Date((await row()).updated_at).toISOString()).toBe(minutes(15));
   });
 
   // AC 04-18

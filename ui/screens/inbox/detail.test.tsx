@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
+import { pinClock } from "../testing/clock.js";
 import { ALICE, project, issue, workspace } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { noAttachments } from "../testing/issue-harness.js";
@@ -47,6 +48,7 @@ vi.mock("../../lib/account.js", async (orig) => ({
   }),
 }));
 
+pinClock();
 afterEach(() => {
   cleanup();
   journal.reset();

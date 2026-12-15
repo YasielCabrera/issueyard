@@ -69,8 +69,24 @@ export type ToolResult = {
   isError?: boolean;
 };
 
-/** Context the bridge adds to every call (10 "Project context"). */
-export type CallContext = { project?: string; label?: string };
+/** Where the agent runs, as the bridge sees it (10 "Agent sessions"). */
+export type CallOrigin = {
+  /** The MCP client's name from `initialize`, such as "claude-code". */
+  client?: string;
+  /** The computer's name, as `os.hostname()` reports it. */
+  host?: string;
+  /** The client's first `file://` root, else the bridge's own folder. */
+  cwd?: string;
+};
+
+/** Context the bridge adds to every call (10 "Project context", "Agent sessions"). */
+export type CallContext = {
+  project?: string;
+  label?: string;
+  origin?: CallOrigin;
+  /** The bridge's own `iy_issue_set_agent` that keeps a working session live. */
+  keepalive?: boolean;
+};
 
 /** How the bridge repeats a commit (10 "A commit with no answer"). */
 export type CommitTiming = {
@@ -848,6 +864,8 @@ export class AgentClient {
   #meta(name: string, context: CallContext): Record<string, unknown> {
     return {
       "issueyard/context": contextMeta(context),
+      ...(context.origin ? { "issueyard/origin": context.origin } : {}),
+      ...(context.keepalive ? { "issueyard/keepalive": true } : {}),
       ...(isWriteTool(name) ? { "issueyard/revisionId": generateId() } : {}),
     };
   }

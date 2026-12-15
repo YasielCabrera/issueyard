@@ -199,6 +199,10 @@ export interface IssueRelationsTable {
 
 export interface IssuesTable {
   agent_id: string | null;
+  /** The sessions as the last operation left them, for the next one's activity. */
+  agent_sessions: Json | null;
+  /** When the working session that reported last did so (05 "Agent sessions"). */
+  agent_updated_at: Timestamp | null;
   archived_at: Timestamp | null;
   comment_count: number;
   created_at: Timestamp;

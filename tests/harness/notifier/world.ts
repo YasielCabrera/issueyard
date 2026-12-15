@@ -7,7 +7,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { OperationWithContext } from "document-model";
 import { PlanV1 } from "../../../document-models/plan/index.js";
-import { IssueV1 } from "../../../document-models/issue/index.js";
+import { IssueV1, IssueV2 } from "../../../document-models/issue/index.js";
 import {
   ALICE,
   AT,
@@ -57,7 +57,12 @@ const member = (address: string, handle: string, extra = {}) => ({
 export type World = Awaited<ReturnType<typeof world>>;
 
 export async function world(
-  options: { autoWatch?: boolean; hostKey?: string } = {},
+  options: {
+    autoWatch?: boolean;
+    hostKey?: string;
+    /** The issue's model version; Issue v1 holds one `agent`. */
+    issueVersion?: 1 | 2;
+  } = {},
 ) {
   const db: IRelationalDb = createTestRelationalDb();
   const store = await db.createNamespace<DB>("Notifier");
@@ -158,9 +163,13 @@ export async function world(
     };
   };
 
-  const issueActions = IssueV1.actions;
+  // The gateway writes an Issue v1 with the latest action creators too.
+  const issueActions = IssueV2.actions;
+  const IssueModel = (options.issueVersion === 1
+    ? IssueV1
+    : IssueV2) as unknown as typeof IssueV2;
   const planActions = PlanV1.actions;
-  let issueDoc = IssueV1.utils.createDocument() as unknown as Doc;
+  let issueDoc = IssueModel.utils.createDocument() as unknown as Doc;
   let planDoc = PlanV1.utils.createDocument() as unknown as Doc;
 
   const publish = (id: string, type: string, doc: Doc) =>
@@ -193,7 +202,10 @@ export async function world(
     /** Delivers an issue operation signed by `signer`; returns the entry. */
     async issue(action: unknown, signer: string, appKey?: string) {
       const signed = signedBy(action as never, signer, appKey);
-      issueDoc = IssueV1.reducer(issueDoc as never, signed) as unknown as Doc;
+      issueDoc = IssueModel.reducer(
+        issueDoc as never,
+        signed,
+      ) as unknown as Doc;
       const entry = entryOf("issueyard/issue", issueDoc);
       publish(issueDoc.header.id, "issueyard/issue", issueDoc);
       if (!unseen) await engine.onOperations([entry]);

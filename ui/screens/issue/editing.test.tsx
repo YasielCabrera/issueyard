@@ -254,16 +254,23 @@ describe("the Editing table of 05", () => {
   });
 
   // AC 05-4
-  it("Agent: Clear dispatches CLEAR_AGENT and the activity names Alice", async () => {
+  it("Agent sessions: Clear dispatches CLEAR_AGENT and the activity names Alice", async () => {
     const ctx = await setup();
     ctx.harness.remote(
       ctx.harness.issue().header.id,
-      Issue.actions.setAgent({ agentId: "agent-1", at: AT }),
+      Issue.actions.setAgent({
+        id: "row-1",
+        agentId: "agent-1",
+        at: new Date().toISOString(),
+      }),
       BOB,
     );
     const before = ctx.harness.dispatched.length;
     await userEvent.click(
-      await screen.findByRole("button", { name: t("issue.agent.clear") }),
+      await screen.findByRole("button", { name: t("agentSessions.show") }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("agentSessions.clear") }),
     );
     expect(
       ctx.harness.dispatched.slice(before).map((d) => d.action.type),

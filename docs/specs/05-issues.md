@@ -14,7 +14,7 @@ Every field is edited by one operation on the issue document. Reducers validate 
 | `sortKey` | `SET_SORT_KEY` | Valid sort key | `SortKeyInvalid` |
 | `priority` | `SET_PRIORITY` | Enum value | — |
 | `assignees` | `ADD_ASSIGNEE`, `REMOVE_ASSIGNEE` | Exactly one of `address` / `githubLogin`; no duplicates; at most 10 | `AssigneeInvalid`, `AssigneeLimit` |
-| `agent` | `SET_AGENT`, `CLEAR_AGENT` | `agentId` present | — |
+| `agents` | `SET_AGENT`, `CLEAR_AGENT` | See [Agent sessions](#agent-sessions): each value within its limit; a new session's `id` unused | `InvalidInput`, `DuplicateId` |
 | `labelIds` | `ADD_LABEL`, `REMOVE_LABEL` | No duplicates; at most 50 | `LabelLimit` |
 | `estimate` | `SET_ESTIMATE` | Null, or 0–1000 with at most 2 decimals | `EstimateInvalid` |
 | `startDate`, `dueDate` | `SET_DATES` | Start ≤ due when both are set | `DatesOutOfOrder` |
@@ -58,8 +58,8 @@ Inputs and errors of every issue core, comment, link, attachment and watcher ope
 | `SET_PRIORITY` | `priority` | — |
 | `ADD_ASSIGNEE` | Exactly one of `address`, `githubLogin`. An assignee already present is a no-op | `AssigneeInvalid`, `AssigneeLimit` |
 | `REMOVE_ASSIGNEE` | Exactly one of `address`, `githubLogin`. An absent assignee is a no-op | `AssigneeInvalid` |
-| `SET_AGENT` | `agentId, note?`; `since` is `at` | — |
-| `CLEAR_AGENT` | — | — |
+| `SET_AGENT` | `id, agentId, sessionId?, state?, note?, tool?, host?, cwd?, url?`. Adds or updates the session of `agentId` and `sessionId`; `id` names a new one. `state: FINISHED` finishes a working session, and is a no-op without one ([Agent sessions](#agent-sessions)) | `InvalidInput` (a value over its limit), `DuplicateId` (a new session's `id` is taken) |
+| `CLEAR_AGENT` | `id`. Removes the session. An unknown id is a no-op | — |
 | `ADD_LABEL` | `labelId`. A label already present is a no-op | `LabelLimit` |
 | `REMOVE_LABEL` | `labelId`. An absent label is a no-op | — |
 | `SET_ESTIMATE` | `estimate` (`null` clears) | `EstimateInvalid` |
@@ -148,7 +148,7 @@ Every edit dispatches when the control commits; there is no Save button. Pickers
 | Status | Picker grouped by category | Select | `SET_STATUS` with a key at the top of the target column |
 | Priority | Picker | Select | `SET_PRIORITY` |
 | Assignees | Multi-select picker | Each toggle | `ADD_ASSIGNEE` / `REMOVE_ASSIGNEE` |
-| Agent | Read-only pill with Clear | Clear | `CLEAR_AGENT` |
+| Agent sessions | Read-only rows in the Agents section; each row has Clear | Clear | `CLEAR_AGENT {id}` |
 | Labels | Multi-select picker | Each toggle | `ADD_LABEL` / `REMOVE_LABEL` |
 | Estimate | Preset list plus number input | Select or Enter | `SET_ESTIMATE` |
 | Start date, due date | Date picker | Select | `SET_DATES` with both values |
@@ -217,14 +217,27 @@ Sorting by priority orders `URGENT` → `LOW`, with `NONE` last in both directio
 - Cards and rows show up to 3 overlapping avatars, then `+N`.
 - A removed member stays assigned and displays as "Former member".
 
-## Agent field
+## Agent sessions
 
-`agent` records an agent that is working on the issue now: `{agentId, since, note}`. Agents set it through MCP when they start and clear it when they stop ([10](10-agent-api.md)). Filling it from empty makes the automation processor move a BACKLOG or UNSTARTED issue to the project's `agentStartedStatusId` (P20). Issueyard doesn't run agents, so people can't set the field from the UI in v1; they can clear it.
+`agents` lists the agent sessions that work or worked on the issue, oldest first. A session is one conversation or thread in an agent's tool. Agents report their own sessions through MCP when they start and when they finish ([10](10-agent-api.md#issues)). Issueyard doesn't run agents, so people can't add a session from the UI; they can clear one.
 
-- Display: "Claude Code (for Alice) · since 14:02", with the note on hover. The label comes from `workspace.agents`.
-- A revoked agent's pill is greyed and labeled "revoked"; Clear removes it.
-- One agent at a time. A second agent's `SET_AGENT` replaces the first, and the activity shows both.
-- "My issues → Agent working for me" lists issues whose agent acts for the viewer ([06](06-views-and-navigation.md#workspace-views)).
+- A session is `{id, agentId, sessionId, state, note, tool, host, cwd, url, startedAt, updatedAt, finishedAt}`. `sessionId` is the tool's own id for the session, when the agent gave one. `tool` is a known key (`claude-code`, `codex`, `cursor`, `vetra-code`, `t3-code`) or the MCP client's name. `host` is the computer's name and `cwd` the folder, both as the agent's bridge reports them. `url` is a link that reopens the session.
+- One row per agent and session id: `SET_AGENT` for a pair that has a row updates it, and a session with no id matches the agent's other session with no id. A repeat keeps `startedAt`, unless the session had finished; then it works again from `at`. A value left out keeps the row's value, except the note, which the repeat replaces.
+- A session id with no row of its own takes over the agent's session with no id that is stored `WORKING`, when there is one, such as `agent-v1`, however long ago that session last reported. That row gets the id and the new values, and keeps `startedAt`.
+- A working session with no update for more than 30 minutes reads finished, with its last update as `finishedAt`: its agent, its tool or its computer stopped without saying so. Every reader applies this at its own time: the issue view, lists and cards, the index, the agent API, the automation processor and the notifier. The stored session stays `WORKING`. A later report from it resumes it: it keeps `startedAt`, and it neither moves the issue nor notifies anyone again. A later finish from it finishes it at `at`.
+- While an agent works, its reports keep the session live. The agent API writes an unchanged report again once the session had no update for 10 minutes, and the agent's bridge sends a keepalive every 5 minutes while the agent calls Issueyard tools on the session's issue ([10](10-agent-api.md#agent-sessions)).
+- `SET_AGENT {state: FINISHED}` finishes the pair's session stored as working: `finishedAt` and `updatedAt` become `at`, and a note given replaces the note. With no such session it changes nothing. `CLEAR_AGENT {id}` removes a session.
+- Limits: `sessionId` 128 characters, `note` 200, `tool` 40, `host` 255, `cwd` 1,024 and `url` 2,048. A longer value fails with `InvalidInput`. The issue keeps at most 20 sessions in total. A write that leaves more drops the finished sessions that finished first, then the working sessions updated longest ago. The session the write names stays.
+- The first session that starts while no other works (one with no update for 30 minutes doesn't count) makes the automation processor move a BACKLOG or UNSTARTED issue to the project's `agentStartedStatusId` (P20), once for that start.
+- Several agents, and several sessions of one agent, can work on an issue at once. Each finishes only its own session.
+- Display: an issue with sessions has an Agents section after Plans, or under the properties in the full page's sidebar: working rows, then "Finished" rows newest first. A row shows the tool, the person the agent acts for (from `workspace.agents`), the note, the state, and when it last updated. A row opens to the session's own activity, its computer, folder and short session id, and Copy command or Copy link. Every row has Clear, so a session reported on the wrong issue can go. A revoked agent's row is greyed and labeled "revoked".
+- Open: "Open…" explains where the session runs and offers the ways to reach it. An `https` link opens in the browser, from any page on any computer. Every other target opens only in the desktop app on the session's own computer: the tool's thread link in its tool, or the tool's resume command in a terminal in the session's folder. Otherwise the person copies the command or link to run on that computer. A link that doesn't fit the session's tool is ignored, and the resume command is used when there is one ([10](10-agent-api.md#agent-sessions)). Two computer names match when their first DNS labels match, ignoring case.
+- "Open {tool} sessions this way without asking" covers only the tool's own way: its resume command for Claude Code and Codex, or its thread link for Vetra Code and T3 Code. It never covers an `https` link. The browser keeps the choice when the person opens the session with the box ticked; ticking alone keeps nothing. "Always ask" in the opened row turns it off.
+- The desktop shell checks the tool, the link, the session id, the folder and the computer again in Rust before it opens anything.
+- Cards and list rows show a mark before the priority (at the end of a list row's title): the working tool and how many sessions work, else "Finished", else nothing.
+- The activity shows a start, a finish, and an update that changes the note, tool, computer, folder or link. A report that changes none of them, such as a keepalive, and a finish that finished nothing add no entry, and don't move the issue up in "recently updated".
+- "My issues → Agent working for me" lists issues whose agent, the working session that reported last, acts for the viewer ([06](06-views-and-navigation.md#workspace-views)).
+- An issue still at Issue version 1 holds one `agent`. Readers take it as one working session with the id `agent-v1`, and a second agent's `SET_AGENT` replaces the first ([03](03-domain-model.md#issue-issueyardissue)).
 
 ## Labels
 
@@ -352,7 +365,7 @@ The timeline reads the `activity` rows that the `issue-index` processor writes, 
 | `SET_STATUS` | "moved from In Progress to Done". Hidden when the status didn't change (a reorder). |
 | `SET_PRIORITY`, `SET_ESTIMATE`, `SET_DATES`, `SET_CYCLE`, `SET_INITIATIVE`, `SET_PARENT` | "set *field* to *value*" or "cleared *field*" |
 | `ADD_ASSIGNEE`, `REMOVE_ASSIGNEE` | "assigned Bob", "unassigned Bob", "self-assigned" |
-| `SET_AGENT`, `CLEAR_AGENT` | "Claude Code started working on this", "… stopped", with the note |
+| `SET_AGENT`, `CLEAR_AGENT` | "Claude Code started working on this", "… is working on this" (an update of a session that works), "… finished working on this" (`state: FINISHED`), "… cleared an agent session" (`CLEAR_AGENT`, usually a person), each with the session id's first 8 characters and the note when there are any |
 | `ADD_LABEL`, `REMOVE_LABEL` | "added label bug", "removed label bug" |
 | `ADD_RELATION`, `REMOVE_RELATION` | "marked as blocking IY-9", "removed relation to IY-9" |
 | `ADD_LINK`, `REMOVE_LINK` | "linked PR acme/api#30", "unlinked …" |

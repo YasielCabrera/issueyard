@@ -7,6 +7,7 @@ import {
   matchContext,
   type MatchContext,
 } from "../../ui/screens/views/model/filters.js";
+import { groupKeysOf } from "../../ui/screens/views/model/groups.js";
 import { ALICE, BOB, IY, row, workspace } from "./fixture.js";
 
 const context: MatchContext = matchContext(
@@ -91,5 +92,25 @@ describe("the client matcher for overlay rows", () => {
     ]);
     expect(matchesFilters(due, [soon, high], context)).toBe(true);
     expect(matchesFilters(due, [soon, low], context)).toBe(false);
+  });
+});
+
+describe("an agent that went quiet", () => {
+  const scope = { kind: "project", projectId: IY.id } as const;
+  const minutesAgo = (n: number) =>
+    new Date(Date.now() - n * 60_000).toISOString();
+  const live = row({ agentId: "agent-1", agentUpdatedAt: minutesAgo(5) });
+  const quiet = row({ agentId: "agent-1", agentUpdatedAt: minutesAgo(31) });
+  const anyAgent = set([
+    { id: "a", field: "agent", op: "is_not", values: [null] },
+  ]);
+
+  it("counts as no agent in the Agent grouping, as in the agent filter", () => {
+    expect(
+      [live, quiet].map((r) => matchesFilters(r, [anyAgent], context)),
+    ).toEqual([true, false]);
+    expect(
+      [live, quiet].map((r) => groupKeysOf(r, "agent", workspace, scope)),
+    ).toEqual([["agent:agent-1"], ["agent:none"]]);
   });
 });

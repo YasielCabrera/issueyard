@@ -3,14 +3,12 @@ import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { Issue } from "document-models/issue";
 import {
-  Bot,
   CalendarDays,
   CircleDashed,
   GitFork,
   Hash,
   Tag,
   UserRound,
-  X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PriorityIcon } from "../../components/priority-icon.js";
@@ -700,54 +698,6 @@ export function ParentControl(props: {
           </Trigger>
         }
       />
-    </Row>
-  );
-}
-
-/** The agent working on the issue (05 "Agent field"): read-only, with Clear. */
-export function AgentControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
-  const { scope, edit, layout } = props;
-  const agent = scope.issue.state.global.agent;
-  if (!agent) return null;
-  const entry = scope.workspace.state.global.agents.find(
-    (a) => a.id === agent.agentId,
-  );
-  const label = entry
-    ? t("issue.agent.label", {
-        agent: entry.label,
-        person: personName(scope, entry.onBehalfOf),
-      })
-    : agent.agentId;
-  return (
-    <Row layout={layout} label={t("issue.property.agent")}>
-      <span
-        title={agent.note ?? undefined}
-        className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-sm bg-muted px-2 text-xs",
-          entry?.revokedAt && "opacity-60",
-        )}
-      >
-        <Bot aria-hidden className="size-3.5" />
-        {label}
-        {entry?.revokedAt && <span>{t("issue.agent.revoked")}</span>}
-        {permissions(scope).edit && (
-          <button
-            type="button"
-            aria-label={t("issue.agent.clear")}
-            onClick={() =>
-              void edit.edit(Issue.actions.clearAgent({ at: at() }), {
-                undoable: false,
-              })
-            }
-          >
-            <X aria-hidden className="size-3" />
-          </button>
-        )}
-      </span>
     </Row>
   );
 }

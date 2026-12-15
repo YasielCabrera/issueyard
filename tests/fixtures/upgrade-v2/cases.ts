@@ -18,7 +18,8 @@ export type UpgradeCase = {
 /**
  * Every shipped model that has no v2 of its own. Account ships a real v2
  * (the device operations), tested in `document-models/account` and
- * `tests/api/upgrade-gate.test.ts`.
+ * `tests/api/upgrade-gate.test.ts`, and Issue one (agent sessions), tested
+ * in `document-models/issue/v2/tests/upgrade.test.ts`.
  */
 export const upgradeCases: UpgradeCase[] = [
   {
@@ -95,26 +96,6 @@ export const upgradeCases: UpgradeCase[] = [
     next: ["setProjectDetails", { name: "Issueyard 2", at: LATER }],
     after: ["setProjectDetails", { name: "Issueyard 3", at: LATER }],
     touches: ["name"],
-  },
-  {
-    documentType: "issueyard/issue",
-    init: [
-      "initIssue",
-      {
-        projectId: "project-iy",
-        title: "Fix login redirect",
-        description: "",
-        revisionId: "rev-1",
-        statusId: "status-todo",
-        sortKey: "a0",
-        priority: "NONE",
-        source: "NATIVE",
-        at: AT,
-      },
-    ],
-    next: ["setTitle", { title: "Fix the login redirect", at: LATER }],
-    after: ["setTitle", { title: "Fix it for good", at: LATER }],
-    touches: ["title"],
   },
   {
     documentType: "issueyard/view",

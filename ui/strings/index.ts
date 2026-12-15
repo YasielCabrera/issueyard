@@ -1,4 +1,5 @@
 import { IntlMessageFormat } from "intl-messageformat";
+import { agentSessionStrings } from "./agent-sessions.js";
 import { agentStrings } from "./agents.js";
 import { breadcrumbStrings } from "./breadcrumb.js";
 import { cyclesStrings } from "./cycles.js";
@@ -45,6 +46,7 @@ export const messages = {
   ...breadcrumbStrings,
   ...githubStrings,
   ...agentStrings,
+  ...agentSessionStrings,
   ...cyclesStrings,
   ...initiativeStrings,
   ...notificationStrings,
@@ -73,6 +75,7 @@ export const AREAS = {
   breadcrumb: breadcrumbStrings,
   github: githubStrings,
   agents: agentStrings,
+  agentSessions: agentSessionStrings,
   cycles: cyclesStrings,
   initiatives: initiativeStrings,
   notifications: notificationStrings,

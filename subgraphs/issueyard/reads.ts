@@ -6,6 +6,7 @@
 import {
   compileFilterSet,
   liveCycleId,
+  liveAgentId,
   liveInitiativeId,
   excerpt,
   parseSearch,
@@ -103,7 +104,8 @@ export type IssueRow = Record<string, unknown> & {
   parentId: string | null;
 };
 
-function rowQuery(db: IndexReader, scope: Scope) {
+/** The index rows `scope` may read, with the agent as it reads at `now`. */
+function rowQuery(db: IndexReader, scope: Scope, now = new Date()) {
   return db
     .selectFrom("issues")
     .innerJoin("projects", "projects.id", "issues.project_id")
@@ -129,7 +131,9 @@ function rowQuery(db: IndexReader, scope: Scope) {
       "issues.status_category",
       "issues.priority",
       "issues.sort_key",
-      "issues.agent_id",
+      // An agent with no report for 30 minutes reads as none (05 "Agent sessions").
+      liveAgentId(now).as("agent_id"),
+      "issues.agent_updated_at",
       "issues.estimate",
       "issues.start_date",
       "issues.due_date",
@@ -254,6 +258,9 @@ function toRow(raw: RawRow): IssueRow {
     sortKey: raw.sort_key,
     assignees: json(raw.assignees, []),
     agentId: raw.agent_id,
+    agentUpdatedAt: raw.agent_id
+      ? iso(raw.agent_updated_at ?? raw.updated_at)
+      : null,
     labelIds: json(raw.label_ids, []),
     estimate: raw.estimate,
     startDate: raw.start_date,
@@ -376,6 +383,7 @@ type GroupColumns = {
 function groupColumns(
   field: string,
   scope: "project" | "workspace",
+  now: Date,
   readableInitiatives?: Expression<SqlBool>,
 ): GroupColumns {
   const statusPosition = sql<number>`row_status.position`;
@@ -426,7 +434,7 @@ function groupColumns(
           ? liveCycleId()
           : field === "INITIATIVE"
             ? liveInitiativeId(readableInitiatives)
-            : sql.ref("issues.agent_id");
+            : liveAgentId(now);
       const prefix = field.toLowerCase();
       return {
         key: sql<string>`coalesce(${prefix} || ':' || ${column}, ${prefix} || ':none')`,
@@ -539,6 +547,7 @@ export async function prepare(
     .execute();
   const scopeKind = query.projectId ? "project" : "workspace";
   const readableInitiatives = readable(scope, "initiatives", "id");
+  const now = new Date();
   return {
     query,
     sets,
@@ -550,6 +559,7 @@ export async function prepare(
       timeZone: query.timeZone,
       cycleToday,
       readableInitiatives,
+      now,
       features: {
         cycles: on("cycles"),
         initiatives: on("initiatives"),
@@ -557,15 +567,15 @@ export async function prepare(
         subIssues: on("subIssues"),
       },
     },
-    group: groupColumns(group, scopeKind, readableInitiatives),
-    subGroup: groupColumns(subGroup, scopeKind, readableInitiatives),
+    group: groupColumns(group, scopeKind, now, readableInitiatives),
+    subGroup: groupColumns(subGroup, scopeKind, now, readableInitiatives),
     needsAssigneeJoin: group === "ASSIGNEE" || subGroup === "ASSIGNEE",
   };
 }
 
 function base(db: IndexReader, scope: Scope, prepared: Prepared) {
   const { query, sets, context } = prepared;
-  const rows = rowQuery(db, scope);
+  const rows = rowQuery(db, scope, context.now);
   let q = (prepared.needsAssigneeJoin
     ? rows
         .leftJoin(
@@ -875,7 +885,7 @@ export async function issueGroups(
     ...new Set(groups.slice(0, paged).flatMap((group) => group.ids)),
   ];
   const full = ids.length
-    ? await rowQuery(db, scope)
+    ? await rowQuery(db, scope, prepared.context.now)
         .where(sql<SqlBool>`issues.id = any(${ids})`)
         .execute()
     : [];

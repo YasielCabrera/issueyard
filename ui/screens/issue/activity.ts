@@ -4,6 +4,16 @@
 // a field had before, which 05 says the history alone can't give, because
 // the replay starts from the creation input.
 import { ruleText } from "../../../packages/activity/src/index.js";
+import {
+  V1_AGENT_ROW_ID,
+  applySetAgent,
+  isSession,
+  shortSessionId,
+  type AgentSessionRow,
+} from "../../../packages/agent-sessions/src/index.js";
+
+/** A report that changes none of these on a working session adds no entry. */
+const SESSION_FIELDS = ["note", "tool", "host", "cwd", "url"] as const;
 
 export type Signer = { address?: string | null; appKey?: string | null };
 
@@ -27,6 +37,7 @@ export type Family =
   | "fields"
   | "status"
   | "people"
+  | "agents"
   | "labels"
   | "relations"
   | "links"
@@ -81,6 +92,24 @@ const str = (value: unknown): string =>
         ? String(value)
         : JSON.stringify(value);
 
+/** An agent entry's session: its agent, its full id and the 8 characters the timeline shows. */
+const agentValues = (session: {
+  agentId: string;
+  sessionId?: string | null;
+}) => ({
+  agentId: session.agentId,
+  sessionId: session.sessionId ?? "",
+  session: shortSessionId(session.sessionId) ?? "",
+});
+
+/** The verbs of agent entries (05 "Activity timeline"). */
+export const AGENT_VERBS: ReadonlySet<string> = new Set([
+  "agentStarted",
+  "agentWorking",
+  "agentFinished",
+  "agentStopped",
+]);
+
 function signerOf(operation: Operation): Signer {
   const signer = operation.action.context?.signer;
   return {
@@ -108,6 +137,11 @@ export function activityEntries(
   let assignees: string[] = [];
   const relations = new Map<string, Input>();
   const attachments = new Map<string, string>();
+  // The issue's sessions, replayed as the reducer keeps them, and the last
+  // session of every row id, for a Clear of a row the cap dropped.
+  let rows: AgentSessionRow[] = [];
+  const named = new Map<string, AgentSessionRow>();
+  let v1Agent: string | null = null;
   for (const operation of operations) {
     if (operation.error) continue;
     const input = (operation.action.input ?? {}) as Input;
@@ -209,12 +243,74 @@ export function activityEntries(
         push("people", "unassigned", { who });
         break;
       }
-      case "SET_AGENT":
-        push("people", "agentStarted", { note: str(input.note) });
+      case "SET_AGENT": {
+        const agentId = str(input.agentId);
+        const sessionId = str(input.sessionId) || null;
+        const finish = input.state === "FINISHED";
+        const before = rows.find((entry) =>
+          isSession(entry, agentId, sessionId),
+        );
+        const was = before && { ...before };
+        const result = applySetAgent(rows, {
+          // Issue v1's SET_AGENT may have no id.
+          id: str(input.id) || base.id,
+          agentId,
+          sessionId,
+          state: finish ? "FINISHED" : null,
+          note: str(input.note) || null,
+          tool: str(input.tool) || null,
+          host: str(input.host) || null,
+          cwd: str(input.cwd) || null,
+          url: str(input.url) || null,
+          at: str(input.at),
+        });
+        if ("duplicateId" in result) break;
+        rows = result.agents;
+        const { row } = result;
+        // As packages/activity: a finish that finished nothing, and a report
+        // that changed nothing on a working session (the bridge's
+        // keepalive), add no entry.
+        const quiet = finish
+          ? was?.state !== "WORKING"
+          : was?.state === "WORKING" &&
+            row?.state === "WORKING" &&
+            SESSION_FIELDS.every(
+              (field) => (was[field] ?? null) === (row[field] ?? null),
+            );
+        if (row) {
+          named.set(row.id, { ...row });
+          // Issue v1 keeps the agent of its latest SET_AGENT, which has no
+          // session id; Issue v2 reads it as the session agent-v1.
+          if (result.change !== "finished" && sessionId === null)
+            v1Agent = row.id;
+        }
+        if (quiet) break;
+        push(
+          "agents",
+          finish
+            ? "agentFinished"
+            : result.change === "working"
+              ? "agentWorking"
+              : "agentStarted",
+          {
+            ...agentValues(row ?? { agentId, sessionId }),
+            note: str(input.note),
+          },
+        );
         break;
-      case "CLEAR_AGENT":
-        push("people", "agentStopped");
+      }
+      case "CLEAR_AGENT": {
+        // Issue v1 clears its one agent, with no id or as agent-v1.
+        const asked = str(input.id) || V1_AGENT_ROW_ID;
+        const id =
+          asked === V1_AGENT_ROW_ID && !named.has(asked)
+            ? (v1Agent ?? asked)
+            : asked;
+        const session = named.get(id);
+        rows = rows.filter((entry) => entry.id !== id);
+        push("agents", "agentStopped", session ? agentValues(session) : {});
         break;
+      }
       case "ADD_LABEL":
         push("labels", "labelAdded", {
           label: names.label(str(input.labelId)),

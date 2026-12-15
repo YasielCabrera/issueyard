@@ -9,6 +9,7 @@ import { cycleState, utcDay } from "../../../../packages/planning/src/index.js";
 import { t } from "../../../strings/index.js";
 import type { GroupBy } from "./display.js";
 import {
+  liveAgentOf,
   memberName,
   mergeKey,
   type StatusInfo,
@@ -96,8 +97,10 @@ export function groupKeysOf(
               : `assignee:gh:${a.githubLogin}`,
           )
         : ["assignee:none"];
-    case "agent":
-      return [row.agentId ? `agent:${row.agentId}` : "agent:none"];
+    case "agent": {
+      const agent = liveAgentOf(row);
+      return [agent ? `agent:${agent}` : "agent:none"];
+    }
     case "priority":
       return [`priority:${row.priority}`];
     case "cycle": {

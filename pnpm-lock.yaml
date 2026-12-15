@@ -494,6 +494,8 @@ importers:
 
   packages/agent-client: {}
 
+  packages/agent-sessions: {}
+
   packages/filters: {}
 
   packages/mcp-bridge: {}

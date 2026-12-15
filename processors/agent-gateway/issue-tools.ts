@@ -7,7 +7,20 @@ import { generateId, type Action } from "document-model";
 import { generateKeyBetween } from "fractional-indexing";
 import { sql, type SqlBool } from "kysely";
 import { Issue } from "../../document-models/issue/index.js";
+import {
+  AGENT_REFRESH_MS,
+  URL_MAX,
+  holdsSessions,
+  isSession,
+  isSessionId,
+  isSessionUrl,
+  isStaleAt,
+  normalizeTool,
+  sessionsOf,
+  type AgentSessionRow,
+} from "../../packages/agent-sessions/src/index.js";
 import { issuePolicy } from "../../document-models/issue/policy.js";
+import { liveAgentId } from "../../packages/filters/src/sql.js";
 import { fullTextAvailable, tsQuery } from "../issue-index/index.js";
 import { workspaceMoving } from "../shared/index.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
@@ -521,10 +534,12 @@ async function issueList(ctx: Ctx, args: Args): Promise<Perform> {
       );
     }
   }
+  // The agent as the summary reads it: none 30 minutes after its last report.
+  const agent = liveAgentId(new Date(now()));
   if (args.agent === "me")
-    q = q.where("issues.agent_id", "=", ctx.session.agent.id);
-  else if (args.agent === "any") q = q.where("issues.agent_id", "is not", null);
-  else if (args.agent === "none") q = q.where("issues.agent_id", "is", null);
+    q = q.where((eb) => eb(agent, "=", ctx.session.agent.id));
+  else if (args.agent === "any") q = q.where((eb) => eb(agent, "is not", null));
+  else if (args.agent === "none") q = q.where((eb) => eb(agent, "is", null));
   const labelNames = strings(args.labels);
   if (labelNames.length > 0) {
     if (!project)
@@ -1606,6 +1621,67 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   );
 }
 
+/** A link as the URL parser writes it, or as sent when it doesn't parse. */
+function normalizedUrl(raw: string): string {
+  try {
+    return new URL(raw).href;
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * `session` of `iy_issue_set_agent`, checked: the id and link the agent
+ * sent, and its tool. A tool the agent names wins; else the session keeps
+ * the tool it has, and only one without a tool takes the MCP client's name.
+ */
+function agentSessionOf(
+  ctx: Ctx,
+  args: Args,
+  known: (sessionId: string | null) => string | null | undefined,
+):
+  | { sessionId: string | null; tool: string | null; url: string | null }
+  | ToolError {
+  const session =
+    typeof args.session === "object" && args.session !== null
+      ? (args.session as Record<string, unknown>)
+      : {};
+  const sessionId = str(session.id)?.trim() || null;
+  if (sessionId !== null && !isSessionId(sessionId))
+    return invalid(
+      "session.id",
+      "session.id has 1 to 128 letters, digits, dots, dashes and underscores, and starts with a letter or digit.",
+    );
+  const tool =
+    normalizeTool(str(session.tool)) ??
+    known(sessionId) ??
+    normalizeTool(ctx.session.origin?.client);
+  const raw = str(session.url)?.trim() || null;
+  const url = raw === null ? null : normalizedUrl(raw);
+  if (url !== null && !isSessionUrl(url, tool))
+    return invalid(
+      "session.url",
+      `session.url must be an https link, or a thread link of the tool you run in (vetra://threads/<environmentId>/<threadId> for vetra-code, t3code://threads/<a>/<b> for t3-code), of at most ${URL_MAX} characters.`,
+    );
+  return { sessionId, tool, url };
+}
+
+/** The keepalive's answer for a session that doesn't work: the bridge stops keeping it. */
+const notWorking = () =>
+  toolError(
+    "not_found",
+    { kind: "agent_session" },
+    "This session isn't working on the issue, so there is nothing to keep live.",
+  );
+
+/**
+ * 10 "Agent sessions". A report that changes nothing writes only once the
+ * session had no update for AGENT_REFRESH_MS, so it stays live while its
+ * agent reports. The bridge's own calls (`session.keepalive`) touch only
+ * the session they name: `working: true` refreshes it the same way while
+ * it works and is live, and never starts or resumes it; `working: false`
+ * finishes it when it is stored working, and no other session.
+ */
 async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableIssue(ctx, args);
   if (isToolError(context)) return fail(context);
@@ -1615,25 +1691,110 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
     ...context,
   });
   if (posting) return fail(posting);
-  const current = context.issue.state.agent;
+  const state = context.issue.state;
+  const agentId = ctx.session.agent.id;
+  const rowOf = (sessionId: string | null) =>
+    holdsSessions(state)
+      ? state.agents.find((entry) => isSession(entry, agentId, sessionId))
+      : undefined;
+  const session = agentSessionOf(ctx, args, (id) => rowOf(id)?.tool);
+  if (isToolError(session)) return fail(session);
+  const note = str(args.note)?.trim().slice(0, 200) || null;
+  const { host = null, cwd = null } = ctx.session.origin ?? {};
+  const keepalive = ctx.session.keepalive === true;
   const at = now();
-  let action: Action | undefined;
-  if (args.working === true) {
-    const note = str(args.note)?.trim().slice(0, 200) || null;
-    if (
-      current?.agentId !== ctx.session.agent.id ||
-      (current.note ?? null) !== note
-    )
-      action = Issue.actions.setAgent({
-        agentId: ctx.session.agent.id,
-        note,
-        at,
-      });
-  } else if (current?.agentId === ctx.session.agent.id) {
-    // Only this agent's own marker: another agent may still be working.
-    action = Issue.actions.clearAgent({ at });
+  const live = <T extends Pick<AgentSessionRow, "state" | "updatedAt">>(
+    row: T | undefined,
+  ): row is T => row?.state === "WORKING" && !isStaleAt(row, at);
+  const due = (row: Pick<AgentSessionRow, "updatedAt">) =>
+    Date.parse(at) - Date.parse(row.updatedAt) >= AGENT_REFRESH_MS;
+  const actions: Action[] = [];
+  if (!holdsSessions(state)) {
+    // An issue still at Issue v1 holds one agent: its reducer stores the
+    // agent of SET_AGENT, since `at`, and drops the session; CLEAR_AGENT
+    // clears it.
+    const current = sessionsOf(state)[0];
+    const mine = current?.agentId === agentId ? current : undefined;
+    if (args.working === true) {
+      if (keepalive && !live(mine)) return fail(notWorking());
+      const kept = keepalive ? (mine?.note ?? null) : note;
+      if (!live(mine) || (mine.note ?? null) !== kept || due(mine))
+        actions.push(
+          Issue.actions.setAgent({ id: generateId(), agentId, note: kept, at }),
+        );
+    } else if (mine) {
+      // Only this agent's own marker: another agent may still be working.
+      actions.push(Issue.actions.clearAgent({ id: mine.id, at }));
+    }
+  } else {
+    const row = rowOf(session.sessionId);
+    if (args.working === true && keepalive) {
+      if (!live(row)) return fail(notWorking());
+      // The row's own fields: SET_AGENT replaces the note.
+      if (due(row))
+        actions.push(
+          Issue.actions.setAgent({
+            id: generateId(),
+            agentId,
+            sessionId: row.sessionId ?? null,
+            note: row.note ?? null,
+            tool: row.tool ?? null,
+            host: row.host ?? null,
+            cwd: row.cwd ?? null,
+            url: row.url ?? null,
+            at,
+          }),
+        );
+    } else if (args.working === true) {
+      const meta = { tool: session.tool, host, cwd, url: session.url };
+      const same =
+        live(row) &&
+        !due(row) &&
+        (row.note ?? null) === note &&
+        (Object.keys(meta) as (keyof typeof meta)[]).every(
+          (key) => meta[key] === null || (row[key] ?? null) === meta[key],
+        );
+      if (!same)
+        actions.push(
+          Issue.actions.setAgent({
+            id: generateId(),
+            agentId,
+            sessionId: session.sessionId,
+            note,
+            ...meta,
+            at,
+          }),
+        );
+    } else {
+      // Only this agent's own sessions: other agents may still be working.
+      // With no session id, every one of them finishes; with an id that
+      // names no working session, the one that never gave an id does. The
+      // bridge's finish ends only the session it names.
+      const working = state.agents.filter(
+        (entry) => entry.agentId === agentId && entry.state === "WORKING",
+      );
+      const named = row?.state === "WORKING" ? [row] : [];
+      const finished = keepalive
+        ? named
+        : session.sessionId === null
+          ? working
+          : named.length > 0
+            ? named
+            : working.filter((entry) => (entry.sessionId ?? null) === null);
+      for (const entry of finished)
+        actions.push(
+          Issue.actions.setAgent({
+            id: generateId(),
+            agentId,
+            sessionId: entry.sessionId ?? null,
+            state: "FINISHED",
+            ...(note !== null ? { note } : {}),
+            at,
+          }),
+        );
+    }
   }
-  if (!action)
+  if (actions.length === 0)
     return ok({
       issue: await summarize(ctx, context),
       applied: [],
@@ -1643,7 +1804,7 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
     ctx,
     "iy_issue_set_agent",
     args,
-    onDocument(context.issue.id, [action]),
+    onDocument(context.issue.id, actions),
     {
       extra: { issueId: context.issue.id },
     },

@@ -138,6 +138,8 @@ export const IssueRow = ph.object("IssueRow", {
     sortKey: ph.String(required),
     assignees: list(ph.ref(RowAssignee, required)),
     agentId: ph.OID(),
+    /** When the agent last reported; it reads finished 30 minutes after. */
+    agentUpdatedAt: ph.DateTime(),
     labelIds: list(ph.OID(required)),
     estimate: ph.Float(),
     startDate: calendarDate(),
@@ -934,6 +936,33 @@ export const OwnerDevice = ph.object("OwnerDevice", {
     clientVersion: ph.String(),
     registeredAt: ph.DateTime(required),
     revokedAt: ph.DateTime(),
+  },
+});
+
+export const BlockingDevice = ph.object("BlockingDevice", {
+  fields: {
+    switchboardKey: ph.String(required),
+    label: ph.String(required),
+    accountAddress: ph.EthereumAddress(required),
+    clientVersion: ph.String(),
+  },
+});
+
+export const PendingUpgrade = ph.object("PendingUpgrade", {
+  fields: {
+    documentType: ph.String(required),
+    toVersion: ph.Int(required),
+    release: ph.String(required),
+    documents: ph.Int(required),
+    failed: ph.Int(required),
+    blockingDevices: ph.list(ph.ref(BlockingDevice, required), required),
+  },
+});
+
+export const ForcedUpgrade = ph.object("ForcedUpgrade", {
+  fields: {
+    upgraded: ph.Int(required),
+    failed: ph.Int(required),
   },
 });
 

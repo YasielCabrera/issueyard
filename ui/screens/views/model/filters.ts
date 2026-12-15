@@ -24,7 +24,11 @@ import { cycleState } from "../../../../packages/planning/src/index.js";
 import type { IssueRow } from "../../../lib/index-api.js";
 import type { Scope } from "./groups.js";
 import { viewerClock } from "./query.js";
-import type { ProjectInfo, ViewsWorkspace } from "./workspace.js";
+import {
+  liveAgentOf,
+  type ProjectInfo,
+  type ViewsWorkspace,
+} from "./workspace.js";
 
 export type { FilterCondition, FilterField, FilterSet };
 export { EMPTY_FILTER_SET, FIELDS, resolveDay };
@@ -237,7 +241,7 @@ function matchRow(row: IssueRow, context: MatchContext): MatchRow {
       address: a.address?.toLowerCase() ?? null,
       githubLogin: a.githubLogin ?? null,
     })),
-    agentId: row.agentId ?? null,
+    agentId: liveAgentOf(row),
     createdBy: row.createdBy?.toLowerCase() ?? null,
     labels: row.labelIds.map((id) => ({
       id,

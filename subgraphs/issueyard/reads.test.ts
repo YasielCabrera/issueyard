@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
+import { applySetAgent } from "../../packages/agent-sessions/src/index.js";
 import * as reads from "./reads.js";
 
 let db: IRelationalDb | undefined;
@@ -611,6 +612,58 @@ describe("index reads", () => {
       ).rows.map((row) => row.key);
     expect(await keys("is_not", [bob])).toEqual(["IY-2", "IY-3"]);
     expect(await keys("is", ["me", null])).toEqual(["IY-2", "IY-3"]);
+  });
+
+  // AC 10-73
+  it("reads an agent with no report for 30 minutes as none, in rows, filters and groups", async () => {
+    const { store, docs, index, scope } = await seeded(2);
+    const ago = (minutes: number) =>
+      new Date(Date.now() - minutes * 60_000).toISOString();
+    const report = (id: string, at: string) => {
+      const input = { id: `r-${id}`, agentId: "agent-1", sessionId: id, at };
+      return docs.issueOp(
+        id,
+        "SET_AGENT",
+        (state) => void applySetAgent(state.agents as never, input),
+        { input, at },
+      );
+    };
+    await index.onOperations([report("t1", ago(5)), report("t2", ago(31))]);
+    const rows = (await reads.listIssues(store, scope, query(), { first: 50 }))
+      .rows;
+    expect(
+      rows.map((row) => [row.key, row.agentId, row.agentUpdatedAt]),
+    ).toEqual([
+      ["IY-1", "agent-1", expect.any(String)],
+      ["IY-2", null, null],
+    ]);
+    const filtered = await reads.listIssues(
+      store,
+      scope,
+      query({
+        filters: [
+          {
+            version: 1,
+            match: "all",
+            conditions: [
+              { id: "c", field: "agent", op: "is", values: ["agent-1"] },
+            ],
+          },
+        ],
+      }),
+      { first: 50 },
+    );
+    expect(filtered.rows.map((row) => row.key)).toEqual(["IY-1"]);
+    const groups = await reads.issueGroups(
+      store,
+      scope,
+      query({ group: "AGENT" }),
+      10,
+    );
+    expect(groups.map((g) => [g.key, g.count])).toEqual([
+      ["agent:agent-1", 1],
+      ["agent:none", 1],
+    ]);
   });
 
   // AC 06-19

@@ -47,6 +47,8 @@ import { bridgeBundle, setupScript } from "./bridge-setup.js";
 import { desktopDelegation, handleHostKey, hostRenown } from "./host-key.js";
 import { handleBackup } from "./desktop-backup.js";
 import { handleRestore } from "./desktop-restore.js";
+import { ModelUpgrades, upgradeStore } from "./upgrade-gate.js";
+import { sharing, sharingStarted } from "../../processors/sharing/index.js";
 import {
   agentLastUsed,
   tailnet,
@@ -769,6 +771,31 @@ export class IssueyardSubgraph extends Subgraph {
 
   private routes: ScopedRouteHandle[] = [];
 
+  /** The owner's model upgrades (15 "Upgrades and version skew"), from `onSetup`. */
+  upgrades: ModelUpgrades | undefined;
+
+  /** The workspaces whose `switchboard.appKey` is this Switchboard's key. */
+  async ownedWorkspaces(): Promise<OwnedWorkspace[]> {
+    const host = hostIdentity();
+    if (!host) return [];
+    const rows = await this.index()
+      .selectFrom("workspaces")
+      .select(["id", "drive_id"])
+      .execute();
+    const owned: OwnedWorkspace[] = [];
+    for (const row of rows) {
+      const document = await this.readClient.get(row.id).catch(() => undefined);
+      const workspace = ownedWorkspaceOf(
+        (document?.state as { global?: Partial<admin.WorkspaceState> })?.global,
+        host,
+        row.id,
+        row.drive_id,
+      );
+      if (workspace) owned.push(workspace);
+    }
+    return owned;
+  }
+
   /** Starts the process's one roster sync job, when the tables exist. */
   private startRosterSync(): void {
     const tables = this.documentPermissionService;
@@ -777,31 +804,10 @@ export class IssueyardSubgraph extends Subgraph {
     rosterSync?.job.stop();
     rosterSync?.unsubscribe();
     const read = this.readClient;
-    const index = () => this.index();
     const job = new RosterSync({
       tables,
       warn: (line) => console.warn(line),
-      async ownedWorkspaces() {
-        const host = hostIdentity();
-        if (!host) return [];
-        const rows = await index()
-          .selectFrom("workspaces")
-          .select(["id", "drive_id"])
-          .execute();
-        const owned: OwnedWorkspace[] = [];
-        for (const row of rows) {
-          const document = await read.get(row.id).catch(() => undefined);
-          const workspace = ownedWorkspaceOf(
-            (document?.state as { global?: Partial<admin.WorkspaceState> })
-              ?.global,
-            host,
-            row.id,
-            row.drive_id,
-          );
-          if (workspace) owned.push(workspace);
-        }
-        return owned;
-      },
+      ownedWorkspaces: () => this.ownedWorkspaces(),
       operations: (rosterId) => readRosterOperations(read, rosterId),
     });
     rosterSync = {
@@ -812,9 +818,33 @@ export class IssueyardSubgraph extends Subgraph {
     job.start();
   }
 
+  /** Starts this Switchboard's upgrade job; its first pass runs once it holds its identity. */
+  private startUpgrades(): void {
+    this.upgrades ??= new ModelUpgrades({
+      store: async () =>
+        hostIdentity() && sharingStarted()
+          ? upgradeStore({
+              botRead: this.readClient,
+              write: this.reactorClient.write,
+              index: this.index(),
+              db: await sharing(),
+            })
+          : undefined,
+      ownedWorkspaces: async () =>
+        (await this.ownedWorkspaces()).map((owned) => ({
+          workspaceId: owned.workspaceId,
+          rosterIds: Object.values(owned.rosters),
+        })),
+      info: (line) => console.info(line),
+      warn: (line) => console.warn(line),
+    });
+    this.upgrades.start();
+  }
+
   override onSetup(): Promise<void> {
     assertMinimumClientVersion();
     this.startRosterSync();
+    this.startUpgrades();
     watchSync(this);
     if (process.env.ISSUEYARD_DESKTOP !== "1") return Promise.resolve();
     const allowedOrigin = `http://127.0.0.1:${process.env.ISSUEYARD_CONNECT_PORT}`;
@@ -978,6 +1008,7 @@ export class IssueyardSubgraph extends Subgraph {
   }
 
   override onDisconnect(): Promise<void> {
+    this.upgrades?.stop();
     for (const route of this.routes.splice(0)) route.dispose();
     return Promise.resolve();
   }

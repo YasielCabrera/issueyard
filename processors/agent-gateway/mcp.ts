@@ -31,6 +31,7 @@ import { CLIENT_VERSION } from "../../packages/agent-client/src/version.js";
 import { denied, invalid, sentence, type ToolError } from "./errors.js";
 import { consumeSearch, consumeWrite, searchCost } from "./rate.js";
 import { accessName, grantDenial } from "./grants.js";
+import { KEEPALIVE_META, ORIGIN_META, originOf } from "./origin.js";
 import { finish, perform, type GatewayDeps, type Session } from "./tools.js";
 import { commitBatch } from "./writes.js";
 import { loadWorkspace, type WorkspaceRecord } from "./world.js";
@@ -138,6 +139,8 @@ function contextOf(meta: Record<string, unknown> | undefined) {
   return {
     projectHint: project,
     label,
+    origin: originOf(meta?.[ORIGIN_META]),
+    keepalive: meta?.[KEEPALIVE_META] === true,
     revisionId:
       typeof revisionId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(revisionId)
         ? revisionId

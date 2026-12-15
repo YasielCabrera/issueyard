@@ -6,6 +6,7 @@ import {
   GitPullRequest,
   Hourglass,
 } from "lucide-react";
+import { SessionsMark } from "../../components/agent-mark.js";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Identicon } from "../../components/identicon.js";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -17,6 +18,7 @@ import {
   memberName,
   projectById,
   issueKey,
+  rowSessions,
   type ViewsWorkspace,
 } from "./model/workspace.js";
 
@@ -68,6 +70,17 @@ export function KeyWithAncestors(props: {
       {row.parentChain.map((ancestor) => `${ancestor.key ?? "·"} › `).join("")}
       {issueKey(row, data)}
     </span>
+  );
+}
+
+/** The agents working on or finished with the issue (05 "Agent sessions"). */
+export function RowAgentMark(props: { row: IssueRow; data: ViewsWorkspace }) {
+  const { data } = props;
+  return (
+    <SessionsMark
+      sessions={rowSessions(data, props.row)}
+      label={(id) => data.agentLabels?.get(id) ?? null}
+    />
   );
 }
 

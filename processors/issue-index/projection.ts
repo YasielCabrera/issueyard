@@ -21,6 +21,11 @@ import {
   activityFor,
   type IssueFields,
 } from "../../packages/activity/src/index.js";
+import {
+  latestWorking,
+  sessionsOf,
+  type AgentSessionRow,
+} from "../../packages/agent-sessions/src/index.js";
 import { projectOperations } from "../../document-models/project/policy.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
 import { issueOperations } from "../../document-models/issue/policy.js";
@@ -118,7 +123,8 @@ export type IssueGlobal = {
   sortKey: string;
   priority: string;
   assignees: { address?: string | null; githubLogin?: string | null }[];
-  agent?: { agentId: string } | null;
+  agent?: { agentId: string; since: string; note?: string | null } | null;
+  agents?: AgentSessionRow[] | null;
   labelIds: string[];
   estimate?: number | null;
   startDate?: string | null;
@@ -539,6 +545,7 @@ export class Projection {
             .select(["key", "kind", "state"])
             .where("issue_id", "=", id)
             .execute(),
+          agents: storedSessions(before.agent_sessions),
         }
       : null;
     const isBot = signedByBot(signer, workspace.bot, at);
@@ -569,6 +576,7 @@ export class Projection {
     const creator = creatorOf(state, type, signer, isBot, at);
     if (agentId && type === "INIT_ISSUE") creator.created_by_kind = "AGENT";
     const key = state.number !== null ? `${project.key}-${state.number}` : null;
+    const agent = latestWorking(state, at);
     const values = {
       id,
       drive_id: driveId,
@@ -593,7 +601,12 @@ export class Projection {
       github_number: state.github?.number ?? null,
       github_state: state.github?.state ?? null,
       has_conflict: !!state.github?.conflict,
-      agent_id: state.agent?.agentId ?? null,
+      // The session working at the operation with the latest update stands
+      // for the issue's agent; readers take it as finished 30 minutes after
+      // its last report, so one that crashed earlier can't hide a live one.
+      agent_id: agent?.agentId ?? null,
+      agent_updated_at: agent?.updatedAt ?? null,
+      agent_sessions: JSON.stringify(sessionsOf(state)),
       archived_at: state.archivedAt ?? null,
       updated_at: activity || !before ? at : before.updated_at,
       comment_count: state.comments.filter((comment) => !comment.deletedAt)
@@ -1095,6 +1108,14 @@ export class Projection {
   }
 }
 
+/** The sessions an index row kept, for the next operation's activity. */
+function storedSessions(value: unknown): AgentSessionRow[] | undefined {
+  if (value == null) return undefined;
+  return (
+    typeof value === "string" ? JSON.parse(value) : value
+  ) as AgentSessionRow[];
+}
+
 function fieldsOf(state: IssueGlobal): IssueFields {
   return {
     projectId: state.projectId,
@@ -1113,6 +1134,7 @@ function fieldsOf(state: IssueGlobal): IssueFields {
     descriptionRevision: state.descriptionRevision,
     labelIds: state.labelIds,
     assignees: state.assignees,
+    agents: sessionsOf(state),
   };
 }
 

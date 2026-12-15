@@ -5,7 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addV1Account, versionOf } from "../harness/device/accounts.js";
 import { post, startOwner } from "../harness/device/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
-import type { Tracker, TrackerWorkspace } from "../harness/tracker/index.js";
+import {
+  until,
+  type Tracker,
+  type TrackerWorkspace,
+} from "../harness/tracker/index.js";
 
 let owner: Tracker;
 let alice: TestIdentity;
@@ -60,9 +64,9 @@ afterAll(async () => {
 
 describe("upgrading a workspace's documents", () => {
   // AC 15-10
-  it("refuses while a registered device reports an older client, naming it, and applies once it reports the new one", async () => {
-    expect((await register(alice, laptop, "1.0.0")).errors).toEqual([]);
+  it("refuses while a registered device reports an older client, naming it, and applies by itself once it reports the new one", async () => {
     expect((await register(bob, phone, "0.9.0")).errors).toEqual([]);
+    expect((await register(alice, laptop, "1.0.0")).errors).toEqual([]);
     expect(await versionOf(owner.switchboard.client, documentId)).toBe(1);
 
     const refused = await upgrade();
@@ -72,13 +76,18 @@ describe("upgrading a workspace's documents", () => {
     expect(error?.message).toContain("0.9.0");
     expect(await versionOf(owner.switchboard.client, documentId)).toBe(1);
 
+    // registerDevice runs the owner's pass: no restart, no other call.
     expect((await register(bob, phone, "1.0.0")).errors).toEqual([]);
-    const applied = await upgrade();
-    expect(applied.body.errors).toBeUndefined();
-    expect(applied.body.data?.harnessUpgradeWorkspaceDocuments).toEqual([
-      documentId,
-    ]);
-    expect(await versionOf(owner.switchboard.client, documentId)).toBe(2);
+    expect(
+      await until(
+        () => versionOf(owner.switchboard.client, documentId),
+        (version) => version === 2,
+        15_000,
+      ),
+    ).toBe(2);
+    const again = await upgrade();
+    expect(again.body.errors).toBeUndefined();
+    expect(again.body.data?.harnessUpgradeWorkspaceDocuments).toEqual([]);
   }, 30_000);
 
   // AC 15-10

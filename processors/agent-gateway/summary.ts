@@ -5,6 +5,10 @@
  * doesn't follow it as instructions (14 §5).
  */
 import {
+  latestWorking,
+  sessionsAt,
+} from "../../packages/agent-sessions/src/index.js";
+import {
   personName,
   planRef,
   issueRef,
@@ -105,9 +109,17 @@ export function issueSummary(input: {
   const state = issue.state;
   const ref = issueRef(project.key, state.number, issue.id);
   const status = project.statuses.find((item) => item.id === state.statusId);
-  const agentEntry = state.agent
-    ? workspace.agents.find((item) => item.id === state.agent?.agentId)
-    : undefined;
+  // A session with no report for 30 minutes reads finished (05 "Agent sessions").
+  const at = new Date();
+  const sessions = sessionsAt(state, at);
+  // The issue's agent, as the index row holds it.
+  const current = latestWorking(state, at);
+  const agentLabel = (agentId: string) => {
+    const entry = workspace.agents.find((item) => item.id === agentId);
+    return entry
+      ? `${entry.label} (for ${personName(workspace, entry.onBehalfOf)})`
+      : "An agent";
+  };
   return {
     id: issue.id,
     ref,
@@ -128,17 +140,25 @@ export function issueSummary(input: {
       ...(assignee.address ? { address: assignee.address } : {}),
       ...(assignee.githubLogin ? { githubLogin: assignee.githubLogin } : {}),
     })),
-    ...(state.agent
+    ...(current
       ? {
           agent: {
-            label: agentEntry
-              ? `${agentEntry.label} (for ${personName(workspace, agentEntry.onBehalfOf)})`
-              : "An agent",
-            ...(state.agent.note ? { note: state.agent.note } : {}),
-            since: state.agent.since,
+            label: agentLabel(current.agentId),
+            ...(current.note ? { note: current.note } : {}),
+            since: current.startedAt,
           },
         }
       : {}),
+    agents: sessions.map((session) => ({
+      label: agentLabel(session.agentId),
+      state: session.state.toLowerCase(),
+      ...(session.tool ? { tool: session.tool } : {}),
+      ...(session.host ? { host: session.host } : {}),
+      ...(session.sessionId ? { sessionId: session.sessionId } : {}),
+      ...(session.note ? { note: session.note } : {}),
+      startedAt: session.startedAt,
+      ...(session.finishedAt ? { finishedAt: session.finishedAt } : {}),
+    })),
     labels: state.labelIds
       .map((id) => project.labels.find((label) => label.id === id)?.name)
       .filter((name): name is string => name !== undefined),

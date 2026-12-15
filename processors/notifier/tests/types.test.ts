@@ -79,7 +79,7 @@ describe("what each type stores", () => {
       ALICE,
     );
     await w.issue(
-      w.actions.issue.setAgent({ agentId: "agent-1", at: AT }),
+      w.actions.issue.setAgent({ id: "row-1", agentId: "agent-1", at: AT }),
       ALICE,
       AGENT_KEY,
     );
@@ -180,7 +180,7 @@ describe("what each type stores", () => {
     await w.create(ALICE);
     await w.comment("c1", "[@Claude Code](mention:agent:agent-1)", BOB);
     await w.issue(
-      w.actions.issue.setAgent({ agentId: "agent-1", at: AT }),
+      w.actions.issue.setAgent({ id: "row-1", agentId: "agent-1", at: AT }),
       ALICE,
       AGENT_KEY,
     );

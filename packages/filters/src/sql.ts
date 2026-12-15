@@ -9,8 +9,10 @@ import {
   sql,
   type Expression,
   type ExpressionBuilder,
+  type RawBuilder,
   type SqlBool,
 } from "kysely";
+import { SESSION_LIVE_MS } from "../../agent-sessions/src/index.js";
 import { FIELDS, type FilterCondition, type FilterSet } from "./schema.js";
 
 /** The index columns the builder reads, a structural subset of the `issue-index` schema. */
@@ -22,6 +24,7 @@ export interface FilterDB {
     status_category: string;
     priority: string;
     agent_id: string | null;
+    agent_updated_at: Date | null;
     created_by: string | null;
     created_by_kind: string;
     cycle_id: string | null;
@@ -86,6 +89,12 @@ export type FilterContext = {
    * it every indexed initiative counts as readable.
    */
   readableInitiatives?: Expression<SqlBool>;
+  /**
+   * When the query runs. With it, an agent with no report in the 30
+   * minutes before counts as none (05 "Agent sessions"); the matcher's
+   * row carries the agent working now instead.
+   */
+  now?: Date;
   /** Features on in at least one project in scope; a condition on a disabled feature is ignored. */
   features: {
     cycles: boolean;
@@ -117,6 +126,18 @@ export function effective(
     return false;
   if (available === "sub-issues" && !context.features.subIssues) return false;
   return NEEDS_NO_VALUES.has(condition.op) || condition.values.length > 0;
+}
+
+/**
+ * The issue's agent while it reported in the 30 minutes before `now`, else
+ * null (05 "Agent sessions"). A row from before `agent_updated_at` reads its
+ * own update time.
+ */
+export function liveAgentId(now: Date): RawBuilder<string | null> {
+  const since = new Date(now.getTime() - SESSION_LIVE_MS).toISOString();
+  return sql<
+    string | null
+  >`case when coalesce(${sql.ref("issues.agent_updated_at")}, ${sql.ref("issues.updated_at")}) >= cast(${since} as timestamptz) then ${sql.ref("issues.agent_id")} end`;
 }
 
 /** Resolves `today`, `today+N`, `today-N` against the viewer's date. */
@@ -318,7 +339,8 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
     case "agent": {
       // `mine` needs the agents table of M4; until then it matches no issue.
       const ids = values.filter((v) => v !== "mine");
-      return setOp(eb, c.op, scalarIs(eb, t("agent_id"), ids));
+      const agent = context.now ? liveAgentId(context.now) : t("agent_id");
+      return setOp(eb, c.op, scalarIs(eb, agent, ids));
     }
     case "creator": {
       const parts: Bool[] = [];

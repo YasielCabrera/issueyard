@@ -2,7 +2,7 @@
 // drop", "Selection and bulk edit"): one plan per issue, with the actions
 // that undo it. A plan's actions are one undo unit.
 import type { Action } from "document-model";
-import { IssueV1 } from "../../../../document-models/index.js";
+import { IssueV2 } from "../../../../document-models/index.js";
 import type { Priority, IssueRow } from "../../../lib/index-api.js";
 import type { GroupBy } from "./display.js";
 import { mergeKey, projectById, type ViewsWorkspace } from "./workspace.js";
@@ -23,7 +23,7 @@ export type Refusal =
   | { kind: "notDroppable" };
 export type EditPlan = { edits: IssueEdit[]; skipped: Skipped[] };
 
-const actions = IssueV1.actions;
+const actions = IssueV2.actions;
 const now = () => new Date().toISOString();
 const valueOf = (key: string) => key.slice(key.indexOf(":") + 1);
 

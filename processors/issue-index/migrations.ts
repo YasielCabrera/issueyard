@@ -1,4 +1,5 @@
 import type { IRelationalDb } from "@powerhousedao/reactor-browser";
+import { namespaceSchemaOf } from "@powerhousedao/shared/processors";
 import { sql } from "kysely";
 import { probeFullText } from "./full-text.js";
 
@@ -158,6 +159,8 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("github_state", "text")
     .addColumn("has_conflict", "boolean", (col) => col.notNull())
     .addColumn("agent_id", ID)
+    .addColumn("agent_updated_at", "timestamptz")
+    .addColumn("agent_sessions", "jsonb")
     .addColumn("archived_at", "timestamptz")
     .addColumn("created_at", "timestamptz", (col) => col.notNull())
     .addColumn("created_by", "text")
@@ -172,6 +175,15 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     )
     .ifNotExists()
     .execute();
+  // An index from before agent sessions read stale (05 "Agent sessions").
+  const schema = namespaceSchemaOf(db as never);
+  const issues = sql.table(schema ? `${schema}.issues` : "issues");
+  await sql`alter table ${issues} add column if not exists agent_updated_at timestamptz`.execute(
+    db as never,
+  );
+  await sql`alter table ${issues} add column if not exists agent_sessions jsonb`.execute(
+    db as never,
+  );
   await db.schema
     .createIndex("issues_project_idx")
     .on("issues")

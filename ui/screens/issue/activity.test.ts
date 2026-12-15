@@ -179,3 +179,105 @@ describe("GitHub entries", () => {
     expect(entries.filter((entry) => entry.family === "github")).toEqual([]);
   });
 });
+
+describe("agent session entries (05 Agent sessions)", () => {
+  const AGENT_AT = Date.parse("2026-12-14T10:00:00.000Z");
+  const time = (minute: number) =>
+    new Date(AGENT_AT + minute * 60_000).toISOString();
+  let index = 0;
+  const op = (type: string, input: Record<string, unknown>): Operation => ({
+    index: index++,
+    timestampUtcMs: input.at as string,
+    action: { id: `op-${index}`, type, input },
+  });
+  const set = (minute: number, input: Record<string, unknown>) =>
+    op("SET_AGENT", { agentId: "agent-1", at: time(minute), ...input });
+  const agentLines = (operations: Operation[]) =>
+    activityEntries(operations, names)
+      .filter((entry) => entry.family === "agents")
+      .map((entry) => [
+        entry.verb,
+        entry.values.agentId,
+        entry.values.sessionId,
+      ]);
+
+  it("reads an update of a working session as working, not a second start", () => {
+    expect(
+      agentLines([
+        set(0, { id: "r1", sessionId: "s-1" }),
+        set(5, { id: "x", sessionId: "s-1", note: "tests" }),
+        set(6, { id: "x", sessionId: "s-1", state: "FINISHED" }),
+        set(7, { id: "x", sessionId: "s-1" }),
+        // Quiet for a day: the session read finished, and its next report
+        // resumes it rather than starting it again.
+        set(7 + 24 * 60 + 1, { id: "x", sessionId: "s-1", note: "back" }),
+      ]).map(([verb]) => verb),
+    ).toEqual([
+      "agentStarted",
+      "agentWorking",
+      "agentFinished",
+      "agentStarted",
+      "agentWorking",
+    ]);
+  });
+
+  it("adds no entry for a report that changes nothing, or a finish that finishes nothing", () => {
+    expect(
+      agentLines([
+        set(0, { id: "r1", sessionId: "s-1", note: "tests" }),
+        // The bridge's keepalive repeats the session as it stands.
+        set(10, { id: "x", sessionId: "s-1", note: "tests" }),
+        set(11, { id: "x", sessionId: "s-1", state: "FINISHED" }),
+        set(12, { id: "x", sessionId: "s-1", state: "FINISHED" }),
+        set(13, { id: "x", sessionId: "s-2", state: "FINISHED" }),
+      ]).map(([verb]) => verb),
+    ).toEqual(["agentStarted", "agentFinished"]);
+  });
+
+  it("names the agent when an Issue v1 agent is cleared as agent-v1, or with no id", () => {
+    expect(
+      agentLines([
+        set(0, { note: "v1, no id" }),
+        set(1, { id: "x", agentId: "agent-2" }),
+        op("CLEAR_AGENT", { id: "agent-v1", at: time(2) }),
+        set(3, { agentId: "agent-3" }),
+        op("CLEAR_AGENT", { at: time(4) }),
+      ]),
+    ).toEqual([
+      ["agentStarted", "agent-1", ""],
+      ["agentStarted", "agent-2", ""],
+      ["agentStopped", "agent-2", ""],
+      ["agentStarted", "agent-3", ""],
+      ["agentStopped", "agent-3", ""],
+    ]);
+  });
+
+  it("names the session the upgraded agent took over when agent-v1 is cleared", () => {
+    expect(
+      agentLines([
+        set(0, { id: "x" }),
+        set(1, { id: "y", sessionId: "s-1" }),
+        op("CLEAR_AGENT", { id: "agent-v1", at: time(2) }),
+      ]),
+    ).toEqual([
+      ["agentStarted", "agent-1", ""],
+      ["agentWorking", "agent-1", "s-1"],
+      ["agentStopped", "agent-1", "s-1"],
+    ]);
+  });
+
+  it("names a session cleared after the cap dropped its earlier row", () => {
+    const operations = Array.from({ length: 21 }, (_, i) =>
+      set(i, { id: `r${i}`, sessionId: `s-${i}` }),
+    );
+    // r0 went over the cap; s-0's next report gets a new row.
+    operations.push(
+      set(30, { id: "again", sessionId: "s-0" }),
+      op("CLEAR_AGENT", { id: "again", at: time(31) }),
+    );
+    expect(agentLines(operations).slice(-2)).toEqual([
+      ["agentStarted", "agent-1", "s-0"],
+      ["agentStopped", "agent-1", "s-0"],
+    ]);
+  });
+});

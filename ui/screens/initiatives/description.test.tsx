@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InitiativeV1 } from "../../../document-models/index.js";
 import type { Dispatch } from "../../lib/dispatch.js";
 import { t } from "../../strings/index.js";
+import { pinClock } from "../testing/clock.js";
 import { ALICE, BOB, signed } from "../testing/documents.js";
 import { journal } from "../issue/journal.js";
 import { InitiativeDescription } from "./description.js";
@@ -20,6 +21,7 @@ import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 const AT = "2026-12-01T10:00:00.000Z";
 const { actions, reducer, utils } = InitiativeV1;
 
+pinClock();
 beforeEach(() => journal.reset());
 afterEach(cleanup);
 

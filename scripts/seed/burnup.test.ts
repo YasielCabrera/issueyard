@@ -3,7 +3,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectV1 } from "../../document-models/project/index.js";
 import { projectPolicy } from "../../document-models/project/policy.js";
-import { IssueV1 } from "../../document-models/issue/index.js";
+import { IssueV2 } from "../../document-models/issue/index.js";
 import { issuePolicy } from "../../document-models/issue/policy.js";
 import { forecast } from "../../packages/planning/src/forecast.js";
 import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
@@ -131,7 +131,7 @@ describe("burn-up fixtures", () => {
     const issueIds: { id: string; projectId: string }[] = [];
     for (let n = 0; n < 12; n += 1) {
       const id = `t${n}`;
-      const init = IssueV1.actions.initIssue({
+      const init = IssueV2.actions.initIssue({
         projectId: "p1",
         title: `Issue ${n}`,
         description: "",
@@ -145,9 +145,9 @@ describe("burn-up fixtures", () => {
       born(
         id,
         "issueyard/issue",
-        IssueV1.reducer,
+        IssueV2.reducer,
         issuePolicy(ROSTERS, BOT_ADDRESS),
-        IssueV1.reducer(IssueV1.utils.createDocument(), {
+        IssueV2.reducer(IssueV2.utils.createDocument(), {
           ...init,
           context: {
             signer: {

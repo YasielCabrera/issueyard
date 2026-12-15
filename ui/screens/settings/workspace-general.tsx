@@ -24,7 +24,9 @@ import {
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { MoveWorkspaceSection } from "./move-workspace-section.js";
+import { useOwnerIndexApi, type OwnerIndexApi } from "./owner-index-api.js";
 import { DeleteWorkspaceGroup } from "./workspace-exit.js";
+import { WorkspaceUpgradesGroup } from "./workspace-upgrades.js";
 import { t } from "../../strings/index.js";
 import {
   SettingsGroup,
@@ -46,6 +48,7 @@ export function WorkspaceGeneralRoute() {
       role={role}
       dispatch={dispatch}
       api={useIndexApi()}
+      owner={useOwnerIndexApi(workspace)}
       onGone={() => void navigate({ to: "/" })}
     />
   );
@@ -62,6 +65,8 @@ export function WorkspaceGeneral(props: {
   role: Role | null;
   dispatch: Dispatch<WorkspaceAction>;
   api?: IndexApi;
+  /** The workspace's owner, which holds its upgrades. */
+  owner?: OwnerIndexApi;
   onGone?: () => void;
 }) {
   const { save, state } = useSaveState();
@@ -213,6 +218,13 @@ export function WorkspaceGeneral(props: {
           </SettingsRow>
         )}
       </SettingsGroup>
+      {props.owner && (
+        <WorkspaceUpgradesGroup
+          workspace={props.workspace}
+          role={props.role}
+          owner={props.owner}
+        />
+      )}
       <MoveWorkspaceSection workspace={props.workspace} role={props.role} />
       <DeleteWorkspaceGroup
         api={props.api}

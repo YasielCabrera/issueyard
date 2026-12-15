@@ -12,6 +12,7 @@ import type { ManyEntry } from "../../packages/agent-client/src/many.js";
 import { denied, invalid, toolError, type ToolError } from "./errors.js";
 import { refOfIssue, refPending } from "./external-refs.js";
 import { indexLag } from "./lag.js";
+import type { Origin } from "./origin.js";
 import { planTool, planResult } from "./plan-tools.js";
 import { planningOf } from "./planning.js";
 import type { DB } from "./schema.js";
@@ -61,8 +62,12 @@ export type Session = {
   /** From `_meta["issueyard/context"]`: defaults and labels, never permissions. */
   projectHint?: string;
   label?: string;
+  /** From `_meta["issueyard/origin"]`: where the agent runs, as the bridge reports it. */
+  origin?: Origin;
   /** The fresh `revisionId` the bridge adds to a content change. */
   revisionId?: string;
+  /** From `_meta["issueyard/keepalive"]`: the bridge keeps a working session live. */
+  keepalive?: boolean;
   /** The call's own `Authorization` header, which reserves uploads as the agent. */
   bearer?: string;
 };

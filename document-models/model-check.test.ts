@@ -93,6 +93,7 @@ describe("ph model check", () => {
         ...MODELS.map((type) => `${type}@1`),
         "issueyard/account@2",
         "issueyard/account@3",
+        "issueyard/issue@2",
       ].sort(),
     );
   });

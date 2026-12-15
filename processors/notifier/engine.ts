@@ -18,6 +18,13 @@ import {
   type NotificationType,
   type RecipientActor,
 } from "../../packages/notify/src/index.js";
+import {
+  holdsSessions,
+  isSession,
+  sessionsOf,
+  workingSessions,
+  type AgentSessionRow,
+} from "../../packages/agent-sessions/src/index.js";
 import { planOperations } from "../../document-models/plan/policy.js";
 import { projectOperations } from "../../document-models/project/policy.js";
 import { issueOperations } from "../../document-models/issue/policy.js";
@@ -119,7 +126,8 @@ type IssueState = {
   description: string;
   createdBy?: Actor;
   assignees: { address?: string | null }[];
-  agent?: { agentId: string } | null;
+  agent?: { agentId: string; since: string; note?: string | null } | null;
+  agents?: AgentSessionRow[] | null;
   comments: CommentState[];
   watchers: { address: string; subscribed: boolean }[];
   github?: { conflict?: { fields: string[] } | null } | null;
@@ -868,16 +876,20 @@ export class NotifierEngine {
           },
         };
       }
-      if (
-        type === "SET_AGENT" &&
-        state.agent &&
-        state.agent.agentId !== before?.agent_id
-      ) {
+      const started =
+        type === "SET_AGENT"
+          ? agentStarted(state, input, before?.agent_id ?? null)
+          : null;
+      if (started) {
         for (const address of [...watchers(), ...assignees])
           draft.candidates.push({ address, type: "agent_started" });
         draft.details.agent_started = {
           issue_id: issueId,
-          payload: { agentId: state.agent.agentId },
+          payload: {
+            agentId: started.agentId,
+            ...(started.sessionId ? { sessionId: started.sessionId } : {}),
+            ...(started.note ? { note: started.note } : {}),
+          },
         };
       }
       if (type === "SET_CONFLICT" && state.github?.conflict) {
@@ -928,6 +940,12 @@ export class NotifierEngine {
       }
     }
 
+    // The agent stored working, however long it went without a report:
+    // agentStarted compares an Issue v1's next agent with it, and an agent
+    // that reports again after going quiet resumes rather than starts.
+    const agentId =
+      sessionsOf(state).find((session) => session.state === "WORKING")
+        ?.agentId ?? null;
     await this.tell(
       draft,
       readers,
@@ -942,7 +960,7 @@ export class NotifierEngine {
                 project_id: state.projectId,
                 status_id: state.statusId,
                 assignees: assignees as never,
-                agent_id: state.agent?.agentId ?? null,
+                agent_id: agentId,
                 watchers: [] as never,
                 head_index: entry.operation.index,
               })
@@ -951,7 +969,7 @@ export class NotifierEngine {
                   project_id: state.projectId,
                   status_id: state.statusId,
                   assignees: assignees as never,
-                  agent_id: state.agent?.agentId ?? null,
+                  agent_id: agentId,
                   head_index: entry.operation.index,
                 }),
               )
@@ -1299,4 +1317,33 @@ export class NotifierEngine {
     };
     await this.tell(draft, readers, undefined, undefined, true);
   }
+}
+
+/**
+ * The session an issue's `SET_AGENT` started for an agent that wasn't
+ * working on it (11 "Event types", `agent_started`), or null. On Issue v2
+ * that is a session working since the operation's `at` whose agent has no
+ * other session working at `at`; on Issue v1, an agent other than the one before.
+ */
+export function agentStarted(
+  state: Pick<IssueState, "agent" | "agents">,
+  input: Record<string, unknown>,
+  agentBefore: string | null,
+): AgentSessionRow | null {
+  if (!holdsSessions(state)) {
+    const current = sessionsOf(state)[0];
+    return current && current.agentId !== agentBefore ? current : null;
+  }
+  if (input.state === "FINISHED" || typeof input.at !== "string") return null;
+  // A session with no report for 30 minutes no longer counts as working.
+  const working = workingSessions(state, input.at);
+  const row = working.find((session) =>
+    isSession(session, input.agentId, input.sessionId),
+  );
+  if (!row || row.startedAt !== input.at) return null;
+  return working.some(
+    (session) => session !== row && session.agentId === row.agentId,
+  )
+    ? null
+    : row;
 }

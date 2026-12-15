@@ -4,6 +4,7 @@
  * is a stdio MCP server for one of them, which any MCP client starts, and
  * offers `iy_pair` while the machine isn't paired for it.
  */
+import { constants } from "node:os";
 import { resolve } from "node:path";
 import {
   AgentClient,
@@ -26,7 +27,8 @@ import {
 } from "./flow.js";
 import { CLIENTS, install, isClient } from "./install.js";
 import { PairingTools } from "./pairing-tools.js";
-import { clientTools, serveStdio } from "./serve.js";
+import { FINISH_WAIT_MS } from "./keepalive.js";
+import { clientTools, serveStdio, type ToolSource } from "./serve.js";
 
 type Flags = Record<string, string | true>;
 /** Every value of a flag given more than once, such as `--attachment-dir`. */
@@ -282,7 +284,7 @@ async function serve(
     process.stderr.write(
       `${reason} Serving iy_pair, which pairs this machine with ${server}.\n`,
     );
-    await serveStdio(
+    await serveUntilSignal(
       new PairingTools({
         server,
         options,
@@ -325,8 +327,34 @@ async function serve(
     found.workspace,
     settings,
   );
-  await serveStdio(clientTools(client, context));
+  await serveUntilSignal(clientTools(client, context));
   return 0;
+}
+
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
+/**
+ * Serves stdio until the client closes it or a signal stops the bridge.
+ * Either way the bridge then finishes the sessions it keeps (10 "Agent
+ * sessions"). After a signal it starts the finish at once, without waiting
+ * for running calls, and exits at the latest 2 seconds after the finish's
+ * own wait ends.
+ */
+async function serveUntilSignal(source: ToolSource): Promise<void> {
+  const stop = new AbortController();
+  let caught: (typeof SIGNALS)[number] | undefined;
+  const onSignal = (signal: (typeof SIGNALS)[number]) => {
+    caught = signal;
+    stop.abort();
+    setTimeout(
+      () => process.exit(128 + constants.signals[signal]),
+      FINISH_WAIT_MS + 2_000,
+    ).unref();
+  };
+  for (const signal of SIGNALS) process.once(signal, onSignal);
+  await serveStdio(source, { signal: stop.signal });
+  for (const signal of SIGNALS) process.off(signal, onSignal);
+  if (caught) process.exit(128 + constants.signals[caught]);
 }
 
 export async function main(argv: string[]): Promise<number> {
