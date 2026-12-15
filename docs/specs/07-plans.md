@@ -292,7 +292,7 @@ A thread card shows the quote, or the source excerpt for a whole-block or quote-
 
 ## Plans on the issue
 
-The issue page's Plans section ([05](05-issues.md)) lists plans by number: `P1`, title, Draft or Ready badge, open comment count and last update. Archived plans sit behind "Show archived (2)". Buttons: **New plan** and **Ask agent to plan**, which copies an agent prompt that asks for a plan of this issue ([05](05-issues.md#copy-actions)). Issue cards and rows show `plan_count` and `open_plan_comment_count` from the index.
+The issue page's Plans section ([05](05-issues.md#issue-detail-layout)) comes right after the description and lists plans by number in one card: `P1`, the full title, then Draft or Ready badge, open comment count and last update. Archived plans sit behind "Show archived (2)". Buttons in the heading: **New plan** and **Ask agent to plan**, which copies an agent prompt that asks for a plan of this issue ([05](05-issues.md#copy-actions)). With no plans, members see "No plan yet" with both buttons in a dashed box; guests see no section. Issue cards and rows show `plan_count` and `open_plan_comment_count` from the index.
 
 Creating or editing a plan never changes the issue's `descriptionRevision`, so an agent saving a plan can't interrupt someone's description autosave.
 

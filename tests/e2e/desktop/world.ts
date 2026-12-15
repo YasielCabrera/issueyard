@@ -58,6 +58,8 @@ export type WorldSpec = {
   projects: ProjectSeed[];
   /** BLOCKS relations, by issue title. */
   blocks?: { blocker: string; blocked: string }[];
+  /** RELATES relations, stored on `from`, by issue title. */
+  relates?: { from: string; to: string }[];
 };
 
 export type SeededProject = {
@@ -238,6 +240,15 @@ export async function seedWorld(
         id: generateId(),
         kind: "BLOCKS",
         targetIssueId: issues[blocked].id,
+        at: at(),
+      } as never),
+    ]);
+  for (const { from, to } of spec.relates ?? [])
+    await executeInConnect(page, issues[from].id, [
+      Issue.actions.addRelation({
+        id: generateId(),
+        kind: "RELATES",
+        targetIssueId: issues[to].id,
         at: at(),
       } as never),
     ]);

@@ -61,12 +61,7 @@ import {
 import { agentPrompt } from "./copy-text.js";
 import { plansOfIssue } from "../plan/documents.js";
 import { planRef } from "../plan/model.js";
-import {
-  askAgentToPlan,
-  PlansSection,
-  plansUsing,
-  useNewPlan,
-} from "../plan/section.js";
+import { PlansSection, plansUsing } from "../plan/section.js";
 import {
   DescriptionEditor,
   type DescriptionHandle,
@@ -183,7 +178,6 @@ function IssueDetailBody(props: DetailProps) {
   const state = scope.issue.state.global;
   const key = keyOf(scope, scope.issue);
   const issuePlans = plansOfIssue(scope.plans, scope.issue.header.id);
-  const newPlan = useNewPlan(scope);
   const provisional = state.number == null;
   const slug = scope.slug;
   const subIssues = scope.project?.state.global.features.subIssues ?? true;
@@ -481,6 +475,57 @@ function IssueDetailBody(props: DetailProps) {
     />
   );
 
+  /* Each child renders nothing while empty, so a rule sits only between
+     groups that show. */
+  const connections = (
+    <div className="flex flex-col gap-4 [&>*+*]:border-t [&>*+*]:pt-4">
+      <SubIssuesSection
+        scope={scope}
+        onCreate={() =>
+          props.onCreateRelated?.({ parentId: scope.issue.header.id })
+        }
+        onAddExisting={() => setDialog("existing")}
+      />
+      <RelationsSection
+        scope={scope}
+        edit={edit}
+        onAdd={() => setDialog("relation")}
+        onCreateRelated={() =>
+          props.onCreateRelated?.({ relatedTo: scope.issue.header.id })
+        }
+      />
+      <LinksSection scope={scope} edit={edit} onAdd={() => setDialog("link")} />
+      <AttachmentsSection
+        documentId={scope.issue.header.id}
+        attachments={state.attachments}
+        editable={can.edit}
+        onAddToDescription={
+          can.editText
+            ? (markdown) => description.current?.append(markdown) ?? false
+            : undefined
+        }
+        usedBy={(a) => {
+          const [plan] = plansUsing(issuePlans, a.ref);
+          return plan
+            ? planRef(key, plan.state.global.number, plan.header.id)
+            : undefined;
+        }}
+        onRemove={(a) =>
+          void edit.edit(Issue.actions.removeAttachment({ id: a.id, at: at() }))
+        }
+      />
+      <StatusHistorySection
+        issueId={scope.issue.header.id}
+        workspaceId={scope.workspace.header.id}
+      />
+      <IssueCycleHistory
+        issueId={scope.issue.header.id}
+        workspaceId={scope.workspace.header.id}
+        projectId={state.projectId}
+      />
+    </div>
+  );
+
   return (
     <PushStateContext.Provider value={{ state: pushState, reload: reloadPush }}>
       <div
@@ -517,6 +562,7 @@ function IssueDetailBody(props: DetailProps) {
                   .catch(() => undefined)
               }
             />
+            {!props.wide && properties("pills")}
             <DescriptionEditor
               issue={scope.issue}
               dispatch={scope.dispatch}
@@ -528,7 +574,7 @@ function IssueDetailBody(props: DetailProps) {
             />
             {can.edit && (
               <div
-                className="-ms-2.5 flex flex-wrap gap-1"
+                className="-ms-2.5 -mt-4 flex flex-wrap gap-1"
                 aria-label={t("issue.addBar")}
               >
                 <input
@@ -546,6 +592,7 @@ function IssueDetailBody(props: DetailProps) {
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="text-muted-foreground"
                   disabled={!service.available}
                   title={
                     service.available
@@ -560,7 +607,11 @@ function IssueDetailBody(props: DetailProps) {
                 {subIssues && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground"
+                      >
                         <Plus aria-hidden />
                         {t("issue.add.subIssue")}
                       </Button>
@@ -581,99 +632,18 @@ function IssueDetailBody(props: DetailProps) {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                      <Plus aria-hidden />
-                      {t("issue.add.relation")}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuItem onSelect={() => setDialog("relation")}>
-                      {t("issue.relation.add")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        props.onCreateRelated?.({
-                          relatedTo: scope.issue.header.id,
-                        })
-                      }
-                    >
-                      {t("issue.relation.createRelated")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDialog("link")}
-                >
-                  <Link2 aria-hidden />
-                  {t("issue.add.link")}
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                      <Plus aria-hidden />
-                      {t("plan.add")}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuItem onSelect={newPlan}>
-                      {t("plan.new")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => askAgentToPlan(key)}>
-                      {t("plan.askAgent")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
               </div>
             )}
-            {!props.wide && properties("pills")}
-            <SubIssuesSection
-              scope={scope}
-              onCreate={() =>
-                props.onCreateRelated?.({ parentId: scope.issue.header.id })
-              }
-              onAddExisting={() => setDialog("existing")}
-            />
-            <RelationsSection scope={scope} edit={edit} />
-            <LinksSection scope={scope} edit={edit} />
             <PlansSection
               scope={scope}
               context={context}
               container={props.container}
             />
-            <AttachmentsSection
-              documentId={scope.issue.header.id}
-              attachments={state.attachments}
-              editable={can.edit}
-              onAddToDescription={
-                can.editText
-                  ? (markdown) => description.current?.append(markdown) ?? false
-                  : undefined
-              }
-              usedBy={(a) => {
-                const [plan] = plansUsing(issuePlans, a.ref);
-                return plan
-                  ? planRef(key, plan.state.global.number, plan.header.id)
-                  : undefined;
-              }}
-              onRemove={(a) =>
-                void edit.edit(
-                  Issue.actions.removeAttachment({ id: a.id, at: at() }),
-                )
-              }
-            />
-            <StatusHistorySection
-              issueId={scope.issue.header.id}
-              workspaceId={scope.workspace.header.id}
-            />
-            <IssueCycleHistory
-              issueId={scope.issue.header.id}
-              workspaceId={scope.workspace.header.id}
-              projectId={state.projectId}
-            />
+            {!props.wide && (
+              <div className="rounded-lg border p-4 has-[>div:empty]:hidden">
+                {connections}
+              </div>
+            )}
             <ActivityView
               scope={scope}
               edit={edit}
@@ -687,9 +657,12 @@ function IssueDetailBody(props: DetailProps) {
           {props.wide && (
             <aside
               data-slot="issue-properties"
-              className="sticky top-16 w-[340px] shrink-0"
+              className="flex w-[340px] shrink-0 flex-col gap-4"
             >
               {properties("rows")}
+              <div className="border-t pt-4 has-[>div:empty]:hidden">
+                {connections}
+              </div>
             </aside>
           )}
         </div>

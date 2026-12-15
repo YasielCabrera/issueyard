@@ -1,5 +1,7 @@
 import { Issue } from "document-models/issue";
 import {
+  ArrowRightLeft,
+  Ban,
   Check,
   Copy,
   ExternalLink,
@@ -7,16 +9,25 @@ import {
   GitPullRequest,
   Globe,
   CircleDot,
+  Link2,
+  ListTree,
   Plus,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../lib/utils.js";
 import { toast } from "sonner";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import { StatusIcon } from "../../components/status-icon.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu.js";
 import {
   Dialog,
   DialogContent,
@@ -63,10 +74,35 @@ function statusOf(scope: IssueScope, issue: IssueDocument) {
     : undefined;
 }
 
+/** A section's heading row: icon, title, count, then its actions at the end. */
+export function SectionHeading(props: {
+  icon: LucideIcon;
+  title: string;
+  count?: ReactNode;
+  children?: ReactNode;
+}) {
+  const Icon = props.icon;
+  return (
+    <div className="flex min-h-7 items-center gap-1.5">
+      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <h2 className="text-sm font-medium">
+        {props.title}
+        {props.count != null && props.count !== 0 && (
+          <span className="ms-1.5 text-xs font-normal text-muted-foreground tabular-nums">
+            {props.count}
+          </span>
+        )}
+      </h2>
+      <span className="flex-1" />
+      {props.children}
+    </div>
+  );
+}
+
 function IssueRow(props: {
   scope: IssueScope;
   issue: IssueDocument;
-  prefix?: string;
+  blocked?: boolean;
   onRemove?: () => void;
 }) {
   const { scope, issue } = props;
@@ -74,20 +110,19 @@ function IssueRow(props: {
   const key = keyOf(scope, issue);
   return (
     <li
-      className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+      className={cn(
+        "group -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-accent",
+        props.blocked && "bg-row-blocked hover:bg-row-blocked-hover",
+      )}
       data-issue-row={key}
     >
-      {props.prefix && (
-        <span className="w-24 shrink-0 text-xs text-muted-foreground">
-          {props.prefix}
-        </span>
-      )}
       {status && <StatusIcon category={status.category} color={status.color} />}
       <AppLink
         href={withIssue(`/${scope.slug}`, key)}
         className="flex min-w-0 flex-1 items-center gap-2"
+        title={issue.state.global.title}
       >
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
           {key}
         </span>
         <span className="truncate">{issue.state.global.title}</span>
@@ -97,7 +132,7 @@ function IssueRow(props: {
         <Button
           variant="ghost"
           size="icon"
-          className="size-6"
+          className="size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           aria-label={t("issue.relation.remove", { key })}
           onClick={props.onRemove}
         >
@@ -167,13 +202,12 @@ export function SubIssuesSection(props: {
       className="flex flex-col gap-2"
       aria-label={t("issue.section.subIssues")}
     >
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">{t("issue.section.subIssues")}</h2>
+      <SectionHeading icon={ListTree} title={t("issue.section.subIssues")}>
         <SubIssueProgress done={done} total={counted.length} />
         <Button
           variant="ghost"
           size="sm"
-          className="ms-auto h-7 text-xs"
+          className="h-7 text-xs"
           aria-pressed={hideDone}
           onClick={() => setHideDone((h) => !h)}
         >
@@ -192,7 +226,7 @@ export function SubIssuesSection(props: {
             <Plus aria-hidden />
           </Button>
         )}
-      </div>
+      </SectionHeading>
       <ul className="flex flex-col">
         {shown.map((child) => (
           <IssueRow key={child.header.id} scope={scope} issue={child} />
@@ -337,39 +371,127 @@ export function blockersOf(scope: IssueScope) {
     .map((r) => r.other);
 }
 
-const CHOICE_LABEL = new Map(CHOICES);
+/** The groups of the Relations section, blockers first, plain relations last. */
+const GROUPS: [RelationChoice, MessageKey][] = [
+  ["blockedBy", "issue.relation.blockedBy"],
+  ["blocks", "issue.relation.blocks"],
+  ["duplicateOf", "issue.relation.duplicateOf"],
+  ["duplicatedBy", "issue.relation.duplicatedBy"],
+  ["relates", "issue.relation.related"],
+];
+/** Related issues past this many fold behind "Show N more". */
+const FOLD_AFTER = 4;
+const FOLDED_SHOWN = 3;
 
-export function RelationsSection(props: { scope: IssueScope; edit: Edit }) {
+/**
+ * Relations (05 "Relations"), grouped by kind with blockers first. Related
+ * issues past four fold behind "Show N more". Members always see the section,
+ * empty or not, so they can add the first relation from its header.
+ */
+export function RelationsSection(props: {
+  scope: IssueScope;
+  edit: Edit;
+  onAdd: () => void;
+  onCreateRelated: () => void;
+}) {
   const { scope, edit } = props;
+  const [unfolded, setUnfolded] = useState(false);
   const relations = relationsOf(scope);
-  if (relations.length === 0) return null;
+  const canEdit = permissions(scope).edit;
+  if (relations.length === 0 && !canEdit) return null;
   const remove = (r: ShownRelation) => {
     const action = Issue.actions.removeRelation({ id: r.id, at: at() });
     if (r.storedOn === scope.issue.header.id) void edit.edit(action);
     else void scope.writer?.execute(r.storedOn, [action]);
   };
+  const open = (r: ShownRelation) =>
+    r.choice === "blockedBy" &&
+    !isClosed(statusOf(scope, r.other)?.category ?? "UNSTARTED");
   return (
     <section
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-1"
       aria-label={t("issue.section.relations")}
     >
-      <h2 className="text-sm font-medium">
-        {t("issue.section.relations")}{" "}
-        <span className="text-xs text-muted-foreground">
-          {relations.length}
-        </span>
-      </h2>
-      <ul className="flex flex-col">
-        {relations.map((r) => (
-          <IssueRow
-            key={`${r.storedOn}-${r.id}`}
-            scope={scope}
-            issue={r.other}
-            prefix={t(CHOICE_LABEL.get(r.choice)!)}
-            onRemove={permissions(scope).edit ? () => remove(r) : undefined}
-          />
-        ))}
-      </ul>
+      <SectionHeading
+        icon={ArrowRightLeft}
+        title={t("issue.section.relations")}
+        count={relations.length}
+      >
+        {canEdit && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-6"
+                aria-label={t("issue.add.relation")}
+              >
+                <Plus aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={props.onAdd}>
+                {t("issue.relation.add")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={props.onCreateRelated}>
+                {t("issue.relation.createRelated")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </SectionHeading>
+      {relations.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("issue.relation.none")}
+        </p>
+      )}
+      {GROUPS.map(([choice, label]) => {
+        const group = relations.filter((r) => r.choice === choice);
+        if (group.length === 0) return null;
+        const folds = choice === "relates" && group.length > FOLD_AFTER;
+        const shown = folds && !unfolded ? group.slice(0, FOLDED_SHOWN) : group;
+        const blocking = group.some(open);
+        return (
+          <div key={choice} data-relation-group={choice}>
+            <h3
+              className={cn(
+                "flex items-center gap-1.5 pt-1.5 pb-0.5 text-xs text-muted-foreground",
+                blocking && "text-destructive-text",
+              )}
+            >
+              {blocking && <Ban aria-hidden className="size-3" />}
+              {t(label)}
+              <span className="tabular-nums">{group.length}</span>
+            </h3>
+            <ul className="flex flex-col">
+              {shown.map((r) => (
+                <IssueRow
+                  key={`${r.storedOn}-${r.id}`}
+                  scope={scope}
+                  issue={r.other}
+                  blocked={open(r)}
+                  onRemove={canEdit ? () => remove(r) : undefined}
+                />
+              ))}
+            </ul>
+            {folds && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ms-2 h-7 text-xs text-muted-foreground"
+                aria-expanded={unfolded}
+                onClick={() => setUnfolded((u) => !u)}
+              >
+                {unfolded
+                  ? t("issue.relation.showFewer")
+                  : t("issue.relation.showMore", {
+                      count: group.length - FOLDED_SHOWN,
+                    })}
+              </Button>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -492,21 +614,43 @@ const LINK_ICON = {
   URL: Globe,
 } as const;
 
-export function LinksSection(props: { scope: IssueScope; edit: Edit }) {
+/** Links: pull requests, branches, GitHub issues and URLs. Members see it empty too, to add the first one. */
+export function LinksSection(props: {
+  scope: IssueScope;
+  edit: Edit;
+  onAdd: () => void;
+}) {
   const { scope, edit } = props;
   const links = [...scope.issue.state.global.links].sort(
     (a, b) => LINK_ORDER.indexOf(a.kind) - LINK_ORDER.indexOf(b.kind),
   );
-  if (links.length === 0) return null;
+  const canEdit = permissions(scope).edit;
+  if (links.length === 0 && !canEdit) return null;
   return (
     <section
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-1"
       aria-label={t("issue.section.links")}
     >
-      <h2 className="text-sm font-medium">
-        {t("issue.section.links")}{" "}
-        <span className="text-xs text-muted-foreground">{links.length}</span>
-      </h2>
+      <SectionHeading
+        icon={Link2}
+        title={t("issue.section.links")}
+        count={links.length}
+      >
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6"
+            aria-label={t("issue.add.link")}
+            onClick={props.onAdd}
+          >
+            <Plus aria-hidden />
+          </Button>
+        )}
+      </SectionHeading>
+      {links.length === 0 && (
+        <p className="text-xs text-muted-foreground">{t("issue.link.none")}</p>
+      )}
       <ul className="flex flex-col">
         {links.map((link) => {
           const Icon = LINK_ICON[link.kind];
@@ -517,10 +661,15 @@ export function LinksSection(props: { scope: IssueScope; edit: Edit }) {
             <li
               key={link.id}
               data-link={link.key}
-              className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+              className="group -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-accent"
             >
-              <Icon aria-hidden className="size-3.5 text-muted-foreground" />
-              <span className="truncate">{shortRef(link.kind, link.key)}</span>
+              <Icon
+                aria-hidden
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+              <span className="truncate" title={shortRef(link.kind, link.key)}>
+                {shortRef(link.kind, link.key)}
+              </span>
               {link.title && (
                 <span className="truncate text-muted-foreground">
                   {link.title}
@@ -536,7 +685,7 @@ export function LinksSection(props: { scope: IssueScope; edit: Edit }) {
                   {t("issue.link.auto")}
                 </span>
               )}
-              <span className="ms-auto flex gap-1">
+              <span className="ms-auto flex shrink-0 gap-0.5">
                 <Button asChild variant="ghost" size="icon" className="size-6">
                   <a
                     href={href}

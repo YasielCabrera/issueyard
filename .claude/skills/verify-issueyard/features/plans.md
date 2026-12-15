@@ -15,7 +15,7 @@ A plan is a Markdown document on an issue, referred to as `IY-1/P1`. A member cr
 
 ## How to get to it (user POV)
 
-- On an issue, choose `t("plan.add")` in the add bar, then `t("plan.new")` or `t("plan.askAgent")`.
+- On an issue with no plans, choose `t("plan.new")` or `t("plan.askAgent")` in the Plans section's empty state (`[data-slot=plans-empty]`).
 - Choose the `t("plan.new")` icon button in the issue's `t("plan.section")` section.
 - Open a plan row in the Plans section, or go to `/<slug>/issue/<KEY>/plans/<number>`.
 - On the plan page, choose `t("plan.edit")` / `t("plan.done")`, `t("plan.markReady")` / `t("plan.returnDraft")`, and the `t("plan.menu")` button.
@@ -29,7 +29,7 @@ Preconditions:
 - `seedWorld` has seeded workspace `acme` with project `IY` and one issue, `Roll out the importer` in `Todo`. `key = world.issues["Roll out the importer"].key`.
 - `const plan = page.locator("[data-plan-page]")` and `const comments = page.locator("[data-plan-panel]")`.
 
-- **New plan.** Run ``await page.goto(`/acme/issue/${key}`)``, click `page.getByRole("button", { name: t("plan.add"), exact: true })`, then the menu item `t("plan.new")`. `plan` gets `data-plan-page` equal to `` `${key}/P1` `` and the URL ends `` `/acme/issue/${key}/plans/1` ``.
+- **New plan.** Run ``await page.goto(`/acme/issue/${key}`)``, click `page.getByRole("region", { name: t("plan.section") }).getByRole("button", { name: t("plan.new"), exact: true })`. `plan` gets `data-plan-page` equal to `` `${key}/P1` `` and the URL ends `` `/acme/issue/${key}/plans/1` ``.
 - **Write.** Fill `plan.getByRole("textbox", { name: t("plan.body.label"), exact: true })` with Markdown that has an `## Steps` heading, a list, a table and a fenced code block. Wait for `plan.locator("[data-unsaved]")` to have count 0, then click `t("plan.done")`. `plan.getByRole("heading", { name: "Steps" })` is visible.
 - **Comment on a selection.** Select text inside `plan.locator("[data-plan-document] p").first()` with a DOM `Range` and dispatch `mouseup` on the block. Click `plan.locator("[data-plan-comment-selection]")`. Fill `comments.getByRole("textbox", { name: t("plan.comment.placeholder") })` and press `ControlOrMeta+Enter`. The card `comments.locator("[data-comment-id]", { hasText: body })` has `data-anchor-status="current"`, and its `blockquote` has the selected text.
 - **Comment on a code block.** Hover `plan.locator("[data-plan-block=code]")` and click `t("plan.comment.onCode", { index: 1 })`. After commenting, the card's `[data-stored-source]` holds the whole fenced block.
@@ -42,7 +42,7 @@ Preconditions:
 
 ## Gotchas
 
-- Match `t("plan.add")` (`Plan`) with `exact: true`. Without it, the `t("plan.new")` icon button (`New plan`) matches too.
+- The Plans section shows to members with no plans, as an empty state; guests see no section until a plan exists. Scope `t("plan.new")` to the section: the plan page has its own controls.
 - The body textbox name `t("plan.body.label")` is also `Plan`, and `t("plan.title.label")` contains it. Use `exact: true`.
 - A new plan shows a temporary ref `<KEY>/P·<4 chars>` until the Switchboard numbers it. Wait for `/P1`, not just for the page.
 - Wait for `[data-unsaved]` to have count 0 before clicking Done or counting revisions, as the repo's tests do.
