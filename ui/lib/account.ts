@@ -83,6 +83,8 @@ type Store = {
 
 const stores = new Map<Client, Map<string, Store>>();
 const MISSING: AccountState = { status: "missing" };
+const RETRY_FIRST_MS = 1_000;
+const RETRY_MAX_MS = 30_000;
 
 /**
  * Names this session saved on the home, by address, with `baseline`, the
@@ -142,9 +144,23 @@ function storeFor(client: Client, address: string): Store {
     created.state = state;
     for (const listener of created.listeners) listener();
   };
-  const load = async () => {
+  let latest = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const retryIn = (ms: number) => {
+    retry = setTimeout(() => {
+      // Nobody reads this account now, such as after a sign-out.
+      if (created.listeners.size === 0) retryIn(ms);
+      else void load(Math.min(ms * 2, RETRY_MAX_MS));
+    }, ms);
+  };
+  // A failed read says nothing about the account: the one already read
+  // stays, and the read is sent again until the Switchboard answers.
+  const load = async (retryMs = RETRY_FIRST_MS) => {
+    const read = ++latest;
+    clearTimeout(retry);
     try {
       const page = await client.find({ type: ACCOUNT_TYPE });
+      if (read !== latest) return;
       const document = page.results.find(
         (d) =>
           (
@@ -187,11 +203,21 @@ function storeFor(client: Client, address: string): Store {
           : MISSING,
       );
     } catch {
-      publish(MISSING);
+      if (read !== latest) return;
+      if (created.state.status !== "ready") publish(MISSING);
+      retryIn(retryMs);
     }
   };
   void load();
-  created.stop = client.subscribe({ type: ACCOUNT_TYPE }, () => void load());
+  const unsubscribe = client.subscribe(
+    { type: ACCOUNT_TYPE },
+    () => void load(),
+  );
+  created.stop = () => {
+    latest += 1;
+    clearTimeout(retry);
+    unsubscribe();
+  };
   return created;
 }
 
