@@ -7,6 +7,7 @@ import {
   sessionsOf,
   type AgentSessionRow,
 } from "../../../../packages/agent-sessions/src/index.js";
+import type { RowSession } from "../../../lib/agent-sessions.js";
 import {
   atLeast,
   type ProjectState,
@@ -113,13 +114,13 @@ export function liveAgentOf(row: RowAgent, at = new Date()): string | null {
 
 /**
  * The row's agent sessions: this device's copy of the issue, else the
- * index's working agent as one session that names no tool, updated when
- * the agent last reported.
+ * index's working agent as one session that names no tool and no start,
+ * updated when the agent last reported.
  */
 export function rowSessions(
   data: ViewsWorkspace,
   row: RowAgent & { id: string },
-): readonly AgentSessionRow[] {
+): readonly RowSession[] {
   const held = data.sessions?.get(row.id);
   if (held) return held;
   if (!row.agentId) return [];
@@ -129,7 +130,7 @@ export function rowSessions(
       id: `index-${row.id}`,
       agentId: row.agentId,
       state: "WORKING",
-      startedAt: updatedAt,
+      startedAt: null,
       updatedAt,
     },
   ];

@@ -89,7 +89,7 @@ const expected = [...themeTokens(), ...packageTokens()];
 describe("token coverage (12 §3)", () => {
   it("reads every row of the three tables", () => {
     expect(expected.filter((t) => t.file === "ui/style.css")).toHaveLength(34);
-    expect(packageRows).toHaveLength(20);
+    expect(packageRows).toHaveLength(21);
     expect(shadowRows).toHaveLength(6);
   });
 

@@ -17,8 +17,6 @@ export type ToolKey =
 export type ToolInfo = {
   /** The tool's name as people know it. */
   name: string;
-  /** Two letters that stand for the tool where a name doesn't fit. */
-  mark: string;
   /** The command that reopens a session in a terminal, when the tool has one. */
   resume?: { program: string; args: (sessionId: string) => string[] };
 };
@@ -26,17 +24,15 @@ export type ToolInfo = {
 export const TOOLS: Readonly<Record<ToolKey, ToolInfo>> = {
   "claude-code": {
     name: "Claude Code",
-    mark: "CC",
     resume: { program: "claude", args: (id) => ["--resume", id] },
   },
   codex: {
     name: "Codex",
-    mark: "Cx",
     resume: { program: "codex", args: (id) => ["resume", id] },
   },
-  cursor: { name: "Cursor", mark: "Cu" },
-  "vetra-code": { name: "Vetra Code", mark: "VC" },
-  "t3-code": { name: "T3 Code", mark: "T3" },
+  cursor: { name: "Cursor" },
+  "vetra-code": { name: "Vetra Code" },
+  "t3-code": { name: "T3 Code" },
 };
 
 export const TOOL_MAX = 40;
@@ -307,10 +303,9 @@ export const isStaleAt = (
  * at its last update. Every reader shows sessions through this, never the
  * stored state alone.
  */
-export function sessionAt<T extends AgentSessionRow>(
-  session: T,
-  at: string | Date,
-): T {
+export function sessionAt<
+  T extends Pick<AgentSessionRow, "state" | "updatedAt" | "finishedAt">,
+>(session: T, at: string | Date): T {
   if (!isStaleAt(session, at)) return session;
   return { ...session, state: "FINISHED", finishedAt: session.updatedAt };
 }

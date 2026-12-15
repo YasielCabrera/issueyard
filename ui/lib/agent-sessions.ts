@@ -11,19 +11,16 @@ import {
 
 export type { AgentSessionRow };
 
+/** A session as a card or row shows it; `startedAt` is null when only the index knows the agent. */
+export type RowSession = Omit<AgentSessionRow, "startedAt"> & {
+  startedAt: string | null;
+};
+
 /** The tool's name, such as "Claude Code"; an unknown tool's own name; null without one. */
 export const toolName = (tool: string | null | undefined): string | null =>
   toolOf(tool)?.name ?? (tool?.trim() || null);
 
-/** Two letters for the tool, such as "CC"; null without a tool. */
-export function toolMark(tool: string | null | undefined): string | null {
-  const known = toolOf(tool)?.mark;
-  if (known) return known;
-  const name = tool?.trim();
-  return name ? name.slice(0, 2) : null;
-}
-
-const finishedAt = (session: AgentSessionRow) =>
+const finishedAt = (session: RowSession) =>
   Date.parse(session.finishedAt ?? session.updatedAt);
 
 /**
@@ -31,7 +28,10 @@ const finishedAt = (session: AgentSessionRow) =>
  * with the latest update first. A working session silent too long reads
  * finished at its last update.
  */
-export function groupSessions(sessions: readonly AgentSessionRow[], now: Date) {
+export function groupSessions<T extends RowSession>(
+  sessions: readonly T[],
+  now: Date,
+) {
   const read = sessions.map((s) => sessionAt(s, now));
   const working = read
     .filter((s) => s.state === "WORKING")

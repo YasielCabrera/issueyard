@@ -12,11 +12,8 @@ import {
 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import {
-  HostLabel,
-  SessionState,
-  ToolMark,
-} from "../../components/agent-mark.js";
+import { HostLabel, SessionState } from "../../components/agent-mark.js";
+import { ToolLogo } from "../../components/tool-logo.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
 import {
@@ -115,6 +112,7 @@ export function OpenSessionDialog(props: {
   /** The tool's name, or the agent's when the session names no tool. */
   name: string;
   place: Place;
+  now: Date;
   /** Where focus goes back to when the dialog closes: the button that opened it. */
   returnFocus: HTMLElement | null;
   onClose: () => void;
@@ -147,7 +145,7 @@ export function OpenSessionDialog(props: {
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">
-            <ToolMark tool={session.tool} large />
+            <ToolLogo tool={session.tool} large />
             <span>
               {t("agentSessions.dialog.title", { tool: name })}
               {short && (
@@ -167,7 +165,7 @@ export function OpenSessionDialog(props: {
                   <code className="truncate font-mono">{session.cwd}</code>
                 </span>
               )}
-              <SessionState state={session.state} />
+              <SessionState session={session} now={props.now} />
             </div>
           </DialogDescription>
         </DialogHeader>

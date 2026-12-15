@@ -22,11 +22,8 @@ import {
   sessionsOf,
   shortSessionId,
 } from "../../../packages/agent-sessions/src/index.js";
-import {
-  HostLabel,
-  SessionState,
-  ToolMark,
-} from "../../components/agent-mark.js";
+import { HostLabel, SessionState } from "../../components/agent-mark.js";
+import { ToolLogo } from "../../components/tool-logo.js";
 import { CopyIcon, useCopy } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -178,6 +175,7 @@ export function AgentsSection(props: {
           session={chosen}
           name={nameOf(chosen)}
           place={place}
+          now={now}
           returnFocus={chooser?.opener ?? null}
           onClose={() => setChooser(null)}
         />
@@ -273,7 +271,7 @@ function SessionRow(props: {
             </p>
           </div>
           <div className="ms-auto flex shrink-0 items-center gap-2.5">
-            <SessionState state={session.state} />
+            <SessionState session={session} now={now} />
             <time
               dateTime={when.toISOString()}
               title={formatDate(when, now)}
@@ -290,7 +288,7 @@ function SessionRow(props: {
               disabled={!place}
               onClick={onOpen}
             >
-              <ToolMark tool={session.tool} />
+              <ToolLogo tool={session.tool} />
               {direct
                 ? t("agentSessions.openIn", { tool: name })
                 : t("agentSessions.open")}
@@ -419,7 +417,7 @@ function Where(props: {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {session.tool && (
         <span className="inline-flex items-center gap-1.5">
-          <ToolMark tool={session.tool} />
+          <ToolLogo tool={session.tool} />
           {props.name}
         </span>
       )}
