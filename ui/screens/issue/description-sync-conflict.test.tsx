@@ -10,6 +10,7 @@ import { Issue } from "document-models/issue";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { IssueDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
+import { pinClock } from "../testing/clock.js";
 import {
   ALICE,
   BOB,
@@ -27,6 +28,7 @@ beforeAll(() => {
     configurable: true,
   });
 });
+pinClock();
 beforeEach(() => journal.reset());
 afterEach(cleanup);
 

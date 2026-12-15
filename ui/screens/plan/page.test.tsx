@@ -14,6 +14,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ActivityRow, PlanRevision } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
+import { pinClock } from "../testing/clock.js";
 import {
   ALICE,
   AT,
@@ -31,6 +32,7 @@ import { renderIssue } from "../testing/issue-harness.js";
 import { journal } from "../issue/journal.js";
 import type { PlanAction } from "./editor.js";
 
+pinClock();
 afterEach(() => {
   cleanup();
   journal.reset();

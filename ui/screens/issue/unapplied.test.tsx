@@ -5,6 +5,7 @@ import { Issue } from "document-models/issue";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { errorSentence } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
+import { pinClock } from "../testing/clock.js";
 import { ALICE, BOB, project, issue, workspace } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { journal } from "./journal.js";
@@ -16,6 +17,7 @@ function paragraphText(
   return el?.tagName === "P" && test(el.textContent);
 }
 
+pinClock();
 beforeEach(() => journal.reset());
 afterEach(cleanup);
 
