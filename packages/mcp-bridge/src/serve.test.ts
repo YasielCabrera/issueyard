@@ -290,7 +290,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
   /** A source that records each call; `answer` gives a keepalive's error code, `issueId` an issue's document id. */
   function keptSource(
     answer: (args: Record<string, unknown>) => string | null,
-    issueId?: (issue: string) => string,
+    issueId?: (issue: string) => string | undefined,
   ) {
     const sent: Sent[] = [];
     const source: ToolSource = {
@@ -340,7 +340,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
     options: {
       time?: ReturnType<typeof testClock>;
       keptStore?: () => KeptStore | undefined;
-      issueId?: (issue: string) => string;
+      issueId?: (issue: string) => string | undefined;
     } = {},
   ) {
     const { source, sent } = keptSource(answer, options.issueId);
@@ -470,6 +470,20 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
     await call("iy_issue_set_agent", { issue: "doc-1", working: false });
     await time.advance(5);
     expect(keepalives()).toHaveLength(1);
+    client.end();
+    await client.served;
+  });
+
+  // AC 10-75
+  it("counts a call that names the issue by its id, though the answer names no issue", async () => {
+    const { client, time, call, keepalives } = start(() => null, {
+      issueId: (issue) => (issue === "IY-1" ? "doc-1" : undefined),
+    });
+    await call("iy_issue_set_agent", { issue: "IY-1", working: true });
+    await time.advance(5 * 60);
+    await call("iy_plan_list", { issue: "doc-1" });
+    await time.advance(5 * 60);
+    expect(keepalives()).toHaveLength(2);
     client.end();
     await client.served;
   });
@@ -660,6 +674,26 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       await settle();
       expect(third.keepalives()).toEqual([]);
       expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
+    });
+
+    it("leaves the file of an idle bridge's session to the conversation's other bridge", async () => {
+      const configDir = folder();
+      const keptStore = storeIn(configDir, conversation(THREAD));
+      const time = testClock();
+      const idleTime = testClock();
+      const idle = start(() => null, { time: idleTime, keptStore });
+      await idle.call("iy_issue_set_agent", working);
+      const used = start(() => null, { time, keptStore });
+      await used.client.next((message) => message.id === 0);
+      await time.advance(5 * 60);
+      await used.call("iy_issue_get", { issue: working.issue });
+      await time.advance(4 * 60);
+      await idleTime.advance(9 * 60);
+      expect(idle.keepalives()).toEqual([]);
+      const next = start(() => null, { time, keptStore });
+      await next.client.next((message) => message.id === 0);
+      await settle();
+      expect(next.keepalives()).toHaveLength(1);
     });
 
     it("forgets a stored session the server says isn't working, and works where it can't write", async () => {

@@ -48,7 +48,7 @@ const issueIdOf = (result: ToolResult) =>
 
 /**
  * Whether a call is about a kept session's issue: the same document, however
- * the agent wrote its key, or the same key when an answer gave no id.
+ * the agent wrote its key, or the same key or id when an answer gave no id.
  */
 const sameIssue = (
   kept: Kept,
@@ -56,7 +56,8 @@ const sameIssue = (
 ) =>
   kept.issueId !== null && call.issueId !== null
     ? kept.issueId === call.issueId
-    : kept.issue.toLowerCase() === call.issue.toLowerCase();
+    : kept.issueId === call.issue ||
+      kept.issue.toLowerCase() === call.issue.toLowerCase();
 
 /** One key per session, so a repeat under another spelling replaces it. */
 const keyOf = (kept: Kept) =>
@@ -152,7 +153,9 @@ export class KeptSessions {
   async keepAlive(): Promise<void> {
     const now = this.#now();
     for (const [key, kept] of this.#kept)
-      if (now - kept.lastCall >= AGENT_IDLE_MS) this.#forget(key);
+      // The file stays: another bridge of the conversation may have written a
+      // later call to it, and a load deletes it once it is past the limit.
+      if (now - kept.lastCall >= AGENT_IDLE_MS) this.#kept.delete(key);
     if (this.#sending || this.#kept.size === 0) return;
     this.#sending = true;
     try {

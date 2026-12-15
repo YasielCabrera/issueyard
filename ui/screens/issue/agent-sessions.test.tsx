@@ -265,6 +265,7 @@ describe("the card and row mark", () => {
     expect(mark([])).toBeNull();
   });
 
+  // AC 10-79
   it("says when an agent was last seen once its session had no report for over 30 minutes", async () => {
     expect(mark([session({ updatedAt: ago(29) })])!.dataset.agentMark).toBe(
       "working",
@@ -290,6 +291,7 @@ describe("the card and row mark", () => {
     ]);
   });
 
+  // AC 10-79
   it("shows what came last of a finish and a lost agent", () => {
     const finished = session({
       id: "s2",
@@ -306,6 +308,7 @@ describe("the card and row mark", () => {
     ).toBe("finished");
   });
 
+  // AC 10-79
   it("drops a silent session after a day, on a closed issue, and when only the index knows it", () => {
     const hours = (n: number) => session({ updatedAt: ago(n * 60) });
     expect(mark([hours(23)])!.dataset.agentMark).toBe("silent");

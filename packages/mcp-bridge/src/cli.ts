@@ -346,10 +346,13 @@ async function serve(
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
+/** How long a bridge whose client closed it may take to exit by itself. */
+const EXIT_GRACE_MS = 500;
+
 /**
  * Serves stdio until the client closes it or a signal stops the bridge. It
- * lets running calls end for PENDING_WAIT_MS, and after a signal exits at the
- * latest 2 seconds after that.
+ * lets running calls end for PENDING_WAIT_MS. After that no request still
+ * open, such as a keepalive to a server that doesn't answer, holds the exit.
  */
 async function serveUntilSignal(
   source: ToolSource,
@@ -369,6 +372,7 @@ async function serveUntilSignal(
   await serveStdio(source, { signal: stop.signal, keptStore: storeFor });
   for (const signal of SIGNALS) process.off(signal, onSignal);
   if (caught) process.exit(128 + constants.signals[caught]);
+  setTimeout(() => process.exit(), EXIT_GRACE_MS).unref();
 }
 
 export async function main(argv: string[]): Promise<number> {
