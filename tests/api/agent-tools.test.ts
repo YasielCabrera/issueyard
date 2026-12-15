@@ -638,7 +638,7 @@ describe("the agent field", () => {
   }
 
   // AC 10-73, AC 10-74
-  it("reads a session with no report for 30 minutes as finished, and a keepalive keeps a live one working", async () => {
+  it("reads a session with no report for 30 minutes as silent, and a keepalive brings it back", async () => {
     const worker = await paired(await member("jade"));
     const issue = structured<WriteResult>(
       await worker.client.callTool("iy_issue_create", {
@@ -699,8 +699,7 @@ describe("the agent field", () => {
       (ids) => ids.includes(issue.id),
       15_000,
     );
-    // 45 minutes on, the session reads finished at its last report, and the
-    // keepalive doesn't revive it.
+    // 45 minutes on, the session reads silent since its last report.
     await later(45, async () => {
       const read = structured<{ issue: Summary }>(
         await worker.client.callTool("iy_issue_get", { issue: issue.ref }),
@@ -713,15 +712,20 @@ describe("the agent field", () => {
       expect(read.agents).toEqual([
         expect.objectContaining({
           sessionId: "s-1",
-          state: "finished",
-          finishedAt: refreshed.updatedAt,
+          state: "silent",
+          lastSeenAt: refreshed.updatedAt,
         }),
       ]);
-      expect(
-        errorOf(await set({ working: true, session: { id: "s-1" } }, true)),
-      ).toMatchObject({ code: "not_found" });
-      expect((await stored())[0]).toMatchObject({ state: "WORKING" });
-      // The agent's own report resumes it.
+      expect(read.agents?.[0].finishedAt).toBeUndefined();
+      // The keepalive of a bridge that is back says the agent still runs.
+      const back = structured<WriteResult>(
+        await set({ working: true, session: { id: "s-1" } }, true),
+      );
+      expect(back.applied).toHaveLength(1);
+      expect(back.issue.agents).toEqual([
+        expect.objectContaining({ state: "working", note: "on it" }),
+      ]);
+      // So does the agent's own report.
       const resumed = structured<WriteResult>(
         await set({ working: true, note: "back", session: { id: "s-1" } }),
       ).issue;
@@ -738,8 +742,8 @@ describe("the agent field", () => {
     });
   }, 60_000);
 
-  // AC 10-75
-  it("finishes only the session the bridge names when it closes", async () => {
+  // AC 10-78
+  it("finishes nothing for a bridge that closes, as v1.0.12 and v1.0.13 ask", async () => {
     const worker = await paired(await member("kim"));
     const issue = structured<WriteResult>(
       await worker.client.callTool("iy_issue_create", {
@@ -754,34 +758,17 @@ describe("the agent field", () => {
         { keepalive },
       );
     await set({ working: true, session: { id: "s-1" } });
-    await set({ working: true, session: { id: "s-2" } });
     await set({ working: true, note: "no id" });
-    const states = async () =>
-      (
-        await globalState<{
-          agents: { sessionId: string | null; state: string }[];
-        }>(issue.id)
-      ).agents.map((row) => [row.sessionId, row.state]);
-    // For the bridge, an unknown id finishes nothing, and no id only the
-    // session without one.
-    expect(
-      structured<WriteResult>(
-        await set({ working: false, session: { id: "s-9" } }, true),
-      ).applied,
-    ).toEqual([]);
-    expect(
-      structured<WriteResult>(await set({ working: false }, true)).applied,
-    ).toHaveLength(1);
-    expect(
-      structured<WriteResult>(
-        await set({ working: false, session: { id: "s-1" } }, true),
-      ).applied,
-    ).toHaveLength(1);
-    expect(await states()).toEqual([
-      ["s-1", "FINISHED"],
-      ["s-2", "WORKING"],
-      [null, "FINISHED"],
-    ]);
+    for (const args of [{ session: { id: "s-1" } }, {}]) {
+      const closed = structured<WriteResult>(
+        await set({ working: false, ...args }, true),
+      );
+      expect(closed.applied).toEqual([]);
+      expect(closed.issue.agents?.map((row) => row.state)).toEqual([
+        "working",
+        "working",
+      ]);
+    }
   });
 
   it("keeps a session's own tool when it reports again without one", async () => {

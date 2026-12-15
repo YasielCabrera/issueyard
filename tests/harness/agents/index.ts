@@ -338,7 +338,14 @@ export function runBridge(
   const child = spawn(process.execPath, [BIN, ...args], {
     cwd: options.cwd ?? REPO_ROOT,
     stdio: "pipe",
-    env: { ...process.env, ...options.env },
+    env: {
+      ...process.env,
+      // The bridge keeps sessions per conversation; a test run by an agent isn't in the agent's own.
+      VETRA_THREAD_ID: undefined,
+      CLAUDE_CODE_SESSION_ID: undefined,
+      CODEX_THREAD_ID: undefined,
+      ...options.env,
+    },
   });
   let out = "";
   let err = "";

@@ -248,7 +248,7 @@ type IssueState {
   sortKey: String!                 # order within the status: a fractional-indexing base-62 key, ^[0-9A-Za-z]{1,64}$ (05)
   priority: Priority!
   assignees: [Assignee!]!          # max 10
-  agents: [AgentSession!]!         # agent sessions that work or worked on it: at most 20 in total; one with no update for 30 min reads finished (05)
+  agents: [AgentSession!]!         # agent sessions that work or worked on it: at most 20 in total; one stored WORKING with no update for 30 min reads silent (05)
   labelIds: [OID!]!
   estimate: Float
   startDate: CalendarDate

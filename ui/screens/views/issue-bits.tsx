@@ -73,13 +73,15 @@ export function KeyWithAncestors(props: {
   );
 }
 
-/** The agents working on or finished with the issue (05 "Agent sessions"). */
+/** The agents working on, last seen on or finished with the issue (05 "Agent sessions"). */
 export function RowAgentMark(props: { row: IssueRow; data: ViewsWorkspace }) {
   const { data } = props;
+  const { statusCategory } = props.row;
   return (
     <SessionsMark
       sessions={rowSessions(data, props.row)}
       label={(id) => data.agentLabels?.get(id) ?? null}
+      closed={statusCategory === "COMPLETED" || statusCategory === "CANCELED"}
     />
   );
 }

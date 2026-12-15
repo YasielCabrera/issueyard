@@ -1666,7 +1666,7 @@ function agentSessionOf(
   return { sessionId, tool, url };
 }
 
-/** The keepalive's answer for a session that doesn't work: the bridge stops keeping it. */
+/** The keepalive's answer for a session that isn't stored working: the bridge stops keeping it. */
 const notWorking = () =>
   toolError(
     "not_found",
@@ -1678,9 +1678,11 @@ const notWorking = () =>
  * 10 "Agent sessions". A report that changes nothing writes only once the
  * session had no update for AGENT_REFRESH_MS, so it stays live while its
  * agent reports. The bridge's own calls (`session.keepalive`) touch only
- * the session they name: `working: true` refreshes it the same way while
- * it works and is live, and never starts or resumes it; `working: false`
- * finishes it when it is stored working, and no other session.
+ * the session they name: `working: true` refreshes it the same way while it
+ * is stored working, also when it reads silent, and never starts one or
+ * brings a finished one back. Only an agent finishes a session: the bridges
+ * of v1.0.12 and v1.0.13 send `working: false` when they close, which says
+ * nothing about their agent, so it changes nothing.
  */
 async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableIssue(ctx, args);
@@ -1702,6 +1704,9 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const note = str(args.note)?.trim().slice(0, 200) || null;
   const { host = null, cwd = null } = ctx.session.origin ?? {};
   const keepalive = ctx.session.keepalive === true;
+  const unchanged = async () =>
+    ok({ issue: await summarize(ctx, context), applied: [], failed: [] });
+  if (keepalive && args.working !== true) return unchanged();
   const at = now();
   const live = <T extends Pick<AgentSessionRow, "state" | "updatedAt">>(
     row: T | undefined,
@@ -1716,7 +1721,7 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
     const current = sessionsOf(state)[0];
     const mine = current?.agentId === agentId ? current : undefined;
     if (args.working === true) {
-      if (keepalive && !live(mine)) return fail(notWorking());
+      if (keepalive && !mine) return fail(notWorking());
       const kept = keepalive ? (mine?.note ?? null) : note;
       if (!live(mine) || (mine.note ?? null) !== kept || due(mine))
         actions.push(
@@ -1729,7 +1734,7 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   } else {
     const row = rowOf(session.sessionId);
     if (args.working === true && keepalive) {
-      if (!live(row)) return fail(notWorking());
+      if (row?.state !== "WORKING") return fail(notWorking());
       // The row's own fields: SET_AGENT replaces the note.
       if (due(row))
         actions.push(
@@ -1768,15 +1773,13 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
     } else {
       // Only this agent's own sessions: other agents may still be working.
       // With no session id, every one of them finishes; with an id that
-      // names no working session, the one that never gave an id does. The
-      // bridge's finish ends only the session it names.
+      // names no working session, the one that never gave an id does.
       const working = state.agents.filter(
         (entry) => entry.agentId === agentId && entry.state === "WORKING",
       );
       const named = row?.state === "WORKING" ? [row] : [];
-      const finished = keepalive
-        ? named
-        : session.sessionId === null
+      const finished =
+        session.sessionId === null
           ? working
           : named.length > 0
             ? named
@@ -1794,12 +1797,7 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
         );
     }
   }
-  if (actions.length === 0)
-    return ok({
-      issue: await summarize(ctx, context),
-      applied: [],
-      failed: [],
-    });
+  if (actions.length === 0) return unchanged();
   return prepare(
     ctx,
     "iy_issue_set_agent",

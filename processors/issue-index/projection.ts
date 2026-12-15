@@ -602,7 +602,7 @@ export class Projection {
       github_state: state.github?.state ?? null,
       has_conflict: !!state.github?.conflict,
       // The session working at the operation with the latest update stands
-      // for the issue's agent; readers take it as finished 30 minutes after
+      // for the issue's agent; readers stop counting it 30 minutes after
       // its last report, so one that crashed earlier can't hide a live one.
       agent_id: agent?.agentId ?? null,
       agent_updated_at: agent?.updatedAt ?? null,

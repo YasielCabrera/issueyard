@@ -590,7 +590,7 @@ function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
           </span>
           <span
             className={cn(
-              "flex min-w-0 items-center gap-2 px-2",
+              "@container/title flex min-w-0 items-center gap-2 px-2",
               props.nested && "ps-8",
             )}
           >

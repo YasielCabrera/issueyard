@@ -200,9 +200,9 @@ describe("the card and row mark", () => {
       .getAllByRole("listitem")
       .map((line) => line.textContent);
   };
-  const mark = (sessions: RowSession[]) =>
-    render(<SessionsMark sessions={sessions} label={labels} />).container
-      .firstElementChild as HTMLElement | null;
+  const mark = (sessions: RowSession[], closed = false) =>
+    render(<SessionsMark sessions={sessions} label={labels} closed={closed} />)
+      .container.firstElementChild as HTMLElement | null;
 
   it("shows the working tool's logo and its time, with the tooltip per session and words for screen readers", async () => {
     const el = mark([session({ note: "Adding the archived check" })])!;
@@ -265,7 +265,8 @@ describe("the card and row mark", () => {
     expect(mark([])).toBeNull();
   });
 
-  it("says Finished once a working session had no report for over 30 minutes", () => {
+  // AC 10-79
+  it("says when an agent was last seen once its session had no report for over 30 minutes", async () => {
     expect(mark([session({ updatedAt: ago(29) })])!.dataset.agentMark).toBe(
       "working",
     );
@@ -277,12 +278,49 @@ describe("the card and row mark", () => {
     expect(logos(el)).toEqual(["codex"]);
     expect(within(el).getByText("Codex is working")).toBeTruthy();
     cleanup();
-    const quiet = mark([session({ updatedAt: ago(31) })])!;
-    expect(quiet.dataset.agentMark).toBe("finished");
-    expect(quiet.textContent).toContain(t("agentSessions.state.FINISHED"));
+    const silent = mark([session({ updatedAt: ago(45) })])!;
+    expect(silent.dataset.agentMark).toBe("silent");
+    expect(logos(silent)).toEqual(["claude-code"]);
+    expect(silent.textContent).not.toContain("Finished");
+    expect(silent.textContent).toMatch(/^Last seen 45m ago/);
+    expect(
+      within(silent).getByText("Claude Code last seen 45m ago").className,
+    ).toContain("sr-only");
+    expect(await tooltip(silent)).toEqual([
+      "Claude Code on alice-laptop: Last seen 45m ago",
+    ]);
   });
 
-  it("turns Finished when 30 minutes pass without a report, with no new data", () => {
+  // AC 10-79
+  it("shows what came last of a finish and a lost agent", () => {
+    const finished = session({
+      id: "s2",
+      state: "FINISHED",
+      updatedAt: ago(60),
+      finishedAt: ago(60),
+    });
+    expect(
+      mark([session({ updatedAt: ago(45) }), finished])!.dataset.agentMark,
+    ).toBe("silent");
+    cleanup();
+    expect(
+      mark([session({ updatedAt: ago(90) }), finished])!.dataset.agentMark,
+    ).toBe("finished");
+  });
+
+  // AC 10-79
+  it("drops a silent session after a day, on a closed issue, and when only the index knows it", () => {
+    const hours = (n: number) => session({ updatedAt: ago(n * 60) });
+    expect(mark([hours(23)])!.dataset.agentMark).toBe("silent");
+    cleanup();
+    expect(mark([hours(24)])).toBeNull();
+    expect(mark([hours(2)], true)).toBeNull();
+    expect(mark([{ ...hours(2), startedAt: null }])).toBeNull();
+    // One that works or finished still shows on a closed issue.
+    expect(mark([session()], true)!.dataset.agentMark).toBe("working");
+  });
+
+  it("turns to Last seen when 30 minutes pass without a report, with no new data", () => {
     const pass = fakeClock();
     mark([session({ updatedAt: ago(28) })]);
     const el = () => document.querySelector<HTMLElement>("[data-agent-mark]")!;
@@ -290,8 +328,7 @@ describe("the card and row mark", () => {
     pass(1);
     expect(el().dataset.agentMark).toBe("working");
     pass(2);
-    expect(el().dataset.agentMark).toBe("finished");
-    expect(el().textContent).toContain(t("agentSessions.state.FINISHED"));
+    expect(el().dataset.agentMark).toBe("silent");
   });
 
   it("reads this device's copy of the issue, else the index's working agent", () => {
@@ -314,9 +351,9 @@ describe("the card and row mark", () => {
   it("dates the index's agent by its last report, not the issue's last change", () => {
     const row = { id: "i1", agentId: "agent-1", updatedAt: ago(1) };
     const indexMark = (agentUpdatedAt?: string) =>
-      mark([...rowSessions(viewsWorkspace, { ...row, agentUpdatedAt })])!
-        .dataset.agentMark;
-    expect(indexMark(ago(31))).toBe("finished");
+      mark([...rowSessions(viewsWorkspace, { ...row, agentUpdatedAt })])
+        ?.dataset.agentMark;
+    expect(indexMark(ago(31))).toBeUndefined();
     cleanup();
     expect(indexMark(ago(29))).toBe("working");
     cleanup();
@@ -371,13 +408,15 @@ describe("the Agents section", () => {
     expect(side.closest("aside")?.dataset.slot).toBe("issue-properties");
   });
 
-  it("lists a working session with no report for over 30 minutes as finished at its last update", async () => {
+  it("lists a session with no report for over 30 minutes between the working and the finished ones", async () => {
     setup([
       start("quiet", { sessionId: "s-quiet", at: ago(31) }),
       start("fresh", { sessionId: "s-fresh", at: ago(29) }),
+      start("done", { sessionId: "s-done", at: ago(20) }),
+      finish({ sessionId: "s-done", at: ago(10) }),
     ]);
     const el = await section();
-    expect(rows(el)).toEqual(["fresh", "quiet"]);
+    expect(rows(el)).toEqual(["fresh", "quiet", "done"]);
     expect(within(el).getByRole("heading", { level: 2 }).textContent).toBe(
       `${t("agentSessions.section")}1 working`,
     );
@@ -387,7 +426,10 @@ describe("the Agents section", () => {
     const quiet = el.querySelector<HTMLElement>(
       '[data-agent-session="quiet"]',
     )!;
-    expect(quiet.dataset.state).toBe("FINISHED");
+    expect(quiet.dataset.state).toBe("SILENT");
+    expect(
+      quiet.querySelector("[data-session-state]")!.parentElement!.textContent,
+    ).toContain("Last seen31m ago");
     expect(quiet.querySelector("time")!.textContent).toBe(
       formatRelative(new Date(ago(31)), NOW),
     );
@@ -407,7 +449,7 @@ describe("the Agents section", () => {
     ).toBeTruthy();
   });
 
-  it("moves a working session to Finished when 30 minutes pass without a report", async () => {
+  it("moves a working session to Last seen when 30 minutes pass without a report", async () => {
     const pass = fakeClock();
     setup([start("w1", { at: ago(29) })], { now: null });
     const el = await section();
@@ -418,7 +460,7 @@ describe("the Agents section", () => {
       expect(
         el.querySelector<HTMLElement>('[data-agent-session="w1"]')!.dataset
           .state,
-      ).toBe("FINISHED"),
+      ).toBe("SILENT"),
     );
     expect(within(el).getByRole("heading", { level: 2 }).textContent).toBe(
       `${t("agentSessions.section")}none working`,

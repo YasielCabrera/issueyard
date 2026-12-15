@@ -1,11 +1,16 @@
 // The marks of agent sessions (05 "Agent sessions"): the chip of a working
 // session, and the summary a card or a list row shows.
-import { CircleCheck, Laptop, Server } from "lucide-react";
+import { CircleCheck, CircleDashed, Laptop, Server } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import {
+  SILENT_SHOWN_MS,
+  type ReadAs,
+} from "../../packages/agent-sessions/src/index.js";
+import {
   groupSessions,
+  lastSign,
   toolName,
-  type AgentSessionRow,
+  type AgentSession,
   type RowSession,
 } from "../lib/agent-sessions.js";
 import { useNow } from "../lib/use-now.js";
@@ -77,12 +82,12 @@ function WorkingChip({
   );
 }
 
-const elapsedOf = (session: RowSession, now: Date) =>
+const elapsedOf = (session: Pick<RowSession, "startedAt">, now: Date) =>
   session.startedAt && formatElapsed(session.startedAt, now);
 
 /** What each session does, for the tooltip. `label` names the agent, such as "Claude Code on alice-laptop". */
 function SessionLines(props: {
-  sessions: readonly RowSession[];
+  sessions: readonly ReadAs<RowSession>[];
   label: (agentId: string) => string | null;
   now: Date;
 }) {
@@ -93,7 +98,7 @@ function SessionLines(props: {
         const time =
           s.state === "WORKING"
             ? elapsedOf(s, props.now)
-            : formatRelative(s.finishedAt ?? s.updatedAt, props.now);
+            : formatRelative(lastSign(s), props.now);
         return (
           <li key={s.id} className="flex flex-col">
             <span className="font-medium">
@@ -115,17 +120,32 @@ function SessionLines(props: {
 
 /**
  * A card's or a row's agent mark: the logos of the working sessions' tools
- * and how long one works or how many do, else "Finished" when one finished,
- * else nothing. A working session silent too long counts finished, from the
- * minute it goes quiet.
+ * and how long one works or how many do, else "Finished" or when the agent
+ * was last seen, whichever came last, else nothing. A silent session counts
+ * for a day, and not on a closed issue, where nobody waits for its agent.
  */
 export function SessionsMark(props: {
   sessions: readonly RowSession[];
   label: (agentId: string) => string | null;
+  /** Whether the issue is completed or canceled. */
+  closed?: boolean;
 }) {
   const now = useNow(props.sessions.some((s) => s.state === "WORKING"));
-  const { working, finished } = groupSessions(props.sessions, now);
-  if (working.length === 0 && finished.length === 0) return null;
+  const { working, finished, ...rest } = groupSessions(props.sessions, now);
+  const silent = rest.silent.filter(
+    (s) =>
+      !props.closed &&
+      // The index names only an agent that works, so a row it fetches next has none.
+      s.startedAt !== null &&
+      now.getTime() - Date.parse(s.updatedAt) < SILENT_SHOWN_MS,
+  );
+  if (working.length + silent.length + finished.length === 0) return null;
+  const lost =
+    silent.length > 0 &&
+    (finished.length === 0 ||
+      Date.parse(lastSign(silent[0])) > Date.parse(lastSign(finished[0])))
+      ? silent[0]
+      : null;
   const tools = working
     .map((s) => toolName(s.tool) ?? t("agentSessions.agent"))
     .join(", ");
@@ -153,6 +173,26 @@ export function SessionsMark(props: {
                 })}
               </span>
             </WorkingChip>
+          ) : lost ? (
+            <span
+              data-agent-mark="silent"
+              className={cn(CHIP, "border-dashed text-muted-foreground")}
+            >
+              <ToolLogo tool={lost.tool} />
+              <span aria-hidden className="truncate">
+                {/* A narrow title column keeps room for the issue's title. */}
+                <span className="@max-xs/title:hidden">
+                  {t("agentSessions.state.SILENT")}{" "}
+                </span>
+                {formatRelative(lost.updatedAt, now)}
+              </span>
+              <span className="sr-only">
+                {t("agentSessions.mark.silent", {
+                  agent: toolName(lost.tool) ?? t("agentSessions.agent"),
+                  when: formatRelative(lost.updatedAt, now),
+                })}
+              </span>
+            </span>
           ) : (
             <span
               data-agent-mark="finished"
@@ -168,7 +208,7 @@ export function SessionsMark(props: {
         </TooltipTrigger>
         <TooltipContent side="bottom" sideOffset={4} className="max-w-72">
           <SessionLines
-            sessions={[...working, ...finished]}
+            sessions={[...working, ...silent, ...finished]}
             label={props.label}
             now={now}
           />
@@ -178,8 +218,13 @@ export function SessionsMark(props: {
   );
 }
 
-/** A session's state in the issue: the working chip with how long it works, or "Finished" with a check. */
-export function SessionState(props: { session: AgentSessionRow; now: Date }) {
+/** A session's state in the issue: the working chip with how long it works, "Last seen", or "Finished" with a check. */
+export function SessionState(props: {
+  session: AgentSession;
+  now: Date;
+  /** Says when a silent session was last seen, where no time stands next to it. */
+  withTime?: boolean;
+}) {
   const { session, now } = props;
   if (session.state === "WORKING")
     return (
@@ -190,13 +235,17 @@ export function SessionState(props: { session: AgentSessionRow; now: Date }) {
         {t("agentSessions.state.WORKING")}
       </WorkingChip>
     );
+  const Icon = session.state === "SILENT" ? CircleDashed : CircleCheck;
   return (
     <span
-      data-session-state="FINISHED"
+      data-session-state={session.state}
       className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
     >
-      <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-      {t("agentSessions.state.FINISHED")}
+      <Icon aria-hidden className="size-3.5 shrink-0" />
+      {t(`agentSessions.state.${session.state}`)}
+      {props.withTime &&
+        session.state === "SILENT" &&
+        ` ${formatRelative(session.updatedAt, now)}`}
     </span>
   );
 }

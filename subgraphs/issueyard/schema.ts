@@ -138,7 +138,7 @@ export const IssueRow = ph.object("IssueRow", {
     sortKey: ph.String(required),
     assignees: list(ph.ref(RowAssignee, required)),
     agentId: ph.OID(),
-    /** When the agent last reported; it reads finished 30 minutes after. */
+    /** When the agent last reported; it reads as none 30 minutes after. */
     agentUpdatedAt: ph.DateTime(),
     labelIds: list(ph.OID(required)),
     estimate: ph.Float(),

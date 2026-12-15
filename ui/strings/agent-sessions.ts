@@ -5,6 +5,7 @@ export const agentSessionStrings = {
     "{count, plural, =0 {none working} other {# working}}",
   "agentSessions.finishedGroup": "Finished",
   "agentSessions.state.WORKING": "Working",
+  "agentSessions.state.SILENT": "Last seen",
   "agentSessions.state.FINISHED": "Finished",
   "agentSessions.agent": "Agent",
   "agentSessions.for": "for {person}",
@@ -34,6 +35,7 @@ export const agentSessionStrings = {
   "agentSessions.mark.line": "{agent}: {state}",
   "agentSessions.mark.working":
     "{count, plural, one {{tools} is working} other {# agents working: {tools}}}",
+  "agentSessions.mark.silent": "{agent} last seen {when}",
   "agentSessions.mark.finished": "Agent finished",
 
   "agentSessions.dialog.title": "Open {tool} session",

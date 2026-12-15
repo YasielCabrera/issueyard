@@ -16,7 +16,8 @@ import {
   type CallOrigin,
   type ToolResult,
 } from "../../agent-client/src/index.js";
-import { KEEPALIVE_MS, KeptSessions, PENDING_WAIT_MS } from "./keepalive.js";
+import { KEEPALIVE_MS, KeptSessions } from "./keepalive.js";
+import type { KeptStore } from "./kept-store.js";
 
 export type ToolSource = {
   listTools(): Promise<unknown[]>;
@@ -68,6 +69,9 @@ type Message = {
 /** How long the bridge waits for the client's answer to `roots/list`; a tool call waits for it too. */
 const ROOTS_WAIT_MS = 5_000;
 
+/** How long a bridge that closes waits for running calls, such as the agent's own finish. */
+export const PENDING_WAIT_MS = 2_000;
+
 function rootPaths(answer: Message): string[] {
   const roots = Array.isArray(answer.result?.roots) ? answer.result.roots : [];
   return roots.flatMap(({ uri }) => {
@@ -106,7 +110,9 @@ export async function serveStdio(
     signal?: AbortSignal;
     /** For tests: the clock and the timer of the keepalives. */
     clock?: Clock;
-    /** For tests: how long a closed stdin waits for running calls. */
+    /** Where this client's conversation keeps its agent sessions, for the bridge after this one. */
+    keptStore?: (client: string | undefined) => KeptStore | undefined;
+    /** For tests: how long a closing bridge waits for running calls. */
     pendingWaitMs?: number;
   } = {},
 ): Promise<void> {
@@ -164,6 +170,13 @@ export async function serveStdio(
     (name, args, extra) => source.callTool(name, args, extra),
     () => clock.now(),
   );
+  let resumed = false;
+  const resumeKept = () => {
+    if (resumed) return;
+    resumed = true;
+    const store = io.keptStore?.(clientName);
+    if (store) void kept.resume(store);
+  };
   const stopKeeping = clock.every(KEEPALIVE_MS, () => void kept.keepAlive());
   const lines = createInterface({
     input: io.input ?? process.stdin,
@@ -212,6 +225,7 @@ export async function serveStdio(
           clientHasRoots = message.params?.capabilities?.roots !== undefined;
           if (typeof message.params?.clientInfo?.name === "string")
             clientName = message.params.clientInfo.name;
+          resumeKept();
           return reply(id, {
             protocolVersion: message.params?.protocolVersion ?? "2025-06-18",
             capabilities: { tools: { listChanged: true } },
@@ -245,33 +259,21 @@ export async function serveStdio(
     void task.finally(() => pending.delete(task));
   }
   stopKeeping();
-  // After a signal the bridge exits within seconds, so the finish goes
-  // first; a closed stdin lets running calls end for a moment.
-  if (!io.signal?.aborted)
-    await settled(pending, io.pendingWaitMs ?? PENDING_WAIT_MS, io.signal);
-  // The agent's app quit or crashed: its sessions finish now, not in 30 minutes.
-  await kept.finishAll();
+  await settled(pending, io.pendingWaitMs ?? PENDING_WAIT_MS);
   source.close?.();
 }
 
-/** Waits for `pending` to settle, at most `ms`, and no longer once `signal` aborts. */
+/** Waits for `pending` to settle, at most `ms`. */
 async function settled(
   pending: ReadonlySet<Promise<unknown>>,
   ms: number,
-  signal?: AbortSignal,
 ): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let onAbort = () => {};
   await Promise.race([
     Promise.all(pending),
-    new Promise<void>((done) => {
-      timer = setTimeout(done, ms);
-      onAbort = done;
-      signal?.addEventListener("abort", onAbort, { once: true });
-    }),
+    new Promise<void>((done) => (timer = setTimeout(done, ms))),
   ]);
   clearTimeout(timer);
-  signal?.removeEventListener("abort", onAbort);
 }
 
 /** The time, and a repeating timer that doesn't keep the process running. */
