@@ -1,5 +1,7 @@
-import { LoaderCircle } from "lucide-react";
+import { Laptop, LoaderCircle, Server } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { CopyIconButton } from "../../components/copy-button.js";
+import { ShortValue } from "../../components/short-value.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -20,8 +22,9 @@ import {
 import { chooseHome, isHomeUrl, sameHome } from "../../lib/home-store.js";
 import { errorSentence } from "../../lib/errors.js";
 import { errorCode, type IndexApi } from "../../lib/index-api.js";
+import { linkDomain } from "../../lib/short-names.js";
 import { t } from "../../strings/index.js";
-import { SettingsGroup, SettingsRow } from "./layout.js";
+import { SettingsGroup } from "./layout.js";
 
 /**
  * Devices & home → Home (04 "Changing home", 12 §5.9): where the account
@@ -40,14 +43,22 @@ export function HomeGroup(props: {
     props.homeUrl !== null &&
     props.localOrigin !== undefined &&
     sameHome(props.homeUrl, props.localOrigin);
+  const home = solo ? null : props.homeUrl;
+  const Icon = home ? Server : Laptop;
   return (
     <SettingsGroup title={t("home.title")} description={t("home.description")}>
-      <SettingsRow stacked label={t("home.current")}>
-        <p className="text-sm wrap-anywhere">
-          {solo || !props.homeUrl ? t("home.thisDeviceOnly") : props.homeUrl}
-        </p>
-      </SettingsRow>
-      <div className="py-4">
+      <div className="flex items-center gap-4 py-4">
+        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <div className="flex min-w-0 flex-1 items-center gap-1 text-sm font-medium">
+          {home ? (
+            <>
+              <ShortValue short={linkDomain(home)} full={home} />
+              <CopyIconButton value={home} label={t("home.copy")} />
+            </>
+          ) : (
+            t("home.thisDeviceOnly")
+          )}
+        </div>
         <Button
           variant="outline"
           size="sm"
@@ -59,7 +70,11 @@ export function HomeGroup(props: {
       </div>
       {result && (
         <div role="status" className="flex flex-col gap-1 py-2 text-sm">
-          <p>{t("home.change.done", { url: result.account.homeUrl })}</p>
+          <p>
+            {t("home.change.done", {
+              domain: linkDomain(result.account.homeUrl),
+            })}
+          </p>
           {!result.oldHomeNotified && (
             <p className="text-muted-foreground">
               {t("home.change.oldUnreachable")}
@@ -127,7 +142,7 @@ export function PointHereGroup() {
       </form>
       {done && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("home.pointHere.done", { url: done })}
+          {t("home.pointHere.done", { domain: linkDomain(done) })}
         </p>
       )}
     </SettingsGroup>

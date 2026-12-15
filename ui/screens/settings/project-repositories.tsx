@@ -6,6 +6,7 @@ import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Failure } from "../../components/failure.js";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -33,6 +34,8 @@ import {
   type Preview,
   type SyncStatus,
 } from "../../lib/github-api.js";
+import { paths, useGo } from "../../lib/links.js";
+import { syncFailure } from "../../lib/sync-failure.js";
 import {
   atLeast,
   type ProjectAction,
@@ -41,7 +44,12 @@ import {
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { useProject, useWorkspace } from "../../lib/workspace-context.js";
-import { formatRelative, t, type MessageKey } from "../../strings/index.js";
+import {
+  formatDateTime,
+  formatRelative,
+  t,
+  type MessageKey,
+} from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, useSaveState } from "./layout.js";
 import { CompactEmpty } from "../../shell/empty-state.js";
 
@@ -55,7 +63,8 @@ const INTAKE = new Set(["BACKLOG", "UNSTARTED", "STARTED"]);
 
 export function ProjectRepositoriesRoute() {
   const project = useProject();
-  const { workspace, role } = useWorkspace();
+  const { workspace, role, slug } = useWorkspace();
+  const go = useGo();
   const [, dispatch] = useDispatch(project);
   return (
     <ProjectRepositories
@@ -64,6 +73,7 @@ export function ProjectRepositoriesRoute() {
       role={role}
       dispatch={dispatch}
       api={useGitHubApi()}
+      onReconnect={() => go(paths.workspaceSettings(slug, "github"))}
     />
   );
 }
@@ -74,6 +84,8 @@ export function ProjectRepositories(props: {
   role: Role | null;
   dispatch: Dispatch<ProjectAction>;
   api: GitHubApi | undefined;
+  /** Opens the workspace's GitHub settings, where a connection is renewed. */
+  onReconnect?: () => void;
   now?: Date;
 }) {
   const { api, project, workspace } = props;
@@ -148,9 +160,7 @@ export function ProjectRepositories(props: {
             const connected = connections.some(
               (c) => c.id === repository.connectionId,
             );
-            const error = !connected
-              ? t("github.needsConnection")
-              : (live?.error ?? stored?.lastError);
+            const error = live?.error ?? stored?.lastError;
             return (
               <li key={repository.id} className="flex flex-col gap-3 py-4">
                 <div className="flex items-center gap-2">
@@ -205,10 +215,21 @@ export function ProjectRepositories(props: {
                     </>
                   )}
                 </div>
-                {error && (
-                  <p role="status" className="text-xs text-destructive">
-                    {error}
-                  </p>
+                {!connected ? (
+                  <Failure
+                    size="row"
+                    role="status"
+                    title={t("github.needsConnection")}
+                  />
+                ) : (
+                  error && (
+                    <RepositoryFailure
+                      error={error}
+                      repository={`${repository.owner}/${repository.name}`}
+                      ranAt={live?.lastRunAt}
+                      onReconnect={canEdit ? props.onReconnect : undefined}
+                    />
+                  )
                 )}
                 {live?.modeSwitch === "PENDING" &&
                   repository.syncMode === "TWO_WAY" && (
@@ -423,6 +444,47 @@ export function ProjectRepositories(props: {
         </DialogContent>
       </Dialog>
     </SettingsPage>
+  );
+}
+
+/** Why a repository doesn't sync, under its name. */
+function RepositoryFailure(props: {
+  error: string;
+  repository: string;
+  ranAt: string | null | undefined;
+  onReconnect: (() => void) | undefined;
+}) {
+  const failure = syncFailure(props.error);
+  return (
+    <Failure
+      size="row"
+      role="status"
+      title={failure.title}
+      text={failure.text}
+      details={
+        failure.raw === undefined
+          ? undefined
+          : [
+              [t("failure.error"), failure.raw],
+              [t("github.syncError.repository"), props.repository],
+              [t("failure.time"), props.ranAt && formatDateTime(props.ranAt)],
+            ]
+      }
+      action={
+        failure.reconnect &&
+        props.onReconnect && (
+          <Button
+            size="xs"
+            variant="outline"
+            className="ms-5.5"
+            onClick={props.onReconnect}
+          >
+            <GitHubMark className="size-3.5" />
+            {t("github.syncError.action")}
+          </Button>
+        )
+      }
+    />
   );
 }
 

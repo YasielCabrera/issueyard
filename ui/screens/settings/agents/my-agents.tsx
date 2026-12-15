@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { CopyButton } from "../../../components/copy-button.js";
+import { Failure, type FailureDetail } from "../../../components/failure.js";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
 import { Input } from "../../../components/ui/input.js";
@@ -18,10 +20,21 @@ import {
   type DesktopAgents,
   type PairArrival,
 } from "../../../lib/desktop-agents.js";
-import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
+import {
+  errorCodeOf,
+  errorSentence,
+  knownSentence,
+  plainSentence,
+  rawError,
+} from "../../../lib/errors.js";
 import { IndexApiError } from "../../../lib/index-api.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
-import { formatDate, formatRelative, t } from "../../../strings/index.js";
+import {
+  formatDate,
+  formatDateTime,
+  formatRelative,
+  t,
+} from "../../../strings/index.js";
 import {
   SettingsGroup,
   SettingsPage,
@@ -88,7 +101,14 @@ type Pairing =
       pairingId?: string;
       fingerprint?: string;
     }
-  | { step: "done"; message: string; failed?: boolean };
+  | { step: "done"; message: string; failed?: boolean }
+  | {
+      step: "failed";
+      title: string;
+      text: string;
+      details?: readonly FailureDetail[];
+      retry?: () => void;
+    };
 
 const grantOf = (grant: GrantState): AgentGrant => ({
   workspaceId: grant.workspaceId,
@@ -120,15 +140,35 @@ const originOf = (url: string | undefined) => {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Why Connect Claude Code stopped: a server's sentence, or the bridge's own
- * message, which a shell command rejects with as a string.
+ * An error as what to say and what to put under details: a server's or the
+ * bridge's own sentence, or `fallback` with the raw error. A shell command
+ * rejects with a string.
  */
-function reasonOf(error: unknown): string {
-  if (error instanceof IndexApiError) return errorSentence(errorCodeOf(error));
-  if (typeof error === "string" && error) return error;
-  if (error instanceof Error && error.message) return error.message;
-  return errorSentence("UNKNOWN");
+function explained(error: unknown, fallback: string) {
+  const sentence =
+    error instanceof IndexApiError
+      ? knownSentence(errorCodeOf(error))
+      : plainSentence(rawError(error));
+  if (sentence) return { text: sentence };
+  return {
+    text: fallback,
+    details: [
+      [t("failure.error"), rawError(error)],
+      [t("failure.time"), formatDateTime(new Date())],
+    ] as const,
+  };
 }
+
+/** The agent may act for the member, but Claude Code doesn't have it. */
+const notInstalled = (label: string, error: unknown): Pairing => ({
+  step: "failed",
+  title: t("settings.agents.installFailed"),
+  text: t("settings.agents.installFailed.text", { label }),
+  details: [
+    [t("failure.error"), rawError(error)],
+    [t("failure.time"), formatDateTime(new Date())],
+  ],
+});
 
 /** Polls until the pairing is requested by the key that printed `fingerprint`. */
 async function requestedBy(
@@ -178,7 +218,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   const { api, desktop, claim, onClaimHandled } = props;
   const now = props.now ?? (() => new Date());
   const [data, setData] = useState<MyAgents>();
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<ReturnType<typeof explained>>();
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [offline, setOffline] = useState(false);
   const { state: saveState, save } = useSaveState();
@@ -219,7 +259,10 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
           setData(mine);
           setLoadError(undefined);
         },
-        (error: Error) => setLoadError(errorSentence(errorCodeOf(error))),
+        (error: unknown) =>
+          setLoadError(
+            explained(error, t("settings.myAgents.loadFailed.text")),
+          ),
       ),
     [api],
   );
@@ -425,29 +468,22 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                 ? t("settings.agents.connected")
                 : t("settings.agents.approved", { label }),
             }
-          : {
-              step: "done",
-              failed: true,
-              message: t("settings.agents.installFailed", {
-                label,
-                reason: outcome.message,
-              }),
-            },
+          : notInstalled(label, outcome.message),
       );
     } catch (error) {
       if (!live()) return;
       if (pairingId && !approved)
         void api.reject(pairingId).catch(() => undefined);
-      setPairing({
-        step: "done",
-        failed: true,
-        message: approved
-          ? t("settings.agents.installFailed", {
-              label,
-              reason: reasonOf(error),
-            })
-          : t("settings.agents.connectFailed", { reason: reasonOf(error) }),
-      });
+      setPairing(
+        approved
+          ? notInstalled(label, error)
+          : {
+              step: "failed",
+              title: t("settings.agents.connectFailed"),
+              ...explained(error, t("settings.agents.connectFailed.text")),
+              retry: () => void connect(label, grants, days),
+            },
+      );
     }
   }
 
@@ -734,6 +770,27 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
               )}
             </div>
           )}
+          {pairing.step === "failed" && (
+            <Failure
+              title={pairing.title}
+              text={pairing.text}
+              details={pairing.details}
+              action={
+                pairing.retry && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={pairing.retry}
+                  >
+                    <RefreshCw aria-hidden />
+                    {t("settings.agents.tryAgain")}
+                  </Button>
+                )
+              }
+              onDismiss={() => setPairing(null)}
+            />
+          )}
           {pairing.step === "done" && (
             <div className="flex items-center justify-between gap-3 text-sm">
               <p
@@ -762,9 +819,23 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
         }
       >
         {loadError && (
-          <p role="alert" className="py-4 text-sm text-destructive-text">
-            {t("settings.myAgents.loadFailed", { reason: loadError })}
-          </p>
+          <div className="py-4">
+            <Failure
+              title={t("settings.myAgents.loadFailed")}
+              {...loadError}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refresh()}
+                >
+                  <RefreshCw aria-hidden />
+                  {t("settings.agents.tryAgain")}
+                </Button>
+              }
+            />
+          </div>
         )}
         {data && agents.length === 0 && (
           <CompactEmpty art="empty">

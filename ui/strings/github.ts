@@ -72,6 +72,28 @@ export const githubStrings = {
   "github.repository.connection": "Connection",
   "github.repository.default": "Default repository",
   "github.repository.publishNew": "Publish new issues",
+  "github.syncError.repository": "Repository",
+  "github.syncError.action": "Reconnect",
+  "github.syncError.reconnect": "GitHub stopped accepting this connection.",
+  "github.syncError.reconnect.next":
+    "Reconnect it in the workspace's GitHub settings to sync again.",
+  "github.syncError.unreachable": "GitHub can't be reached.",
+  "github.syncError.unreachable.next": "Issueyard tries again by itself.",
+  "github.syncError.unreadable":
+    "The repository can't be read with this connection.",
+  "github.syncError.unreadable.next":
+    "Check that the connection's account can open it on GitHub.",
+  "github.syncError.issuesOff": "Issues are disabled on this repository.",
+  "github.syncError.issuesOff.next":
+    "Turn them on in the repository's settings on GitHub.",
+  "github.syncError.refused": "GitHub refused the request.",
+  "github.syncError.refused.next":
+    "Check what the connection's token may do on GitHub.",
+  "github.syncError.answered": "GitHub answered with an error.",
+  "github.syncError.answered.next": "Issueyard tries again by itself.",
+  "github.syncError.other": "Something unexpected stopped the sync.",
+  "github.syncError.other.next":
+    "Issueyard tries again by itself. If it keeps failing, the server's log says why.",
   "github.needsConnection": "Needs a connection",
   "github.chooseConnection": "Choose connection",
   "github.mode.twoWay": "Two-way",

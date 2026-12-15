@@ -1,6 +1,7 @@
 import { useDocumentOperations } from "@powerhousedao/reactor-browser";
 import { ArrowDownUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { ShortValue } from "../../components/short-value.js";
 import { Button } from "../../components/ui/button.js";
 import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs.js";
 import type { Priority } from "../../lib/index-api.js";
@@ -25,6 +26,7 @@ import {
 import { CommentComposer, CommentThread } from "./comments.js";
 import { usePlanRead } from "../plan/index-reads.js";
 import { planTimelineEntries } from "../plan/timeline.js";
+import { linkText } from "./link-input.js";
 import { journal, matchFailures } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
 import { PRIORITY_LABEL, personName } from "./properties.js";
@@ -120,6 +122,41 @@ export function entryText(entry: Entry): string {
   return `${text}${session ? ` · ${session}` : ""}${note ? `: ${note}` : ""}`;
 }
 
+/** Where a link's name goes in the text of its entry. */
+const LINK_SLOT = "\u0000";
+
+/**
+ * `entryText`, with an added link by its short name, as its row in Links
+ * leads with when it has no title, and the full link in a tooltip (12 §4.7).
+ */
+export function EntryText({ entry }: { entry: Entry }) {
+  if (entry.verb !== "linked") return entryText(entry);
+  const { link, kind, url } = entry.values;
+  const { name, detail } = linkText({ kind, key: link });
+  const [before, after] = t("issue.activity.linked", { link: LINK_SLOT }).split(
+    LINK_SLOT,
+  );
+  return (
+    <>
+      {before}
+      <ShortValue
+        short={name}
+        full={url || link}
+        className="inline-block max-w-full align-bottom text-foreground"
+      />
+      {detail && (
+        <>
+          {" "}
+          <span className="inline-block max-w-[min(100%,16rem)] truncate align-bottom">
+            {detail}
+          </span>
+        </>
+      )}
+      {after}
+    </>
+  );
+}
+
 const FAMILY_LABEL: Record<Family, MessageKey> = {
   created: "issue.family.created",
   comment: "issue.family.comment",
@@ -190,7 +227,7 @@ export function ActivityView(props: {
           </span>{" "}
         </>
       )}
-      {entryText(entry)}{" "}
+      <EntryText entry={entry} />{" "}
       <time
         title={formatDate(new Date(entry.at), now)}
         dateTime={new Date(entry.at).toISOString()}

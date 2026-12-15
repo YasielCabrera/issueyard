@@ -18,6 +18,7 @@ import { TooltipProvider } from "../../components/ui/tooltip.js";
 import { GitHubApiProvider, type GitHubApi } from "../../lib/github-api.js";
 import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
+import { syncFailure } from "../../lib/sync-failure.js";
 import { t } from "../../strings/index.js";
 import { renderInRouter } from "../testing/render.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
@@ -327,7 +328,8 @@ describe("github_sync_health", () => {
       expect(found).toBeTruthy();
       return found as HTMLElement;
     });
-    expect(row.textContent).toContain("rate limited");
+    expect(row.textContent).toContain(syncFailure("rate limited").title);
+    expect(row.textContent).not.toContain("rate limited");
     expect(row.textContent).toContain(t("dashboards.github.mode.TWO_WAY"));
     expect(row.textContent).toContain(
       t("dashboards.github.conflictCount", { count: 2 }),

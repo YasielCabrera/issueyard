@@ -3,8 +3,8 @@ export const homeStrings = {
   "home.title": "Home",
   "home.description":
     "The home is the Switchboard that keeps your account: your workspaces, devices and preferences.",
-  "home.current": "Home",
   "home.thisDeviceOnly": "This device only",
+  "home.copy": "Copy home address",
   "home.change": "Change home",
   "home.change.title": "Change home",
   "home.change.body":
@@ -19,7 +19,7 @@ export const homeStrings = {
     "That Switchboard needs Issueyard {minimum} or later. Update this app first.",
   "home.change.notAllowed":
     "This Switchboard doesn't accept new accounts. Ask its operator to add your address.",
-  "home.change.done": "Your home is now {url}.",
+  "home.change.done": "Your home is now {domain}.",
   "home.change.oldUnreachable":
     "The old home couldn't be reached, so your other devices don't know about the new one yet. Point each of them at it below.",
   "home.change.ownersUnreached":
@@ -29,5 +29,5 @@ export const homeStrings = {
   "home.pointHere.body":
     "For a computer whose old home is gone. Reload Issueyard afterwards.",
   "home.pointHere.submit": "Use this home",
-  "home.pointHere.done": "Reload Issueyard to use {url}.",
+  "home.pointHere.done": "Reload Issueyard to use {domain}.",
 } as const;

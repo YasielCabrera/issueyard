@@ -29,9 +29,35 @@ export function errorCodeOf(error: {
   return error.code ?? "UNKNOWN";
 }
 
-/** The sentence the UI shows for `code` (17 "Error catalog"). */
-export function errorSentence(code: string): string {
+/** The sentence of a code the app knows, or undefined for any other. */
+export function knownSentence(code: string): string | undefined {
   if (code === "DENIED") return t("error.denied");
   if (code === "NETWORK") return t("error.network");
-  return sentences.get(code) ?? t("error.unknown");
+  return sentences.get(code);
+}
+
+/** The sentence the UI shows for `code` (17 "Error catalog"). */
+export const errorSentence = (code: string): string =>
+  knownSentence(code) ?? t("error.unknown");
+
+/** An error in full, for "Show details" and bug reports: its code and message. */
+export function rawError(error: unknown): string {
+  if (typeof error !== "object" || error === null) return String(error);
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  const text = typeof message === "string" && message ? message : "";
+  if (typeof code !== "string") return text || JSON.stringify(error);
+  return !text ? code : text.includes(code) ? text : `${code}: ${text}`;
+}
+
+/**
+ * `reason` when it already reads as a sentence, such as "The folder doesn't
+ * exist.". Undefined when it holds a path, a URL, a code or a number, which
+ * belong under "Show details".
+ */
+export function plainSentence(reason: string): string | undefined {
+  const text = reason.trim();
+  return /^[A-Za-z][A-Za-z ,.'’-]*\.$/.test(text) &&
+    !/[A-Z_]{4,}|\.\w/.test(text)
+    ? text
+    : undefined;
 }

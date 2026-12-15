@@ -1,12 +1,15 @@
 import { useDispatch } from "../../lib/reactor.js";
+import { Settings } from "lucide-react";
+import { Failure } from "../../components/failure.js";
 import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
 import { paths, useGo } from "../../lib/links.js";
+import { syncFailure } from "../../lib/sync-failure.js";
 import type { findIssue } from "../../lib/workspace.js";
 import { type PlanDocument } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
-import { formatDate, t } from "../../strings/index.js";
+import { formatDate, formatDateTime, t } from "../../strings/index.js";
 import { plansOfIssue } from "../plan/documents.js";
 import { PlanScreen } from "../plan/page.js";
 import { useIssueOperations } from "../issue/activity-view.js";
@@ -147,28 +150,39 @@ function SyncError(props: { item: InboxItem }) {
   const key =
     item.projectKey ??
     data.projects.find((p) => p.header.id === item.projectId)?.state.global.key;
+  const repository = field(item.payload, "repository");
+  const failure = syncFailure(field(item.payload, "error"));
   return (
-    <div className="mx-auto max-w-xl space-y-3 p-6">
-      <h2 className="text-lg font-semibold">
-        {t("inbox.detail.syncError", {
-          repository: field(item.payload, "repository"),
-        })}
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        {t("inbox.detail.syncError.body", {
-          error: field(item.payload, "error"),
-        })}
-      </p>
-      {key && (
-        <Button
-          variant="outline"
-          onClick={() =>
-            go(paths.projectSettings(data.slug, key, "repositories"))
-          }
-        >
-          {t("inbox.detail.syncError.open")}
-        </Button>
-      )}
+    <div className="mx-auto max-w-xl p-6">
+      <Failure
+        key={item.id}
+        size="page"
+        title={t("inbox.detail.syncError", { repository })}
+        text={`${failure.title} ${failure.text}`}
+        details={
+          failure.raw === undefined
+            ? undefined
+            : [
+                [t("failure.error"), failure.raw],
+                [t("github.syncError.repository"), repository],
+                [t("failure.time"), formatDateTime(item.createdAt)],
+              ]
+        }
+        action={
+          key && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                go(paths.projectSettings(data.slug, key, "repositories"))
+              }
+            >
+              <Settings aria-hidden />
+              {t("inbox.detail.syncError.open")}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }

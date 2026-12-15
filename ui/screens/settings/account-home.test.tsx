@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -7,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chosenHome } from "../../lib/home-store.js";
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
@@ -48,6 +49,25 @@ describe("Devices & home → Home", () => {
       />,
     );
     expect(screen.getByText(t("home.thisDeviceOnly"))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("home.copy") })).toBeNull();
+  });
+
+  it.each([
+    [OLD, "old.example.com"],
+    ["http://127.0.0.1:7879", "127.0.0.1:7879"],
+  ])("shows %s as %s, and copies it in full", async (homeUrl, domain) => {
+    const writeText = vi.fn((_text: string) => Promise.resolve());
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<AccountDevices devices={[]} homeUrl={homeUrl} />);
+    expect(screen.queryByText(homeUrl)).toBeNull();
+    await user.click(screen.getByRole("button", { name: t("home.copy") }));
+    expect(writeText).toHaveBeenCalledWith(homeUrl);
+    act(() => screen.getByText(domain).focus());
+    expect((await screen.findByRole("tooltip")).textContent).toBe(homeUrl);
   });
 
   it("changes home from the URL typed in the dialog", async () => {
@@ -69,7 +89,9 @@ describe("Devices & home → Home", () => {
       within(dialog).getByRole("button", { name: t("home.change.submit") }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText(t("home.change.done", { url: NEW }))).toBeTruthy();
+    expect(
+      screen.getByText(t("home.change.done", { domain: "new.example.com" })),
+    ).toBeTruthy();
     expect(fakes.get(OLD)!.account_?.homeUrl).toBe(NEW);
     expect(chosenHome()).toBe(NEW);
   });
@@ -104,7 +126,7 @@ describe("Devices & home → Home", () => {
     );
     expect(chosenHome()).toBe(NEW);
     expect(
-      screen.getByText(t("home.pointHere.done", { url: NEW })),
+      screen.getByText(t("home.pointHere.done", { domain: "new.example.com" })),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: t("home.pointHere.title") })

@@ -37,6 +37,14 @@ export function formatDate(
   );
 }
 
+/** "Dec 4, 2026, 4:12 PM". */
+export function formatDateTime(value: Date | string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale ?? viewerLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
 /** "Fri, Dec 4, 2026": the weekday and the year are always shown. */
 export function formatLongDate(value: DateInput, locale?: string): string {
   return new Intl.DateTimeFormat(locale ?? viewerLocale(), {

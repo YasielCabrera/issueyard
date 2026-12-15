@@ -46,7 +46,7 @@ import {
   type Entry,
   type Operation,
 } from "./activity.js";
-import { entryText, namesFor } from "./activity-view.js";
+import { EntryText, namesFor } from "./activity-view.js";
 import {
   directWay,
   openChoice,
@@ -400,13 +400,13 @@ function TrailLine(props: { scope: IssueScope; entry: Entry; now: Date }) {
     ? t("agentSessions.commented", {
         text: body.length > 140 ? `${body.slice(0, 139)}…` : body,
       })
-    : entryText(entry);
+    : null;
   const time = new Date(entry.at);
   return (
     <li className="flex items-start gap-1.5">
       <Icon aria-hidden className="mt-0.5 size-3 shrink-0" />
       <span className="min-w-0 break-words">
-        {text}{" "}
+        {text ?? <EntryText entry={entry} />}{" "}
         <time dateTime={time.toISOString()} title={formatDate(time, now)}>
           {`· ${formatRelative(time, now)}`}
         </time>

@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Badge } from "../../components/ui/badge.js";
 import { useGitHubApi, type RepositoryStatus } from "../../lib/github-api.js";
+import { syncFailure } from "../../lib/sync-failure.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { formatRelative, t, type MessageKey } from "../../strings/index.js";
 import { useDashboardsApi } from "./api.js";
@@ -143,7 +144,9 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
                           className="size-3.5 shrink-0"
                           aria-hidden
                         />
-                        <span className="truncate">{row.lastError}</span>
+                        <span className="truncate">
+                          {syncFailure(row.lastError).title}
+                        </span>
                       </span>
                     )}
                     <span>

@@ -258,11 +258,7 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
         "error sending request";
     });
     await check.click();
-    await expect(
-      page.getByText(
-        t("update.about.unreachable", { error: "error sending request" }),
-      ),
-    ).toBeVisible();
+    await expect(page.getByText(t("update.about.unreachable"))).toBeVisible();
     await page
       .getByRole("main")
       .screenshot({ path: path.join(SHOTS, "about-unreachable.png") });

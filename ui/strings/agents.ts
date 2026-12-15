@@ -54,9 +54,13 @@ export const agentStrings = {
   "settings.agents.connectFinishing": "Adding Issueyard to Claude Code…",
   "settings.agents.connected":
     "Claude Code can use Issueyard now. Restart Claude Code, or run /mcp, to load it.",
-  "settings.agents.connectFailed": "Claude Code wasn't connected. {reason}",
-  "settings.agents.installFailed":
-    "{label} can act for you, but adding it to Claude Code failed. {reason}",
+  "settings.agents.connectFailed": "Claude Code wasn't connected",
+  "settings.agents.connectFailed.text":
+    "The setup stopped before it finished. Try again, or pair with a code instead.",
+  "settings.agents.installFailed": "Issueyard wasn't added to Claude Code",
+  "settings.agents.installFailed.text":
+    "{label} can act for you, but Claude Code can't use it yet. Revoke it below, then connect again.",
+  "settings.agents.tryAgain": "Try again",
   "settings.agents.otherKey":
     "A different key answered the pairing. Start it again.",
   "settings.agents.request":
@@ -101,7 +105,9 @@ export const agentStrings = {
   "settings.myAgents.removed": "Removed",
   "settings.myAgents.unknownWorkspace": "A workspace you can no longer open",
   "settings.myAgents.add": "Add to workspace",
-  "settings.myAgents.loadFailed": "Your agents didn't load. {reason}",
+  "settings.myAgents.loadFailed": "Your agents didn't load",
+  "settings.myAgents.loadFailed.text":
+    "Try again. If it keeps failing, restart Issueyard.",
   "settings.myAgents.otherMachines": "Other machines",
   "settings.myAgents.otherMachinesHint":
     "Copy the command and paste it in a terminal on another computer of your tailnet. Issueyard then asks you here to approve the agent.",

@@ -40,7 +40,10 @@ export const dashboardStrings = {
   "dashboards.blank.title": "This dashboard has no widgets yet",
   "dashboards.blank.body":
     "Add counts, charts and lists from the widget catalog.",
-  "dashboards.failed": "That didn't work ({error}).",
+  "dashboards.failed.create": "The dashboard wasn't created",
+  "dashboards.failed.rename": "The dashboard wasn't renamed",
+  "dashboards.failed.delete": "The dashboard wasn't deleted",
+  "dashboards.failed.layout": "The layout wasn't saved",
   "dashboards.tabs": "Dashboards",
   "dashboards.tab.menu": "Options for {name}",
   "dashboards.tab.rename": "Rename",
