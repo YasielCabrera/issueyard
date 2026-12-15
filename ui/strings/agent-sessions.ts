@@ -33,7 +33,7 @@ export const agentSessionStrings = {
 
   "agentSessions.mark.line": "{agent}: {state}",
   "agentSessions.mark.working":
-    "{count, plural, one {Agent working} other {# agents working}}",
+    "{count, plural, one {{tools} is working} other {# agents working: {tools}}}",
   "agentSessions.mark.finished": "Agent finished",
 
   "agentSessions.dialog.title": "Open {tool} session",

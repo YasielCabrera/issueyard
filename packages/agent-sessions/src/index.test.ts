@@ -77,15 +77,15 @@ describe("normalizeTool", () => {
 });
 
 describe("TOOLS", () => {
-  it("names and marks every tool, and only Claude Code and Codex resume", () => {
+  it("names every tool, and only Claude Code and Codex resume", () => {
     expect(
-      Object.entries(TOOLS).map(([key, tool]) => [key, tool.name, tool.mark]),
+      Object.entries(TOOLS).map(([key, tool]) => [key, tool.name]),
     ).toEqual([
-      ["claude-code", "Claude Code", "CC"],
-      ["codex", "Codex", "Cx"],
-      ["cursor", "Cursor", "Cu"],
-      ["vetra-code", "Vetra Code", "VC"],
-      ["t3-code", "T3 Code", "T3"],
+      ["claude-code", "Claude Code"],
+      ["codex", "Codex"],
+      ["cursor", "Cursor"],
+      ["vetra-code", "Vetra Code"],
+      ["t3-code", "T3 Code"],
     ]);
     expect(
       Object.entries(TOOLS)

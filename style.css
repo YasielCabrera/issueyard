@@ -36,6 +36,7 @@
   --iy-health-on-track: oklch(0.56 0.14 150);
   --iy-health-at-risk: var(--warning);
   --iy-health-off-track: var(--destructive);
+  --iy-agent-sheen: oklch(0 0 0 / 10%);
 
   --iy-shadow-overlay:
     0 12px 28px -8px rgb(0 0 0 / 0.18), 0 4px 10px -4px rgb(0 0 0 / 0.1);
@@ -67,6 +68,7 @@
   );
   --iy-priority-low: #9ca3af;
   --iy-health-on-track: oklch(0.76 0.16 150);
+  --iy-agent-sheen: oklch(1 0 0 / 20%);
 
   --iy-shadow-overlay:
     0 18px 40px -12px rgb(0 0 0 / 0.7), 0 6px 16px -6px rgb(0 0 0 / 0.55);
@@ -101,6 +103,18 @@
   --color-health-on-track: var(--iy-health-on-track);
   --color-health-at-risk: var(--iy-health-at-risk);
   --color-health-off-track: var(--iy-health-off-track);
+  --color-agent-sheen: var(--iy-agent-sheen);
+
+  --animate-agent-sheen: agent-sheen 2.4s linear infinite;
+  @keyframes agent-sheen {
+    from {
+      translate: -100%;
+    }
+    70%,
+    to {
+      translate: 100%;
+    }
+  }
 }
 
 /* Tailwind inlines --shadow-* theme values at build time, so a dark value

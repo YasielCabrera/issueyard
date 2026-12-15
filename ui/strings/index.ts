@@ -26,7 +26,12 @@ import { updateStrings } from "./update.js";
 import { views } from "./views.js";
 import { viewsActions } from "./views-actions.js";
 
-export { formatDate, formatRange, formatRelative } from "./dates.js";
+export {
+  formatDate,
+  formatElapsed,
+  formatRange,
+  formatRelative,
+} from "./dates.js";
 
 /**
  * Every message, from the shell's `en.ts` and one file per area, so lanes

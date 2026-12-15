@@ -90,3 +90,35 @@ export function formatRelative(
   }
   return format.format(0, "second");
 }
+
+const ELAPSED_UNITS = [
+  ["day", 24 * 60],
+  ["hour", 60],
+  ["minute", 1],
+] as const;
+
+/** "12m", "1h 34m", "2d 3h": the time since `start`, in its largest unit and the next one down; null under a minute. */
+export function formatElapsed(
+  start: DateInput,
+  now = new Date(),
+  locale?: string,
+): string | null {
+  const minutes = Math.floor(
+    (now.getTime() - toDate(start).getTime()) / 60_000,
+  );
+  const largest = ELAPSED_UNITS.findIndex(([, size]) => minutes >= size);
+  if (largest < 0) return null;
+  let left = minutes;
+  return ELAPSED_UNITS.slice(largest, largest + 2)
+    .flatMap(([unit, size]) => {
+      const count = Math.floor(left / size);
+      left -= count * size;
+      if (count === 0) return [];
+      return new Intl.NumberFormat(locale ?? viewerLocale(), {
+        style: "unit",
+        unit,
+        unitDisplay: "narrow",
+      }).format(count);
+    })
+    .join(" ");
+}

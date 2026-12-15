@@ -131,6 +131,7 @@ Connect self-hosts Inter through `@fontsource-variable/inter`, renamed "Inter". 
 | `--iy-health-on-track` | `health-on-track` | `oklch(0.56 0.14 150)` | `oklch(0.76 0.16 150)` | Ours. Health dot and meter: on track |
 | `--iy-health-at-risk` | `health-at-risk` | `var(--warning)` | same | Health dot and meter: at risk |
 | `--iy-health-off-track` | `health-off-track` | `var(--destructive)` | same | Health dot and meter: off track |
+| `--iy-agent-sheen` | `agent-sheen` | `oklch(0 0 0 / 10%)` | `oklch(1 0 0 / 20%)` | Light that crosses the agent "Working" chip |
 
 ### 3.3 Status, priority and label colors
 
@@ -240,6 +241,7 @@ Variants: `default` (primary), `destructive`, `outline`, `secondary`, `ghost`, `
 | Menus, popovers, tooltips | shadcn defaults (fade and zoom 95%) | — |
 | Dialogs | 200 ms fade and zoom | `ease-out` |
 | Side panel, sheets | 250 ms slide from the end edge plus fade | `ease-out` |
+| Agent "Working" chip | 2.4 s loop: the sheen crosses in 1.7 s, then rests. Every chip on the page sweeps in step | `linear` |
 | Reduced motion | All of the above become instant except opacity fades of 150 ms or less | — |
 
 ### 3.8 Chart series
@@ -598,7 +600,7 @@ If check 1 or 2 fails, every workspace route moves under `_app/w/$workspace/` (U
 - **Keyboard:** all actions are reachable without a mouse, including card moves through the context menu. `Mod+B` toggles the sidebar; the rest of the shortcut set is in [06-views-and-navigation.md](06-views-and-navigation.md). Shortcuts never fire while typing in an input or editor.
 - **Semantics:** the sidebar is a `nav`, the header a `banner`, the page `main`. Icon-only buttons have an `aria-label` and a tooltip. Status, priority and health are never shown by color alone: each has an icon shape or text.
 - **Contrast:** token pairs meet the APCA targets in §1 in both themes; any new token pair is added to the contrast test (criterion 3).
-- **Reduced motion:** animations use `motion-safe:`; under `prefers-reduced-motion` the panel, sheets and dialogs appear without sliding or zooming, and the agent "working" indicator does not pulse.
+- **Reduced motion:** animations use `motion-safe:`; under `prefers-reduced-motion` the panel, sheets and dialogs appear without sliding or zooming, and the agent "Working" chip shows a green dot instead of its moving sheen.
 - **Widths:** v1 targets 1024 px and wider. From 768 to 1023 px the sidebar starts collapsed to the rail and the full-page issue keeps properties under the title. Below 768 px the sidebar becomes an 18rem sheet (`elevation-side-panel`), the side panel and dialogs take the full width, the inbox shows one pane, and board drag and drop is off below 640 px. A real mobile layout is Later.
 
 ## 8. Acceptance criteria

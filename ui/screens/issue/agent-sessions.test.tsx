@@ -24,7 +24,7 @@ import {
   vi,
 } from "vitest";
 import { SessionsMark } from "../../components/agent-mark.js";
-import type { AgentSessionRow } from "../../lib/agent-sessions.js";
+import type { AgentSessionRow, RowSession } from "../../lib/agent-sessions.js";
 import { formatRelative, t } from "../../strings/index.js";
 import { rowSessions } from "../views/model/workspace.js";
 import { workspace as viewsWorkspace } from "../../../tests/views/fixture.js";
@@ -189,33 +189,69 @@ describe("the card and row mark", () => {
   });
   const labels = (id: string) =>
     id === "agent-1" ? "Claude Code on alice-laptop" : null;
-  const mark = (sessions: AgentSessionRow[]) =>
+  const logos = (el: HTMLElement) =>
+    [...el.querySelectorAll<HTMLElement>("[data-tool-logo]")].map(
+      (logo) => logo.dataset.toolLogo,
+    );
+  const tooltip = async (el: HTMLElement) => {
+    await userEvent.hover(el);
+    const tip = await screen.findByRole("tooltip");
+    return within(tip)
+      .getAllByRole("listitem")
+      .map((line) => line.textContent);
+  };
+  const mark = (sessions: RowSession[]) =>
     render(<SessionsMark sessions={sessions} label={labels} />).container
       .firstElementChild as HTMLElement | null;
 
-  it("names the working tool, with the tooltip per session and words for screen readers", () => {
-    const el = mark([session()])!;
+  it("shows the working tool's logo and its time, with the tooltip per session and words for screen readers", async () => {
+    const el = mark([session({ note: "Adding the archived check" })])!;
     expect(el.dataset.agentMark).toBe("working");
-    expect(el.textContent).toContain("Claude Code");
-    expect(el.title).toBe("Claude Code on alice-laptop: Working");
-    expect(within(el).getByText("Agent working").className).toContain(
+    expect(logos(el)).toEqual(["claude-code"]);
+    expect(el.textContent).toContain("Working");
+    expect(el.textContent).toContain("5m");
+    expect(within(el).getByText("Claude Code is working").className).toContain(
       "sr-only",
     );
+    expect(await tooltip(el)).toEqual([
+      "Claude Code on alice-laptop: Working 5mAdding the archived check",
+    ]);
   });
 
-  it("counts working sessions when more than one works", () => {
+  it("shows a robot for a tool it doesn't know or isn't told", () => {
+    const el = mark([
+      session({ tool: "acme-orchestrator" }),
+      session({ id: "s2", tool: "constructor" }),
+      session({ id: "s3", tool: null }),
+    ])!;
+    expect(logos(el)).toEqual(["none", "none", "none"]);
+  });
+
+  it("shows up to three logos and counts the sessions when more than one works", async () => {
     const el = mark([
       session(),
       session({ id: "s2", tool: "codex", agentId: "agent-2" }),
       session({ id: "s3", state: "FINISHED", finishedAt: at }),
     ])!;
-    expect(el.textContent).toContain("2");
-    expect(within(el).getByText("2 agents working")).toBeTruthy();
-    expect(el.title.split("\n")).toEqual([
-      "Claude Code on alice-laptop: Working",
-      "Codex: Working",
-      "Claude Code on alice-laptop: Finished",
+    expect(logos(el)).toEqual(["claude-code", "codex"]);
+    expect(el.textContent).toContain("2 working");
+    expect(el.textContent).not.toContain("5m");
+    expect(
+      within(el).getByText("2 agents working: Claude Code, Codex"),
+    ).toBeTruthy();
+    expect(await tooltip(el)).toEqual([
+      "Claude Code on alice-laptop: Working 5m",
+      "Codex: Working 5m",
+      "Claude Code on alice-laptop: Finished 5m ago",
     ]);
+    cleanup();
+    const four = mark(
+      ["claude-code", "codex", "cursor", "t3-code"].map((tool) =>
+        session({ id: tool, tool }),
+      ),
+    )!;
+    expect(logos(four)).toEqual(["claude-code", "codex", "cursor"]);
+    expect(four.textContent).toContain("4 working");
   });
 
   it("says Finished, muted, when only finished sessions remain", () => {
@@ -238,12 +274,8 @@ describe("the card and row mark", () => {
       session({ updatedAt: ago(31) }),
       session({ id: "s2", tool: "codex", updatedAt: ago(2) }),
     ])!;
-    expect(el.textContent).toContain("Codex");
-    expect(within(el).getByText("Agent working")).toBeTruthy();
-    expect(el.title.split("\n")).toEqual([
-      "Claude Code on alice-laptop: Working",
-      "Claude Code on alice-laptop: Finished",
-    ]);
+    expect(logos(el)).toEqual(["codex"]);
+    expect(within(el).getByText("Codex is working")).toBeTruthy();
     cleanup();
     const quiet = mark([session({ updatedAt: ago(31) })])!;
     expect(quiet.dataset.agentMark).toBe("finished");
@@ -252,13 +284,14 @@ describe("the card and row mark", () => {
 
   it("turns Finished when 30 minutes pass without a report, with no new data", () => {
     const pass = fakeClock();
-    const el = mark([session({ updatedAt: ago(28) })])!;
-    expect(el.dataset.agentMark).toBe("working");
+    mark([session({ updatedAt: ago(28) })]);
+    const el = () => document.querySelector<HTMLElement>("[data-agent-mark]")!;
+    expect(el().dataset.agentMark).toBe("working");
     pass(1);
-    expect(el.dataset.agentMark).toBe("working");
+    expect(el().dataset.agentMark).toBe("working");
     pass(2);
-    expect(el.dataset.agentMark).toBe("finished");
-    expect(el.textContent).toContain(t("agentSessions.state.FINISHED"));
+    expect(el().dataset.agentMark).toBe("finished");
+    expect(el().textContent).toContain(t("agentSessions.state.FINISHED"));
   });
 
   it("reads this device's copy of the issue, else the index's working agent", () => {
@@ -269,6 +302,13 @@ describe("the card and row mark", () => {
       { agentId: "agent-1", state: "WORKING" },
     ]);
     expect(rowSessions(viewsWorkspace, { ...row, agentId: null })).toEqual([]);
+  });
+
+  it("shows a robot and no time for an agent only the index knows", () => {
+    const row = { id: "i1", agentId: "agent-1", updatedAt: ago(12) };
+    const el = mark([...rowSessions(viewsWorkspace, row)])!;
+    expect(logos(el)).toEqual(["none"]);
+    expect(el.textContent).not.toContain("12m");
   });
 
   it("dates the index's agent by its last report, not the issue's last change", () => {
