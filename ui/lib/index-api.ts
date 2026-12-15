@@ -227,6 +227,8 @@ export type IssueRow = {
   prStates: readonly string[];
   planCount: number;
   readyPlanCount: number;
+  /** When the working agent last reported; null without one. */
+  agentUpdatedAt?: string | null;
   openPlanCommentCount: number;
   commentCount: number;
   createdAt: string;
@@ -505,7 +507,7 @@ const unknownDisplayNameArgument = (error: unknown) =>
   /Unknown argument "displayName"/.test(error.message);
 
 const ROW = `id projectId number key title statusId statusCategory priority sortKey
-  assignees { address githubLogin } agentId labelIds estimate startDate dueDate
+  assignees { address githubLogin } agentId agentUpdatedAt labelIds estimate startDate dueDate
   cycleId initiativeId parentId parentChain { id key title }
   childCount childDoneCount relationCount blocked source githubRepo
   githubNumber githubState hasConflict prStates planCount readyPlanCount

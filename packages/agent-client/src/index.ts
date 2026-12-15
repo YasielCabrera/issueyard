@@ -12,6 +12,7 @@ export {
   toolError,
   WORKSPACE_HEADER,
   type CallContext,
+  type CallOrigin,
   type ClientSettings,
   type CommitTiming,
   type ToolResult,

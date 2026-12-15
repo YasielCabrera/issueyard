@@ -232,6 +232,8 @@ The logo is the one image a document holds inline rather than as an `attachment:
 
 One per issue. Validation limits and error names are in [05](05-issues.md#fields-and-validation).
 
+The issue model is at version 2. Version 2 replaced version 1's single `agent` with `agents`, one row per agent session ([05](05-issues.md#agent-sessions)). Its transition turns a stored issue's agent into one working session with the id `agent-v1` and no session id, tool, computer or folder. Version 1 stays frozen in `released-versions.json`. Version 2 adds no operation: issues carry the policy they were born with, which names the operations members may run, so a new operation would be refused on every issue created before it. `SET_AGENT` and `CLEAR_AGENT` change their inputs instead. Releases v1.0.0 to v1.0.11 can't read a version 2 issue, so the release that brings it, 1.0.12, raises `MIN_CLIENT_VERSION` to 1.0.12 ([15](15-deployment-and-operations.md#upgrades-and-version-skew)). Until an issue is upgraded, the agent gateway writes it as version 1 reads it, and readers take its `agent` as one working session.
+
 ```graphql
 type IssueState {
   projectId: PHID!
@@ -246,7 +248,7 @@ type IssueState {
   sortKey: String!                 # order within the status: a fractional-indexing base-62 key, ^[0-9A-Za-z]{1,64}$ (05)
   priority: Priority!
   assignees: [Assignee!]!          # max 10
-  agent: AgentAssignment           # an agent currently working on it
+  agents: [AgentSession!]!         # agent sessions that work or worked on it: at most 20 in total; one with no update for 30 min reads finished (05)
   labelIds: [OID!]!
   estimate: Float
   startDate: CalendarDate
@@ -268,7 +270,19 @@ type IssueState {
   createdBy: Actor!
 }
 
-type AgentAssignment { agentId: OID! since: DateTime! note: String }
+enum AgentSessionState { WORKING FINISHED }
+type AgentSession {
+  id: OID!
+  agentId: OID!                            # an entry of workspace.agents
+  sessionId: String                        # the tool's own session or thread id
+  state: AgentSessionState!
+  note: String
+  tool: String                             # a tool key such as "claude-code", or the MCP client's name
+  host: String                             # the computer's name, as os.hostname() gives it
+  cwd: String                              # the folder the session works in
+  url: URL                                 # a link that reopens the session
+  startedAt: DateTime! updatedAt: DateTime! finishedAt: DateTime
+}
 type Relation { id: OID! kind: RelationKind! targetIssueId: PHID! createdAt: DateTime! }
 type Link {
   id: OID! kind: LinkKind!
@@ -564,7 +578,7 @@ The list is complete: the subgraph reads no other table and no column that isn't
 | `labels` | project_id, id, name, color, group_id |
 | `members` | workspace_id, address, handle, display_name, avatar_url, github_login (from the workspace document) |
 | `agents` | workspace_id, agent_id, app_key, label, on_behalf_of, access, revoked_at (from the workspace document) |
-| `issues` | id, project_id, number, key, title, status_id, status_category, priority, sort_key, estimate, start_date, due_date, cycle_id, initiative_id, parent_id, source, github_repo, github_number, github_state, has_conflict, agent_id, archived_at, created_at, created_by, created_by_kind, updated_at, comment_count, plan_count, open_plan_comment_count, head_operation_index, search (`tsvector` over key, title, description, comments, labels) |
+| `issues` | id, project_id, number, key, title, status_id, status_category, priority, sort_key, estimate, start_date, due_date, cycle_id, initiative_id, parent_id, source, github_repo, github_number, github_state, has_conflict, agent_id, agent_updated_at, agent_sessions, archived_at, created_at, created_by, created_by_kind, updated_at, comment_count, plan_count, open_plan_comment_count, head_operation_index, search (`tsvector` over key, title, description, comments, labels) |
 | `issue_keys` | project_id, number, issue_id, state (`ACTIVE`, `MOVED_OUT`, `DELETED`), assigned_at. One `ACTIVE` row for `IssueState.number` and one `MOVED_OUT` row per `formerNumbers` entry, written from the resulting state; `assigned_at` is the timestamp of the `ASSIGN_NUMBER` or `RENUMBER` that gave the number. No unique constraint on (project_id, number): two issues with one number both get a row until the duplicate is repaired ([02](02-architecture.md#duplicate-numbers)) |
 | `issue_search_text` | issue_id, title, description, comment_text (for `ts_headline` snippets) |
 | `issue_assignees` | issue_id, address, github_login, position (array index) |
@@ -589,6 +603,7 @@ Column rules that more than one spec depends on:
 - `issues.updated_at` is the time of the last operation on the issue that produces an activity entry ([05](05-issues.md#activity-timeline)), whoever signed it. Hidden operations (`SET_SORT_KEY`, `ASSIGN_NUMBER`, `MARK_PUSHED`, reactions, watching) don't move it.
 - `head_operation_index` is the index of the last operation applied to the row's document. The processor skips an operation at or below it, which makes a second instance and a redelivery harmless. A merge delivers an operation again with its id at a new index, so an operation above `head_operation_index` is applied even when its id was seen before; claims by id alone lose it ([02](02-architecture.md#processor-instances), Q27).
 - `index_changes.kind` is one of `issue`, `project`, `plan`, `cycle`, `initiative`, `member`. A subscriber whose cursor is older than the 24-hour prune gets a reset and refetches what it shows ([18](18-index-api.md#schema)).
+- `issues.agent_id` and `agent_updated_at` are the agent of the session working at the row's last operation with the latest update, and that update. A session that went quiet earlier doesn't hide one that still reports. Readers take the agent as none 30 minutes after that update ([05](05-issues.md#agent-sessions)). `agent_sessions` holds the sessions as that operation left them, so the next operation's activity can tell a report that changes nothing from one that does.
 - `agents` has no `last_used_at`. The `agents` query in 18 reads it from the agent gateway's `agent_calls` table. The subgraph reads a Switchboard-private table only through a function of the module that owns it (Q30), only on the owner, and only for these fields of 18: `agents.lastUsedAt` (`agent_calls`), `myDevices` (`devices`), `invites` and `invite` (`invites`).
 
 `notifications` is written by the notifier and by index subgraph mutations, not derived from documents. It lives only on the owning Switchboard; each row carries the `drive_id` of its source document, so a restricted project's rows are filtered with its drive. It lives in the notifier's namespace with the notifier's private tables, so a notification and the snapshot it came from commit together. The subgraph reads it through `subgraph.relationalDb` and writes it only through the notifier module's functions.

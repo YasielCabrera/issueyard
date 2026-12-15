@@ -11,6 +11,7 @@ import {
   AccountV1,
   ProjectV1,
   IssueV1,
+  IssueV2,
   ViewV1,
   WorkspaceV1,
 } from "../../document-models/index.js";
@@ -53,6 +54,7 @@ async function device(name: string) {
       AccountV1,
       ProjectV1,
       IssueV1,
+      IssueV2,
       ViewV1,
       WorkspaceV1,
     ],

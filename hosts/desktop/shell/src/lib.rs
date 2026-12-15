@@ -10,6 +10,7 @@
 // points the webview at Connect once the stack answers on its port.
 
 pub mod agent;
+pub mod agent_session;
 pub mod backup;
 pub mod deeplink;
 pub mod diag;
@@ -426,6 +427,8 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
             agent::bridge_command,
             agent::connect_agent,
             agent::connect_agent_result,
+            agent_session::this_host,
+            agent_session::open_agent_session,
             deeplink::take_deep_links,
             gate::desktop_state,
             gate::pick_root,

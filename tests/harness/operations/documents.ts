@@ -251,7 +251,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         sortKey: "a0",
         priority: "NONE",
         assignees: [],
-        agent: null,
+        agents: [],
         labelIds: [] as string[],
         estimate: null,
         startDate: null,

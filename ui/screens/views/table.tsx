@@ -44,13 +44,14 @@ import {
   isCollapsed,
 } from "./model/groups.js";
 import { viewerClock } from "./model/query.js";
-import { projectById, issueKey } from "./model/workspace.js";
+import { projectById, issueKey, rowSessions } from "./model/workspace.js";
 import {
   Avatars,
   DuePill,
   FittedLabelPills,
   Pill,
   PriorityMark,
+  RowAgentMark,
   SubIssueProgress,
   IssueStatusIcon,
 } from "./issue-bits.js";
@@ -459,6 +460,10 @@ function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
   const now = new Date();
   const project = projectById(view.data, row.projectId);
   const status = project?.statuses.find((s) => s.id === row.statusId);
+  // The agent mark ends the title unless the agent has its own column.
+  const titleMark =
+    !view.display.table.properties.includes("agent") &&
+    rowSessions(view.data, row).length > 0;
   const cell = (p: Property) => {
     switch (p) {
       case "priority":
@@ -527,6 +532,8 @@ function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
         );
       case "subIssueProgress":
         return <SubIssueProgress row={row} />;
+      case "agent":
+        return <RowAgentMark row={row} data={view.data} />;
       case "comments":
         return row.commentCount ? (
           <span className="text-xs tabular-nums">{row.commentCount}</span>
@@ -595,6 +602,11 @@ function Row(props: { row: IssueRow; template: string; nested?: boolean }) {
               {issueKey(row, view.data)}
             </span>
             <Hits text={row.title} query={view.search} className="truncate" />
+            {titleMark && (
+              <span className="ms-auto flex shrink-0 ps-2">
+                <RowAgentMark row={row} data={view.data} />
+              </span>
+            )}
           </span>
           {view.display.table.properties.map((p) => (
             <span

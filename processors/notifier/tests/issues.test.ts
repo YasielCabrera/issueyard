@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 30_000 });
 import { fixture } from "../../../tests/harness/operations/fixtures.js";
+import { LATER } from "../../../document-models/shared/testing.js";
+import { agentStarted } from "../engine.js";
 import {
   AGENT_KEY,
   ALICE,
@@ -416,7 +418,7 @@ describe("agents", () => {
     );
     expect(types(await w.rows(), BOB)).toEqual(["mentioned"]);
     await w.issue(
-      w.actions.issue.setAgent({ agentId: "agent-1", at: AT }),
+      w.actions.issue.setAgent({ id: "row-1", agentId: "agent-1", at: AT }),
       ALICE,
     );
     const rows = await w.rows();
@@ -432,11 +434,94 @@ describe("agents", () => {
     await w.create(ALICE);
     await w.issue(w.actions.issue.addAssignee({ address: BOB, at: AT }), ALICE);
     await w.issue(
-      w.actions.issue.setAgent({ agentId: "agent-1", at: AT }),
+      w.actions.issue.setAgent({ id: "row-1", agentId: "agent-1", at: AT }),
       ALICE,
       "did:key:claude",
     );
     expect(types(await w.rows(), BOB)).toEqual(["assigned", "agent_started"]);
+  });
+
+  it("tells them once per agent that starts, with its session and note", async () => {
+    w = await world();
+    await w.create(ALICE);
+    await w.issue(w.actions.issue.addAssignee({ address: BOB, at: AT }), ALICE);
+    const start = (
+      id: string,
+      sessionId: string,
+      at: string,
+      agentId = "agent-1",
+    ) =>
+      w!.issue(
+        w!.actions.issue.setAgent({
+          id,
+          agentId,
+          sessionId,
+          note: "on it",
+          at,
+        }),
+        ALICE,
+        "did:key:claude",
+      );
+    // Within 30 minutes of AT, so the first session still works.
+    const SOON = new Date(Date.parse(AT) + 10 * 60_000).toISOString();
+    await start("row-1", "0123456789abcdef", AT);
+    // The same agent's second session, a repeat, and a finish tell no one.
+    await start("row-2", "s2", SOON);
+    await start("row-3", "0123456789abcdef", SOON);
+    await w.issue(
+      w.actions.issue.setAgent({
+        id: "row-4",
+        agentId: "agent-1",
+        sessionId: "s2",
+        state: "FINISHED",
+        at: SOON,
+      }),
+      ALICE,
+      "did:key:claude",
+    );
+    await start("row-5", "s5", SOON, "agent-2");
+    // A quiet session that reports again resumes: no one hears of it again.
+    await start("row-6", "0123456789abcdef", LATER);
+    const started = (await w.rows()).filter(
+      (row) => row.address === BOB && row.type === "agent_started",
+    );
+    expect(started.map((row) => row.payload)).toEqual([
+      { agentId: "agent-1", sessionId: "0123456789abcdef", note: "on it" },
+      { agentId: "agent-2", sessionId: "s5", note: "on it" },
+    ]);
+  });
+});
+
+describe("agentStarted on an Issue v1", () => {
+  it("doesn't tell anyone again when the agent reports after going quiet", async () => {
+    w = await world({ issueVersion: 1 });
+    await w.create(ALICE);
+    await w.issue(w.actions.issue.addAssignee({ address: BOB, at: AT }), ALICE);
+    const minutes = (n: number) =>
+      new Date(Date.parse(AT) + n * 60_000).toISOString();
+    const report = (at: string) =>
+      w!.issue(
+        w!.actions.issue.setAgent({ id: `r-${at}`, agentId: "agent-1", at }),
+        ALICE,
+        "did:key:claude",
+      );
+    await report(AT);
+    // An operation after the agent went quiet, then the agent reports again.
+    await w.comment("c1", "still there?", ALICE, { at: minutes(40) });
+    await report(minutes(45));
+    expect(w.issueState().agent).toMatchObject({ agentId: "agent-1" });
+    expect(types(await w.rows(), BOB)).toEqual([
+      "assigned",
+      "agent_started",
+      "commented",
+    ]);
+  });
+
+  it("names a different agent than the one before", () => {
+    const state = { agent: { agentId: "agent-1", since: AT, note: null } };
+    expect(agentStarted(state, {}, null)?.agentId).toBe("agent-1");
+    expect(agentStarted(state, {}, "agent-1")).toBeNull();
+    expect(agentStarted({ agent: null }, {}, "agent-1")).toBeNull();
   });
 });
 

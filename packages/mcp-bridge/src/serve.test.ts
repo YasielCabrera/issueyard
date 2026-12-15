@@ -1,6 +1,8 @@
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { serveStdio, type ToolSource } from "./serve.js";
+import type { CallOrigin } from "../../agent-client/src/index.js";
+import { KeptSessions } from "./keepalive.js";
+import { originOf, serveStdio, type ToolSource } from "./serve.js";
 
 type Message = {
   id?: string | number;
@@ -10,7 +12,13 @@ type Message = {
 };
 
 /** A client on in-memory stdio, with the roots it declares. */
-function session(source: ToolSource) {
+function session(
+  source: ToolSource,
+  place: Omit<
+    NonNullable<Parameters<typeof serveStdio>[1]>,
+    "input" | "output"
+  > = {},
+) {
   const input = new PassThrough();
   const output = new PassThrough();
   const received: Message[] = [];
@@ -23,7 +31,7 @@ function session(source: ToolSource) {
     for (const line of lines) received.push(JSON.parse(line) as Message);
     waiters.forEach((wake) => wake());
   });
-  const served = serveStdio(source, { input, output });
+  const served = serveStdio(source, { input, output, ...place });
   const send = (message: object) =>
     input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
   const next = (match: (message: Message) => boolean, from = 0) =>
@@ -201,5 +209,410 @@ describe("serveStdio and the client's roots", () => {
     expect(client.received.map((message) => message.method)).not.toContain(
       "roots/list",
     );
+  });
+});
+
+describe("serveStdio and where the agent runs (10 Agent sessions)", () => {
+  function originSource() {
+    const origins: (CallOrigin | undefined)[] = [];
+    const source: ToolSource = {
+      listTools: () => Promise.resolve([]),
+      callTool: (_name, _args, extra) => {
+        origins.push(extra?.origin);
+        return Promise.resolve({ content: [] });
+      },
+      setRoots: () => undefined,
+    };
+    return { source, origins };
+  }
+
+  // AC 10-67
+  it("sends the client's name, the computer and the first root with every call", async () => {
+    const { source, origins } = originSource();
+    const client = session(source, { host: "alice-mac", cwd: "/bridge" });
+    client.send({
+      id: 1,
+      method: "initialize",
+      params: {
+        capabilities: { roots: {} },
+        clientInfo: { name: "claude-code", version: "2.1.0" },
+      },
+    });
+    client.send({ method: "notifications/initialized" });
+    const ask = await client.next((message) => message.method === "roots/list");
+    client.send({
+      id: ask.id,
+      result: {
+        roots: [{ uri: "file:///work/app" }, { uri: "file:///work/other" }],
+      },
+    });
+    client.send({ id: 2, method: "tools/call", params: { name: "x" } });
+    await client.next((message) => message.id === 2);
+    client.end();
+    await client.served;
+    expect(origins).toEqual([
+      { client: "claude-code", host: "alice-mac", cwd: "/work/app" },
+    ]);
+  });
+
+  it("falls back to the bridge's folder without roots or a client name", async () => {
+    const { source, origins } = originSource();
+    const client = session(source, { host: "alice-mac", cwd: "/bridge" });
+    client.send({ id: 1, method: "initialize", params: { capabilities: {} } });
+    client.send({ id: 2, method: "tools/call", params: { name: "x" } });
+    await client.next((message) => message.id === 2);
+    client.end();
+    await client.served;
+    expect(origins).toEqual([{ host: "alice-mac", cwd: "/bridge" }]);
+  });
+
+  it("reads this computer's name and folder by default", () => {
+    expect(originOf("codex", [])).toMatchObject({
+      client: "codex",
+      cwd: process.cwd(),
+    });
+    expect(typeof originOf(undefined, ["/r"]).host).toBe("string");
+    expect(originOf(undefined, ["/r"], "").cwd).toBe("/r");
+  });
+});
+
+describe("serveStdio and the sessions its agent works in (10 Agent sessions)", () => {
+  type Sent = {
+    name: string;
+    args: Record<string, unknown>;
+    keepalive: boolean;
+  };
+  const ORIGIN = { client: "claude-code", host: "alice-mac", cwd: "/w" };
+
+  /** A source that records each call; `answer` gives a keepalive's error code. */
+  function keptSource(
+    answer: (args: Record<string, unknown>) => string | null,
+  ) {
+    const sent: Sent[] = [];
+    const source: ToolSource = {
+      listTools: () => Promise.resolve([]),
+      callTool: (name, args, extra) => {
+        sent.push({ name, args, keepalive: extra?.keepalive === true });
+        const code = extra?.keepalive ? answer(args) : null;
+        return Promise.resolve(
+          code
+            ? { content: [], structuredContent: { code }, isError: true }
+            : { content: [] },
+        );
+      },
+    };
+    return { source, sent };
+  }
+
+  /** A clock the test moves; each move runs the keepalive timer once. */
+  function testClock() {
+    let at = 0;
+    let tick: (() => void) | undefined;
+    return {
+      clock: {
+        now: () => at,
+        every: (_ms: number, run: () => void) => {
+          tick = run;
+          return () => (tick = undefined);
+        },
+      },
+      async advance(minutes: number) {
+        at += minutes * 60_000;
+        tick?.();
+        await new Promise((done) => setImmediate(done));
+      },
+    };
+  }
+
+  function start(answer: (args: Record<string, unknown>) => string | null) {
+    const { source, sent } = keptSource(answer);
+    const time = testClock();
+    const client = session(source, {
+      host: ORIGIN.host,
+      cwd: ORIGIN.cwd,
+      clock: time.clock,
+    });
+    client.send({
+      id: 0,
+      method: "initialize",
+      params: { capabilities: {}, clientInfo: { name: "claude-code" } },
+    });
+    let id = 0;
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const mine = ++id;
+      client.send({
+        id: mine,
+        method: "tools/call",
+        params: { name, arguments: args },
+      });
+      await client.next((message) => message.id === mine);
+    };
+    const keepalives = () => sent.filter((entry) => entry.keepalive);
+    return { client, sent, time, call, keepalives };
+  }
+
+  // AC 10-75
+  it("keeps each reported session live every 5 minutes until the agent finishes it", async () => {
+    const { client, time, call, keepalives } = start(() => null);
+    await call("iy_issue_set_agent", {
+      issue: "IY-1",
+      working: true,
+      session: { id: "s-1", tool: "vetra-code" },
+    });
+    await call("iy_issue_set_agent", {
+      issue: "IY-2",
+      workspace: "acme",
+      working: true,
+    });
+    await time.advance(5);
+    expect(keepalives().map((entry) => entry.args)).toEqual([
+      {
+        issue: "IY-1",
+        session: { id: "s-1", tool: "vetra-code" },
+        working: true,
+      },
+      { issue: "IY-2", workspace: "acme", working: true },
+    ]);
+    await call("iy_issue_set_agent", {
+      issue: "IY-1",
+      working: false,
+      session: { id: "s-1" },
+    });
+    await time.advance(5);
+    expect(
+      keepalives()
+        .slice(2)
+        .map((entry) => entry.args.issue),
+    ).toEqual(["IY-2"]);
+    client.end();
+    await client.served;
+  });
+
+  it("stops keeping a session the server says isn't working, but not after an outage", async () => {
+    const { client, time, call, keepalives } = start((args) =>
+      args.issue === "IY-1" ? "not_found" : "unavailable",
+    );
+    await call("iy_issue_set_agent", { issue: "IY-1", working: true });
+    await call("iy_issue_set_agent", { issue: "IY-2", working: true });
+    await time.advance(5);
+    await time.advance(5);
+    expect(keepalives().map((entry) => entry.args.issue)).toEqual([
+      "IY-1",
+      "IY-2",
+      "IY-2",
+    ]);
+    client.end();
+    await client.served;
+  });
+
+  it("stops keeping sessions after an hour without a call of the agent's own", async () => {
+    const { client, time, call, keepalives } = start(() => null);
+    await call("iy_issue_set_agent", { issue: "IY-1", working: true });
+    for (let tick = 0; tick < 12; tick++) await time.advance(5);
+    // Ticks at 5 to 55 minutes send; the one at 60 finds the agent idle.
+    expect(keepalives()).toHaveLength(11);
+    await call("iy_issue_get", { issue: "IY-1" });
+    await time.advance(5);
+    expect(keepalives()).toHaveLength(11);
+    client.end();
+    await client.served;
+    // Forgotten sessions aren't finished either: they read finished on their own.
+    expect(keepalives()).toHaveLength(11);
+  });
+
+  // AC 10-75
+  it("stops keeping a session after an hour without a call of the agent's own on its issue", async () => {
+    const { client, time, call, keepalives } = start(() => null);
+    await call("iy_issue_set_agent", {
+      issue: "IY-1",
+      working: true,
+      session: { id: "s-1" },
+    });
+    await call("iy_issue_set_agent", { issue: "IY-2", working: true });
+    for (let tick = 1; tick <= 12; tick++) {
+      // The agent works on IY-2; on IY-1 it only finishes another session.
+      await call("iy_issue_get", { issue: "IY-2" });
+      if (tick === 6)
+        await call("iy_issue_set_agent", {
+          issue: "IY-1",
+          working: false,
+          session: { id: "s-9" },
+        });
+      await time.advance(5);
+    }
+    const sent = (issue: string) =>
+      keepalives().filter((entry) => entry.args.issue === issue).length;
+    // IY-1's ticks at 5 to 55 minutes send; the one at 60 finds it idle.
+    expect(sent("IY-1")).toBe(11);
+    expect(sent("IY-2")).toBe(12);
+    client.end();
+    await client.served;
+    // The forgotten session isn't finished: it reads finished on its own.
+    expect(keepalives().at(-1)?.args).toEqual({
+      issue: "IY-2",
+      working: false,
+    });
+    expect(sent("IY-1")).toBe(11);
+  });
+
+  // AC 10-75
+  it("keeps a session whose keepalive lost a race with another write", async () => {
+    let lost = 0;
+    const { client, time, call, keepalives } = start(() =>
+      lost++ < 2 ? "prepare_expired" : null,
+    );
+    await call("iy_issue_set_agent", { issue: "IY-1", working: true });
+    for (let tick = 0; tick < 3; tick++) await time.advance(5);
+    expect(keepalives()).toHaveLength(3);
+    client.end();
+    await client.served;
+  });
+
+  it("keeps no session whose report failed", async () => {
+    const { source, sent } = keptSource(() => null);
+    const failing: ToolSource = {
+      ...source,
+      callTool: async (name, args, extra) => ({
+        ...(await source.callTool(name, args, extra)),
+        isError: true,
+      }),
+    };
+    const client = session(failing);
+    client.send({
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "iy_issue_set_agent",
+        arguments: { issue: "IY-1", working: true },
+      },
+    });
+    await client.next((message) => message.id === 1);
+    client.end();
+    await client.served;
+    expect(sent).toHaveLength(1);
+  });
+
+  // AC 10-75
+  it("finishes the sessions it keeps, each only its own, when the client closes", async () => {
+    const { client, sent, call } = start(() => null);
+    await call("iy_issue_set_agent", {
+      issue: "IY-1",
+      working: true,
+      session: { id: "s-1" },
+    });
+    await call("iy_issue_set_agent", { issue: "IY-2", working: true });
+    await call("iy_issue_set_agent", { issue: "IY-2", working: false });
+    client.end();
+    await client.served;
+    expect(sent.slice(3)).toEqual([
+      {
+        name: "iy_issue_set_agent",
+        args: { issue: "IY-1", session: { id: "s-1" }, working: false },
+        keepalive: true,
+      },
+    ]);
+  });
+
+  it("finishes them when a signal stops it, even with stdin still open", async () => {
+    const { source, sent } = keptSource(() => null);
+    const stop = new AbortController();
+    const client = session(source, { signal: stop.signal });
+    client.send({
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "iy_issue_set_agent",
+        arguments: { issue: "IY-1", working: true },
+      },
+    });
+    await client.next((message) => message.id === 1);
+    stop.abort();
+    await client.served;
+    expect(sent.at(-1)).toEqual({
+      name: "iy_issue_set_agent",
+      args: { issue: "IY-1", working: false },
+      keepalive: true,
+    });
+  });
+
+  /** A source whose `iy_issue_get` never answers. */
+  function hangingSource() {
+    const { source, sent } = keptSource(() => null);
+    const hanging: ToolSource = {
+      ...source,
+      callTool: (name, args, extra) =>
+        name === "iy_issue_get"
+          ? new Promise(() => undefined)
+          : source.callTool(name, args, extra),
+    };
+    return { source: hanging, sent };
+  }
+
+  const startWorking = (client: ReturnType<typeof session>) => {
+    client.send({
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "iy_issue_set_agent",
+        arguments: { issue: "IY-1", working: true },
+      },
+    });
+    return client.next((message) => message.id === 1);
+  };
+
+  // AC 10-75
+  it("finishes at once on a signal, without waiting for a call that still runs", async () => {
+    const { source, sent } = hangingSource();
+    const stop = new AbortController();
+    const client = session(source, { signal: stop.signal });
+    await startWorking(client);
+    client.send({
+      id: 2,
+      method: "tools/call",
+      params: { name: "iy_issue_get", arguments: { issue: "IY-1" } },
+    });
+    stop.abort();
+    await client.served;
+    expect(sent.at(-1)).toEqual({
+      name: "iy_issue_set_agent",
+      args: { issue: "IY-1", working: false },
+      keepalive: true,
+    });
+  });
+
+  // AC 10-75
+  it("waits only so long for a running call when the client closes", async () => {
+    const { source, sent } = hangingSource();
+    const client = session(source, { pendingWaitMs: 50 });
+    await startWorking(client);
+    client.send({
+      id: 2,
+      method: "tools/call",
+      params: { name: "iy_issue_get", arguments: { issue: "IY-1" } },
+    });
+    client.end();
+    await client.served;
+    expect(sent.at(-1)).toEqual({
+      name: "iy_issue_set_agent",
+      args: { issue: "IY-1", working: false },
+      keepalive: true,
+    });
+  });
+
+  it("waits only so long for a finish the server doesn't answer", async () => {
+    const kept = new KeptSessions(
+      () => new Promise(() => undefined),
+      () => 0,
+    );
+    kept.called(
+      "iy_issue_set_agent",
+      { issue: "IY-1", working: true },
+      {
+        content: [],
+      },
+    );
+    const started = Date.now();
+    await kept.finishAll(50);
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 });

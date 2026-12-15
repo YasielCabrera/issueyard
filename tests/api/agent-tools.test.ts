@@ -56,6 +56,16 @@ type Summary = {
   title: string;
   status: { id: string; name: string; category: string };
   agent?: { label: string };
+  agents?: {
+    label: string;
+    state: string;
+    tool?: string;
+    host?: string;
+    sessionId?: string;
+    note?: string;
+    startedAt: string;
+    finishedAt?: string;
+  }[];
   linkCount: number;
 };
 type WriteResult = {
@@ -484,6 +494,374 @@ describe("the agent field", () => {
           "AGENT_STARTED",
     );
     expect(automatic).toHaveLength(1);
+  });
+
+  // AC 10-65, AC 10-66, AC 10-67, AC 10-68
+  it("keeps each session with its tool, computer and folder, and finishes only its own", async () => {
+    // An agent of its own, so these writes don't fill the shared agent's minute.
+    const worker = await paired(await member("gina"));
+    const issue = structured<WriteResult>(
+      await worker.client.callTool("iy_issue_create", {
+        title: "Two sessions",
+        project: "IY",
+      }),
+    ).issue;
+    const origin = {
+      origin: {
+        client: "claude-code",
+        host: "alice-mac",
+        cwd: "/Users/alice/app",
+      },
+    };
+    const set = (args: Record<string, unknown>) =>
+      worker.client.callTool(
+        "iy_issue_set_agent",
+        { issue: issue.ref, ...args },
+        origin,
+      );
+    structured<WriteResult>(
+      await set({ working: true, note: "first", session: { id: "s-1" } }),
+    );
+    const second = structured<WriteResult>(
+      await set({
+        working: true,
+        session: {
+          id: "s-2",
+          tool: "Vetra Code",
+          url: "vetra://threads/env/t2",
+        },
+      }),
+    ).issue;
+    expect(second.agents).toEqual([
+      expect.objectContaining({
+        state: "working",
+        tool: "claude-code",
+        host: "alice-mac",
+        sessionId: "s-1",
+        note: "first",
+      }),
+      expect.objectContaining({
+        state: "working",
+        tool: "vetra-code",
+        host: "alice-mac",
+        sessionId: "s-2",
+      }),
+    ]);
+    const finished = structured<WriteResult>(
+      await set({ working: false, note: "done", session: { id: "s-1" } }),
+    ).issue;
+    expect(
+      finished.agents?.map((row) => [row.sessionId, row.state, row.note]),
+    ).toEqual([
+      ["s-1", "finished", "done"],
+      ["s-2", "working", undefined],
+    ]);
+    expect(finished.agent?.label).toBe(second.agents?.[1].label);
+    const stored = await globalState<{
+      agents: { sessionId: string; cwd: string | null; url: string | null }[];
+    }>(issue.id);
+    expect(
+      stored.agents.map((row) => [row.sessionId, row.cwd, row.url]),
+    ).toEqual([
+      ["s-1", "/Users/alice/app", null],
+      ["s-2", "/Users/alice/app", "vetra://threads/env/t2"],
+    ]);
+    // Nothing changes: no write. A finish of no working session: no write.
+    const again = structured<WriteResult>(
+      await set({ working: false, session: { id: "s-1" } }),
+    );
+    expect(again.applied).toEqual([]);
+    expect(
+      errorOf(
+        await set({ working: true, session: { url: "file:///etc/passwd" } }),
+      ),
+    ).toMatchObject({
+      code: "invalid_input",
+      details: { field: "session.url" },
+    });
+    expect(
+      errorOf(await set({ working: true, session: { id: "bad id; rm" } })),
+    ).toMatchObject({
+      code: "invalid_input",
+      details: { field: "session.id" },
+    });
+  });
+
+  // AC 10-71
+  it("finishes every working session of its own without a session id, and the one without an id for an unknown id", async () => {
+    const worker = await paired(await member("hana"));
+    const issue = structured<WriteResult>(
+      await worker.client.callTool("iy_issue_create", {
+        title: "Finish them all",
+        project: "IY",
+      }),
+    ).issue;
+    const set = (args: Record<string, unknown>) =>
+      worker.client.callTool("iy_issue_set_agent", {
+        issue: issue.ref,
+        ...args,
+      });
+    await set({ working: true, session: { id: "s-1" } });
+    await set({ working: true, session: { id: "s-2" } });
+    await set({ working: true, note: "no id" });
+    const states = async () =>
+      (
+        await globalState<{
+          agents: { sessionId: string | null; state: string }[];
+        }>(issue.id)
+      ).agents.map((row) => [row.sessionId, row.state]);
+    structured<WriteResult>(
+      await set({ working: false, session: { id: "unknown" } }),
+    );
+    expect(await states()).toEqual([
+      ["s-1", "WORKING"],
+      ["s-2", "WORKING"],
+      [null, "FINISHED"],
+    ]);
+    const all = structured<WriteResult>(await set({ working: false }));
+    expect(all.applied).toHaveLength(2);
+    expect(await states()).toEqual([
+      ["s-1", "FINISHED"],
+      ["s-2", "FINISHED"],
+      [null, "FINISHED"],
+    ]);
+  });
+
+  /** Runs `body` with the clock `minutes` ahead, as every reader and writer in this process sees it. */
+  async function later<T>(minutes: number, body: () => Promise<T>) {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + minutes * 60_000 });
+    try {
+      return await body();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  // AC 10-73, AC 10-74
+  it("reads a session with no report for 30 minutes as finished, and a keepalive keeps a live one working", async () => {
+    const worker = await paired(await member("jade"));
+    const issue = structured<WriteResult>(
+      await worker.client.callTool("iy_issue_create", {
+        title: "Kept alive",
+        project: "IY",
+      }),
+    ).issue;
+    const origin = { client: "claude-code", host: "jade-mac", cwd: "/w" };
+    const set = (args: Record<string, unknown>, keepalive = false) =>
+      worker.client.callTool(
+        "iy_issue_set_agent",
+        { issue: issue.ref, ...args },
+        { origin, keepalive },
+      );
+    structured<WriteResult>(
+      await set({ working: true, note: "on it", session: { id: "s-1" } }),
+    );
+    const stored = async () =>
+      (
+        await globalState<{
+          agents: {
+            sessionId: string;
+            state: string;
+            updatedAt: string;
+            note: string | null;
+          }[];
+        }>(issue.id)
+      ).agents;
+    const first = (await stored())[0];
+    // A fresh session: the keepalive writes nothing.
+    expect(
+      structured<WriteResult>(
+        await set({ working: true, session: { id: "s-1" } }, true),
+      ).applied,
+    ).toEqual([]);
+    // 11 minutes on, it writes the row's own note again.
+    await later(11, async () => {
+      const kept = structured<WriteResult>(
+        await set({ working: true, session: { id: "s-1" } }, true),
+      );
+      expect(kept.applied).toHaveLength(1);
+    });
+    const refreshed = (await stored())[0];
+    expect(refreshed).toMatchObject({ state: "WORKING", note: "on it" });
+    expect(Date.parse(refreshed.updatedAt)).toBeGreaterThan(
+      Date.parse(first.updatedAt),
+    );
+    // A keepalive for a session that never worked starts nothing.
+    expect(
+      errorOf(await set({ working: true, session: { id: "s-2" } }, true)),
+    ).toMatchObject({ code: "not_found", details: { kind: "agent_session" } });
+    const listed = async (agent: string) =>
+      structured<{ issues: { id: string }[] }>(
+        await worker.client.callTool("iy_issue_list", { project: "IY", agent }),
+      ).issues.map((entry) => entry.id);
+    await until(
+      () => listed("me"),
+      (ids) => ids.includes(issue.id),
+      15_000,
+    );
+    // 45 minutes on, the session reads finished at its last report, and the
+    // keepalive doesn't revive it.
+    await later(45, async () => {
+      const read = structured<{ issue: Summary }>(
+        await worker.client.callTool("iy_issue_get", { issue: issue.ref }),
+      ).issue;
+      expect(read.agent).toBeUndefined();
+      // The list's agent filter reads the session as the summary does.
+      expect(await listed("me")).not.toContain(issue.id);
+      expect(await listed("any")).not.toContain(issue.id);
+      expect(await listed("none")).toContain(issue.id);
+      expect(read.agents).toEqual([
+        expect.objectContaining({
+          sessionId: "s-1",
+          state: "finished",
+          finishedAt: refreshed.updatedAt,
+        }),
+      ]);
+      expect(
+        errorOf(await set({ working: true, session: { id: "s-1" } }, true)),
+      ).toMatchObject({ code: "not_found" });
+      expect((await stored())[0]).toMatchObject({ state: "WORKING" });
+      // The agent's own report resumes it.
+      const resumed = structured<WriteResult>(
+        await set({ working: true, note: "back", session: { id: "s-1" } }),
+      ).issue;
+      expect(resumed.agents).toEqual([
+        expect.objectContaining({ state: "working", note: "back" }),
+      ]);
+      // A finished session isn't revived either.
+      structured<WriteResult>(
+        await set({ working: false, session: { id: "s-1" } }),
+      );
+      expect(
+        errorOf(await set({ working: true, session: { id: "s-1" } }, true)),
+      ).toMatchObject({ code: "not_found" });
+    });
+  }, 60_000);
+
+  // AC 10-75
+  it("finishes only the session the bridge names when it closes", async () => {
+    const worker = await paired(await member("kim"));
+    const issue = structured<WriteResult>(
+      await worker.client.callTool("iy_issue_create", {
+        title: "Two windows",
+        project: "IY",
+      }),
+    ).issue;
+    const set = (args: Record<string, unknown>, keepalive = false) =>
+      worker.client.callTool(
+        "iy_issue_set_agent",
+        { issue: issue.ref, ...args },
+        { keepalive },
+      );
+    await set({ working: true, session: { id: "s-1" } });
+    await set({ working: true, session: { id: "s-2" } });
+    await set({ working: true, note: "no id" });
+    const states = async () =>
+      (
+        await globalState<{
+          agents: { sessionId: string | null; state: string }[];
+        }>(issue.id)
+      ).agents.map((row) => [row.sessionId, row.state]);
+    // For the bridge, an unknown id finishes nothing, and no id only the
+    // session without one.
+    expect(
+      structured<WriteResult>(
+        await set({ working: false, session: { id: "s-9" } }, true),
+      ).applied,
+    ).toEqual([]);
+    expect(
+      structured<WriteResult>(await set({ working: false }, true)).applied,
+    ).toHaveLength(1);
+    expect(
+      structured<WriteResult>(
+        await set({ working: false, session: { id: "s-1" } }, true),
+      ).applied,
+    ).toHaveLength(1);
+    expect(await states()).toEqual([
+      ["s-1", "FINISHED"],
+      ["s-2", "WORKING"],
+      [null, "FINISHED"],
+    ]);
+  });
+
+  it("keeps a session's own tool when it reports again without one", async () => {
+    const worker = await paired(await member("lou"));
+    const issue = structured<WriteResult>(
+      await worker.client.callTool("iy_issue_create", {
+        title: "Vetra thread",
+        project: "IY",
+      }),
+    ).issue;
+    const set = (args: Record<string, unknown>) =>
+      worker.client.callTool(
+        "iy_issue_set_agent",
+        { issue: issue.ref, ...args },
+        { origin: { client: "claude-code" } },
+      );
+    structured<WriteResult>(
+      await set({
+        working: true,
+        session: {
+          id: "t-1",
+          tool: "vetra-code",
+          url: "vetra://threads/env/t1",
+        },
+      }),
+    );
+    const again = structured<WriteResult>(
+      await set({
+        working: true,
+        note: "still here",
+        session: { id: "t-1", url: "vetra://threads/env/t1" },
+      }),
+    ).issue;
+    expect(again.agents).toEqual([
+      expect.objectContaining({ tool: "vetra-code", note: "still here" }),
+    ]);
+    // A new session without a tool takes the client's name.
+    const other = structured<WriteResult>(
+      await set({ working: true, session: { id: "t-2" } }),
+    ).issue;
+    expect(other.agents?.[1]).toMatchObject({ tool: "claude-code" });
+  });
+
+  // AC 10-68
+  it("stores a link as the URL parser writes it, and refuses a link of another tool", async () => {
+    const worker = await paired(await member("ivan"));
+    const issue = structured<WriteResult>(
+      await worker.client.callTool("iy_issue_create", {
+        title: "Links",
+        project: "IY",
+      }),
+    ).issue;
+    const set = (session: Record<string, unknown>) =>
+      worker.client.callTool(
+        "iy_issue_set_agent",
+        { issue: issue.ref, working: true, session },
+        { origin: { client: "claude-code" } },
+      );
+    structured<WriteResult>(
+      await set({ id: "s-1", url: "HTTPS://Example.com/a b" }),
+    );
+    const stored = await globalState<{ agents: { url: string | null }[] }>(
+      issue.id,
+    );
+    expect(stored.agents.map((row) => row.url)).toEqual([
+      "https://example.com/a%20b",
+    ]);
+    for (const session of [
+      { id: "s-2", url: "vetra://threads/env/t2" },
+      { id: "s-2", tool: "t3-code", url: "vetra://threads/env/t2" },
+      { id: "s-2", tool: "cursor", url: "cursor://open" },
+      { id: "s-2", tool: "t3-code", url: "t3code://threads/a/b?x=1" },
+    ])
+      expect(
+        errorOf(await set(session)),
+        JSON.stringify(session),
+      ).toMatchObject({
+        code: "invalid_input",
+        details: { field: "session.url" },
+      });
   });
 });
 

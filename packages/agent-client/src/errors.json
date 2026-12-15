@@ -389,6 +389,7 @@
         "RESOLVE_CONFLICT",
         "INIT_ISSUE",
         "MOVE_TO_PROJECT",
+        "SET_AGENT",
         "ADD_COMMENT",
         "ADD_REACTION",
         "ADD_LINK",
@@ -700,6 +701,16 @@
       "raisedBy": ["INIT_ISSUE", "ADD_LABEL", "MOVE_TO_PROJECT"],
       "sentence": {
         "en": "An issue has at most 50 labels."
+      },
+      "mcp": {
+        "code": "invalid_input"
+      }
+    },
+    {
+      "code": "DUPLICATE_ID",
+      "raisedBy": ["SET_AGENT"],
+      "sentence": {
+        "en": "This agent session id is already taken."
       },
       "mcp": {
         "code": "invalid_input"

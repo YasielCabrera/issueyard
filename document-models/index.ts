@@ -20,7 +20,8 @@ export const DashboardV1 = codeFirstSource1.Dashboard;
 export const InitiativeV1 = codeFirstSource2.Initiative;
 export const PlanV1 = codeFirstSource3.Plan;
 export const ProjectV1 = codeFirstSource4.Project;
-export const IssueV1 = codeFirstSource5.Issue;
+export const IssueV1 = codeFirstSource5.IssueV1;
+export const IssueV2 = codeFirstSource5.IssueV2;
 export const ViewV1 = codeFirstSource6.View;
 export const WorkspaceV1 = codeFirstSource7.Workspace;
 

@@ -1,7 +1,7 @@
 // 05 "Move to another project" for a selection: the mapping the dialog
 // previews and one MOVE_TO_PROJECT per issue of each subtree, parent first.
 import type { Action } from "document-model";
-import { IssueV1 } from "../../../../document-models/index.js";
+import { IssueV2 } from "../../../../document-models/index.js";
 import type { IssueRow } from "../../../lib/index-api.js";
 import {
   isAdmin,
@@ -126,7 +126,7 @@ export function moveActions(
     const source = data.projects.find((p) => p.id === row.projectId)!;
     return {
       issueId: row.id,
-      action: IssueV1.actions.moveToProject({
+      action: IssueV2.actions.moveToProject({
         projectId: target.id,
         statusId: mapStatus(source, target, row.statusId).to.id,
         labelIds: mapLabels(source, target, row.labelIds).kept,

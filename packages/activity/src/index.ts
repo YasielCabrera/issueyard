@@ -4,6 +4,11 @@
  * changed field. The `issue-index` processor writes the rows from it, and
  * the client's local overlay maps its own operations with the same module.
  */
+import {
+  isSession,
+  shortSessionId,
+  type AgentSessionRow,
+} from "../../agent-sessions/src/index.js";
 
 export type ActivityFamily =
   | "CREATED"
@@ -19,6 +24,9 @@ export type ActivityFamily =
   | "PLAN"
   | "ARCHIVE"
   | "MOVE";
+
+/** What a SET_AGENT that only refreshes a working session leaves as it was. */
+const KEPT = ["note", "tool", "host", "cwd", "url"] as const;
 
 /** The fields of an issue an entry compares, before and after the operation. */
 export type IssueFields = {
@@ -39,6 +47,15 @@ export type IssueFields = {
   descriptionRevision?: number;
   labelIds?: readonly string[];
   assignees?: readonly unknown[];
+  /**
+   * The agent sessions: after the operation, whether a SET_AGENT started
+   * one; before it, whether it changed a session at all.
+   */
+  agents?: readonly (Pick<
+    AgentSessionRow,
+    "agentId" | "sessionId" | "state" | "startedAt"
+  > &
+    Partial<Pick<AgentSessionRow, (typeof KEPT)[number]>>)[];
 };
 
 export type ActivityEntry = {
@@ -226,6 +243,53 @@ export function activityFor(
       if (!fields.length) return null;
       return { type: "apply_remote", family: "GITHUB", summary: { fields } };
     }
+    case "SET_AGENT": {
+      // 05 "Agent sessions": a session starts, gets an update while it
+      // works, or finishes with state FINISHED. A session that worked
+      // before keeps its startedAt; one that starts works since `at`.
+      const sessionId = shortSessionId(text(input.sessionId) || null);
+      const note = text(input.note);
+      const tool = text(input.tool);
+      const row = after.agents?.find((entry) =>
+        isSession(entry, input.agentId, input.sessionId),
+      );
+      // With the sessions before it known, a finish of no working session
+      // and a report that changes nothing on a working one, such as the
+      // bridge's keepalive, add no entry.
+      const was = before?.agents?.find((entry) =>
+        isSession(entry, input.agentId, input.sessionId),
+      );
+      if (
+        before?.agents &&
+        was?.state !== "WORKING" &&
+        input.state === "FINISHED"
+      )
+        return null;
+      if (
+        input.state !== "FINISHED" &&
+        was?.state === "WORKING" &&
+        row?.state === "WORKING" &&
+        KEPT.every((field) => (was[field] ?? null) === (row[field] ?? null))
+      )
+        return null;
+      const updated =
+        row?.state === "WORKING" && row.startedAt !== text(input.at);
+      return {
+        type:
+          input.state === "FINISHED"
+            ? "agent_finished"
+            : updated
+              ? "agent_working"
+              : "set_agent",
+        family: "PEOPLE",
+        summary: {
+          agentId: text(input.agentId),
+          ...(sessionId ? { sessionId } : {}),
+          ...(note ? { note } : {}),
+          ...(tool ? { tool } : {}),
+        },
+      };
+    }
     case "ADD_ATTACHMENT":
     case "REMOVE_ATTACHMENT": {
       const id = text(input.id);
@@ -371,7 +435,33 @@ export const ACTIVITY_TYPE_FAMILIES: Readonly<Record<string, ActivityFamily>> =
     add_attachment: "ATTACHMENTS",
     remove_attachment: "ATTACHMENTS",
     apply_remote: "GITHUB",
+    agent_finished: "PEOPLE",
+    agent_working: "PEOPLE",
   };
+
+const AGENT_VERBS: Record<string, string> = {
+  set_agent: "started working on this",
+  agent_working: "is working on this",
+  agent_finished: "finished working on this",
+  clear_agent: "cleared an agent session",
+};
+
+/**
+ * The line of an agent entry (05 "Activity timeline"), such as "Claude Code
+ * (for Alice) finished working on this · 0f3c91ab: Fixed the redirect" or
+ * "… is working on this · 0f3c91ab: Writing tests" for an update, with
+ * the short session id and the note when the entry has them. Null for an
+ * entry that isn't an agent's.
+ */
+export function agentLine(entry: ActivityEntry, label: string): string | null {
+  const verb = AGENT_VERBS[entry.type];
+  if (!verb) return null;
+  const { sessionId, note } = entry.summary;
+  const session =
+    typeof sessionId === "string" && sessionId ? ` · ${sessionId}` : "";
+  const said = typeof note === "string" && note ? `: ${note}` : "";
+  return `${label} ${verb}${session}${said}`;
+}
 
 export const ACTIVITY_TYPE_PREFIXES: readonly (readonly [
   string,

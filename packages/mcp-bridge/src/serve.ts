@@ -5,6 +5,7 @@
  * step), or `iy_pair` until this machine is paired. A client that declares
  * `roots` is asked for them, and the source reads attachments under them.
  */
+import { hostname } from "node:os";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
@@ -12,12 +13,22 @@ import {
   CLIENT_VERSION,
   type AgentClient,
   type CallContext,
+  type CallOrigin,
   type ToolResult,
 } from "../../agent-client/src/index.js";
+import { KEEPALIVE_MS, KeptSessions, PENDING_WAIT_MS } from "./keepalive.js";
 
 export type ToolSource = {
   listTools(): Promise<unknown[]>;
-  callTool(name: string, args: Record<string, unknown>): Promise<ToolResult>;
+  /**
+   * `origin` says where the agent runs, and `keepalive` marks the bridge's
+   * own call that keeps a session live (10 "Agent sessions").
+   */
+  callTool(
+    name: string,
+    args: Record<string, unknown>,
+    extra?: Pick<CallContext, "origin" | "keepalive">,
+  ): Promise<ToolResult>;
   /** Receives the function that tells the client the tool list changed. */
   watch?(changed: () => void): void;
   /** Receives the client's `file://` roots as paths, each time the client answers `roots/list`. */
@@ -33,7 +44,8 @@ export function clientTools(
 ): ToolSource {
   return {
     listTools: () => client.listTools(),
-    callTool: (name, args) => client.callTool(name, args, context),
+    callTool: (name, args, extra) =>
+      client.callTool(name, args, { ...context, ...extra }),
     setRoots: (roots) => client.setRoots(roots),
   };
 }
@@ -47,6 +59,7 @@ type Message = {
     arguments?: Record<string, unknown>;
     protocolVersion?: string;
     capabilities?: { roots?: unknown };
+    clientInfo?: { name?: unknown };
   };
   result?: { roots?: { uri?: unknown }[] };
   error?: unknown;
@@ -67,9 +80,35 @@ function rootPaths(answer: Message): string[] {
   });
 }
 
+/** Where the agent runs: the client's name, this computer, and its folder. */
+export function originOf(
+  clientName: string | undefined,
+  roots: readonly string[],
+  host = hostname(),
+  cwd = process.cwd(),
+): CallOrigin {
+  return {
+    ...(clientName ? { client: clientName } : {}),
+    ...(host ? { host } : {}),
+    cwd: roots[0] ?? cwd,
+  };
+}
+
 export async function serveStdio(
   source: ToolSource,
-  io: { input?: NodeJS.ReadableStream; output?: NodeJS.WritableStream } = {},
+  io: {
+    input?: NodeJS.ReadableStream;
+    output?: NodeJS.WritableStream;
+    /** For tests: this computer's name and the bridge's folder. */
+    host?: string;
+    cwd?: string;
+    /** Ends the session as if the client closed it, such as on SIGTERM. */
+    signal?: AbortSignal;
+    /** For tests: the clock and the timer of the keepalives. */
+    clock?: Clock;
+    /** For tests: how long a closed stdin waits for running calls. */
+    pendingWaitMs?: number;
+  } = {},
 ): Promise<void> {
   const output = io.output ?? process.stdout;
   const write = (message: unknown) =>
@@ -99,6 +138,8 @@ export async function serveStdio(
       write({ jsonrpc: "2.0", id, method });
     });
   let clientHasRoots = false;
+  let clientName: string | undefined;
+  let rootList: string[] = [];
   let roots: Promise<void> = Promise.resolve();
   let rootsAsked = 0;
   let known: string | undefined;
@@ -109,6 +150,7 @@ export async function serveStdio(
       // No answer, or an error, keeps the roots the bridge has.
       if (!answer || answer.error !== undefined || turn !== rootsAsked) return;
       const paths = rootPaths(answer);
+      rootList = paths;
       source.setRoots?.(paths);
       const next = JSON.stringify(paths);
       // The `path` description names the roots.
@@ -117,10 +159,18 @@ export async function serveStdio(
     });
   };
   const pending = new Set<Promise<unknown>>();
+  const clock = io.clock ?? systemClock;
+  const kept = new KeptSessions(
+    (name, args, extra) => source.callTool(name, args, extra),
+    () => clock.now(),
+  );
+  const stopKeeping = clock.every(KEEPALIVE_MS, () => void kept.keepAlive());
   const lines = createInterface({
     input: io.input ?? process.stdin,
     terminal: false,
   });
+  if (io.signal?.aborted) lines.close();
+  io.signal?.addEventListener("abort", () => lines.close(), { once: true });
   for await (const line of lines) {
     if (!line.trim()) continue;
     let parsed: unknown;
@@ -160,6 +210,8 @@ export async function serveStdio(
       switch (message.method) {
         case "initialize":
           clientHasRoots = message.params?.capabilities?.roots !== undefined;
+          if (typeof message.params?.clientInfo?.name === "string")
+            clientName = message.params.clientInfo.name;
           return reply(id, {
             protocolVersion: message.params?.protocolVersion ?? "2025-06-18",
             capabilities: { tools: { listChanged: true } },
@@ -170,15 +222,15 @@ export async function serveStdio(
         case "tools/list":
           await roots;
           return reply(id, { tools: await source.listTools() });
-        case "tools/call":
+        case "tools/call": {
           await roots;
-          return reply(
-            id,
-            await source.callTool(
-              message.params?.name ?? "",
-              message.params?.arguments ?? {},
-            ),
-          );
+          const name = message.params?.name ?? "";
+          const args = message.params?.arguments ?? {};
+          const origin = originOf(clientName, rootList, io.host, io.cwd);
+          const result = await source.callTool(name, args, { origin });
+          kept.called(name, args, result, origin);
+          return reply(id, result);
+        }
         default:
           return failure(id, -32601, `Unknown method ${message.method}.`);
       }
@@ -192,6 +244,48 @@ export async function serveStdio(
     pending.add(task);
     void task.finally(() => pending.delete(task));
   }
-  await Promise.all(pending);
+  stopKeeping();
+  // After a signal the bridge exits within seconds, so the finish goes
+  // first; a closed stdin lets running calls end for a moment.
+  if (!io.signal?.aborted)
+    await settled(pending, io.pendingWaitMs ?? PENDING_WAIT_MS, io.signal);
+  // The agent's app quit or crashed: its sessions finish now, not in 30 minutes.
+  await kept.finishAll();
   source.close?.();
 }
+
+/** Waits for `pending` to settle, at most `ms`, and no longer once `signal` aborts. */
+async function settled(
+  pending: ReadonlySet<Promise<unknown>>,
+  ms: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort = () => {};
+  await Promise.race([
+    Promise.all(pending),
+    new Promise<void>((done) => {
+      timer = setTimeout(done, ms);
+      onAbort = done;
+      signal?.addEventListener("abort", onAbort, { once: true });
+    }),
+  ]);
+  clearTimeout(timer);
+  signal?.removeEventListener("abort", onAbort);
+}
+
+/** The time, and a repeating timer that doesn't keep the process running. */
+export type Clock = {
+  now(): number;
+  /** Calls `run` every `ms` until the returned function stops it. */
+  every(ms: number, run: () => void): () => void;
+};
+
+const systemClock: Clock = {
+  now: () => Date.now(),
+  every(ms, run) {
+    const timer = setInterval(run, ms);
+    timer.unref();
+    return () => clearInterval(timer);
+  },
+};

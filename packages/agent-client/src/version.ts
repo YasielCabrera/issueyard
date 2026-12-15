@@ -4,18 +4,18 @@
  * the release workflow stamps both with `scripts/stamp-version.ts`, which
  * rewrites this line: keep it one string literal.
  */
-export const CLIENT_VERSION = "1.0.7";
+export const CLIENT_VERSION = "1.0.12";
 
 /**
  * The oldest client a server of this build accepts by default; the server's
  * `ISSUEYARD_MIN_CLIENT_VERSION` overrides it (15 "Upgrades and version
  * skew"). Raise it by hand, only in a release whose server breaks older
  * clients, never with each release: docs/operations/release.md says when.
- * 1.0.7 is the first release that reads Account v3 (`displayName`), which
- * v1.0.0 to v1.0.6 misread. Keep it at or below CLIENT_VERSION, which this
- * package's version.test.ts checks.
+ * 1.0.12 is the first release that reads Issue v2 (`agents`, every agent
+ * session), which v1.0.0 to v1.0.11 can't read. Keep it at or below
+ * CLIENT_VERSION, which this package's version.test.ts checks.
  */
-export const MIN_CLIENT_VERSION = "1.0.7";
+export const MIN_CLIENT_VERSION = "1.0.12";
 
 /** Sent by Connect, the bridge and this package on every call (17 "Naming"). */
 export const CLIENT_VERSION_HEADER = "X-Issueyard-Client-Version";

@@ -590,6 +590,62 @@ describe("issueyard-mcp serve", () => {
     expect(createdEntry?.summary).toMatch(/\(for [^)]+\)/);
   });
 
+  // AC 10-75
+  it("finishes the session its agent reported working when the agent's client closes", async () => {
+    const agent = serve("--project", "IY");
+    const bridge = bridges.at(-1)!;
+    await agent.initialize();
+    const created = (await agent.call("iy_issue_create", {
+      title: "The agent's app quits mid-task",
+    })) as ToolAnswer;
+    const issue = created.structuredContent.issue as {
+      id: string;
+      ref: string;
+    };
+    const other = { id: "window-2" };
+    for (const id of ["window-1", other.id]) {
+      const set = (await agent.call("iy_issue_set_agent", {
+        issue: issue.ref,
+        working: true,
+        session: { id },
+      })) as ToolAnswer;
+      expect(set.isError).toBeFalsy();
+    }
+    // The agent finishes one session itself; the other is still working
+    // when its app quits.
+    await agent.call("iy_issue_set_agent", {
+      issue: issue.ref,
+      working: false,
+      session: other,
+    });
+    const sessions = async () =>
+      (
+        (await tracker.switchboard.client.read.get(issue.id))
+          .state as unknown as {
+          global: {
+            agents: {
+              sessionId: string;
+              state: string;
+              finishedAt: string | null;
+            }[];
+          };
+        }
+      ).global.agents;
+    expect((await sessions()).map((s) => [s.sessionId, s.state])).toEqual([
+      ["window-1", "WORKING"],
+      ["window-2", "FINISHED"],
+    ]);
+    const finishedBefore = (await sessions())[1].finishedAt;
+    agent.close();
+    expect(await bridge.exited).toBe(0);
+    const after = await sessions();
+    expect(after.map((s) => [s.sessionId, s.state])).toEqual([
+      ["window-1", "FINISHED"],
+      ["window-2", "FINISHED"],
+    ]);
+    expect(after[1].finishedAt).toBe(finishedBefore);
+  }, 30_000);
+
   // AC 10-29
   it("keeps the machine's key for a workspace the agent wasn't granted, and says where to add it", async () => {
     const bridge = runBridge([

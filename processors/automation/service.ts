@@ -18,6 +18,13 @@ import {
 } from "document-model";
 import type { Kysely } from "kysely";
 import { Issue } from "../../document-models/issue/index.js";
+import {
+  holdsSessions,
+  isSession,
+  isStaleAt,
+  sessionsOf,
+  type AgentsState,
+} from "../../packages/agent-sessions/src/index.js";
 import { purgeNotifications } from "../notifier/index.js";
 import { planningCleanup, type PlanningHost } from "./planning.js";
 import {
@@ -401,12 +408,14 @@ export class AutomationService {
       type !== "SET_AGENT"
     )
       return;
-    const state = globalStateOf<{
-      projectId?: string;
-      statusId?: string;
-      sortKey?: string;
-      parentId?: string | null;
-    }>(entry);
+    const state = globalStateOf<
+      {
+        projectId?: string;
+        statusId?: string;
+        sortKey?: string;
+        parentId?: string | null;
+      } & AgentsState
+    >(entry);
     if (!state?.projectId || !(await this.owned(state.projectId))) return;
     const issueId = entry.context.documentId;
     if (STATUS_SETTERS.has(type) && state.statusId)
@@ -480,17 +489,20 @@ export class AutomationService {
   }
 
   /**
-   * Filling an empty agent field moves a BACKLOG or UNSTARTED issue to the
-   * project's agent-started status (05 "Agent field", P20): forward only,
-   * once per agent start, claimed by the `SET_AGENT` operation.
+   * The first agent session that starts working on an issue with none
+   * working moves a BACKLOG or UNSTARTED issue to the project's
+   * agent-started status (05 "Agent sessions", P20): forward only, once per
+   * such start, claimed by the `SET_AGENT` operation.
    */
   private async agentStarted(
     entry: OperationWithContext,
-    state: { projectId?: string; statusId?: string },
+    state: { projectId?: string; statusId?: string } & AgentsState,
   ) {
     if (!applied(entry) || !state.projectId || !state.statusId) return;
     const issueId = entry.context.documentId;
-    if (await this.documents.agentWasSet(issueId, entry.operation.index))
+    if (holdsSessions(state)) {
+      if (!startedFirstSession(state, inputOf<SetAgentInput>(entry))) return;
+    } else if (await this.documents.agentWasSet(issueId, entry.operation.index))
       return;
     const project = await this.documents.project(state.projectId);
     const target = project?.agentStartedStatusId;
@@ -867,4 +879,36 @@ export class AutomationService {
       ? info
       : undefined;
   }
+}
+
+type SetAgentInput = {
+  agentId?: string;
+  sessionId?: string | null;
+  state?: string | null;
+  at?: string;
+};
+
+/**
+ * Whether a `SET_AGENT` on an Issue v2 took the issue from no working
+ * session to one. `state` is the issue after the operation. Another session
+ * counts as working only when it is stored working and reads live at the
+ * operation's `at`: one with no update for 30 minutes doesn't count. The
+ * operation's own session didn't work before when it works since `at`: a
+ * session that kept working keeps its `startedAt`.
+ */
+export function startedFirstSession(
+  state: AgentsState,
+  input: SetAgentInput,
+): boolean {
+  if (input.state === "FINISHED" || !input.at) return false;
+  const at = input.at;
+  const sessions = sessionsOf(state);
+  const row = sessions.find((session) =>
+    isSession(session, input.agentId, input.sessionId),
+  );
+  if (row?.state !== "WORKING" || row.startedAt !== at) return false;
+  return !sessions.some(
+    (session) =>
+      session !== row && session.state === "WORKING" && !isStaleAt(session, at),
+  );
 }

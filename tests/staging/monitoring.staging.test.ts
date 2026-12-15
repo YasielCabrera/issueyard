@@ -433,6 +433,7 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
             models.AccountV1,
             models.ProjectV1,
             models.IssueV1,
+            models.IssueV2,
             models.ViewV1,
             models.WorkspaceV1,
           ],

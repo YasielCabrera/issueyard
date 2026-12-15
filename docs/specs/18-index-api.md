@@ -89,7 +89,8 @@ type IssueRow {
   number: Int key: String               # both null until the allocator assigns the number
   title: String! statusId: OID! statusCategory: StatusCategory! priority: Priority! sortKey: String!
   assignees: [RowAssignee!]!            # in issue_assignees.position order
-  agentId: OID labelIds: [OID!]!
+  agentId: OID agentUpdatedAt: DateTime  # the agent of the working session updated last, and that update; null 30 minutes after that update (05 "Agent sessions")
+  labelIds: [OID!]!
   estimate: Float startDate: CalendarDate dueDate: CalendarDate
   cycleId: OID initiativeId: PHID
   parentId: PHID parentChain: [IssueRef!]!   # ancestors, root first; empty for a top-level issue; at most 8

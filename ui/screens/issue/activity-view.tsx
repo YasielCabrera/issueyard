@@ -12,6 +12,7 @@ import {
   type MessageKey,
 } from "../../strings/index.js";
 import {
+  AGENT_VERBS,
   activityEntries,
   foldRows,
   groupEntries,
@@ -104,12 +105,28 @@ export function actorLabel(scope: IssueScope, signer: Entry["signer"]) {
   return personName(scope, signer.address) || t("issue.actor.system");
 }
 
+/**
+ * What an entry says after its actor, such as "finished working on this ·
+ * 0f3c91ab: Fixed the redirect": an agent entry adds its short session id
+ * and its note, as packages/activity's `agentLine` writes them.
+ */
+export function entryText(entry: Entry): string {
+  const text = t(
+    `${entry.family === "plan" ? "plan" : "issue"}.activity.${entry.verb}` as MessageKey,
+    entry.values,
+  );
+  if (!AGENT_VERBS.has(entry.verb)) return text;
+  const { session, note } = entry.values;
+  return `${text}${session ? ` · ${session}` : ""}${note ? `: ${note}` : ""}`;
+}
+
 const FAMILY_LABEL: Record<Family, MessageKey> = {
   created: "issue.family.created",
   comment: "issue.family.comment",
   fields: "issue.family.fields",
   status: "issue.family.status",
   people: "issue.family.people",
+  agents: "issue.family.agents",
   labels: "issue.family.labels",
   relations: "issue.family.relations",
   links: "issue.family.links",
@@ -173,10 +190,7 @@ export function ActivityView(props: {
           </span>{" "}
         </>
       )}
-      {t(
-        `${entry.family === "plan" ? "plan" : "issue"}.activity.${entry.verb}` as MessageKey,
-        entry.values,
-      )}{" "}
+      {entryText(entry)}{" "}
       <time
         title={formatDate(new Date(entry.at), now)}
         dateTime={new Date(entry.at).toISOString()}

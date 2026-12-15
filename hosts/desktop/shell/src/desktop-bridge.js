@@ -49,6 +49,16 @@
       }),
     connectAgentResult: (id) =>
       window.__TAURI_INTERNALS__.invoke("connect_agent_result", { id }),
+    // Issueyard's reopening of an agent's session (PATCHES.md).
+    thisHost: () => window.__TAURI_INTERNALS__.invoke("this_host"),
+    openAgentSession: ({ tool, sessionId, cwd, url, host }) =>
+      window.__TAURI_INTERNALS__.invoke("open_agent_session", {
+        tool: tool ?? null,
+        sessionId: sessionId ?? null,
+        cwd: cwd ?? null,
+        url: url ?? null,
+        host: host ?? null,
+      }),
     // Links that came before the handler, then each as it comes.
     onDeepLink: (handler) => {
       deepLinkHandler = handler;
