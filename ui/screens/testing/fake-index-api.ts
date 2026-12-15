@@ -15,6 +15,7 @@ import {
   type IssueGroup,
   type IssueQuery,
   type IssueRow,
+  type PendingUpgrade,
 } from "../../lib/index-api.js";
 import { displayNameOf } from "../../../document-models/shared/display-name.js";
 import { inDateWindow } from "../views/model/dated.js";
@@ -46,6 +47,9 @@ export class FakeIndexApi implements IndexApi {
   /** What `serverInfo` reports as the oldest client the server accepts. */
   minimumClientVersion = "1.0.0";
   takenSlugs = new Set(["taken"]);
+  /** What `pendingUpgrades` answers; `forceUpgrade` upgrades all of a type but `upgradeFailures`. */
+  upgrades: PendingUpgrade[] = [];
+  upgradeFailures = 0;
   /** The most groups issueGroups returns before LIMIT_EXCEEDED. */
   groupLimit = 500;
   private failures = new Map<string, string>();
@@ -241,6 +245,21 @@ export class FakeIndexApi implements IndexApi {
     return this.record("acceptInvite", input, () =>
       this.invitesFake.acceptInvite(input),
     );
+  }
+  pendingUpgrades(input: Input<"pendingUpgrades">) {
+    return this.record("pendingUpgrades", input, () => this.upgrades);
+  }
+  forceUpgrade(input: Input<"forceUpgrade">) {
+    return this.record("forceUpgrade", input, () => {
+      const failed = this.upgradeFailures;
+      let upgraded = 0;
+      this.upgrades = this.upgrades.flatMap((upgrade) => {
+        if (upgrade.documentType !== input.documentType) return [upgrade];
+        upgraded = upgrade.documents - failed;
+        return failed > 0 ? [{ ...upgrade, documents: failed, failed }] : [];
+      });
+      return { upgraded, failed };
+    });
   }
   invites(input: Input<"invites">) {
     return this.record("invites", input, () => this.invitesFake.invites(input));

@@ -178,6 +178,12 @@ describe("the freeze", () => {
     expect(await onCloud(carried)).toBe(0);
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
+    const forced = await tracker.call(
+      `mutation ($id: PHID!) { forceUpgrade(workspaceId: $id, documentType: "issueyard/issue") { upgraded } }`,
+      { id: team.workspaceId },
+      alice,
+    );
+    expect(code(forced)).toBe("WORKSPACE_MOVING");
     expect(
       await until(
         () => onCloud(carried),

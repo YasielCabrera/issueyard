@@ -79,6 +79,26 @@ export type OwnerDevice = {
   registeredAt: string;
   revokedAt?: string | null;
 };
+/** A device that keeps a model upgrade waiting: it last reported an older client, or none. */
+export type BlockingDevice = {
+  switchboardKey: string;
+  label: string;
+  accountAddress: string;
+  clientVersion?: string | null;
+};
+/** A model whose documents in the workspace wait for an upgrade (15 "Upgrades and version skew"). */
+export type PendingUpgrade = {
+  documentType: string;
+  toVersion: number;
+  /** The first release that reads `toVersion`. */
+  release: string;
+  documents: number;
+  /** Of `documents`, those whose last upgrade on the owner failed. */
+  failed: number;
+  /** Empty when no device holds the upgrade. */
+  blockingDevices: BlockingDevice[];
+};
+export type ForcedUpgrade = { upgraded: number; failed: number };
 export type SetRoleInput = {
   workspaceId: string;
   address: string;
@@ -207,6 +227,8 @@ export type IssueRow = {
   sortKey: string;
   assignees: readonly RowAssignee[];
   agentId?: string | null;
+  /** When the working agent last reported; null without one. */
+  agentUpdatedAt?: string | null;
   labelIds: readonly string[];
   estimate?: number | null;
   startDate?: string | null;
@@ -227,8 +249,6 @@ export type IssueRow = {
   prStates: readonly string[];
   planCount: number;
   readyPlanCount: number;
-  /** When the working agent last reported; null without one. */
-  agentUpdatedAt?: string | null;
   openPlanCommentCount: number;
   commentCount: number;
   createdAt: string;
@@ -385,6 +405,13 @@ export interface IndexApi {
     displayName?: string | null;
   }): Promise<OwnerMembership>;
   invites(input: { workspaceId: string }): Promise<Invite[]>;
+  /** Admins: the models whose documents wait for an upgrade, and the devices they wait for. */
+  pendingUpgrades(input: { workspaceId: string }): Promise<PendingUpgrade[]>;
+  /** Admins: upgrades past the lagging devices; how many documents it upgraded, and how many failed. */
+  forceUpgrade(input: {
+    workspaceId: string;
+    documentType: string;
+  }): Promise<ForcedUpgrade>;
   invite(input: { token: string }): Promise<InvitePreview>;
   serverInfo(): Promise<ServerInfo>;
   createWorkspace(input: {
@@ -546,6 +573,8 @@ export const INDEX_OPERATIONS = {
   acceptInvite: `mutation AcceptInvite($token: String!, $displayName: String) { acceptInvite(token: $token, displayName: $displayName) { ${OWNER_MEMBERSHIP} } }`,
   acceptInviteUnnamed: `mutation AcceptInvite($token: String!) { acceptInvite(token: $token) { ${OWNER_MEMBERSHIP} } }`,
   invites: `query Invites($workspaceId: PHID!) { invites(workspaceId: $workspaceId) { ${INVITE} } }`,
+  pendingUpgrades: `query PendingUpgrades($workspaceId: PHID!) { pendingUpgrades(workspaceId: $workspaceId) { documentType toVersion release documents failed blockingDevices { switchboardKey label accountAddress clientVersion } } }`,
+  forceUpgrade: `mutation ForceUpgrade($workspaceId: PHID!, $documentType: String!) { forceUpgrade(workspaceId: $workspaceId, documentType: $documentType) { upgraded failed } }`,
   invite: `query Invite($token: String!) { invite(token: $token) { state workspaceName workspaceIcon workspaceColor role inviterName } }`,
   serverInfo: `query ServerInfo { serverInfo { version minimumClientVersion appKey trustedTeamMode } }`,
   createWorkspace: `mutation CreateWorkspace($input: CreateWorkspaceInput!) { createWorkspace(input: $input) { workspaceId driveId slug } }`,
@@ -706,6 +735,8 @@ export function graphqlIndexApi(options: {
       }
     },
     invites: (input) => call("invites", input),
+    pendingUpgrades: (input) => call("pendingUpgrades", input),
+    forceUpgrade: (input) => call("forceUpgrade", input),
     invite: (input) => call("invite", input),
     serverInfo: () => call("serverInfo"),
     createWorkspace: (input) => call("createWorkspace", { input }),

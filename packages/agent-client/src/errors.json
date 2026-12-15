@@ -1071,6 +1071,13 @@
       }
     },
     {
+      "code": "WORKSPACE_MOVING",
+      "raisedBy": ["forceUpgrade"],
+      "sentence": {
+        "en": "The workspace is moving to another server. Upgrades wait until the move ends."
+      }
+    },
+    {
       "code": "RESTRICTED_UNAVAILABLE",
       "raisedBy": ["createProject"],
       "sentence": {

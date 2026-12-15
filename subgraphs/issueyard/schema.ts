@@ -939,6 +939,33 @@ export const OwnerDevice = ph.object("OwnerDevice", {
   },
 });
 
+export const BlockingDevice = ph.object("BlockingDevice", {
+  fields: {
+    switchboardKey: ph.String(required),
+    label: ph.String(required),
+    accountAddress: ph.EthereumAddress(required),
+    clientVersion: ph.String(),
+  },
+});
+
+export const PendingUpgrade = ph.object("PendingUpgrade", {
+  fields: {
+    documentType: ph.String(required),
+    toVersion: ph.Int(required),
+    release: ph.String(required),
+    documents: ph.Int(required),
+    failed: ph.Int(required),
+    blockingDevices: ph.list(ph.ref(BlockingDevice, required), required),
+  },
+});
+
+export const ForcedUpgrade = ph.object("ForcedUpgrade", {
+  fields: {
+    upgraded: ph.Int(required),
+    failed: ph.Int(required),
+  },
+});
+
 export const InviteState = ph.enum("InviteState", {
   values: ["VALID", "EXPIRED", "SPENT", "REVOKED"],
 });

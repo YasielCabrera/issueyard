@@ -23,6 +23,7 @@ import {
   AccountInfo,
   CreateInviteInput,
   DeviceInput,
+  ForcedUpgrade,
   Invite,
   InvitePreview,
   MembershipInput,
@@ -31,6 +32,7 @@ import {
   MoveStatus,
   OwnerDevice,
   OwnerMembership,
+  PendingUpgrade,
   Role,
   SetRoleInput,
 } from "./schema.js";
@@ -41,8 +43,17 @@ import type {
   SetRoleArgs,
 } from "./sharing-types.js";
 import * as admin from "./admin.js";
+import { fail, invalid } from "./errors.js";
+import { latestRelease } from "./upgrade-gate.js";
+import { workspaceMoving } from "../../processors/shared/index.js";
 
 const required = { required: true } as const;
+
+const moving = () =>
+  fail(
+    "WORKSPACE_MOVING",
+    "The workspace is moving to another server. Upgrades wait until the move ends.",
+  );
 
 /** The `createAccount` of 18 with its `import` argument. */
 export function createAccountEntry(
@@ -95,6 +106,26 @@ export function sharingEntries(
         return invites.invites(context, args) as never;
       },
     }),
+    schema.query("pendingUpgrades", {
+      args: { workspaceId },
+      type: ph.list(ph.ref(PendingUpgrade, required), required),
+      resolve: async ({ args, request, subgraph }) => {
+        const context = subgraph.adminContext(request);
+        await requireOwnedWorkspace(context, args.workspaceId);
+        await admin.requireRole(context, args.workspaceId, "ADMIN");
+        const pending =
+          (await subgraph.upgrades?.pending(args.workspaceId)) ?? [];
+        return pending.map((upgrade) => ({
+          ...upgrade,
+          blockingDevices: upgrade.blockingDevices.map((device) => ({
+            switchboardKey: device.deviceKey,
+            label: device.label,
+            accountAddress: device.accountAddress,
+            clientVersion: device.clientVersion,
+          })),
+        }));
+      },
+    }),
     schema.query("invite", {
       args: { token: ph.String(required) },
       type: ph.ref(InvitePreview, required),
@@ -129,24 +160,57 @@ export function sharingEntries(
       resolve: ({ args, request, subgraph }) =>
         home.removeMembership(subgraph.adminContext(request), args) as never,
     }),
+    // A device that reports a new version, or one signed out, may unblock a
+    // model upgrade (15 "Upgrades and version skew"): a pass runs after it.
     schema.mutation("registerDevice", {
       args: { input: ph.ref(DeviceInput, required) },
       type: ph.Boolean(required),
-      resolve: ({ args, request, subgraph }) =>
-        devices.registerDevice(
+      resolve: async ({ args, request, subgraph }) => {
+        const registered = await devices.registerDevice(
           subgraph.adminContext(request),
           args.input,
-        ) as never,
+        );
+        void subgraph.upgrades?.deviceReported(args.input.clientVersion);
+        return registered;
+      },
     }),
     schema.mutation("revokeDevice", {
       args: { switchboardKey: ph.String(required) },
       type: ph.Boolean(required),
-      resolve: ({ args, request, subgraph }) =>
-        devices.revokeDevice(
+      resolve: async ({ args, request, subgraph }) => {
+        const revoked = await devices.revokeDevice(
           subgraph.adminContext(request),
           subgraph,
           args,
-        ) as never,
+        );
+        void subgraph.upgrades?.request();
+        return revoked;
+      },
+    }),
+    schema.mutation("forceUpgrade", {
+      args: { workspaceId, documentType: ph.String(required) },
+      type: ph.ref(ForcedUpgrade, required),
+      resolve: async ({ args, request, subgraph }) => {
+        const context = subgraph.adminContext(request);
+        await requireOwnedWorkspace(context, args.workspaceId);
+        await admin.requireRole(context, args.workspaceId, "ADMIN");
+        const upgrades = subgraph.upgrades;
+        if (!latestRelease(args.documentType) || !upgrades)
+          return invalid(
+            "documentType",
+            "No upgrade is released for this model.",
+          );
+        if (workspaceMoving(args.workspaceId)) moving();
+        const outcome = await upgrades.force(
+          args.workspaceId,
+          args.documentType,
+        );
+        if (outcome.interrupted) moving();
+        return {
+          upgraded: outcome.upgraded.length,
+          failed: outcome.failed.length,
+        };
+      },
     }),
 
     schema.mutation("attachReplica", {

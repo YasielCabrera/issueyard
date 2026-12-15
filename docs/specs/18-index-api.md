@@ -257,6 +257,15 @@ type OwnerMembership {
 enum MembershipState { MEMBER REMOVED DELETED UNKNOWN }
 type MembershipStatus { state: MembershipState! slug: String name: String }
 type OwnerDevice { switchboardKey: String! label: String! clientVersion: String registeredAt: DateTime! revokedAt: DateTime }
+type BlockingDevice { switchboardKey: String! label: String! accountAddress: EthereumAddress! clientVersion: String }   # null: never reported one
+type PendingUpgrade {
+  documentType: String! toVersion: Int!   # the model's latest version a release reads
+  release: String!                        # the first client release that reads it
+  documents: Int!                         # the workspace's documents of the type below toVersion
+  failed: Int!                            # of those, the ones whose last upgrade on the owner failed
+  blockingDevices: [BlockingDevice!]!     # non-revoked devices of the members below release; empty when nothing but a failure or a pending pass holds it
+}
+type ForcedUpgrade { upgraded: Int! failed: Int! }
 type AgentInfo {
   id: OID! label: String! appKey: String! onBehalfOf: EthereumAddress! access: AgentAccess! revokedAt: DateTime
   lastUsedAt: DateTime                  # newest agent_calls row; null on a replica
@@ -325,6 +334,7 @@ type Query {
   myDevices: [OwnerDevice!]!                                    # the caller's rows in this owner's devices table
   agents(workspaceId: PHID!): [AgentInfo!]!
   invites(workspaceId: PHID!): [Invite!]!                       # admins
+  pendingUpgrades(workspaceId: PHID!): [PendingUpgrade!]!       # admins; the models with documents waiting for an upgrade
   invite(token: String!): InvitePreview!                        # no sign-in needed; an unknown token is REVOKED
   serverInfo: ServerInfo!                                       # no sign-in needed
 }
@@ -372,6 +382,7 @@ Every other field reads only the tables of [03](03-domain-model.md#index-tables)
 | `myMemberships`, `membershipStatus` | Workspace documents and rosters; for `DELETED`, the slug reservation | `request.clients.read`; the allocator module |
 | `myDevices` | The owner's `devices` table | The devices module |
 | `invites`, `invite` | The owner's invites table, and the workspace document for the preview | The invitations module |
+| `pendingUpgrades` | One read of the `document` scope of the workspace's documents for every model in `MODEL_RELEASES`, after any pass in flight for the workspace; nothing once the owner found the workspace up to date | The upgrade gate (`subgraphs/issueyard/upgrade-gate.ts`), with the rosters, the owner's `devices` table and the documents whose last upgrade failed |
 | `inbox`, `inboxItem`, `inboxCount`, `inboxChanged` | The notifier's `notifications` rows, which the notifier's processor module owns ([03](03-domain-model.md#index-tables)) | The module's query builder over `subgraph.relationalDb`. `excerpt` joins `activity.summary`. |
 | `notifierStatus` | The notifier's `notifier_errors` rows, for the failed-job count, error and time | A function of the notifier module. Null for anyone but an owner or admin. |
 | `serverInfo` | The build's version and configuration | — |
@@ -389,6 +400,7 @@ A module's read function runs in the same process as the subgraph, like the writ
 | M5 | `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `issueCycles`, `burnup`, `initiatives`, `initiative`, `activityFeed` (the initiative Progress tab reads it, [09](09-planning.md)) |
 | M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `statusHistory` |
 | M8 | `myMemberships`, `membershipStatus`, `myDevices`, `invites`, `invite` |
+| M9 | `pendingUpgrades` |
 
 Until M2 builds `issue_links`, `status_history` and `index_changes`, the M1 fields that read them answer with fixed values: `IssueRow.prStates` is `[]`, `statusEnteredAt` is null, and `indexStatus.cursor` is the sum of every `head_operation_index` as a string (`"0"` for an empty index), which changes whenever the index applies an operation. The M1 list refetches when the reactor subscription reports a change to a document it shows and when that cursor changes.
 
@@ -435,6 +447,7 @@ type Mutation {
   createProject(input: CreateProjectInput!): CreateProjectResult!
   setProjectKey(workspaceId: PHID!, projectId: PHID!, key: String!): String!
   deleteWorkspaceDocument(workspaceId: PHID!, documentId: PHID!): Boolean!   # not deleteDocument: the host's reactor subgraph owns that root field
+  forceUpgrade(workspaceId: PHID!, documentType: String!): ForcedUpgrade!   # how many it upgraded, and how many failed
 
   # Members (owner)
   setHandle(workspaceId: PHID!, handle: String!): String!
@@ -493,6 +506,7 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `createProject` | Key, name, restricted, icon, color | Admin | The steps of [02](02-architecture.md#creating-workspaces-and-projects). | `KEY_INVALID`, `DUPLICATE_KEY`, `NAME_INVALID`, `COLOR_INVALID`, `ICON_INVALID` ([tile icon](03-domain-model.md#tile-icons)), `RESTRICTED_UNAVAILABLE` (before M8, and in trusted-team mode) | M1 |
 | `setProjectKey` | Key | Admin | Reserves the key, dispatches `SET_PROJECT_KEY` and `UPDATE_PROJECT_ENTRY`. Returns the key. | `KEY_INVALID`, `DUPLICATE_KEY`, `KEY_FIXED` | M1 |
 | `deleteWorkspaceDocument` | Document id | By kind (P18): an issue's creator or an admin; members for plans, initiatives, dashboards and shared views; the owner of a private view | Deletes the document and removes its file node. Refuses an issue whose `github` is set: a linked issue stops tracking first ([05](05-issues.md#delete)). | `DOCUMENT_KIND_UNSUPPORTED` (any other type), `ISSUE_LINKED` (from M3) | M1 |
+| `forceUpgrade` | Document type | Admin | Upgrades the workspace's documents of the type to the model's latest released version although devices of `pendingUpgrades` lag, after any pass in flight for the workspace ([15](15-deployment-and-operations.md#upgrades-and-version-skew)). The lagging devices refuse the upgraded documents until they update. Returns how many it upgraded and how many failed; a failed one stays in `pendingUpgrades`. Stops before the next document once the workspace is moving. | `INVALID_INPUT` (a type with no released upgrade), `WORKSPACE_MOVING` (the workspace is moving to another Switchboard) | M9 |
 | `setHandle` | Handle | Any member, for their own profile | `UPSERT_MEMBER_PROFILE`. Returns the handle. | `HANDLE_INVALID`, `DUPLICATE_HANDLE` | M1 |
 | `setMemberName` | Display name | Any member, for their own profile | `UPSERT_MEMBER_PROFILE` with the trimmed name. A handle that is still the address stand-in becomes one made from the name, with `-2`, `-3` added when another member has it; a chosen handle stays. When the profile already has the name and the handle would stay, it writes nothing. Returns the handle. Connect calls it at every start ([04](04-identity-and-access.md#first-run)). | `DISPLAY_NAME_INVALID` | M9 |
 | `setAutoWatch` | `true`, `false` or `null` | Any member, for their own profile | `UPSERT_MEMBER_PROFILE` with `autoWatch` (D22). Returns the stored value. | — | M6 |
@@ -557,7 +571,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 | Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
 | Inbox: `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, the notification mutations and `retryNotifier` | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |
-| Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
+| Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument`, `forceUpgrade` and the Q18-fallback mutations; `invites`, `pendingUpgrades` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |
 | `myMemberships`, `membershipStatus`, `myDevices`, `invite`, `acceptInvite` | Each owner in the registry (for an invite, the owner in the link) | Skipped; retried at the next start | — |
 | Account registry: `account`, `createAccount`, `changeHome`, `addMembership`, `removeMembership`, `setAccountName` | Home | Reads come from the replicated home drive; writes are disabled | "Connect to *home* to change this." |
 | `setMemberName` | The owner of every live membership, at its current URL | Skipped after 10 s; sent again at the next start | — |
