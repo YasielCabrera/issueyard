@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";
 import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
+import { SignInNoticeProvider } from "../lib/sign-in-notice.js";
 import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
 import { NameGate } from "./name-gate.js";
@@ -43,18 +44,20 @@ export function Shell(props: { children: ReactNode }) {
               defaultOpen={sidebarOpenAtStart()}
               className="h-svh min-h-0"
             >
-              <AppSidebar />
-              <div
-                data-slot="shell-content"
-                className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
-              >
-                <Header />
-                <UpdateRequired />
-                <CredentialBanner />
-                <main className="relative min-h-0 flex-1">
-                  {props.children}
-                </main>
-              </div>
+              <SignInNoticeProvider>
+                <AppSidebar />
+                <div
+                  data-slot="shell-content"
+                  className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+                >
+                  <Header />
+                  <UpdateRequired />
+                  <CredentialBanner />
+                  <main className="relative min-h-0 flex-1">
+                    {props.children}
+                  </main>
+                </div>
+              </SignInNoticeProvider>
               <CommandLayer />
             </SidebarProvider>
             {/* The app's only Toaster: sonner renders every toast in each one

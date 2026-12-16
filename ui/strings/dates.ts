@@ -99,6 +99,26 @@ export function formatRelative(
   return format.format(0, "second");
 }
 
+/** "today", "tomorrow", "in 3 days": the calendar day of `value` from `now`. */
+export function formatRelativeDay(
+  value: DateInput,
+  now = new Date(),
+  locale?: string,
+): string {
+  const day = (date: Date) =>
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return new Intl.RelativeTimeFormat(locale ?? viewerLocale(), {
+    numeric: "auto",
+  }).format((day(toDate(value)) - day(now)) / (24 * 3600 * 1000), "day");
+}
+
+/** "4:12 PM". */
+export function formatTime(value: DateInput, locale?: string): string {
+  return new Intl.DateTimeFormat(locale ?? viewerLocale(), {
+    timeStyle: "short",
+  }).format(toDate(value));
+}
+
 const ELAPSED_UNITS = [
   ["day", 24 * 60],
   ["hour", 60],

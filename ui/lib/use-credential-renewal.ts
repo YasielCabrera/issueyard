@@ -40,7 +40,7 @@ export async function fetchLatestExpiry(
 
 /**
  * Renews the signed-in user's credential before it expires, and reports
- * "failed" when Renown has nothing newer, for the "Sign in again" banner.
+ * "failed" when Renown has nothing newer and "expired" once it has run out.
  * The status belongs to one credential: the desktop signs in again without a
  * reload and under the same DID, so only the expiry tells the new one apart.
  */
@@ -52,6 +52,14 @@ export function useCredentialRenewal(clock: Clock = systemClock) {
     expiresAt: string | undefined;
     status: RenewalStatus;
   }>();
+  // A timer stands still while the computer sleeps, so a returning window
+  // checks the credential afresh.
+  const [returns, setReturns] = useState(0);
+  useEffect(() => {
+    const onFocus = () => setReturns((count) => count + 1);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
   const did = user?.local ? undefined : user?.did;
   const expiresAt = user?.credential?.expirationDate;
   useEffect(() => {
@@ -68,7 +76,7 @@ export function useCredentialRenewal(clock: Clock = systemClock) {
       },
       onStatus: (status) => setRenewal({ did, expiresAt, status }),
     });
-  }, [did, expiresAt, renownUrl, clock]);
+  }, [did, expiresAt, renownUrl, clock, returns]);
   return renewal && renewal.did === did && renewal.expiresAt === expiresAt
     ? renewal.status
     : "current";
