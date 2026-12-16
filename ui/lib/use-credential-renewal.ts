@@ -41,15 +41,19 @@ export async function fetchLatestExpiry(
 /**
  * Renews the signed-in user's credential before it expires, and reports
  * "failed" when Renown has nothing newer, for the "Sign in again" banner.
+ * The status belongs to one credential: the desktop signs in again without a
+ * reload and under the same DID, so only the expiry tells the new one apart.
  */
 export function useCredentialRenewal(clock: Clock = systemClock) {
   const user = useUser();
   const renownUrl = useRenownUrl();
   const [renewal, setRenewal] = useState<{
     did: string;
+    expiresAt: string | undefined;
     status: RenewalStatus;
   }>();
   const did = user?.local ? undefined : user?.did;
+  const expiresAt = user?.credential?.expirationDate;
   useEffect(() => {
     const renown = getPHStore()?.renown;
     if (!did || !renownUrl || !renown?.user) return;
@@ -62,8 +66,10 @@ export function useCredentialRenewal(clock: Clock = systemClock) {
       adopt: async () => {
         await renown.login(did);
       },
-      onStatus: (status) => setRenewal({ did, status }),
+      onStatus: (status) => setRenewal({ did, expiresAt, status }),
     });
-  }, [did, renownUrl, clock]);
-  return renewal && renewal.did === did ? renewal.status : "current";
+  }, [did, expiresAt, renownUrl, clock]);
+  return renewal && renewal.did === did && renewal.expiresAt === expiresAt
+    ? renewal.status
+    : "current";
 }
