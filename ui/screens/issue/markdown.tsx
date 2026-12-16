@@ -1,7 +1,15 @@
 import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
 import { FileCode, FileText, Image, ImageOff, Maximize2 } from "lucide-react";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { allowedUrl } from "../../components/markdown-editor/urls.js";
@@ -163,6 +171,57 @@ export function issueRefMatcher(
       : undefined;
 }
 
+const ScopeContext = createContext<{
+  context: MarkdownContext;
+  compact?: boolean;
+} | null>(null);
+
+function MarkdownLink({ href, children }: ComponentProps<"a">) {
+  const scope = useContext(ScopeContext);
+  // The URL transform empties a disallowed scheme; such a link stays text.
+  if (!href || !scope) return <span>{children}</span>;
+  const { context } = scope;
+  if (href.startsWith("issue:"))
+    return (
+      <IssueChip refText={href.slice("issue:".length)} context={context} />
+    );
+  if (href.startsWith("mention:"))
+    return (
+      <MentionChip target={href.slice(8)} context={context}>
+        {children}
+      </MentionChip>
+    );
+  if (href.startsWith("attachment:"))
+    return (
+      <AttachmentLink key={href} href={href} context={context}>
+        {children}
+      </AttachmentLink>
+    );
+  return (
+    <a href={href} target="_blank" rel="noreferrer noopener">
+      {children}
+    </a>
+  );
+}
+
+function MarkdownImage({ src, alt = "" }: ComponentProps<"img">) {
+  const scope = useContext(ScopeContext);
+  if (typeof src !== "string" || !scope) return null;
+  if (src.startsWith("attachment:"))
+    return <AttachmentImage key={src} src={src} alt={alt} {...scope} />;
+  return /^https?:/i.test(src) ? (
+    <RemoteImage key={src} src={src} alt={alt} compact={scope.compact} />
+  ) : null;
+}
+
+/**
+ * The same components on every render: new ones would remount each link and
+ * image, which closes the viewer it opened. The keys above drop that state
+ * when an edit puts another URL in its place: loading one remote image is no
+ * consent to load the next.
+ */
+const COMPONENTS: Components = { a: MarkdownLink, img: MarkdownImage };
+
 /** Rendered Markdown (`.iy-md`) of descriptions and comments, read-only. */
 export function Markdown(props: {
   text: string;
@@ -179,59 +238,27 @@ export function Markdown(props: {
   const isKey = (token: string) => match(token) !== undefined;
   // A grammar that finishes loading renders this text again, now colored.
   useSyncExternalStore(onGrammarLoaded, grammarGeneration, grammarGeneration);
-  const components: Components = {
-    a: ({ href, children }) => {
-      if (href?.startsWith("issue:"))
-        return (
-          <IssueChip refText={href.slice("issue:".length)} context={context} />
-        );
-      if (href?.startsWith("mention:"))
-        return (
-          <MentionChip target={href.slice(8)} context={context}>
-            {children}
-          </MentionChip>
-        );
-      if (href?.startsWith("attachment:"))
-        return (
-          <AttachmentLink href={href} context={context}>
-            {children}
-          </AttachmentLink>
-        );
-      // The URL transform empties a disallowed scheme; such a link stays text.
-      if (!href) return <span>{children}</span>;
-      return (
-        <a href={href} target="_blank" rel="noreferrer noopener">
-          {children}
-        </a>
-      );
-    },
-    img: ({ src, alt }) =>
-      typeof src === "string" && src.startsWith("attachment:") ? (
-        <AttachmentImage
-          src={src}
-          alt={alt ?? ""}
-          context={context}
-          compact={props.compact}
-        />
-      ) : typeof src === "string" && /^https?:/i.test(src) ? (
-        <RemoteImage src={src} alt={alt ?? ""} compact={props.compact} />
-      ) : null,
-  };
+  const scope = useMemo(
+    () => ({ context, compact: props.compact }),
+    [context, props.compact],
+  );
   return (
-    <div className={cn("iy-md", props.className)}>
-      <ReactMarkdown
-        remarkPlugins={[
-          remarkGfm,
-          remarkIssues(isKey),
-          ...(props.remarkPlugins ?? []),
-        ]}
-        rehypePlugins={[rehypeCode]}
-        urlTransform={(url) => (allowedUrl(url) ? url : "")}
-        components={{ ...components, ...props.components }}
-      >
-        {props.text}
-      </ReactMarkdown>
-    </div>
+    <ScopeContext.Provider value={scope}>
+      <div className={cn("iy-md", props.className)}>
+        <ReactMarkdown
+          remarkPlugins={[
+            remarkGfm,
+            remarkIssues(isKey),
+            ...(props.remarkPlugins ?? []),
+          ]}
+          rehypePlugins={[rehypeCode]}
+          urlTransform={(url) => (allowedUrl(url) ? url : "")}
+          components={{ ...COMPONENTS, ...props.components }}
+        >
+          {props.text}
+        </ReactMarkdown>
+      </div>
+    </ScopeContext.Provider>
   );
 }
 
@@ -293,7 +320,7 @@ function AttachmentPage(props: {
         unavailable={<Missing text={t("issue.attachment.unavailable")} />}
       />
       <AttachmentViewer
-        documentId={props.context.issueId}
+        context={props.context}
         items={items}
         index={viewing}
         onIndex={setViewing}
@@ -342,7 +369,7 @@ function AttachmentPicture(props: {
           </button>
         </span>
         <AttachmentViewer
-          documentId={props.context.issueId}
+          context={props.context}
           items={items}
           index={viewing}
           onIndex={setViewing}
@@ -396,18 +423,42 @@ export function RemoteImage(props: {
   );
 }
 
+/** `[name](attachment://…)`: a file's name, which opens the viewer when the viewer shows such a file. */
 function AttachmentLink(props: {
   href: string;
   context: MarkdownContext;
   children: ReactNode;
 }) {
   const held = props.context.attachments.find((a) => a.ref === props.href);
+  const [viewing, setViewing] = useState<number | null>(null);
   if (!held) return <Missing text={t("issue.attachment.removed")} />;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <FileText aria-hidden className="size-3.5" />
+  const label = (
+    <>
+      <FileText aria-hidden className="size-3.5 shrink-0" />
       {props.children}
-    </span>
+    </>
+  );
+  if (!isPreviewable(held))
+    return <span className="inline-flex items-center gap-1">{label}</span>;
+  const items = props.context.attachments.filter(isPreviewable);
+  return (
+    <>
+      <button
+        type="button"
+        title={t("issue.attachment.view", { name: held.name })}
+        onClick={() => setViewing(items.indexOf(held))}
+        // A plan comment's selection runs through the link's text.
+        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-start text-primary underline decoration-primary/40 underline-offset-2 outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        {label}
+      </button>
+      <AttachmentViewer
+        context={props.context}
+        items={items}
+        index={viewing}
+        onIndex={setViewing}
+      />
+    </>
   );
 }
 

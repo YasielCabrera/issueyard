@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 // Untrusted Markdown in an issue (14 §8): raw HTML stays source text, script
 // links are inert, and a remote image waits for the reader's click.
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
 import { project, issue, workspace } from "../testing/documents.js";
@@ -103,5 +109,34 @@ describe("images in Markdown", () => {
     const remote = screen.getByAltText("remote");
     expect(remote.getAttribute("src")).toBe("https://images.example/cat.png");
     expect(remote.getAttribute("referrerpolicy")).toBe("no-referrer");
+  });
+
+  it("asks again when an edit puts another remote image in the place of a loaded one", () => {
+    const context: MarkdownContext = {
+      slug: "acme",
+      issueId: "t",
+      projects: [],
+      issues: [],
+      attachments: [],
+      keyOf: () => "IY-1",
+    };
+    const { rerender } = render(
+      <Markdown text="![a](https://one.example/a.png)" context={context} />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("issue.image.remote", { host: "one.example" }),
+      }),
+    );
+    expect(screen.getByAltText("a")).toBeTruthy();
+    rerender(
+      <Markdown text="![a](https://two.example/a.png)" context={context} />,
+    );
+    expect(screen.queryByAltText("a")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: t("issue.image.remote", { host: "two.example" }),
+      }),
+    ).toBeTruthy();
   });
 });

@@ -66,10 +66,10 @@ const context: MarkdownContext = {
 };
 
 describe("the attachment viewer", () => {
-  it("opens an image from its thumbnail and steps to the next image", async () => {
+  it("opens an image from its thumbnail and steps to the next previewable file", async () => {
     render(
       <AttachmentsSection
-        documentId="t"
+        context={context}
         attachments={attachments}
         editable
         onRemove={() => undefined}
@@ -85,17 +85,18 @@ describe("the attachment viewer", () => {
     expect(
       within(viewer).getByAltText("screenshot.png").getAttribute("src"),
     ).toBe("blob:attachment://v1:aaa");
-    // The log file isn't an image, so the viewer counts two.
     expect(
       within(viewer).getByText(
-        t("issue.attachment.position", { index: 1, count: 2 }),
+        t("issue.attachment.position", { index: 1, count: 3 }),
       ),
     ).toBeTruthy();
     await userEvent.click(
       within(viewer).getByRole("button", { name: t("issue.attachment.next") }),
     );
+    expect(within(viewer).getByText("server.log")).toBeTruthy();
+    await userEvent.keyboard("{ArrowRight}");
     expect(within(viewer).getByAltText("diagram.png")).toBeTruthy();
-    await userEvent.keyboard("{ArrowLeft}");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(within(viewer).getByAltText("screenshot.png")).toBeTruthy();
   });
 });

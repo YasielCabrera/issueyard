@@ -20,8 +20,12 @@ import {
 } from "../../components/ui/dialog.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
-import { HtmlFrame, OpenWindowButton, useHtmlText } from "./html-frame.js";
-import { isHtml, isPreviewableHtml } from "./html-preview.js";
+import { useAttachmentText } from "./attachment-text.js";
+import { HtmlFrame, OpenWindowButton } from "./html-frame.js";
+import { HTML_PREVIEW_MAX, isHtml, isPreviewableHtml } from "./html-preview.js";
+import type { MarkdownContext } from "./markdown.js";
+import { isPreviewableText } from "./text-preview.js";
+import { TextView } from "./text-view.js";
 
 export type AttachmentRef = `attachment://v${number}:${string}`;
 
@@ -36,9 +40,11 @@ export type ShownAttachment = {
 export const isImage = (attachment: { mimeType: string }) =>
   attachment.mimeType.startsWith("image/");
 
-/** What the viewer shows: images, and HTML pages under the preview cap. */
+/** What the viewer shows: images, and HTML pages and text under their preview caps. */
 export const isPreviewable = (attachment: ShownAttachment) =>
-  isImage(attachment) || isPreviewableHtml(attachment);
+  isImage(attachment) ||
+  isPreviewableHtml(attachment) ||
+  isPreviewableText(attachment);
 
 /** A small preview: the image itself, or a file icon. */
 export function AttachmentThumb(props: {
@@ -79,22 +85,25 @@ export function AttachmentThumb(props: {
 }
 
 /**
- * The attachment viewer (05 "Attachments": click opens images and HTML
- * pages in a viewer). `items` are the issue's previewable attachments in
+ * The attachment viewer (05 "Attachments": click opens images, HTML pages
+ * and text in a viewer). `items` are the issue's previewable attachments in
  * order; the arrows and the arrow keys step through them. The keys reach the
  * dialog only while focus is outside a page's frame.
  */
 export function AttachmentViewer(props: {
-  documentId: string;
+  context: MarkdownContext;
   items: ShownAttachment[];
   index: number | null;
   onIndex: (index: number | null) => void;
 }) {
-  const { items, index, onIndex } = props;
+  const { context, items, index, onIndex } = props;
+  const documentId = context.issueId;
   const shown = index === null ? undefined : items[index];
   const step = (by: number) =>
     index !== null && onIndex((index + by + items.length) % items.length);
   const keys = (event: KeyboardEvent) => {
+    // React sends up the keys of a viewer that a Markdown file opened on top.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (items.length < 2) return;
     if (event.key === "ArrowLeft") step(-1);
     if (event.key === "ArrowRight") step(1);
@@ -124,24 +133,29 @@ export function AttachmentViewer(props: {
               </DialogDescription>
               <span className="flex-1" />
               {isHtml(shown) && (
-                <OpenWindowButton
-                  documentId={props.documentId}
-                  attachment={shown}
-                />
+                <OpenWindowButton documentId={documentId} attachment={shown} />
               )}
-              <DownloadButton
-                documentId={props.documentId}
-                attachment={shown}
-              />
+              <DownloadButton documentId={documentId} attachment={shown} />
             </div>
             <div className="relative flex min-h-0 flex-1 items-center justify-center">
               {isImage(shown) ? (
-                <FullImage documentId={props.documentId} attachment={shown} />
-              ) : (
+                <FullImage documentId={documentId} attachment={shown} />
+              ) : isHtml(shown) ? (
                 <FullPage
                   key={shown.ref}
-                  documentId={props.documentId}
+                  documentId={documentId}
                   attachment={shown}
+                />
+              ) : (
+                <TextView
+                  key={shown.ref}
+                  attachment={shown}
+                  context={context}
+                  className={cn(
+                    "h-[calc(100vh-8rem)] w-full",
+                    // Clear of the arrows, which would cover its text.
+                    items.length > 1 && "sm:mx-12",
+                  )}
                 />
               )}
               {items.length > 1 && (
@@ -197,7 +211,11 @@ function FullImage(props: { documentId: string; attachment: ShownAttachment }) {
 }
 
 function FullPage(props: { documentId: string; attachment: ShownAttachment }) {
-  const { text, status } = useHtmlText(props.documentId, props.attachment.ref);
+  const { text, status } = useAttachmentText(
+    props.documentId,
+    props.attachment.ref,
+    HTML_PREVIEW_MAX,
+  );
   if (text === undefined)
     return (
       <p className="py-16 text-sm text-muted-foreground">

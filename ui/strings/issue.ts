@@ -163,6 +163,8 @@ export const issueStrings = {
   "issue.attachment.retry": "Retry the upload",
   "issue.attachment.loading": "Loading…",
   "issue.attachment.unavailable": "Available when online",
+  "issue.attachment.notText":
+    "This file isn't text, so there's no preview. Download it to open it.",
   "issue.attachment.removed": "Removed attachment",
   "issue.image.remote": "Load image from {host}",
   "issue.preview.label": "{key} preview",

@@ -505,7 +505,7 @@ function IssueDetailBody(props: DetailProps) {
       />
       <LinksSection scope={scope} edit={edit} onAdd={() => setDialog("link")} />
       <AttachmentsSection
-        documentId={scope.issue.header.id}
+        context={context}
         attachments={state.attachments}
         editable={can.edit}
         onAddToDescription={

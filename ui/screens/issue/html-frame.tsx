@@ -19,107 +19,13 @@ import {
 import { Button } from "../../components/ui/button.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
+import { loadAttachmentText, useAttachmentText } from "./attachment-text.js";
 import {
   FRAME_SANDBOX,
   HTML_PREVIEW_MAX,
   THUMBNAIL_VIEWPORT,
   framedPage,
 } from "./html-preview.js";
-
-type Client = NonNullable<ReturnType<typeof useAttachments>>;
-type Ref = `attachment://v${number}:${string}`;
-
-/** Downloads of a just-dispatched ref fail until it is readable, as in `useAttachmentPreview`. */
-const RETRIES = 3;
-const RETRY_DELAY_MS = 3000;
-/** The thumbnail, the viewer and an embed of one file share one download. */
-const CACHE_SIZE = 8;
-
-type Entry = { promise: Promise<string>; text?: string };
-const cache = new Map<string, Entry>();
-
-async function download(client: Client, documentId: string, ref: string) {
-  for (let attempt = 0; ; attempt++) {
-    let blob: Blob;
-    try {
-      ({ blob } = await client.downloadBlob(
-        { documentId, ref: ref as Ref },
-        { mimeType: "text/html" },
-      ));
-    } catch (error) {
-      if (attempt >= RETRIES) throw error;
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      continue;
-    }
-    // The declared size let the download start; the bytes decide what shows.
-    if (blob.size > HTML_PREVIEW_MAX) throw new Error("Page over the cap");
-    return blob.text();
-  }
-}
-
-/** The attachment's HTML as text, from the cache or a download through the attachment client. */
-export function loadHtml(
-  client: Client,
-  documentId: string,
-  ref: string,
-): Promise<string> {
-  const held = cache.get(ref);
-  if (held) {
-    cache.delete(ref);
-    cache.set(ref, held);
-    return held.promise;
-  }
-  const entry: Entry = {
-    promise: download(client, documentId, ref).then(
-      (text) => {
-        entry.text = text;
-        return text;
-      },
-      (error: unknown) => {
-        if (cache.get(ref) === entry) cache.delete(ref);
-        throw error;
-      },
-    ),
-  };
-  cache.set(ref, entry);
-  while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
-  return entry.promise;
-}
-
-/** Forgets every cached page; for tests. */
-export const clearHtmlCache = () => cache.clear();
-
-export type HtmlText =
-  | { status: "idle" | "loading" | "unavailable"; text?: undefined }
-  | { status: "ready"; text: string };
-
-/**
- * The HTML of `ref`, or why there is none. A null `ref` loads nothing, so a
- * frame not yet scrolled into view downloads nothing.
- */
-export function useHtmlText(documentId: string, ref: string | null): HtmlText {
-  const client = useAttachments();
-  const [result, setResult] = useState<{ ref: string; text?: string }>();
-  useEffect(() => {
-    if (!ref || !client) return;
-    let live = true;
-    loadHtml(client, documentId, ref).then(
-      (text) => live && setResult({ ref, text }),
-      () => live && setResult({ ref }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [client, documentId, ref]);
-  if (!ref) return { status: "idle" };
-  const cached = cache.get(ref)?.text;
-  if (cached !== undefined) return { status: "ready", text: cached };
-  if (!client) return { status: "unavailable" };
-  if (result?.ref !== ref) return { status: "loading" };
-  return result.text === undefined
-    ? { status: "unavailable" }
-    : { status: "ready", text: result.text };
-}
 
 /**
  * Opens the page in a new window. The window opens inside the click, so a
@@ -174,7 +80,13 @@ export function OpenWindowButton(props: {
       onClick={() =>
         openHtmlWindow(
           props.attachment.name,
-          client && loadHtml(client, props.documentId, props.attachment.ref),
+          client &&
+            loadAttachmentText(
+              client,
+              props.documentId,
+              props.attachment.ref,
+              HTML_PREVIEW_MAX,
+            ),
         )
       }
     >
@@ -233,11 +145,11 @@ function useSize(node: Element | null) {
 }
 
 /**
- * Whether `node` is near the viewport. Frames mount only then, so a long
- * list or plan doesn't run every page at once. With `once` it stays true.
+ * Whether `node` is near the viewport. Previews mount only then, so a
+ * long list or plan doesn't load every file at once. With `once` it stays true.
  * Without IntersectionObserver (tests) everything counts as in view.
  */
-function useInView(node: Element | null, once: boolean) {
+export function useInView(node: Element | null, once: boolean) {
   const [inView, setInView] = useState(
     typeof IntersectionObserver === "undefined",
   );
@@ -270,9 +182,10 @@ export function HtmlThumbnail(props: {
   const [node, setNode] = useState<HTMLSpanElement | null>(null);
   const inView = useInView(node, false);
   const size = useSize(node);
-  const { status, text } = useHtmlText(
+  const { status, text } = useAttachmentText(
     props.documentId,
     inView ? props.attachment.ref : null,
+    HTML_PREVIEW_MAX,
   );
   const width = size.width || 176;
   const height = size.height || 110;
@@ -335,9 +248,10 @@ export function HtmlEmbed(props: {
   const [tall, setTall] = useState(false);
   const [height, setHeight] = useState<number>();
   const [dragging, setDragging] = useState(false);
-  const { status, text } = useHtmlText(
+  const { status, text } = useAttachmentText(
     props.documentId,
     inView ? attachment.ref : null,
+    HTML_PREVIEW_MAX,
   );
   if (status === "unavailable") return props.unavailable;
 
