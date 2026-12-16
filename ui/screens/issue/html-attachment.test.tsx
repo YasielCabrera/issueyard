@@ -35,7 +35,7 @@ import {
   attachmentMarkdown,
   type AttachmentService,
 } from "./attachments.js";
-import { clearHtmlCache } from "./html-frame.js";
+import { clearAttachmentTextCache } from "./attachment-text.js";
 import { HTML_PREVIEW_MAX } from "./html-preview.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 import { attachmentCandidates } from "./mention-picker.js";
@@ -100,7 +100,7 @@ const client = {
 };
 
 beforeEach(() => {
-  clearHtmlCache();
+  clearAttachmentTextCache();
   client.downloadBlob.mockClear();
   client.downloadBlob.mockImplementation(() =>
     Promise.resolve({ blob: new Blob([PAGE]), header: {} }),
@@ -191,10 +191,10 @@ const frameIn = (element: HTMLElement) =>
 
 describe("an HTML attachment in the Attachments section", () => {
   // AC 05-37
-  it("shows a live thumbnail that opens the page in the viewer, stepping through images and pages", async () => {
+  it("shows a live thumbnail that opens the page in the viewer, stepping through the previewable files", async () => {
     render(
       <AttachmentsSection
-        documentId="issue-1"
+        context={context}
         attachments={attachments}
         editable
         onRemove={() => undefined}
@@ -229,7 +229,7 @@ describe("an HTML attachment in the Attachments section", () => {
     expect(within(viewer).getByText("report.html")).toBeTruthy();
     expect(
       within(viewer).getByText(
-        t("issue.attachment.position", { index: 2, count: 3 }),
+        t("issue.attachment.position", { index: 2, count: 4 }),
       ),
     ).toBeTruthy();
     expectSandboxed(frameIn(viewer)!);
@@ -264,7 +264,7 @@ describe("an HTML attachment in the Attachments section", () => {
   it("keeps a page over 10 MiB a file to download, and downloads nothing to preview it", async () => {
     render(
       <AttachmentsSection
-        documentId="issue-1"
+        context={context}
         attachments={[HUGE] as unknown as Attachment[]}
         editable
         onRemove={() => undefined}
@@ -601,7 +601,7 @@ describe("a card dragged into the text, and the @ picker", () => {
   it("drags a card as its Markdown, for Write mode and for text boxes", () => {
     render(
       <AttachmentsSection
-        documentId="issue-1"
+        context={context}
         attachments={[REPORT, LOGS] as unknown as Attachment[]}
         editable
         onRemove={() => undefined}

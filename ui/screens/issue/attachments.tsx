@@ -59,6 +59,8 @@ import {
 } from "./attachment-viewer.js";
 import { HtmlThumbnail } from "./html-frame.js";
 import { isHtml } from "./html-preview.js";
+import type { MarkdownContext } from "./markdown.js";
+import { TextThumbnail } from "./text-view.js";
 
 export const IMAGE_MAX = 10 * 1024 * 1024;
 export const FILE_MAX = 50 * 1024 * 1024;
@@ -253,12 +255,12 @@ const sizeText = (bytes: number) =>
 type Attachment = IssueState["attachments"][number];
 
 /**
- * The Attachments section: thumbnails for images and pages, icon, name and
- * size for files. A card drags into a description, comment or plan as its
+ * The Attachments section: thumbnails for images, pages and text, an icon
+ * for other files, and each one's name and size. A card drags into a description, comment or plan as its
  * Markdown, and its "⋯" menu names every action.
  */
 export function AttachmentsSection(props: {
-  documentId: string;
+  context: MarkdownContext;
   attachments: Attachment[];
   editable: boolean;
   /** The plan ref that uses a file; such a file can't be removed (07 "Attachments"). */
@@ -267,6 +269,7 @@ export function AttachmentsSection(props: {
   /** Adds the Markdown at the end of the description; false when it doesn't fit. */
   onAddToDescription?: (markdown: string) => boolean;
 }) {
+  const documentId = props.context.issueId;
   const uploads = usePending();
   const [removing, setRemoving] = useState<Attachment>();
   const [viewing, setViewing] = useState<number | null>(null);
@@ -317,13 +320,13 @@ export function AttachmentsSection(props: {
                 >
                   {isImage(attachment) ? (
                     <Thumbnail
-                      documentId={props.documentId}
+                      documentId={documentId}
                       attachment={attachment}
                     />
-                  ) : (
+                  ) : isHtml(attachment) ? (
                     <>
                       <HtmlThumbnail
-                        documentId={props.documentId}
+                        documentId={documentId}
                         attachment={attachment}
                         className="h-[110px] w-full"
                       />
@@ -332,6 +335,12 @@ export function AttachmentsSection(props: {
                         {t("issue.attachment.html")}
                       </span>
                     </>
+                  ) : (
+                    <TextThumbnail
+                      documentId={documentId}
+                      attachment={attachment}
+                      className="h-[110px] w-full"
+                    />
                   )}
                 </button>
               ) : (
@@ -348,7 +357,7 @@ export function AttachmentsSection(props: {
                   {attachment.name}
                 </span>
                 <AttachmentMenu
-                  documentId={props.documentId}
+                  documentId={documentId}
                   attachment={attachment}
                   editable={props.editable}
                   onAddToDescription={props.onAddToDescription}
@@ -404,7 +413,7 @@ export function AttachmentsSection(props: {
         })}
       </ul>
       <AttachmentViewer
-        documentId={props.documentId}
+        context={props.context}
         items={previewable}
         index={viewing}
         onIndex={setViewing}

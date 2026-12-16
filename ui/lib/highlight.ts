@@ -1,4 +1,9 @@
-import type { HighlighterCore, LanguageRegistration } from "shiki/core";
+import type {
+  GrammarState,
+  HighlighterCore,
+  LanguageRegistration,
+  TokensResult,
+} from "shiki/core";
 
 type GrammarModule = Promise<{ default: LanguageRegistration[] }>;
 
@@ -156,6 +161,17 @@ export function grammarGeneration(): number {
   return generation;
 }
 
+const tokenOptions = (lang: Grammar) =>
+  ({ lang, themes: THEMES, defaultColor: false }) as const;
+
+const codeTokens = (result: TokensResult): CodeToken[][] =>
+  result.tokens.map((line) =>
+    line.map((token) => ({
+      content: token.content,
+      style: token.htmlStyle ?? {},
+    })),
+  );
+
 const CACHE_SIZE = 200;
 const cache = new Map<string, CodeToken[][]>();
 
@@ -180,17 +196,43 @@ export function highlight(
     cache.set(key, hit);
     return hit;
   }
-  const lines = ready
-    .codeToTokens(code, { lang: grammar, themes: THEMES, defaultColor: false })
-    .tokens.map((line) =>
-      line.map((token) => ({
-        content: token.content,
-        style: token.htmlStyle ?? {},
-      })),
-    );
+  const lines = codeTokens(ready.codeToTokens(code, tokenOptions(grammar)));
   cache.set(key, lines);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return lines;
+}
+
+/** A longer line stays plain: one minified line would hold the main thread for a second. */
+const MAX_LINE = 5000;
+
+/**
+ * Highlights a file given as `blocks` of whole lines, one block per task, so
+ * a long file never holds the main thread. Each block starts in the grammar
+ * state the one before ended in. Nothing is reported when `lang` names no
+ * grammar or its grammar fails to load.
+ */
+export async function highlightBlocks(
+  blocks: readonly string[],
+  lang: string | null | undefined,
+  onBlock: (index: number, lines: CodeToken[][]) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const grammar = grammarOf(lang);
+  if (!grammar) return;
+  await load(grammar);
+  if (!ready || !loaded.has(grammar)) return;
+  let grammarState: GrammarState | undefined;
+  for (const [index, block] of blocks.entries()) {
+    if (signal.aborted) return;
+    const result = ready.codeToTokens(block, {
+      ...tokenOptions(grammar),
+      grammarState,
+      tokenizeMaxLineLength: MAX_LINE,
+    });
+    grammarState = result.grammarState;
+    onBlock(index, codeTokens(result));
+    await new Promise((resolve) => setTimeout(resolve));
+  }
 }
 
 /** `style` as a declaration list, for an element's `style` attribute. */

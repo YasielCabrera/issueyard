@@ -15,11 +15,13 @@ import {
   type ShownAttachment,
 } from "../../screens/issue/attachment-viewer.js";
 import { HtmlThumbnail } from "../../screens/issue/html-frame.js";
+import { isHtml } from "../../screens/issue/html-preview.js";
 import type { MarkdownContext } from "../../screens/issue/markdown.js";
 import {
   MentionTextarea,
   type MentionCandidate,
 } from "../../screens/issue/mention-picker.js";
+import { TextThumbnail } from "../../screens/issue/text-view.js";
 import { t } from "../../strings/index.js";
 import { Button } from "../ui/button.js";
 import { RichMarkdownEditor } from "./rich-editor.js";
@@ -116,7 +118,7 @@ export function MarkdownField(props: {
             }}
           />
           <ReferencedAttachments
-            documentId={props.context.issueId}
+            context={props.context}
             attachments={referencedAttachments(
               props.value,
               props.context.attachments,
@@ -162,11 +164,12 @@ export function referencedAttachments<T extends ShownAttachment>(
  * the raw `![name](attachment://…)` says little, the picture says what it is.
  */
 function ReferencedAttachments(props: {
-  documentId: string;
+  context: MarkdownContext;
   attachments: ShownAttachment[];
 }) {
   const [viewing, setViewing] = useState<number | null>(null);
   if (props.attachments.length === 0) return null;
+  const documentId = props.context.issueId;
   const previewable = props.attachments.filter(isPreviewable);
   return (
     <>
@@ -188,13 +191,19 @@ function ReferencedAttachments(props: {
               >
                 {isImage(attachment) ? (
                   <AttachmentThumb
-                    documentId={props.documentId}
+                    documentId={documentId}
+                    attachment={attachment}
+                    className="h-16 w-24"
+                  />
+                ) : isHtml(attachment) ? (
+                  <HtmlThumbnail
+                    documentId={documentId}
                     attachment={attachment}
                     className="h-16 w-24"
                   />
                 ) : (
-                  <HtmlThumbnail
-                    documentId={props.documentId}
+                  <TextThumbnail
+                    documentId={documentId}
                     attachment={attachment}
                     className="h-16 w-24"
                   />
@@ -215,7 +224,7 @@ function ReferencedAttachments(props: {
         ))}
       </ul>
       <AttachmentViewer
-        documentId={props.documentId}
+        context={props.context}
         items={previewable}
         index={viewing}
         onIndex={setViewing}
