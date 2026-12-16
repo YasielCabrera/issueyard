@@ -39,6 +39,7 @@ import { HomeAccountStep } from "../screens/onboarding/home-account-step.js";
 import { chooseHome } from "../lib/home-store.js";
 import { switchboardOrigin } from "../lib/use-index-api.js";
 import { t } from "../strings/index.js";
+import { SignInNoticeProvider } from "../lib/sign-in-notice.js";
 import { letFirstRunOwnSignIn } from "../lib/sign-in-refusal.js";
 
 letFirstRunOwnSignIn();
@@ -74,7 +75,13 @@ function Onboarding() {
   }
   return (
     <SceneryPage
-      banner={auth.state === "authenticated" && <CredentialBanner />}
+      banner={
+        auth.state === "authenticated" && (
+          <SignInNoticeProvider>
+            <CredentialBanner />
+          </SignInNoticeProvider>
+        )
+      }
     >
       <BrandMark />
       {step}

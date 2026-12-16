@@ -36,6 +36,10 @@ Connect's code delegates only its own key: `openRenown()` and `consoleLogin()` b
 
 Whether Renown accepts either for a key that isn't the page's caller is what the checklist's step 4 records.
 
+## Read from the deployed Renown on 2026-12-16
+
+Both pages at `https://www.renown.id`, `/console` and `/?app&connect`, read `expiresInDays`: whole days, at most 365, 7 when absent. Both ask for a signature only when the key holds no valid credential. With one, the page finishes with it and signs nothing, so a sign-in before the expiry renews nothing. Issueyard 1.0.15 met this: signing in again a few hours before the expiry returned the same credential.
+
 ## Decision
 
 Open until the checklist's step 1 is done. Until then the specs keep 7 days as the working lifetime (the SDK's default for in-page credentials), and [04](../../specs/04-identity-and-access.md#sign-in) renews a day before expiry.

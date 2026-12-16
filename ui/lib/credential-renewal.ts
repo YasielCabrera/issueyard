@@ -2,19 +2,21 @@
 // keeps the credential it fetched at sign-in and never fetches it again. A
 // renewal asks Renown for the credential it now holds for this app key and,
 // when that one lasts longer, signs in with it. Renown issues a new one only
-// when the person signs in there again, so a renewal that finds nothing newer
-// fails, and the banner asks the person to sign in again.
+// when the person signs in there with no valid credential left for this key,
+// so a renewal that finds nothing newer fails, and the banner says so.
 import type { Clock } from "./clock.js";
 
 export const RENEW_LEAD_MS = 24 * 60 * 60 * 1000;
-/** How often a renewal that couldn't reach Renown tries again. */
+/** How often a due renewal asks Renown again. */
 export const RETRY_MS = 60 * 60 * 1000;
 
 export type RenewalStatus =
   /** Nothing due yet, or the last renewal worked. */
   | "current"
   /** Renown answered without a newer credential. */
-  | "failed";
+  | "failed"
+  /** The credential ran out. */
+  | "expired";
 
 export type LatestCredential =
   | { reachable: false }
@@ -54,12 +56,14 @@ export function scheduleRenewal(deps: RenewalDeps): () => void {
     if (stopped()) return;
     const current = deps.expiresAt();
     if (!current) return;
-    const dueMs = Date.parse(current) - leadMs;
-    const now = deps.clock.nowMs();
-    if (dueMs > now) return wait(dueMs - now);
+    const expiresMs = Date.parse(current);
+    const leftMs = () => expiresMs - deps.clock.nowMs();
+    if (leftMs() > leadMs) return wait(leftMs() - leadMs);
+    if (leftMs() <= 0) deps.onStatus("expired");
+    const waitAgain = () => wait(leftMs() > 0 ? leftMs() : RETRY_MS);
     const latest = await deps.fetchLatest();
     if (stopped()) return;
-    if (!latest.reachable) return wait(RETRY_MS);
+    if (!latest.reachable) return waitAgain();
     const next = latest.expiresAt;
     if (next && Date.parse(next) > Date.parse(current)) {
       const adopted = await deps.adopt().then(
@@ -72,7 +76,8 @@ export function scheduleRenewal(deps: RenewalDeps): () => void {
         return void check();
       }
     }
-    deps.onStatus("failed");
+    if (leftMs() > 0) deps.onStatus("failed");
+    waitAgain();
   };
 
   void check();

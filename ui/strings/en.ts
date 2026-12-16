@@ -33,6 +33,7 @@ export const en = {
   "account.signedOut": "Not signed in",
   "account.signIn": "Sign in",
   "account.signOut": "Sign out",
+  "account.signInExpires": "Sign-in expires {day} at {time}",
   "account.copyAddress": "Copy wallet address",
   "account.profile": "Renown profile",
   "account.settings": "Account settings",
@@ -93,8 +94,11 @@ export const en = {
     "Try again. If it keeps failing, quit Issueyard and open it again.",
   "onboarding.hostKey.tryAgain": "Try again",
 
-  "banner.renewalFailed": "Your sign-in expires soon.",
-  "banner.signInRefused": "Your sign-in has expired.",
+  "banner.signInExpires": "Your sign-in expires {day} at {time}.",
+  "banner.signInKept":
+    "Renown can't extend your sign-in yet. It expires {day} at {time}; sign in again after that.",
+  "banner.signInExpired": "Your sign-in has expired.",
+  "banner.dismiss": "Dismiss",
   "banner.signInAgain": "Sign in again",
 
   "invite.title": "Invite",

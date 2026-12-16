@@ -113,7 +113,9 @@ async function formBody(request: IncomingMessage): Promise<URLSearchParams> {
  * key: `GET /console?session&connect&app` lists the accounts; approving one
  * issues a credential for the `connect` key and completes the session, and
  * `GET /api/console/session/:id` answers `{ status: "pending" }` until then
- * and `{ status: "ready", did }` after.
+ * and `{ status: "ready", did }` after. As on the real page, a key that still
+ * holds a valid credential completes the session with that one: nothing new
+ * is signed, whatever `expiresInDays` asks.
  *
  * Credentials are real EIP-712 signatures by the test wallet, so Connect's
  * and Switchboard's trust policies verify them with their own code.
@@ -242,13 +244,15 @@ export class RenownDouble {
         return;
       }
       const wallet = testWallet(name);
-      await this.issue(wallet, appKey, "switchboard", {
-        lifetimeDays: consoleLifetime(
-          form.get("expiresInDays"),
-          this.#options.lifetimeDays,
-        ),
-      });
       const address = wallet.address.toLowerCase();
+      if (!this.#holdsValid(address, appKey)) {
+        await this.issue(wallet, appKey, "switchboard", {
+          lifetimeDays: consoleLifetime(
+            form.get("expiresInDays"),
+            this.#options.lifetimeDays,
+          ),
+        });
+      }
       this.#sessions.set(
         session,
         `did:pkh:${TEST_NETWORK_ID}:${TEST_CHAIN_ID}:${address}`,
@@ -393,6 +397,14 @@ ${buttons}
   /** The base URL to put in `connect.renown.url` and Switchboard's `auth.renown.url`. */
   get url(): string {
     return this.#url;
+  }
+
+  #holdsValid(address: string, appKey: string): boolean {
+    const held = this.#credentials.get(keyOf(address, TEST_CHAIN_ID, appKey));
+    return (
+      held !== undefined &&
+      (!held.expirationDate || Date.parse(held.expirationDate) > Date.now())
+    );
   }
 
   /** Signs a credential that binds `appKey` to the wallet, as a Renown sign-in does. */
