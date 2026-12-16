@@ -16,6 +16,8 @@ import {
   type OpenTarget,
 } from "../../../packages/agent-sessions/src/index.js";
 import type { Place } from "../../lib/desktop-sessions.js";
+import { failureToast } from "../../components/failure-toast.js";
+import { plainSentence, rawError } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
 
 export type OpenWay = "terminal" | "tool" | "browser";
@@ -92,12 +94,11 @@ export async function openSession(
           },
     );
   } catch (error) {
-    toast.error(
-      typeof error === "string" && error
-        ? error
-        : error instanceof Error && error.message
-          ? error.message
-          : t("agentSessions.openFailed"),
+    // The shell names the folder after a colon; the reason reads without it.
+    const reason = rawError(error).replace(/: \S*[\\/].*$/, ".");
+    failureToast(
+      t("agentSessions.openFailed"),
+      plainSentence(reason) ? reason : error,
     );
   }
 }

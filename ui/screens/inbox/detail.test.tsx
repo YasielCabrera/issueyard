@@ -2,6 +2,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectOnlyCopied } from "../testing/failure.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
@@ -182,10 +183,7 @@ describe("the detail pane", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText("Bad credentials")).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("Bad credentials")).toBeTruthy();
+    await expectOnlyCopied("Bad credentials");
     a.unmount();
     const b = view(
       item({

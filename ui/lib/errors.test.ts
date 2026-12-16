@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { plainSentence, rawError } from "./errors.js";
-import { syncFailure } from "./sync-failure.js";
+import { plainSentence, rawError, reasonOf } from "./errors.js";
+import { IndexApiError } from "./index-api.js";
+import { pushFailure, syncFailure } from "./sync-failure.js";
 
 describe("plainSentence", () => {
   it.each([
@@ -23,6 +24,23 @@ describe("plainSentence", () => {
   ])("puts %s under details", (reason) =>
     expect(plainSentence(reason)).toBeUndefined(),
   );
+});
+
+it("gives a reason only when it is a sentence, never an error's raw text", () => {
+  expect(reasonOf(new IndexApiError("UNAUTHENTICATED", "no token"))).toBe(
+    "Sign in to continue.",
+  );
+  expect(reasonOf("This session runs on another computer.")).toBe(
+    "This session runs on another computer.",
+  );
+  for (const raw of [
+    new Error('insert into "notifications" values ($1) - deadlock detected'),
+    new IndexApiError("INTERNAL_SERVER_ERROR", "Bad things happened."),
+    new TypeError("Cannot read properties of undefined (reading 'id')"),
+    "spawn ENOENT",
+    undefined,
+  ])
+    expect(reasonOf(raw)).toBeUndefined();
 });
 
 it("writes an error in full, once", () => {
@@ -58,4 +76,13 @@ describe("syncFailure", () => {
     expect(`${other.title} ${other.text}`).not.toContain("Bad credentials");
     expect(other.raw).toBe("Bad credentials");
   });
+});
+
+it("keeps github-sync's reason for an unsent issue, but never a status", () => {
+  expect(pushFailure("acme/api is archived on GitHub")).toBe(
+    "acme/api is archived on GitHub",
+  );
+  expect(pushFailure("GitHub answered 502.")).toBe(
+    "GitHub answered with an error.",
+  );
 });

@@ -2,6 +2,8 @@ import { useReactorClient } from "../../lib/reactor.js";
 import { Issue } from "document-models/issue";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Failure } from "../../components/failure.js";
+import { failureToast, failureToasts } from "../../components/failure-toast.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -12,6 +14,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog.js";
 import { Label } from "../../components/ui/label.js";
+import { explained } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
 import type { CyclesApi } from "./api.js";
 import { stateIn, type ProjectCycle } from "./model.js";
@@ -28,7 +31,7 @@ type Writer = {
 
 export type TransferResult = {
   moved: string[];
-  failed: { id: string; key: string; reason: string }[];
+  failed: { id: string; key: string; error: unknown }[];
 };
 
 const BATCH = 10;
@@ -63,7 +66,7 @@ export async function transferIssues(options: {
           result.failed.push({
             id,
             key: id,
-            reason: error instanceof Error ? error.message : String(error),
+            error,
           });
         }
         options.onProgress?.(result.moved.length + result.failed.length);
@@ -96,11 +99,7 @@ export async function transferAll(options: {
       options.fromCycleId,
     );
   } catch (error) {
-    toast.error(
-      t("cycles.transfer.lookupFailed", {
-        reason: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    failureToast(t("cycles.transfer.lookupFailed"), error);
     return null;
   }
   const result = await transferIssues({
@@ -115,10 +114,9 @@ export async function transferAll(options: {
       target: options.toName,
     }),
   );
-  for (const failure of result.failed)
-    toast.error(
-      t("cycles.transfer.failed", { key: failure.key, reason: failure.reason }),
-    );
+  failureToasts(result.failed, (alike) =>
+    t("cycles.transfer.failed", { key: alike.map((f) => f.key).join(", ") }),
+  );
   return result;
 }
 
@@ -222,12 +220,11 @@ export function TransferDialog(props: {
           </p>
         ) : null}
         {result?.failed.map((failure) => (
-          <p key={failure.id} role="alert" className="text-sm text-destructive">
-            {t("cycles.transfer.failed", {
-              key: failure.key,
-              reason: failure.reason,
-            })}
-          </p>
+          <Failure
+            key={failure.id}
+            title={t("cycles.transfer.failed", { key: failure.key })}
+            {...explained(failure.error, t("failure.tryAgain"))}
+          />
         ))}
         <DialogFooter>
           <Button variant="ghost" onClick={props.onClose}>

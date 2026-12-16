@@ -9,6 +9,7 @@ import {
 import { useReactorClient } from "../../../lib/reactor.js";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { failureToasts } from "../../../components/failure-toast.js";
 import type { IssueRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
 import { useLinkInitiativeProject } from "../../initiatives/new-issue-pill.js";
@@ -230,11 +231,9 @@ export function useViewEdits(options: {
       setProgress(null);
       if (result.failed.length) {
         list.dropOverlay(result.failed.map((f) => f.edit.issueId));
-        toast.error(t("views.bulk.failed", { count: result.failed.length }), {
-          description: [...new Set(result.failed.map((f) => f.reason))].join(
-            "; ",
-          ),
-        });
+        failureToasts(result.failed, (alike) =>
+          t("views.bulk.failed", { count: alike.length }),
+        );
       }
       if (result.done.length === 0) return;
       const done = result.done;

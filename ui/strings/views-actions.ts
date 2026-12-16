@@ -28,7 +28,7 @@ export const viewsActions = {
   "views.move.confirm": "Move",
   "views.move.done":
     "Moved {count, plural, one {# issue} other {# issues}} to {target}",
-  "views.move.failed": "Couldn't move {key}: {reason}",
+  "views.move.failed": "Couldn't move {key}",
 
   "views.deleteIssues.menu": "Delete…",
   "views.deleteIssues.one": "Delete {key} {title}?",

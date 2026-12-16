@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { expectOnlyCopied } from "../testing/failure.js";
 import { t } from "../../strings/index.js";
 import {
   AVAILABLE,
@@ -53,10 +54,7 @@ describe("Check for updates on Account → About", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(t("update.about.unreachable"));
     expect(alert.textContent).not.toContain("error sending request");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("error sending request")).toBeTruthy();
+    await expectOnlyCopied("error sending request");
     expect(screen.queryByText(t("update.about.current"))).toBeNull();
   });
 

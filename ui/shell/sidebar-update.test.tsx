@@ -7,6 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectOnlyCopied } from "../screens/testing/failure.js";
 import {
   desktopUpdates,
   installFailure,
@@ -94,10 +95,7 @@ describe("the sidebar's update button", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       t("update.about.unreachable"),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("error sending request")).toBeTruthy();
+    await expectOnlyCopied("error sending request");
     fireEvent.click(screen.getByRole("button", { name: t("update.tryAgain") }));
     expect(bridge.check).toHaveBeenCalledTimes(2);
   });
@@ -192,7 +190,7 @@ describe("the sidebar's update button", () => {
     expect(bridge.install).toHaveBeenCalledOnce();
   });
 
-  it("keeps the failure's details open when focus moves into them", async () => {
+  it("stays open when focus moves to the failure's Copy button, which holds the raw error", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { bridge } = fakeDesktopUpdates({
       ...IDLE,
@@ -210,14 +208,13 @@ describe("the sidebar's update button", () => {
       t("update.failed.text", { current: IDLE.current }),
     );
     expect(alert.textContent).not.toContain("/Applications");
-    const toggle = screen.getByRole("button", {
-      name: t("common.showDetails"),
+    const copy = screen.getByRole("button", {
+      name: t("failure.copy"),
     });
     act(() => button.focus());
-    act(() => toggle.focus());
-    fireEvent.click(toggle);
+    act(() => copy.focus());
     act(() => void vi.advanceTimersByTime(1000));
-    expect(screen.getByText(/\/Applications\/Issueyard.app/)).toBeTruthy();
+    await expectOnlyCopied("/Applications/Issueyard.app");
   });
 
   it("tells the person to install the app again when the old one wasn't put back", () => {

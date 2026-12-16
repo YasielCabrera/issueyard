@@ -20,11 +20,19 @@ export type SyncFailure = {
   raw?: string;
 };
 
+const ANSWERED = /^GitHub answered \d+\.$/;
+
+/**
+ * Why an issue wasn't sent to GitHub. github-sync stores these as sentences,
+ * such as "acme/api is archived on GitHub"; only a status needs words.
+ */
+export const pushFailure = (error: string) =>
+  ANSWERED.test(error) ? t("github.syncError.answered") : error;
+
 /** A repository's stored sync error in plain words, with what to do next. */
 export function syncFailure(error: string): SyncFailure {
   const known = KNOWN[error];
-  const reason =
-    known ?? (/^GitHub answered \d+\.$/.test(error) ? "answered" : "other");
+  const reason = known ?? (ANSWERED.test(error) ? "answered" : "other");
   return {
     title: t(`github.syncError.${reason}` as MessageKey),
     text: t(`github.syncError.${reason}.next` as MessageKey),

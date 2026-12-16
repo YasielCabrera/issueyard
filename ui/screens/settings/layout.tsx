@@ -160,7 +160,7 @@ function SaveNote(props: { state: SaveState }) {
  */
 export function SettingsGroup(props: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   scope?: SettingsScope;
   action?: ReactNode;
   danger?: boolean;

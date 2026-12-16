@@ -12,7 +12,6 @@ export const settingsStrings = {
   "common.hideDetails": "Hide details",
   "common.copyFailed": "Couldn't copy",
 
-  "failure.details": "Error details",
   "failure.error": "Error",
   "failure.time": "Time",
   "failure.version": "Version",

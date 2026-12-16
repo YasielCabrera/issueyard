@@ -80,9 +80,8 @@ export const cyclesStrings = {
   "cycles.transfer.progress": "Moved {done} of {total}",
   "cycles.transfer.done":
     "Moved {count, plural, one {# issue} other {# issues}} to {target}",
-  "cycles.transfer.failed": "{key} didn't move: {reason}",
-  "cycles.transfer.lookupFailed":
-    "Couldn't list the unfinished issues to move: {reason}",
+  "cycles.transfer.failed": "{key} didn't move",
+  "cycles.transfer.lookupFailed": "Couldn't list the unfinished issues to move",
   "cycles.transfer.offline":
     "Transferring needs a connection. The unfinished issues stayed where they were.",
   "cycles.transfer.nothing": "No unfinished issues.",

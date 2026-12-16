@@ -7,6 +7,9 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectOnlyCopied } from "../testing/failure.js";
+import { errorSentence } from "../../lib/errors.js";
+import { IndexApiError } from "../../lib/index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
@@ -25,6 +28,8 @@ vi.mock("../../lib/account.js", async (orig) => ({
     ready: true,
   }),
 }));
+
+const RAW = "connect ECONNREFUSED 127.0.0.1:5432";
 
 beforeEach(() => resetCounts());
 afterEach(cleanup);
@@ -125,14 +130,16 @@ describe("the inbox page", () => {
     api.paused = {
       paused: true,
       count: 1,
-      error: "The read failed.",
+      error: RAW,
       at: "2026-12-01T10:00:00.000Z",
     };
     page(api, undefined);
     const banner = await screen.findByText(t("inbox.paused.title"));
     expect(banner.closest("[role=alert]")!.textContent).toContain(
-      "The read failed.",
+      t("inbox.paused.text", { count: 1 }),
     );
+    expect(screen.queryByText(RAW)).toBeNull();
+    await expectOnlyCopied(RAW);
     fireEvent.click(
       screen.getByRole("button", { name: t("inbox.paused.retry") }),
     );
@@ -140,6 +147,37 @@ describe("the inbox page", () => {
     await waitFor(() =>
       expect(screen.queryByText(t("inbox.paused.title"))).toBeNull(),
     );
+  });
+
+  it("says the inbox didn't load, with the raw error only to copy and a Retry", async () => {
+    const api = new FakeInboxApi([item({ id: "a" })]);
+    const inbox = vi
+      .spyOn(api, "inbox")
+      .mockRejectedValue(new IndexApiError("UNKNOWN", RAW));
+    page(api, undefined);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(
+      `${t("inbox.error")} ${t("inbox.error.text")}`,
+    );
+    await expectOnlyCopied(`UNKNOWN: ${RAW}`);
+    inbox.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: t("inbox.retry") }));
+    await screen.findAllByText(/assigned you/);
+    expect(screen.queryByText(t("inbox.error"))).toBeNull();
+  });
+
+  it("says why the inbox didn't load when the server's code has a sentence", async () => {
+    const api = new FakeInboxApi();
+    vi.spyOn(api, "inbox").mockRejectedValue(
+      new IndexApiError("UNAUTHENTICATED", "Sign in to call this field."),
+    );
+    page(api, undefined);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `${t("inbox.error")} ${errorSentence("UNAUTHENTICATED")}`,
+    );
+    expect(
+      screen.queryByRole("button", { name: t("failure.copy") }),
+    ).toBeNull();
   });
 
   it("shows no pause notice to someone who isn't an admin", async () => {

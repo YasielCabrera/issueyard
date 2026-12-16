@@ -9,6 +9,7 @@ import {
   Link2,
   Server,
   SquareTerminal,
+  ChevronRight,
 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import {
@@ -17,7 +18,6 @@ import {
   SessionState,
 } from "../../components/agent-mark.js";
 import { CopyButton, CopyIconButton } from "../../components/copy-button.js";
-import { DetailsToggle } from "../../components/failure.js";
 import { ToolLogo } from "../../components/tool-logo.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
@@ -33,6 +33,7 @@ import { sameHost } from "../../../packages/agent-sessions/src/index.js";
 import type { AgentSession } from "../../lib/agent-sessions.js";
 import type { Place } from "../../lib/desktop-sessions.js";
 import { hostName, linkDomain } from "../../lib/short-names.js";
+import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 import {
   directWay,
@@ -94,6 +95,35 @@ function Details(props: { id: string; values: (readonly [string, string])[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** "Show details" and "Hide details" of the session's full values. */
+function DetailsToggle(props: {
+  open: boolean;
+  /** The id of the block it opens. */
+  controls: string;
+  onToggle: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="me-auto text-xs text-muted-foreground"
+      aria-expanded={props.open}
+      aria-controls={props.open ? props.controls : undefined}
+      onClick={props.onToggle}
+    >
+      <ChevronRight
+        aria-hidden
+        className={cn(
+          "size-3.5 transition-transform duration-150",
+          props.open && "rotate-90",
+        )}
+      />
+      {props.open ? t("common.hideDetails") : t("common.showDetails")}
+    </Button>
   );
 }
 
@@ -290,7 +320,6 @@ export function OpenSessionDialog(props: {
               open={detailed}
               controls={`${id}-details`}
               onToggle={() => setDetailed(!detailed)}
-              className="me-auto"
             />
           )}
           <Button variant="ghost" size="sm" onClick={props.onClose}>

@@ -1,5 +1,6 @@
 import { Check, Clock, Ellipsis, ListFilter, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Failure } from "../../components/failure.js";
 import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
@@ -12,12 +13,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
+import { explained } from "../../lib/errors.js";
 import { paths, useGo } from "../../lib/links.js";
 import { useReconnect } from "../../lib/reconnect.js";
 import { cn } from "../../lib/utils.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
-import { formatRelative, t } from "../../strings/index.js";
+import { formatDateTime, formatRelative, t } from "../../strings/index.js";
 import { planPathSegment } from "../plan/model.js";
 import {
   useInboxApi,
@@ -75,9 +77,9 @@ export function InboxPage(props: {
   const [cursor, setCursor] = useState<{ after: string | null; more: boolean }>(
     { after: null, more: false },
   );
-  const [status, setStatus] = useState<"loading" | "ready" | { error: string }>(
-    "loading",
-  );
+  const [status, setStatus] = useState<
+    "loading" | "ready" | ReturnType<typeof explained>
+  >("loading");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [fetched, setFetched] = useState<InboxItem | null>(null);
   const [paused, setPaused] = useState<NotifierStatus | null>(null);
@@ -106,8 +108,8 @@ export function InboxPage(props: {
         if (!after && isDefaultFilter(filter))
           void saveInbox(me, workspaceId, page, new Date());
       } catch (error) {
-        const code = (error as { code?: string }).code ?? "UNKNOWN";
-        if (code !== "NETWORK") return setStatus({ error: code });
+        if ((error as { code?: string }).code !== "NETWORK")
+          return setStatus(explained(error, t("inbox.error.text")));
         const cached = await loadInbox(me, workspaceId);
         setRows(cached?.rows ?? []);
         setCursor({ after: null, more: false });
@@ -268,30 +270,39 @@ export function InboxPage(props: {
     <div data-slot="inbox-page" className="flex h-full min-h-0 flex-col">
       {paused?.paused && (
         <div
-          role="alert"
           data-slot="notifier-paused"
-          className="flex items-center gap-3 border-b bg-muted px-3 py-2 text-sm"
+          className="border-b bg-muted px-3 py-2"
         >
-          <div className="min-w-0 flex-1">
-            <p className="font-medium">{t("inbox.paused.title")}</p>
-            {paused.error && (
-              <p className="truncate text-muted-foreground">{paused.error}</p>
-            )}
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={offline}
-            onClick={() =>
-              writer &&
-              void act(async () => {
-                await writer.retry(workspaceId);
-                await loadStatus();
-              })
+          <Failure
+            size="row"
+            title={t("inbox.paused.title")}
+            text={t("inbox.paused.text", { count: paused.count })}
+            details={
+              paused.error
+                ? [
+                    [t("failure.error"), paused.error],
+                    [t("failure.time"), paused.at && formatDateTime(paused.at)],
+                  ]
+                : undefined
             }
-          >
-            {t("inbox.paused.retry")}
-          </Button>
+            action={
+              <Button
+                size="xs"
+                variant="outline"
+                className="ms-5.5"
+                disabled={offline}
+                onClick={() =>
+                  writer &&
+                  void act(async () => {
+                    await writer.retry(workspaceId);
+                    await loadStatus();
+                  })
+                }
+              >
+                {t("inbox.paused.retry")}
+              </Button>
+            }
+          />
         </div>
       )}
       {offline && (
@@ -454,15 +465,20 @@ export function InboxPage(props: {
               </p>
             )}
             {typeof status === "object" && (
-              <div role="alert" className="p-4 text-sm">
-                {t("inbox.error", { code: status.error })}{" "}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void load(null)}
-                >
-                  {t("inbox.retry")}
-                </Button>
+              <div className="p-4">
+                <Failure
+                  title={t("inbox.error")}
+                  {...status}
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void load(null)}
+                    >
+                      {t("inbox.retry")}
+                    </Button>
+                  }
+                />
               </div>
             )}
             {status === "ready" && rows.length === 0 && (

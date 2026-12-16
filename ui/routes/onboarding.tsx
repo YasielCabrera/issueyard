@@ -10,6 +10,8 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, Laptop, LoaderCircle, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { CopyButton } from "../components/copy-button.js";
+import { failureReport } from "../components/failure.js";
 import { Button } from "../components/ui/button.js";
 import {
   canReach,
@@ -217,22 +219,38 @@ function ClaimStep(props: { switchboard: string; address: string }) {
           art="error"
           size="md"
           title={t("onboarding.claimFailed.title")}
-          description={t("onboarding.claimFailed.body", {
-            reason: result.reason,
-          })}
+          description={t("onboarding.claimFailed.body")}
           action={
-            <Button
-              onClick={() => {
-                setResult(undefined);
-                setAttempt((n) => n + 1);
-              }}
-            >
-              {t("onboarding.retry")}
-            </Button>
+            <SetupFailed reason={result.reason}>
+              <Button
+                onClick={() => {
+                  setResult(undefined);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                {t("onboarding.retry")}
+              </Button>
+            </SetupFailed>
           }
         />
       );
   }
+}
+
+/** The way on from a failed step, and its raw reason to copy (12 §4.8). */
+function SetupFailed(props: { reason: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      {props.children}
+      <CopyButton
+        variant="ghost"
+        size="sm"
+        className="text-xs text-muted-foreground"
+        value={failureReport([[t("failure.error"), props.reason]])}
+        label={t("failure.copy")}
+      />
+    </div>
+  );
 }
 
 const HOST_KEY_POLL_MS = 2000;
@@ -363,10 +381,14 @@ function HostKeyStep(props: { switchboard: string; address: string }) {
       art="error"
       size="md"
       title={t("onboarding.hostKey.failed.title")}
-      description={t("onboarding.hostKey.failed.body", {
-        reason: result.kind === "failed" ? result.reason : result.kind,
-      })}
-      action={tryAgain}
+      description={t("onboarding.hostKey.failed.body")}
+      action={
+        <SetupFailed
+          reason={result.kind === "failed" ? result.reason : result.kind}
+        >
+          {tryAgain}
+        </SetupFailed>
+      }
     />
   );
 }
