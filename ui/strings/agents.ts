@@ -87,6 +87,7 @@ export const agentStrings = {
   "settings.myAgents.description":
     "Pair an agent once, then choose what it may do in each workspace.",
   "settings.myAgents.server": "Agents pair with {server}.",
+  "settings.myAgents.copyServer": "Copy server address",
   "settings.myAgents.noServer":
     "No Switchboard to pair with. Connect to one first.",
   "settings.myAgents.list": "Paired agents",

@@ -57,5 +57,5 @@ export const agentSessionStrings = {
   "agentSessions.opening.terminal": "Opening {tool} in a terminal…",
   "agentSessions.opening.tool": "Opening {tool}…",
   "agentSessions.opening.browser": "Opening the link in your browser…",
-  "agentSessions.openFailed": "Couldn't open the session.",
+  "agentSessions.openFailed": "Couldn't open the session",
 } as const;

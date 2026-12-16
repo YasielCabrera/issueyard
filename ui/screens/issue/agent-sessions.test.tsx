@@ -726,9 +726,9 @@ describe("the Open chooser", () => {
       }),
     );
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        "This session's folder doesn't exist on this computer: /code/tracker",
-      ),
+      expect(toast.error).toHaveBeenCalledWith(t("agentSessions.openFailed"), {
+        description: "This session's folder doesn't exist on this computer.",
+      }),
     );
   });
 

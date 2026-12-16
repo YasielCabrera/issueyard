@@ -16,8 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog.js";
-import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
-import { IndexApiError } from "../../../lib/index-api.js";
+import { errorCodeOf, errorSentence, reasonOf } from "../../../lib/errors.js";
 import { openPage } from "../../../lib/open-page.js";
 import { switchboardOrigin } from "../../../lib/use-index-api.js";
 import { useAccount } from "../../../shell/account-menu.js";
@@ -145,12 +144,6 @@ export function AgentRequests(props: {
   );
 }
 
-function reasonOf(error: unknown): string {
-  if (error instanceof IndexApiError) return errorSentence(errorCodeOf(error));
-  if (error instanceof Error && error.message) return error.message;
-  return errorSentence("UNKNOWN");
-}
-
 const deviceLine = (request: IncomingPairing) =>
   t("agentRequest.device", {
     device: request.device.name,
@@ -239,7 +232,7 @@ function RequestDialog(props: {
       props.onDone();
     } catch (failure) {
       setBusy(false);
-      setError(reasonOf(failure));
+      setError(reasonOf(failure) ?? t("error.unknown"));
     }
   }
 
@@ -251,7 +244,7 @@ function RequestDialog(props: {
       props.onDone();
     } catch (failure) {
       setBusy(false);
-      setError(reasonOf(failure));
+      setError(reasonOf(failure) ?? t("error.unknown"));
     }
   }
 

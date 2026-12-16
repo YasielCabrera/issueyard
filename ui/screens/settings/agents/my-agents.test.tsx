@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectOnlyCopied } from "../../testing/failure.js";
 import { IndexApiError } from "../../../lib/index-api.js";
 import { errorSentence } from "../../../lib/errors.js";
 import { t } from "../../../strings/index.js";
@@ -263,9 +264,14 @@ describe("Account → Your agents", () => {
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
     show(api);
     expect(await screen.findByText(t("settings.myAgents.empty"))).toBeTruthy();
-    expect(
-      screen.getByText(t("settings.myAgents.server", { server: SERVER })),
-    ).toBeTruthy();
+    const server = screen.getByText(new URL(SERVER).host);
+    expect(server.parentElement!.textContent).toBe(
+      t("settings.myAgents.server", { server: new URL(SERVER).host }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.myAgents.copyServer") }),
+    );
+    expect(await navigator.clipboard.readText()).toBe(SERVER);
   });
 
   it("pairs one agent for two workspaces and approves both grants after Renown", async () => {
@@ -1004,14 +1010,11 @@ describe("Account → Your agents", () => {
         { label: "Claude Code on alice-laptop" },
       )}`,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("claude mcp add exited with 1.")).toBeTruthy();
+    await expectOnlyCopied("claude mcp add exited with 1.");
     expect(api.reject).not.toHaveBeenCalled();
   });
 
-  it("keeps the bridge's raw error under details, and connects again on Try again", async () => {
+  it("keeps the bridge's raw error only to copy, and connects again on Try again", async () => {
     const { api, calls } = fakeApi({ workspaces: [ACME], agents: [] }, [
       REQUESTED,
     ]);
@@ -1028,10 +1031,7 @@ describe("Account → Your agents", () => {
       t("settings.agents.connectFailed.text"),
     );
     expect(alert.textContent).not.toContain("EACCES");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText(raw)).toBeTruthy();
+    await expectOnlyCopied(raw);
     await userEvent.click(
       screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
     );
@@ -1049,10 +1049,7 @@ describe("Account → Your agents", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(t("settings.myAgents.loadFailed.text"));
     expect(alert.textContent).not.toContain("500");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("INTERNAL_SERVER_ERROR: HTTP 500")).toBeTruthy();
+    await expectOnlyCopied("INTERNAL_SERVER_ERROR: HTTP 500");
     await userEvent.click(
       screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
     );

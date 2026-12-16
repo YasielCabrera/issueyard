@@ -235,9 +235,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
       }),
     );
     expect(
-      await screen.findByText(
-        t("cycles.transfer.failed", { key: "IY-b", reason: "denied" }),
-      ),
+      await screen.findByText(t("cycles.transfer.failed", { key: "IY-b" })),
     ).toBeTruthy();
     restore();
   });
@@ -261,9 +259,7 @@ describe("cycles list", { timeout: 30_000 }, () => {
       }),
     );
     expect(
-      await screen.findByText(
-        t("cycles.transfer.lookupFailed", { reason: "index down" }),
-      ),
+      await screen.findByText(t("cycles.transfer.lookupFailed")),
     ).toBeTruthy();
   });
 

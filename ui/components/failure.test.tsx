@@ -4,7 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "../strings/index.js";
-import { failureToast } from "./failure-toast.js";
+import { failureToast, failureToasts } from "./failure-toast.js";
 import { Failure } from "./failure.js";
 import { Toaster } from "./ui/sonner.js";
 
@@ -23,7 +23,7 @@ afterEach(() => {
 
 const RAW = "ENOSPC: no space left on device, copyfile '/a/b' -> '/c/d'";
 
-it("announces what failed, and keeps the raw error under Show details, to read and copy", async () => {
+it("announces what failed, and only copies the raw error", async () => {
   render(
     <Failure
       title="The backup failed"
@@ -38,27 +38,16 @@ it("announces what failed, and keeps the raw error under Show details, to read a
   expect(alert.textContent).toBe("The backup failed Pick another folder.");
   expect(screen.queryByText(RAW)).toBeNull();
 
-  const toggle = screen.getByRole("button", { name: t("common.showDetails") });
-  expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  await userEvent.click(toggle);
-  expect(screen.getByText(RAW)).toBeTruthy();
-  expect(screen.queryByText("Folder")).toBeNull();
-  // The error is not part of what is announced.
-  expect(alert.textContent).not.toContain("ENOSPC");
   await userEvent.click(
     screen.getByRole("button", { name: t("failure.copy") }),
   );
   expect(writeText.mock.calls[0][0]).toMatch(
     /^Error: ENOSPC: .*\nVersion: Issueyard \d/,
   );
-
-  await userEvent.click(
-    screen.getByRole("button", { name: t("common.hideDetails") }),
-  );
-  expect(screen.queryByText(RAW)).toBeNull();
+  expect(document.body.textContent).not.toContain("ENOSPC");
 });
 
-it("has no Show details when the sentence says it all", () => {
+it("has nothing to copy when the sentence says it all", () => {
   render(<Failure title="GitHub can't be reached." size="row" role="status" />);
   expect(screen.getByRole("status")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
@@ -84,18 +73,18 @@ it("offers Copy error in the toast of an error with no sentence", async () => {
   expect(writeText.mock.calls[0][0]).toContain("Error: no parent folder\n");
 });
 
-it("scrolls the details into view when they open, not on later renders", async () => {
-  const scrolled = vi
-    .spyOn(Element.prototype, "scrollIntoView")
-    .mockImplementation(() => undefined);
-  const failure = (title: string) => (
-    <Failure title={title} details={[["Error", RAW]]} />
+it("makes one toast for issues that fail alike", async () => {
+  render(<Toaster />);
+  failureToasts(
+    [
+      { key: "IY-1", error: new Error("select 1") },
+      { key: "IY-2", error: new Error("select 1") },
+      { key: "IY-3", error: new Error("That status is gone.") },
+    ],
+    (alike) => `${alike.map((f) => f.key).join(", ")} didn't move`,
   );
-  const { rerender } = render(failure("The backup failed"));
-  await userEvent.click(
-    screen.getByRole("button", { name: t("common.showDetails") }),
-  );
-  rerender(failure("The backup failed again"));
-  expect(scrolled).toHaveBeenCalledOnce();
-  scrolled.mockRestore();
+  expect(await screen.findByText("IY-1, IY-2 didn't move")).toBeTruthy();
+  expect(await screen.findByText("IY-3 didn't move")).toBeTruthy();
+  expect(screen.getByText("That status is gone.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("select 1");
 });

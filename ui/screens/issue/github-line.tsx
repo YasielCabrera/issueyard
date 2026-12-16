@@ -27,6 +27,7 @@ import {
 } from "../../lib/github-api.js";
 import type { IssueAction } from "../../lib/workspace.js";
 import { formatRelative, t, type MessageKey } from "../../strings/index.js";
+import { pushFailure } from "../../lib/sync-failure.js";
 import { permissions, syncModeOf, type IssueScope } from "./scope.js";
 
 type Edit = {
@@ -150,7 +151,7 @@ export function GitHubNotices(props: {
           {push?.publish?.error
             ? t("issue.github.publishFailed", {
                 repo,
-                message: push.publish.error,
+                message: pushFailure(push.publish.error),
               })
             : t("issue.github.publishing", { repo })}
         </span>
@@ -211,7 +212,9 @@ export function GitHubNotices(props: {
   } else if (mode === "OFF") sync = t("issue.github.off");
   else if (mode === "IMPORT") sync = t("issue.github.import");
   else if (push?.push?.error) {
-    sync = t("issue.github.error", { message: push.push.error });
+    sync = t("issue.github.error", {
+      message: pushFailure(push.push.error),
+    });
     action = { label: t("issue.github.retry"), run: retry };
   } else if (push?.push?.heldFields.length) {
     sync = t(

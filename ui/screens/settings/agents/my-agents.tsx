@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { CopyButton } from "../../../components/copy-button.js";
+import { CopyButton, CopyIconButton } from "../../../components/copy-button.js";
 import { Failure, type FailureDetail } from "../../../components/failure.js";
+import { ShortValue } from "../../../components/short-value.js";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
 import { Input } from "../../../components/ui/input.js";
@@ -23,13 +24,13 @@ import {
 import {
   errorCodeOf,
   errorSentence,
-  knownSentence,
-  plainSentence,
+  explained,
   rawError,
 } from "../../../lib/errors.js";
-import { IndexApiError } from "../../../lib/index-api.js";
+import { linkDomain } from "../../../lib/short-names.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
 import {
+  around,
   formatDate,
   formatDateTime,
   formatRelative,
@@ -139,26 +140,6 @@ const originOf = (url: string | undefined) => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * An error as what to say and what to put under details: a server's or the
- * bridge's own sentence, or `fallback` with the raw error. A shell command
- * rejects with a string.
- */
-function explained(error: unknown, fallback: string) {
-  const sentence =
-    error instanceof IndexApiError
-      ? knownSentence(errorCodeOf(error))
-      : plainSentence(rawError(error));
-  if (sentence) return { text: sentence };
-  return {
-    text: fallback,
-    details: [
-      [t("failure.error"), rawError(error)],
-      [t("failure.time"), formatDateTime(new Date())],
-    ] as const,
-  };
-}
-
 /** The agent may act for the member, but Claude Code doesn't have it. */
 const notInstalled = (label: string, error: unknown): Pairing => ({
   step: "failed",
@@ -191,6 +172,25 @@ async function requestedBy(
     if (!live()) throw new Error(t("settings.agents.rejected"));
     await sleep(POLL_MS);
   }
+}
+
+/** The server agents pair with, by its domain, with Copy for the address (12 §4.7). */
+function PairingServer({ url }: { url: string }) {
+  const [before, after] = around("settings.myAgents.server", "server");
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="min-w-0">
+        {before}
+        <ShortValue
+          short={linkDomain(url)}
+          full={url}
+          className="inline-block max-w-full align-bottom text-foreground"
+        />
+        {after}
+      </span>
+      <CopyIconButton value={url} label={t("settings.myAgents.copyServer")} />
+    </span>
+  );
 }
 
 export type MyAgentsSettingsProps = {
@@ -813,9 +813,11 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
       <SettingsGroup
         title={t("settings.myAgents.list")}
         description={
-          props.serverUrl
-            ? t("settings.myAgents.server", { server: props.serverUrl })
-            : t("settings.myAgents.noServer")
+          props.serverUrl ? (
+            <PairingServer url={props.serverUrl} />
+          ) : (
+            t("settings.myAgents.noServer")
+          )
         }
       >
         {loadError && (

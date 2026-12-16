@@ -6,6 +6,7 @@ import { generateId } from "document-model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ProjectV1 } from "../../../../document-models/index.js";
+import { failureToasts } from "../../../components/failure-toast.js";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
 import {
@@ -120,6 +121,7 @@ function MoveDialog(props: { rows: IssueRow[]; onClose: () => void }) {
       const folder = folders.get(target.id)?.issues;
       const at = new Date().toISOString();
       let moved = 0;
+      const failed: { key: string; error: unknown }[] = [];
       for (const { issueId, action } of moveActions(plan, latest, data, at)) {
         try {
           const handle = await client.write.execute(issueId, "main", [action]);
@@ -129,14 +131,12 @@ function MoveDialog(props: { rows: IssueRow[]; onClose: () => void }) {
           moved += 1;
         } catch (error) {
           const row = plan.issues.find((r) => r.id === issueId)!;
-          toast.error(
-            t("views.move.failed", {
-              key: issueKey(row, data),
-              reason: error instanceof Error ? error.message : String(error),
-            }),
-          );
+          failed.push({ key: issueKey(row, data), error });
         }
       }
+      failureToasts(failed, (alike) =>
+        t("views.move.failed", { key: alike.map((f) => f.key).join(", ") }),
+      );
       view.list.refresh();
       view.selection.clear();
       if (moved > 0)

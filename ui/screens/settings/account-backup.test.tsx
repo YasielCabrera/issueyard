@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectOnlyCopied } from "../testing/failure.js";
 import {
   desktopShell,
   type BackupCall,
@@ -330,10 +331,7 @@ describe("This computer → Backup & restore", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       t("settings.restore.notRestarted.text"),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("already restarting")).toBeTruthy();
+    await expectOnlyCopied("already restarting");
     expect(backup.clearWindowStore).not.toHaveBeenCalled();
   });
 
@@ -381,11 +379,7 @@ describe("This computer → Backup & restore", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(t("settings.restore.failed.other"));
     expect(alert.textContent).not.toContain("EIO");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("EIO: the disk went away")).toBeTruthy();
-    expect(screen.getByText(BACKUP.path)).toBeTruthy();
+    await expectOnlyCopied("EIO: the disk went away", BACKUP.path);
   });
 
   // AC 15-21
@@ -426,14 +420,11 @@ describe("This computer → Backup & restore", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       failed.says,
     );
-    const toggle = screen.queryByRole("button", {
-      name: t("common.showDetails"),
-    });
-    expect(!!toggle).toBe(failed.raw);
-    if (!toggle) return;
-    expect(screen.queryByText(failed.reason)).toBeNull();
-    await userEvent.click(toggle);
-    expect(screen.getByText(failed.reason)).toBeTruthy();
+    if (failed.raw) await expectOnlyCopied(failed.reason);
+    else
+      expect(
+        screen.queryByRole("button", { name: t("failure.copy") }),
+      ).toBeNull();
   });
 
   it("says when the local server didn't answer a backup request", async () => {

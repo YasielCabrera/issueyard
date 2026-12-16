@@ -112,3 +112,9 @@ export function t(key: MessageKey, values?: Values): string {
   }
   return String(format.format(values));
 }
+
+/** The text before and after `{name}` in `key`, to put a component there. */
+export function around(key: MessageKey, name: string): [string, string] {
+  const [before, after] = t(key, { [name]: "\u0000" }).split("\u0000");
+  return [before, after];
+}

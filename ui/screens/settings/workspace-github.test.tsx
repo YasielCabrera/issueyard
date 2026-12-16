@@ -4,6 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import { Project } from "document-models/project";
 import { Workspace } from "document-models/workspace";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectOnlyCopied } from "../testing/failure.js";
 import type {
   GitHubApi,
   LocalAccount,
@@ -340,7 +341,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
     ]);
   });
 
-  it("says in plain words why a repository doesn't sync, with the raw error under details", async () => {
+  it("says in plain words why a repository doesn't sync, with the raw error only to copy", async () => {
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
       apply(Project, project({ key: "IY" }), [
@@ -401,10 +402,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
       await screen.findByText(t("github.syncError.answered")),
     ).toBeTruthy();
     expect(screen.queryByText("GitHub answered 502.")).toBeNull();
-    await user.click(
-      screen.getByRole("button", { name: t("common.showDetails") }),
-    );
-    expect(screen.getByText("GitHub answered 502.")).toBeTruthy();
+    await expectOnlyCopied("GitHub answered 502.");
     answered.unmount();
 
     show("Reconnect needed");
@@ -413,7 +411,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
     );
     expect(onReconnect).toHaveBeenCalledOnce();
     expect(
-      screen.queryByRole("button", { name: t("common.showDetails") }),
+      screen.queryByRole("button", { name: t("failure.copy") }),
     ).toBeNull();
   });
 

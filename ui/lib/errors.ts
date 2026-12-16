@@ -1,5 +1,6 @@
 import catalog from "../../packages/agent-client/src/errors.json" with { type: "json" };
-import { t } from "../strings/index.js";
+import { formatDateTime, t } from "../strings/index.js";
+import { IndexApiError } from "./index-api.js";
 
 const sentences = new Map(
   catalog.errors.map((entry) => [entry.code, entry.sentence.en]),
@@ -40,7 +41,7 @@ export function knownSentence(code: string): string | undefined {
 export const errorSentence = (code: string): string =>
   knownSentence(code) ?? t("error.unknown");
 
-/** An error in full, for "Show details" and bug reports: its code and message. */
+/** An error in full, for bug reports only: its code and message. */
 export function rawError(error: unknown): string {
   if (typeof error !== "object" || error === null) return String(error);
   const { code, message } = error as { code?: unknown; message?: unknown };
@@ -52,7 +53,7 @@ export function rawError(error: unknown): string {
 /**
  * `reason` when it already reads as a sentence, such as "The folder doesn't
  * exist.". Undefined when it holds a path, a URL, a code or a number, which
- * belong under "Show details".
+ * must not be shown.
  */
 export function plainSentence(reason: string): string | undefined {
   const text = reason.trim();
@@ -60,4 +61,35 @@ export function plainSentence(reason: string): string | undefined {
     !/[A-Z_]{4,}|\.\w/.test(text)
     ? text
     : undefined;
+}
+
+/**
+ * Why something failed, in a sentence people can read: the catalog's, or the
+ * error's own when it is one. Undefined for any other error, whose text must
+ * not be shown (12 §4.8). A shell command rejects with a string.
+ */
+export function reasonOf(error: unknown): string | undefined {
+  const known =
+    typeof error === "object" && error !== null
+      ? knownSentence(errorCodeOf(error))
+      : undefined;
+  return (
+    known ??
+    (error instanceof IndexApiError
+      ? undefined
+      : plainSentence(rawError(error)))
+  );
+}
+
+/** `reasonOf` for `Failure`, or `fallback` with the raw error to copy. */
+export function explained(error: unknown, fallback: string) {
+  const sentence = reasonOf(error);
+  if (sentence) return { text: sentence };
+  return {
+    text: fallback,
+    details: [
+      [t("failure.error"), rawError(error)],
+      [t("failure.time"), formatDateTime(new Date())],
+    ] as const,
+  };
 }

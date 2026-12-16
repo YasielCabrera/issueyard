@@ -70,7 +70,8 @@ export const en = {
   "onboarding.taken.body":
     "Sign out and sign in with that account, or reset this install to start over.",
   "onboarding.claimFailed.title": "This device couldn't be set up",
-  "onboarding.claimFailed.body": "The local Switchboard answered: {reason}",
+  "onboarding.claimFailed.body":
+    "Try again. If it keeps failing, quit Issueyard and open it again.",
   "onboarding.restart.title": "Restart Issueyard to finish",
   "onboarding.restart.body":
     "Your account is recorded. It takes effect the next time the app starts.",
@@ -88,7 +89,8 @@ export const en = {
   "onboarding.hostKey.wrongAddress.body":
     "Renown approved this device's key for {other}. Approve it again with {address}, the wallet you signed in with.",
   "onboarding.hostKey.failed.title": "This device's key couldn't be approved",
-  "onboarding.hostKey.failed.body": "The local Switchboard answered: {reason}",
+  "onboarding.hostKey.failed.body":
+    "Try again. If it keeps failing, quit Issueyard and open it again.",
   "onboarding.hostKey.tryAgain": "Try again",
 
   "banner.renewalFailed": "Your sign-in expires soon.",

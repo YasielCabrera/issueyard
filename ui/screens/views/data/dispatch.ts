@@ -5,11 +5,12 @@
 import { useReactorClient } from "../../../lib/reactor.js";
 import type { Action } from "document-model";
 import { useCallback } from "react";
+import { IndexApiError } from "../../../lib/index-api.js";
 import type { IssueEdit } from "../model/edits.js";
 
 export type DispatchResult = {
   done: IssueEdit[];
-  failed: { edit: IssueEdit; reason: string }[];
+  failed: { edit: IssueEdit; error: unknown }[];
 };
 
 const BATCH = 25;
@@ -48,7 +49,7 @@ export async function runEdits(
         } catch (error) {
           result.failed.push({
             edit,
-            reason: error instanceof Error ? error.message : String(error),
+            error,
           });
         }
       }),
@@ -69,7 +70,10 @@ export function useRunEdits() {
       if (!client)
         return Promise.resolve<DispatchResult>({
           done: [],
-          failed: edits.map((edit) => ({ edit, reason: "offline" })),
+          failed: edits.map((edit) => ({
+            edit,
+            error: new IndexApiError("NETWORK", "No reactor client."),
+          })),
         });
       return runEdits(client, edits, which, onProgress);
     },

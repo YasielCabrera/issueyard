@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs.js";
 import type { Priority } from "../../lib/index-api.js";
 import { shownStatus } from "../../lib/statuses.js";
 import {
+  around,
   formatDate,
   formatRelative,
   t,
@@ -122,9 +123,6 @@ export function entryText(entry: Entry): string {
   return `${text}${session ? ` · ${session}` : ""}${note ? `: ${note}` : ""}`;
 }
 
-/** Where a link's name goes in the text of its entry. */
-const LINK_SLOT = "\u0000";
-
 /**
  * `entryText`, with an added link by its short name, as its row in Links
  * leads with when it has no title, and the full link in a tooltip (12 §4.7).
@@ -133,9 +131,7 @@ export function EntryText({ entry }: { entry: Entry }) {
   if (entry.verb !== "linked") return entryText(entry);
   const { link, kind, url } = entry.values;
   const { name, detail } = linkText({ kind, key: link });
-  const [before, after] = t("issue.activity.linked", { link: LINK_SLOT }).split(
-    LINK_SLOT,
-  );
+  const [before, after] = around("issue.activity.linked", "link");
   return (
     <>
       {before}
