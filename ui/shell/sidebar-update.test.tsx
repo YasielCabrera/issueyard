@@ -7,7 +7,11 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { desktopUpdates, noteLines } from "../lib/desktop-update.js";
+import {
+  desktopUpdates,
+  installFailure,
+  noteLines,
+} from "../lib/desktop-update.js";
 import {
   AVAILABLE,
   IDLE,
@@ -88,8 +92,14 @@ describe("the sidebar's update button", () => {
       await screen.findByRole("button", { name: t("update.button.check") }),
     );
     expect((await screen.findByRole("alert")).textContent).toContain(
-      t("update.about.unreachable", { error: "error sending request" }),
+      t("update.about.unreachable"),
     );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
+    expect(screen.getByText("error sending request")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("update.tryAgain") }));
+    expect(bridge.check).toHaveBeenCalledTimes(2);
   });
 
   it("shows the version and its release notes on hover, and updates on click", async () => {
@@ -180,6 +190,47 @@ describe("the sidebar's update button", () => {
       }),
     );
     expect(bridge.install).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the failure's details open when focus moves into them", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { bridge } = fakeDesktopUpdates({
+      ...IDLE,
+      state: "failed",
+      version: "1.0.3",
+      error: "failed to rename /Applications/Issueyard.app",
+    });
+    render(<SidebarUpdateButton updates={bridge} />);
+    const button = await screen.findByRole("button", {
+      name: t("update.button.failed", { version: "1.0.3" }),
+    });
+    hover(button);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain(
+      t("update.failed.text", { current: IDLE.current }),
+    );
+    expect(alert.textContent).not.toContain("/Applications");
+    const toggle = screen.getByRole("button", {
+      name: t("common.showDetails"),
+    });
+    act(() => button.focus());
+    act(() => toggle.focus());
+    fireEvent.click(toggle);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByText(/\/Applications\/Issueyard.app/)).toBeTruthy();
+  });
+
+  it("tells the person to install the app again when the old one wasn't put back", () => {
+    const failed = {
+      ...IDLE,
+      state: "failed",
+      version: "1.0.3",
+      error:
+        "failed to install the update and to restore the previous app, which was left at /tmp/x",
+    } as const;
+    expect(installFailure(failed).text).toBe(
+      t("update.failed.moved", { product: IDLE.product }),
+    );
   });
 });
 

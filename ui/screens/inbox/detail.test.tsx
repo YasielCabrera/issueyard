@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
@@ -180,6 +181,10 @@ describe("the detail pane", () => {
         t("inbox.detail.syncError", { repository: "acme/api" }),
       ),
     ).toBeTruthy();
+    expect(screen.queryByText("Bad credentials")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
     expect(screen.getByText("Bad credentials")).toBeTruthy();
     a.unmount();
     const b = view(

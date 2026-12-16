@@ -340,6 +340,83 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
     ]);
   });
 
+  it("says in plain words why a repository doesn't sync, with the raw error under details", async () => {
+    const store = documentStore<ProjectDocument, ProjectAction>(
+      Project,
+      apply(Project, project({ key: "IY" }), [
+        Project.actions.addRepository({
+          repository: {
+            id: "r1",
+            host: "github.com",
+            owner: "acme",
+            name: "api",
+            githubRepoId: 7,
+            connectionId: "c1",
+            syncMode: "TWO_WAY",
+            intakeStatusId: project({ key: "IY" }).state.global.statuses.find(
+              (status) => status.category === "BACKLOG",
+            )!.id,
+            importClosedSince: null,
+            isDefault: true,
+            publishNewIssues: true,
+          },
+          at: AT,
+        }),
+      ]),
+    );
+    const onReconnect = vi.fn();
+    const show = (error: string) => {
+      const calls = mocks();
+      calls.status.mockResolvedValue({
+        repositories: [
+          {
+            repositoryId: "r1",
+            projectId: store.document.header.id,
+            lastRunAt: AT,
+            lastSyncedAt: null,
+            nextRunAt: null,
+            error,
+            pausedUntil: null,
+            importing: null,
+            openGitHubIssueCount: null,
+          },
+        ],
+        connections: [],
+        deviceFlow: false,
+      });
+      return render(
+        <ProjectRepositories
+          project={store.document}
+          workspace={connected()}
+          role="admin"
+          dispatch={store.dispatch}
+          api={fakeApi(calls)}
+          onReconnect={onReconnect}
+        />,
+      );
+    };
+    const user = userEvent.setup();
+    const answered = show("GitHub answered 502.");
+    expect(
+      await screen.findByText(t("github.syncError.answered")),
+    ).toBeTruthy();
+    expect(screen.queryByText("GitHub answered 502.")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
+    expect(screen.getByText("GitHub answered 502.")).toBeTruthy();
+    answered.unmount();
+
+    show("Reconnect needed");
+    await user.click(
+      await screen.findByRole("button", { name: t("github.syncError.action") }),
+    );
+    expect(onReconnect).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole("button", { name: t("common.showDetails") }),
+    ).toBeNull();
+  });
+
   // AC 08-26
   it("shows the open mode-switch question on the row and records the answer without another UPDATE_REPOSITORY", async () => {
     const intake = project({ key: "IY" }).state.global.statuses.find(

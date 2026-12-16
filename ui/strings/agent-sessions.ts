@@ -54,8 +54,6 @@ export const agentSessionStrings = {
   "agentSessions.dialog.remember":
     "Open {tool} sessions this way without asking",
   "agentSessions.dialog.cancel": "Cancel",
-  "agentSessions.dialog.showDetails": "Show details",
-  "agentSessions.dialog.hideDetails": "Hide details",
   "agentSessions.opening.terminal": "Opening {tool} in a terminal…",
   "agentSessions.opening.tool": "Opening {tool}…",
   "agentSessions.opening.browser": "Opening the link in your browser…",

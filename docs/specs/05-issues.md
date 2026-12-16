@@ -368,7 +368,7 @@ The timeline reads the `activity` rows that the `issue-index` processor writes, 
 | `SET_AGENT`, `CLEAR_AGENT` | "Claude Code started working on this", "… is working on this" (an update of a session that works), "… finished working on this" (`state: FINISHED`), "… cleared an agent session" (`CLEAR_AGENT`, usually a person), each with the session id's first 8 characters and the note when there are any |
 | `ADD_LABEL`, `REMOVE_LABEL` | "added label bug", "removed label bug" |
 | `ADD_RELATION`, `REMOVE_RELATION` | "marked as blocking IY-9", "removed relation to IY-9" |
-| `ADD_LINK`, `REMOVE_LINK` | "linked PR acme/api#30", "unlinked …" |
+| `ADD_LINK`, `REMOVE_LINK` | "linked acme/api#30", "unlinked …". A URL shows its domain and the end of its path ([12 §4.7](12-design-system.md#47-long-values)); the full URL is in a tooltip |
 | `UPDATE_LINK_SNAPSHOT` | Only when a PR becomes merged or closed: "PR acme/api#30 merged" |
 | `ADD_COMMENT` | The comment itself |
 | `ADD_ATTACHMENT`, `REMOVE_ATTACHMENT` | "attached design.png", "removed design.png" |

@@ -45,7 +45,6 @@ export const notificationStrings = {
   "inbox.snooze.confirm": "Snooze",
   "inbox.bulk.selected": "{count} selected",
   "inbox.detail.syncError": "Sync with {repository} failed",
-  "inbox.detail.syncError.body": "{error}",
   "inbox.detail.syncError.open": "Open repository settings",
   "inbox.detail.forged": "A forged system operation was ignored",
   "inbox.detail.forged.body":

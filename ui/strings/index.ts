@@ -28,6 +28,7 @@ import { viewsActions } from "./views-actions.js";
 
 export {
   formatDate,
+  formatDateTime,
   formatElapsed,
   formatRange,
   formatRelative,

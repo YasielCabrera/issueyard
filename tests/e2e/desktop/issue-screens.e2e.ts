@@ -555,7 +555,7 @@ test("a session's dialog holds long values inside its frame, with every control 
         await expect(dialog, at).not.toContainText(value);
       await dialog
         .getByRole("button", {
-          name: t("agentSessions.dialog.showDetails"),
+          name: t("common.showDetails"),
           ...exact,
         })
         .click();
@@ -575,7 +575,7 @@ test("a session's dialog holds long values inside its frame, with every control 
       expect(outside, at).toEqual([]);
       // Neither is scrolled away when the dialog is taller than the window.
       for (const name of [
-        t("agentSessions.dialog.hideDetails"),
+        t("common.hideDetails"),
         t("agentSessions.dialog.cancel"),
         "Close",
       ])

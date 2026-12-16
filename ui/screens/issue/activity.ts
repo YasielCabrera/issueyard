@@ -340,7 +340,11 @@ export function activityEntries(
         push(
           "links",
           "linked",
-          { link: str(input.key) },
+          {
+            link: str(input.key),
+            kind: str(input.kind),
+            url: str(input.url),
+          },
           `links:${str(input.kind)}`,
         );
         break;

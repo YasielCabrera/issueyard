@@ -13,8 +13,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
 import { DashboardV1 } from "../../../document-models/index.js";
+import { failureToast } from "../../components/failure-toast.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -211,8 +211,6 @@ function DashboardTabs(props: {
   >(null);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState<string>("");
-  const failed = (error: unknown) =>
-    toast.error(t("dashboards.failed", { error: errorCodeOf(error as Error) }));
   const nextPosition = () =>
     dashboards.reduce((max, d) => Math.max(max, d.position), 0) + 1;
 
@@ -234,7 +232,7 @@ function DashboardTabs(props: {
       });
       go(dashboardPath(slug, projectKey, created));
     } catch (error) {
-      failed(error);
+      failureToast(t("dashboards.failed.create"), error);
     }
   };
 
@@ -247,7 +245,9 @@ function DashboardTabs(props: {
         .execute(naming.dashboard.id, [
           DashboardV1.actions.setDashboardDetails({ name: title, at: at() }),
         ])
-        .catch(failed);
+        .catch((error: unknown) =>
+          failureToast(t("dashboards.failed.rename"), error),
+        );
     setNaming(null);
   };
 
@@ -260,7 +260,7 @@ function DashboardTabs(props: {
       });
       go(dashboardPath(slug, projectKey, OVERVIEW_ID), { replace: true });
     } catch (error) {
-      failed(error);
+      failureToast(t("dashboards.failed.delete"), error);
     }
     setNaming(null);
   };
@@ -549,10 +549,7 @@ function DashboardBody(props: {
         }
       } catch (error) {
         if (errorCodeOf(error as Error) === "STALE_REVISION") setStale(true);
-        else
-          toast.error(
-            t("dashboards.failed", { error: errorCodeOf(error as Error) }),
-          );
+        else failureToast(t("dashboards.failed.layout"), error);
       } finally {
         setSaving(false);
       }

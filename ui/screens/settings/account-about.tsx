@@ -1,17 +1,26 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { Download, LoaderCircle, RefreshCw } from "lucide-react";
 import packageJson from "../../../package.json" with { type: "json" };
+import { Failure } from "../../components/failure.js";
 import { Button } from "../../components/ui/button.js";
 import { Progress } from "../../components/ui/progress.js";
 import {
   type DesktopUpdates,
+  type FailedCheck,
+  checkDetails,
   desktopUpdates,
   downloadPercent,
+  failedCheck,
+  installFailure,
   useDesktopUpdate,
 } from "../../lib/desktop-update.js";
 import type { IndexApi, ServerInfo } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
-import { cn } from "../../lib/utils.js";
 import { Scenery } from "../../shell/art.js";
 import { t } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, SettingsRow } from "./layout.js";
@@ -102,7 +111,7 @@ export function AccountAbout(props: {
 
 type ManualCheck =
   | { kind: "idle" | "checking" | "current" }
-  | { kind: "unreachable"; error: string };
+  | { kind: "unreachable"; failed: FailedCheck };
 
 /**
  * Check for updates: asks the shell's release feed now, and installs what it
@@ -119,16 +128,14 @@ function UpdatesRow(props: { updates: DesktopUpdates }) {
       const answer = await updates.check();
       setCheck({ kind: answer.state === "idle" ? "current" : "idle" });
     } catch (error) {
-      // Tauri rejects with the command's error string.
-      const reason = error instanceof Error ? error.message : String(error);
-      setCheck({ kind: "unreachable", error: reason });
+      setCheck({ kind: "unreachable", failed: failedCheck(error) });
     }
   };
   const install = () => void updates.install().catch(() => undefined);
   const percent = downloadPercent(view);
 
-  let status: string;
-  let bad = false;
+  let status = "";
+  let failure: ComponentProps<typeof Failure> | null = null;
   let control: ReactNode = null;
   switch (view.state) {
     case "available":
@@ -156,11 +163,10 @@ function UpdatesRow(props: { updates: DesktopUpdates }) {
       status = t("update.about.installing", { version: view.version });
       break;
     case "failed":
-      status = t("update.about.failed", {
-        version: view.version,
-        error: view.error,
-      });
-      bad = true;
+      failure = {
+        title: t("update.about.failed", { version: view.version }),
+        ...installFailure(view),
+      };
       control = (
         <Button
           size="sm"
@@ -173,13 +179,17 @@ function UpdatesRow(props: { updates: DesktopUpdates }) {
       );
       break;
     case "idle":
-      status =
-        check.kind === "unreachable"
-          ? t("update.about.unreachable", { error: check.error })
-          : check.kind === "current" || view.latest
+      if (check.kind === "unreachable")
+        failure = {
+          title: t("update.about.unreachable"),
+          text: t("update.about.unreachable.text"),
+          details: checkDetails(check.failed),
+        };
+      else
+        status =
+          check.kind === "current" || view.latest
             ? t("update.about.current")
             : t("update.about.unknown");
-      bad = check.kind === "unreachable";
       control = (
         <Button
           size="sm"
@@ -200,18 +210,16 @@ function UpdatesRow(props: { updates: DesktopUpdates }) {
       );
   }
   return (
-    <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:gap-8">
+    <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-8">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-sm">{t("update.about")}</p>
-        <p
-          role={bad ? "alert" : "status"}
-          className={cn(
-            "text-xs wrap-anywhere",
-            bad ? "text-destructive-text" : "text-muted-foreground",
-          )}
-        >
-          {status}
-        </p>
+        {failure ? (
+          <Failure {...failure} size="row" />
+        ) : (
+          <p role="status" className="text-xs text-muted-foreground">
+            {status}
+          </p>
+        )}
       </div>
       <div className="w-full sm:w-44 sm:shrink-0">{control}</div>
     </div>

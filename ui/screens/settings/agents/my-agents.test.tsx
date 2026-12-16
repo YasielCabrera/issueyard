@@ -957,9 +957,7 @@ describe("Account → Your agents", () => {
       screen.getByRole("button", { name: t("settings.agents.connect") }),
     );
     expect((await screen.findByRole("alert")).textContent).toBe(
-      t("settings.agents.connectFailed", {
-        reason: "claude wasn't found on this computer.",
-      }),
+      `${t("settings.agents.connectFailed")} claude wasn't found on this computer.`,
     );
     expect(shell.connectAgent).toHaveBeenCalledWith({
       server: SERVER,
@@ -983,9 +981,7 @@ describe("Account → Your agents", () => {
       screen.getByRole("button", { name: t("settings.agents.connect") }),
     );
     expect((await screen.findByRole("alert")).textContent).toBe(
-      t("settings.agents.connectFailed", {
-        reason: t("settings.agents.otherKey"),
-      }),
+      `${t("settings.agents.connectFailed")} ${t("settings.agents.otherKey")}`,
     );
     expect(calls).toEqual(["open", "reject p1"]);
     expect(shell.connectAgentResult).not.toHaveBeenCalled();
@@ -1003,12 +999,65 @@ describe("Account → Your agents", () => {
       screen.getByRole("button", { name: t("settings.agents.connect") }),
     );
     expect((await screen.findByRole("alert")).textContent).toBe(
-      t("settings.agents.installFailed", {
-        label: "Claude Code on alice-laptop",
-        reason: "claude mcp add exited with 1.",
-      }),
+      `${t("settings.agents.installFailed")} ${t(
+        "settings.agents.installFailed.text",
+        { label: "Claude Code on alice-laptop" },
+      )}`,
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
+    expect(screen.getByText("claude mcp add exited with 1.")).toBeTruthy();
     expect(api.reject).not.toHaveBeenCalled();
+  });
+
+  it("keeps the bridge's raw error under details, and connects again on Try again", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      REQUESTED,
+    ]);
+    const raw = "Error: EACCES: permission denied, open '/home/a/c.json'";
+    const shell = fakeShell({ failure: raw });
+    show(api, undefined, { desktop: shell.desktop });
+    await openForm();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.connect") }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(
+      t("settings.agents.connectFailed.text"),
+    );
+    expect(alert.textContent).not.toContain("EACCES");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
+    expect(screen.getByText(raw)).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
+    );
+    await waitFor(() =>
+      expect(calls).toEqual(["open", "reject p1", "open", "reject p1"]),
+    );
+  });
+
+  it("says when the agents didn't load, and loads them on Try again", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    api.mine.mockRejectedValueOnce(
+      new IndexApiError("INTERNAL_SERVER_ERROR", "HTTP 500"),
+    );
+    show(api);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("settings.myAgents.loadFailed.text"));
+    expect(alert.textContent).not.toContain("500");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
+    expect(screen.getByText("INTERNAL_SERVER_ERROR: HTTP 500")).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
+    );
+    expect(await screen.findByText(t("settings.myAgents.empty"))).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

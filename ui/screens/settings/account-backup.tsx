@@ -5,8 +5,9 @@ import {
 } from "@powerhousedao/reactor-browser";
 import { useRouterState } from "@tanstack/react-router";
 import { Archive, FolderOpen, HardDriveDownload, History } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { CopyIconButton } from "../../components/copy-button.js";
+import { Failure } from "../../components/failure.js";
 import { ShortValue } from "../../components/short-value.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -20,6 +21,7 @@ import {
 import {
   backupStatus,
   type BackupCall,
+  type BackupOutcome,
   clearWindowStore,
   type BackupState,
   type BackupSummary,
@@ -30,12 +32,14 @@ import {
   requestBackup,
   requestRestore,
   restoreStatus,
+  type RestoreOutcome,
   type RestoreState,
 } from "../../lib/desktop-backup.js";
+import { plainSentence, rawError } from "../../lib/errors.js";
 import { localSwitchboardOrigin } from "../../lib/first-run.js";
 import { folderName, parentFolder, pathEnd } from "../../lib/short-names.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
-import { t } from "../../strings/index.js";
+import { formatDateTime, t } from "../../strings/index.js";
 import { backupOffered } from "./backup-offered.js";
 import { SettingsGroup, SettingsPage, SettingsRow } from "./layout.js";
 
@@ -130,16 +134,84 @@ function formatSize(bytes: number) {
   }).format(value);
 }
 
-function formatWhen(iso: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(iso));
-}
-
 /** When a backup was made, or its folder's name when it doesn't say. */
 const nameOf = (backup: { createdAt: string | null; path: string }) =>
-  backup.createdAt ? formatWhen(backup.createdAt) : folderName(backup.path);
+  backup.createdAt ? formatDateTime(backup.createdAt) : folderName(backup.path);
+
+type Failed<T> = Extract<T, { ok: false }>;
+type DialogFailure = Pick<
+  ComponentProps<typeof Failure>,
+  "title" | "text" | "details"
+>;
+
+/** Why the last backup failed: its own reason when that is a sentence, else the raw error under details. */
+function backupFailure(last: Failed<BackupOutcome>) {
+  const reason = plainSentence(last.reason);
+  if (reason) return { text: t("settings.backup.failed.folder", { reason }) };
+  return {
+    text: /^(ENOSPC|EDQUOT)\b/.test(last.reason)
+      ? t("settings.backup.failed.diskFull")
+      : t("settings.backup.failed.other"),
+    details: [
+      [t("failure.error"), last.reason],
+      [t("settings.backup.folder"), last.destination],
+      [t("failure.time"), formatDateTime(last.at)],
+    ] as const,
+  };
+}
+
+/** Why the last restore failed. Only RESTORE_FAILED holds a raw error (restore.js). */
+function restoreFailure(last: Failed<RestoreOutcome>) {
+  if (last.code !== "RESTORE_FAILED")
+    return {
+      text: t("settings.restore.failed.reason", { reason: last.reason }),
+    };
+  return {
+    text: t("settings.restore.failed.other"),
+    details: [
+      [t("failure.error"), last.reason],
+      [t("settings.backup.folder"), last.source],
+      [t("failure.time"), formatDateTime(last.at)],
+    ] as const,
+  };
+}
+
+/** Why the local Switchboard didn't take a request: its sentence, or no answer at all. */
+function callFailure(
+  call: Failed<BackupCall<unknown>>,
+  kind: "backup" | "restore",
+): DialogFailure {
+  if (call.message && call.code !== "UNREACHABLE")
+    return {
+      title: t(
+        kind === "backup"
+          ? "settings.backup.notRequested"
+          : "settings.restore.refused",
+      ),
+      text: call.message,
+    };
+  return {
+    title: t(`settings.${kind}.notRequested`),
+    text: t("settings.backup.noAnswer"),
+    details: [
+      [t("failure.error"), rawError(call)],
+      [t("failure.time"), formatDateTime(new Date())],
+    ],
+  };
+}
+
+/** The request is stored, but the shell didn't restart the stack. */
+const restartFailure = (
+  reason: unknown,
+  kind: "backup" | "restore",
+): DialogFailure => ({
+  title: t("settings.backup.notRestarted"),
+  text: t(`settings.${kind}.notRestarted.text`),
+  details: [
+    [t("failure.error"), rawError(reason)],
+    [t("failure.time"), formatDateTime(new Date())],
+  ],
+});
 
 /** Copies a folder's full path, beside its short name. */
 function CopyPath(props: { path: string }) {
@@ -235,19 +307,19 @@ function BackupGroup(props: { access: BackupAccess }) {
             <>
               <p className="tabular-nums">
                 {t("settings.backup.made", {
-                  when: formatWhen(last.at),
+                  when: formatDateTime(last.at),
                   size: formatSize(last.bytes),
                 })}
               </p>
               <Folder short={inParent(last.path)} path={last.path} />
             </>
           ) : (
-            <p role="alert" className="text-destructive">
-              {t("settings.backup.failed", {
-                when: formatWhen(last.at),
-                reason: last.reason,
+            <Failure
+              title={t("settings.backup.failed", {
+                when: formatDateTime(last.at),
               })}
-            </p>
+              {...backupFailure(last)}
+            />
           )}
           {info?.pending && (
             <p className="text-xs text-muted-foreground">
@@ -384,9 +456,9 @@ function LastRestore(props: { state: RestoreState }) {
         <>
           <p className="tabular-nums">
             {t("settings.restore.made", {
-              when: formatWhen(last.at),
+              when: formatDateTime(last.at),
               backup: last.backup.createdAt
-                ? formatWhen(last.backup.createdAt)
+                ? formatDateTime(last.backup.createdAt)
                 : folderName(last.source),
             })}
           </p>
@@ -399,12 +471,12 @@ function LastRestore(props: { state: RestoreState }) {
         </>
       )}
       {last && !last.ok && (
-        <p role="alert" className="text-destructive">
-          {t("settings.restore.failed", {
-            when: formatWhen(last.at),
-            reason: last.reason,
+        <Failure
+          title={t("settings.restore.failed", {
+            when: formatDateTime(last.at),
           })}
-        </p>
+          {...restoreFailure(last)}
+        />
       )}
       {pending && (
         <p className="text-xs text-muted-foreground">
@@ -433,7 +505,7 @@ function RestoreDialog(props: {
     source ? "working" : "idle",
   );
   const [backup, setBackup] = useState<BackupSummary>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<DialogFailure>();
   // The folder to check: the listed backup, then each folder the owner picks.
   const [target, setTarget] = useState(source ? { folder: source } : undefined);
   useEffect(() => {
@@ -443,7 +515,7 @@ function RestoreDialog(props: {
       if (!current) return;
       setPhase("idle");
       if (checked.ok) setBackup(checked.value.backup);
-      else setError(checked.message || checked.code);
+      else setError(callFailure(checked, "restore"));
     });
     return () => {
       current = false;
@@ -461,7 +533,7 @@ function RestoreDialog(props: {
     setPhase("working");
     const requested = await access.requestRestore(chosen.path);
     if (!requested.ok) {
-      setError(requested.message || requested.code);
+      setError(callFailure(requested, "restore"));
       setPhase("idle");
       return;
     }
@@ -474,11 +546,7 @@ function RestoreDialog(props: {
         t("settings.restore.restarting"),
       );
     } catch (reason) {
-      setError(
-        t("settings.restore.notRestarted", {
-          reason: String(reason),
-        }),
-      );
+      setError(restartFailure(reason, "restore"));
       setPhase("idle");
       return;
     }
@@ -521,11 +589,7 @@ function RestoreDialog(props: {
             )}
           </>
         )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <Failure {...error} />}
         {phase === "restarting" && (
           <p role="status" className="text-sm">
             {t("settings.restore.restarting")}
@@ -565,7 +629,7 @@ function BackupDialog(props: {
 }) {
   const { access } = props;
   const [phase, setPhase] = useState<"idle" | "working" | "restarting">("idle");
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<DialogFailure>();
   const choose = async () => {
     setError(undefined);
     setPhase("working");
@@ -576,7 +640,7 @@ function BackupDialog(props: {
     }
     const requested = await access.request(destination);
     if (!requested.ok) {
-      setError(requested.message || requested.code);
+      setError(callFailure(requested, "backup"));
       setPhase("idle");
       return;
     }
@@ -587,11 +651,7 @@ function BackupDialog(props: {
         t("settings.backup.restarting"),
       );
     } catch (reason) {
-      setError(
-        t("settings.backup.notRestarted", {
-          reason: String(reason),
-        }),
-      );
+      setError(restartFailure(reason, "backup"));
       setPhase("idle");
     }
   };
@@ -612,11 +672,7 @@ function BackupDialog(props: {
         <p className="text-sm text-muted-foreground">
           {t("settings.backup.confirm.private")}
         </p>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <Failure {...error} />}
         {phase === "restarting" && (
           <p role="status" className="text-sm">
             {t("settings.backup.restarting")}

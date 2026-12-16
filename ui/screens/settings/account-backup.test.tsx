@@ -328,8 +328,12 @@ describe("This computer → Backup & restore", () => {
       }),
     );
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "already restarting",
+      t("settings.restore.notRestarted.text"),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
+    );
+    expect(screen.getByText("already restarting")).toBeTruthy();
     expect(backup.clearWindowStore).not.toHaveBeenCalled();
   });
 
@@ -374,9 +378,80 @@ describe("This computer → Backup & restore", () => {
       },
     });
     render(<AccountBackup backup={failed} />);
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "EIO: the disk went away",
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("settings.restore.failed.other"));
+    expect(alert.textContent).not.toContain("EIO");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
     );
+    expect(screen.getByText("EIO: the disk went away")).toBeTruthy();
+    expect(screen.getByText(BACKUP.path)).toBeTruthy();
+  });
+
+  // AC 15-21
+  it.each([
+    {
+      reason: "The folder doesn't exist.",
+      says: t("settings.backup.failed.folder", {
+        reason: "The folder doesn't exist.",
+      }),
+      raw: false,
+    },
+    {
+      reason: "ENOSPC: no space left on device, copyfile '/a' -> '/b'",
+      says: t("settings.backup.failed.diskFull"),
+      raw: true,
+    },
+    {
+      reason: "EIO: i/o error, read",
+      says: t("settings.backup.failed.other"),
+      raw: true,
+    },
+  ])("says why the last backup failed: $reason", async (failed) => {
+    const backup = access(shell());
+    backup.status = () =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          ...STATE,
+          last: {
+            ok: false,
+            at: "2026-12-14T18:02:00.000Z",
+            destination: "/Volumes/Spare",
+            reason: failed.reason,
+          },
+        },
+      });
+    render(<AccountBackup backup={backup} />);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      failed.says,
+    );
+    const toggle = screen.queryByRole("button", {
+      name: t("common.showDetails"),
+    });
+    expect(!!toggle).toBe(failed.raw);
+    if (!toggle) return;
+    expect(screen.queryByText(failed.reason)).toBeNull();
+    await userEvent.click(toggle);
+    expect(screen.getByText(failed.reason)).toBeTruthy();
+  });
+
+  it("says when the local server didn't answer a backup request", async () => {
+    const backup = access(shell(), {
+      ok: false,
+      code: "UNREACHABLE",
+      message: "TypeError: fetch failed",
+    });
+    render(<AccountBackup backup={backup} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: t("settings.backup.now") }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.backup.confirm.choose") }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("settings.backup.noAnswer"));
+    expect(alert.textContent).not.toContain("TypeError");
   });
 
   // AC 15-30

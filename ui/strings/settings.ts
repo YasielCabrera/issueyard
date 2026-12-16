@@ -8,7 +8,20 @@ export const settingsStrings = {
   "common.none": "None",
   "common.off": "Off",
   "common.copied": "Copied",
+  "common.showDetails": "Show details",
+  "common.hideDetails": "Hide details",
   "common.copyFailed": "Couldn't copy",
+
+  "failure.details": "Error details",
+  "failure.error": "Error",
+  "failure.time": "Time",
+  "failure.version": "Version",
+  "failure.app": "Issueyard {version}",
+  "failure.line": "{label}: {value}",
+  "failure.copy": "Copy error details",
+  "failure.copyShort": "Copy error",
+  "failure.dismiss": "Dismiss",
+  "failure.tryAgain": "Try again.",
 
   "role.owner": "Owner",
   "role.admin": "Admin",
@@ -128,7 +141,17 @@ export const settingsStrings = {
   "settings.backup.last": "Last backup",
   "settings.backup.never": "None yet",
   "settings.backup.made": "{when} · {size}",
-  "settings.backup.failed": "Failed {when}: {reason}",
+  "settings.backup.failed": "The backup of {when} failed",
+  "settings.backup.failed.folder":
+    "{reason} Pick another folder and back up again.",
+  "settings.backup.failed.diskFull":
+    "The disk ran out of space. Free some up or pick another folder, then back up again.",
+  "settings.backup.failed.other":
+    "Back up again. If it keeps failing, put the error details in a bug report.",
+  "settings.backup.folder": "Folder",
+  "settings.backup.notRequested": "The backup didn't start",
+  "settings.backup.noAnswer":
+    "Issueyard's local server didn't answer. Try again.",
   "settings.backup.pending":
     "Waiting for the app to restart, to back up into {destination}",
   "settings.backup.unavailable": "Can't be read",
@@ -141,8 +164,9 @@ export const settingsStrings = {
   "settings.backup.confirm.choose": "Choose folder…",
   "settings.backup.restarting":
     "Backing up. Issueyard is restarting its local server…",
-  "settings.backup.notRestarted":
-    "The backup is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
+  "settings.backup.notRestarted": "Issueyard couldn't restart",
+  "settings.backup.notRestarted.text":
+    "Your backup is ready to run. Quit Issueyard and open it again to start it.",
   "settings.restore.open": "Restore from a folder…",
   "settings.restore.list": "Backups",
   "settings.restore.list.description":
@@ -157,8 +181,12 @@ export const settingsStrings = {
   "settings.restore.last": "Last restore",
   "settings.restore.made": "{when}: the backup of {backup}",
   "settings.restore.before": "The data from before is in {folder}",
-  "settings.restore.failed":
-    "Failed {when}: {reason} The app kept the data it had.",
+  "settings.restore.failed": "The restore of {when} failed",
+  "settings.restore.failed.reason": "{reason} The app kept the data it had.",
+  "settings.restore.failed.other":
+    "The app kept the data it had. Restore again. If it keeps failing, put the error details in a bug report.",
+  "settings.restore.refused": "This backup can't be restored",
+  "settings.restore.notRequested": "The restore didn't start",
   "settings.restore.pending":
     "Waiting for the app to restart, to restore {source}",
   "settings.restore.confirm.title": "Restore from a backup?",
@@ -174,8 +202,8 @@ export const settingsStrings = {
   "settings.restore.confirm.submit": "Restore and restart",
   "settings.restore.restarting":
     "Restoring. Issueyard is restarting its local server…",
-  "settings.restore.notRestarted":
-    "The restore is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
+  "settings.restore.notRestarted.text":
+    "The restore is ready to run. Quit Issueyard and open it again to start it.",
 
   "settings.project.general.description": "The details of {name}.",
   "settings.project.details": "Project",

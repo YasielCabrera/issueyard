@@ -2,7 +2,6 @@
 // session runs, the one way to reach it from here, and what to copy. Long
 // values show only under "Show details".
 import {
-  ChevronRight,
   ExternalLink,
   Globe,
   Hash,
@@ -18,6 +17,7 @@ import {
   SessionState,
 } from "../../components/agent-mark.js";
 import { CopyButton, CopyIconButton } from "../../components/copy-button.js";
+import { DetailsToggle } from "../../components/failure.js";
 import { ToolLogo } from "../../components/tool-logo.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
@@ -33,7 +33,6 @@ import { sameHost } from "../../../packages/agent-sessions/src/index.js";
 import type { AgentSession } from "../../lib/agent-sessions.js";
 import type { Place } from "../../lib/desktop-sessions.js";
 import { hostName, linkDomain } from "../../lib/short-names.js";
-import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 import {
   directWay,
@@ -287,25 +286,12 @@ export function OpenSessionDialog(props: {
         </div>
         <DialogFooter className="-mx-2 -mb-2 flex-row items-center justify-end">
           {details.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="me-auto text-xs text-muted-foreground"
-              aria-expanded={detailed}
-              aria-controls={detailed ? `${id}-details` : undefined}
-              onClick={() => setDetailed(!detailed)}
-            >
-              <ChevronRight
-                aria-hidden
-                className={cn(
-                  "size-3.5 transition-transform duration-150",
-                  detailed && "rotate-90",
-                )}
-              />
-              {detailed
-                ? t("agentSessions.dialog.hideDetails")
-                : t("agentSessions.dialog.showDetails")}
-            </Button>
+            <DetailsToggle
+              open={detailed}
+              controls={`${id}-details`}
+              onToggle={() => setDetailed(!detailed)}
+              className="me-auto"
+            />
           )}
           <Button variant="ghost" size="sm" onClick={props.onClose}>
             {t("agentSessions.dialog.cancel")}

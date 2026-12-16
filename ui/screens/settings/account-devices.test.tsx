@@ -66,7 +66,7 @@ describe("Account → Devices & home", () => {
       screen.getByRole("heading", { level: 1, name: t("settings.devices") }),
     ).toBeTruthy();
     expect(screen.getByText(t("settings.scope.account"))).toBeTruthy();
-    expect(screen.getByText(HOME)).toBeTruthy();
+    expect(screen.getByText("127.0.0.1:7879")).toBeTruthy();
     expect(screen.getByRole("button", { name: t("home.change") })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: t("devices.signOut") }),

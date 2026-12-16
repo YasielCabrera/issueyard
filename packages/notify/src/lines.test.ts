@@ -32,7 +32,7 @@ describe("inboxLine", () => {
         { repository: "acme/api", error: "Bad credentials" },
         {},
       ),
-    ).toBe("Sync with acme/api failed: Bad credentials");
+    ).toBe("Sync with acme/api failed");
     expect(inboxLine("forged_operation", {}, { issue: "IY-42" })).toBe(
       "A forged system operation on IY-42 was ignored",
     );

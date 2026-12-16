@@ -5,13 +5,8 @@ import {
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Failure } from "../components/failure.js";
 import { Button } from "../components/ui/button.js";
 import {
   Popover,
@@ -21,9 +16,13 @@ import {
 import { Progress } from "../components/ui/progress.js";
 import {
   type DesktopUpdates,
+  type FailedCheck,
   type UpdateView,
+  checkDetails,
   desktopUpdates,
   downloadPercent,
+  failedCheck,
+  installFailure,
   noteLines,
   useDesktopUpdate,
 } from "../lib/desktop-update.js";
@@ -31,7 +30,7 @@ import { cn } from "../lib/utils.js";
 import { t } from "../strings/index.js";
 
 /** What the last check the person asked for found, while the app is idle. */
-type Asked = "checking" | "current" | { unreachable: string } | null;
+type Asked = "checking" | "current" | FailedCheck | null;
 
 const HOVER_MS = 150;
 /** How long the button shows its check mark after a check found nothing. */
@@ -99,9 +98,7 @@ export function SidebarUpdateButton(props: {
       setAsked(answer.state === "idle" ? "current" : null);
       settle.current = setTimeout(() => setAsked(null), CURRENT_MS);
     } catch (error) {
-      // Tauri rejects with the command's error string.
-      const reason = error instanceof Error ? error.message : String(error);
-      setAsked({ unreachable: reason });
+      setAsked(failedCheck(error));
     }
     setOpen(true);
   };
@@ -158,9 +155,16 @@ export function SidebarUpdateButton(props: {
           if (button.current?.contains(event.target as Node))
             event.preventDefault();
         }}
+        // Focus that moves in from the button keeps the details open.
+        onFocus={() => clearTimeout(timer.current)}
         {...hover}
       >
-        <Details view={view} asked={asked} onInstall={install} />
+        <Details
+          view={view}
+          asked={asked}
+          onInstall={install}
+          onCheck={() => void check()}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -273,6 +277,7 @@ function Details(props: {
   view: UpdateView;
   asked: Asked;
   onInstall: () => void;
+  onCheck: () => void;
 }) {
   const { view, asked, onInstall } = props;
   switch (view.state) {
@@ -355,63 +360,58 @@ function Details(props: {
       );
     case "failed":
       return (
-        <div className="flex flex-col gap-3">
-          <div role="alert">
-            <Heading
-              bad
-              title={t("update.failed.title")}
-              text={t("update.failed.text", {
-                error: view.error,
-                product: view.product,
-              })}
-            />
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            onClick={onInstall}
-          >
-            <RefreshCw aria-hidden />
-            {t("update.tryAgain")}
-          </Button>
-        </div>
+        <Failure
+          size="card"
+          title={t("update.failed.title")}
+          {...installFailure(view)}
+          action={<TryAgain onClick={onInstall} />}
+        />
       );
     case "idle": {
-      let status: ReactNode = t("update.button.unknown");
-      let bad = false;
+      if (asked !== null && typeof asked === "object")
+        return (
+          <Failure
+            size="card"
+            title={t("update.about.unreachable")}
+            text={t("update.about.unreachable.text")}
+            details={checkDetails(asked)}
+            action={<TryAgain onClick={props.onCheck} />}
+          />
+        );
+      let status = t("update.button.unknown");
       if (asked === "checking") status = t("update.about.checking");
-      else if (asked === "current" || (asked === null && view.latest))
+      else if (asked === "current" || view.latest)
         status = t("update.about.current");
-      else if (asked !== null) {
-        status = t("update.about.unreachable", { error: asked.unreachable });
-        bad = true;
-      }
       return (
-        <div role={bad ? "alert" : "status"}>
+        <div role="status">
           <p className="font-medium">
             {t("app.version", { version: view.current })}
           </p>
-          <p
-            className={cn(
-              "mt-0.5 text-xs wrap-anywhere",
-              bad ? "text-destructive-text" : "text-muted-foreground",
-            )}
-          >
-            {status}
-          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{status}</p>
         </div>
       );
     }
   }
 }
 
-function Heading(props: { title: string; text: string; bad?: boolean }) {
+function TryAgain(props: { onClick: () => void }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="w-full"
+      onClick={props.onClick}
+    >
+      <RefreshCw aria-hidden />
+      {t("update.tryAgain")}
+    </Button>
+  );
+}
+
+function Heading(props: { title: string; text: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <p className={cn("font-medium", props.bad && "text-destructive-text")}>
-        {props.title}
-      </p>
+      <p className="font-medium">{props.title}</p>
       <p className="text-xs text-pretty text-muted-foreground wrap-anywhere">
         {props.text}
       </p>

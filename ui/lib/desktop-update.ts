@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import type { FailureDetail } from "../components/failure.js";
+import { formatDateTime, t } from "../strings/index.js";
+import { rawError } from "./errors.js";
 
 /**
  * Where an update of the desktop app stands, as the shell's updater reports
@@ -88,3 +91,41 @@ export function noteLines(notes: string | null): string[] {
     .map((line) => line.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
 }
+
+/** The updater's error when it could neither install nor put the app back (tauri-plugin-updater). */
+const APP_MOVED = "to restore the previous app";
+
+/** What to do after an install failed, and its details, for `Failure`. */
+export function installFailure(
+  view: Extract<UpdateView, { state: "failed" }>,
+): { text: string; details: FailureDetail[] } {
+  return {
+    text: view.error.includes(APP_MOVED)
+      ? t("update.failed.moved", { product: view.product })
+      : t("update.failed.text", { current: view.current }),
+    details: [
+      [t("failure.error"), view.error],
+      [
+        t("update.failed.update"),
+        t("update.failed.versions", {
+          current: view.current,
+          version: view.version,
+        }),
+      ],
+    ],
+  };
+}
+
+/** A check that couldn't reach the feed: the raw error and when. */
+export type FailedCheck = { error: string; at: Date };
+
+/** Tauri rejects with the command's error string. */
+export const failedCheck = (error: unknown): FailedCheck => ({
+  error: rawError(error),
+  at: new Date(),
+});
+
+export const checkDetails = (failed: FailedCheck): FailureDetail[] => [
+  [t("failure.error"), failed.error],
+  [t("failure.time"), formatDateTime(failed.at)],
+];

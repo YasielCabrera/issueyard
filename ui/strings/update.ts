@@ -14,7 +14,11 @@ export const updateStrings = {
   "update.installing.text":
     "The app restarts by itself in a moment. Your computer may ask for your password.",
   "update.failed.title": "The update didn't go in",
-  "update.failed.text": "{error} {product} keeps running as it was.",
+  "update.failed.text": "You're still on {current}. Try again in a moment.",
+  "update.failed.moved":
+    "The app couldn't be put back in its place. Install {product} again before you quit it. Your data stays where it is.",
+  "update.failed.update": "Update",
+  "update.failed.versions": "{current} to {version}",
   "update.tryAgain": "Try again",
   "update.button.check": "Check for updates",
   "update.button.checking": "Checking for updates",
@@ -38,6 +42,7 @@ export const updateStrings = {
   "update.about.install": "Update and restart",
   "update.about.installing":
     "Installing {version}. The app restarts by itself.",
-  "update.about.failed": "{version} didn't install: {error}",
-  "update.about.unreachable": "Couldn't check for updates: {error}",
+  "update.about.failed": "{version} didn't install.",
+  "update.about.unreachable": "Couldn't check for updates.",
+  "update.about.unreachable.text": "Check your connection and try again.",
 } as const;

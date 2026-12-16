@@ -39,7 +39,8 @@ export function inboxLine(
     case "github_conflict":
       return `${listFields(payload.fields)} changed on GitHub and here`;
     case "sync_error":
-      return `Sync with ${String(payload.repository)} failed: ${String(payload.error)}`;
+      // The error can be raw text, so it shows only in the opened item (12 §4.8).
+      return `Sync with ${String(payload.repository)} failed`;
     case "edit_not_applied":
       return `Your edit to ${names.plan ?? names.issue} didn't apply because the ${payload.target === "plan" ? "plan" : "description"} changed`;
     case "forged_operation":

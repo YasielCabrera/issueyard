@@ -50,9 +50,13 @@ describe("Check for updates on Account → About", () => {
     );
     render(<AccountAbout api={new FakeIndexApi()} updates={bridge} />);
     await userEvent.click(await checkButton());
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      t("update.about.unreachable", { error: "error sending request" }),
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("update.about.unreachable"));
+    expect(alert.textContent).not.toContain("error sending request");
+    await userEvent.click(
+      screen.getByRole("button", { name: t("common.showDetails") }),
     );
+    expect(screen.getByText("error sending request")).toBeTruthy();
     expect(screen.queryByText(t("update.about.current"))).toBeNull();
   });
 

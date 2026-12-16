@@ -113,7 +113,9 @@ const finish = (overrides: Start = {}) =>
   start("unused", { state: "FINISHED", ...overrides });
 
 function setup(
-  actions: ReturnType<typeof Issue.actions.setAgent>[],
+  actions: ReturnType<
+    typeof Issue.actions.setAgent | typeof Issue.actions.addLink
+  >[],
   options: { wide?: boolean; now?: Date | null } = {},
 ) {
   const subject = apply(
@@ -467,6 +469,53 @@ describe("the Agents section", () => {
     );
   });
 
+  it("shows an added link by its short name in the trail and the activity, with the full link in a tooltip", async () => {
+    const long =
+      "https://ci.example.com/acme/pipelines/74b2ad936980787d16715bbf/jobs/8841?tab=logs";
+    const link = (
+      id: string,
+      kind: "PULL_REQUEST" | "URL",
+      key: string,
+      url: string,
+    ) =>
+      Issue.actions.addLink({
+        id,
+        kind,
+        key,
+        url,
+        source: "AGENT",
+        at: ago(4),
+      });
+    setup([
+      start("s1"),
+      link(
+        "l1",
+        "PULL_REQUEST",
+        "github.com/acme/api#30",
+        "https://github.com/acme/api/pull/30",
+      ),
+      link("l2", "URL", long, long),
+    ]);
+    const row = await section();
+    await userEvent.click(
+      within(row).getByRole("button", { name: t("agentSessions.show") }),
+    );
+    const trail = within(row).getByRole("list", {
+      name: t("agentSessions.trail"),
+    });
+    expect(trail.textContent).toContain("linked acme/api#30 ·");
+    expect(trail.textContent).toContain("linked ci.example.com jobs/8841 ·");
+    act(() => within(trail).getByText("ci.example.com").focus());
+    expect((await screen.findByRole("tooltip")).textContent).toBe(long);
+
+    const activity = screen.getByRole("region", {
+      name: t("issue.activity.title"),
+    });
+    expect(activity.textContent).toContain("linked acme/api#30 ·");
+    expect(activity.textContent).not.toContain("github.com/");
+    expect(activity.textContent).not.toContain("https://");
+  });
+
   it("expands with Enter on the chevron to the session's trail, place and actions", async () => {
     const harness = setup([
       start("w1"),
@@ -628,7 +677,7 @@ describe("the Open chooser", () => {
     expect(within(dialog).getByText("tracker / fix-sync")).toBeTruthy();
     await userEvent.click(
       within(dialog).getByRole("button", {
-        name: t("agentSessions.dialog.showDetails"),
+        name: t("common.showDetails"),
       }),
     );
     expect(
@@ -642,7 +691,7 @@ describe("the Open chooser", () => {
     expect(writeText).toHaveBeenLastCalledWith(cwd);
     await userEvent.click(
       within(dialog).getByRole("button", {
-        name: t("agentSessions.dialog.hideDetails"),
+        name: t("common.hideDetails"),
       }),
     );
     expect(dialog.textContent).not.toContain(cwd);
