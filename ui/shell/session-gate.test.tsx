@@ -39,6 +39,8 @@ import { t } from "../strings/index.js";
 import { RememberAccount, SessionGate } from "./session-gate.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Long enough to open the app and type on a slow runner. */
+const SHORT_MS = 2_500;
 /** The SDK polls the sign-in session every 500 ms. */
 const POLLED = { timeout: 5_000 };
 
@@ -139,7 +141,7 @@ const button = (name: string) => screen.findByRole("button", { name });
 describe("the session gate", () => {
   it("covers the app once the sign-in runs out, and brings it back as it was", async () => {
     const { opened } = desktop();
-    await signIn(1_500);
+    await signIn(SHORT_MS);
     const { router } = open();
     const draft = await screen.findByRole("textbox", { name: "Draft" });
     await userEvent.type(draft, "Half a thought");
@@ -301,7 +303,7 @@ describe("the session gate", () => {
 
   it("takes the new sign-in when Renown returns to a tab that stored the expired one", async () => {
     const leave = vi.spyOn(window, "open").mockReturnValue(null);
-    await signIn(1_500);
+    await signIn(SHORT_MS);
     open();
     await screen.findByRole("textbox", { name: "Draft" });
     await heading(t("login.expired.title"));
@@ -323,7 +325,7 @@ describe("the session gate", () => {
   });
 
   it("follows a sign-in and a sign-out in another tab", async () => {
-    await signIn(1_500);
+    await signIn(SHORT_MS);
     open();
     const draft = await screen.findByRole("textbox", { name: "Draft" });
     await userEvent.type(draft, "Half a thought");

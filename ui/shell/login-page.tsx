@@ -10,6 +10,7 @@ import { ArrowLeft, KeyRound, LoaderCircle, RotateCw } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -251,10 +252,10 @@ function useConnection() {
   return { connection, retry };
 }
 
-/** The page's heading. It takes the focus when the page or its step changes, so a screen reader says what happened. */
+/** The page's heading. It takes the focus when the page or its step changes, so a screen reader says what happened. A layout effect leaves no moment with the focus in the hidden app. */
 function Heading(props: { children: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => ref.current?.focus(), [props.children]);
+  useLayoutEffect(() => ref.current?.focus(), [props.children]);
   return (
     <h1 ref={ref} tabIndex={-1} className="text-lg font-semibold outline-none">
       {props.children}
