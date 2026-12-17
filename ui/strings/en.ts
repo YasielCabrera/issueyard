@@ -119,6 +119,7 @@ export const en = {
   "login.other.title": "Sign in with another account",
   "login.other.body": "Enter the home Switchboard that account lives on.",
   "login.other.url": "Home URL",
+  "login.other.url.placeholder": "https://",
   "login.backAgain": "Signed in. You're back where you left off",
   "login.signedIn": "Signed in",
 

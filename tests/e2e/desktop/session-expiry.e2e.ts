@@ -42,6 +42,7 @@ const watchForApp = (page: Page) =>
   });
 const sawApp = (page: Page) => page.evaluate(() => "sawApp" in window);
 
+// AC 04-24, AC 12-25
 test(
   "a browser gets the login page after a sign-out, an expiry and a restart, and the same page after signing in",
   { tag: "@slow" },
@@ -150,6 +151,7 @@ test(
   },
 );
 
+// AC 04-24
 test(
   "the desktop window waits for the browser, and keeps what was open",
   { tag: "@slow" },

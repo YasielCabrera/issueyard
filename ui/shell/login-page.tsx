@@ -332,7 +332,7 @@ function OtherAccountForm(props: { onBack: () => void }) {
           value={url}
           inputMode="url"
           spellCheck={false}
-          placeholder="https://"
+          placeholder={t("login.other.url.placeholder")}
           aria-invalid={invalid || undefined}
           onChange={(event) => setUrl(event.target.value)}
         />
