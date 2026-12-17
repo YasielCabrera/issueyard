@@ -131,9 +131,12 @@ export function PlanBodyEditor(props: {
   // A content change from elsewhere: replace clean text, or ask over unsaved text.
   useEffect(() => {
     const current = track.current;
+    // Shown again after the login page covered it, the editor can still get
+    // the plan from before its own last save.
     if (
       current.own.includes(remote.revisionId) ||
-      remote.revisionId === current.base.revisionId
+      remote.revisionId === current.base.revisionId ||
+      remote.revision < current.base.revision
     )
       return;
     if (latest.current !== current.saved) {
@@ -164,6 +167,8 @@ export function PlanBodyEditor(props: {
     };
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("beforeunload", leave);
+    // Back from the login page: the save below was refused for want of a session.
+    void save();
     return () => {
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("beforeunload", leave);

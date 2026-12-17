@@ -1,7 +1,6 @@
 import {
   ambientRenownTokenProvider,
   desktopShell,
-  logout,
   useDefaultDrivesUrl,
   useRenownAuthAsync,
   useRenownUrl,
@@ -39,6 +38,7 @@ import { HomeAccountStep } from "../screens/onboarding/home-account-step.js";
 import { chooseHome } from "../lib/home-store.js";
 import { switchboardOrigin } from "../lib/use-index-api.js";
 import { t } from "../strings/index.js";
+import { signOut } from "../lib/sign-in.js";
 import { SignInNoticeProvider } from "../lib/sign-in-notice.js";
 import { letFirstRunOwnSignIn } from "../lib/sign-in-refusal.js";
 
@@ -214,7 +214,7 @@ function ClaimStep(props: { switchboard: string; address: string }) {
           })}
           description={t("onboarding.taken.body")}
           action={
-            <Button variant="outline" onClick={() => void logout()}>
+            <Button variant="outline" onClick={() => void signOut()}>
               {t("account.signOut")}
             </Button>
           }

@@ -51,6 +51,8 @@ describe.runIf(built || process.env.CI)("the built page", () => {
     ];
     const page = sheets.find((css) => count(css) === 1)!;
     expect(inline.map(count).reduce((a, b) => a + b, 0)).toBe(1);
-    for (const css of inline) expect(order(css)).toEqual(order(page));
+    // The sign-in splash in index.html is inline too, and has no layers.
+    for (const css of inline.filter((css) => css.includes("@layer ")))
+      expect(order(css)).toEqual(order(page));
   });
 });

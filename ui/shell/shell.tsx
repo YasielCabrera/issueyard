@@ -10,11 +10,11 @@ import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";
 import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
-import { SignInNoticeProvider } from "../lib/sign-in-notice.js";
 import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
 import { NameGate } from "./name-gate.js";
 import { PairAgentArrival } from "./pair-agent-arrival.js";
+import { RememberAccount } from "./session-gate.js";
 import { StartTasks } from "./start-tasks.js";
 import { UpdateTakeOver } from "./sidebar-update.js";
 import { UpdateRequired } from "./update-required.js";
@@ -44,26 +44,25 @@ export function Shell(props: { children: ReactNode }) {
               defaultOpen={sidebarOpenAtStart()}
               className="h-svh min-h-0"
             >
-              <SignInNoticeProvider>
-                <AppSidebar />
-                <div
-                  data-slot="shell-content"
-                  className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
-                >
-                  <Header />
-                  <UpdateRequired />
-                  <CredentialBanner />
-                  <main className="relative min-h-0 flex-1">
-                    {props.children}
-                  </main>
-                </div>
-              </SignInNoticeProvider>
+              <AppSidebar />
+              <div
+                data-slot="shell-content"
+                className="flex min-w-0 flex-1 flex-col bg-background text-foreground"
+              >
+                <Header />
+                <UpdateRequired />
+                <CredentialBanner />
+                <main className="relative min-h-0 flex-1">
+                  {props.children}
+                </main>
+              </div>
               <CommandLayer />
             </SidebarProvider>
             {/* The app's only Toaster: sonner renders every toast in each one
               mounted, and a toast's content can hold a tooltip. */}
             <Toaster position="bottom-right" visibleToasts={3} />
             <ClientOnly>
+              <RememberAccount />
               <UpdateTakeOver />
               <InboxSignals />
               <NewInitiativeHost />

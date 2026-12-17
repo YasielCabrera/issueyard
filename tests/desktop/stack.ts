@@ -91,6 +91,7 @@ const SOURCES = [
   "processors",
   "subgraphs",
   "ui",
+  "index.html",
   "index.ts",
   "powerhouse.config.json",
   "powerhouse.manifest.json",

@@ -4,7 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ContentSkeleton } from "../shell/content-skeleton.js";
 import { ModalFrame } from "../shell/modal-frame.js";
 import { OpenInApp } from "../shell/open-in-app.js";
+import { SessionGate } from "../shell/session-gate.js";
 import { Shell } from "../shell/shell.js";
+import { SignInNoticeProvider } from "../lib/sign-in-notice.js";
 import { letFirstRunOwnSignIn } from "../lib/sign-in-refusal.js";
 
 letFirstRunOwnSignIn();
@@ -18,9 +20,13 @@ export const Route = createFileRoute("/_app")({
   pendingComponent: ContentSkeleton,
   component: () => (
     <>
-      <Shell>
-        <ContentOutlet />
-      </Shell>
+      <SignInNoticeProvider>
+        <SessionGate>
+          <Shell>
+            <ContentOutlet />
+          </Shell>
+        </SessionGate>
+      </SignInNoticeProvider>
       <OpenInApp />
     </>
   ),

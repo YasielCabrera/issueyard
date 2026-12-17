@@ -9,6 +9,34 @@
     />
     <title>Issueyard</title>
     <link rel="icon" href="%BASE_URL%icon.ico" />
+    <!-- The build puts the app's skeleton in this page. When the last account's
+      session ended (ui/lib/last-account.ts), the login page comes next
+      (12 §5.12), so this shows the app icon instead, before any script loads.
+      The build adds no skeleton to a page that already has its marker attribute
+      anywhere in the text, so the style matches the skeleton without it. -->
+    <script>
+      try {
+        const last = JSON.parse(
+          localStorage.getItem("issueyard:last-account") ?? "null",
+        );
+        const ended =
+          last?.signedOut || Date.parse(last?.expiresAt) <= Date.now();
+        if (ended && !new URLSearchParams(location.search).has("user"))
+          document.documentElement.dataset.session = "ended";
+      } catch {}
+    </script>
+    <style>
+      [data-session="ended"] [inert][style*="contents"] {
+        visibility: hidden;
+      }
+      [data-session="ended"] [inert][style*="contents"]::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        visibility: visible;
+        background: url("/ui/assets/brand/mark-96.webp") center / 64px no-repeat;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

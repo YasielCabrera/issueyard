@@ -133,7 +133,7 @@ export function TransferDialog(props: {
 }) {
   const client = useReactorClient() as Writer | undefined;
   const [ids, setIds] = useState<string[]>();
-  const [target, setTarget] = useState<string>(NONE);
+  const [chosen, setChosen] = useState<string>();
   const [progress, setProgress] = useState<number>();
   const [result, setResult] = useState<TransferResult>();
   const offered = props.cycles
@@ -145,9 +145,9 @@ export function TransferDialog(props: {
   const earliestUpcoming = offered.find(
     (c) => stateIn(c, props.today) === "UPCOMING",
   );
+  const target = chosen ?? earliestUpcoming?.id ?? NONE;
 
   useEffect(() => {
-    setTarget(earliestUpcoming?.id ?? NONE);
     void props.api
       ?.unfinishedIssueIds(props.projectId, props.source.id)
       .then(setIds);
@@ -196,7 +196,7 @@ export function TransferDialog(props: {
             id="transfer-target"
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
             value={target}
-            onChange={(event) => setTarget(event.target.value)}
+            onChange={(event) => setChosen(event.target.value)}
           >
             {offered.map((c) => (
               <option key={c.id} value={c.id}>

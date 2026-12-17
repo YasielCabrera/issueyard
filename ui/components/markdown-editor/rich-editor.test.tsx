@@ -14,7 +14,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { Window as HappyWindow } from "happy-dom";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { issueKey } from "../../lib/workspace.js";
 import type { MarkdownContext } from "../../screens/issue/markdown.js";
@@ -22,7 +22,7 @@ import type { MentionCandidate } from "../../screens/issue/mention-picker.js";
 import { project, issue } from "../../screens/testing/documents.js";
 import { t } from "../../strings/index.js";
 import { MarkdownField } from "./markdown-field.js";
-import { after } from "./testing.js";
+import { after, typeAtEnd } from "./testing.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
   ...(await orig<object>()),
@@ -585,5 +585,30 @@ describe("what Write mode keeps out of a block", () => {
     expect(onChange).toHaveBeenLastCalledWith(
       "Intro.\n\n[d]: https://example.com\n\nEnd.\n\nSee [the docs][d] here.\n",
     );
+  });
+});
+
+describe("an editor the login page covered", () => {
+  it("shows the typed text again and goes on saving it", async () => {
+    const onChange = vi.fn();
+    const at = (mode: "hidden" | "visible") => (
+      <Activity mode={mode}>
+        <Field value={"First line\n"} onChange={onChange} />
+      </Activity>
+    );
+    const view = render(at("visible"));
+    const box = () => screen.getByRole("textbox", { name: "Body" });
+    typeAtEnd(box(), " typed");
+    expect(onChange).toHaveBeenLastCalledWith("First line typed\n");
+
+    view.rerender(at("hidden"));
+    // Tiptap destroys the editor a moment after its effects stop.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    onChange.mockClear();
+    view.rerender(at("visible"));
+    await waitFor(() => expect(box().textContent).toBe("First line typed"));
+    expect(onChange).not.toHaveBeenCalled();
+    typeAtEnd(box(), " more");
+    expect(onChange).toHaveBeenLastCalledWith("First line typed more\n");
   });
 });
