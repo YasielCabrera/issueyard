@@ -36,8 +36,8 @@ Open http://localhost:6879.
 
 Agents reach Issueyard through `issueyard-mcp`, a local MCP server. It isn't on npm: the desktop app carries it, and a checkout runs it with `node packages/mcp-bridge/bin.mjs`. Every agent key needs your approval in Issueyard, a matching fingerprint and a Renown delegation.
 
-- **Claude Code on this computer:** in the desktop app, open **Settings → Your agents → Authorize agent**, pick the workspaces, and click **Connect Claude Code on this computer**. Approve the key in Renown when it opens. The app pairs the agent and adds it to Claude Code.
-- **From the app:** pick the workspaces under **Authorize agent** and copy the command it shows, which carries the pairing code. Run it where the agent runs. Add `--install claude`, `--install codex` or `--install cursor` to add the server to that client.
+- **Claude Code on this computer:** in the desktop app, open **Settings → Your agents → Pair agent**, choose **Claude Code on this computer**, pick the workspaces, and click **Connect**. Approve the key in Renown when it opens. The app pairs the agent and adds it to Claude Code.
+- **From the app:** under **Pair agent**, choose **Use a pairing code**, then **Create one**. Pick the workspaces and copy the command it shows, which carries the pairing code. Run it where the agent runs. Add `--install claude`, `--install codex` or `--install cursor` to add the server to that client.
 - **From the terminal:** run the bridge without a code. It opens Issueyard with the code filled in, and finishes once you approve:
 
   ```sh

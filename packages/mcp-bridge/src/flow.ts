@@ -72,7 +72,7 @@ export function approveHint(
     return `Approve the request in Issueyard on ${started.host}.`;
   return started.link
     ? `Open this link to approve the agent in Issueyard: ${started.link}`
-    : `Open Issueyard, go to Settings → Your agents → Authorize agent → I have a pairing code, and enter ${started.code}.`;
+    : `Open Issueyard, go to Settings → Your agents → Pair agent → Use a pairing code, and enter ${started.code}.`;
 }
 
 /** Opens a link in the default browser or app; a failure leaves the printed link. */

@@ -7,7 +7,6 @@ import { ChevronRight, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button.js";
-import { Checkbox } from "../../../components/ui/checkbox.js";
 import {
   Dialog,
   DialogContent,
@@ -24,22 +23,29 @@ import { useAccount } from "../../../shell/account-menu.js";
 import { formatDate, t } from "../../../strings/index.js";
 import { permission, showNotification } from "../../inbox/desktop.js";
 import {
-  DEFAULT_KEY_DAYS,
+  AccessFields,
+  accessErrors,
+  chosenGrants,
+  startingAccess,
+  type AccessChoice,
+} from "./access-fields.js";
+import { announceAgentRequest } from "./agent-request-events.js";
+import {
   httpAgentsApi,
   type AgentGrant,
   type AgentsApi,
   type GrantableWorkspace,
   type IncomingPairing,
-  type KeyDays,
 } from "./api.js";
 import { approveAgent } from "./approve-agent.js";
+import { keyDaysLabel } from "./grant-controls.js";
 import {
-  GrantControls,
-  KeyDaysPicker,
-  approvingText,
-  keyDaysLabel,
-  newGrant,
-} from "./my-agents.js";
+  accessLabel,
+  inOrder,
+  postsToGitHub,
+  projectsLabel,
+} from "./grants.js";
+import { approvingText } from "./use-pairing.js";
 
 const POLL_MS = 3000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -153,23 +159,17 @@ const deviceLine = (request: IncomingPairing) =>
     os: osName(request.device.os),
   });
 
-function grantSummary(grant: AgentGrant): string {
-  return t("agentRequest.grant", {
-    access:
-      grant.access === "issues"
-        ? t("settings.agents.access.issues")
-        : t("settings.agents.access.readOnly"),
-    projects:
-      grant.projectIds === null
-        ? t("settings.agents.projects.all")
-        : t("settings.agents.projects.some", {
-            count: grant.projectIds.length,
-          }),
-    github: grant.mayPostToGitHub
+const grantSummary = (
+  grant: AgentGrant,
+  projects: GrantableWorkspace["projects"],
+) =>
+  t("agentRequest.grant", {
+    access: accessLabel(grant.access),
+    projects: projectsLabel(grant.projectIds, projects),
+    github: postsToGitHub(grant)
       ? t("agentRequest.githubOn")
       : t("agentRequest.githubOff"),
   });
-}
 
 function RequestDialog(props: {
   api: AgentsApi;
@@ -179,8 +179,7 @@ function RequestDialog(props: {
 }) {
   const { api, request } = props;
   const [workspaces, setWorkspaces] = useState<GrantableWorkspace[]>();
-  const [grants, setGrants] = useState<Map<string, AgentGrant>>(new Map());
-  const [days, setDays] = useState<KeyDays | null>(DEFAULT_KEY_DAYS);
+  const [access, setAccess] = useState<AccessChoice>(() => startingAccess([]));
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [waitingFor, setWaitingFor] = useState<RenownPage["key"]>("agent");
@@ -196,14 +195,9 @@ function RequestDialog(props: {
     api.mine().then(
       (mine) => {
         if (!current) return;
-        setWorkspaces(mine.workspaces);
-        setGrants(
-          new Map(
-            mine.workspaces
-              .filter((workspace) => workspace.role === "owner")
-              .map((workspace) => [workspace.id, newGrant(workspace.id)]),
-          ),
-        );
+        const { workspaces } = inOrder(mine);
+        setWorkspaces(workspaces);
+        setAccess(startingAccess(workspaces));
       },
       (failure: Error) =>
         current && setError(errorSentence(errorCodeOf(failure))),
@@ -213,13 +207,13 @@ function RequestDialog(props: {
     };
   }, [api]);
 
-  const chosen = (workspaces ?? []).flatMap((workspace) => {
-    const grant = grants.get(workspace.id);
-    return grant ? [{ workspace, grant }] : [];
-  });
+  useEffect(() => announceAgentRequest("opened"), []);
+
+  const { days } = access;
+  const grants = chosenGrants(access, workspaces ?? []);
 
   async function approve() {
-    if (days === null || chosen.length === 0) return;
+    if (days === null || grants.length === 0) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -233,11 +227,12 @@ function RequestDialog(props: {
           did: state.did,
           days,
           fingerprint: request.fingerprint,
-          grants: chosen.map((entry) => entry.grant),
+          grants,
         },
         { onPage: (page) => setWaitingFor(page.key) },
       );
       toast(t("settings.agents.approved", { label: request.label }));
+      announceAgentRequest("approved");
       props.onDone();
     } catch (failure) {
       setBusy(false);
@@ -272,9 +267,9 @@ function RequestDialog(props: {
         if (!open && !busy) props.onDone();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="pe-6 leading-snug wrap-anywhere">
             {t("agentRequest.title", { label: request.label })}
           </DialogTitle>
           <DialogDescription asChild>
@@ -297,95 +292,66 @@ function RequestDialog(props: {
             </div>
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
-          {workspaces === undefined ? null : changing ? (
-            <>
-              {workspaces.map((workspace) => {
-                const grant = grants.get(workspace.id);
-                return (
-                  <div
-                    key={workspace.id}
-                    role="group"
-                    aria-label={workspace.name}
-                    className="flex flex-wrap items-center gap-3 py-1"
-                  >
-                    <label className="flex min-w-0 flex-1 items-center gap-2">
-                      <Checkbox
-                        aria-label={workspace.name}
-                        checked={grant !== undefined}
-                        onCheckedChange={(checked) => {
-                          const next = new Map(grants);
-                          if (checked === true)
-                            next.set(workspace.id, newGrant(workspace.id));
-                          else next.delete(workspace.id);
-                          setGrants(next);
-                        }}
-                      />
-                      <span className="truncate">{workspace.name}</span>
-                    </label>
-                    {grant && (
-                      <GrantControls
-                        grant={grant}
-                        projects={workspace.projects}
-                        onChange={(next) =>
-                          setGrants(new Map(grants).set(next.workspaceId, next))
-                        }
-                      />
-                    )}
-                  </div>
+        {workspaces && changing && (
+          <div className="flex min-w-0 flex-col gap-4">
+            <AccessFields
+              workspaces={workspaces}
+              value={access}
+              onChange={setAccess}
+              errors={accessErrors(access)}
+            />
+          </div>
+        )}
+        {workspaces && !changing && (
+          <div className="flex min-w-0 flex-col gap-2 rounded-lg border p-4 text-sm">
+            {grants.length === 0 ? (
+              <p className="text-muted-foreground">
+                {t("agentRequest.noWorkspace")}
+              </p>
+            ) : (
+              grants.map((grant) => {
+                const workspace = workspaces.find(
+                  (entry) => entry.id === grant.workspaceId,
                 );
-              })}
-              <div className="flex flex-col gap-1 pt-2">
-                <span>{t("settings.agents.keyDays")}</span>
-                <KeyDaysPicker days={days} onChange={setDays} />
-              </div>
-            </>
-          ) : (
-            <>
-              {chosen.length === 0 ? (
-                <p className="text-muted-foreground">
-                  {t("agentRequest.noWorkspace")}
-                </p>
-              ) : (
-                chosen.map(({ workspace, grant }) => (
-                  <p key={workspace.id}>
-                    {workspace.name}{" "}
+                return (
+                  <p key={grant.workspaceId} className="wrap-anywhere">
+                    {workspace?.name}{" "}
                     <span className="text-muted-foreground">
-                      {grantSummary(grant)}
+                      {grantSummary(grant, workspace?.projects ?? [])}
                     </span>
                   </p>
-                ))
-              )}
-              {days !== null && until && (
-                <p className="text-muted-foreground">
-                  {t("agentRequest.days", {
-                    days: keyDaysLabel(days),
-                    date: until,
-                  })}
-                </p>
-              )}
-              <div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="-ms-2"
-                  onClick={() => setChanging(true)}
-                >
-                  {t("agentRequest.changeAccess")}
-                  <ChevronRight aria-hidden />
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+                );
+              })
+            )}
+            {days !== null && until && (
+              <p className="text-muted-foreground">
+                {t("agentRequest.days", {
+                  days: keyDaysLabel(days),
+                  date: until,
+                })}
+              </p>
+            )}
+            <div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="-ms-2"
+                onClick={() => setChanging(true)}
+              >
+                {t("agentRequest.changeAccess")}
+                <ChevronRight aria-hidden />
+              </Button>
+            </div>
+          </div>
+        )}
         {busy && (
           <p role="status" className="text-sm">
             {approvingText(waitingFor)}
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-destructive-text">
             {error}
           </p>
         )}
@@ -403,7 +369,7 @@ function RequestDialog(props: {
             disabled={
               busy ||
               workspaces === undefined ||
-              chosen.length === 0 ||
+              grants.length === 0 ||
               days === null
             }
             onClick={() => void approve()}

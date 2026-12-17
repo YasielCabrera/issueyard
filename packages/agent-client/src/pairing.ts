@@ -127,7 +127,7 @@ export async function startPairing(
     error:
       body.error ??
       (response.status === 404
-        ? "This server's Issueyard is too old to start a pairing from here. Update it, or open Settings → Your agents → Authorize agent and run the command it shows."
+        ? "This server's Issueyard is too old to start a pairing from here. Update it, or open Settings → Your agents in it and run the pairing command it shows."
         : `The server answered ${response.status}.`),
   };
 }

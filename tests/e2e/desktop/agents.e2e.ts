@@ -97,17 +97,22 @@ test(
         t("settings.agents.description"),
       );
       await expect(
-        page.getByRole("button", { name: t("settings.agents.authorize") }),
+        page.getByRole("button", { name: t("settings.agents.pair") }),
       ).toHaveCount(0);
 
       await page.goto("/acme/settings/my-agents");
       await page
-        .getByRole("button", { name: t("settings.agents.authorize") })
+        .getByRole("button", { name: t("settings.agents.pair") })
         .click();
-      await page.getByLabel(t("settings.agents.label")).fill(LABEL);
-      await page
-        .getByRole("button", { name: t("settings.myAgents.owned") })
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByRole("button", { name: t("settings.agents.pairCode") })
         .click();
+      await dialog
+        .getByRole("button", { name: t("settings.agents.pairNoCode.create") })
+        .click();
+      await dialog.getByLabel(t("settings.agents.label")).fill(LABEL);
+      // Every workspace the member owns is picked already.
       await expect(page.getByRole("checkbox", { name: "Acme" })).toBeChecked();
       await expect(page.getByRole("checkbox", { name: "Beta" })).toBeChecked();
       const acmeProjects = page
@@ -126,13 +131,13 @@ test(
           name: t("settings.agents.keyDays.days", { count: 90 }),
         })
         .click();
-      await expect(
-        page.getByRole("button", { name: t("settings.agents.create") }),
-      ).toBeEnabled();
       await page.mouse.move(0, 0);
-      await page.screenshot({ path: path.join(SCREENS, "authorize-form.png") });
+      await page.screenshot({
+        path: path.join(SCREENS, "pair-form.png"),
+        animations: "disabled",
+      });
       await page
-        .getByRole("button", { name: t("settings.agents.create") })
+        .getByRole("button", { name: t("settings.agents.continue") })
         .click();
       const code = (await page.getByTestId("pairing-code").textContent())!;
       await page
@@ -145,7 +150,7 @@ test(
       const bridge = pair(desktop.stack.switchboardUrl, code.trim(), configDir);
       try {
         const fingerprint = await bridge.fingerprint;
-        await expect(page.getByRole("main")).toContainText(
+        await expect(dialog).toContainText(
           t("settings.agents.request", {
             label: LABEL,
             fingerprint,
@@ -168,12 +173,17 @@ test(
           renownTab.getByRole("heading", { name: "Approved" }),
         ).toBeVisible();
         await renownTab.close();
-        await expect(page.getByRole("main")).toContainText(
+        await expect(dialog).toContainText(
           t("settings.agents.approved", { label: LABEL }),
         );
+        await dialog
+          .getByRole("button", { name: t("settings.agents.renewDone") })
+          .click();
         // Renown signed the key for the 90 days the form asked for.
+        await page.getByRole("button", { name: LABEL }).click();
         await expect(page.getByRole("main")).toContainText(
-          t("settings.agents.expires", {
+          t("settings.myAgents.keyExpires", {
+            fingerprint,
             when: formatDate(
               new Date(Date.now() + 90 * 86_400_000),
               new Date(),
@@ -227,6 +237,7 @@ test(
 
       await page.reload();
       const agent = page.getByRole("group", { name: LABEL });
+      await agent.getByRole("button", { name: LABEL }).click();
       const pairedProjects = agent
         .getByRole("group", { name: "Acme" })
         .getByRole("button", { name: t("settings.agents.projects") });
@@ -274,11 +285,21 @@ test(
 
       // Removed from Acme, it stops there and keeps working in Beta.
       await agent
-        .getByRole("group", { name: "Acme" })
-        .getByRole("button", { name: t("settings.myAgents.remove") })
+        .getByRole("button", {
+          name: t("settings.myAgents.more", { workspace: "Acme" }),
+        })
         .click();
-      await expect(agent.getByRole("group", { name: "Acme" })).toContainText(
-        t("settings.myAgents.removed"),
+      await page
+        .getByRole("menuitem", { name: t("settings.myAgents.remove") })
+        .click();
+      await page
+        .getByRole("dialog", {
+          name: t("settings.myAgents.removeTitle", { workspace: "Acme" }),
+        })
+        .getByRole("button", { name: t("settings.myAgents.removeConfirm") })
+        .click();
+      await expect(agent).toContainText(
+        t("settings.myAgents.removedFrom", { workspaces: "Acme" }),
       );
       await expect(async () => {
         const after = await acme.callTool("iy_workspace_get", {});

@@ -8,22 +8,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu.js";
+import { cn } from "../../../lib/utils.js";
 import { t } from "../../../strings/index.js";
 import type { GrantableWorkspace } from "./api.js";
+import { QUIET } from "./grant-controls.js";
+import { projectsLabel } from "./grants.js";
+import { matches, MenuSearch, searches } from "./menu-search.js";
 
 type Projects = GrantableWorkspace["projects"];
 
 /** Null for every project, current and future. */
 export type ProjectScope = string[] | null;
-
-function scopeLabel(scope: ProjectScope, projects: Projects): string {
-  if (!scope) return t("settings.agents.projects.all");
-  if (scope.length === 1) {
-    const only = projects.find((project) => project.id === scope[0]);
-    if (only) return only.name;
-  }
-  return t("settings.agents.projects.some", { count: scope.length });
-}
 
 function toggled(scope: ProjectScope, id: string, projects: Projects) {
   const chosen = new Set(scope ?? []);
@@ -53,16 +48,23 @@ export function ProjectsPicker(props: {
   value: ProjectScope;
   projects: Projects;
   onChange: (scope: ProjectScope) => void;
+  className?: string;
 }) {
   const [draft, setDraft] = useState<ProjectScope>(props.value);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const shown = open ? draft : props.value;
+  const listed = props.projects.filter((project) =>
+    matches(query, project.name, project.key),
+  );
   return (
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
-        if (next) setDraft(props.value);
-        else if (!sameScope(draft, props.value)) props.onChange(draft);
+        if (next) {
+          setDraft(props.value);
+          setQuery("");
+        } else if (!sameScope(draft, props.value)) props.onChange(draft);
         setOpen(next);
       }}
     >
@@ -72,13 +74,22 @@ export function ProjectsPicker(props: {
           variant="outline"
           size="sm"
           aria-label={t("settings.agents.projects")}
-          className="w-36 justify-between font-normal"
+          className={cn("justify-between", QUIET, props.className)}
         >
-          <span className="truncate">{scopeLabel(shown, props.projects)}</span>
+          <span className="truncate">
+            {projectsLabel(shown, props.projects)}
+          </span>
           <ChevronDownIcon className="size-4 opacity-50" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
+      <DropdownMenuContent align="start" collisionPadding={8} className="w-64">
+        {searches(props.projects.length) && (
+          <MenuSearch
+            query={query}
+            onChange={setQuery}
+            empty={listed.length === 0}
+          />
+        )}
         <DropdownMenuCheckboxItem
           checked={draft === null}
           onSelect={(event) => {
@@ -86,10 +97,15 @@ export function ProjectsPicker(props: {
             setDraft(null);
           }}
         >
-          {t("settings.agents.projects.all")}
+          <span className="flex flex-col">
+            {t("settings.agents.projects.all")}
+            <span className="text-xs text-muted-foreground">
+              {t("settings.agents.projects.allHint")}
+            </span>
+          </span>
         </DropdownMenuCheckboxItem>
-        {props.projects.length > 0 && <DropdownMenuSeparator />}
-        {props.projects.map((project) => (
+        {listed.length > 0 && <DropdownMenuSeparator />}
+        {listed.map((project) => (
           <DropdownMenuCheckboxItem
             key={project.id}
             checked={draft?.includes(project.id) ?? false}

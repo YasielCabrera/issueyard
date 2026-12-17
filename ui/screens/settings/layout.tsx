@@ -105,7 +105,7 @@ export function SettingsPage(props: {
       className="mx-auto w-full max-w-3xl px-8 py-10"
     >
       {props.banner}
-      <header className="mb-10 flex items-start gap-4">
+      <header className="mb-10 flex flex-wrap items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {props.scope && <ScopeChip scope={props.scope} />}
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -113,7 +113,9 @@ export function SettingsPage(props: {
           </h1>
           <p className="text-sm text-muted-foreground">{props.description}</p>
         </div>
-        {props.save && <SaveNote state={props.save} />}
+        {props.save && (
+          <SaveNote state={props.save} besideAction={!!props.action} />
+        )}
         {props.action}
       </header>
       <div className="flex flex-col gap-10">{props.children}</div>
@@ -121,16 +123,17 @@ export function SettingsPage(props: {
   );
 }
 
-function SaveNote(props: { state: SaveState }) {
+function SaveNote(props: { state: SaveState; besideAction: boolean }) {
   const { state } = props;
   if (state.kind === "idle") return null;
   if (state.kind === "failed") {
     return (
       <p
         role="alert"
-        className="flex items-center gap-2 text-xs text-destructive-text"
+        // Its own row: beside the title, a long sentence would squeeze it.
+        className="order-last flex basis-full items-center gap-2 text-xs text-destructive-text"
       >
-        <TriangleAlert aria-hidden className="size-3.5" />
+        <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
         {errorSentence(state.code)}
         <Button size="sm" variant="ghost" onClick={state.retry}>
           {t("settings.retry")}
@@ -141,7 +144,10 @@ function SaveNote(props: { state: SaveState }) {
   return (
     <p
       role="status"
-      className="flex items-center gap-1.5 text-xs text-muted-foreground"
+      className={cn(
+        "flex items-center gap-1.5 text-xs text-muted-foreground",
+        props.besideAction && "min-h-9",
+      )}
     >
       {state.kind === "saving" ? (
         <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
