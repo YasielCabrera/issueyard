@@ -16,7 +16,7 @@ export const agentStrings = {
   "settings.agents.projects.some": "{count} projects",
   "settings.agents.keyDays": "Key valid for",
   "settings.agents.keyDaysHint":
-    "Renown signs the agent's key for this long. Renew it before it ends.",
+    "Renown signs the agent's key for this long. Renew it here when it ends.",
   "settings.agents.keyDays.day": "1 day",
   "settings.agents.keyDays.days": "{count} days",
   "settings.agents.keyDays.year": "1 year",
@@ -71,6 +71,8 @@ export const agentStrings = {
   "settings.agents.approve": "Approve",
   "settings.agents.approving":
     "Approve the key in Renown, then come back here…",
+  "settings.agents.approvingServer":
+    "Issueyard's own key on this computer has expired. Approve it in Renown first…",
   "settings.agents.reject": "Reject",
   "settings.agents.approved": "{label} can now act for you.",
   "settings.agents.rejected": "The pairing was rejected.",
@@ -80,8 +82,25 @@ export const agentStrings = {
   "settings.agents.lastUsed": "Last call {when}",
   "settings.agents.neverUsed": "No call yet",
   "settings.agents.expires": "Expires {when}",
+  "settings.agents.ended": "Expired {when}",
   "settings.agents.revoked": "Revoked",
   "settings.agents.renew": "Renew",
+  "settings.agents.renewTitle": "Renew {label}",
+  "settings.agents.renewStarting": "Renewing the key…",
+  "settings.agents.renewInRenown":
+    "Approve the agent's key on the Renown page that opened. The renewal then finishes on its own.",
+  "settings.agents.renewServer":
+    "Issueyard's own key on this computer has expired too. Approve it first on the Renown page that opened. The renewal then continues on its own.",
+  "settings.agents.renewedUntil": "Renewed. It can act for you until {when}.",
+  "settings.agents.renewDone": "Done",
+  "settings.agents.renewFailed": "The agent wasn't renewed",
+  "settings.agents.renewFailed.text":
+    "Try again. If it keeps failing, restart Issueyard.",
+  "settings.agents.openRenown": "Open Renown again",
+  "settings.agents.renownTimedOut":
+    "Nobody approved the key in Renown in time. Try again.",
+  "settings.agents.otherWallet":
+    "The key was approved with another wallet. Try again with the wallet you signed in with.",
   "settings.agents.revoke": "Revoke",
 
   "settings.myAgents.description":

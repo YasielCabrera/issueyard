@@ -1296,6 +1296,16 @@
       }
     },
     {
+      "code": "SERVER_SIGNED_OUT",
+      "raisedBy": ["every mutation the Switchboard signs as the bot"],
+      "sentence": {
+        "en": "This server's approval in Renown has ended. Its owner has to approve it again."
+      },
+      "mcp": {
+        "code": "unavailable"
+      }
+    },
+    {
       "code": "NOT_HOME",
       "raisedBy": ["every field of the index subgraph"],
       "sentence": {

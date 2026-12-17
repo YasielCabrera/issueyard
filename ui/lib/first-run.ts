@@ -117,7 +117,7 @@ export function rememberClaim(switchboardOrigin: string, address: string) {
 
 export type HostKeyResult =
   /** The local Switchboard's key may sign as the user. */
-  | { kind: "delegated" }
+  | { kind: "delegated"; expiresAt: string | undefined }
   /** Waiting for the user to approve the key on Renown at `approveUrl`. */
   | { kind: "pending"; approveUrl: string }
   /** No approval under way. */
@@ -158,6 +158,7 @@ export async function hostKey(
         approveUrl?: string;
         reason?: "timed-out" | "wrong-address" | "failed";
         address?: string;
+        expiresAt?: string;
         error?: { code?: string };
       }
     | undefined;
@@ -169,7 +170,7 @@ export async function hostKey(
   }
   switch (body.state) {
     case "delegated":
-      return { kind: "delegated" };
+      return { kind: "delegated", expiresAt: body.expiresAt };
     case "pending":
       return { kind: "pending", approveUrl: body.approveUrl ?? "" };
     case "unfinished":

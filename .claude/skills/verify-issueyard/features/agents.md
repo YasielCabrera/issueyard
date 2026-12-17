@@ -6,6 +6,7 @@ A user pairs an MCP agent with their account from Your agents: they pick the wor
 
 - `agents-authorize` fills the Authorize agent form and creates a pairing code with its pair command.
 - `agents-approve` matches the fingerprint the command printed and approves the agent on Renown.
+- `agents-renew` renews an expired agent from its Renew button and a dialog that follows the approval in Renown, and approves the Switchboard's own key first when that expired too (`tests/e2e/desktop/agent-renew.e2e.ts`).
 - `agents-projects` limits the agent to chosen projects in a workspace and widens it to all projects.
 - `agents-access` sets one workspace to read-only while another keeps write access.
 - `agents-remove` removes the agent from one workspace, where it stops, while the other keeps working.

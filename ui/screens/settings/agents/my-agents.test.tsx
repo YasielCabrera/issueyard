@@ -94,7 +94,12 @@ function agent(overrides: Partial<MyAgent> = {}): MyAgent {
 }
 
 /** A Switchboard that keeps the member's agents and applies grants and revocations to them. */
-function fakeApi(initial: MyAgents, states: PairingState[] = []) {
+function fakeApi(
+  initial: MyAgents,
+  states: PairingState[] = [],
+  held: { serverSignedOut?: boolean; delegated?: boolean } = {},
+) {
+  let { serverSignedOut = false, delegated = false } = held;
   const data: MyAgents = structuredClone(initial);
   const calls: string[] = [];
   const api = {
@@ -118,15 +123,36 @@ function fakeApi(initial: MyAgents, states: PairingState[] = []) {
       calls.push(`reject ${pairingId}`);
       return Promise.resolve();
     }),
-    delegate: vi.fn<AgentsApi["delegate"]>((did, days) => {
+    delegate: vi.fn<AgentsApi["delegate"]>((did, days, watch) => {
       calls.push(`delegate ${did} ${days}d`);
+      watch?.onPage?.({
+        key: "agent",
+        reopen: () => void calls.push("reopen agent"),
+      });
+      delegated = true;
+      return Promise.resolve();
+    }),
+    approveServer: vi.fn<AgentsApi["approveServer"]>((watch) => {
+      calls.push("approve server");
+      watch?.onPage?.({ key: "server", reopen: () => undefined });
+      serverSignedOut = false;
       return Promise.resolve();
     }),
     approve: vi.fn<AgentsApi["approve"]>((input) => {
       calls.push(`approve ${input.fingerprint}`);
-      return input.fingerprint === DID.slice(-8)
-        ? Promise.resolve()
-        : Promise.reject(new IndexApiError("FINGERPRINT_MISMATCH", "mismatch"));
+      const code = serverSignedOut
+        ? "SERVER_SIGNED_OUT"
+        : input.fingerprint !== DID.slice(-8)
+          ? "FINGERPRINT_MISMATCH"
+          : delegated
+            ? undefined
+            : "DELEGATION_MISSING";
+      if (code) return Promise.reject(new IndexApiError(code, "refused"));
+      for (const entry of data.agents)
+        entry.expiresAt = new Date(
+          Date.parse(AT) + 30 * 24 * 60 * 60 * 1000,
+        ).toISOString();
+      return Promise.resolve();
     }),
     grant: vi.fn<AgentsApi["grant"]>((agentId, grant) => {
       const entry = data.agents.find((each) => each.id === agentId)!;
@@ -150,6 +176,18 @@ function fakeApi(initial: MyAgents, states: PairingState[] = []) {
     tailnet: () => Promise.reject(new IndexApiError("NOT_FOUND", "404")),
   } satisfies AgentsApi;
   return { api, calls };
+}
+
+/** Keeps Renown's page open until the returned function is called. */
+function holdDelegation(api: ReturnType<typeof fakeApi>["api"]) {
+  const delegate = api.delegate.getMockImplementation()!;
+  let finish = () => {};
+  const approved = new Promise<void>((resolve) => (finish = resolve));
+  api.delegate.mockImplementation(async (...args) => {
+    await delegate(...args);
+    await approved;
+  });
+  return finish;
 }
 
 function show(
@@ -362,8 +400,8 @@ describe("Account → Your agents", () => {
     ).toBeTruthy();
     expect(calls).toEqual([
       "open",
-      `delegate ${DID} 1d`,
       "approve 00000000",
+      `approve ${DID.slice(-8)}`,
       `delegate ${DID} 1d`,
       `approve ${DID.slice(-8)}`,
     ]);
@@ -599,65 +637,147 @@ describe("Account → Your agents", () => {
     expect(await screen.findByRole("group", { name: "Gamma" })).toBeTruthy();
   });
 
-  it("renews an agent in its last week without new grants", async () => {
-    const soon = new Date(
-      Date.parse(AT) + 3 * 24 * 60 * 60 * 1000,
-    ).toISOString();
+  const EXPIRED = new Date(Date.parse(AT) - 60_000).toISOString();
+  const renewButton = () =>
+    screen.findByRole("button", { name: t("settings.agents.renew") });
+  const renewed = { label: "Claude Code on alice-laptop" };
+
+  it("renews an expired agent with one click and Renown's approval", async () => {
     const { api, calls } = fakeApi({
       workspaces: [ACME, BETA],
-      agents: [agent({ expiresAt: soon })],
+      agents: [agent({ expiresAt: EXPIRED })],
     });
+    const finish = holdDelegation(api);
     show(api);
-    await userEvent.click(
-      await screen.findByRole("button", { name: t("settings.agents.renew") }),
-    );
-    expect(
-      await screen.findByText(
-        t("settings.agents.request", {
-          label: "Claude Code on alice-laptop",
-          fingerprint: DID.slice(-8),
-          workspaces: "Acme and Beta",
-        }),
-      ),
-    ).toBeTruthy();
-    const approve = screen.getByRole("button", {
-      name: t("settings.agents.approve"),
+    await userEvent.click(await renewButton());
+    const dialog = await screen.findByRole("dialog", {
+      name: t("settings.agents.renewTitle", renewed),
     });
-    await pick(
-      screen.getByRole("combobox", { name: t("settings.agents.keyDays") }),
-      t("settings.agents.keyDays.custom"),
-    );
-    const count = screen.getByLabelText(t("settings.agents.keyDays.count"));
-    expect(approve.hasAttribute("disabled")).toBe(true);
-    await userEvent.type(count, "400");
-    expect(approve.hasAttribute("disabled")).toBe(true);
-    await userEvent.clear(count);
-    await userEvent.type(count, "45");
-    await userEvent.click(approve);
     expect(
-      await screen.findByText(
-        t("settings.agents.approved", { label: "Claude Code on alice-laptop" }),
+      await within(dialog).findByText(t("settings.agents.renewInRenown")),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox", { hidden: true })).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("settings.agents.openRenown"),
+      }),
+    );
+    expect(calls.at(-1)).toBe("reopen agent");
+
+    finish();
+    expect(
+      await within(dialog).findByText(
+        t("settings.agents.renewedUntil", { when: "Dec 31" }),
+        {},
+        { timeout: 3000 },
       ),
     ).toBeTruthy();
     expect(api.open).toHaveBeenCalledWith({ agentId: "agent-1" });
+    expect(calls.filter((call) => !call.startsWith("reopen"))).toEqual([
+      "open",
+      `approve ${DID.slice(-8)}`,
+      `delegate ${DID} 30d`,
+      `approve ${DID.slice(-8)}`,
+    ]);
     expect(api.approve).toHaveBeenCalledWith({
       pairingId: "p1",
       fingerprint: DID.slice(-8),
     });
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("settings.agents.renewDone"),
+      }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("settings.agents.renew") }),
+    ).toBeNull();
+  });
+
+  it("approves the server's own key first when that expired too", async () => {
+    const { api, calls } = fakeApi(
+      { workspaces: [ACME], agents: [agent({ expiresAt: EXPIRED })] },
+      [],
+      { serverSignedOut: true },
+    );
+    show(api);
+    await userEvent.click(await renewButton());
+    expect(
+      await screen.findByRole("button", {
+        name: t("settings.agents.renewDone"),
+      }),
+    ).toBeTruthy();
     expect(calls).toEqual([
       "open",
-      `delegate ${DID} 45d`,
+      `approve ${DID.slice(-8)}`,
+      "approve server",
+      `approve ${DID.slice(-8)}`,
+      `delegate ${DID} 30d`,
       `approve ${DID.slice(-8)}`,
     ]);
   });
 
-  it("offers Renew only in the last week", async () => {
-    const later = new Date(
-      Date.parse(AT) + 30 * 24 * 60 * 60 * 1000,
-    ).toISOString();
+  it("asks Renown for nothing when it already holds the approval", async () => {
+    const { api, calls } = fakeApi(
+      { workspaces: [ACME], agents: [agent({ expiresAt: EXPIRED })] },
+      [],
+      { delegated: true },
+    );
+    show(api);
+    await userEvent.click(await renewButton());
+    await screen.findByRole("button", {
+      name: t("settings.agents.renewDone"),
+    });
+    expect(calls).toEqual(["open", `approve ${DID.slice(-8)}`]);
+  });
+
+  it("stops the renewal when the dialog closes", async () => {
+    const { api, calls } = fakeApi({
+      workspaces: [ACME],
+      agents: [agent({ expiresAt: EXPIRED })],
+    });
+    const finish = holdDelegation(api);
+    show(api);
+    await userEvent.click(await renewButton());
+    await screen.findByText(t("settings.agents.renewInRenown"));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.cancel") }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.approve).toHaveBeenCalledTimes(1);
+    expect(calls.filter((call) => call === "reject p1")).toHaveLength(1);
+  });
+
+  it("says why a renewal failed and tries again", async () => {
+    const { api } = fakeApi({
+      workspaces: [ACME],
+      agents: [agent({ expiresAt: EXPIRED })],
+    });
+    api.delegate.mockRejectedValueOnce(
+      new Error(t("settings.agents.renownTimedOut")),
+    );
+    show(api);
+    await userEvent.click(await renewButton());
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      t("settings.agents.renownTimedOut"),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: t("settings.agents.renewDone"),
+      }),
+    ).toBeTruthy();
+  });
+
+  it("offers Renew only once the key has expired", async () => {
+    const soon = new Date(Date.parse(AT) + 60_000).toISOString();
     const { api } = fakeApi({
       workspaces: [ACME, BETA],
-      agents: [agent({ expiresAt: later })],
+      agents: [agent({ expiresAt: soon })],
     });
     show(api);
     await screen.findByRole("button", {
@@ -809,6 +929,7 @@ describe("Account → Your agents", () => {
     });
     expect(calls).toEqual([
       "claim WXYZ2345AB",
+      `approve ${DID.slice(-8)}`,
       `delegate ${DID} 30d`,
       `approve ${DID.slice(-8)}`,
     ]);
@@ -930,6 +1051,7 @@ describe("Account → Your agents", () => {
     expect(shell.connectAgentResult).toHaveBeenCalledWith("run-1");
     expect(calls).toEqual([
       "open",
+      `approve ${DID.slice(-8)}`,
       `delegate ${DID} 30d`,
       `approve ${DID.slice(-8)}`,
     ]);

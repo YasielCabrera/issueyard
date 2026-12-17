@@ -26,7 +26,9 @@ import {
   errorSentence,
   explained,
   rawError,
+  reasonOf,
 } from "../../../lib/errors.js";
+import type { RenownPage } from "../../../lib/host-key.js";
 import { linkDomain } from "../../../lib/short-names.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
 import {
@@ -43,7 +45,9 @@ import {
   useSaveState,
 } from "../layout.js";
 import { AgentRow } from "./agent-row.js";
+import { approveAgent } from "./approve-agent.js";
 import { ProjectsPicker } from "./projects-picker.js";
+import { RenewAgentDialog } from "./renew-agent.js";
 import {
   DEFAULT_KEY_DAYS,
   KEY_DAYS_PRESETS,
@@ -61,7 +65,14 @@ import {
 } from "./api.js";
 
 const POLL_MS = 1000;
-const RENEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What to approve in Renown while an approval waits for it. */
+export const approvingText = (key: RenownPage["key"]) =>
+  t(
+    key === "server"
+      ? "settings.agents.approvingServer"
+      : "settings.agents.approving",
+  );
 
 const workspaceList = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -86,19 +97,18 @@ type Pairing =
       pairingId: string;
       label: string;
       names: string[];
-      /** None for a renewal, which keeps every live grant. */
-      grants?: AgentGrant[];
-      /** Null while a custom number of days isn't valid. */
-      days: KeyDays | null;
+      grants: AgentGrant[];
+      days: KeyDays;
       state: PairingState;
       typed: string;
       error?: string;
-      busy?: boolean;
+      /** Set while the approval runs: the key Renown is asked about. */
+      busy?: RenownPage["key"];
     }
   | {
       step: "connect";
       label: string;
-      stage: "starting" | "renown" | "finishing";
+      stage: "starting" | RenownPage["key"] | "finishing";
       pairingId?: string;
       fingerprint?: string;
     }
@@ -220,6 +230,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   const [data, setData] = useState<MyAgents>();
   const [loadError, setLoadError] = useState<ReturnType<typeof explained>>();
   const [pairing, setPairing] = useState<Pairing | null>(null);
+  const [renewingId, setRenewingId] = useState<string>();
   const [offline, setOffline] = useState(false);
   const { state: saveState, save } = useSaveState();
   /** The app's bridge; undefined while the shell answers or outside the app. */
@@ -253,7 +264,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   }, [claimKey, onClaimHandled]);
 
   const refresh = useCallback(
-    () =>
+    async () =>
       api?.mine().then(
         (mine) => {
           setData(mine);
@@ -436,20 +447,28 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
         live,
       );
       if (!live()) return;
-      setPairing({
-        step: "connect",
-        label,
-        stage: "renown",
-        pairingId,
-        fingerprint: started.fingerprint,
-      });
-      await api.delegate(did, days);
-      if (!live()) return;
-      await api.approve({
-        pairingId,
-        fingerprint: started.fingerprint,
-        grants,
-      });
+      const waitFor = ({ key }: Pick<RenownPage, "key">) => {
+        if (live())
+          setPairing({
+            step: "connect",
+            label,
+            stage: key,
+            pairingId,
+            fingerprint: started.fingerprint,
+          });
+      };
+      waitFor({ key: "agent" });
+      await approveAgent(
+        api,
+        {
+          pairingId: opened.pairingId,
+          did,
+          days,
+          fingerprint: started.fingerprint,
+          grants,
+        },
+        { onPage: waitFor },
+      );
       approved = true;
       void refresh();
       setPairing({
@@ -487,43 +506,23 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
     }
   }
 
-  async function renew(agent: MyAgent) {
-    if (!api) return;
-    try {
-      const opened = await api.open({ agentId: agent.id });
-      setPairing({
-        step: "request",
-        pairingId: opened.pairingId,
-        label: agent.label,
-        names: agent.grants
-          .filter((grant) => grant.revokedAt === null)
-          .map((grant) => nameOf(grant.workspaceId)),
-        days: DEFAULT_KEY_DAYS,
-        state: {
-          status: "requested",
-          fingerprint: agent.appKey.slice(-8),
-          did: agent.appKey,
-        },
-        typed: agent.appKey.slice(-8),
-      });
-    } catch (error) {
-      setPairing({
-        step: "done",
-        message: errorSentence(errorCodeOf(error as Error)),
-      });
-    }
-  }
-
   async function approve(request: Extract<Pairing, { step: "request" }>) {
-    if (!api || !request.state.did || request.days === null) return;
-    setPairing({ ...request, busy: true, error: undefined });
+    if (!api || !request.state.did) return;
+    const waitFor = ({ key }: Pick<RenownPage, "key">) =>
+      setPairing({ ...request, busy: key, error: undefined });
+    waitFor({ key: "agent" });
     try {
-      await api.delegate(request.state.did, request.days);
-      await api.approve({
-        pairingId: request.pairingId,
-        fingerprint: request.typed.trim(),
-        ...(request.grants ? { grants: request.grants } : {}),
-      });
+      await approveAgent(
+        api,
+        {
+          pairingId: request.pairingId,
+          did: request.state.did,
+          days: request.days,
+          fingerprint: request.typed.trim(),
+          grants: request.grants,
+        },
+        { onPage: waitFor },
+      );
       setPairing({
         step: "done",
         message: t("settings.agents.approved", { label: request.label }),
@@ -534,11 +533,11 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
       if (code === "NETWORK") setOffline(true);
       setPairing({
         ...request,
-        busy: false,
+        busy: undefined,
         error:
           code === "NETWORK"
             ? t("settings.agents.offline")
-            : errorSentence(code),
+            : (reasonOf(error) ?? t("error.unknown")),
       });
     }
   }
@@ -557,6 +556,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   };
 
   const agents = data?.agents ?? [];
+  const renewing = agents.find((agent) => agent.id === renewingId);
   return (
     <SettingsPage
       scope="account"
@@ -690,17 +690,8 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                   {t("settings.agents.fingerprintHint")}
                 </span>
               </label>
-              {!pairing.grants && (
-                <div className="flex flex-col gap-1">
-                  <span>{t("settings.agents.keyDays")}</span>
-                  <KeyDaysPicker
-                    days={pairing.days}
-                    onChange={(days) => setPairing({ ...pairing, days })}
-                  />
-                </div>
-              )}
               {pairing.busy && (
-                <p role="status">{t("settings.agents.approving")}</p>
+                <p role="status">{approvingText(pairing.busy)}</p>
               )}
               {pairing.error && (
                 <p role="alert" className="text-destructive">
@@ -711,9 +702,8 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                 <Button
                   type="submit"
                   disabled={
-                    pairing.busy ||
-                    pairing.typed.trim().length !== 8 ||
-                    pairing.days === null
+                    pairing.busy !== undefined ||
+                    pairing.typed.trim().length !== 8
                   }
                 >
                   {t("settings.agents.approve")}
@@ -721,7 +711,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={pairing.busy}
+                  disabled={pairing.busy !== undefined}
                   onClick={() => {
                     void api?.reject(pairing.pairingId).catch(() => undefined);
                     setPairing({
@@ -740,9 +730,9 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
               <p role="status">
                 {pairing.stage === "starting"
                   ? t("settings.agents.connectStarting")
-                  : pairing.stage === "renown"
-                    ? t("settings.agents.approving")
-                    : t("settings.agents.connectFinishing")}
+                  : pairing.stage === "finishing"
+                    ? t("settings.agents.connectFinishing")
+                    : approvingText(pairing.stage)}
               </p>
               {pairing.fingerprint && (
                 <span className="font-mono text-xs text-muted-foreground">
@@ -853,7 +843,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
                 agent={agent}
                 workspaces={workspaces}
                 now={now()}
-                onRenew={() => void renew(agent)}
+                onRenew={() => setRenewingId(agent.id)}
                 onChange={(grant) => change(agent.id, grant)}
                 onRemove={(workspaceIds) => remove(agent.id, workspaceIds)}
               />
@@ -861,6 +851,15 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
           </ul>
         )}
       </SettingsGroup>
+      {api && renewing && (
+        <RenewAgentDialog
+          api={api}
+          agent={renewing}
+          now={now()}
+          onRenewed={refresh}
+          onClose={() => setRenewingId(undefined)}
+        />
+      )}
     </SettingsPage>
   );
 }
@@ -876,10 +875,9 @@ function AgentEntry(props: {
   const { agent, workspaces, now } = props;
   const live = agent.grants.filter((grant) => grant.revokedAt === null);
   const expires = agent.expiresAt ? Date.parse(agent.expiresAt) : undefined;
-  const renewable =
-    live.length > 0 &&
-    expires !== undefined &&
-    expires - now.getTime() <= RENEW_WINDOW_MS;
+  // Renown signs nothing new for a key while its last approval holds, so a
+  // renewal before the expiry would change nothing (docs/spikes/q08).
+  const ended = expires !== undefined && expires <= now.getTime();
   const addable = workspaces.filter(
     (workspace) =>
       !agent.grants.some((grant) => grant.workspaceId === workspace.id),
@@ -898,14 +896,14 @@ function AgentEntry(props: {
           ...(agent.client ? [agent.client] : []),
           ...(agent.expiresAt
             ? [
-                t("settings.agents.expires", {
+                t(ended ? "settings.agents.ended" : "settings.agents.expires", {
                   when: formatDate(agent.expiresAt, now),
                 }),
               ]
             : []),
         ]}
       >
-        {renewable && (
+        {live.length > 0 && ended && (
           <Button
             type="button"
             variant="outline"

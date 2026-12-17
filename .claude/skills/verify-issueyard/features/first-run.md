@@ -7,6 +7,7 @@ The first run takes a signed-out desktop from the first-run page through sign-in
 - `first-run-signed-out` sends a signed-out visitor to the first-run page with a Renown sign-in button.
 - `first-run-sign-in` signs in through Renown's redirect and returns to Connect.
 - `first-run-host-key` asks for the device key's approval on Renown, then shows the create-workspace form.
+- `host-key-lapse` asks the owner to approve the device's key again once its 7 days are over: a dialog at the start, a banner after Later (`tests/e2e/desktop/host-key-lapse.e2e.ts`; `lapseHostKey` in its fixture restarts a stack in that state).
 - `first-run-taken` tells a second account whose install this is and keeps the owner's claim.
 - `workspace-create` creates the first workspace from onboarding and opens its empty state.
 - `project-create` creates the first project from the empty state and more from Settings → Projects.

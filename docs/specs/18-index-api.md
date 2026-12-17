@@ -555,6 +555,7 @@ One convention for every field:
 | `RATE_LIMITED` | Over a rate limit of [14 §9](14-security.md#9-api-limits) | `retryAfter` (seconds) |
 | `QUERY_TIMEOUT` | The index query passed the 5 s statement timeout | — |
 | `NOT_OWNER` | The field needs the workspace's owner and this Switchboard replicates it | `ownerUrl` |
+| `SERVER_SIGNED_OUT` | The mutation needs the Switchboard to sign as the workspace's bot, and its own key has no valid Renown credential, so it is signed in as nobody ([15](15-deployment-and-operations.md#bot-identity)). On a desktop the app asks the owner to approve the key again, at its start and when they approve or renew an agent ([10](10-agent-api.md#expiry-and-revocation)) | — |
 | `NOT_HOME` | An account field was called on a Switchboard whose copy of the caller's account document names another home. A Switchboard with no account document for the caller answers `ACCOUNT_NOT_FOUND` instead | `homeUrl`, when this Switchboard was the account's home before a `changeHome` |
 | `CLIENT_TOO_OLD` | The `X-Issueyard-Client-Version` header is missing or below the server's minimum (`MIN_CLIENT_VERSION`, or `ISSUEYARD_MIN_CLIENT_VERSION` when set) ([15](15-deployment-and-operations.md#upgrades-and-version-skew)). Queries still answer; mutations are refused. | `minimumClientVersion` |
 

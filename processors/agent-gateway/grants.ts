@@ -35,12 +35,12 @@ export async function grantDenial(
   if (agent.revokedAt)
     return denied(
       "revoked",
-      "This agent was revoked. Ask the member to pair it again in Settings → Agents.",
+      "This agent was revoked. Ask the member to pair it again in Settings → Your agents.",
     );
   if (agent.expiresAt && Date.parse(agent.expiresAt) <= now.getTime())
     return denied(
       "expired",
-      "This agent's delegation expired. Renew it in Settings → Agents, then call again.",
+      "This agent's delegation expired. Renew it in Settings → Your agents, then call again.",
     );
   if (!(await deps.isMember(workspace, agent.onBehalfOf)))
     return denied(
