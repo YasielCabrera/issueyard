@@ -24,6 +24,7 @@ function fakeApi() {
     pairing: unused,
     reject: unused,
     delegate: unused,
+    approveServer: unused,
     approve: unused,
     grant: unused,
     revoke,

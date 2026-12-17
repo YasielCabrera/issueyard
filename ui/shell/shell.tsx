@@ -12,6 +12,7 @@ import { TooltipProvider } from "../components/ui/tooltip.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { CredentialBanner } from "./credential-banner.js";
 import { Header } from "./header.js";
+import { HostKeyNotice } from "./host-key-notice.js";
 import { NameGate } from "./name-gate.js";
 import { PairAgentArrival } from "./pair-agent-arrival.js";
 import { RememberAccount } from "./session-gate.js";
@@ -51,7 +52,9 @@ export function Shell(props: { children: ReactNode }) {
               >
                 <Header />
                 <UpdateRequired />
-                <CredentialBanner />
+                <HostKeyNotice>
+                  <CredentialBanner />
+                </HostKeyNotice>
                 <main className="relative min-h-0 flex-1">
                   {props.children}
                 </main>

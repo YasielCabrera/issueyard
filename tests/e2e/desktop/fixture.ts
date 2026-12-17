@@ -5,7 +5,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import {
   buildDesktopStack,
   type DesktopStack,
@@ -28,6 +29,20 @@ export const ACCOUNTS = {
   intruder: {},
 } as const;
 export type AccountName = keyof typeof ACCOUNTS;
+
+/**
+ * Restarts the stack as a start finds it once the host key's 7 days are over:
+ * Renown no longer answers for the key, and the SDK has logged it out. Returns
+ * the key.
+ */
+export async function lapseHostKey(desktop: Desktop): Promise<string> {
+  const { address, appKey } = desktop.renown.consoleApprovals[0];
+  await desktop.stack.stop();
+  desktop.renown.revoke(address, appKey);
+  writeFileSync(path.join(desktop.stack.dataDir, ".ph", ".renown.json"), "{}");
+  await desktop.restart();
+  return appKey;
+}
 
 /** The name each account gives in the first run's name step. */
 export const DISPLAY_NAMES: Record<AccountName, string> = {

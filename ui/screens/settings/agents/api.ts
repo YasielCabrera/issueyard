@@ -5,7 +5,14 @@
  * that delegates the agent's key to the member.
  */
 import { clientVersionHeaders } from "../../../lib/client-gate.js";
+import {
+  approveHostKey,
+  RENOWN_POLL_MS,
+  showRenownPage,
+  type RenownWatch,
+} from "../../../lib/host-key.js";
 import { IndexApiError, refuseWhenOutdated } from "../../../lib/index-api.js";
+import { t } from "../../../strings/index.js";
 
 export type PairingStatus =
   | "waiting"
@@ -98,7 +105,12 @@ export interface AgentsApi {
   pairing(pairingId: string): Promise<PairingState>;
   reject(pairingId: string): Promise<void>;
   /** The member delegates `did` to their address in Renown, for `days` days. */
-  delegate(did: string, days: KeyDays): Promise<void>;
+  delegate(did: string, days: KeyDays, watch?: RenownWatch): Promise<void>;
+  /**
+   * The owner of a desktop approves its Switchboard's own key again, which
+   * Renown signs for 7 days (15 "Desktop bootstrap", step 8).
+   */
+  approveServer(watch?: RenownWatch): Promise<void>;
   /** `grants` for a new agent; none for a renewal. */
   approve(input: {
     pairingId: string;
@@ -121,6 +133,8 @@ const grantInput = (grant: AgentGrant) => ({
 
 const RENOWN_WAIT_MS = 10 * 60 * 1000;
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
  * How long an agent's key stays valid: its Renown delegation's lifetime.
  * Renown's console page reads `expiresInDays` and signs from 1 to 365 days;
@@ -139,6 +153,9 @@ export function httpAgentsApi(options: {
   openWindow?: (url: string) => void;
 }): AgentsApi {
   const fetchFn = options.fetch ?? ((...args) => fetch(...args));
+  const openWindow =
+    options.openWindow ??
+    ((url: string) => void window.open(url, "_blank", "noopener"));
   const routes = `${options.origin}/api/issueyard`;
   const headers = async () => {
     const token = await options.token();
@@ -228,7 +245,12 @@ export function httpAgentsApi(options: {
         {},
       );
     },
-    async delegate(did, days) {
+    approveServer: (watch) =>
+      approveHostKey(
+        { origin: options.origin, token: options.token, openWindow, fetchFn },
+        watch,
+      ),
+    async delegate(did, days, watch) {
       // Renown's console flow delegates any did:key; Connect's own redirect
       // flow only its own (docs/spikes/q08). Nothing on Connect's side reads the
       // result, so this waits for the session and approveAgent checks Renown.
@@ -241,23 +263,19 @@ export function httpAgentsApi(options: {
       page.searchParams.set("connect", did);
       page.searchParams.set("app", did);
       page.searchParams.set("expiresInDays", String(days));
-      (options.openWindow ?? ((url) => window.open(url, "_blank", "noopener")))(
-        page.toString(),
-      );
+      showRenownPage("agent", page.toString(), openWindow, watch);
       const deadline = Date.now() + RENOWN_WAIT_MS;
       while (Date.now() < deadline) {
+        watch?.signal?.throwIfAborted();
         const answer = await fetchFn(
           new URL(`/api/console/session/${session}`, renown),
         )
           .then((response) => response.json() as Promise<{ status?: string }>)
           .catch(() => ({ status: "pending" }));
         if (answer.status === "ready") return;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await sleep(RENOWN_POLL_MS);
       }
-      throw new IndexApiError(
-        "DELEGATION_MISSING",
-        "Renown didn't approve the key in time.",
-      );
+      throw new Error(t("settings.agents.renownTimedOut"));
     },
     async approve({ grants, ...input }) {
       await graphql(

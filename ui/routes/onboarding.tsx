@@ -272,7 +272,9 @@ const HOST_KEY_POLL_MS = 2000;
 function HostKeyStep(props: { switchboard: string; address: string }) {
   const { switchboard, address } = props;
   const [result, setResult] = useState<HostKeyResult | undefined>(() =>
-    delegatedHere(switchboard, address) ? { kind: "delegated" } : undefined,
+    delegatedHere(switchboard, address)
+      ? { kind: "delegated", expiresAt: undefined }
+      : undefined,
   );
   const [attempt, setAttempt] = useState(0);
   const settled = result?.kind === "delegated";

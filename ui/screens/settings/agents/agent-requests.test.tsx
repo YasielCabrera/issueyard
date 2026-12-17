@@ -39,6 +39,7 @@ const REQUEST: IncomingPairing = {
 
 function fakeApi(incoming: IncomingPairing[] = [REQUEST]) {
   const calls: string[] = [];
+  let delegated = false;
   const api = {
     mine: () => Promise.resolve({ workspaces: [ACME, BETA], agents: [] }),
     usage: () => Promise.resolve([]),
@@ -61,13 +62,17 @@ function fakeApi(incoming: IncomingPairing[] = [REQUEST]) {
     },
     delegate: (did, days) => {
       calls.push(`delegate ${did} ${days}`);
+      delegated = true;
       return Promise.resolve();
     },
+    approveServer: () => Promise.reject(new Error("unused")),
     approve: (input) => {
       calls.push(
         `approve ${input.pairingId} ${input.fingerprint} ${input.grants?.map((grant) => `${grant.workspaceId}:${grant.access}:${grant.projectIds === null ? "all" : "some"}:${grant.mayPostToGitHub}`).join(",")}`,
       );
-      return Promise.resolve();
+      return delegated
+        ? Promise.resolve()
+        : Promise.reject(new IndexApiError("DELEGATION_MISSING", "x"));
     },
     grant: () => Promise.resolve(),
     revoke: () => Promise.resolve(),
@@ -105,6 +110,7 @@ describe("the prompt for an agent on one of your Tailscale devices", () => {
       expect(calls).toEqual([
         `claim ${REQUEST.code} ${REQUEST.label}`,
         "pairing p1",
+        `approve p1 ${REQUEST.fingerprint} ws-acme:issues:all:false`,
         `delegate ${DID} 30`,
         `approve p1 ${REQUEST.fingerprint} ws-acme:issues:all:false`,
       ]),
@@ -137,7 +143,7 @@ describe("the prompt for an agent on one of your Tailscale devices", () => {
       calls.push(`approve ${input.pairingId}`);
       if (fail) {
         fail = false;
-        return Promise.reject(new IndexApiError("DELEGATION_MISSING", "x"));
+        return Promise.reject(new IndexApiError("PAIRING_EXPIRED", "x"));
       }
       return Promise.resolve();
     };

@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "../../../components/ui/dialog.js";
 import { errorCodeOf, errorSentence, reasonOf } from "../../../lib/errors.js";
+import type { RenownPage } from "../../../lib/host-key.js";
 import { openPage } from "../../../lib/open-page.js";
 import { switchboardOrigin } from "../../../lib/use-index-api.js";
 import { useAccount } from "../../../shell/account-menu.js";
@@ -31,9 +32,11 @@ import {
   type IncomingPairing,
   type KeyDays,
 } from "./api.js";
+import { approveAgent } from "./approve-agent.js";
 import {
   GrantControls,
   KeyDaysPicker,
+  approvingText,
   keyDaysLabel,
   newGrant,
 } from "./my-agents.js";
@@ -180,6 +183,7 @@ function RequestDialog(props: {
   const [days, setDays] = useState<KeyDays | null>(DEFAULT_KEY_DAYS);
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [waitingFor, setWaitingFor] = useState<RenownPage["key"]>("agent");
   const [error, setError] = useState<string>();
   const claimedId = useRef<string>(undefined);
   const claimOnce = async () =>
@@ -222,12 +226,17 @@ function RequestDialog(props: {
       const pairingId = await claimOnce();
       const state = await api.pairing(pairingId);
       if (!state.did) throw new Error(t("settings.agents.expired"));
-      await api.delegate(state.did, days);
-      await api.approve({
-        pairingId,
-        fingerprint: request.fingerprint,
-        grants: chosen.map((entry) => entry.grant),
-      });
+      await approveAgent(
+        api,
+        {
+          pairingId,
+          did: state.did,
+          days,
+          fingerprint: request.fingerprint,
+          grants: chosen.map((entry) => entry.grant),
+        },
+        { onPage: (page) => setWaitingFor(page.key) },
+      );
       toast(t("settings.agents.approved", { label: request.label }));
       props.onDone();
     } catch (failure) {
@@ -372,7 +381,7 @@ function RequestDialog(props: {
         </div>
         {busy && (
           <p role="status" className="text-sm">
-            {t("settings.agents.approving")}
+            {approvingText(waitingFor)}
           </p>
         )}
         {error && (

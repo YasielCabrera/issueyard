@@ -129,6 +129,19 @@ export const en = {
   "banner.signInExpired": "Your sign-in has expired.",
   "banner.dismiss": "Dismiss",
   "banner.signInAgain": "Sign in again",
+  "hostKey.banner":
+    "Issueyard's key on this computer has expired. New issues don't get a number.",
+  "hostKey.bannerAction": "Approve",
+  "hostKey.title": "Approve Issueyard's key again",
+  "hostKey.body":
+    "Renown approves Issueyard's key on this computer for 7 days at a time, and that time is up. Until you approve it again, new issues don't get a number and agents can't be renewed.",
+  "hostKey.starting": "Opening Renown…",
+  "hostKey.inRenown":
+    "Approve the key on the Renown page that opened. This then finishes on its own.",
+  "hostKey.later": "Later",
+  "hostKey.approved": "Issueyard's key is approved again.",
+  "hostKey.failed": "The key wasn't approved",
+  "hostKey.failed.text": "Try again. If it keeps failing, restart Issueyard.",
 
   "invite.title": "Invite",
   "invite.body": "Accepting invites arrives in a later milestone.",

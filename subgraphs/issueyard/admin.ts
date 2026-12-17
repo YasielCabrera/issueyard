@@ -447,10 +447,14 @@ export async function requireAssignableRole(context: AdminContext, role: Role) {
     fail("ROLE_UNAVAILABLE", "Guests aren't available in trusted-team mode.");
 }
 
+/**
+ * The address this Switchboard signs as, or `SERVER_SIGNED_OUT`: its key's
+ * Renown credential expires, and the next start then signs it out.
+ */
 export function requireBot(context: AdminContext) {
   if (!context.host.address)
     fail(
-      "NOT_OWNER",
+      "SERVER_SIGNED_OUT",
       "This Switchboard isn't signed in, so it can't act as a workspace's bot.",
     );
   return context.host.address;

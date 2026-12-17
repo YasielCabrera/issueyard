@@ -977,7 +977,7 @@ export class AgentClient {
     if (answer.status === 401)
       return toolError(
         "denied",
-        "The server refused this agent's token: its delegation may have expired. Renew the agent in Settings → Agents.",
+        "The server refused this agent's token: its delegation may have expired. Renew the agent in Settings → Your agents.",
         { reason: "expired" },
       );
     if (answer.status === 413)
