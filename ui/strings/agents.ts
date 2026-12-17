@@ -4,33 +4,39 @@ export const agentStrings = {
     "Agents that act for members in this workspace. To pair an agent or change what it may do, go to Account → Your agents.",
   "settings.agents.list": "Your workspace's agents",
   "settings.agents.empty": "No agent is paired with this workspace.",
-  "settings.agents.authorize": "Authorize agent",
-  "settings.agents.label": "Label",
+  "settings.agents.pair": "Pair agent",
+  "settings.agents.label": "Name",
   "settings.agents.labelHint":
     "Where the agent runs, such as Claude Code on alice-laptop.",
-  "settings.agents.access": "Access",
-  "settings.agents.access.readOnly": "Read-only",
-  "settings.agents.access.issues": "Issues",
+  "settings.agents.labelMissing": "Give the agent a name.",
+  "settings.agents.access": "Issues and plans",
+  "settings.agents.access.readOnly": "Can view",
+  "settings.agents.access.readOnlyHint":
+    "Reads issues and plans. Changes nothing.",
+  "settings.agents.access.issues": "Can edit",
+  "settings.agents.access.issuesHint":
+    "Creates, changes and comments on issues and plans.",
+  "settings.agents.access.separate": "Different access in each workspace",
   "settings.agents.projects": "Projects",
   "settings.agents.projects.all": "All projects",
-  "settings.agents.projects.some": "{count} projects",
-  "settings.agents.keyDays": "Key valid for",
-  "settings.agents.keyDaysHint":
-    "Renown signs the agent's key for this long. Renew it here when it ends.",
+  "settings.agents.projects.allHint": "Also projects created later.",
+  "settings.agents.projects.some":
+    "{count, plural, one {# project} other {# projects}}",
+  "settings.agents.keyDays": "Key lasts",
+  "settings.agents.keyDaysHint": "Renew it under Your agents when it ends.",
   "settings.agents.keyDays.day": "1 day",
   "settings.agents.keyDays.days": "{count} days",
   "settings.agents.keyDays.year": "1 year",
   "settings.agents.keyDays.custom": "Custom",
   "settings.agents.keyDays.count": "Days",
   "settings.agents.keyDays.range": "1 to {max} days",
-  "settings.agents.github": "May post to GitHub",
+  "settings.agents.github": "Post to GitHub",
   "settings.agents.githubHint":
-    "Off keeps the agent's comments and edits of synced issues inside Issueyard.",
-  "settings.agents.create": "Create pairing code",
+    "Its comments and edits on synced issues appear on GitHub from your account.",
+  "settings.agents.githubReadOnly":
+    "An agent that can only view has nothing to post.",
   "settings.agents.cancel": "Cancel",
-  "settings.agents.code": "Pairing code",
-  "settings.agents.command":
-    "Copy the command and run it where the agent runs.",
+  "settings.agents.back": "Back",
   "settings.agents.pairCommand": "{command} pair {server} --code {code}",
   "settings.agents.bridgeHint":
     "The issueyard-mcp command comes with the Issueyard desktop app.",
@@ -44,11 +50,9 @@ export const agentStrings = {
   "settings.agents.claimServer":
     "This pairing is for {server}, but this workspace pairs agents with {here}.",
   "settings.agents.continue": "Continue",
-  "settings.agents.haveCode": "I have a pairing code",
-  "settings.agents.typedCode": "Pairing code",
-  "settings.agents.typedCodeHint":
-    "The code a terminal or an agent showed when it started pairing.",
-  "settings.agents.connect": "Connect Claude Code on this computer",
+  "settings.agents.typedCode": "Code the agent shows",
+  "settings.agents.typedCodeWrong": "Enter the 10 characters the agent shows.",
+  "settings.agents.connect": "Connect",
   "settings.agents.connectLabel": "Claude Code on {hostname}",
   "settings.agents.connectStarting": "Starting the pairing on this computer…",
   "settings.agents.connectFinishing": "Adding Issueyard to Claude Code…",
@@ -59,7 +63,7 @@ export const agentStrings = {
     "The setup stopped before it finished. Try again, or pair with a code instead.",
   "settings.agents.installFailed": "Issueyard wasn't added to Claude Code",
   "settings.agents.installFailed.text":
-    "{label} can act for you, but Claude Code can't use it yet. Revoke it below, then connect again.",
+    "{label} can act for you, but Claude Code can't use it yet. Revoke it under Your agents, then connect again.",
   "settings.agents.tryAgain": "Try again",
   "settings.agents.otherKey":
     "A different key answered the pairing. Start it again.",
@@ -67,8 +71,10 @@ export const agentStrings = {
     "{label} (…{fingerprint}) wants to act for you in {workspaces}.",
   "settings.agents.fingerprint": "Fingerprint the command printed",
   "settings.agents.fingerprintHint":
-    "Type the 8 characters the command printed. Approve only when they match.",
+    "Approve only when these 8 characters match the ones the command printed.",
+  "settings.agents.fingerprintShort": "Enter all 8 characters.",
   "settings.agents.approve": "Approve",
+  "settings.agents.approveStarting": "Approving the agent…",
   "settings.agents.approving":
     "Approve the key in Renown, then come back here…",
   "settings.agents.approvingServer":
@@ -77,12 +83,41 @@ export const agentStrings = {
   "settings.agents.approved": "{label} can now act for you.",
   "settings.agents.rejected": "The pairing was rejected.",
   "settings.agents.expired": "The pairing code expired. Create a new one.",
-  "settings.agents.offline": "Authorizing an agent needs a connection.",
+  "settings.agents.claimExpired":
+    "The pairing code expired. Start the pairing again where the agent runs.",
+  "settings.agents.newCode": "Create a new code",
+  "settings.agents.offline": "Pairing an agent needs a connection.",
+  "settings.agents.pairFailed": "The agent wasn't paired",
+  "settings.agents.pairFailed.text":
+    "Try again. If it keeps failing, restart Issueyard.",
+  "settings.agents.pairWhere": "Where does the agent run?",
+  "settings.agents.pairHere": "Claude Code on this computer",
+  "settings.agents.pairHereHint": "Issueyard sets it up for you.",
+  "settings.agents.pairOther": "Another computer",
+  "settings.agents.pairOtherHint":
+    "Run one command there. For Claude Code, Codex or Cursor.",
+  "settings.agents.pairCode": "Use a pairing code",
+  "settings.agents.pairCodeHint":
+    "For any other agent, or when an agent shows you a code.",
+  "settings.agents.pairOtherTitle": "Pair an agent on another computer",
+  "settings.agents.pairOtherText":
+    "Paste this command in a terminal on the other computer. It must be on your tailnet. Issueyard then asks you here to approve the agent.",
+  "settings.agents.pairOtherWaiting": "Waiting for the agent…",
+  "settings.agents.pairClient": "Agent to set up",
+  "settings.agents.pairNoCode":
+    "No code yet? {create} and run its command where the agent runs.",
+  "settings.agents.pairNoCode.create": "Create one",
+  "settings.agents.pairAccess": "Choose what it may do",
+  "settings.agents.pairRun": "Run this where the agent runs",
+  "settings.agents.pairClaimed": "Waiting for the agent",
+  "settings.agents.pairCheck": "Check that it's your agent",
+  "settings.agents.pairApproving": "Approving the agent",
+  "settings.agents.pairConnecting": "Connecting Claude Code",
+  "settings.agents.pairDone": "Agent paired",
   "settings.agents.for": "For {name}",
-  "settings.agents.lastUsed": "Last call {when}",
-  "settings.agents.neverUsed": "No call yet",
+  "settings.agents.lastUsed": "Last used {when}",
+  "settings.agents.neverUsed": "Not used yet",
   "settings.agents.expires": "Expires {when}",
-  "settings.agents.ended": "Expired {when}",
   "settings.agents.revoked": "Revoked",
   "settings.agents.renew": "Renew",
   "settings.agents.renewTitle": "Renew {label}",
@@ -109,29 +144,59 @@ export const agentStrings = {
   "settings.myAgents.copyServer": "Copy server address",
   "settings.myAgents.noServer":
     "No Switchboard to pair with. Connect to one first.",
-  "settings.myAgents.list": "Paired agents",
-  "settings.myAgents.empty": "You haven't paired an agent yet.",
+  "settings.myAgents.loading": "Loading your agents",
+  "settings.myAgents.empty": "No paired agents",
+  "settings.myAgents.emptyHint":
+    "Pair Claude Code, Codex or Cursor to let it work on your issues.",
+  "settings.myAgents.summary":
+    "{access, select, issues {Can edit} other {Can view}} {what} in {where}",
+  "settings.myAgents.summary.issues": "issues",
+  "settings.myAgents.summary.someProjects": "some projects",
+  "settings.myAgents.summary.workspaces": "{count} workspaces",
+  "settings.myAgents.summary.unknownWorkspace":
+    "a workspace you can no longer open",
+  "settings.myAgents.summary.github": "{access} · Posts to GitHub",
+  "settings.myAgents.summary.different":
+    "Different access in {count} workspaces",
+  "settings.myAgents.workspace": "Workspace",
   "settings.myAgents.workspaces": "Workspaces",
-  "settings.myAgents.workspacesHint":
-    "The agent acts for you only in the workspaces you pick.",
-  "settings.myAgents.owned": "Workspaces I own",
   "settings.myAgents.selectAll": "Select all",
   "settings.myAgents.selectNone": "Select none",
   "settings.myAgents.noWorkspaces":
     "You aren't a member of a workspace on this Switchboard.",
   "settings.myAgents.key": "Key …{fingerprint}",
-  "settings.myAgents.revokeAll": "Revoke everywhere",
-  "settings.myAgents.remove": "Remove",
-  "settings.myAgents.removed": "Removed",
+  "settings.myAgents.keyExpires": "Key …{fingerprint} expires {when}",
+  "settings.myAgents.keyEnded": "Key …{fingerprint} expired {when}",
+  "settings.myAgents.keyExpired": "Key expired",
+  "settings.myAgents.more": "More for {workspace}",
+  "settings.myAgents.remove": "Remove from workspace…",
+  "settings.myAgents.removeTitle": "Remove from {workspace}?",
+  "settings.myAgents.removeText":
+    "{label} loses access to {workspace} right away. You can't add it back there later: you would pair a new agent.",
+  "settings.myAgents.removeLastText":
+    "{label} loses access to {workspace} right away. It works in no other workspace, so this revokes it. To use it again, you pair it again.",
+  "settings.myAgents.removeConfirm": "Remove",
+  "settings.myAgents.removedFrom":
+    "Removed from {workspaces}. To work there again, pair a new agent.",
+  "settings.myAgents.removedToast": "{label} no longer works in {workspace}.",
+  "settings.myAgents.revoke": "Revoke agent",
+  "settings.myAgents.revokeTitle": "Revoke {label}?",
+  "settings.myAgents.revokeText":
+    "It loses access to {where} right away. To use it again, you pair it again.",
+  "settings.myAgents.revokeText.all": "all {count} workspaces",
+  "settings.myAgents.revokedToast": "{label} is revoked.",
+  "settings.myAgents.removing": "Removing…",
+  "settings.myAgents.removeFailed": "The agent still has access",
+  "settings.myAgents.removeFailed.text":
+    "Try again. If it keeps failing, restart Issueyard.",
+  "settings.myAgents.revoked": "Revoked agents ({count})",
   "settings.myAgents.unknownWorkspace": "A workspace you can no longer open",
   "settings.myAgents.add": "Add to workspace",
+  "settings.myAgents.search": "Search…",
+  "settings.myAgents.noMatch": "Nothing matches “{query}”.",
   "settings.myAgents.loadFailed": "Your agents didn't load",
   "settings.myAgents.loadFailed.text":
     "Try again. If it keeps failing, restart Issueyard.",
-  "settings.myAgents.otherMachines": "Other machines",
-  "settings.myAgents.otherMachinesHint":
-    "Copy the command and paste it in a terminal on another computer of your tailnet. Issueyard then asks you here to approve the agent.",
-  "settings.myAgents.otherMachinesClient": "Agent to set up",
   "settings.myAgents.tailnet.unavailable":
     "Tailscale isn't running on this computer, so other machines can't reach Issueyard.",
   "settings.myAgents.tailnet.stopped":

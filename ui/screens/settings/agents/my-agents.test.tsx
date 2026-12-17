@@ -23,11 +23,15 @@ import { AT } from "../../testing/documents.js";
 import type {
   AgentsApi,
   GrantableWorkspace,
+  GrantState,
   MyAgent,
   MyAgents,
   PairingState,
+  TailnetStatus,
 } from "./api.js";
-import { MyAgentsSettings, setupCommand } from "./my-agents.js";
+import { announceAgentRequest } from "./agent-request-events.js";
+import { MyAgentsSettings } from "./my-agents.js";
+import { setupCommand } from "./pair-command.js";
 
 afterEach(() => {
   cleanup();
@@ -187,7 +191,7 @@ function holdDelegation(api: ReturnType<typeof fakeApi>["api"]) {
     await delegate(...args);
     await approved;
   });
-  return finish;
+  return () => finish();
 }
 
 function show(
@@ -255,20 +259,60 @@ const REQUESTED: PairingState = {
   client: "issueyard-mcp",
 };
 
+const LABEL = "Claude Code on alice-laptop";
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+/** Clicks the button once it is enabled. */
+async function press(name: string) {
+  await waitFor(() => expect(button(name)).toHaveProperty("disabled", false));
+  await userEvent.click(button(name));
+}
+
+const openPair = () => press(t("settings.agents.pair"));
+
+/** Pair agent → Use a pairing code → Create one, in a browser. */
 async function openForm() {
+  await openPair();
+  await press(t("settings.agents.pairNoCode.create"));
+}
+
+/** Pair agent → the choice named `title`, in the desktop app. */
+async function openChoice(title: string) {
+  await openPair();
   await userEvent.click(
-    await screen.findByRole("button", {
-      name: t("settings.agents.authorize"),
-    }),
+    await screen.findByRole("button", { name: new RegExp(`^${title}`) }),
   );
 }
 
+const nameField = () => screen.getByLabelText(t("settings.agents.label"));
+
 async function pick(trigger: HTMLElement, option: string) {
   await userEvent.click(trigger);
-  await userEvent.click(await screen.findByRole("option", { name: option }));
+  await userEvent.click(
+    await screen.findByRole("option", { name: new RegExp(`^${option}`) }),
+  );
+}
+
+const toggle = (label = LABEL) =>
+  screen.findByRole("button", { name: label, expanded: false });
+
+/** Opens an agent's row. */
+async function expand(label = LABEL) {
+  await userEvent.click(await toggle(label));
 }
 
 const grantRow = (name: string) => screen.getByRole("group", { name });
+
+const accessIn = (workspace: string) =>
+  within(grantRow(workspace)).getByRole("combobox", {
+    name: t("settings.agents.access"),
+  });
+
+const githubIn = (workspace: string) =>
+  within(grantRow(workspace)).getByRole("switch", {
+    name: t("settings.agents.github"),
+  });
 
 const projectsButton = (workspace: string) =>
   within(grantRow(workspace)).getByRole("button", {
@@ -287,184 +331,146 @@ async function chooseProjects(workspace: string, items: string[]) {
   await userEvent.keyboard("{Escape}");
 }
 
+/** Opens "Remove from workspace…" of one workspace. */
+async function askRemove(workspace: string) {
+  await press(t("settings.myAgents.more", { workspace }));
+  await userEvent.click(
+    await screen.findByRole("menuitem", {
+      name: t("settings.myAgents.remove"),
+    }),
+  );
+  return screen.findByRole("dialog", {
+    name: t("settings.myAgents.removeTitle", { workspace }),
+  });
+}
+
+async function askRevoke(label = LABEL) {
+  await press(t("settings.myAgents.revoke"));
+  return screen.findByRole("dialog", {
+    name: t("settings.myAgents.revokeTitle", { label }),
+  });
+}
+
 /** Opens "Show command", which starts closed, and returns the command. */
 async function shownCommand() {
-  const button = await screen.findByRole("button", {
+  const show = await screen.findByRole("button", {
     name: t("settings.agents.showCommand"),
   });
   expect(screen.queryByTestId("pair-command")).toBeNull();
-  await userEvent.click(button);
+  await userEvent.click(show);
   return screen.getByTestId("pair-command");
 }
 
-describe("Account → Your agents", () => {
-  it("names the server and shows the empty state", async () => {
+const grant = (
+  workspaceId: string,
+  overrides: Partial<GrantState> = {},
+): GrantState => ({
+  workspaceId,
+  access: "issues",
+  mayPostToGitHub: false,
+  defaultProjectId: null,
+  projectIds: null,
+  revokedAt: null,
+  lastUsedAt: null,
+  ...overrides,
+});
+
+describe("the list of agents", () => {
+  it("shows one Pair agent button and no heading when there are none", async () => {
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
     show(api);
     expect(await screen.findByText(t("settings.myAgents.empty"))).toBeTruthy();
-    const server = screen.getByText(new URL(SERVER).host);
-    expect(server.parentElement!.textContent).toBe(
-      t("settings.myAgents.server", { server: new URL(SERVER).host }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.myAgents.copyServer") }),
-    );
-    expect(await navigator.clipboard.readText()).toBe(SERVER);
+    expect(screen.getAllByRole("button")).toEqual([
+      button(t("settings.agents.pair")),
+    ]);
   });
 
-  it("pairs one agent for two workspaces and approves both grants after Renown", async () => {
-    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
-      { status: "waiting" },
-      {
-        status: "requested",
-        fingerprint: DID.slice(-8),
-        did: DID,
-        client: "issueyard-mcp",
-      },
-    ]);
+  it("starts closed, with one line per agent and its controls inside", async () => {
+    const used = new Date(Date.parse(AT) - 3_600_000).toISOString();
+    const { api } = fakeApi({
+      workspaces: [ACME, BETA],
+      agents: [
+        agent({
+          grants: [grant(ACME.id, { lastUsedAt: used }), grant(BETA.id)],
+        }),
+      ],
+    });
     show(api);
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("settings.agents.authorize"),
-      }),
-    );
-    const create = screen.getByRole("button", {
-      name: t("settings.agents.create"),
-    });
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.label")),
-      "Claude Code on alice-laptop",
-    );
-    expect(create.hasAttribute("disabled")).toBe(true);
-
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
-    await chooseProjects("Acme", ["Tracker"]);
-    await pick(
-      within(grantRow("Beta")).getByRole("combobox", {
-        name: t("settings.agents.access"),
-      }),
-      t("settings.agents.access.readOnly"),
-    );
-    await userEvent.click(
-      within(grantRow("Beta")).getByRole("switch", {
-        name: t("settings.agents.github"),
-      }),
-    );
-    await pick(
-      screen.getByRole("combobox", { name: t("settings.agents.keyDays") }),
-      t("settings.agents.keyDays.day"),
-    );
-    await userEvent.click(create);
-
-    expect((await screen.findByTestId("pairing-code")).textContent).toBe(
-      "ABCD2345EF",
-    );
-    expect((await shownCommand()).textContent).toBe(
-      `issueyard-mcp pair ${SERVER} --code ABCD2345EF`,
-    );
-    expect(api.open).toHaveBeenCalledWith({
-      label: "Claude Code on alice-laptop",
-    });
-
-    const fingerprint = await screen.findByLabelText(
-      t("settings.agents.fingerprint"),
-      {},
-      { timeout: 4000 },
-    );
+    const row = await toggle();
     expect(
       screen.getByText(
-        t("settings.agents.request", {
-          label: "Claude Code on alice-laptop",
-          fingerprint: DID.slice(-8),
-          workspaces: "Acme and Beta",
+        t("settings.myAgents.summary", {
+          access: "issues",
+          what: "issues",
+          where: "Acme and Beta",
         }),
       ),
     ).toBeTruthy();
-    await userEvent.type(fingerprint, "00000000");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.approve") }),
+    const lastUsed = t("settings.agents.lastUsed", { when: "1h ago" });
+    expect(screen.getByText(lastUsed)).toBeTruthy();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await userEvent.click(row);
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    await userEvent.click(row);
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("says when there is no Switchboard, instead of loading forever", () => {
+    render(<MyAgentsSettings serverUrl={undefined} api={undefined} />);
+    expect(screen.getByText(t("settings.myAgents.noServer"))).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(button(t("settings.agents.pair"))).toHaveProperty("disabled", true);
+  });
+
+  it("says when the agents didn't load, and loads them on Try again", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    api.mine.mockRejectedValueOnce(
+      new IndexApiError("INTERNAL_SERVER_ERROR", "HTTP 500"),
     );
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      errorSentence("FINGERPRINT_MISMATCH"),
-    );
-    await userEvent.clear(fingerprint);
-    await userEvent.type(fingerprint, DID.slice(-8));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.approve") }),
-    );
+    show(api);
     expect(
-      await screen.findByText(
-        t("settings.agents.approved", { label: "Claude Code on alice-laptop" }),
-      ),
+      screen.getByRole("status", { name: t("settings.myAgents.loading") }),
     ).toBeTruthy();
-    expect(calls).toEqual([
-      "open",
-      "approve 00000000",
-      `approve ${DID.slice(-8)}`,
-      `delegate ${DID} 1d`,
-      `approve ${DID.slice(-8)}`,
-    ]);
-    expect(api.approve).toHaveBeenLastCalledWith({
-      pairingId: "p1",
-      fingerprint: DID.slice(-8),
-      grants: [
-        {
-          workspaceId: ACME.id,
-          access: "issues",
-          mayPostToGitHub: false,
-          defaultProjectId: null,
-          projectIds: ["project-iy"],
-        },
-        {
-          workspaceId: BETA.id,
-          access: "read-only",
-          mayPostToGitHub: true,
-          defaultProjectId: null,
-          projectIds: null,
-        },
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("settings.myAgents.loadFailed.text"));
+    expect(alert.textContent).not.toContain("500");
+    await expectOnlyCopied("INTERNAL_SERVER_ERROR: HTTP 500");
+    await press(t("settings.agents.tryAgain"));
+    expect(await screen.findByText(t("settings.myAgents.empty"))).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("folds revoked agents at the end, with nothing to do on them", async () => {
+    const gone = agent({
+      id: "agent-2",
+      label: "Codex on build-box",
+      grants: [grant(ACME.id, { revokedAt: AT })],
+    });
+    const { api } = fakeApi({ workspaces: [ACME], agents: [gone, agent()] });
+    show(api);
+    await toggle();
+    expect(screen.queryByText(gone.label)).toBeNull();
+    const before = screen.getAllByRole("button").length;
+    await press(t("settings.myAgents.revoked", { count: 1 }));
+    expect(screen.getByText(gone.label)).toBeTruthy();
+    expect(screen.getAllByRole("button")).toHaveLength(before);
+  });
+});
+
+describe("what an agent may do", () => {
+  it("changes access in one workspace, and turns GitHub posting off with it", async () => {
+    const { api } = fakeApi({
+      workspaces: [ACME, BETA],
+      agents: [
+        agent({
+          grants: [grant(ACME.id, { mayPostToGitHub: true }), grant(BETA.id)],
+        }),
       ],
     });
-  });
-
-  it("selects only the workspaces the member owns, and none", async () => {
-    const { api } = fakeApi({ workspaces: [ACME, BETA, GAMMA], agents: [] });
     show(api);
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("settings.agents.authorize"),
-      }),
-    );
-    const checked = () =>
-      screen
-        .getAllByRole("checkbox")
-        .filter((box) => box.getAttribute("aria-checked") === "true")
-        .map((box) => box.getAttribute("aria-label"));
-
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.myAgents.owned") }),
-    );
-    expect(checked()).toEqual(["Acme", "Gamma"]);
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.myAgents.selectAll") }),
-    );
-    expect(checked()).toEqual(["Acme", "Beta", "Gamma"]);
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.myAgents.selectNone") }),
-    );
-    expect(checked()).toEqual([]);
-  });
-
-  it("changes an agent's access in one workspace with grantAgent", async () => {
-    const { api } = fakeApi({ workspaces: [ACME, BETA], agents: [agent()] });
-    show(api);
-    await pick(
-      within(await screen.findByRole("group", { name: "Acme" })).getByRole(
-        "combobox",
-        { name: t("settings.agents.access") },
-      ),
-      t("settings.agents.access.readOnly"),
-    );
+    await expand();
+    expect(githubIn("Acme").getAttribute("aria-checked")).toBe("true");
+    await pick(accessIn("Acme"), t("settings.agents.access.readOnly"));
     await waitFor(() =>
       expect(api.grant).toHaveBeenCalledWith("agent-1", {
         workspaceId: ACME.id,
@@ -475,40 +481,62 @@ describe("Account → Your agents", () => {
       }),
     );
     await waitFor(() =>
-      expect(
-        within(grantRow("Acme")).getByRole("combobox", {
-          name: t("settings.agents.access"),
-        }).textContent,
-      ).toBe(t("settings.agents.access.readOnly")),
+      expect(accessIn("Acme").textContent).toBe(
+        t("settings.agents.access.readOnly"),
+      ),
     );
-    expect(api.mine).toHaveBeenCalledTimes(2);
+    expect(githubIn("Acme")).toHaveProperty("disabled", true);
+    expect(githubIn("Acme").getAttribute("aria-checked")).toBe("false");
+    expect(
+      screen.getByText(t("settings.myAgents.summary.different", { count: 2 })),
+    ).toBeTruthy();
   });
 
-  it("defaults to all projects and saves a paired agent's projects once the menu closes", async () => {
+  it("shows a change at once, and takes it back when it wasn't saved", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [agent()] });
+    let refuse = (_: Error) => {};
+    api.grant.mockImplementationOnce(
+      () => new Promise((_, reject) => (refuse = reject)),
+    );
+    show(api);
+    await expand();
+    await userEvent.click(githubIn("Acme"));
+    expect(githubIn("Acme").getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(api.grant).toHaveBeenCalled());
+    refuse(new IndexApiError("NETWORK", "offline"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      errorSentence("NETWORK"),
+    );
+    expect(githubIn("Acme").getAttribute("aria-checked")).toBe("false");
+
+    await press(t("settings.retry"));
+    await waitFor(() =>
+      expect(githubIn("Acme").getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("saves a paired agent's projects once, when the menu closes", async () => {
     const { api } = fakeApi({ workspaces: [ACME, BETA], agents: [agent()] });
     show(api);
-    await screen.findByRole("group", { name: "Acme" });
+    await expand();
     expect(projectsButton("Acme").textContent).toBe(
       t("settings.agents.projects.all"),
     );
-
     await chooseProjects("Acme", ["Tracker", "Operations"]);
     await waitFor(() =>
-      expect(api.grant).toHaveBeenCalledWith("agent-1", {
-        workspaceId: ACME.id,
-        access: "issues",
-        mayPostToGitHub: false,
-        defaultProjectId: null,
-        projectIds: ["project-iy", "project-ops"],
-      }),
-    );
-    expect(api.grant).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(projectsButton("Acme").textContent).toBe(
-        t("settings.agents.projects.some", { count: 2 }),
+      expect(api.grant).toHaveBeenCalledWith(
+        "agent-1",
+        expect.objectContaining({
+          workspaceId: ACME.id,
+          projectIds: ["project-iy", "project-ops"],
+        }),
       ),
     );
-
+    expect(api.grant).toHaveBeenCalledTimes(1);
+    expect(projectsButton("Acme").textContent).toBe(
+      t("settings.agents.projects.some", { count: 2 }),
+    );
     await chooseProjects("Acme", ["Operations"]);
     await waitFor(() =>
       expect(projectsButton("Acme").textContent).toBe("Tracker"),
@@ -524,93 +552,53 @@ describe("Account → Your agents", () => {
   });
 
   it("goes back to all projects when the last project is unchecked", async () => {
-    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    const { api } = fakeApi({ workspaces: [ACME], agents: [agent()] });
     show(api);
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("settings.agents.authorize"),
-      }),
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await expand();
     await userEvent.click(projectsButton("Acme"));
-    const all = await screen.findByRole("menuitemcheckbox", {
-      name: t("settings.agents.projects.all"),
-    });
-    const tracker = screen.getByRole("menuitemcheckbox", { name: /^Tracker/ });
+    const item = (name: string) =>
+      screen.findByRole("menuitemcheckbox", { name: new RegExp(`^${name}`) });
+    const all = await item(t("settings.agents.projects.all"));
+    const tracker = await item("Tracker");
     await userEvent.click(tracker);
     expect(all.getAttribute("aria-checked")).toBe("false");
-    expect(tracker.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(tracker);
     expect(all.getAttribute("aria-checked")).toBe("true");
     await userEvent.keyboard("{Escape}");
-    expect(projectsButton("Acme").textContent).toBe(
-      t("settings.agents.projects.all"),
-    );
+    expect(api.grant).not.toHaveBeenCalled();
   });
 
-  it("removes the agent from one workspace", async () => {
-    const { api } = fakeApi({ workspaces: [ACME, BETA], agents: [agent()] });
-    show(api);
-    await userEvent.click(
-      within(await screen.findByRole("group", { name: "Beta" })).getByRole(
-        "button",
-        { name: t("settings.myAgents.remove") },
-      ),
-    );
-    await waitFor(() =>
-      expect(
-        within(grantRow("Beta")).getByText(t("settings.myAgents.removed")),
-      ).toBeTruthy(),
-    );
-    expect(api.revoke).toHaveBeenCalledTimes(1);
-    expect(api.revoke).toHaveBeenCalledWith(BETA.id, "agent-1");
-    expect(within(grantRow("Beta")).queryByRole("combobox")).toBeNull();
-    expect(
-      within(grantRow("Beta")).queryByRole("button", {
-        name: t("settings.myAgents.remove"),
-      }),
-    ).toBeNull();
-    expect(
-      within(grantRow("Acme")).getByRole("button", {
-        name: t("settings.myAgents.remove"),
-      }),
-    ).toBeTruthy();
-  });
-
-  it("revokes every live grant with Revoke everywhere", async () => {
-    const removed = agent();
-    removed.grants.push({
-      workspaceId: GAMMA.id,
-      access: "issues",
-      mayPostToGitHub: false,
-      defaultProjectId: null,
-      projectIds: null,
-      revokedAt: AT,
-      lastUsedAt: null,
-    });
+  it("searches the projects of a workspace that has many", async () => {
+    const projects = Array.from({ length: 12 }, (_, index) => ({
+      id: `p${index}`,
+      key: `K${index}`,
+      name: index === 7 ? "Website" : `Project ${index}`,
+    }));
     const { api } = fakeApi({
-      workspaces: [ACME, BETA, GAMMA],
-      agents: [removed],
+      workspaces: [{ ...ACME, projects }],
+      agents: [agent({ grants: [grant(ACME.id)] })],
     });
     show(api);
+    await expand();
+    await userEvent.click(projectsButton("Acme"));
+    const search = await screen.findByLabelText(t("settings.myAgents.search"));
+    await userEvent.type(search, "web");
+    expect(screen.getAllByRole("menuitemcheckbox")).toHaveLength(2);
     await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("settings.myAgents.revokeAll"),
-      }),
+      screen.getByRole("menuitemcheckbox", { name: /^Website/ }),
     );
+    await userEvent.clear(search);
+    await userEvent.type(search, "zzz");
+    expect(
+      screen.getByText(t("settings.myAgents.noMatch", { query: "zzz" })),
+    ).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.getAllByText(t("settings.myAgents.removed"))).toHaveLength(
-        3,
+      expect(api.grant).toHaveBeenCalledWith(
+        "agent-1",
+        expect.objectContaining({ projectIds: ["p7"] }),
       ),
     );
-    expect(api.revoke.mock.calls).toEqual([
-      [ACME.id, "agent-1"],
-      [BETA.id, "agent-1"],
-    ]);
-    expect(screen.getByText(`· ${t("settings.agents.revoked")}`)).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: t("settings.myAgents.revokeAll") }),
-    ).toBeNull();
   });
 
   it("adds the agent to a workspace it has no grant in", async () => {
@@ -619,12 +607,13 @@ describe("Account → Your agents", () => {
       agents: [agent()],
     });
     show(api);
-    await userEvent.click(
-      await screen.findByRole("combobox", { name: t("settings.myAgents.add") }),
-    );
-    const options = await screen.findAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual(["Gamma"]);
-    await userEvent.click(options[0]);
+    await expand();
+    await press(t("settings.myAgents.add"));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      `Gamma${t("role.owner")}`,
+    ]);
+    await userEvent.click(items[0]);
     await waitFor(() =>
       expect(api.grant).toHaveBeenCalledWith("agent-1", {
         workspaceId: GAMMA.id,
@@ -635,12 +624,153 @@ describe("Account → Your agents", () => {
       }),
     );
     expect(await screen.findByRole("group", { name: "Gamma" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("settings.myAgents.add") }),
+    ).toBeNull();
   });
 
+  it("only lets a workspace the member can't open be removed", async () => {
+    const { api } = fakeApi({
+      workspaces: [ACME],
+      agents: [agent({ grants: [grant("ws-lost")] })],
+    });
+    show(api);
+    await expand();
+    const name = t("settings.myAgents.unknownWorkspace");
+    expect(within(grantRow(name)).queryByRole("combobox")).toBeNull();
+    const dialog = await askRemove(name);
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("settings.myAgents.removeConfirm"),
+      }),
+    );
+    await waitFor(() =>
+      expect(api.revoke).toHaveBeenCalledWith("ws-lost", "agent-1"),
+    );
+  });
+});
+
+describe("removing access", () => {
+  it("asks before it removes the agent from one workspace, then says it can't come back", async () => {
+    const { api } = fakeApi({
+      workspaces: [ACME, BETA, GAMMA],
+      agents: [agent()],
+    });
+    show(api);
+    await expand();
+    let dialog = await askRemove("Beta");
+    expect(dialog.textContent).toContain(
+      t("settings.myAgents.removeText", { label: LABEL, workspace: "Beta" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("settings.agents.cancel") }),
+    );
+    expect(api.revoke).not.toHaveBeenCalled();
+
+    dialog = await askRemove("Beta");
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("settings.myAgents.removeConfirm"),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.revoke.mock.calls).toEqual([[BETA.id, "agent-1"]]);
+    expect(screen.queryByRole("group", { name: "Beta" })).toBeNull();
+    expect(
+      screen.getByText(
+        t("settings.myAgents.removedFrom", { workspaces: "Beta" }),
+      ),
+    ).toBeTruthy();
+    await press(t("settings.myAgents.add"));
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual([`Gamma${t("role.owner")}`]);
+  });
+
+  it("says that removing the only workspace revokes the agent", async () => {
+    const { api } = fakeApi({
+      workspaces: [ACME],
+      agents: [agent({ grants: [grant(ACME.id)] })],
+    });
+    show(api);
+    await expand();
+    expect((await askRemove("Acme")).textContent).toContain(
+      t("settings.myAgents.removeLastText", {
+        label: LABEL,
+        workspace: "Acme",
+      }),
+    );
+  });
+
+  it("revokes every live grant, then lists the agent as revoked and focuses Pair agent", async () => {
+    const { api } = fakeApi({
+      workspaces: [ACME, BETA, GAMMA],
+      agents: [
+        agent({
+          grants: [...agent().grants, grant(GAMMA.id, { revokedAt: AT })],
+        }),
+      ],
+    });
+    show(api);
+    await expand();
+    const dialog = await askRevoke();
+    expect(dialog.textContent).toContain(
+      t("settings.myAgents.revokeText", { where: "Acme and Beta" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("settings.myAgents.revoke"),
+      }),
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: t("settings.myAgents.revoked", { count: 1 }),
+      }),
+    ).toBeTruthy();
+    expect(api.revoke.mock.calls).toEqual([
+      [ACME.id, "agent-1"],
+      [BETA.id, "agent-1"],
+    ]);
+    expect(screen.queryByRole("button", { name: LABEL })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(button(t("settings.agents.pair"))),
+    );
+  });
+
+  it("keeps the dialog open when a workspace refused, and tries only that one again", async () => {
+    const { api } = fakeApi({ workspaces: [ACME, BETA], agents: [agent()] });
+    const revoke = api.revoke.getMockImplementation()!;
+    api.revoke
+      .mockImplementationOnce(revoke)
+      .mockRejectedValueOnce(new IndexApiError("NETWORK", "offline"));
+    show(api);
+    await expand();
+    const dialog = await askRevoke();
+    const confirm = () =>
+      userEvent.click(
+        within(dialog).getByRole("button", {
+          name: t("settings.myAgents.revoke"),
+        }),
+      );
+    await confirm();
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(
+      errorSentence("NETWORK"),
+    );
+    await confirm();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.revoke.mock.calls.map(([workspaceId]) => workspaceId)).toEqual([
+      ACME.id,
+      BETA.id,
+      BETA.id,
+    ]);
+  });
+});
+
+describe("renewing", () => {
   const EXPIRED = new Date(Date.parse(AT) - 60_000).toISOString();
   const renewButton = () =>
     screen.findByRole("button", { name: t("settings.agents.renew") });
-  const renewed = { label: "Claude Code on alice-laptop" };
+  const renewed = { label: LABEL };
 
   it("renews an expired agent with one click and Renown's approval", async () => {
     const { api, calls } = fakeApi({
@@ -780,13 +910,238 @@ describe("Account → Your agents", () => {
       agents: [agent({ expiresAt: soon })],
     });
     show(api);
-    await screen.findByRole("button", {
-      name: t("settings.myAgents.revokeAll"),
-    });
+    await expand();
     expect(
       screen.queryByRole("button", { name: t("settings.agents.renew") }),
     ).toBeNull();
+    expect(screen.queryByText(t("settings.myAgents.keyExpired"))).toBeNull();
   });
+});
+
+describe("pairing with a code", () => {
+  it("pairs one agent for two workspaces with different access in each", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
+      { status: "waiting" },
+      REQUESTED,
+    ]);
+    show(api);
+    await openForm();
+    await userEvent.type(nameField(), LABEL);
+    expect(
+      screen
+        .getByRole("checkbox", { name: "Acme" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
+    await chooseProjects("Acme", ["Tracker"]);
+    await userEvent.click(
+      screen.getByRole("switch", {
+        name: t("settings.agents.access.separate"),
+      }),
+    );
+    await userEvent.click(githubIn("Acme"));
+    await pick(accessIn("Beta"), t("settings.agents.access.readOnly"));
+    await pick(
+      screen.getByRole("combobox", { name: t("settings.agents.keyDays") }),
+      t("settings.agents.keyDays.day"),
+    );
+    await press(t("settings.agents.continue"));
+
+    expect((await screen.findByTestId("pairing-code")).textContent).toBe(
+      "ABCD2345EF",
+    );
+    expect((await shownCommand()).textContent).toBe(
+      `issueyard-mcp pair ${SERVER} --code ABCD2345EF`,
+    );
+    expect(api.open).toHaveBeenCalledWith({ label: LABEL });
+
+    const fingerprint = await screen.findByLabelText(
+      t("settings.agents.fingerprint"),
+      {},
+      { timeout: 4000 },
+    );
+    expect(document.activeElement).toBe(fingerprint);
+    expect(
+      screen.getByText(
+        t("settings.agents.request", {
+          label: LABEL,
+          fingerprint: DID.slice(-8),
+          workspaces: "Acme and Beta",
+        }),
+      ),
+    ).toBeTruthy();
+    await userEvent.type(fingerprint, "0000");
+    await press(t("settings.agents.approve"));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("settings.agents.fingerprintShort"),
+    );
+    await userEvent.type(fingerprint, "0000");
+    await press(t("settings.agents.approve"));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      errorSentence("FINGERPRINT_MISMATCH"),
+    );
+    const again = screen.getByLabelText(t("settings.agents.fingerprint"));
+    await userEvent.clear(again);
+    await userEvent.type(again, DID.slice(-8));
+    await press(t("settings.agents.approve"));
+    expect(
+      await screen.findByText(t("settings.agents.approved", { label: LABEL })),
+    ).toBeTruthy();
+    await press(t("settings.agents.renewDone"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls).toEqual([
+      "open",
+      "approve 00000000",
+      `approve ${DID.slice(-8)}`,
+      `delegate ${DID} 1d`,
+      `approve ${DID.slice(-8)}`,
+    ]);
+    expect(api.approve).toHaveBeenLastCalledWith({
+      pairingId: "p1",
+      fingerprint: DID.slice(-8),
+      grants: [
+        {
+          workspaceId: ACME.id,
+          access: "issues",
+          mayPostToGitHub: true,
+          defaultProjectId: null,
+          projectIds: ["project-iy"],
+        },
+        {
+          workspaceId: BETA.id,
+          access: "read-only",
+          mayPostToGitHub: false,
+          defaultProjectId: null,
+          projectIds: null,
+        },
+      ],
+    });
+  });
+
+  it("gives every chosen workspace the same access until asked otherwise", async () => {
+    const { api } = fakeApi({ workspaces: [ACME, BETA, GAMMA], agents: [] }, [
+      REQUESTED,
+    ]);
+    show(api);
+    await openForm();
+    await userEvent.type(nameField(), "Codex");
+    await pick(
+      screen.getByRole("combobox", { name: t("settings.agents.access") }),
+      t("settings.agents.access.readOnly"),
+    );
+    await press(t("settings.agents.continue"));
+    await userEvent.type(
+      await screen.findByLabelText(t("settings.agents.fingerprint")),
+      `${DID.slice(-8)}{Enter}`,
+    );
+    await screen.findByText(t("settings.agents.approved", { label: "Codex" }));
+    expect(
+      api.approve.mock.lastCall?.[0].grants?.map((each) => [
+        each.workspaceId,
+        each.access,
+      ]),
+    ).toEqual([
+      [ACME.id, "read-only"],
+      [GAMMA.id, "read-only"],
+    ]);
+  });
+
+  it("says what is missing on the fields, and focuses the first", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show(api);
+    await openForm();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await pick(
+      screen.getByRole("combobox", { name: t("settings.agents.keyDays") }),
+      t("settings.agents.keyDays.custom"),
+    );
+    await userEvent.type(
+      screen.getByLabelText(t("settings.agents.keyDays.count")),
+      "400",
+    );
+    await press(t("settings.agents.continue"));
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([
+      t("settings.agents.labelMissing"),
+      t("agentRequest.noWorkspace"),
+      t("settings.agents.keyDays.range", { max: 365 }),
+    ]);
+    expect(document.activeElement).toBe(nameField());
+    expect(api.open).not.toHaveBeenCalled();
+  });
+
+  it("selects all of many workspaces, and none", async () => {
+    const DELTA = { ...BETA, id: "ws-delta", name: "Delta", slug: "delta" };
+    const { api } = fakeApi({
+      workspaces: [ACME, BETA, GAMMA, DELTA],
+      agents: [],
+    });
+    show(api);
+    await openForm();
+    const checked = () =>
+      screen
+        .getAllByRole("checkbox")
+        .filter((box) => box.getAttribute("aria-checked") === "true")
+        .map((box) => box.getAttribute("aria-label"));
+    expect(checked()).toEqual(["Acme", "Gamma"]);
+    await press(t("settings.myAgents.selectAll"));
+    expect(checked()).toEqual(["Acme", "Beta", "Delta", "Gamma"]);
+    await press(t("settings.myAgents.selectNone"));
+    expect(checked()).toEqual([]);
+  });
+
+  it("keeps the form when the server can't be reached", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    api.open.mockRejectedValueOnce(new IndexApiError("NETWORK", "offline"));
+    show(api);
+    await openForm();
+    await userEvent.type(nameField(), "Codex");
+    await press(t("settings.agents.continue"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      t("settings.agents.offline"),
+    );
+    expect(nameField()).toHaveProperty("value", "Codex");
+  });
+
+  it("offers a new code when the first one expired", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      { status: "expired" },
+      { status: "waiting" },
+    ]);
+    show(api);
+    await openForm();
+    await userEvent.type(nameField(), "Codex");
+    await press(t("settings.agents.continue"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      t("settings.agents.expired"),
+    );
+    await press(t("settings.agents.newCode"));
+    expect(await screen.findByTestId("pairing-code")).toBeTruthy();
+    expect(api.open).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects the pairing when the dialog closes or goes back", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      { status: "waiting" },
+    ]);
+    show(api);
+    await openForm();
+    await userEvent.type(nameField(), "Codex");
+    await press(t("settings.agents.continue"));
+    await screen.findByTestId("pairing-code");
+    await press(t("settings.agents.back"));
+    expect(nameField()).toHaveProperty("value", "Codex");
+    await press(t("settings.agents.continue"));
+    await screen.findByTestId("pairing-code");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls).toEqual(["open", "reject p1", "open", "reject p1"]);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(button(t("settings.agents.pair"))),
+    );
+  });
+
   // AC 10-32
   it("shows the whole pair command with the code, copies it, and says where issueyard-mcp comes from", async () => {
     const writeText = vi.fn(() => Promise.resolve());
@@ -799,24 +1154,13 @@ describe("Account → Your agents", () => {
     ]);
     show(api);
     await openForm();
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.label")),
-      "Codex",
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    expect(
-      screen.queryByRole("button", { name: t("settings.agents.connect") }),
-    ).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.create") }),
-    );
+    await userEvent.type(nameField(), "Codex");
+    await press(t("settings.agents.continue"));
     const command = `issueyard-mcp pair ${SERVER} --code ABCD2345EF`;
     expect((await shownCommand()).textContent).toBe(command);
     expect(screen.getByText(t("settings.agents.bridgeHint"))).toBeTruthy();
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.copy") }),
-    );
+    await userEvent.click(button(t("settings.agents.copy")));
     expect(writeText).toHaveBeenCalledWith(command);
     expect(
       await screen.findByRole("button", { name: t("common.copied") }),
@@ -824,9 +1168,7 @@ describe("Account → Your agents", () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(
-      screen.getByRole("button", { name: t("settings.agents.copy") }),
-    ).toBeTruthy();
+    expect(button(t("settings.agents.copy"))).toBeTruthy();
   });
 
   // AC 10-32
@@ -842,25 +1184,18 @@ describe("Account → Your agents", () => {
       desktop: fakeShell({ bridge: spaced, connects: false }).desktop,
     });
     await openForm();
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.label")),
-      "Codex",
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.create") }),
-    );
+    await userEvent.type(nameField(), "Codex");
+    await press(t("settings.agents.continue"));
     expect((await shownCommand()).textContent).toBe(
       `'${spaced.node}' ${BRIDGE.script} pair ${SERVER} --code ABCD2345EF`,
     );
     expect(screen.queryByText(t("settings.agents.bridgeHint"))).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: t("settings.agents.connect") }),
-    ).toBeNull();
   });
+});
 
+describe("claiming a pairing an agent started", () => {
   // AC 10-27
-  it("claims a pairing an agent started, with the label from its link and a typed fingerprint", async () => {
+  it("takes the label from its link and a typed fingerprint", async () => {
     const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
       REQUESTED,
     ]);
@@ -877,16 +1212,10 @@ describe("Account → Your agents", () => {
       ),
     ).toBeTruthy();
     expect(handled).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText(t("settings.agents.label"))).toHaveProperty(
-      "value",
-      "Codex on build-box",
-    );
-    const proceed = screen.getByRole("button", {
-      name: t("settings.agents.continue"),
-    });
-    expect(proceed.hasAttribute("disabled")).toBe(true);
+    expect(nameField()).toHaveProperty("value", "Codex on build-box");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
-    await userEvent.click(proceed);
+    await press(t("settings.agents.continue"));
 
     const fingerprint = await screen.findByLabelText(
       t("settings.agents.fingerprint"),
@@ -902,9 +1231,7 @@ describe("Account → Your agents", () => {
       ),
     ).toBeTruthy();
     await userEvent.type(fingerprint, DID.slice(-8));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.approve") }),
-    );
+    await press(t("settings.agents.approve"));
     expect(
       await screen.findByText(
         t("settings.agents.approved", { label: "Codex on build-box" }),
@@ -936,37 +1263,21 @@ describe("Account → Your agents", () => {
   });
 
   // AC 10-27
-  it("claims with a code the member types, when no link brought it", async () => {
-    const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
+  it("takes a code the member types, when no link brought it", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME], agents: [] }, [
       REQUESTED,
     ]);
     show(api);
-    await openForm();
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.label")),
-      "Codex on build-box",
+    await openPair();
+    const code = await screen.findByLabelText(t("settings.agents.typedCode"));
+    expect(document.activeElement).toBe(code);
+    await userEvent.type(code, "wxyz{Enter}");
+    expect(screen.getByRole("alert").textContent).toBe(
+      t("settings.agents.typedCodeWrong"),
     );
-    expect(screen.queryByLabelText(t("settings.agents.typedCode"))).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.haveCode") }),
-    );
-    expect(
-      screen.queryByRole("button", { name: t("settings.agents.haveCode") }),
-    ).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByLabelText(t("settings.agents.typedCode")),
-    );
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.typedCode")),
-      "wxyz-2345ab",
-    );
-    expect(
-      screen.getByText(t("settings.agents.claim", { code: "WXYZ2345AB" })),
-    ).toBeTruthy();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.continue") }),
-    );
+    await userEvent.type(code, "-2345ab{Enter}");
+    await userEvent.type(nameField(), "Codex on build-box");
+    await press(t("settings.agents.continue"));
     const fingerprint = await screen.findByLabelText(
       t("settings.agents.fingerprint"),
     );
@@ -989,59 +1300,42 @@ describe("Account → Your agents", () => {
         here: SERVER,
       }),
     );
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.label")),
-      "Codex",
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
     expect(
-      screen
-        .getByRole("button", { name: t("settings.agents.continue") })
-        .hasAttribute("disabled"),
-    ).toBe(true);
+      screen.queryByRole("button", { name: t("settings.agents.continue") }),
+    ).toBeNull();
     cleanup();
 
     show(api, undefined, { claim: { code: "QQQQ2345AB", label: "Codex" } });
-    await userEvent.click(
-      await screen.findByRole("checkbox", { name: "Acme" }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.continue") }),
-    );
-    expect((await screen.findByRole("alert")).textContent).toBe(
+    await press(t("settings.agents.continue"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
       errorSentence("PAIRING_NOT_FOUND"),
     );
   });
+});
+
+describe("Claude Code on this computer", () => {
+  const here = () => openChoice(t("settings.agents.pairHere"));
+  const connect = () => press(t("settings.agents.connect"));
 
   // AC 10-33
-  it("connects Claude Code on this computer: the shell's fingerprint, Renown, then approval with it", async () => {
+  it("takes the shell's fingerprint, Renown, then approval with it", async () => {
     const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
       { status: "waiting" },
       REQUESTED,
     ]);
     const shell = fakeShell();
     show(api, undefined, { desktop: shell.desktop, workspaceSlug: "beta" });
-    await openForm();
-    const label = screen.getByLabelText(t("settings.agents.label"));
-    expect(label.getAttribute("placeholder")).toBe(
-      t("settings.agents.connectLabel", { hostname: "alice-laptop" }),
-    );
-    const connect = screen.getByRole("button", {
-      name: t("settings.agents.connect"),
-    });
-    expect(connect.hasAttribute("disabled")).toBe(true);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
+    await here();
+    expect(nameField()).toHaveProperty("value", LABEL);
     await userEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
-    await userEvent.click(connect);
+    await connect();
 
     expect(
       await screen.findByText(t("settings.agents.connected"), undefined, {
         timeout: 3000,
       }),
     ).toBeTruthy();
-    expect(api.open).toHaveBeenCalledWith({
-      label: "Claude Code on alice-laptop",
-    });
+    expect(api.open).toHaveBeenCalledWith({ label: LABEL });
     expect(shell.connectAgent).toHaveBeenCalledWith({
       server: SERVER,
       code: "ABCD2345EF",
@@ -1067,6 +1361,41 @@ describe("Account → Your agents", () => {
     );
   });
 
+  it("doesn't keep this computer's name for an agent that runs elsewhere", async () => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show(api, undefined, { desktop: fakeShell().desktop });
+    await here();
+    await press(t("settings.agents.back"));
+    await userEvent.click(
+      button(
+        `${t("settings.agents.pairCode")} ${t("settings.agents.pairCodeHint")}`,
+      ),
+    );
+    await press(t("settings.agents.pairNoCode.create"));
+    expect(nameField()).toHaveProperty("value", "");
+  });
+
+  it("opens Renown again, and stops when the member cancels", async () => {
+    const { api, calls } = fakeApi({ workspaces: [ACME], agents: [] }, [
+      REQUESTED,
+    ]);
+    const finish = holdDelegation(api);
+    show(api, undefined, { desktop: fakeShell().desktop });
+    await here();
+    await connect();
+    expect(
+      await screen.findByText(t("settings.agents.approving")),
+    ).toBeTruthy();
+    await press(t("settings.agents.openRenown"));
+    expect(calls.at(-1)).toBe("reopen agent");
+    await press(t("settings.agents.cancel"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.approve).toHaveBeenCalledTimes(1);
+    expect(calls.filter((call) => call === "reject p1")).toHaveLength(1);
+  });
+
   it("lets the bridge pick the only workspace and shows the bridge's error", async () => {
     const { api, calls } = fakeApi({ workspaces: [ACME, BETA], agents: [] }, [
       REQUESTED,
@@ -1075,15 +1404,10 @@ describe("Account → Your agents", () => {
       failure: "claude wasn't found on this computer.",
     });
     show(api, undefined, { desktop: shell.desktop, workspaceSlug: "beta" });
-    await openForm();
-    await userEvent.type(
-      screen.getByLabelText(t("settings.agents.label")),
-      "Mine",
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.connect") }),
-    );
+    await here();
+    await userEvent.clear(nameField());
+    await userEvent.type(nameField(), "Mine");
+    await connect();
     expect((await screen.findByRole("alert")).textContent).toBe(
       `${t("settings.agents.connectFailed")} claude wasn't found on this computer.`,
     );
@@ -1103,11 +1427,8 @@ describe("Account → Your agents", () => {
     ]);
     const shell = fakeShell({ fingerprint: "zzzz9999" });
     show(api, undefined, { desktop: shell.desktop });
-    await openForm();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.connect") }),
-    );
+    await here();
+    await connect();
     expect((await screen.findByRole("alert")).textContent).toBe(
       `${t("settings.agents.connectFailed")} ${t("settings.agents.otherKey")}`,
     );
@@ -1121,15 +1442,12 @@ describe("Account → Your agents", () => {
       result: { ok: false, message: "claude mcp add exited with 1." },
     });
     show(api, undefined, { desktop: shell.desktop });
-    await openForm();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.connect") }),
-    );
+    await here();
+    await connect();
     expect((await screen.findByRole("alert")).textContent).toBe(
       `${t("settings.agents.installFailed")} ${t(
         "settings.agents.installFailed.text",
-        { label: "Claude Code on alice-laptop" },
+        { label: LABEL },
       )}`,
     );
     await expectOnlyCopied("claude mcp add exited with 1.");
@@ -1141,94 +1459,79 @@ describe("Account → Your agents", () => {
       REQUESTED,
     ]);
     const raw = "Error: EACCES: permission denied, open '/home/a/c.json'";
-    const shell = fakeShell({ failure: raw });
-    show(api, undefined, { desktop: shell.desktop });
-    await openForm();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.connect") }),
-    );
+    show(api, undefined, { desktop: fakeShell({ failure: raw }).desktop });
+    await here();
+    await connect();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(
       t("settings.agents.connectFailed.text"),
     );
     expect(alert.textContent).not.toContain("EACCES");
     await expectOnlyCopied(raw);
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
-    );
+    await press(t("settings.agents.tryAgain"));
     await waitFor(() =>
       expect(calls).toEqual(["open", "reject p1", "open", "reject p1"]),
     );
   });
-
-  it("says when the agents didn't load, and loads them on Try again", async () => {
-    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
-    api.mine.mockRejectedValueOnce(
-      new IndexApiError("INTERNAL_SERVER_ERROR", "HTTP 500"),
-    );
-    show(api);
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain(t("settings.myAgents.loadFailed.text"));
-    expect(alert.textContent).not.toContain("500");
-    await expectOnlyCopied("INTERNAL_SERVER_ERROR: HTTP 500");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.tryAgain") }),
-    );
-    expect(await screen.findByText(t("settings.myAgents.empty"))).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
 });
 
-describe("other machines", () => {
-  it("shows the command only on request", async () => {
+describe("another computer", () => {
+  const SERVING = "http://alice-mac.tail1234.ts.net:7879";
+  const served: TailnetStatus = {
+    state: "running",
+    dnsName: "alice-mac.tail1234.ts.net",
+    serving: SERVING,
+    missing: [],
+  };
+  const other = () => openChoice(t("settings.agents.pairOther"));
+
+  it("shows one command per agent, and only on request", async () => {
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
-    show({
-      ...api,
-      tailnet: () =>
-        Promise.resolve({
-          state: "running" as const,
-          dnsName: "alice-mac.tail1234.ts.net",
-          serving: "http://alice-mac.tail1234.ts.net:7879",
-          missing: [],
-        }),
-    });
-    const command = await shownCommand();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("settings.agents.hideCommand") }),
+    show({ ...api, tailnet: () => Promise.resolve(served) });
+    await other();
+    expect((await shownCommand()).textContent).toBe(
+      setupCommand(SERVING, "claude"),
     );
-    expect(command.isConnected).toBe(false);
+    await press(t("settings.agents.hideCommand"));
+    expect(screen.queryByTestId("pair-command")).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Codex" }));
+    expect((await shownCommand()).textContent).toBe(
+      setupCommand(SERVING, "codex"),
+    );
   });
 
-  it("shows the setup command when Tailscale Serve shares the app, and why not otherwise", async () => {
-    const serving = "http://alice-mac.tail1234.ts.net:7879";
+  it("steps aside for the request's own prompt, and lists the agent once approved", async () => {
     const { api } = fakeApi({ workspaces: [ACME], agents: [] });
-    show({
-      ...api,
-      tailnet: () =>
-        Promise.resolve({
-          state: "running" as const,
-          dnsName: "alice-mac.tail1234.ts.net",
-          serving,
-          missing: [],
-        }),
+    show({ ...api, tailnet: () => Promise.resolve(served) });
+    await other();
+    act(() => announceAgentRequest("opened"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const loads = api.mine.mock.calls.length;
+    act(() => announceAgentRequest("approved"));
+    await waitFor(() => expect(api.mine).toHaveBeenCalledTimes(loads + 1));
+  });
+
+  it.each([
+    [
+      { ...served, state: "unavailable" as const, serving: null },
+      t("settings.myAgents.tailnet.unavailable"),
+    ],
+    [
+      { ...served, state: "stopped" as const, serving: null },
+      t("settings.myAgents.tailnet.stopped"),
+    ],
+    [
+      { ...served, serving: null, missing: ["/graphql", "/api"] },
+      t("settings.myAgents.tailnet.notServed", { paths: "/graphql and /api" }),
+    ],
+  ])("says why it can't pair yet", async (status, reason) => {
+    const { api } = fakeApi({ workspaces: [ACME], agents: [] });
+    show({ ...api, tailnet: () => Promise.resolve(status) });
+    await openPair();
+    const choice = await screen.findByRole("button", {
+      name: new RegExp(`^${t("settings.agents.pairOther")}`),
     });
-    expect((await shownCommand()).textContent).toBe(
-      setupCommand(serving, "claude"),
-    );
-    cleanup();
-    show({
-      ...api,
-      tailnet: () =>
-        Promise.resolve({
-          state: "stopped" as const,
-          dnsName: null,
-          serving: null,
-          missing: ["/api/issueyard"],
-        }),
-    });
-    expect(
-      await screen.findByText(t("settings.myAgents.tailnet.stopped")),
-    ).toBeTruthy();
+    expect(choice).toHaveProperty("disabled", true);
+    expect(choice.textContent).toContain(reason);
   });
 });
