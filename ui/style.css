@@ -158,6 +158,13 @@ html.dark {
   pointer-events: none;
 }
 
+/* 12 §5.12: the login page covers everything. Dialogs, menus and toasts of the
+   app hidden behind it render straight into <body>, where <Activity> leaves
+   them showing. */
+body:has([data-slot="login-page"]) > :not(:has([data-slot="login-page"])) {
+  display: none !important;
+}
+
 /* 12 §3.7: under reduced motion every transition and animation is instant. */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -449,6 +449,11 @@ ${buttons}
     }
   }
 
+  /** Changes how long the credentials issued from now on last. */
+  setLifetimeDays(days: number): void {
+    this.#options.lifetimeDays = days;
+  }
+
   /** Forgets the credential, as a user who revokes the app. */
   revoke(address: string, appKey: string): void {
     this.#credentials.delete(keyOf(address, TEST_CHAIN_ID, appKey));

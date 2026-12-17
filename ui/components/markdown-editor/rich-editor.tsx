@@ -375,12 +375,16 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     },
     onBlur: () => latest.current.onBlur?.(),
   }));
-  const editor = useEditor(options);
+  // Tiptap destroys its editor while a hidden <Activity> holds this one (the
+  // login page covers the app), and makes an empty one when it shows again.
+  const editor = useEditor(options) as Editor | null;
+  const openedIn = useRef<Editor | null>(null);
 
   // A value the editor didn't emit, such as a remote change or Reload,
   // reopens the text and keeps the caret where the new text allows.
   useLayoutEffect(() => {
-    if (props.value === emitted.current) return;
+    if (!editor) return;
+    if (props.value === emitted.current && openedIn.current === editor) return;
     let opened: ReturnType<typeof openMarkdown>;
     try {
       opened = openMarkdown(props.value, editor.schema);
@@ -390,6 +394,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     }
     source.current = opened.source;
     emitted.current = props.value;
+    openedIn.current = editor;
     const previous = editor.state;
     const at = Math.min(previous.selection.from, opened.doc.content.size);
     editor.view.updateState(
@@ -405,14 +410,15 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   // chips after the issues do.
   const { issues, projects } = props.context;
   useEffect(() => {
-    if (!editor.isDestroyed)
+    if (editor && !editor.isDestroyed)
       editor.view.dispatch(editor.state.tr.setMeta(issueRefsKey, true));
   }, [editor, issues, projects, props.ariaLabel, props.className]);
 
   const editorRoot = useCallback(
-    () => (editor.isDestroyed ? null : editor.view.dom),
+    () => (!editor || editor.isDestroyed ? null : editor.view.dom),
     [editor],
   );
+  if (!editor) return null;
 
   return (
     <EditorMarkdownContext.Provider value={props.context}>

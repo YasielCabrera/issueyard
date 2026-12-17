@@ -77,7 +77,12 @@ export function useCredentialRenewal(clock: Clock = systemClock) {
       onStatus: (status) => setRenewal({ did, expiresAt, status }),
     });
   }, [did, expiresAt, renownUrl, clock, returns]);
-  return renewal && renewal.did === did && renewal.expiresAt === expiresAt
-    ? renewal.status
-    : "current";
+  if (!renewal || renewal.did !== did || renewal.expiresAt !== expiresAt)
+    return "current";
+  // A clock that ran ahead reports an expiry, and can be put right again.
+  const takenBack =
+    renewal.status === "expired" &&
+    expiresAt !== undefined &&
+    Date.parse(expiresAt) > clock.nowMs();
+  return takenBack ? "current" : renewal.status;
 }

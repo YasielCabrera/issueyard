@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Project } from "document-models/project";
-import { useState } from "react";
+import { Activity, useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reactor, resetReactor } from "../../../tests/views/reactor-mock.js";
 import { Toaster } from "../../components/ui/sonner.js";
@@ -95,34 +96,46 @@ function setup(
             ).cycleId;
     return original.call(reactor.write, id, branch, actions);
   };
+  const covers = new Set<(covered: boolean) => void>();
   function Page() {
     const [, bump] = useState(0);
+    const [covered, setCovered] = useState(false);
+    useEffect(() => void covers.add(setCovered), []);
     const [current, setLayout] = useState(layout);
     return (
       <TooltipProvider>
         <IndexApiProvider api={index}>
-          <CyclesPage
-            project={store.document}
-            workspaceSlug="acme"
-            workspaceId="ws"
-            role="member"
-            dispatch={(action, onErrors, onSuccess) => {
-              store.dispatch(action, onErrors, onSuccess);
-              api.documentChanged();
-              bump((n) => n + 1);
-            }}
-            api={api}
-            layout={current}
-            onLayout={setLayout}
-            today={today}
-          />
+          <Activity mode={covered ? "hidden" : "visible"}>
+            <CyclesPage
+              project={store.document}
+              workspaceSlug="acme"
+              workspaceId="ws"
+              role="member"
+              dispatch={(action, onErrors, onSuccess) => {
+                store.dispatch(action, onErrors, onSuccess);
+                api.documentChanged();
+                bump((n) => n + 1);
+              }}
+              api={api}
+              layout={current}
+              onLayout={setLayout}
+              today={today}
+            />
+          </Activity>
         </IndexApiProvider>
         <Toaster />
       </TooltipProvider>
     );
   }
   renderInRouter(<Page />);
-  return { store, api, restore: () => (reactor.write.execute = original) };
+  return {
+    store,
+    api,
+    /** Hides the page as the login page does when the session expires. */
+    cover: (covered: boolean) =>
+      act(() => covers.forEach((set) => set(covered))),
+    restore: () => (reactor.write.execute = original),
+  };
 }
 
 const issue = (
@@ -304,6 +317,27 @@ describe("cycles list", { timeout: 30_000 }, () => {
           (op) => op.action.context?.signer?.user?.address === reactor.user,
         ),
       ).toBe(true);
+    restore();
+  });
+
+  it("keeps the chosen cycle when the login page covered the dialog", async () => {
+    const { cover, restore } = setup(
+      [
+        { id: "c1", name: "Sprint 1", from: -3, to: 10 },
+        { id: "c2", name: "Sprint 2", from: 11, to: 24 },
+        { id: "c3", name: "Sprint 3", from: 25, to: 38 },
+      ],
+      [issue("t1", "c1")],
+    );
+    await openMenu("c1", t("cycles.action.transfer", { count: 1 }));
+    const target = () =>
+      screen.getByLabelText<HTMLSelectElement>(t("cycles.transfer.target"));
+    await screen.findByLabelText(t("cycles.transfer.target"));
+    expect(target().value).toBe("c2");
+    await userEvent.selectOptions(target(), "c3");
+    cover(true);
+    cover(false);
+    expect(target().value).toBe("c3");
     restore();
   });
 

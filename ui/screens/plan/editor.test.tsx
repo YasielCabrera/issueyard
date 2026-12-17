@@ -2,9 +2,9 @@
 // 07 "Editor autosave": the plan body saves 800 ms after typing stops, Done
 // flushes the last edit, and a change from elsewhere replaces clean text or
 // raises the banner over unsaved text. Typed in Write mode, the default.
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { Plan } from "document-models/plan";
-import { createRef } from "react";
+import { Activity, createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { typeAtEnd } from "../../components/markdown-editor/testing.js";
@@ -35,6 +35,7 @@ const context: MarkdownContext = {
 
 function bodyEditor(initial: PlanDocument) {
   let doc = initial;
+  let refusing = false;
   const sent: PlanAction[] = [];
   const handle = createRef<PlanEditorHandle>();
   const dispatch = (
@@ -44,25 +45,38 @@ function bodyEditor(initial: PlanDocument) {
   ) => {
     for (const a of Array.isArray(actions) ? actions : [actions]) {
       sent.push(a);
+      if (refusing) {
+        onErrors?.([new Error("UNAUTHENTICATED")]);
+        continue;
+      }
       doc = Plan.reducer(doc, signed(a));
       const error = doc.operations.global.at(-1)?.error;
       if (error) onErrors?.([new Error(error)]);
       onSuccess?.(doc, { rejected: error ? [new Error(error)] : [] });
     }
   };
-  const view = () => (
-    <PlanBodyEditor
-      plan={doc}
-      dispatch={dispatch}
-      context={context}
-      handle={handle}
-    />
+  const view = (shown = doc, mode: "visible" | "hidden" = "visible") => (
+    <Activity mode={mode}>
+      <PlanBodyEditor
+        plan={shown}
+        dispatch={dispatch}
+        context={context}
+        handle={handle}
+      />
+    </Activity>
   );
   const result = render(view());
   return {
     sent,
     handle,
     doc: () => doc,
+    refuse: (value: boolean) => {
+      refusing = value;
+    },
+    /** Covers the editor with the login page, or shows it again with the plan it had then. */
+    cover(mode: "visible" | "hidden", shown: PlanDocument) {
+      result.rerender(view(shown, mode));
+    },
     /** Another person's save that reached this device. */
     remote(body: string) {
       const { revision, revisionId } = doc.state.global;
@@ -139,5 +153,41 @@ describe("the plan body in Write mode", () => {
     e.remote("Theirs.");
     expect(screen.getByRole("alert").textContent).toContain(t("plan.conflict"));
     expect(box().textContent).toBe("Old. Mine.");
+  });
+});
+
+describe("a plan the login page covered", () => {
+  it("keeps the words typed just before, also while the plan it gets is the one from before its save", async () => {
+    const before = plan("t", { body: "First line.\n" });
+    const e = bodyEditor(before);
+    typeAtEnd(box(), " Last words");
+    e.cover("hidden", before);
+    // The save on the way out, and Tiptap destroying its hidden editor.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(e.doc().state.global.body).toBe("First line. Last words\n");
+
+    e.cover("visible", before);
+    await waitFor(() =>
+      expect(box().textContent).toBe("First line. Last words"),
+    );
+    e.cover("visible", e.doc());
+    expect(box().textContent).toBe("First line. Last words");
+    expect(e.sent).toHaveLength(1);
+  });
+
+  it("sends a save again that was refused for want of a session", async () => {
+    const before = plan("t", { body: "First line.\n" });
+    const e = bodyEditor(before);
+    e.refuse(true);
+    typeAtEnd(box(), " Last words");
+    e.cover("hidden", before);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(e.doc().state.global.body).toBe("First line.\n");
+
+    e.refuse(false);
+    e.cover("visible", before);
+    await waitFor(() =>
+      expect(e.doc().state.global.body).toBe("First line. Last words\n"),
+    );
   });
 });

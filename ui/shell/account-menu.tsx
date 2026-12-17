@@ -1,8 +1,4 @@
-import {
-  logout,
-  showPHModal,
-  useRenownAuth,
-} from "@powerhousedao/reactor-browser";
+import { showPHModal, useRenownAuth } from "@powerhousedao/reactor-browser";
 import {
   ArrowRight,
   Bell,
@@ -16,6 +12,7 @@ import { Identicon } from "../components/identicon.js";
 import { useAccount as useAccountDocument } from "../lib/account.js";
 import { AppLink, paths } from "../lib/links.js";
 import { useSignInNotice } from "../lib/sign-in-notice.js";
+import { signOut } from "../lib/sign-in.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import {
   DropdownMenu,
@@ -120,7 +117,7 @@ export function AccountMenu(props: { trigger: ReactNode }) {
             </DropdownMenuItem>
             <ThemeRow />
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void logout()}>
+            <DropdownMenuItem onSelect={() => void signOut()}>
               {t("account.signOut")}
             </DropdownMenuItem>
           </>

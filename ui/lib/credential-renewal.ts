@@ -59,8 +59,10 @@ export function scheduleRenewal(deps: RenewalDeps): () => void {
     const expiresMs = Date.parse(current);
     const leftMs = () => expiresMs - deps.clock.nowMs();
     if (leftMs() > leadMs) return wait(leftMs() - leadMs);
-    if (leftMs() <= 0) deps.onStatus("expired");
-    const waitAgain = () => wait(leftMs() > 0 ? leftMs() : RETRY_MS);
+    const ranOut = leftMs() <= 0;
+    if (ranOut) deps.onStatus("expired");
+    // It can run out during the request below, which the next check reports.
+    const waitAgain = () => wait(ranOut ? RETRY_MS : Math.max(leftMs(), 0));
     const latest = await deps.fetchLatest();
     if (stopped()) return;
     if (!latest.reachable) return waitAgain();

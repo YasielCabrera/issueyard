@@ -130,4 +130,23 @@ describe("credential renewal", () => {
     expect(statuses).toEqual(["current"]);
     expect(expiry()).toBeGreaterThan(first);
   });
+
+  it("reports a credential that runs out while it asks Renown", async () => {
+    cancel();
+    const seen: RenewalStatus[] = [];
+    clock.advance(expiry() - clock.nowMs() - 1);
+    cancel = scheduleRenewal({
+      clock,
+      expiresAt: () => renown.user?.credential?.expirationDate,
+      fetchLatest: () => {
+        clock.advance(1);
+        return Promise.resolve({ reachable: false });
+      },
+      adopt: () => Promise.resolve(),
+      onStatus: (status) => seen.push(status),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clock.advance(1);
+    expect(seen).toContain("expired");
+  });
 });

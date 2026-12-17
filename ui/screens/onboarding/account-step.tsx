@@ -1,8 +1,4 @@
-import {
-  addRemoteDrive,
-  logout,
-  useRenownAuth,
-} from "@powerhousedao/reactor-browser";
+import { addRemoteDrive, useRenownAuth } from "@powerhousedao/reactor-browser";
 import { useRouterState } from "@tanstack/react-router";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -19,6 +15,7 @@ import {
 import { quietNameGate, showSavedNameUntilSynced } from "../../lib/account.js";
 import { lastWorkspace, rememberWorkspace, useGo } from "../../lib/links.js";
 import { ownerApi, saveAccountName } from "../../lib/member-names.js";
+import { signOut } from "../../lib/sign-in.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   attachOnSwitchboard,
@@ -208,7 +205,7 @@ export function AccountStep(props: {
         }
         address={account.address}
         renownName={renownName}
-        onSignOut={() => void logout()}
+        onSignOut={() => void signOut()}
         onSubmit={async (name) => {
           const saved = await saveAccountName({
             home: api,

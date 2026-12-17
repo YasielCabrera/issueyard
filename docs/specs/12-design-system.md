@@ -324,7 +324,7 @@ Issueyard has no embed mode (D24). The shell doesn't read `useConnectChrome().em
 ### 4.4 Toasts and banners
 
 - **Toasts:** `sonner`, bottom end, on `popover` with a `border` hairline and `elevation-overlay`, at most 3 visible. Used for copy confirmations, undo offers ("Issue archived · Undo"), and refused operations (`denied`: "Only admins can edit statuses"; see [identity](04-identity-and-access.md#enforcement)).
-- **Banners:** one row between the header and the page, full content width, `h-9`, `px-4`, `bg-muted`, `text-xs`, an icon in the severity color, the message, and at most one action at the end (ghost `sm`). No border. One banner shows at a time, in this priority: Switchboard unreachable ("Lists need a connection; open issues still work offline"), Renown credential about to expire or expired ("Sign in again"), offline, changes that did not apply after sync ("3 changes didn't apply · Review"; see [architecture](02-architecture.md#concurrency)). The sign-in banner can be dismissed with an X until the sign-in expires. Dismissed, it becomes a line in the account menu under the sync status, "Sign-in expires today at 6:29 PM" (dot `warning`), with a Sign in again item ([identity](04-identity-and-access.md#sign-in)).
+- **Banners:** one row between the header and the page, full content width, `h-9`, `px-4`, `bg-muted`, `text-xs`, an icon in the severity color, the message, and at most one action at the end (ghost `sm`). No border. One banner shows at a time, in this priority: Switchboard unreachable ("Lists need a connection; open issues still work offline"), Renown credential about to expire ("Sign in again"; once it has expired, the login page replaces the app, §5.12), offline, changes that did not apply after sync ("3 changes didn't apply · Review"; see [architecture](02-architecture.md#concurrency)). The sign-in banner can be dismissed with an X until the sign-in expires. Dismissed, it becomes a line in the account menu under the sync status, "Sign-in expires today at 6:29 PM" (dot `warning`), with a Sign in again item ([identity](04-identity-and-access.md#sign-in)).
 - **Inline banners** inside an issue (description conflict with Reload / Keep mine, GitHub sync conflict, "reverted because your access changed") use the same style inside the content column, with `rounded-md`.
 
 ### 4.5 Loading screen and empty states
@@ -542,6 +542,27 @@ A popover that opens from a mention chip, and from an avatar in the activity, th
 - An agent's card has the square bot avatar, the agent's label, "for Alice" and its access level. It has no address row.
 - It has no actions beyond copy. It closes on Escape or an outside click, and focus returns to the chip or avatar that opened it.
 
+### 5.12 Login page
+
+When the session ends ([04](04-identity-and-access.md#sign-in)), this page takes the app's place on the same URL. It has no route of its own. It uses the onboarding page's wallpaper and card (§5.10) and fades in over 200 ms. The heading takes the focus when the page opens and when its step changes.
+
+From the top: the app icon over the product name; the heading (`text-lg`, semibold) and one line (`text-sm`, `muted-foreground`), both centered; a tile with the last account's identicon at 32 px, its name and its workspace; then the buttons (`lg`, full width). Without a recorded name there is no tile, because an address isn't a label.
+
+| State | Heading and line | Actions |
+|---|---|---|
+| Expired | "Your session expired". "Sign-ins last 7 days. Sign in again to carry on where you left off." | Sign in with Renown (`primary`) |
+| Signed out | "You're signed out". "Sign in to open your workspaces." | Sign in with Renown (`primary`) |
+| Renown can't be reached | "You're offline". "Your session expired, and signing in needs a connection. Your work is saved on this device." After a sign-out the first clause is left out. | Retry (`primary`); "Checking the connection…" with a spinner while it asks |
+| Waiting, on the desktop | "Finish signing in on Renown". "Renown opened in your browser. Approve the sign-in with your wallet, then come back here." A spinner at the end of the tile. | Open the page again (`outline`), Cancel (`ghost`) |
+| Leaving, in a browser | "Opening Renown". "Approve the sign-in there. You come back to this page when it's done." | None. The sign-in button is back after 10 seconds, for a page that never left |
+| Not finished | The expired or signed-out state, with "The sign-in wasn't finished. Try again." under the tile | Sign in with Renown (`primary`) |
+
+In a browser without a Switchboard of its own, **Use another account** (`link`) opens a form with the Home URL and a way back. A desktop install belongs to one account, so it offers none.
+
+After the sign-in the app shows the same page, with a toast: "Signed in. You're back where you left off", or "Signed in" after a sign-out.
+
+The prerendered loading screen is the app's skeleton. When the recorded session has ended, a script in `index.html` covers it with the app icon on the page's background, so the app never shows before the login page.
+
 ## 6. Route map
 
 TanStack file routes under `ui/routes/`, the folder the `connect` host selects with `runner.routes` (`hosts/connect/routes/` stays empty, [02](02-architecture.md#hosts)). Files in `_app/` render inside our shell; files outside it are full pages. URLs drop the `_app` segment.
@@ -653,6 +674,7 @@ Each criterion starts with the milestone that delivers it ([build order](README.
 22. [M1] **Settings back link.** On a workspace settings page the sidebar reads "Back to" the workspace's name, and on a project settings page the project's name.
 23. [M2] **Project order.** Dragging a project row in the sidebar's Projects group to another place shows the new order at once, without opening the project, and the order is the same after a reload (`projectOrder`). Projects missing from the saved order follow it, starred first, then by name. In the rail the rows don't drag.
 24. [M1] **Two settings doors.** The sidebar's Settings row opens the workspace door and the account menu's Account settings opens the account door. Each door's nav lists only its own sections and ends with a link to the other door. The breadcrumb reads `Settings › <section>` in the workspace door and `Account › <section>` in the account door, and every workspace and account settings page shows its scope chip.
+25. [M9] **Login page.** With a recorded session that ended, no frame from the start of the load shows the sidebar or "Page not found", except on the way back from Renown, where the app loads while the sign-in is checked. An open dialog doesn't show over the login page. With Renown unreachable the page offers only Retry.
 
 ## 9. Later
 
