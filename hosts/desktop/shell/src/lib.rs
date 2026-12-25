@@ -233,6 +233,11 @@ impl Sidecar {
     }
 }
 
+/// Issueyard: how large V8 lets the space for new objects grow, in each of the
+/// stack's three threads. Node 24 allows 128 MB there and keeps it, which cost
+/// about 160 MB more in a stack in use, with no faster queries.
+const NODE_YOUNG_GENERATION: &str = "--max-semi-space-size=16";
+
 /// `ph run desktop` in a job of its own, so ending it ends what it forked,
 /// and set to stop when asked on its stdin, as Windows has no SIGTERM. Closing
 /// stdin works too, which is what happens if this process dies.
@@ -244,7 +249,12 @@ pub(crate) fn stack_command(
     Ok(app
         .shell()
         .sidecar("node")?
-        .args([plain_path(cli), "run".into(), "desktop".into()])
+        .args([
+            NODE_YOUNG_GENERATION.into(),
+            plain_path(cli),
+            "run".into(),
+            "desktop".into(),
+        ])
         // plain_path on the cwd too: ph-cli takes projectRoot from cwd, and a
         // `\\?\` prefix leaks into storage paths where PGlite's fsync fails
         // with EPERM.
