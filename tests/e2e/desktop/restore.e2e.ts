@@ -58,7 +58,6 @@ test(
       .click();
     await expect.poll(() => readdirSync(backups).length).toBe(1);
     await restarting;
-    const backup = path.join(backups, readdirSync(backups)[0]);
 
     await page.goto("/acme/IY");
     await openNewIssue(page);
@@ -71,8 +70,10 @@ test(
     await page
       .getByRole("list", { name: t("settings.restore.list") })
       .getByRole("listitem")
-      .filter({ hasText: backup })
-      .getByRole("button")
+      .filter({ hasText: path.basename(backups) })
+      .getByRole("button", {
+        name: t("settings.restore.list.restoreLabel", { when: "" }).trim(),
+      })
       .click();
     await page
       .getByRole("button", {
