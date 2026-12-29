@@ -1,4 +1,5 @@
 // @ts-check
+import { join } from "node:path";
 // The hosted start guard of spec 15 (Run your own home, step 6): a hosted
 // Switchboard refuses to start without the variables its environment table
 // marks required. Without the two database URLs it would keep its documents
@@ -47,6 +48,19 @@ export default {
   hooks: {
     transformServerOptions: (options) => {
       assertHostedEnvironment(process.env);
+      // The upstream Postgres default uses the temporary directory. Share
+      // the persistent path with the backup and restore containers.
+      const data = process.env.PH_USER_DATA_DIR;
+      if (
+        data &&
+        process.env.PH_ATTACHMENT_STORAGE !== "s3" &&
+        typeof options === "object" &&
+        options
+      )
+        return {
+          ...options,
+          attachmentStoragePath: join(data, ".ph", "attachments"),
+        };
       return options;
     },
   },

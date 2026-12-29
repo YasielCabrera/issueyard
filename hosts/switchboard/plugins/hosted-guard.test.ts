@@ -56,6 +56,13 @@ describe("the hosted start guard", () => {
       ) => unknown;
       expect(() => hook({})).toThrow("PH_REACTOR_DATABASE_URL");
       Object.assign(process.env, hosted);
+      process.env.PH_USER_DATA_DIR = "/data";
+      process.env.PH_ATTACHMENT_STORAGE = "filesystem";
+      expect(hook({ a: 1 })).toEqual({
+        a: 1,
+        attachmentStoragePath: "/data/.ph/attachments",
+      });
+      process.env.PH_ATTACHMENT_STORAGE = "s3";
       expect(hook({ a: 1 })).toEqual({ a: 1 });
     } finally {
       process.env = before;

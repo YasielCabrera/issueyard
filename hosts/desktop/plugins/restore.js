@@ -23,6 +23,8 @@ import {
   BACKUP_ITEMS,
   backupSources,
   filesUnder,
+  fileDigest,
+  matchesDigests,
   readStoresVersion,
   SPACE_MARGIN,
   timeStamp,
@@ -158,6 +160,20 @@ export function checkBackup({ source, phDir, running, owner }) {
       "BACKUP_INCOMPLETE",
       `The backup holds ${files.size} files of ${bytes} bytes, and backup.json records ${String(manifest.files)} files of ${String(manifest.bytes)} bytes.`,
     );
+  if (manifest.sha256 !== undefined) {
+    try {
+      if (!matchesDigests(copy, files, manifest.sha256))
+        return refuse(
+          "BACKUP_INCOMPLETE",
+          "The backup file checksums do not match.",
+        );
+    } catch {
+      return refuse(
+        "BACKUP_INCOMPLETE",
+        "A backup file could not be verified.",
+      );
+    }
+  }
   const made = manifest.storesVersion ?? manifest.version;
   if (running && typeof made === "string" && isLowerVersion(running, made))
     return refuse(
@@ -444,7 +460,10 @@ function copyBackup(from, to) {
   }
   const copied = filesUnder(to);
   for (const [file, size] of sources.files) {
-    if (copied.get(file) !== size)
+    if (
+      copied.get(file) !== size ||
+      fileDigest(from, file) !== fileDigest(to, file)
+    )
       throw new Error(`The copy of ${file} doesn't match the backup.`);
   }
 }

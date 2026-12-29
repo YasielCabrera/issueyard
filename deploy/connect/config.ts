@@ -58,10 +58,24 @@ export function mergedConfig(builtText: string, env: Env): ConnectConfig {
 }
 
 /** `home.json`: the Switchboard this Connect belongs to, or null with none set. */
-export function homeJson(env: Env): { homeUrl: string } | null {
+export function homeJson(
+  env: Env,
+): { homeUrl: string; appKey?: string } | null {
   const url = env.ISSUEYARD_HOME_URL;
   if (url === undefined || url === "") return null;
-  return { homeUrl: new URL(url).origin };
+  const home = new URL(url);
+  if (
+    home.username ||
+    home.password ||
+    (home.protocol !== "https:" &&
+      !(
+        home.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(home.hostname)
+      ))
+  )
+    throw new Error("ISSUEYARD_HOME_URL must be an HTTPS or loopback origin.");
+  const appKey = env.ISSUEYARD_HOME_APP_KEY?.trim();
+  return { homeUrl: home.origin, ...(appKey ? { appKey } : {}) };
 }
 
 function origins(url: string): string[] {

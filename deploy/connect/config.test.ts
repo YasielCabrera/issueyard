@@ -61,6 +61,22 @@ describe("the Connect image's config merge", () => {
       homeUrl: "https://home.example",
     });
     expect(homeJson({})).toBeNull();
+    expect(
+      homeJson({
+        ISSUEYARD_HOME_URL: "https://home.example/",
+        ISSUEYARD_HOME_APP_KEY: " did:key:owner ",
+      }),
+    ).toEqual({
+      homeUrl: "https://home.example",
+      appKey: "did:key:owner",
+    });
+    for (const unsafe of [
+      "https://user:password@home.example",
+      "http://insecure.example",
+      "file:///private/data",
+    ]) {
+      expect(() => homeJson({ ISSUEYARD_HOME_URL: unsafe })).toThrow(/HTTPS/);
+    }
   });
 
   it("allows the home Switchboard and Renown in connect-src and forbids framing", () => {

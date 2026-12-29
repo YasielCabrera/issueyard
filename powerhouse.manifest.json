@@ -1,6 +1,6 @@
 {
   "name": "issueyard",
-  "description": "",
+  "description": "Track issues and plans in one organization per drive, online or offline.",
   "category": "",
   "publisher": {
     "name": "",
@@ -40,7 +40,13 @@
       "name": "Dashboard"
     }
   ],
-  "apps": [],
+  "apps": [
+    {
+      "id": "workspace-app",
+      "name": "Issueyard",
+      "documentTypes": ["powerhouse/document-drive", "powerhouse/reactor-drive"]
+    }
+  ],
   "editors": [],
   "processors": [
     {
