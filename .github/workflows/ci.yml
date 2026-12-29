@@ -43,11 +43,26 @@ jobs:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: pnpm tsc
-      - run: pnpm lint
+      # Both tsc and lint generate Connect routes. Keep those sequential
+      # while the reducer tests and ph model check use their own outputs.
+      - name: Types, lint and reducer coverage
+        shell: bash
+        run: |
+          pnpm test:coverage > "$RUNNER_TEMP/coverage.log" 2>&1 &
+          coverage=$!
+          failed=0
+          if ! pnpm tsc || ! pnpm lint; then failed=1; fi
+          wait "$coverage" || failed=1
+          echo "::group::Reducer tests with coverage"
+          cat "$RUNNER_TEMP/coverage.log"
+          echo "::endgroup::"
+          exit "$failed"
       - run: pnpm format:check
       - name: ph host check, every host
-        run: for host in hosts/*/host.js; do pnpm exec ph-cli host check "$(basename "$(dirname "$host")")"; done
+        run: |
+          for file in hosts/*/host.js; do
+            printf '%s\0' "$(basename "$(dirname "$file")")"
+          done | xargs -0 -n 1 -P 2 node_modules/.bin/ph-cli host check
       - run: pnpm check:links
       - name: criteria
         run: pnpm criteria
@@ -57,9 +72,6 @@ jobs:
           name: release-checklist
           path: dist/criteria/release-checklist.md
           if-no-files-found: ignore
-      # Also `ph model check` (document-models/model-check.test.ts).
-      - name: Reducer tests with coverage
-        run: pnpm test:coverage
       # From M8 (16 "Layers"). With ISSUEYARD_SKIP_SLOW set it validates the
       # compose file; the `slow` job runs the stack.
       - name: topology compose file
