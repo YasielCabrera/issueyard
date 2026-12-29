@@ -18,34 +18,9 @@ import type {
   MembershipInputArgs,
 } from "./sharing-types.js";
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+import { sameOrigin, requireSecureUrl } from "./origins.js";
+export { sameOrigin, requireSecureUrl } from "./origins.js";
 const MAX_IMPORTED_MEMBERSHIPS = 500;
-
-/** `https` or loopback, the only URLs a home or an owner may have (04 "First run", 14 §2). */
-export function requireSecureUrl(argument: string, value: string): URL {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return invalid(argument, `${argument} isn't a URL.`);
-  }
-  if (url.protocol !== "https:" && !LOOPBACK.has(url.hostname))
-    invalid(argument, `${argument} must be https or a loopback address.`);
-  return url;
-}
-
-const originOf = (value: string): string | undefined => {
-  try {
-    const url = new URL(value);
-    const host = LOOPBACK.has(url.hostname) ? "loopback" : url.hostname;
-    return `${url.protocol}//${host}:${url.port || (url.protocol === "https:" ? "443" : "80")}`;
-  } catch {
-    return undefined;
-  }
-};
-
-export const sameOrigin = (a: string, b: string): boolean =>
-  originOf(a) !== undefined && originOf(a) === originOf(b);
 
 /** True when the account's registry lives on this Switchboard and hasn't moved. */
 export const isHomeOf = (context: AdminContext, account: AccountInfoRow) =>
@@ -221,12 +196,29 @@ export async function addMembership(
   const account = await requireHome(context);
   const membership = validated(input);
   const at = context.now().toISOString();
-  const held = account.memberships.some(
-    (m) =>
-      (m as { workspaceId: string; leftAt?: string | null }).workspaceId ===
-        membership.workspaceId &&
-      (m as { leftAt?: string | null }).leftAt == null,
-  );
+  const active = (
+    account.memberships as (MembershipInputArgs & { leftAt?: string | null })[]
+  ).filter((m) => m.leftAt == null);
+  const held = active.find((m) => m.workspaceId === membership.workspaceId);
+  if (
+    active.some(
+      (m) =>
+        (m.driveId === membership.driveId) !==
+        (m.workspaceId === membership.workspaceId),
+    )
+  ) {
+    return invalid(
+      "driveId",
+      "This organization is already linked to another drive.",
+    );
+  }
+  if (
+    held &&
+    held.ownerUrl === membership.ownerUrl &&
+    held.name === membership.name &&
+    held.slug === membership.slug
+  )
+    return account;
   await run(context, account.documentId, [
     held
       ? Account.actions.updateMembership({
@@ -248,13 +240,26 @@ export async function addMembership(
 /** `REMOVE_MEMBERSHIP`, which sets `leftAt`. */
 export async function removeMembership(
   context: AdminContext,
-  args: { workspaceId: string },
+  args: {
+    workspaceId: string;
+    membershipId?: string | null;
+    driveId?: string | null;
+    ownerUrl?: string | null;
+  },
 ): Promise<AccountInfoRow> {
   const account = await requireHome(context);
-  const held = account.memberships.some(
+  const held = (
+    account.memberships as (MembershipInputArgs & {
+      id: string;
+      leftAt?: string | null;
+    })[]
+  ).some(
     (m) =>
-      (m as { workspaceId: string; leftAt?: string | null }).workspaceId ===
-        args.workspaceId && (m as { leftAt?: string | null }).leftAt == null,
+      m.workspaceId === args.workspaceId &&
+      m.leftAt == null &&
+      (!args.membershipId || m.id === args.membershipId) &&
+      (!args.driveId || m.driveId === args.driveId) &&
+      (!args.ownerUrl || sameOrigin(m.ownerUrl, args.ownerUrl)),
   );
   if (!held) fail("MEMBERSHIP_NOT_FOUND", "This workspace isn't in your list.");
   await run(context, account.documentId, [

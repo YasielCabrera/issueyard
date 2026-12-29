@@ -16,6 +16,12 @@ import type {
 import type { RosterIds } from "../../document-models/shared/policy.js";
 import { signedByBot, type BotKeys } from "../../processors/shared/index.js";
 import { deviceKeysOf } from "../../processors/sharing/index.js";
+import {
+  documentsOf,
+  linkedIds,
+  primaryDrive,
+  registeredProjectDrive,
+} from "./drive-graph.js";
 import type { AdminContext, WorkspaceState } from "./admin.js";
 
 export type RosterOperation = {
@@ -34,6 +40,7 @@ export type RosterOperation = {
 export type RestrictedDrive = { driveId: string; rosterId: string };
 
 export type OwnedWorkspace = {
+  icon?: string | null;
   workspaceId: string;
   driveId: string;
   rosters: RosterIds;
@@ -204,6 +211,7 @@ export function ownedWorkspaceOf(
   return {
     workspaceId,
     driveId,
+    ...(state.icon ? { icon: state.icon } : {}),
     rosters: state.rosters,
     restricted: (state.projects ?? [])
       .filter((entry) => entry.restricted && entry.rosterId)
@@ -219,6 +227,68 @@ export function ownedWorkspaceOf(
   };
 }
 
+/** Projection rows are hints only. Never grant or revoke permissions using a
+ * stale workspace, a group owned by a different drive, or a repeated project
+ * registration. Incomplete replicas stay intact until a later pass. */
+export async function verifiedWorkspace(
+  context: Pick<AdminContext, "botRead" | "index">,
+  host: { key: string },
+  workspaceId: string,
+  driveId: string,
+) {
+  const read = context.botRead;
+  const document = await read.get(workspaceId);
+  if (
+    document.header.id !== workspaceId ||
+    document.header.documentType !== "issueyard/workspace"
+  )
+    return;
+  const state = (document.state as unknown as { global: WorkspaceState })
+    .global;
+  const owned = ownedWorkspaceOf(state, host, workspaceId, driveId);
+  if (!owned || (await primaryDrive(context, workspaceId)) !== driveId) return;
+  const groups = ROLE_ROSTERS.map((role) => owned.rosters[role]);
+  if (groups.some((id) => !id) || new Set(groups).size !== groups.length)
+    return;
+  const records = await documentsOf(read, {
+    ids: groups,
+    type: "powerhouse/reactor-group",
+  });
+  if (records.length !== groups.length) return;
+  for (const id of groups) {
+    const parents = await linkedIds(read, id, "incoming");
+    if (parents.length !== 1 || parents[0] !== driveId) return;
+  }
+  owned.restricted = [];
+  const projects = Array.isArray(state.projects) ? state.projects : [];
+  for (const entry of projects) {
+    if (
+      !entry.restricted ||
+      !entry.rosterId ||
+      groups.includes(entry.rosterId) ||
+      projects.some(
+        (other) =>
+          other !== entry &&
+          (other.projectId === entry.projectId ||
+            other.driveId === entry.driveId ||
+            other.rosterId === entry.rosterId),
+      )
+    )
+      continue;
+    if (
+      await registeredProjectDrive(read, workspaceId, driveId, entry).catch(
+        () => false,
+      )
+    ) {
+      owned.restricted.push({
+        driveId: entry.driveId,
+        rosterId: entry.rosterId,
+      });
+    }
+  }
+  return owned;
+}
+
 /**
  * Runs a pass for one workspace now, for a mutation that changed its rosters.
  * The caller waits, so the tables are right when the mutation returns.
@@ -230,9 +300,8 @@ export async function syncOwnedNow(
 ): Promise<void> {
   const { permissions } = context;
   if (!permissions) return;
-  const document = await context.botRead.get(workspaceId);
-  const owned = ownedWorkspaceOf(
-    (document.state as unknown as { global: WorkspaceState }).global,
+  const owned = await verifiedWorkspace(
+    context,
     context.host,
     workspaceId,
     driveId,
@@ -285,6 +354,11 @@ export class RosterSync {
   stop(): void {
     clearInterval(this.timer);
     this.timer = undefined;
+  }
+
+  shutdown(): Promise<void> {
+    this.stop();
+    return this.running;
   }
 
   private async owned(): Promise<OwnedWorkspace[]> {

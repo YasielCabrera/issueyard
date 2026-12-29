@@ -554,13 +554,14 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
       },
     };
   })();
-  opened.catch(() => undefined);
+  const opening = opened;
+  opening.catch(() => undefined);
   if (module.http && routesOn !== module.http) {
     routesOn = module.http;
     register(module.http, opened, () => module.host?.key);
   }
   return async (driveHeader: PHDocumentHeader) => {
-    const { db } = await opened!;
+    const { db } = await opening;
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
@@ -574,9 +575,8 @@ export const agentGatewayFactoryBuilder: ProcessorFactoryBuilder = (
       db as never,
       driveHeader.id,
       async (appKey, workspaceId) =>
-        keyRevokedIn((await opened!).deps, appKey, workspaceId),
+        keyRevokedIn((await opening).deps, appKey, workspaceId),
     );
-    await processor.initAndUpgrade();
     return [
       {
         processor,

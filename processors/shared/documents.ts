@@ -36,10 +36,14 @@ async function all<T>(
 ): Promise<T[]> {
   const out: T[] = [];
   let cursor = "";
+  const seen = new Set<string>();
   for (;;) {
     const { results, nextCursor } = (await page(cursor)) as Paged<T>;
     out.push(...results);
-    if (!nextCursor || results.length < PAGE) return out;
+    if (!nextCursor) return out;
+    if (seen.has(nextCursor))
+      throw new Error("A recovery listing stopped advancing.");
+    seen.add(nextCursor);
     cursor = nextCursor;
   }
 }

@@ -263,10 +263,25 @@ export const ROUTES: RouteSpec[] = [
     path: "github/status",
     role: "MEMBER",
     target: "workspace",
-    handle: (service, call) =>
-      service.status(call.workspaceId, (projectId) =>
-        service.canReadProject(projectId, call.caller, call.role),
-      ),
+    handle: async (service, call) => {
+      const driveId = call.query.get("primaryDriveId");
+      const result = await service.status(
+        call.workspaceId,
+        async (projectId) =>
+          (!driveId ||
+            (await service.primaryProject(
+              call.workspaceId,
+              driveId,
+              projectId,
+            ))) &&
+          (await service.canReadProject(projectId, call.caller, call.role)),
+      );
+      // Connection setup belongs to the operator. A project view must not
+      // include workspace-wide credentials or other projects' connections.
+      return driveId
+        ? { ...result, connections: [], deviceFlow: false }
+        : result;
+    },
   },
   {
     method: "GET",
@@ -405,6 +420,19 @@ export async function serve(
       url.searchParams,
       body,
     );
+    const primaryId = url.searchParams.get("primaryDriveId");
+    if (primaryId !== null) {
+      const status = spec.path === "github/status";
+      const run = spec.path === "github/repositories/:repositoryId/sync";
+      if (
+        (!status && !run) ||
+        !(await sync.primaryDrive(workspaceId, primaryId)) ||
+        (run &&
+          (!projectId ||
+            !(await sync.primaryProject(workspaceId, primaryId, projectId))))
+      )
+        return json({ code: "NOT_FOUND", message: "Not found." }, 404);
+    }
     if (projectId && !(await sync.canReadProject(projectId, caller, role)))
       return json({ code: "NOT_FOUND", message: "Not found." }, 404);
     if (RANK[role] < RANK[spec.role])

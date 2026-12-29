@@ -35,6 +35,18 @@ const COLUMNS: Record<(typeof TABLES)[number], string[]> = {
     "client_version",
   ],
   replicas: ["drive_id", "owner_url", "membership_id", "created_at"],
+  workspace_creations: [
+    "owner_key",
+    "caller",
+    "request_id",
+    "name",
+    "slug",
+    "workspace_id",
+    "drive_id",
+    "drafts",
+    "committed",
+    "registered",
+  ],
   workspace_moves: ["workspace_id", "target_url", "state", "started_at"],
 };
 

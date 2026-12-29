@@ -7,6 +7,7 @@
  */
 import type {
   IProcessorHostModule,
+  IRelationalDb,
   ProcessorFactoryBuilder,
   ProcessorFilter,
 } from "@powerhousedao/reactor-browser";
@@ -60,7 +61,9 @@ const hook = () =>
   (globalThis as Record<symbol, DoubleHook | undefined>)[DOUBLE_HOOK];
 
 let openedFor: unknown;
-let opened: Promise<{ service: GithubSyncService }> | undefined;
+let opened:
+  | Promise<{ service: GithubSyncService; db: IRelationalDb<GithubSyncDB> }>
+  | undefined;
 let stopLoop: (() => void) | undefined;
 /** Live processor instances; the loop stops with the last one (a host shutting down). */
 let live = 0;
@@ -91,6 +94,19 @@ function portsOf(
     read,
     sources,
     hostKey: () => module.host?.key,
+    async driveOf(id) {
+      const indexer = module.getReadModel<{
+        getIncoming(
+          id: string,
+          types: string[],
+        ): Promise<{ results: { sourceId: string }[]; nextCursor?: string }>;
+      }>("document-indexer");
+      const page = await indexer.getIncoming(id, ["child", "drive/child"]);
+      const parents = new Set(page.results.map((edge) => edge.sourceId));
+      if (!page.nextCursor && parents.size === 1)
+        return page.results[0].sourceId;
+      return undefined;
+    },
     async execute(documentId, actions) {
       const { id } = await module.dispatch.execute(documentId, "main", actions);
       const job = (await module.read.waitForJob(id)) as unknown as Job;
@@ -187,12 +203,13 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
         );
       stopLoop = service.scheduler.start();
     }
-    return { service };
+    return { service, db };
   })();
-  opened.catch(() => undefined);
+  const opening = opened;
+  opening.catch(() => undefined);
 
   return async (driveHeader: PHDocumentHeader) => {
-    const { service } = await opened!;
+    const { service, db } = await opening;
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
@@ -203,10 +220,7 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
       ],
       scope: ["global"],
     };
-    const db =
-      await module.relationalDb.createNamespace<GithubSyncDB>(NAMESPACE);
     const processor = new GithubSync(NAMESPACE, filter, db, driveHeader.id);
-    await processor.initAndUpgrade();
     processor.service = service;
     live += 1;
     processor.disconnected = () => {

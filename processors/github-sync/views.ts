@@ -42,7 +42,7 @@ export type WorkspaceView = {
     githubLogin: string | null;
     githubUserId: number | null;
   }[];
-  projects: { projectId: string; driveId: string }[];
+  projects: { projectId: string; driveId: string; restricted?: boolean }[];
   agents: {
     id: string;
     label: string;

@@ -45,7 +45,21 @@ export interface WorkspaceMovesTable {
   workspace_id: string;
 }
 
+export interface WorkspaceCreationsTable {
+  owner_key: string;
+  caller: string;
+  request_id: string;
+  name: string;
+  slug: string;
+  workspace_id: string;
+  drive_id: string;
+  drafts: string;
+  committed: boolean;
+  registered: boolean;
+}
+
 export interface DB {
+  workspace_creations: WorkspaceCreationsTable;
   devices: DevicesTable;
   invites: InvitesTable;
   replicas: ReplicasTable;

@@ -14,7 +14,8 @@ import {
   documents,
 } from "../../tests/harness/operations/documents.js";
 import { applySetAgent } from "../../packages/agent-sessions/src/index.js";
-import { IssueIndex } from "./processor.js";
+import { IssueIndex, WaitingIndex } from "./processor.js";
+import { repairDrives } from "./repair-drives.js";
 import type { DB } from "./schema.js";
 
 let db: IRelationalDb | undefined;
@@ -147,6 +148,277 @@ describe("issue-index", () => {
     expect(errors).toEqual([]);
     expect((await counts(store)).statuses).toBe(6);
     expect((await counts(store)).issues).toBe(1);
+  });
+
+  it("retains exact deliveries across restart until the primary link arrives", async () => {
+    const docs = documents();
+    const { store } = await openIndex(docs);
+    const resolver = {
+      ...docs.resolver,
+      driveOf: (id: string) => Promise.resolve(docs.drives.get(id)),
+    };
+    docs.drives.clear();
+    const first = new WaitingIndex(store, resolver);
+    await first.start();
+    const issue = docs.initIssue("t1", "p1");
+    const deliveries = [
+      issue,
+      docs.assignNumber("t1", 7),
+      docs.initIssue("discard", "p1"),
+      docs.initProject("p1", "IY"),
+      docs.initWorkspace(),
+    ];
+    try {
+      const a = new IssueIndex("IssueIndex", {}, store, "d1", resolver, first);
+      const b = new IssueIndex("IssueIndex", {}, store, "d2", resolver, first);
+      await Promise.all([
+        a.onOperations(deliveries),
+        b.onOperations(deliveries),
+      ]);
+      await a.onOperations([docs.deleteIssue("discard")]);
+      expect(
+        await store.selectFrom("index_waiting").select("document_id").execute(),
+      ).toHaveLength(4);
+      expect(
+        await store.selectFrom("workspaces").selectAll().execute(),
+      ).toEqual([]);
+    } finally {
+      first.stop();
+    }
+
+    const resumed = new WaitingIndex(store, resolver);
+    try {
+      await resumed.start();
+      docs.drives.set(docs.workspaceId, "actual-drive");
+      // Reversed parent order may require one pass per dependency.
+      for (let i = 0; i < 3; i++) await resumed.retry();
+      expect(
+        await store.selectFrom("index_waiting").selectAll().execute(),
+      ).toEqual([]);
+      expect(
+        await store.selectFrom("index_errors").selectAll().execute(),
+      ).toEqual([]);
+      expect(
+        await store.selectFrom("workspaces").select("drive_id").execute(),
+      ).toEqual([{ drive_id: "actual-drive" }]);
+      expect(
+        await store
+          .selectFrom("issues")
+          .select(["id", "key", "drive_id"])
+          .execute(),
+      ).toEqual([{ id: "t1", key: "IY-7", drive_id: "actual-drive" }]);
+      expect(
+        await store.selectFrom("status_history").select("issue_id").execute(),
+      ).toEqual([{ issue_id: "t1" }]);
+    } finally {
+      resumed.stop();
+    }
+  });
+
+  it("suspends pending work on the last disconnect and resumes when a drive returns", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(docs.initWorkspace());
+    const resolver = {
+      ...docs.resolver,
+      driveOf: (id: string) => Promise.resolve(docs.drives.get(id)),
+    };
+    const waiting = new WaitingIndex(store, resolver);
+    await waiting.start();
+    const open = (id: string) =>
+      new IssueIndex("IssueIndex", {}, store, id, resolver, waiting);
+    const first = open("d1");
+    const second = open("d2");
+    try {
+      for (const id of ["Alpha", "Beta"]) {
+        docs.initProject(id, id.toUpperCase());
+        const project = docs.projectOp(id, "INIT_PROJECT", (s) => {
+          s.restricted = true;
+        });
+        await first.onOperations([project]);
+      }
+      await first.onDisconnect();
+      await first.onDisconnect();
+      docs.drives.set("Alpha", "first-private");
+      await waiting.retry();
+      expect(waiting.has("Alpha")).toBe(false);
+      expect(waiting.has("Beta")).toBe(true);
+      await second.onDisconnect();
+      docs.drives.set("Beta", "second-private");
+      await waiting.retry();
+      expect(waiting.has("Beta")).toBe(true);
+      const returning = open("d2");
+      await waiting.retry();
+      expect(waiting.has("Beta")).toBe(false);
+      await returning.onDisconnect();
+      expect(
+        await store
+          .selectFrom("projects")
+          .select("drive_id")
+          .orderBy("drive_id")
+          .execute(),
+      ).toEqual([
+        { drive_id: "first-private" },
+        { drive_id: "second-private" },
+      ]);
+    } finally {
+      waiting.stop();
+    }
+  });
+
+  it("does not place a restricted project on the primary while its drive is missing", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(docs.initWorkspace());
+    const resolver = {
+      ...docs.resolver,
+      driveOf: (id: string) => Promise.resolve(docs.drives.get(id)),
+    };
+    const waiting = new WaitingIndex(store, resolver);
+    await waiting.start();
+    try {
+      const index = new IssueIndex(
+        "IssueIndex",
+        {},
+        store,
+        docs.driveId,
+        resolver,
+        waiting,
+      );
+      docs.initProject("private", "PR");
+      const project = docs.projectOp("private", "INIT_PROJECT", (s) => {
+        s.restricted = true;
+      });
+      await index.onOperations([project, docs.initIssue("i", "private")]);
+      await waiting.retry();
+      expect(await store.selectFrom("projects").selectAll().execute()).toEqual(
+        [],
+      );
+      expect(await store.selectFrom("issues").selectAll().execute()).toEqual(
+        [],
+      );
+      docs.drives.set("private", "restricted");
+      await waiting.retry();
+      expect(
+        await store.selectFrom("projects").select("drive_id").execute(),
+      ).toEqual([{ drive_id: "restricted" }]);
+      expect(
+        await store.selectFrom("issues").select("drive_id").execute(),
+      ).toEqual([{ drive_id: "restricted" }]);
+    } finally {
+      waiting.stop();
+    }
+  });
+
+  it("gives a workspace that 1.0.17 indexed under its own ID its real drive", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(
+      docs.initWorkspace(),
+      docs.initProject("p1", "IY"),
+      docs.initIssue("t1", "p1"),
+    );
+    const tables = ["workspaces", "projects", "members", "issues"] as const;
+    const drives = async () => {
+      const found = new Set<string>();
+      for (const table of tables)
+        for (const row of await store
+          .selectFrom(table)
+          .select("drive_id")
+          .execute())
+          found.add(row.drive_id);
+      return [...found];
+    };
+    const real = await drives();
+    expect(real).toHaveLength(1);
+    for (const table of tables)
+      await store
+        .updateTable(table)
+        .set({ drive_id: docs.workspaceId })
+        .execute();
+    // A restricted project keeps its own drive, so nothing may be guessed.
+    await repairDrives(store, async (id) =>
+      id === "p1" ? "restricted" : real[0],
+    );
+    expect(await drives()).toEqual([docs.workspaceId]);
+    await repairDrives(store, async () => real[0]);
+    expect(await drives()).toEqual(real);
+  });
+
+  it("keeps a newer workspace head and roster when two projects resolve a stale snapshot", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    const old = { ...docs.workspace, name: "Old", members: [] };
+    const workspace = docs.initWorkspace();
+    const release = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    let reads = 0;
+    type Snapshot = Awaited<ReturnType<typeof docs.resolver.read>>;
+    docs.resolver.read = async (id) => {
+      if (id !== docs.workspaceId || ++reads > 2) return undefined;
+      if (reads === 2) started.resolve();
+      await release.promise;
+      return { state: { global: old } } as unknown as Snapshot;
+    };
+    const projects = [
+      deliver(docs.initProject("p1", "IY")),
+      deliver(docs.initProject("p2", "TS")),
+    ];
+    await started.promise;
+    await deliver(workspace);
+    release.resolve();
+    await Promise.all(projects);
+    expect(
+      await store.selectFrom("index_errors").selectAll().execute(),
+    ).toEqual([]);
+    expect(
+      await store
+        .selectFrom("workspaces")
+        .select(["name", "head_operation_index"])
+        .execute(),
+    ).toEqual([
+      { name: "Acme", head_operation_index: workspace.operation.index },
+    ]);
+    expect(
+      await store.selectFrom("members").select("handle").execute(),
+    ).toEqual([{ handle: "alice" }]);
+    expect(
+      await store.selectFrom("projects").select("id").execute(),
+    ).toHaveLength(2);
+  });
+
+  it("indexes concurrent first issues without replacing the project head with an older lookup", async () => {
+    const docs = documents();
+    const { store, deliver } = await openIndex(docs);
+    await deliver(docs.initWorkspace());
+    const project = docs.initProject("p1", "IY");
+    const state = { ...docs.projects.get("p1")!, key: "OLD" };
+    type Snapshot = Awaited<ReturnType<typeof docs.resolver.read>>;
+    const release = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    let reads = 0;
+    docs.resolver.read = async (id) => {
+      if (id !== "p1") return undefined;
+      if (++reads === 2) started.resolve();
+      await release.promise;
+      return { state: { global: state } } as unknown as Snapshot;
+    };
+    const first = deliver(docs.initIssue("t1", "p1"));
+    const second = deliver(docs.initIssue("t2", "p1"));
+    await started.promise;
+    await deliver(project);
+    release.resolve();
+    await Promise.all([first, second]);
+    expect(
+      await store.selectFrom("index_errors").select("error").execute(),
+    ).toEqual([]);
+    expect(
+      await store
+        .selectFrom("projects")
+        .select(["key", "head_operation_index"])
+        .execute(),
+    ).toEqual([{ key: "IY", head_operation_index: project.operation.index }]);
+    expect(await counts(store)).toMatchObject({ statuses: 6, issues: 2 });
   });
 
   it("shows the signer and the operation time for a member's INIT_ISSUE with creator overrides", async () => {

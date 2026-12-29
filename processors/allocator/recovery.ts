@@ -143,3 +143,70 @@ export async function recoverIfLost(
   if (!(await tablesLost(db, snapshot))) return null;
   return store.rebuild(db, snapshot, now);
 }
+
+type Bot = { appKey: string; address?: string | null; url?: string | null };
+type Hosting = {
+  switchboard?: Bot;
+  formerSwitchboards?: Bot[];
+  projects?: { projectId: string }[];
+};
+
+/**
+ * A restore under another key can leave an issue with no allocator row.
+ * Only an owner-approved rotation at the same site and wallet qualifies.
+ * Moving between owners has its own freeze, rebuild and handover.
+ */
+export async function waitingAfterRotation(
+  source: DocumentSource,
+  hostKey: string,
+  workspaceId?: string,
+) {
+  const registered = new Map<string, Set<string>>();
+  for (const document of await documentsOfType(
+    source,
+    DOCUMENT_TYPES.workspace,
+  )) {
+    const id = document.header.id;
+    if (workspaceId && id !== workspaceId) continue;
+    const state = document.state.global as Hosting;
+    const active = state.switchboard;
+    const previous = state.formerSwitchboards?.at(-1);
+    if (
+      active?.appKey !== hostKey ||
+      !active.address ||
+      !previous?.appKey ||
+      previous.appKey === hostKey ||
+      active.address.toLowerCase() !== previous.address?.toLowerCase() ||
+      active.url !== previous.url
+    )
+      continue;
+    registered.set(id, new Set(state.projects?.map((p) => p.projectId)));
+  }
+  if (!registered.size) return [];
+  const projects = new Set<string>();
+  for (const document of await documentsOfType(
+    source,
+    DOCUMENT_TYPES.project,
+  )) {
+    const state = document.state.global as ProjectState;
+    if (
+      state.workspaceId &&
+      registered.get(state.workspaceId)?.has(document.header.id)
+    )
+      projects.add(document.header.id);
+  }
+  if (!projects.size) return [];
+  const waiting: { id: string; projectId: string; created: string }[] = [];
+  for (const document of await documentsOfType(source, DOCUMENT_TYPES.issue)) {
+    const { projectId, number } = document.state.global as IssueState;
+    if (projectId && projects.has(projectId) && number === null)
+      waiting.push({
+        id: document.header.id,
+        projectId,
+        created: document.header.createdAtUtcIso ?? "",
+      });
+  }
+  return waiting.sort(
+    (a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id),
+  );
+}

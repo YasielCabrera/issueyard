@@ -20,6 +20,35 @@ function clockAt(start: number) {
 }
 
 describe("allocator", () => {
+  it("keeps the first plan dispatch time through replay and refuses a competing plan", async () => {
+    const db = await openDb();
+    const first = new Date("2026-11-01T12:00:00Z");
+    const later = new Date("2026-11-03T09:15:00Z");
+    const taken = (await store.takePlanNumber(db, "plan", "issue", first))!;
+    expect(await store.pendingPlanNumbers(db)).toHaveLength(1);
+    await store.recordPlanNumber(db, taken, first);
+    const rows = () => db.selectFrom("plan_numbers").selectAll().execute();
+    const stored = await rows();
+    expect(stored).toEqual([
+      {
+        issue_id: "issue",
+        plan_id: "plan",
+        number: 1,
+        dispatched_at: first,
+      },
+    ]);
+    await store.recordPlanNumber(db, taken, later);
+    expect(await rows()).toEqual(stored);
+    await expect(
+      store.recordPlanNumber(db, { ...taken, planId: "other" }, later),
+    ).rejects.toThrow();
+    expect(await rows()).toEqual(stored);
+    expect(await store.pendingPlanNumbers(db)).toEqual([]);
+    expect(
+      await store.takePlanNumber(db, "other", "issue", later),
+    ).toMatchObject({ number: 2, fresh: true });
+  });
+
   // AC 02-3 (the reducer's NumberAlreadyAssigned is document-models/issue/v1/tests/system.test.ts)
   it("numbers issues 1 to n once each while every operation reaches three instances twice", async () => {
     const handle = await openDb();
@@ -110,6 +139,38 @@ describe("allocator", () => {
       .execute();
     expect(slugs.map((row) => row.slug)).toEqual(["two"]);
     await store.reserveSlug(handle, "one", "w3", new Date());
+  });
+
+  it("doesn't redispatch stored assignments while the processor cursor lags", async () => {
+    const handle = await openDb();
+    const world = new World();
+    const state = { projectId: "p1", number: null as number | null };
+    let numberFloor = 0;
+    const service = new AllocatorService(handle, world.dispatcher, {
+      ...world.ownership,
+      read: (id) =>
+        Promise.resolve({
+          header: {
+            id,
+            documentType: id === "p1" ? "issueyard/project" : ISSUE,
+          },
+          state: { global: id === "p1" ? { numberFloor } : state },
+        }),
+    });
+    await service.onOperations([world.create("late", "p1")]);
+    const sent = world.dispatched.length;
+    state.number = 1;
+    numberFloor = 1;
+    for (let i = 0; i < 2; i++)
+      expect(await service.sweep({ graceMs: -1 })).toEqual({
+        numbers: 0,
+        floors: 0,
+      });
+    expect(world.dispatched).toHaveLength(sent);
+    // Reading the document alone never acknowledges the operation.
+    expect(await store.undispatchedCount(handle, ["p1"])).toBe(2);
+    await world.drain(service);
+    expect(await store.undispatchedCount(handle, ["p1"])).toBe(0);
   });
 
   // AC 02-8

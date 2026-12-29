@@ -18,6 +18,7 @@ import {
   type PHDocument,
 } from "document-model";
 import { GraphQLError } from "graphql";
+import { ISSUEYARD_ICON } from "../../document-models/shared/drive-icon.js";
 import { Account } from "../../document-models/account/index.js";
 import { accountPolicy } from "../../document-models/account/policy.js";
 import { Project } from "../../document-models/project/index.js";
@@ -34,9 +35,9 @@ import {
   PairingError,
 } from "../../processors/agent-gateway/index.js";
 import {
-  dropSlug,
   releaseKey,
   reserveKey,
+  dropSlug,
   reserveSlug,
 } from "../../processors/allocator/index.js";
 import {
@@ -56,6 +57,16 @@ import {
   uniqueHandle,
 } from "../../document-models/shared/handles.js";
 import { isHexColor, isTileIcon } from "../../document-models/shared/rules.js";
+import {
+  ambiguousDrive,
+  childrenOfType,
+  documentsOf,
+  linkedIds,
+  primaryDrive,
+} from "./drive-graph.js";
+import { creationReceipt } from "./workspace-creation.js";
+import { serialized } from "./serialized.js";
+import { sameOrigin } from "./origins.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import type { IndexReader } from "./reads.js";
@@ -333,6 +344,7 @@ function requireAllowed(context: AdminContext) {
 // ---- Roles ----
 
 export type WorkspaceState = {
+  icon?: string | null;
   name: string;
   slug: string;
   rosters: RosterIds;
@@ -475,7 +487,7 @@ export async function rosterAddresses(
   if (state)
     return [
       ...rosterMembers(
-        await readRosterOperations(context.botRead, rosterId).catch(() => []),
+        await readRosterOperations(context.botRead, rosterId),
         botOf(state),
       ),
     ];
@@ -533,30 +545,64 @@ export async function newMemberProfile(
 const homeSlug = (address: string) => `account-${address.slice(2, 10)}`;
 
 export async function accountInfo(context: AdminContext) {
-  const drive = await context.clients.read
-    .get(homeSlug(context.caller))
-    .catch(() => undefined);
-  if (!drive) return null;
-  // A reactor drive can't list its nodes (Q29): its files are the targets
-  // of its outgoing relationships.
-  const edges = (await context.clients.read
-    .getOutgoingRelationshipEdges(drive.header.id)
-    .catch(() => ({ results: [] }))) as { results: { targetId: string }[] };
-  let account: PHDocument | undefined;
-  for (const edge of edges.results) {
-    const child = await context.clients.read
-      .get(edge.targetId)
-      .catch(() => undefined);
-    if (child?.header.documentType === "issueyard/account") account = child;
+  const drives = await documentsOf(context.botRead, {
+    slugs: [homeSlug(context.caller)],
+  });
+  if (!drives.length) return null;
+  const matches: { drive: PHDocument; account: PHDocument; home: boolean }[] =
+    [];
+  let foreign = false;
+  for (const drive of drives) {
+    const children = await childrenOfType(
+      context.botRead,
+      drive.header.id,
+      "issueyard/account",
+    );
+    if (children.length > 1) return ambiguousDrive();
+    const account = children.at(0);
+    const state = (
+      account?.state as unknown as
+        | { global: { address?: string; homeUrl: string } }
+        | undefined
+    )?.global;
+    // `createAccount` stopped before it finished. The next call finishes it.
+    if (!account || !state?.address) continue;
+    if (state.address.toLowerCase() === context.caller.toLowerCase()) {
+      matches.push({
+        drive,
+        account,
+        home: sameOrigin(state.homeUrl, context.url),
+      });
+    } else foreign = true;
   }
-  if (!account) return null;
+  if (!matches.length && !foreign) return null;
+  const eligible =
+    matches.length === 1 ? matches : matches.filter((entry) => entry.home);
+  if (eligible.length !== 1) return ambiguousDrive();
+  const [{ drive, account }] = eligible;
+  const parents = await linkedIds(
+    context.botRead,
+    account.header.id,
+    "incoming",
+  );
+  if (parents.length !== 1 || parents[0] !== drive.header.id)
+    return ambiguousDrive();
   const state = (
     account.state as unknown as {
       global: {
         address: string;
         displayName?: string | null;
         homeUrl: string;
-        memberships?: unknown[];
+        memberships?: {
+          workspaceId: string;
+          driveId: string;
+          ownerUrl: string;
+          id: string;
+          leftAt: string | null;
+          slug: string;
+          name: string;
+          joinedAt: string;
+        }[];
         devices?: unknown[];
       };
     }
@@ -574,18 +620,58 @@ export async function accountInfo(context: AdminContext) {
 }
 
 /** `createAccount`: the home drive and the account document, or the existing account unchanged. */
-export async function createAccount(context: AdminContext) {
+export function createAccount(context: AdminContext) {
+  return serialized(homeSlug(context.caller), () =>
+    createLocalAccount(context),
+  );
+}
+
+/** A home drive that a stopped `createAccount` left without its account. */
+async function unfinishedHome(context: AdminContext) {
+  const drives = await documentsOf(context.botRead, {
+    slugs: [homeSlug(context.caller)],
+  });
+  if (!drives.length) return undefined;
+  if (drives.length > 1) return ambiguousDrive();
+  const [drive] = drives;
+  const { grants } = (drive.state as unknown as { auth?: Partial<Policy> })
+    .auth ?? { grants: undefined };
+  if (
+    grants?.length &&
+    !grants.some(
+      ({ principal }) =>
+        "address" in principal &&
+        principal.address.toLowerCase() === context.caller.toLowerCase(),
+    )
+  )
+    return ambiguousDrive();
+  const children = await childrenOfType(
+    context.botRead,
+    drive.header.id,
+    "issueyard/account",
+  );
+  return { driveId: drive.header.id, accountId: children.at(0)?.header.id };
+}
+
+async function createLocalAccount(context: AdminContext) {
   requireAllowed(context);
   const existing = await accountInfo(context);
   if (existing) return existing;
   const bot = requireBot(context);
   const policy = accountPolicy(context.caller, bot);
+  const home = await unfinishedHome(context);
   const drive = await draft(context, REACTOR_DRIVE, "Account", policy);
   drive.header.slug = homeSlug(context.caller);
-  await context.permissions?.setDocumentProtection(drive.header.id, true);
-  await create(context, drive);
-  const account = await draft(context, "issueyard/account", "Account", policy);
-  const accountId = await addTo(context, drive.header.id, account);
+  const driveId = home?.driveId ?? drive.header.id;
+  await context.permissions?.setDocumentProtection(driveId, true);
+  if (!home) await create(context, drive);
+  const accountId =
+    home?.accountId ??
+    (await addTo(
+      context,
+      driveId,
+      await draft(context, "issueyard/account", "Account", policy),
+    ));
   await run(context, accountId, [
     Account.actions.initAccount({
       address: context.caller,
@@ -594,7 +680,7 @@ export async function createAccount(context: AdminContext) {
     }),
   ]);
   await context.permissions?.grantPermission(
-    drive.header.id,
+    driveId,
     context.caller,
     "WRITE",
     bot,
@@ -604,10 +690,32 @@ export async function createAccount(context: AdminContext) {
 
 // ---- Workspaces and projects ----
 
-/** `createWorkspace` in the steps of 02, undone after a failure past the slug reservation. */
-export async function createWorkspace(
+type WorkspaceIntent = {
+  name: string;
+  slug: string;
+  requestId?: string | null;
+};
+
+/** Clients may repeat a creation after losing the response or the owner restarting. */
+export function createWorkspace(context: AdminContext, input: WorkspaceIntent) {
+  return serialized(
+    `create-workspace:${context.host.key}:${context.caller}:${input.requestId ?? input.slug}`,
+    async () => {
+      const undo: (() => Promise<void>)[] = [];
+      try {
+        return await provisionWorkspace(context, input, undo);
+      } catch (error) {
+        for (const step of undo) await step();
+        throw error;
+      }
+    },
+  );
+}
+
+async function provisionWorkspace(
   context: AdminContext,
-  input: { name: string; slug: string },
+  input: WorkspaceIntent,
+  undo: (() => Promise<void>)[],
 ) {
   requireAllowed(context);
   const name = input.name.trim();
@@ -627,22 +735,66 @@ export async function createWorkspace(
     "guests",
     "bots",
   ] as const;
-  const rosterDrafts = await Promise.all(
+  const newRosters = await Promise.all(
     rosterNames.map((roster) =>
       draft(context, GROUP, roster, rosterPolicy([bot])),
     ),
   );
-  const rosters = Object.fromEntries(
-    rosterNames.map((roster, index) => [roster, rosterDrafts[index].header.id]),
-  ) as RosterIds;
-  const workspacePolicyNow = workspacePolicy(rosters, bot);
-  const workspace = await draft(
+  const rosterIds = (docs: PHDocument[]) =>
+    Object.fromEntries(
+      rosterNames.map((roster, i) => [roster, docs[i].header.id]),
+    ) as RosterIds;
+  const initial = rosterIds(newRosters);
+  const newWorkspace = await draft(
     context,
     "issueyard/workspace",
     name,
-    workspacePolicyNow,
+    workspacePolicy(initial, bot),
   );
+  const newDrive = await draft(
+    context,
+    REACTOR_DRIVE,
+    name,
+    drivePolicy(initial, bot),
+  );
+  newDrive.header.slug = input.slug;
+  (newDrive.state as unknown as { global: { icon?: string } }).global.icon =
+    ISSUEYARD_ICON;
+  newDrive.header.meta = {
+    ...newDrive.header.meta,
+    preferredEditor: WORKSPACE_APP,
+  };
+  const drafts = {
+    workspace: newWorkspace,
+    drive: newDrive,
+    rosters: newRosters,
+  };
+  const receipt = await creationReceipt(context, { ...input, name }, drafts);
+  const {
+    workspace,
+    drive,
+    rosters: rosterDrafts,
+  } = receipt?.resume ? receipt.drafts : drafts;
+  const rosters = rosterIds(rosterDrafts);
+  const workspacePolicyNow = workspacePolicy(rosters, bot);
   const workspaceId = workspace.header.id;
+  if (receipt?.committed) {
+    await requireOwnedWorkspace(context, workspaceId);
+    if ((await primaryDrive(context, workspaceId)) !== receipt.driveId)
+      return ambiguousDrive();
+    await requireRole(context, workspaceId, "MEMBER");
+    if (!receipt.registered) {
+      await registerCreatedWorkspace(
+        context,
+        workspaceId,
+        receipt.driveId,
+        input.slug,
+        name,
+      );
+      await receipt.save("registered");
+    }
+    return { workspaceId, driveId: receipt.driveId, slug: input.slug };
+  }
   try {
     await reserveSlug(input.slug, workspaceId);
   } catch (error) {
@@ -652,31 +804,79 @@ export async function createWorkspace(
   }
 
   const driveDraft = drivePolicy(rosters, bot);
-  const drive = await draft(context, REACTOR_DRIVE, name, driveDraft);
-  drive.header.slug = input.slug;
-  drive.header.meta = { ...drive.header.meta, preferredEditor: WORKSPACE_APP };
   const driveId = drive.header.id;
-  try {
-    await context.permissions?.setDocumentProtection(driveId, true);
-    await create(context, drive);
-    for (const roster of rosterDrafts) await addTo(context, driveId, roster);
-    const group = await context.clients.read.getDocumentModelModule(GROUP);
-    const addMember = (
-      group.actions as Record<string, (input: object) => Action>
-    ).addMember;
-    await run(context, rosters.owners, [
-      addMember({ address: context.caller }),
-    ]);
-    await run(context, rosters.bots, [addMember({ address: bot })]);
-    await addTo(context, driveId, workspace);
-    const home = await accountInfo(context);
-    const profile = await newMemberProfile(
-      context,
-      [],
-      context.caller,
-      home?.displayName,
+  // Releases up to 1.0.17 send no request ID, so they can't resume a creation.
+  if (!receipt)
+    undo.push(async () => {
+      await context.clients.write
+        .deleteDocument(driveId, "cascade" as never)
+        .catch(() => undefined);
+      await dropSlug(input.slug, workspaceId);
+    });
+  const existing = receipt?.resume
+    ? await documentsOf(context.botRead, {
+        ids: [driveId, workspaceId, ...Object.values(rosters)],
+      })
+    : [];
+  const prior = new Map(existing.map((d) => [d.header.id, d]));
+  const addChild = async (doc: PHDocument) => {
+    const held = prior.get(doc.header.id);
+    if (!held) return addTo(context, driveId, doc);
+    if (held.header.documentType !== doc.header.documentType)
+      return ambiguousDrive();
+    const parents = await linkedIds(context.botRead, doc.header.id, "incoming");
+    if (parents.length === 0)
+      await run(context, driveId, [childLink(driveId, doc.header.id)]);
+    else if (parents.length !== 1 || parents[0] !== driveId)
+      return ambiguousDrive();
+  };
+  if (prior.has(driveId)) {
+    const root = prior.get(driveId)!;
+    if (
+      root.header.documentType !== REACTOR_DRIVE ||
+      root.header.slug !== input.slug
+    )
+      return ambiguousDrive();
+    const children = await childrenOfType(
+      context.botRead,
+      driveId,
+      "issueyard/workspace",
     );
-    await run(context, workspaceId, [
+    if (children.some((d) => d.header.id !== workspaceId))
+      return ambiguousDrive();
+  }
+  await context.permissions?.setDocumentProtection(driveId, true);
+  if (!prior.has(driveId)) await create(context, drive);
+  for (const roster of rosterDrafts) await addChild(roster);
+  const group = await context.clients.read.getDocumentModelModule(GROUP);
+  const addMember = (group.actions as Record<string, (input: object) => Action>)
+    .addMember;
+  for (const [roster, address] of [
+    [rosters.owners, context.caller],
+    [rosters.bots, bot],
+  ]) {
+    if (
+      !prior.has(roster) ||
+      !(await rosterAddresses(context, roster)).includes(address.toLowerCase())
+    )
+      await run(context, roster, [addMember({ address })]);
+  }
+  await addChild(workspace);
+  const saved = (
+    prior.get(workspaceId)?.state as
+      | { global?: Partial<GlobalStateOf<typeof Workspace>> }
+      | undefined
+  )?.global;
+  if (
+    saved?.switchboard?.appKey &&
+    (saved.switchboard.appKey !== context.host.key ||
+      saved.slug !== input.slug ||
+      rosterNames.some((r) => saved.rosters?.[r] !== rosters[r]))
+  )
+    return ambiguousDrive();
+  const actions: Action[] = [];
+  if (!saved?.switchboard?.appKey)
+    actions.push(
       Workspace.actions.initWorkspace({
         name,
         slug: input.slug,
@@ -689,38 +889,76 @@ export async function createWorkspace(
         settings: { defaultProjectId: null, autoWatch: true },
         at: at(context),
       }),
+    );
+  if (
+    !saved?.members?.some(
+      (m) => m.address.toLowerCase() === context.caller.toLowerCase(),
+    )
+  ) {
+    const home = await accountInfo(context);
+    const profile = await newMemberProfile(
+      context,
+      [],
+      context.caller,
+      home?.displayName,
+    );
+    actions.push(
       Workspace.actions.upsertMemberProfile({ profile, at: at(context) }),
-    ]);
-    await adopt(context, driveId, driveDraft);
-    await adopt(context, workspaceId, workspacePolicyNow);
-    for (const address of new Set([context.caller, bot]))
-      await context.permissions?.grantPermission(
-        driveId,
-        address,
-        "WRITE",
-        bot,
-      );
-    if (home)
-      await run(context, home.documentId, [
-        Account.actions.addMembership({
-          id: context.ids.id(),
-          workspaceId,
-          driveId,
-          ownerUrl: context.url,
-          slug: input.slug,
-          name,
-          at: at(context),
-        }),
-      ]);
-  } catch (error) {
-    await context.clients.write
-      .deleteDocument(driveId, "cascade" as never)
-      .catch(() => undefined);
-    await dropSlug(input.slug, workspaceId);
-    throw error;
+    );
   }
+  if (actions.length) await run(context, workspaceId, actions);
+  await adopt(context, driveId, driveDraft);
+  await adopt(context, workspaceId, workspacePolicyNow);
+  for (const address of new Set([context.caller, bot]))
+    await context.permissions?.grantPermission(driveId, address, "WRITE", bot);
+  await receipt?.save("committed");
   await indexed(context, "workspaces", workspaceId);
+  await registerCreatedWorkspace(
+    context,
+    workspaceId,
+    driveId,
+    input.slug,
+    name,
+  );
+  await receipt?.save("registered");
   return { workspaceId, driveId, slug: input.slug };
+}
+
+async function registerCreatedWorkspace(
+  context: AdminContext,
+  workspaceId: string,
+  driveId: string,
+  slug: string,
+  name: string,
+) {
+  const home = await accountInfo(context);
+  if (!home || !sameOrigin(home.homeUrl, context.url)) return;
+  const prior = home.memberships.filter(
+    (m) => m.workspaceId === workspaceId || m.driveId === driveId,
+  );
+  if (prior.length) {
+    if (
+      prior.some(
+        (m) =>
+          m.workspaceId !== workspaceId ||
+          m.driveId !== driveId ||
+          !sameOrigin(m.ownerUrl, context.url),
+      )
+    )
+      return ambiguousDrive();
+    return;
+  }
+  await run(context, home.documentId, [
+    Account.actions.addMembership({
+      id: context.ids.id(),
+      workspaceId,
+      driveId,
+      ownerUrl: context.url,
+      slug,
+      name,
+      at: at(context),
+    }),
+  ]);
 }
 
 const DEFAULT_STATUSES = [
@@ -952,30 +1190,7 @@ export async function createProject(
   };
 }
 
-export async function driveOf(
-  context: AdminContext,
-  workspaceId: string,
-): Promise<string> {
-  const row = await context.index
-    .selectFrom("workspaces")
-    .select("drive_id")
-    .where("id", "=", workspaceId)
-    .executeTakeFirst();
-  if (row) return row.drive_id;
-  const edges = await context.clients.read
-    .getIncomingRelationshipEdges(workspaceId)
-    .catch(() => undefined);
-  const parent = (
-    edges as
-      | { results?: { sourceId: string; relationshipType: string }[] }
-      | undefined
-  )?.results?.find(
-    (edge) =>
-      edge.relationshipType === "child" ||
-      edge.relationshipType === "drive/child",
-  );
-  return parent?.sourceId ?? notFound("workspace");
-}
+export const driveOf = primaryDrive;
 
 /** `setProjectKey`: until the first number, an admin changes the key. */
 export async function setProjectKey(
@@ -1091,8 +1306,9 @@ export async function deleteWorkspaceDocument(
     .get(args.documentId)
     .catch(() => undefined);
   if (!document) return notFound("document");
-  const parent = await driveOf(context, args.documentId).catch(() => undefined);
-  if (parent !== driveId) return notFound("document");
+  const parents = await linkedIds(context.botRead, args.documentId, "incoming");
+  if (parents.length !== 1 || parents[0] !== driveId)
+    return notFound("document");
   const type = document.header.documentType;
   if (!DELETABLE.has(type))
     fail(

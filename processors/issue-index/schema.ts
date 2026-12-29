@@ -317,6 +317,12 @@ export interface DB {
   document_flags: DocumentFlagsTable;
   index_changes: IndexChangesTable;
   index_errors: IndexErrorsTable;
+  index_waiting: {
+    drive_id: string;
+    document_id: string;
+    operation_index: number;
+    entry: string;
+  };
   initiative_projects: InitiativeProjectsTable;
   initiatives: InitiativesTable;
   labels: LabelsTable;

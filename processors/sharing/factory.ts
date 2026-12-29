@@ -42,13 +42,14 @@ export const sharingFactoryBuilder: ProcessorFactoryBuilder = (
     await (await import("./moves.js")).loadMoves(db);
     return db;
   })();
-  opened.catch(() => undefined);
+  const opening = opened;
+  opening.catch(() => undefined);
   // No processor is registered: nothing here reacts to an operation, and a
   // registered one stalls `issue-index` on a replica's reactor (S1 re-run on
   // cf47908: the replica's index stops following the owner). The factory
   // only opens the tables.
   return async () => {
-    await opened;
+    await opening;
     return [];
   };
 };

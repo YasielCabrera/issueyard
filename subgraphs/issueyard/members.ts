@@ -1,3 +1,4 @@
+import { waitForIndex } from "../../processors/issue-index/index.js";
 /**
  * Owner: lane L1a. Roles and the membership lifecycle (04 "Role rules",
  * "Leaving", "Removing a member", "Deleting a workspace"; 18 "Members
@@ -8,6 +9,7 @@
  * roster sync of the workspace before the mutation returns, so the permission
  * tables already match when the caller reads them.
  */
+import { registeredProjectDrive } from "./drive-graph.js";
 import { Account } from "../../document-models/account/index.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
@@ -119,14 +121,28 @@ export async function membershipRow(
   fallbackJoinedAt: string,
 ): Promise<OwnerMembershipRow> {
   const restrictedDriveIds: string[] = [];
-  for (const entry of restrictedProjects(state))
+  for (const entry of restrictedProjects(state)) {
     if (
-      isStaff(role) ||
-      (await rosterAddresses(context, entry.rosterId!, state)).includes(
+      !isStaff(role) &&
+      !(await rosterAddresses(context, entry.rosterId!, state)).includes(
         context.caller,
       )
     )
+      continue;
+    if (
+      state.projects.some(
+        (other) =>
+          other !== entry &&
+          (other.projectId === entry.projectId ||
+            other.driveId === entry.driveId),
+      )
+    )
+      continue;
+    if (
+      await registeredProjectDrive(context.botRead, workspaceId, driveId, entry)
+    )
       restrictedDriveIds.push(entry.driveId);
+  }
   return {
     workspaceId,
     driveId,
@@ -145,6 +161,7 @@ export async function membershipRow(
 export async function myMemberships(
   context: AdminContext,
 ): Promise<OwnerMembershipRow[]> {
+  await waitForIndex();
   const rows = await context.index
     .selectFrom("members")
     .select(["workspace_id", "drive_id"])
@@ -152,26 +169,30 @@ export async function myMemberships(
     .execute();
   const memberships: OwnerMembershipRow[] = [];
   for (const row of rows) {
-    const document = await context.botRead
-      .get(row.workspace_id)
-      .catch(() => undefined);
-    if (document?.header.documentType !== "issueyard/workspace") continue;
-    const state = (document.state as unknown as { global: WorkspaceState })
-      .global;
-    if (state.switchboard.appKey !== context.host.key) continue;
-    const roles = await rolesOf(context, state);
-    const role = roles.of(context.caller);
-    if (!role) continue;
-    memberships.push(
-      await membershipRow(
-        context,
-        row.workspace_id,
-        row.drive_id,
-        state,
-        role,
-        document.header.createdAtUtcIso,
-      ),
-    );
+    try {
+      const document = await context.botRead.get(row.workspace_id);
+      if (document.header.documentType !== "issueyard/workspace") continue;
+      const state = (document.state as unknown as { global: WorkspaceState })
+        .global;
+      if (state.switchboard.appKey !== context.host.key) continue;
+      if ((await driveOf(context, row.workspace_id)) !== row.drive_id) continue;
+      const role = (await rolesOf(context, state)).of(context.caller);
+      if (!role) continue;
+      memberships.push(
+        await membershipRow(
+          context,
+          row.workspace_id,
+          row.drive_id,
+          state,
+          role,
+          document.header.createdAtUtcIso,
+        ),
+      );
+    } catch {
+      // Keep listing other drives while this one's documents, edges or
+      // rosters are incomplete. Only membershipStatus can confirm removal.
+      continue;
+    }
   }
   return memberships;
 }
@@ -179,21 +200,31 @@ export async function myMemberships(
 /** `MEMBER`, `REMOVED`, `DELETED` (within 30 days) or `UNKNOWN`; answers a non-member too. */
 export async function membershipStatus(
   context: AdminContext,
-  args: { workspaceId: string },
+  args: { workspaceId: string; driveId?: string | null },
 ): Promise<MembershipStatusRow> {
-  const document = await context.botRead
-    .get(args.workspaceId)
-    .catch(() => undefined);
-  if (
-    document?.header.documentType === "issueyard/workspace" &&
-    (await indexed(context, args.workspaceId))
-  ) {
+  try {
+    const document = await context.botRead.get(args.workspaceId);
+    if (document.header.documentType !== "issueyard/workspace")
+      return { state: "UNKNOWN" };
     const state = (document.state as unknown as { global: WorkspaceState })
       .global;
-    const role = (await rolesOf(context, state)).of(context.caller);
-    return role
-      ? { state: "MEMBER", slug: state.slug, name: state.name }
-      : { state: "REMOVED" };
+    if (state.switchboard.appKey !== context.host.key)
+      return { state: "UNKNOWN" };
+    if (await indexed(context, args.workspaceId)) {
+      if (
+        args.driveId &&
+        (await driveOf(context, args.workspaceId)) !== args.driveId
+      )
+        return { state: "UNKNOWN" };
+      const role = (await rolesOf(context, state)).of(context.caller);
+      if (role) return { state: "MEMBER", slug: state.slug, name: state.name };
+      if (state.members.some((m) => m.address.toLowerCase() === context.caller))
+        return { state: "UNKNOWN" };
+      return { state: "REMOVED" };
+    }
+  } catch {
+    // An incomplete roster is never authoritative evidence of removal.
+    return { state: "UNKNOWN" };
   }
   return (await slugHeld(args.workspaceId, context.now()))
     ? { state: "DELETED" }

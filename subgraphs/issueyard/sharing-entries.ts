@@ -87,7 +87,7 @@ export function sharingEntries(
         members.myMemberships(subgraph.adminContext(request)) as never,
     }),
     schema.query("membershipStatus", {
-      args: { workspaceId },
+      args: { workspaceId, driveId: ph.PHID() },
       type: ph.ref(MembershipStatus, required),
       resolve: ({ args, request, subgraph }) =>
         members.membershipStatus(subgraph.adminContext(request), args) as never,
@@ -155,7 +155,12 @@ export function sharingEntries(
         ) as never,
     }),
     schema.mutation("removeMembership", {
-      args: { workspaceId },
+      args: {
+        workspaceId,
+        driveId: ph.PHID(),
+        membershipId: ph.OID(),
+        ownerUrl: ph.URL(),
+      },
       type: ph.ref(AccountInfo, required),
       resolve: ({ args, request, subgraph }) =>
         home.removeMembership(subgraph.adminContext(request), args) as never,
@@ -218,6 +223,7 @@ export function sharingEntries(
         ownerUrl: ph.URL(required),
         driveId: ph.PHID(required),
         membershipId: ph.OID(),
+        expectedAppKey: ph.String(),
       },
       type: ph.Boolean(required),
       resolve: ({ args, request, subgraph }) =>

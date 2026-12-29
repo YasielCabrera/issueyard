@@ -33,8 +33,9 @@ export class IssueyardPublicSubgraph extends Subgraph {
           serverInfo(
             await probeTrustedTeam(
               subgraph.reactorClient,
-              hostIdentity()?.key ?? "",
+              hostIdentity(subgraph.relationalDb)?.key ?? "",
             ),
+            subgraph.relationalDb,
           ),
       }),
       schema.query("publicInvite", {

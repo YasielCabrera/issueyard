@@ -50,13 +50,18 @@ export async function scopeOf(
   workspaceId: string,
   viewer: string,
   accessFor: (driveId: string) => Promise<ReadableFilter>,
+  primaryDriveId?: string,
 ): Promise<Scope> {
   const workspace = await db
     .selectFrom("workspaces")
     .select("drive_id")
     .where("id", "=", workspaceId)
     .executeTakeFirst();
-  if (!workspace) return notFound("workspace");
+  if (
+    !workspace ||
+    (primaryDriveId !== undefined && workspace.drive_id !== primaryDriveId)
+  )
+    return notFound("workspace");
   const member = await db
     .selectFrom("members")
     .select("address")
@@ -64,13 +69,15 @@ export async function scopeOf(
     .where("address", "=", viewer)
     .executeTakeFirst();
   if (!member) return notFound("workspace");
-  const restricted = await db
-    .selectFrom("projects")
-    .select("drive_id")
-    .distinct()
-    .where("workspace_id", "=", workspaceId)
-    .where("drive_id", "!=", workspace.drive_id)
-    .execute();
+  const restricted = primaryDriveId
+    ? []
+    : await db
+        .selectFrom("projects")
+        .select("drive_id")
+        .distinct()
+        .where("workspace_id", "=", workspaceId)
+        .where("drive_id", "!=", workspace.drive_id)
+        .execute();
   const drives: Scope["drives"] = [];
   for (const driveId of [
     workspace.drive_id,
@@ -187,16 +194,26 @@ function rowQuery(db: IndexReader, scope: Scope, now = new Date()) {
         .selectFrom("issues as child")
         .select(sql<number>`count(*)`.as("n"))
         .whereRef("child.parent_id", "=", "issues.id")
+        .where(readable(scope, "child", "id"))
         .where("child.status_category", "!=", "CANCELED")
         .as("child_count"),
       eb
         .selectFrom("issues as child")
         .select(sql<number>`count(*)`.as("n"))
         .whereRef("child.parent_id", "=", "issues.id")
+        .where(readable(scope, "child", "id"))
         .where("child.status_category", "=", "COMPLETED")
         .as("child_done_count"),
       eb
         .selectFrom("issue_relations")
+        .innerJoin("issues as source", "source.id", "issue_relations.issue_id")
+        .innerJoin(
+          "issues as target",
+          "target.id",
+          "issue_relations.target_issue_id",
+        )
+        .where(readable(scope, "source", "id"))
+        .where(readable(scope, "target", "id"))
         .select(sql<number>`count(*)`.as("n"))
         .where((inner) =>
           inner.or([
@@ -217,6 +234,7 @@ function rowQuery(db: IndexReader, scope: Scope, now = new Date()) {
             .select(eb.lit(1).as("one"))
             .whereRef("blocking.target_issue_id", "=", "issues.id")
             .where("blocking.kind", "=", "BLOCKS")
+            .where(readable(scope, "blocker", "id"))
             .where("blocker.archived_at", "is", null)
             .where("blocker.status_category", "not in", [
               "COMPLETED",
@@ -339,8 +357,10 @@ async function withParents(db: IndexReader, scope: Scope, rows: IssueRow[]) {
     }
     frontier = next;
   }
-  for (const row of rows)
+  for (const row of rows) {
     row.parentChain = (chains.get(row.id) ?? []).reverse();
+    if (row.parentId && !known.has(row.parentId)) row.parentId = null;
+  }
   return rows;
 }
 

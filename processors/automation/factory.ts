@@ -14,7 +14,7 @@ import {
   type DocumentSource,
 } from "../shared/index.js";
 import { indexLookups } from "../issue-index/index.js";
-import { Automation } from "./processor.js";
+import { Automation, up } from "./processor.js";
 import {
   AutomationService,
   type PushQueueHook,
@@ -137,6 +137,7 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
   opened ??= (async () => {
     const db =
       await module.relationalDb.createNamespace<AutomationDB>(NAMESPACE);
+    await up(db);
     const service = new AutomationService(
       db,
       module.dispatch,
@@ -157,10 +158,11 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
       pushQueue?.(issueId, options) ?? Promise.resolve();
     return { db, service };
   })();
-  opened.catch(() => undefined);
+  const opening = opened;
+  opening.catch(() => undefined);
 
   return async (driveHeader: PHDocumentHeader) => {
-    const { db, service } = await opened!;
+    const { db, service } = await opening;
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
@@ -176,7 +178,6 @@ export const automationFactoryBuilder: ProcessorFactoryBuilder = (
       scope: ["global", "document"],
     };
     const processor = new Automation(NAMESPACE, filter, db, driveHeader.id);
-    await processor.initAndUpgrade();
     processor.service = service;
     return [
       {
