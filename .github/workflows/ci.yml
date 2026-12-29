@@ -5,7 +5,7 @@
 #
 # A public repository's ubuntu-latest runner has 4 vCPUs (2 cores with SMT),
 # and an account on GitHub Free runs at most 20 jobs at once: past that, jobs
-# queue. So the jobs below stay under 20, and none repeats another's work.
+# queue. So a push runs at most 19 jobs at once, including the build consumers.
 name: CI
 
 # Every commit of a pull request is a push, so pushes alone run CI once per
@@ -99,15 +99,38 @@ jobs:
       - run: pnpm test:${{ matrix.suite }} --shard=${{ matrix.shard }}
       - run: scripts/ci/budget.sh
 
-  # Playwright (16 "Layers"), after one Connect build and `ph build` per job,
-  # from the cache when no input changed. One worker per job: each test boots
-  # Connect in its browser, which is CPU-bound, and a second worker gained
-  # nothing on 2 cores. The second `connect` shard, the lighter half of its
-  # tests, also runs the other suites that read the build: the tokens suite
-  # and the desktop host in CI mode.
-  # Each `desktop` file starts a desktop stack of its own, so that project
-  # splits by file, and each shard gets at most one parity-screen file.
+  # Start one build alongside Vitest. The downstream jobs restore its
+  # exact cache key, falling back to a local build if the cache is unavailable.
+  connect-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/connect-build
+        with:
+          save: "true"
+      - run: scripts/ci/budget.sh
+
+  # These read the same build as Playwright and need no browser.
+  desktop-host:
+    needs: connect-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/connect-build
+      - run: pnpm tokens
+      - run: pnpm test:desktop
+      - run: scripts/ci/budget.sh
+
+  # One Playwright worker per job. Each desktop file starts its own stack,
+  # so split by file and keep the parity-screen files on separate shards.
   e2e:
+    needs: connect-build
     name: e2e ${{ matrix.project }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -127,12 +150,6 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
       - uses: ./.github/actions/connect-build
-        with:
-          save: ${{ matrix.shard == '2/2' }}
-      - if: matrix.shard == '2/2'
-        run: pnpm tokens
-      - if: matrix.shard == '2/2'
-        run: pnpm test:desktop
       - run: pnpm e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v7
         if: failure()
