@@ -105,7 +105,13 @@ describe("indexChanges by what the subscriber reads", () => {
         open,
         "Fix the login page",
       );
-      const batch = await member.next((m) => m.id === "m" && m.type === "next");
+      // A project update can precede the issue's batch. Keep those messages
+      // for the same restricted-content assertions as the matching batch.
+      const batch = await member.next(
+        (m) =>
+          m.id === "m" &&
+          !!batchOf(m)?.changes.some((change) => change.id === visible),
+      );
       expect(batchOf(batch)).toMatchObject({ reset: false });
       expect(batchOf(batch)?.changes).toContainEqual({
         kind: "ISSUE",

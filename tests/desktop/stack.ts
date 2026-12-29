@@ -10,6 +10,7 @@
 // dir, `--keep` keeps the fresh data dir after the stack stops, `--keychain`
 // lets the bootstrap use the OS keychain instead of its fallback file. It
 // uses the real Renown; tests pass `renownUrl` to point at the double.
+import { prepareConnectPackage } from "../../scripts/prepare-connect-package.ts";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -35,6 +36,8 @@ export type StackOptions = {
   connectPort: number;
   /** Defaults to a fresh folder from `freshDataDir`, removed at `stop`. */
   dataDir?: string;
+  /** Path to an independently built release under test. */
+  projectDirectory?: string;
   /** Keeps the fresh folder after `stop`. */
   keepDataDir?: boolean;
   /**
@@ -88,6 +91,14 @@ export function freshDataDir(label = "stack"): string {
 const SOURCES = [
   "document-models",
   "editors",
+  "hosts/connect",
+  "hosts/switchboard",
+  "packages/agent-client/src",
+  "scripts/prepare-connect-package.ts",
+  "style.css",
+  "patches",
+  "pnpm-workspace.yaml",
+  "pnpm-lock.yaml",
   "processors",
   "subgraphs",
   "ui",
@@ -112,7 +123,12 @@ function newestMtime(target: string): number {
 
 /** Whether a source changed since the last build that finished. */
 export function buildIsStale(): boolean {
-  if (!existsSync(STAMP)) return true;
+  if (
+    !existsSync(STAMP) ||
+    !existsSync(path.join(projectRoot, ".ph/connect-build/dist/index.html")) ||
+    !existsSync(path.join(projectRoot, "dist/offline-assets.json"))
+  )
+    return true;
   const built = statSync(STAMP).mtimeMs;
   return SOURCES.some(
     (source) => newestMtime(path.join(projectRoot, source)) > built,
@@ -150,6 +166,7 @@ export function buildDesktopStack(force = false): boolean {
   rmSync(STAMP, { force: true });
   run(["run", "connect", "build"]);
   run(["build"]);
+  prepareConnectPackage(projectRoot);
   mkdirSync(path.dirname(STAMP), { recursive: true });
   writeFileSync(STAMP, `${new Date().toISOString()}\n`);
   return true;
@@ -187,6 +204,8 @@ export async function startPhRun(spec: {
   args: string[];
   readyUrls: string[];
   dataDir?: string;
+  /** Path to an independently built release under test. */
+  projectDirectory?: string;
   keepDataDir?: boolean;
   secretStore?: "file" | "system";
   env?: Record<string, string | undefined>;
@@ -213,12 +232,17 @@ export async function startPhRun(spec: {
     if (value === undefined) delete env[name];
     else env[name] = value;
   }
-  const child = spawn(phCli, ["run", ...spec.args], {
-    cwd: projectRoot,
-    env,
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const cwd = spec.projectDirectory ?? projectRoot;
+  const child = spawn(
+    path.join(cwd, "node_modules", ".bin", "ph-cli"),
+    ["run", ...spec.args],
+    {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   let output = "";
   const collect = (chunk: Buffer) => {
     output += chunk.toString();

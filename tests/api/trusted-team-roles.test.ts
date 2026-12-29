@@ -438,11 +438,8 @@ describe("trusted-team build", () => {
     expect(await roleOf(asAlice, state.global)).toBe("OWNER");
   }, 30_000);
 
-  // Known gap, so no AC tag: the host resolves a document's parents through
-  // incoming `child` relationships, and a reactor drive links its documents as
-  // `drive/child`, so no document inherits its drive's protection and the
-  // attachment route admits any signed-in caller. 14-6 holds for sync only.
-  it.fails("lets no non-member read an attachment", async () => {
+  // AC 14-6. Reactor drive/child edges must inherit protection on byte reads.
+  it("lets no non-member read an attachment", async () => {
     const outsider = await renown.identity("nobody", "user");
     const bytes = new TextEncoder().encode("quarterly numbers");
     const issueId = await issueWithAttachment(bytes);

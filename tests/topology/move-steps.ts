@@ -57,12 +57,29 @@ export async function phase(
   peerUrl: string,
 ) {
   return callIndex<{
-    moveWorkspace: { phase: string; switchboard: Identity | null };
+    moveWorkspace: {
+      phase: string;
+      pendingOperations: number;
+      switchboard: Identity | null;
+    };
   }>(url, world.desktops.a.owner, MOVE, {
     workspaceId,
     phase: name,
     peerUrl,
   });
+}
+
+/** The UI repeats PREPARE after FREEZE to admit the incoming drive. */
+export async function arrivedAtOwner(world: World, workspaceId: string) {
+  const response = await phase(
+    world,
+    world.homeUrl,
+    workspaceId,
+    "PREPARE",
+    world.desktops.a.url,
+  );
+  if (response.errors?.length) throw new Error(JSON.stringify(response.errors));
+  return response.data?.moveWorkspace.pendingOperations === 0;
 }
 
 /** Asks every remote of the peer for what it hasn't pulled yet. */

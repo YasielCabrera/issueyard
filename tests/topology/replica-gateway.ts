@@ -83,9 +83,42 @@ export async function startGateway(upstreamHost: string): Promise<Gateway> {
         port: 443,
         path: req.url,
         method: req.method,
-        headers: { ...req.headers, host: upstreamHost },
+        headers: {
+          ...req.headers,
+          host: upstreamHost,
+          "accept-encoding": "identity",
+        },
       },
       (answer) => {
+        // Caddy sees the internal Host. The desktop must receive the
+        // public origin that the test can actually disconnect.
+        if (answer.statusCode === 200 && req.url?.startsWith("/d/")) {
+          const parts: Buffer[] = [];
+          answer.on("data", (chunk: Buffer) => parts.push(chunk));
+          answer.on("error", () => res.destroy());
+          answer.on("end", () => {
+            try {
+              const descriptor = JSON.parse(
+                Buffer.concat(parts).toString(),
+              ) as {
+                id: string;
+                graphqlEndpoint: string;
+              };
+              if (
+                req.url !== "/d/" + encodeURIComponent(descriptor.id) ||
+                descriptor.graphqlEndpoint !==
+                  `https://${upstreamHost}/graphql/r`
+              )
+                throw new Error("Unexpected upstream drive descriptor");
+              descriptor.graphqlEndpoint = `https://${NAME}:${PORT}/graphql/r`;
+              res.writeHead(200, { "content-type": "application/json" });
+              res.end(JSON.stringify(descriptor));
+            } catch {
+              res.writeHead(502).end();
+            }
+          });
+          return;
+        }
         res.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(res);
       },

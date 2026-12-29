@@ -177,6 +177,10 @@ describe("the freeze", () => {
     const carried = [team.driveId, team.workspaceId, projectId, firstIssue];
     expect(await onCloud(carried)).toBe(0);
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
+    const differentPeer = "http://127.0.0.1:1";
+    expect(code(await phase(alice, "FREEZE", differentPeer))).toBe(
+      "MOVE_NOT_READY",
+    );
     expect((await phase(alice, "FREEZE")).errors).toEqual([]);
     const forced = await tracker.call(
       `mutation ($id: PHID!) { forceUpgrade(workspaceId: $id, documentType: "issueyard/issue") { upgraded } }`,
@@ -200,6 +204,9 @@ describe("the freeze", () => {
     await tracker.stop();
     tracker = await startDesktop();
     await identities();
+    expect(code(await phase(alice, "CANCEL", differentPeer))).toBe(
+      "MOVE_NOT_READY",
+    );
     const afterRestart = await tracker.createIssue(
       team,
       projectId,

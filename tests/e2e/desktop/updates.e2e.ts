@@ -170,8 +170,17 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
       if (frame === page.mainFrame()) pages += 1;
     });
     await page.reload();
+    // The first document can still be running its initialization script.
+    // Reading its worker state mid-reload would query a discarded context.
     await expect
-      .poll(() => serviceWorkerState(page), { timeout: 30_000 })
+      .poll(
+        async () => {
+          if (pages !== 2) return;
+          await page.waitForLoadState("load");
+          return serviceWorkerState(page);
+        },
+        { timeout: 30_000 },
+      )
       .toEqual({ registrations: 0, controlled: false, caches: 0 });
     await expect(page.getByText(t("project.first.title"))).toBeVisible();
     expect(pages).toBe(2);

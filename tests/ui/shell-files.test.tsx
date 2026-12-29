@@ -34,6 +34,10 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   const { workspace } = await import("../../ui/screens/testing/documents.js");
   const ws = workspace({ name: "Acme" });
   const client = {
+    getIncomingRelationshipEdges: () =>
+      Promise.resolve({
+        results: [{ sourceId: "drive-1", relationshipType: "drive/child" }],
+      }),
     getOutgoingRelationshipEdges: () => {
       calls.listings += 1;
       return Promise.resolve({
@@ -51,8 +55,8 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
         ],
       });
     },
-    subscribe: () => {
-      calls.subscriptions += 1;
+    subscribe: (search: { parentId?: string }) => {
+      if (search.parentId) calls.subscriptions += 1;
       return () => undefined;
     },
     get: () => Promise.reject(new Error("not used")),
@@ -69,13 +73,28 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
         : undefined;
   // Stable values, as the real hooks return: a new function or list on
   // every render would restart the listing effect.
-  const getDocuments = () => Promise.resolve([]);
+  const getDocuments = (ids: string[]) =>
+    Promise.resolve(
+      ids.map((id) => ({
+        header: {
+          id,
+          documentType:
+            id === ws.header.id
+              ? "issueyard/workspace"
+              : "powerhouse/reactor-group",
+        },
+      })),
+    );
+  const cache = {
+    getBatch: getDocuments,
+    get: (id: string) => getDocuments([id]).then(([doc]) => doc),
+  };
   const lists = new Map<string, unknown[]>();
   return {
     ...original,
     useReactorClient: () => client,
     getFullReactorClient: () => client,
-    useGetDocuments: () => getDocuments,
+    useDocumentCache: () => cache,
     useDocumentById: (id: string | undefined) => [byId(id)],
     useDocumentsByIds: (ids: string[] | null) => {
       const key = (ids ?? []).join();

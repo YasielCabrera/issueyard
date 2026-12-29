@@ -21,6 +21,7 @@ import {
   backupName,
   backupSources,
   destinationProblem,
+  fileDigest,
   runRequestedBackup,
 } from "../../hosts/desktop/plugins/backup.js";
 import { bootstrap } from "../../hosts/desktop/plugins/bootstrap.js";
@@ -142,6 +143,17 @@ function listing(folder) {
 }
 
 describe("the desktop backup", () => {
+  it("hashes empty files and every byte across segment boundaries", () => {
+    for (const size of [0, 1024 * 1024, 2 * 1024 * 1024 + 37]) {
+      const bytes = Buffer.alloc(size, 18);
+      if (size) bytes[size - 1] = 42;
+      writeFileSync(path.join(root, "segment"), bytes);
+      expect(fileDigest(root, "segment")).toBe(
+        createHash("sha256").update(bytes).digest("hex"),
+      );
+    }
+  });
+
   it("lists the same items for the route's size and the copy", () => {
     expect(ROUTE_ITEMS).toEqual(BACKUP_ITEMS);
   });

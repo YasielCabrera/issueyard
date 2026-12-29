@@ -118,7 +118,7 @@ describe.skipIf(!stagingEnabled)("the hosted deployment (15)", () => {
           "--entrypoint",
           "sh",
           "-v",
-          "issueyard-scratch-data:/data",
+          "/data",
           "switchboard",
           "-c",
           `unset ${variable}; exec timeout 75 /usr/local/bin/switchboard-entrypoint`,

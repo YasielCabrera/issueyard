@@ -21,7 +21,7 @@ const SERVED_CSP =
 const browserDist = path.join(projectRoot, "dist", "browser");
 
 /** The project folders the source maps of `dist/browser` draw from. */
-function browserSourceRoots(): string[] {
+function browserSources(): string[] {
   const roots = new Set<string>();
   for (const file of readdirSync(browserDist, { recursive: true })) {
     if (!String(file).endsWith(".map")) continue;
@@ -29,7 +29,7 @@ function browserSourceRoots(): string[] {
       readFileSync(path.join(browserDist, String(file)), "utf8"),
     ) as { sources?: string[] };
     for (const source of map.sources ?? [])
-      roots.add(source.replace(/^(\.\.\/)+/, "").split("/")[0]);
+      roots.add(source.replace(/^(\.\.\/)+/, ""));
   }
   return [...roots];
 }
@@ -47,17 +47,62 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)("the desktop build", () => {
     buildDesktopStack();
   }, 600_000);
 
-  it("offers other Connects no routes: no connect-routes.js, no connectRoutes, no ui/ code", () => {
+  it("offers only the drive editor and approved shared modules", () => {
+    // Other packages share the Connect that installs this one.
     expect(existsSync(path.join(browserDist, "connect-routes.js"))).toBe(false);
-    expect(
+    const manifest = JSON.parse(
       readFileSync(
         path.join(projectRoot, "dist", "powerhouse.manifest.json"),
         "utf8",
       ),
-    ).not.toContain("connectRoutes");
-    const roots = browserSourceRoots();
-    expect(roots).toContain("document-models");
-    expect(roots).not.toContain("ui");
+    ) as { connectRoutes?: boolean; apps: unknown[] };
+    expect(manifest.connectRoutes ?? false).toBe(false);
+    expect(manifest.apps).toContainEqual(
+      expect.objectContaining({
+        id: "workspace-app",
+        documentTypes: [
+          "powerhouse/document-drive",
+          "powerhouse/reactor-drive",
+        ],
+      }),
+    );
+    // The package must contain the actual workspace, without registering
+    // the standalone root, onboarding or catalog on someone else's Connect.
+    const sources = browserSources();
+    expect(sources.some((s) => s.startsWith("document-models/"))).toBe(true);
+    expect(sources).toEqual(
+      expect.arrayContaining([
+        "ui/embedded/workspace.tsx",
+        "ui/shell/shell.tsx",
+        "ui/shell/app-sidebar.tsx",
+        "ui/screens/views/view-screen.tsx",
+        "ui/screens/issue/issue-detail.tsx",
+        "ui/screens/initiatives/list.tsx",
+        "ui/screens/dashboards/documents.ts",
+        "ui/screens/plan/page.tsx",
+      ]),
+    );
+    expect(
+      sources.filter(
+        (s) =>
+          s.startsWith("ui/routes/") &&
+          !s.startsWith("ui/routes/_app/$workspace/"),
+      ),
+    ).toEqual([]);
+    expect(sources).toContain("ui/strings/drive.ts");
+    expect(sources.filter((s) => s.startsWith("hosts/"))).toEqual([]);
+    for (const entry of ["index.js", "reactor/index.js"]) {
+      const source = readFileSync(path.join(browserDist, entry), "utf8");
+      for (const version of [
+        "IssueV1",
+        "IssueV2",
+        "AccountV1",
+        "AccountV2",
+        "AccountV3",
+        "ReactorGroupV1",
+      ])
+        expect(source).toContain(version);
+    }
   });
 
   it(

@@ -16,6 +16,7 @@ export const hash = createHash("sha256").update(BYTES).digest("hex");
 
 export type Seeded = {
   workspaceId: string;
+  driveId: string;
   projectId: string;
   issueId: string;
   key: string;
@@ -98,7 +99,7 @@ export function seededDesktop(people: {
   /** A numbered issue with a comment and an attachment, as the owner. */
   async function seed(stack: DesktopStack): Promise<Seeded> {
     await claimAndDelegate(stack);
-    const { workspaceId, projectIds } = await seedTracker(
+    const { workspaceId, driveId, projectIds } = await seedTracker(
       {
         url: stack.switchboardUrl,
         owner: people.owner(),
@@ -185,6 +186,7 @@ export function seededDesktop(people: {
     expect(uploaded.status).toBe(200);
     return {
       workspaceId,
+      driveId,
       projectId,
       issueId: listed.id,
       key: listed.key!,

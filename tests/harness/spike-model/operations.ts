@@ -2,6 +2,13 @@ import type { Action, SourceOf } from "document-model";
 import { ph } from "document-model";
 import { type SeenSigner, spikeModel } from "./definition.js";
 
+const DuplicateItem = ph.error("DuplicateItem");
+const ItemNotFound = ph.error("ItemNotFound");
+const StaleRevision = ph.error("StaleRevision");
+const BotAlreadySet = ph.error("BotAlreadySet");
+const SignerUnavailable = ph.error("SignerUnavailable");
+const NotBot = ph.error("NotBot");
+
 const SEEN_LIMIT = 20;
 
 type SeenEntry = SourceOf<typeof SeenSigner>;
@@ -39,7 +46,7 @@ export const spikeOperations = spikeModel.module("spike", {
           label: ph.String({ required: true }),
         },
       }),
-      errors: { DuplicateItem: { code: "DUPLICATE_ITEM" } },
+      errors: [DuplicateItem],
       reduce(state, input, { errors, action }) {
         if (state.items.some((item) => item.id === input.id)) {
           throw new errors.DuplicateItem(`Item ${input.id} exists.`);
@@ -55,7 +62,7 @@ export const spikeOperations = spikeModel.module("spike", {
           label: ph.String({ required: true }),
         },
       }),
-      errors: { ItemNotFound: { code: "ITEM_NOT_FOUND" } },
+      errors: [ItemNotFound],
       reduce(state, input, { errors, action }) {
         const item = state.items.find((entry) => entry.id === input.id);
         if (!item) throw new errors.ItemNotFound(`No item ${input.id}.`);
@@ -71,7 +78,7 @@ export const spikeOperations = spikeModel.module("spike", {
           revision: ph.OID({ required: true }),
         },
       }),
-      errors: { StaleRevision: { code: "STALE_REVISION" } },
+      errors: [StaleRevision],
       reduce(state, input, { errors, action }) {
         if (state.textRevision !== input.baseRevision) {
           throw new errors.StaleRevision(
@@ -85,7 +92,7 @@ export const spikeOperations = spikeModel.module("spike", {
     }),
     setBotAddress: global({
       input: ph.input({ fields: { address: ph.String({ required: true }) } }),
-      errors: { BotAlreadySet: { code: "BOT_ALREADY_SET" } },
+      errors: [BotAlreadySet],
       reduce(state, input, { errors, action }) {
         if (state.botAddress != null) {
           throw new errors.BotAlreadySet(`Bot is ${state.botAddress}.`);
@@ -96,10 +103,7 @@ export const spikeOperations = spikeModel.module("spike", {
     }),
     botStamp: global({
       input: ph.input({ fields: { note: ph.String({ required: true }) } }),
-      errors: {
-        SignerUnavailable: { code: "SIGNER_UNAVAILABLE" },
-        NotBot: { code: "NOT_BOT" },
-      },
+      errors: [SignerUnavailable, NotBot],
       reduce(state, input, { errors, action }) {
         const address = action.context?.signer?.user?.address;
         if (!address) {

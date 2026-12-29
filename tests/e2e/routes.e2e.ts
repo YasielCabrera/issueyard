@@ -4,7 +4,8 @@ import { expect, test } from "@playwright/test";
 import { t } from "../../ui/strings/index.js";
 import { main, matchedRoutes, openShell, sidebar, WORKSPACE } from "./shell.js";
 
-const notFound = t("notFound.title");
+// These pages open signed out, so a missing page asks for a sign-in first.
+const notFound = t("notFound.signIn.title");
 
 test("check 1: /d/<slug> reaches our drive override", async ({ page }) => {
   await openShell(page, "/d/powerhouse");

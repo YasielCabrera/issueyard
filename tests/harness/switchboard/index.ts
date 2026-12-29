@@ -56,6 +56,10 @@ export type TestSwitchboardOptions = {
   /** Merged over `{ enabled: false }`; `renown` is set from `options.renown`. */
   auth?: SwitchboardConfigInput["auth"];
   package?: TestPackage;
+  /** Rebind the original loopback address when exercising owner restart. */
+  port?: number;
+  /** Opt-in disposable PostgreSQL databases for hosted benchmarks. */
+  postgres?: { reactor: string; readModel: string };
   /** Created under tests/.data/ when omitted; removed on stop unless `keepData`. */
   dataDir?: string;
   keepData?: boolean;
@@ -143,10 +147,14 @@ export async function startTestSwitchboard(
         .ISSUEYARD_SWITCHBOARD_LOG_LEVEL as TestSwitchboardOptions["logLevel"]) ??
       "error",
     configFile,
-    server: { port: 0, host: "127.0.0.1" },
+    server: { port: options.port ?? 0, host: "127.0.0.1" },
     storage: {
       userDataDir: dataDir,
       pglite: { workers: false },
+      ...(options.postgres && {
+        reactor: { url: options.postgres.reactor },
+        readModel: { url: options.postgres.readModel },
+      }),
     },
     protocol: { featureFlags: flags },
     auth: {

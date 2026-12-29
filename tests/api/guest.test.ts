@@ -94,14 +94,29 @@ async function clientOf(
   peers.push(peer);
   const remote = await peer.attachDrive(workspace.driveId);
   const pull = () => peer.syncManager.triggerPull(remote);
-  await until(
+  // A readable document can arrive a page before its role roster.
+  // Wait until this peer has received the editing grant under test.
+  const grant =
+    identity === gina ? workspace.rosters.guests : workspace.rosters.members;
+  const ready = await until(
     async () => {
       pull();
-      return peer.client.read.get(waitFor).catch(() => null);
+      const [doc, group] = await Promise.all(
+        [waitFor, grant].map((id) =>
+          peer.client.read.get(id).catch(() => null),
+        ),
+      );
+      const members = (
+        group?.state as unknown as
+          | { global?: { members?: string[] } }
+          | undefined
+      )?.global?.members;
+      return !!doc && !!members?.includes(identity.address.toLowerCase());
     },
     Boolean,
     30_000,
   );
+  expect(ready).toBe(true);
   return { peer, pull };
 }
 

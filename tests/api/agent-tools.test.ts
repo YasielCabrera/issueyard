@@ -2552,6 +2552,14 @@ describe("external refs", () => {
     );
     expect(first.existing).toBe(false);
     expect(first.issue.externalRef).toBe("vetra-code:T-301");
+    // The owner allocates a number asynchronously after INIT_ISSUE. Let that
+    // independent write settle before measuring whether a retry appends one.
+    const assigned = await until(
+      () => globalState<{ number?: number }>(first.issue.id),
+      (issue) => !!issue.number,
+      30_000,
+    );
+    expect(assigned.number).toBeGreaterThan(0);
     const before = await operationCount(first.issue.id);
 
     const again = await importer.client.callTool("iy_issue_create", {

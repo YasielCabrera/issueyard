@@ -2,8 +2,7 @@
 // 04 "Enforcement per shape": an offline change by someone whose access was
 // revoked turns into a denied operation once the revocation arrives, if the
 // owner's table still admits them. 04 wants it refused into their dead letter
-// once their table row is gone; that waits on a known gap, so the owner stores
-// it denied too (13, "Documents don't inherit their drive's protection"). A
+// once their table row is gone. A
 // denied operation is stored with `deniedReason` on the owner and on the
 // author's machine (Q2, Q38), and every processor skips it:
 // the index row keeps its fields and the notifier tells nobody (Q6). A role
@@ -119,14 +118,26 @@ async function machineOf(identity: TestIdentity, issueId: string) {
   peers.push(peer);
   const remote = await peer.attachDrive(workspace.driveId);
   const pull = () => peer.syncManager.triggerPull(remote);
-  await until(
+  // The issue can precede the grant which was added later. Only disconnect
+  // a machine that has actually received the member's editing permissions.
+  const ready = await until(
     async () => {
       pull();
-      return peer.client.read.get(issueId).catch(() => null);
+      const issue = await peer.client.read.get(issueId).catch(() => null);
+      const roster = await peer.client.read
+        .get(workspace.rosters.members)
+        .catch(() => null);
+      const members = (
+        roster?.state as unknown as
+          | { global?: { members?: string[] } }
+          | undefined
+      )?.global?.members;
+      return !!issue && !!members?.includes(identity.address.toLowerCase());
     },
     Boolean,
     30_000,
   );
+  expect(ready).toBe(true);
   return { peer, pull };
 }
 
@@ -260,12 +271,7 @@ describe("a member whose access changes while their machine is offline", () => {
     ).toEqual([]);
   }, 180_000);
 
-  // Known gap (13, "Documents don't inherit their drive's protection"): the
-  // drive links the issue as `drive/child`, so the drive's table protection
-  // doesn't reach it. The owner admits the push and the issue's policy denies
-  // it, where 04 wants the push refused into her dead letter. When the gap
-  // closes, this record disappears and the case asserts the dead letter.
-  it("has an edit made after their removal stored denied by the owner, with no change to the issue", async () => {
+  it("keeps the removed member's edit on their machine without recording it on the owner", async () => {
     const issueId = await tracker.createIssue(
       workspace,
       projectId,
@@ -287,15 +293,24 @@ describe("a member whose access changes while their machine is offline", () => {
     expect((await stateOf(peer.client, issueId)).title).toBe("Venue booked");
 
     peer.link.online = true;
-    const onOwner = await until(
-      async () => {
+    // The owner refuses the connection itself, so the edit is never sent.
+    const failure = await until(
+      () => {
         pull();
-        return lastRecord(tracker.switchboard.client, issueId, rename.id);
+        const state = peer.syncManager
+          .list()
+          .map((remote) => remote.channel.getConnectionState().state)
+          .find((value) => value === "error");
+        return Promise.resolve(state);
       },
-      Boolean,
+      (state) => state === "error",
       30_000,
     );
-    expect(onOwner?.deniedReason).toBe(DENIED);
+    expect(failure).toBe("error");
+    expect(
+      await lastRecord(tracker.switchboard.client, issueId, rename.id),
+    ).toBeFalsy();
+    expect(await lastRecord(peer.client, issueId, rename.id)).toBeTruthy();
     expect((await stateOf(tracker.switchboard.client, issueId)).title).toBe(
       "Book the venue",
     );

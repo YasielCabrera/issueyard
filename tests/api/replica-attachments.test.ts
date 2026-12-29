@@ -25,7 +25,8 @@ import {
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import { ATTACH, callIndex } from "./replica-support.js";
+import { scopedAttachments } from "../../ui/lib/attachment-client.js";
+import { ATTACH, DETACH, callIndex } from "./replica-support.js";
 
 const REPLICA_PLUGIN = "./hosts/desktop/plugins/replica-reactor.js";
 
@@ -158,4 +159,31 @@ describe("attachments on a replica", () => {
       expect(new Uint8Array(await answer.arrayBuffer())).toEqual(BYTES);
     }
   }, 120_000);
+
+  it("round-trips the selected drive's SDK requests and stops serving them when disconnected", async () => {
+    expect((await setReplica(owner.switchboard.url)).errors).toBeUndefined();
+    const bytes = new Uint8Array([...BYTES, 1]);
+    const documentId = await attachIssue("scoped.png", bytes);
+    const file = new File([bytes], "scoped.png", { type: "image/png" });
+    const client = scopedAttachments(
+      owner.switchboard.url,
+      desktop.url,
+      workspace.driveId,
+      () => alice.bearerToken(),
+    );
+    const preprocessed = await client.preprocess(file, { documentId });
+    await client.upload({ preprocessed });
+    const download = () =>
+      client.downloadBlob({ documentId, ref: preprocessed.ref });
+    const { blob } = await download();
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+    expect(
+      (await callIndex(desktop, alice, DETACH, { driveId: workspace.driveId }))
+        .errors,
+    ).toBeUndefined();
+    await expect(download()).rejects.toThrow();
+    expect((await read(owner.switchboard.url, documentId, bytes)).status).toBe(
+      200,
+    );
+  }, 120000);
 });

@@ -7,7 +7,7 @@ import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { shortAddress } from "../../document-models/shared/handles.js";
 import { Workspace } from "../../document-models/workspace/index.js";
-import { rosterPolicy } from "../../processors/shared/index.js";
+import type { ProjectDocument } from "../../ui/lib/workspace.js";
 import type { DB } from "../../processors/sharing/schema.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -105,33 +105,21 @@ const stored = async (): Promise<Invite[]> =>
     )
   ).data!.invites;
 
-/** Registers a restricted project entry with a roster of its own, as `createProject` does from M8. */
+/** A real, separate project drive. A roster alone cannot establish a link. */
 async function registerRestricted() {
-  const client = tracker.switchboard.client;
-  const policy = rosterPolicy([workspace.botAddress]);
-  const roster = await client.read.newDocument("powerhouse/reactor-group", {
-    initialState: { auth: policy },
-  });
-  (roster.state as { auth?: unknown }).auth = policy;
-  const added = await client.write.drives.addFile(workspace.driveId, roster);
-  await added.readable;
-  secretDrive = { driveId: generateId(), rosterId: added.documentId };
-  secretProjectId = generateId();
-  const job = await client.write.execute(workspace.workspaceId, "main", [
-    Workspace.actions.registerProject({
-      entry: {
-        id: generateId(),
-        projectId: secretProjectId,
-        key: null,
-        driveId: secretDrive.driveId,
-        restricted: true,
-        rosterId: secretDrive.rosterId,
-        archived: false,
-      },
-      at: new Date().toISOString(),
-    }),
-  ]);
-  await job.readable;
+  const result = await tracker.call<{
+    createProject: { driveId: string; projectId: string };
+  }>(
+    'mutation ($workspaceId: PHID!) {createProject(input:{workspaceId:$workspaceId,key:"SEC",name:"Private",restricted:true}){driveId projectId}}',
+    { workspaceId: workspace.workspaceId },
+    alice,
+  );
+  expect(result.errors).toEqual([]);
+  const { driveId, projectId } = result.data!.createProject;
+  const project =
+    await tracker.switchboard.client.read.get<ProjectDocument>(projectId);
+  secretProjectId = projectId;
+  secretDrive = { driveId, rosterId: project.state.global.rosterId! };
 }
 
 beforeAll(async () => {

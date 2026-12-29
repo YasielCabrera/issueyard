@@ -162,6 +162,20 @@ describe("a restricted project made by createProject", () => {
       20_000,
     );
     expect(await titles(bob)).toEqual(["Rotate the signing key"]);
+    const selected = await tracker.call(
+      LIST,
+      { workspaceId: workspace.workspaceId },
+      bob,
+      { "x-issueyard-drive-id": workspace.driveId },
+    );
+    expect(expectOk(selected)).toEqual({ listIssues: { rows: [] } });
+    const mismatched = await tracker.call(
+      LIST,
+      { workspaceId: workspace.workspaceId },
+      bob,
+      { "x-issueyard-drive-id": driveId },
+    );
+    expect(mismatched.errors[0]?.extensions?.code).toBe("NOT_FOUND");
     expect(await titles(carol)).toEqual([]);
 
     const outsider = await peerOf(carol);
