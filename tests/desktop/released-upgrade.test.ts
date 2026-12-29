@@ -803,7 +803,10 @@ describe.skipIf(!root)(
           // The automatic independent restore point must still be available
           // after the runner has retired previous/.
           const recovery = path.join(dataDir, "issueyard-recovery");
-          const points = readdirSync(recovery);
+          // upgrades.json lists the recovery points that upgrades made.
+          const points = readdirSync(recovery).filter(
+            (name) => name !== "upgrades.json",
+          );
           expect(points).toHaveLength(1);
           cpSync(
             path.join(recovery, points[0], ".ph"),
