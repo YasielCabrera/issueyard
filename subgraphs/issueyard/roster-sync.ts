@@ -19,6 +19,7 @@ import { deviceKeysOf } from "../../processors/sharing/index.js";
 import {
   documentsOf,
   linkedIds,
+  type WorkspacesByDrive,
   primaryDrive,
   registeredProjectDrive,
 } from "./drive-graph.js";
@@ -235,6 +236,7 @@ export async function verifiedWorkspace(
   host: { key: string },
   workspaceId: string,
   driveId: string,
+  listed?: WorkspacesByDrive,
 ) {
   const read = context.botRead;
   const document = await read.get(workspaceId);
@@ -246,7 +248,8 @@ export async function verifiedWorkspace(
   const state = (document.state as unknown as { global: WorkspaceState })
     .global;
   const owned = ownedWorkspaceOf(state, host, workspaceId, driveId);
-  if (!owned || (await primaryDrive(context, workspaceId)) !== driveId) return;
+  if (!owned || (await primaryDrive(context, workspaceId, listed)) !== driveId)
+    return;
   const groups = ROLE_ROSTERS.map((role) => owned.rosters[role]);
   if (groups.some((id) => !id) || new Set(groups).size !== groups.length)
     return;
@@ -276,9 +279,13 @@ export async function verifiedWorkspace(
     )
       continue;
     if (
-      await registeredProjectDrive(read, workspaceId, driveId, entry).catch(
-        () => false,
-      )
+      await registeredProjectDrive(
+        read,
+        workspaceId,
+        driveId,
+        entry,
+        listed,
+      ).catch(() => false)
     ) {
       owned.restricted.push({
         driveId: entry.driveId,

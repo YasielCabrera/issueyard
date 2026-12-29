@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { childrenOfType, documentsOf, linkedIds } from "./drive-graph.js";
+import {
+  childrenOfType,
+  documentsOf,
+  linkedIds,
+  workspacesByDrive,
+} from "./drive-graph.js";
 
 type Reader = Parameters<typeof childrenOfType>[0];
 const type = "issueyard/workspace";
@@ -117,5 +122,53 @@ describe("workspace lookup on large drives", () => {
     await expect(documentsOf(read, { type })).rejects.toThrow(
       "listing did not finish",
     );
+  });
+});
+
+describe("a pass over every workspace", () => {
+  const ids = Array.from({ length: 30 }, (_, i) => "ws-" + i);
+  const reader = (unavailable?: string) => {
+    const reads = { count: 0 };
+    const read = {
+      find: () => {
+        reads.count++;
+        return { results: ids.map(workspace) };
+      },
+      getIncomingRelationshipEdges: (id: string) => {
+        reads.count++;
+        if (id === unavailable) throw new Error("not available");
+        const drives = id === "ws-1" ? ["drive-ws-0", "drive-ws-1"] : [];
+        return {
+          results: (drives.length ? drives : ["drive-" + id]).map(
+            (sourceId) => ({ sourceId, relationshipType: "child" }),
+          ),
+        };
+      },
+    } as unknown as Reader;
+    return { read, reads };
+  };
+
+  it("lists the workspaces once, however many drives it checks", async () => {
+    const { read, reads } = reader();
+    const listed = await workspacesByDrive(read);
+    for (const id of ids)
+      await childrenOfType(read, "drive-" + id, type, listed);
+    expect(reads.count).toBe(1 + ids.length);
+  });
+
+  it("reports every workspace of a shared drive, and none of an unknown one", async () => {
+    const { read } = reader();
+    const listed = await workspacesByDrive(read);
+    expect(listed("drive-ws-0")).toEqual([
+      workspace("ws-0"),
+      workspace("ws-1"),
+    ]);
+    expect(listed("elsewhere")).toEqual([]);
+  });
+
+  it("gives no answer when one workspace can't be read", async () => {
+    const { read } = reader("ws-29");
+    const listed = await workspacesByDrive(read);
+    expect(listed("drive-ws-0")).toBeUndefined();
   });
 });

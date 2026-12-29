@@ -23,6 +23,7 @@ import {
   minimumClientVersion,
   onRosterOperation,
 } from "../../processors/shared/index.js";
+import { workspacesByDrive } from "./drive-graph.js";
 import { DriveIcons } from "./drive-icon.js";
 import * as admin from "./admin.js";
 import {
@@ -804,8 +805,24 @@ export class IssueyardSubgraph extends Subgraph {
   /** The owner's model upgrades (15 "Upgrades and version skew"), from `onSetup`. */
   upgrades: ModelUpgrades | undefined;
 
-  /** The workspaces whose `switchboard.appKey` is this Switchboard's key. */
-  async ownedWorkspaces(): Promise<OwnedWorkspace[]> {
+  private nextPass?: Promise<OwnedWorkspace[]>;
+
+  /**
+   * The workspaces whose `switchboard.appKey` is this Switchboard's key. The
+   * roster sync and the model upgrades both ask after one roster operation, so
+   * callers share a pass until it starts to read. A later caller starts a new
+   * one, because its change may have come after the reads.
+   */
+  ownedWorkspaces(): Promise<OwnedWorkspace[]> {
+    return (this.nextPass ??= new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    }).then(() => {
+      this.nextPass = undefined;
+      return this.readOwnedWorkspaces();
+    }));
+  }
+
+  private async readOwnedWorkspaces(): Promise<OwnedWorkspace[]> {
     const host = hostIdentity(this.relationalDb);
     if (!host) return [];
     const rows = await this.index()
@@ -813,6 +830,7 @@ export class IssueyardSubgraph extends Subgraph {
       .select(["id", "drive_id"])
       .execute();
     const owned: OwnedWorkspace[] = [];
+    const listed = await workspacesByDrive(this.readClient);
     for (const row of rows) {
       try {
         const workspace = await verifiedWorkspace(
@@ -820,6 +838,7 @@ export class IssueyardSubgraph extends Subgraph {
           host,
           row.id,
           row.drive_id,
+          listed,
         );
         if (workspace) {
           owned.push(workspace);

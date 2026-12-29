@@ -58,11 +58,39 @@ export async function documentsOf(
   }
 }
 
+/** The workspaces linked to a drive. Undefined when the listing was incomplete. */
+export type WorkspacesByDrive = (driveId: string) => PHDocument[] | undefined;
+
+/**
+ * Lists every workspace and its drives once, for a pass that checks them all.
+ * Without it each check lists them again, so a pass costs their number squared.
+ */
+export async function workspacesByDrive(
+  read: Reader,
+): Promise<WorkspacesByDrive> {
+  try {
+    const workspaces = await documentsOf(read, { type: "issueyard/workspace" });
+    const byDrive = new Map<string, PHDocument[]>();
+    for (const workspace of workspaces) {
+      if (workspace.header.documentType !== "issueyard/workspace") continue;
+      for (const id of await linkedIds(read, workspace.header.id, "incoming"))
+        byDrive.set(id, [...(byDrive.get(id) ?? []), workspace]);
+    }
+    return (driveId) => byDrive.get(driveId) ?? [];
+  } catch {
+    // Never use a partial answer. Each check then reads its own drive.
+    return () => undefined;
+  }
+}
+
 export async function childrenOfType(
   read: Reader,
   driveId: string,
   type: string,
+  listed?: WorkspacesByDrive,
 ) {
+  const known = type === "issueyard/workspace" ? listed?.(driveId) : undefined;
+  if (known) return known;
   // dev.20 authorizes outgoing edges by loading every target document.
   // For a dedicated owner with a handful of workspaces, follow the same
   // containment relation in reverse. This reads drive roots, never issues.
@@ -123,6 +151,7 @@ export const ambiguousDrive = (): never =>
 export async function primaryDriveDocument(
   context: Pick<AdminContext, "botRead" | "index">,
   workspaceId: string,
+  listed?: WorkspacesByDrive,
 ) {
   const { botRead: read } = context;
   const parents = await linkedIds(read, workspaceId, "incoming");
@@ -131,7 +160,7 @@ export async function primaryDriveDocument(
   const [driveId] = parents;
   const [root, children, row] = await Promise.all([
     read.get(driveId),
-    childrenOfType(read, driveId, "issueyard/workspace"),
+    childrenOfType(read, driveId, "issueyard/workspace", listed),
     context.index
       .selectFrom("workspaces")
       .select("drive_id")
@@ -154,8 +183,9 @@ export async function primaryDriveDocument(
 export async function primaryDrive(
   context: Pick<AdminContext, "botRead" | "index">,
   workspaceId: string,
+  listed?: WorkspacesByDrive,
 ) {
-  return (await primaryDriveDocument(context, workspaceId)).header.id;
+  return (await primaryDriveDocument(context, workspaceId, listed)).header.id;
 }
 
 /** A restricted drive can only be offered for the project that owns it. */
@@ -169,6 +199,7 @@ export async function registeredProjectDrive(
     rosterId?: string | null;
     restricted: boolean;
   },
+  listed?: WorkspacesByDrive,
 ) {
   const { driveId, projectId, rosterId } = entry;
   if (!entry.restricted || !rosterId || !driveId || driveId === primaryId)
@@ -177,7 +208,7 @@ export async function registeredProjectDrive(
     await Promise.all([
       read.get(driveId),
       childrenOfType(read, driveId, "issueyard/project"),
-      childrenOfType(read, driveId, "issueyard/workspace"),
+      childrenOfType(read, driveId, "issueyard/workspace", listed),
       linkedIds(read, projectId, "incoming"),
       read.get(rosterId),
       linkedIds(read, rosterId, "incoming"),
