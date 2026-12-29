@@ -1,15 +1,14 @@
 import {
-  ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
   useRenownAuth,
   useRenownAuthAsync,
   useTheme,
 } from "@powerhousedao/reactor-browser";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
+import { ownerToken } from "../../lib/owner-authorization.js";
 import { graphqlIndexApi } from "../../lib/index-api.js";
 import { useGo } from "../../lib/links.js";
-import { switchboardOrigin, useIndexApi } from "../../lib/use-index-api.js";
+import { useServiceOrigin, useIndexApi } from "../../lib/use-index-api.js";
 import { attachRemoteDrive } from "../../screens/onboarding/account-step.js";
 import { InvitePage } from "../../screens/invite/invite-page.js";
 import { SceneryPage } from "../../shell/art.js";
@@ -30,8 +29,8 @@ function InviteRoute() {
   const auth = useRenownAuthAsync();
   const renownName = useRenownAuth().displayName;
   const go = useGo();
-  const home = useIndexApi();
-  const switchboard = switchboardOrigin(useDefaultDrivesUrl());
+  const home = useIndexApi("account");
+  const switchboard = useServiceOrigin("account");
   const login = useMemo(() => () => void auth.login(), [auth]);
   return (
     <SceneryPage>
@@ -42,7 +41,12 @@ function InviteRoute() {
         auth={{ state: auth.state, login }}
         switchboard={switchboard}
         apiFor={(origin) =>
-          graphqlIndexApi({ origin, token: ambientRenownTokenProvider })
+          graphqlIndexApi({
+            origin,
+            token: ownerToken(origin, {
+              confirmed: !!owner && origin === new URL(owner).origin,
+            }),
+          })
         }
         home={home}
         renownName={renownName}

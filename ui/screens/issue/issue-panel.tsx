@@ -1,16 +1,17 @@
+import { useDriveSession } from "../../lib/drive-context.js";
 import { useDispatch } from "../../lib/reactor.js";
 import { useRouterState } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { CloudDownload, CloudOff, X } from "lucide-react";
+import { browserProfile } from "../../lib/browser-profile.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
-import type { Dispatch } from "../../lib/dispatch.js";
 import type { RefResult } from "../../lib/index-api.js";
 import { paths, useGo, withIssue } from "../../lib/links.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   findIssue,
-  type IssueAction,
+  projectDrive,
   type IssueDocument,
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
@@ -27,18 +28,21 @@ export function useIssueScope(issue: IssueDocument): IssueScope {
   const data = useWorkspace();
   const [live, dispatch] = useDispatch(issue);
   const document = live ?? issue;
+  const project = data.projects.find(
+    (p) => p.header.id === document.state.global.projectId,
+  );
   return {
     issue: document,
     dispatch: dispatch,
-    project: data.projects.find(
-      (p) => p.header.id === document.state.global.projectId,
-    ),
+    project,
     projects: data.projects,
     issues: data.issues,
     plans: data.plans,
     workspace: data.workspace,
     slug: data.slug,
-    driveId: data.driveId,
+    driveId: project
+      ? projectDrive(data.driveId, data.workspace.state.global, project)
+      : data.driveId,
     folders: data.folders,
     me: data.me,
     role: data.role,
@@ -48,23 +52,68 @@ export function useIssueScope(issue: IssueDocument): IssueScope {
   };
 }
 
-/** A key that matches no local issue: what the index says of it (06: "IY-42 was deleted"). */
-function useRemoteRef(ref: string | undefined, found: boolean) {
+/** A hosted list can lead its local documents by many sync pages. Use the
+ * authorized index to distinguish a pending issue from a missing or deleted
+ * one. Only the real local document can mount an editor. */
+function UnresolvedIssue({ refText }: { refText: string }) {
   const api = useIndexApi();
-  const { workspace } = useWorkspace();
-  const [result, setResult] = useState<RefResult>();
+  const { workspace, driveId, me } = useWorkspace();
+  const workspaceId = workspace.header.id;
+  const scope = JSON.stringify([me, driveId, workspaceId, refText]);
+  const [checked, setChecked] = useState<{
+    scope: string;
+    api: typeof api;
+    result: RefResult | null;
+  }>();
   useEffect(() => {
-    if (!ref || found || !api) return;
+    if (!api) return;
     let current = true;
-    api.resolveRef({ workspaceId: workspace.header.id, ref }).then(
-      (r) => current && setResult(r),
-      () => undefined,
-    );
+    const finish = (result: RefResult | null) => {
+      if (current) setChecked({ scope, api, result });
+    };
+    api
+      .resolveRef({ workspaceId, ref: refText })
+      .then(finish, () => finish(null));
     return () => {
       current = false;
     };
-  }, [api, ref, found, workspace.header.id]);
-  return found ? undefined : result;
+  }, [api, scope, refText, workspaceId]);
+  const remote =
+    checked?.scope === scope && checked.api === api
+      ? checked.result
+      : undefined;
+  if (browserProfile()) {
+    if (!api || remote === null)
+      return (
+        <EmptyState
+          icon={CloudOff}
+          title={t("issue.unavailable")}
+          description={t("issue.unavailable.body")}
+        />
+      );
+    if (!remote)
+      return (
+        <p role="status" className="p-6 text-sm text-muted-foreground">
+          {t("issue.checking")}
+        </p>
+      );
+    if (remote.kind === "ISSUE" && remote.issueId)
+      return (
+        <div role="status">
+          <EmptyState
+            icon={CloudDownload}
+            title={t("issue.syncing", { key: remote.key ?? refText })}
+            description={t("issue.syncing.body")}
+          />
+        </div>
+      );
+  }
+  return (
+    <IssueMissing
+      refText={remote?.key ?? refText}
+      deleted={remote?.kind === "DELETED"}
+    />
+  );
 }
 
 /** "Issue not found", or "IY-42 was deleted" (06 "Issue open mode"). */
@@ -133,15 +182,15 @@ export function ResolvedIssue(props: {
 export function IssuePanelHost() {
   const location = useRouterState({ select: (s) => s.location });
   const ref = new URLSearchParams(location.searchStr).get("issue") ?? undefined;
-  const { issues, projects, workspace } = useWorkspace();
+  const { issues, projects, slug } = useWorkspace();
   const go = useGo();
   const panel = useRef<HTMLDivElement>(null);
   const issue = ref ? findIssue(ref, issues, projects) : undefined;
-  const remote = useRemoteRef(ref, issue !== undefined);
   const current = `${location.pathname}${location.searchStr}`;
   const close = () => go(withIssue(current, undefined));
-  const { slug } = useWorkspace();
-  const canonical = issue ? keyOf({ projects }, issue) : undefined;
+  const drive = useDriveSession();
+  const key = issue ? keyOf({ projects }, issue) : undefined;
+  const canonical = drive ? issue?.header.id : key;
 
   useEffect(() => {
     if (ref && canonical && canonical !== ref)
@@ -165,7 +214,8 @@ export function IssuePanelHost() {
       const target = event.target as Node | null;
       if (!panel.current || !target || panel.current.contains(target)) return;
       if (
-        (target as HTMLElement).closest?.(
+        target instanceof Element &&
+        target.closest(
           "[data-radix-popper-content-wrapper], [role=dialog], [data-sonner-toaster]",
         )
       )
@@ -186,7 +236,7 @@ export function IssuePanelHost() {
       ref={panel}
       role="dialog"
       aria-modal="false"
-      aria-label={canonical ?? ref}
+      aria-label={key ?? ref}
       data-slot="issue-panel"
       className="fixed inset-y-0 end-0 z-40 w-[720px] max-w-[92vw] overflow-y-auto bg-card px-8 pb-5 text-card-foreground elevation-side-panel motion-safe:animate-in motion-safe:slide-in-from-right motion-safe:fade-in-0 motion-safe:duration-250"
     >
@@ -212,10 +262,7 @@ export function IssuePanelHost() {
               <X aria-hidden />
             </Button>
           </div>
-          <IssueMissing
-            refText={remote?.key ?? ref}
-            deleted={remote?.kind === "DELETED"}
-          />
+          <UnresolvedIssue refText={ref} />
         </div>
       )}
     </div>
@@ -244,24 +291,16 @@ function useMinWidth(px: number) {
  * document id and a moved key and replaces the URL with the current key.
  */
 export function IssuePage(props: { issueKey: string }) {
-  const { issues, projects, workspace } = useWorkspace();
+  const { issues, projects, slug } = useWorkspace();
   const go = useGo();
   const wide = useMinWidth(1280);
   const issue = findIssue(props.issueKey, issues, projects);
-  const remote = useRemoteRef(props.issueKey, issue !== undefined);
-  const { slug } = useWorkspace();
   const canonical = issue ? keyOf({ projects }, issue) : undefined;
   useEffect(() => {
     if (canonical && canonical !== props.issueKey)
       go(paths.issue(slug, canonical), { replace: true });
   }, [canonical, props.issueKey, slug, go]);
-  if (!issue)
-    return (
-      <IssueMissing
-        refText={remote?.key ?? props.issueKey}
-        deleted={remote?.kind === "DELETED"}
-      />
-    );
+  if (!issue) return <UnresolvedIssue refText={props.issueKey} />;
   return (
     <div
       data-slot="issue-page"

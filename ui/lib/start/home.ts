@@ -1,4 +1,10 @@
-import { chooseHome, chosenHome, sameHome } from "../home-store.js";
+import {
+  chooseHome,
+  chosenHome,
+  isHomeUrl,
+  rememberAccount,
+  sameHome,
+} from "../home-store.js";
 import type { StartTask } from "./context.js";
 
 /**
@@ -13,17 +19,35 @@ export const followHome: StartTask = async (context) => {
   if (!pointed) return;
   const old = await context.apiFor(pointed).account();
   const next = old?.homeUrl ?? context.homeUrl;
-  if (!old || !next || sameHome(next, pointed)) return;
+  if (
+    !old ||
+    !next ||
+    !isHomeUrl(next) ||
+    sameHome(next, pointed) ||
+    (context.current && !context.current())
+  )
+    return;
 
   const fresh = await context.apiFor(next).account();
-  if (!fresh) return;
+  if (
+    !fresh ||
+    fresh.address.toLowerCase() !== old.address.toLowerCase() ||
+    !fresh.homeUrl ||
+    !sameHome(fresh.homeUrl, next) ||
+    (context.current && !context.current())
+  )
+    return;
   if (context.local) {
     await context.local.attachReplica({
       ownerUrl: next,
       driveId: fresh.driveId,
       membershipId: null,
     });
-    await context.local.detachReplica({ driveId: old.driveId });
+    if (context.current && !context.current()) return;
+    if (old.driveId !== fresh.driveId)
+      await context.local.detachReplica({ driveId: old.driveId });
   }
+  if (context.current && !context.current()) return;
+  rememberAccount(fresh);
   chooseHome(new URL(next).origin);
 };

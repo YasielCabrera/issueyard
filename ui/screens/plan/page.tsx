@@ -1,3 +1,4 @@
+import { useDriveSession, publicLink } from "../../lib/drive-context.js";
 import { Plan } from "document-models/plan";
 import { planThreads } from "@issueyard/plan-anchors";
 import { Check, Circle, MoreHorizontal, TriangleAlert } from "lucide-react";
@@ -47,7 +48,7 @@ import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { actorLabel, useFailureMatching } from "../issue/activity-view.js";
 import type { Operation } from "../issue/activity.js";
 import { attachFiles, useAttachmentService } from "../issue/attachments.js";
-import { journal } from "../issue/journal.js";
+import { useJournal } from "../issue/journal.js";
 import type { MarkdownContext } from "../issue/markdown.js";
 import { keyOf, type IssueScope } from "../issue/scope.js";
 import { draftAnchor, passageRange, selectionDraft } from "./anchors.js";
@@ -96,6 +97,7 @@ export function PlanScreen(props: {
   now?: Date;
   clock?: Clock;
 }) {
+  const journal = useJournal();
   const { scope, plan } = props;
   const clock = props.clock ?? systemClock;
   const now = props.now ?? new Date();
@@ -107,6 +109,7 @@ export function PlanScreen(props: {
   const archived = state.status === "ARCHIVED";
   const canEdit = member && !archived;
   const go = useGo();
+  const drive = useDriveSession();
   useFailureMatching(props.operations);
 
   const [editing, setEditing] = useState(
@@ -140,9 +143,21 @@ export function PlanScreen(props: {
   useEffect(() => {
     if (state.number == null || props.embedded) return;
     const here = paths.plan(scope.slug, issueKey, segment);
-    if (decodeURIComponent(window.location.pathname) !== here)
+    if (
+      drive
+        ? drive.href(here) !== window.location.pathname + window.location.search
+        : decodeURIComponent(window.location.pathname) !== here
+    )
       go(here, { replace: true });
-  }, [go, props.embedded, scope.slug, segment, state.number, issueKey]);
+  }, [
+    go,
+    drive?.href,
+    props.embedded,
+    scope.slug,
+    segment,
+    state.number,
+    issueKey,
+  ]);
 
   const context: MarkdownContext = {
     slug: scope.slug,
@@ -347,7 +362,7 @@ export function PlanScreen(props: {
     void navigator.clipboard
       .writeText(text)
       .then(() => toast(t("issue.copied")));
-  const link = `${window.location.origin}${paths.plan(scope.slug, issueKey, segment)}`;
+  const link = publicLink(paths.plan(scope.slug, issueKey, segment), drive);
 
   const deletePlan = async () => {
     setDeleting(false);
@@ -725,6 +740,7 @@ function TitleInput(props: {
   editable: boolean;
   onCommit: (title: string) => void;
 }) {
+  const reverting = useRef(false);
   const [value, setValue] = useState(props.title);
   const [seen, setSeen] = useState(props.title);
   if (props.title !== seen) {
@@ -742,14 +758,17 @@ function TitleInput(props: {
       maxLength={500}
       className="mb-1 w-full bg-transparent text-lg leading-snug font-semibold outline-none"
       onChange={(event) => setValue(event.target.value)}
-      onBlur={() => props.onCommit(value)}
+      onBlur={() => {
+        if (!reverting.current) props.onCommit(value);
+        reverting.current = false;
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          props.onCommit(value);
           event.currentTarget.blur();
         }
         if (event.key === "Escape") {
+          reverting.current = true;
           setValue(props.title);
           event.currentTarget.blur();
         }
@@ -810,7 +829,7 @@ function LostEdit(props: {
   scope: IssueScope;
   plan: PlanDocument;
   operations: Operation[];
-  entry: NonNullable<ReturnType<typeof journal.stalePlan>>;
+  entry: NonNullable<ReturnType<ReturnType<typeof useJournal>["stalePlan"]>>;
   now: Date;
   onApply: (content: Content, resolveCommentIds: string[]) => Promise<unknown>;
 }) {

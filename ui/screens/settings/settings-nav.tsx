@@ -1,3 +1,4 @@
+import { useDriveSession, driveSettings } from "../../lib/drive-context.js";
 import { useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -174,6 +175,7 @@ export function settingsBackName(
 /** The sidebar's settings mode (12 §4.1): Back, then the sections of the door; null outside settings. */
 export function SettingsNav() {
   const where = useSettingsLocation();
+  const drive = useDriveSession();
   const data = useOptionalWorkspace();
   const viewer: Viewer = {
     role: data?.role ?? null,
@@ -190,6 +192,12 @@ export function SettingsNav() {
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarMenu>
         {sections
+          .filter(
+            (each) =>
+              !drive ||
+              where.scope === "project" ||
+              driveSettings.has(each.section),
+          )
           .filter((each) => each.shown?.(viewer) ?? true)
           .map(({ section, label, icon: Icon }) => (
             <SidebarMenuItem key={section}>

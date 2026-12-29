@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { Button } from "../../components/ui/button.js";
-import { useAccount, useSetPreference } from "../../lib/account.js";
+import { usePreferenceState, useSetPreference } from "../../lib/account.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 
@@ -9,7 +9,7 @@ type Favorite = { id: string; kind: string; position: number };
 
 /** The viewer's favorites in a workspace, in order, and the star's writer (09 "Favorites"). */
 export function useInitiativeStar(workspaceId: string, initiativeId: string) {
-  const account = useAccount();
+  const account = usePreferenceState();
   const setPreference = useSetPreference();
   const stored =
     account.status === "ready"

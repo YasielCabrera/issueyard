@@ -75,7 +75,7 @@ describe("the account after a failed read", () => {
       write: useSetPreference(),
     }));
     await tick();
-    expect(result.current.account.status).toBe("missing");
+    expect(result.current.account.status).toBe("loading");
 
     await tick(60_000);
     expect(result.current.account).toMatchObject({
@@ -88,6 +88,21 @@ describe("the account after a failed read", () => {
       result.current.write({ key: "issue.openMode", value: "panel" }),
     );
     expect(mocks.execute).toHaveBeenCalledOnce();
+  });
+
+  it("reads later pages and refuses two matching account documents", async () => {
+    const next = vi.fn().mockResolvedValue(accountWith({}));
+    mocks.find.mockResolvedValueOnce({ results: [], next });
+    const { result } = renderHook(() => useAccount());
+    await tick();
+    expect(result.current.status).toBe("ready");
+    const other = accountWith({}).results[0];
+    other.header.id = "another";
+    mocks.find.mockResolvedValue({ results: [other], next });
+    act(() => mocks.listeners[0]());
+    await tick();
+    expect(result.current.status).toBe("loading");
+    expect(next).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the account it has when a later read fails, and catches up", async () => {

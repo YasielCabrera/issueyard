@@ -1,5 +1,6 @@
 "use client"
 
+import { useDriveSession } from "../../lib/drive-context.js"
 import * as React from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { cn } from "../../lib/utils.js"
@@ -23,7 +24,7 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={useDriveSession()?.portal}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

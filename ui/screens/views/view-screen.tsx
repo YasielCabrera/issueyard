@@ -35,6 +35,9 @@ import {
   type TabScope,
 } from "./data/saved-views.js";
 import { CalendarScreen, TimelineScreen } from "./dated-layouts.js";
+import { browserProfile } from "../../lib/browser-profile.js";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
+import { localIssueRows, localMatches } from "./model/local-rows.js";
 import { useIssueList } from "./data/use-issue-list.js";
 import { useViewState } from "./data/use-view-state.js";
 import { DisplayPanel } from "./display-panel.js";
@@ -174,7 +177,21 @@ export function ViewScreen(props: ViewScreenProps) {
       listLayout,
     ],
   );
-  const list = useIssueList(query);
+  const indexed = useIssueList(query);
+  const documents = useOptionalWorkspace();
+  const offline = browserProfile() && indexed.status.kind === "offline";
+  const local = useMemo(
+    () => (offline && documents ? localIssueRows(documents) : undefined),
+    [offline, documents],
+  );
+  const rows = useMemo(
+    () =>
+      local && query ? localMatches(local, query, indexed.overlays) : undefined,
+    [local, query, indexed.overlays],
+  );
+  const list = rows
+    ? { ...indexed, rowsById: rows, status: { kind: "ready" as const } }
+    : indexed;
 
   const match = useMemo(
     () => matchContext(data, props.scope, new Date()),
@@ -184,7 +201,8 @@ export function ViewScreen(props: ViewScreenProps) {
   const groups = useMemo(
     () =>
       composeGroups({
-        groups: list.groups,
+        groups: rows ? [] : list.groups,
+        local: rows,
         overlays: list.overlays,
         group: listDisplay.group,
         subGroup: listDisplay.subGroup,
@@ -197,6 +215,7 @@ export function ViewScreen(props: ViewScreenProps) {
       }),
     [
       list.groups,
+      rows,
       list.overlays,
       listDisplay,
       debouncedSearch,
@@ -706,6 +725,11 @@ export function ViewScreen(props: ViewScreenProps) {
           ) : (
             <ListState
               status={list.status}
+              projectId={
+                props.scope.kind === "project"
+                  ? props.scope.projectId
+                  : undefined
+              }
               empty={groups.every((g) => g.count === 0 && g.rows.length === 0)}
               filtered={filterSets.some((s) => s.conditions.length > 0)}
               search={debouncedSearch}

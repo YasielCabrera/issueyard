@@ -1,3 +1,4 @@
+import { useDriveSession } from "../../lib/drive-context.js";
 // The issue menu of 06 "Context menu": the same items in a right-click menu
 // and behind a card's "…" button. On a selection it acts on every selected
 // issue and leaves out the single-issue items.
@@ -76,12 +77,13 @@ export function IssueMenuItems(props: {
         .filter((r): r is IssueRow => !!r)
     : [props.row];
   const single = !selected;
+  const drive = useDriveSession();
   const writer = canWrite(data.role);
   const workspaceScope = view.scope.kind === "workspace";
   const change = (c: BulkChange) => void view.bulk(rows, c);
   const copy = (kind: CopyKind) =>
     void copyToClipboard(
-      copyText(kind, kind === "id" ? rows : [props.row], data),
+      copyText(kind, kind === "id" ? rows : [props.row], data, drive),
     );
   const project = projectById(data, props.row.projectId);
   const labels = workspaceScope

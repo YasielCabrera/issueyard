@@ -56,3 +56,19 @@ export function Tile(props: {
     </span>
   );
 }
+
+/** A workspace's tile (12 §4.1): its logo, else its icon or first letter on its color. */
+export function WorkspaceTile(props: {
+  name: string;
+  icon?: string | null;
+  color?: string | null;
+}) {
+  return (
+    <Tile
+      icon={props.icon}
+      color={props.color}
+      fallback={props.name.slice(0, 1).toUpperCase()}
+      className="size-6 rounded-md bg-primary text-xs font-semibold text-primary-foreground"
+    />
+  );
+}

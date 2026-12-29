@@ -1,5 +1,6 @@
 "use client"
 
+import { useDriveSession } from "../../lib/drive-context.js"
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
@@ -20,7 +21,7 @@ function DialogTrigger({
 function DialogPortal({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  return <DialogPrimitive.Portal container={useDriveSession()?.portal} data-slot="dialog-portal" {...props} />
 }
 
 function DialogClose({

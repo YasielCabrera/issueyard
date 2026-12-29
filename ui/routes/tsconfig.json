@@ -5,6 +5,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
+    "allowJs": true,
     "incremental": false,
     "declaration": false,
     "declarationMap": false,
@@ -31,6 +32,7 @@
   "include": [
     ".",
     "../shell",
+    "../embedded/pages.mjs",
     "../assets",
     "../components",
     "../hooks",

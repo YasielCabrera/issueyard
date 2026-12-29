@@ -154,7 +154,7 @@ function ChangeHomeDialog(props: {
   preferences: Record<string, unknown>;
   memberships: readonly AccountMembership[];
   localOrigin: string | undefined;
-  apiFor: (url: string) => IndexApi;
+  apiFor: (url: string, confirmed?: boolean) => IndexApi;
   onClose: () => void;
   onDone: (result: ChangeHomeResult) => void;
 }) {
@@ -172,7 +172,7 @@ function ChangeHomeDialog(props: {
     try {
       const done = await changeHome({
         nextOrigin,
-        next: props.apiFor(nextOrigin),
+        next: props.apiFor(nextOrigin, true),
         old: props.apiFor(props.homeUrl),
         preferences: props.preferences,
         memberships: props.memberships,

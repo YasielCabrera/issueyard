@@ -17,7 +17,7 @@ import { systemClock, type Clock } from "../../lib/clock.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
-import { journal, matchFailures } from "../issue/journal.js";
+import { useJournal, matchFailures } from "../issue/journal.js";
 import { Markdown, type MarkdownContext } from "../issue/markdown.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 
@@ -33,6 +33,7 @@ export function InitiativeDescription(props: {
   context: MarkdownContext;
   clock?: Clock;
 }) {
+  const journal = useJournal();
   const clock = props.clock ?? systemClock;
   const documentId = props.document.header.id;
   const remote = props.document.state.global;
@@ -69,9 +70,10 @@ export function InitiativeDescription(props: {
   useEffect(() => {
     for (const { actionId, code } of matchFailures(
       props.document.operations.global,
+      journal,
     ))
       journal.fail(actionId, code);
-  }, [props.document]);
+  }, [props.document, journal]);
   const lost = useSyncExternalStore(
     (listener) => journal.subscribe(listener),
     () =>
@@ -137,7 +139,7 @@ export function InitiativeDescription(props: {
       await run;
       saving.current = null;
     },
-    [clock, dispatch, documentId],
+    [clock, dispatch, documentId, journal],
   );
 
   // A change that synced in: clean text follows it; unsaved text raises the banner.

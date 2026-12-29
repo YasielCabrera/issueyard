@@ -1,3 +1,4 @@
+import { useDriveSession } from "../lib/drive-context.js";
 // The palette's Issue actions and Recent sections (06 "Command palette").
 // Actions act on the open view's selection, else the issue open in its
 // panel; "…" actions open a second list in place.
@@ -37,6 +38,7 @@ export function IssueActions(props: {
 }) {
   const { target } = props;
   const { data, rows } = target;
+  const drive = useDriveSession();
   const writer = canWrite(data.role);
   const single = rows.length === 1;
   const run = (change: BulkChange) => {
@@ -45,7 +47,7 @@ export function IssueActions(props: {
   };
   const copy = (kind: CopyKind) => {
     props.close();
-    void copyToClipboard(copyText(kind, rows, data));
+    void copyToClipboard(copyText(kind, rows, data, drive));
   };
   const item = (label: string, onSelect: () => void) => (
     <CommandItem key={label} value={label} onSelect={onSelect}>

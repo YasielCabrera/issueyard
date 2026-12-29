@@ -1,3 +1,4 @@
+import { useDriveWrites } from "../../lib/drive-context.js";
 import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ export function openNewInitiative(prefill?: { projectId?: string }) {
 
 /** The New initiative dialog and its global `I` shortcut (09 "Initiatives list"). */
 export function NewInitiativeHost() {
+  const writes = useDriveWrites();
   const data = useOptionalWorkspace();
   const go = useGo();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -90,6 +92,7 @@ export function NewInitiativeHost() {
       defaultProjectIds={opened.projectId ? [opened.projectId] : []}
       onCreate={async (initiative: NewInitiative) => {
         const id = await createInitiative({
+          writes,
           driveId: data.driveId,
           workspace: data.workspace.state.global,
           initiative,

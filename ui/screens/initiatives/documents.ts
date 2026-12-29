@@ -1,3 +1,4 @@
+import type { DriveWrites } from "../../lib/drive-context.js";
 // Initiative documents (09 "Initiatives"): where they live and how Connect
 // stores a new one. One `issueyard/initiative` document per initiative in
 // the workspace drive, born with its policy (04 "Building and adopting a
@@ -33,10 +34,11 @@ export type NewInitiative = {
 /** Stores a new initiative in the workspace drive and returns its document id. */
 export async function createInitiative(input: {
   driveId: string;
+  writes?: DriveWrites;
   workspace: WorkspaceState;
   initiative: NewInitiative;
 }): Promise<string> {
-  const client = getFullReactorClient();
+  const client = getFullReactorClient(input.writes);
   if (!client) throw new Error("The reactor isn't open.");
   const { initiative } = input;
   const draft = await client.read.newDocument(INITIATIVE_TYPE);

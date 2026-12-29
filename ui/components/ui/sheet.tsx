@@ -1,5 +1,6 @@
 "use client"
 
+import { useDriveSession } from "../../lib/drive-context.js"
 import * as React from "react"
 import { cn } from "../../lib/utils.js"
 import { XIcon } from "lucide-react"
@@ -24,7 +25,7 @@ function SheetClose({
 function SheetPortal({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
+  return <SheetPrimitive.Portal container={useDriveSession()?.portal} data-slot="sheet-portal" {...props} />
 }
 
 function SheetOverlay({

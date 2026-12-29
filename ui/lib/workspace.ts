@@ -4,7 +4,7 @@
 // role (04 "Roles as rosters").
 import {
   useDocumentsByIds,
-  useGetDocuments,
+  useDocumentCache,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
 import {
@@ -18,6 +18,14 @@ import type { Project } from "document-models/project";
 import type { Issue } from "document-models/issue";
 import type { Workspace } from "document-models/workspace";
 import { useEffect, useMemo, useState } from "react";
+import { browserProfile } from "./browser-profile.js";
+import { watchDriveFiles, type FileNode } from "./drive-listing.js";
+export {
+  DRIVE_CHILD,
+  filesFromEdges,
+  type FileNode,
+  type DriveEdge,
+} from "./drive-listing.js";
 
 export const WORKSPACE_TYPE = "issueyard/workspace";
 export const PROJECT_TYPE = "issueyard/project";
@@ -94,14 +102,6 @@ export function issueKey(
     : `${key}-·${documentId.slice(0, 4)}`;
 }
 
-export type FileNode = {
-  id: string;
-  name: string;
-  kind: string;
-  documentType?: string;
-  parentFolder?: string | null;
-};
-
 /** The file nodes of a drive by document type, in drive order. */
 export function filesOfType(nodes: readonly FileNode[], type: string) {
   return nodes.filter(
@@ -170,6 +170,33 @@ export function findIssue(
   );
 }
 
+/** A protected project can never fall back to the workspace drive. */
+export function projectDrive(
+  primary: string,
+  workspace: WorkspaceState,
+  project: ProjectDocument,
+) {
+  const matches = workspace.projects.filter(
+    (entry) => entry.projectId === project.header.id,
+  );
+  const entry = matches.at(0);
+  if (!project.state.global.restricted && !entry) return primary; // legacy, ordinary project
+  if (
+    matches.length !== 1 ||
+    !entry?.driveId ||
+    entry.restricted !== project.state.global.restricted ||
+    (entry.restricted
+      ? entry.driveId === primary ||
+        !entry.rosterId ||
+        entry.rosterId !== project.state.global.rosterId
+      : entry.driveId !== primary)
+  )
+    throw new Error(
+      "The project drive could not be verified. Reopen the workspace when it finishes syncing.",
+    );
+  return entry.driveId;
+}
+
 export type WorkspaceData = {
   driveId: string;
   /** The workspace segment of the URL, which every link of the workspace uses. */
@@ -216,7 +243,8 @@ export function useWorkspaceData(
   files: readonly FileNode[] | undefined,
 ): Omit<WorkspaceData, "slug"> | null | undefined {
   const ids = (type: string) => filesOfType(files ?? [], type).map((n) => n.id);
-  const workspaceId = ids(WORKSPACE_TYPE)[0];
+  const workspaceIds = [...new Set(ids(WORKSPACE_TYPE))];
+  const workspaceId = workspaceIds.length === 1 ? workspaceIds[0] : undefined;
   const [workspaceDocument] = useDocumentById(workspaceId);
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
   const projects = useDocuments(ids(PROJECT_TYPE)) as ProjectDocument[];
@@ -231,7 +259,8 @@ export function useWorkspaceData(
   return useMemo(() => {
     if (files === undefined) return undefined;
     if (!workspaceId) return null;
-    if (!workspace || !rosterMembers) return undefined;
+    if (!workspace || workspace.header.id !== workspaceId || !rosterMembers)
+      return undefined;
     const roleFor = (member: string) => roleOf(member, rosterMembers);
     return {
       driveId,
@@ -274,7 +303,8 @@ export function useWorkspaceSummary(
 ): WorkspaceSummary | null | undefined {
   const files = useDriveFiles(driveId);
   const ids = (type: string) => filesOfType(files ?? [], type).map((n) => n.id);
-  const workspaceId = ids(WORKSPACE_TYPE)[0];
+  const workspaceIds = [...new Set(ids(WORKSPACE_TYPE))];
+  const workspaceId = workspaceIds.length === 1 ? workspaceIds[0] : undefined;
   const [workspaceDocument] = useDocumentById(workspaceId);
   const workspace = workspaceDocument as WorkspaceDocument | undefined;
   const projects = useDocumentsByIds(ids(PROJECT_TYPE)) as ProjectDocument[];
@@ -286,7 +316,8 @@ export function useWorkspaceSummary(
   return useMemo(() => {
     if (files === undefined) return undefined;
     if (!workspaceId) return null;
-    if (!workspace || !rosterMembers) return undefined;
+    if (!workspace || workspace.header.id !== workspaceId || !rosterMembers)
+      return undefined;
     return {
       workspace,
       projects,
@@ -327,56 +358,6 @@ function useRosterMembers(
   }, [wanted, ready, documents]);
 }
 
-/** The relationship a drive holds each of its documents by. */
-export const DRIVE_CHILD = "drive/child";
-
-export type DriveEdge = {
-  targetId: string;
-  relationshipType: string;
-  metadata?: unknown;
-};
-
-/**
- * The file nodes of a drive from its outgoing relationships. A
- * reactor-drive links each document as `drive/child` with the document type
- * in the edge's metadata; a document-drive links it as `child` with none,
- * and `typeOf` supplies it then. Sorted by id, so a listing that didn't
- * change compares equal.
- */
-export async function filesFromEdges(
-  edges: readonly DriveEdge[],
-  typeOf: (ids: string[]) => Promise<Map<string, string>>,
-): Promise<FileNode[]> {
-  const children = edges.filter(
-    (edge) =>
-      edge.relationshipType === DRIVE_CHILD ||
-      edge.relationshipType === "child",
-  );
-  const declared = (edge: DriveEdge) => {
-    const type = (edge.metadata as { documentType?: unknown } | undefined)
-      ?.documentType;
-    return typeof type === "string" ? type : undefined;
-  };
-  const missing = children.filter((edge) => !declared(edge));
-  const looked = missing.length
-    ? await typeOf(missing.map((edge) => edge.targetId))
-    : new Map<string, string>();
-  const byId = new Map<string, FileNode>();
-  for (const edge of children) {
-    const documentType = declared(edge) ?? looked.get(edge.targetId);
-    if (!documentType) continue;
-    byId.set(edge.targetId, {
-      id: edge.targetId,
-      name: edge.targetId,
-      kind: "file",
-      documentType,
-    });
-  }
-  return [...byId.values()].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
-}
-
 const driveListeners = new Map<string, Set<() => void>>();
 
 /** Tells the listings of `driveId` that this tab added or moved a document in it. */
@@ -388,7 +369,7 @@ export function notifyDriveChanged(driveId: string) {
  * The documents a drive holds, read from the drive's outgoing
  * relationships: `drive/child` edges with the document type in their
  * metadata, or `child` edges without one, as the Switchboard reports a
- * workspace drive's on 6.3.0-dev.20. `drives.listNodes` needs a node source
+ * workspace drive's. `drives.listNodes` needs a node source
  * only the Switchboard registers (Q29). The relationship subscription
  * reports edges of every type, so it keeps the listing current. Undefined
  * until the first listing.
@@ -397,59 +378,47 @@ export function useDriveFiles(driveId: string): FileNode[] | undefined {
   // The hook's client narrows the reads to the hooks' own; the full client
   // is the same reactor, with the relationship reads.
   const browserClient = useReactorClient();
-  const getDocuments = useGetDocuments();
-  const [files, setFiles] = useState<FileNode[]>();
+  const cache = useDocumentCache();
+  const [listing, setListing] = useState<{
+    driveId: string;
+    files: FileNode[];
+  }>();
   useEffect(() => {
     const client = browserClient && getFullReactorClient();
-    if (!client) return;
-    let current = true;
-    // A `child` edge carries no type. The cache loads the listed documents
-    // anyway, in one `getMany`, and answers the next listing itself.
-    const typeOf = async (ids: string[]) => {
-      const documents = await getDocuments(ids).catch(() => []);
-      return new Map(
-        documents.map((document) => [
-          document.header.id,
-          document.header.documentType,
-        ]),
-      );
-    };
-    const load = async () => {
-      const edges: DriveEdge[] = [];
-      let page = await client.getOutgoingRelationshipEdges(driveId);
-      for (;;) {
-        edges.push(...page.results);
-        if (!page.next) break;
-        page = await page.next();
-      }
-      const found = await filesFromEdges(edges, typeOf);
-      // The cache holds every listed document before its id is published, so
-      // the suspending reads below never wait on one. A read that waits
-      // swaps the whole workspace for the route's Suspense skeleton and
-      // remounts every dialog open in it; deferring the list doesn't prevent
-      // it, because a cache change during the deferred render makes React
-      // redo that render synchronously.
-      await getDocuments(found.map((file) => file.id)).catch(() => undefined);
-      const signature = (list: FileNode[] | undefined) =>
-        list?.map((f) => `${f.id}:${f.documentType}`).join() ?? "";
-      if (current)
-        setFiles((previous) =>
-          signature(previous) === signature(found) && previous
-            ? previous
-            : found,
+    if (!client || !cache) return;
+    const { reload, stop } = watchDriveFiles({
+      client,
+      driveId,
+      getDocuments: async (ids, refetch) => {
+        if (!refetch) return cache.getBatch(ids);
+        const read = await Promise.allSettled(
+          ids.map((id) => cache.get(id, true)),
         );
-    };
-    void load().catch(() => current && setFiles([]));
-    const reload = () => void load().catch(() => undefined);
-    const unsubscribe = client.subscribe({ parentId: driveId }, reload);
+        return read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      },
+      incremental: browserProfile(),
+      publish: (files) => {
+        setListing((previous) =>
+          previous?.driveId === driveId &&
+          previous.files.length === files.length &&
+          previous.files.every(
+            (file, i) =>
+              file.id === files[i].id &&
+              file.documentType === files[i].documentType,
+          )
+            ? previous
+            : { driveId, files },
+        );
+      },
+    });
     const local = driveListeners.get(driveId) ?? new Set();
     local.add(reload);
     driveListeners.set(driveId, local);
     return () => {
-      current = false;
-      unsubscribe();
+      stop();
       local.delete(reload);
+      if (!local.size) driveListeners.delete(driveId);
     };
-  }, [browserClient, getDocuments, driveId]);
-  return files;
+  }, [browserClient, cache, driveId]);
+  return listing?.driveId === driveId ? listing.files : undefined;
 }

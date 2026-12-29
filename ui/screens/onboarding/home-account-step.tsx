@@ -1,4 +1,4 @@
-import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
+import { ownerToken } from "../../lib/owner-authorization.js";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { compareVersions } from "../../../packages/agent-client/src/version.js";
@@ -38,8 +38,7 @@ export function HomeAccountStep(props: {
     let current = true;
     const api = (
       apiFor ??
-      ((origin) =>
-        graphqlIndexApi({ origin, token: ambientRenownTokenProvider }))
+      ((origin) => graphqlIndexApi({ origin, token: ownerToken(origin) }))
     )(new URL(chosen).origin);
     void api.serverInfo().then(
       (info) => {

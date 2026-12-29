@@ -1,3 +1,5 @@
+import { useDriveSession } from "./drive-context.js";
+import { userKey } from "./browser-profile.js";
 // Paths of our routes (12 §6) as plain strings. Screens live outside
 // ui/routes/, whose tsconfig types route links, so they navigate by href.
 import { useRouter, useRouterState } from "@tanstack/react-router";
@@ -65,10 +67,11 @@ export function AppLink({
   ...props
 }: ComponentProps<"a"> & { href: string; replace?: boolean }) {
   const go = useGo();
+  const drive = useDriveSession();
   return (
     <a
       {...props}
-      href={href}
+      href={drive?.href(href) ?? href}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         onClick?.(event);
         if (
@@ -92,7 +95,7 @@ const LAST_WORKSPACE = "issueyard:last-workspace";
 /** The last workspace opened on this device (03 "Account preferences": per device). */
 export function lastWorkspace(): string | undefined {
   try {
-    return localStorage.getItem(LAST_WORKSPACE) ?? undefined;
+    return localStorage.getItem(userKey(LAST_WORKSPACE)) ?? undefined;
   } catch {
     return undefined;
   }
@@ -100,7 +103,7 @@ export function lastWorkspace(): string | undefined {
 
 export function rememberWorkspace(slug: string) {
   try {
-    localStorage.setItem(LAST_WORKSPACE, slug);
+    localStorage.setItem(userKey(LAST_WORKSPACE), slug);
   } catch {
     // Without storage, `/` goes to onboarding, which finds the workspace again.
   }

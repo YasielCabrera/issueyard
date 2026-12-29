@@ -1,3 +1,4 @@
+import { useDriveSession, driveSettings } from "../lib/drive-context.js";
 import { showPHModal, useRenownAuth } from "@powerhousedao/reactor-browser";
 import {
   ArrowRight,
@@ -219,10 +220,13 @@ const ACCOUNT_ITEMS = [
 
 /** The account door's pages (12 §4.1), under the open workspace's URL. */
 function AccountSettingsItems(props: { slug: string }) {
+  const drive = useDriveSession();
   return (
     <>
       <DropdownMenuSeparator />
-      {ACCOUNT_ITEMS.map(([section, Icon, label]) => (
+      {ACCOUNT_ITEMS.filter(
+        ([section]) => !drive || driveSettings.has(section),
+      ).map(([section, Icon, label]) => (
         <DropdownMenuItem key={section} asChild>
           <AppLink href={paths.workspaceSettings(props.slug, section)}>
             <Icon aria-hidden />

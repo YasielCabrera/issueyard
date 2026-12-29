@@ -1,3 +1,7 @@
+import { useDriveSession, publicLink } from "../../lib/drive-context.js";
+import { draftWarning, useDraft } from "../../embedded/draft.js";
+import { expiredBrowserSession } from "../../lib/browser-profile.js";
+import { driveText } from "../../strings/drive.js";
 import { Issue } from "document-models/issue";
 import {
   Archive,
@@ -68,7 +72,7 @@ import {
   type DescriptionHandle,
   type SaveNote,
 } from "./description-editor.js";
-import { journal, type JournalEntry } from "./journal.js";
+import { useJournal, type JournalEntry } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
 import { PRIORITY_LABEL, personName } from "./properties.js";
 import {
@@ -154,6 +158,7 @@ export function IssueDetail(props: DetailProps) {
 
 function IssueDetailBody(props: DetailProps) {
   const { scope } = props;
+  const drive = useDriveSession();
   const edit = useIssueEdit(scope);
   useFailureMatching(props.operations);
   const can = permissions(scope);
@@ -218,7 +223,7 @@ function IssueDetailBody(props: DetailProps) {
 
   const copy = (text: string, message: MessageKey = "issue.copied") =>
     void navigator.clipboard.writeText(text).then(() => toast(t(message)));
-  const issueUrl = `${window.location.origin}${paths.issue(slug, key)}`;
+  const issueUrl = publicLink(paths.issue(slug, key), drive);
   const canPublish = !!publishTo && !state.publishRequest;
   const canLinkGitHubIssue =
     (scope.project?.state.global.repositories.length ?? 0) > 0 && !!githubApi;
@@ -562,15 +567,24 @@ function IssueDetailBody(props: DetailProps) {
               onRestore={archive}
             />
             <GitHubNotices scope={scope} edit={edit} now={props.now} />
-            <TitleField
-              title={state.title}
-              editable={can.editText}
-              onCommit={(title) =>
-                void edit
-                  .edit(Issue.actions.setTitle({ title, at: at() }))
-                  .catch(() => undefined)
-              }
-            />
+            {drive ? (
+              <DriveTitle
+                key={scope.issue.header.id}
+                scope={scope}
+                edit={edit}
+                editable={can.editText}
+              />
+            ) : (
+              <TitleField
+                title={state.title}
+                editable={can.editText}
+                onCommit={(title) =>
+                  void edit
+                    .edit(Issue.actions.setTitle({ title, at: at() }))
+                    .catch(() => undefined)
+                }
+              />
+            )}
             {!props.wide && properties("pills")}
             <DescriptionEditor
               issue={scope.issue}
@@ -779,20 +793,75 @@ function IconButton(props: {
   );
 }
 
+// Older Drive releases kept title drafts under this exact document key.
+// An expired credential or a rejected write must leave the draft intact.
+function DriveTitle({
+  scope,
+  edit,
+  editable,
+}: {
+  scope: IssueScope;
+  edit: Edit;
+  editable: boolean;
+}) {
+  const title = scope.issue.state.global.title;
+  const [draft, store, unsaved] = useDraft<string | undefined>(
+    scope,
+    scope.issue.header.id,
+    "title",
+    undefined,
+  );
+  const [expired, setExpired] = useState(false);
+  const commit = async (next: string) => {
+    if (expiredBrowserSession()) {
+      setExpired(true);
+      return;
+    }
+    setExpired(false);
+    await edit.edit(Issue.actions.setTitle({ title: next, at: at() })).then(
+      () => store(undefined),
+      () => undefined,
+    );
+  };
+  return (
+    <>
+      <TitleField
+        title={title}
+        editable={editable}
+        stored={draft}
+        store={store}
+        onCommit={(next) => void commit(next)}
+      />
+      {expired && (
+        <p role="alert" className="text-xs text-destructive-text">
+          {driveText("drive.save.signIn")}
+        </p>
+      )}
+      {unsaved && (
+        <p role="alert" className="text-xs text-destructive-text">
+          {draftWarning}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Title: auto-growing; Enter or blur commits, Escape reverts; unchanged is skipped (05 "Editing"). */
 function TitleField(props: {
   title: string;
   editable: boolean;
   onCommit: (title: string) => void;
+  stored?: string;
+  store?: (draft: string | undefined) => void;
 }) {
-  const [draft, setDraft] = useState(props.title);
+  const [draft, setDraft] = useState(props.stored ?? props.title);
   const [shown, setShown] = useState(props.title);
   // Escape reverts and leaves the field; the blur that follows runs with the
   // typed draft still in its closure, so it must not commit it.
   const reverting = useRef(false);
   if (props.title !== shown) {
     setShown(props.title);
-    setDraft(props.title);
+    setDraft(props.stored ?? props.title);
   }
   const commit = () => {
     if (reverting.current) {
@@ -800,7 +869,10 @@ function TitleField(props: {
       return;
     }
     const next = draft.trim();
-    if (!next || next === props.title) return setDraft(props.title);
+    if (!next || next === props.title) {
+      props.store?.(undefined);
+      return setDraft(props.title);
+    }
     props.onCommit(next);
   };
   if (!props.editable)
@@ -814,7 +886,11 @@ function TitleField(props: {
       rows={1}
       maxLength={500}
       className="field-sizing-content w-full resize-none bg-transparent text-lg leading-snug font-semibold rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      onChange={(e) => setDraft(e.target.value.replace(/[\r\n]+/g, " "))}
+      onChange={(e) => {
+        const value = e.target.value.replace(/[\r\n]+/g, " ");
+        setDraft(value);
+        props.store?.(value);
+      }}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
@@ -826,6 +902,7 @@ function TitleField(props: {
           // panel closes on the next Escape, once focus is out of the field.
           e.preventDefault();
           reverting.current = true;
+          props.store?.(undefined);
           setDraft(props.title);
           e.currentTarget.blur();
         }
@@ -881,6 +958,7 @@ const describe = (entry: JournalEntry) => {
 
 /** "2 changes didn't apply" (05): each change, when and why, with Apply again, Copy text, Dismiss. */
 function UnappliedPill(props: { scope: IssueScope; edit: Edit }) {
+  const journal = useJournal();
   const id = props.scope.issue.header.id;
   const focus = useIssueFocus();
   useSyncExternalStore(

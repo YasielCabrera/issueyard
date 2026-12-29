@@ -1,3 +1,5 @@
+import { browserProfile, organizationKey } from "../../lib/browser-profile.js";
+import { projectDrive } from "../../lib/workspace.js";
 import { memberLabel } from "../../../document-models/shared/handles.js";
 import { Issue } from "document-models/issue";
 import {
@@ -94,20 +96,18 @@ type Draft = {
   files: string[];
 };
 
-const draftKey = (workspaceId: string) => `issueyard:new-issue:${workspaceId}`;
-const readDraft = (workspaceId: string): Partial<Draft> | undefined => {
+const readDraft = (storageKey: string): Partial<Draft> | undefined => {
   try {
-    const text = localStorage.getItem(draftKey(workspaceId));
+    const text = localStorage.getItem(storageKey);
     return text ? (JSON.parse(text) as Partial<Draft>) : undefined;
   } catch {
     return undefined;
   }
 };
-const writeDraft = (workspaceId: string, draft: Draft | null) => {
+const writeDraft = (storageKey: string, draft: Draft | null) => {
   try {
-    if (draft)
-      localStorage.setItem(draftKey(workspaceId), JSON.stringify(draft));
-    else localStorage.removeItem(draftKey(workspaceId));
+    if (draft) localStorage.setItem(storageKey, JSON.stringify(draft));
+    else localStorage.removeItem(storageKey);
   } catch {
     // Without storage the draft lasts as long as the dialog.
   }
@@ -138,10 +138,16 @@ export function NewIssueDialog(props: {
   service: AttachmentService;
   onCreated: (created: CreatedIssue) => void;
 }) {
-  const workspaceId = props.workspace.header.id;
+  const { switchboard } = props.workspace.state.global;
+  const storageKey = organizationKey(
+    `issueyard:new-issue:${props.workspace.header.id}`,
+    props.workspace.header.id,
+    props.driveId,
+    switchboard.url ?? "",
+  );
   const open = props.projects.filter((p) => !p.state.global.archivedAt);
   const initial = (): Draft => {
-    const saved = props.prefill.fromLink ? undefined : readDraft(workspaceId);
+    const saved = props.prefill.fromLink ? undefined : readDraft(storageKey);
     const projectId =
       props.prefill.projectId ??
       saved?.projectId ??
@@ -190,7 +196,7 @@ export function NewIssueDialog(props: {
   };
   const [draft, setDraftState] = useState<Draft>(initial);
   const [lostFiles] = useState(() =>
-    props.prefill.fromLink ? [] : (readDraft(workspaceId)?.files ?? []),
+    props.prefill.fromLink ? [] : (readDraft(storageKey)?.files ?? []),
   );
   const [files, setFiles] = useState<{ file: File; prepared: Prepared }[]>([]);
   const [createMore, setCreateMore] = useState(false);
@@ -240,7 +246,7 @@ export function NewIssueDialog(props: {
   const setDraft = (patch: Partial<Draft>) =>
     setDraftState((d) => {
       const next = { ...d, ...patch };
-      writeDraft(workspaceId, {
+      writeDraft(storageKey, {
         ...next,
         files: files.map((f) => f.file.name),
       });
@@ -258,7 +264,7 @@ export function NewIssueDialog(props: {
   };
 
   const discard = () => {
-    writeDraft(workspaceId, null);
+    writeDraft(storageKey, null);
     setFiles([]);
     setDraftState({
       ...initial(),
@@ -276,6 +282,7 @@ export function NewIssueDialog(props: {
     if (!title || !p || !project || !props.writer || busy) return;
     setBusy(true);
     setError(undefined);
+    const creation = { prepared: false };
     try {
       const id = await props.writer.newIssueId();
       const now = at();
@@ -340,11 +347,23 @@ export function NewIssueDialog(props: {
       ];
       await props.writer.createIssue({
         id,
-        driveId: props.driveId,
+        driveId: projectDrive(
+          props.driveId,
+          props.workspace.state.global,
+          project,
+        ),
         folderId: props.folders.get(project.header.id)?.issues,
         name: title,
         workspace: props.workspace.state.global,
         actions,
+        ...(browserProfile()
+          ? {
+              onPrepared: () => {
+                creation.prepared = true;
+                writeDraft(storageKey, null);
+              },
+            }
+          : {}),
       });
       // The final project joins the initiative only now, so a cancelled dialog leaves no link (09).
       if (draft.initiativeId && p.features.initiatives)
@@ -356,11 +375,12 @@ export function NewIssueDialog(props: {
       if (createMore) {
         setDraft({ title: "", description: "" });
       } else {
-        writeDraft(workspaceId, null);
+        writeDraft(storageKey, null);
         props.onOpenChange(false);
       }
     } catch (failure) {
-      setError(errorCodeOf(failure as Error));
+      if (creation.prepared) props.onOpenChange(false);
+      else setError(errorCodeOf(failure as Error));
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,5 @@
 import { memberLabel } from "../../../document-models/shared/handles.js";
-import { useAttachmentPreview } from "@powerhousedao/reactor-browser";
+import { useAttachmentPreview } from "../../lib/workspace-attachments.js";
 import { FileCode, FileText, Image, ImageOff, Maximize2 } from "lucide-react";
 import {
   createContext,

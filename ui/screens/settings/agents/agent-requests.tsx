@@ -1,6 +1,5 @@
 import {
   ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
   useRenownUrl,
 } from "@powerhousedao/reactor-browser";
 import { ChevronRight, ShieldCheck } from "lucide-react";
@@ -18,7 +17,7 @@ import {
 import { errorCodeOf, errorSentence, reasonOf } from "../../../lib/errors.js";
 import type { RenownPage } from "../../../lib/host-key.js";
 import { openPage } from "../../../lib/open-page.js";
-import { switchboardOrigin } from "../../../lib/use-index-api.js";
+import { useServiceOrigin } from "../../../lib/use-index-api.js";
 import { useAccount } from "../../../shell/account-menu.js";
 import { formatDate, t } from "../../../strings/index.js";
 import { permission, showNotification } from "../../inbox/desktop.js";
@@ -88,7 +87,7 @@ function useIncoming(api: AgentsApi | undefined): IncomingPairing[] {
 /** The app shell's prompt, on the Switchboard this Connect talks to. */
 export function AgentRequestsHost() {
   const account = useAccount();
-  const origin = switchboardOrigin(useDefaultDrivesUrl());
+  const origin = useServiceOrigin("account");
   const renownUrl = useRenownUrl();
   const signedIn = Boolean(account?.address);
   const api = useMemo(

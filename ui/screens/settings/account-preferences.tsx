@@ -1,3 +1,5 @@
+import { useDriveSession } from "../../lib/drive-context.js";
+import { driveText } from "../../strings/drive.js";
 import { CommitInput } from "../../components/commit-input.js";
 import { CopyIcon, useCopy } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
@@ -79,31 +81,38 @@ export function AccountPreferences(props: {
   /** Saves the account's name everywhere; undefined while the account loads. */
   rename: ((displayName: string) => Promise<void>) | undefined;
 }) {
+  const local = !!useDriveSession();
   const { state, save } = useSaveState();
   const wallet = useCopy(t("settings.account.wallet.copyFailed"));
   return (
     <SettingsPage
       title={t("settings.preferences")}
-      description={t("settings.account.preferences.description")}
+      description={
+        local
+          ? driveText("drive.preferences.local")
+          : t("settings.account.preferences.description")
+      }
       scope="account"
       save={state}
     >
-      <SettingsGroup title={t("settings.account.profile")}>
-        <SettingsRow
-          label={t("settings.account.name")}
-          description={t("settings.account.name.description")}
-          htmlFor="display-name"
-        >
-          <CommitInput
-            id="display-name"
-            value={props.displayName}
-            disabled={!props.rename}
-            maxLength={DISPLAY_NAME_MAX}
-            autoComplete="name"
-            onCommit={(name) => void save(() => props.rename!(name))}
-          />
-        </SettingsRow>
-      </SettingsGroup>
+      {!local && (
+        <SettingsGroup title={t("settings.account.profile")}>
+          <SettingsRow
+            label={t("settings.account.name")}
+            description={t("settings.account.name.description")}
+            htmlFor="display-name"
+          >
+            <CommitInput
+              id="display-name"
+              value={props.displayName}
+              disabled={!props.rename}
+              maxLength={DISPLAY_NAME_MAX}
+              autoComplete="name"
+              onCommit={(name) => void save(() => props.rename!(name))}
+            />
+          </SettingsRow>
+        </SettingsGroup>
+      )}
       <SettingsGroup title={t("settings.account.issues")}>
         <SettingsRow
           label={t("settings.account.openMode")}

@@ -1,8 +1,5 @@
 // The inbox's client (18 "Inbox and dashboards"), over the bare index transport.
-import {
-  ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
-} from "@powerhousedao/reactor-browser";
+import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
 import {
   createContext,
   createElement,
@@ -11,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useIndexGraphql, type IndexGraphql } from "../../lib/index-graphql.js";
-import { switchboardOrigin } from "../../lib/use-index-api.js";
+import { useServiceOrigin } from "../../lib/use-index-api.js";
 import { INBOX_OPERATIONS } from "./operations.js";
 
 export type NotificationType =
@@ -292,7 +289,7 @@ export function InboxApiProvider(props: {
 export function useInboxApi(): InboxApi | undefined {
   const provided = useContext(InboxApiContext);
   const send = useIndexGraphql();
-  const origin = switchboardOrigin(useDefaultDrivesUrl());
+  const origin = useServiceOrigin("owner");
   return useMemo(
     () =>
       provided ??

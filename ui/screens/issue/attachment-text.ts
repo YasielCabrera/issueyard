@@ -1,4 +1,4 @@
-import { useAttachments } from "@powerhousedao/reactor-browser";
+import { useAttachments } from "../../lib/workspace-attachments.js";
 import { useEffect, useState } from "react";
 import { decodeText } from "./text-preview.js";
 

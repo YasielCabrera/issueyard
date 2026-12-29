@@ -1,3 +1,6 @@
+import { DriveStatus } from "../embedded/drive-status.js";
+import { DriveConnection } from "./drive-connection.js";
+import { useDriveSession } from "../lib/drive-context.js";
 import { useDrives } from "@powerhousedao/reactor-browser";
 import { PanelLeft, Search } from "lucide-react";
 import { Button } from "../components/ui/button.js";
@@ -27,6 +30,7 @@ function HeaderItems() {
   const updatePending = useUpdatePending() && isMobile;
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   const workspace = useViewsWorkspace();
+  const installed = !!useDriveSession();
   return (
     <>
       <Button
@@ -65,6 +69,8 @@ function HeaderItems() {
           {t("header.searchShortcut", { mod })}
         </kbd>
       </Button>
+      {installed && <DriveStatus />}
+      <DriveConnection />
       <NewIssueButton />
     </>
   );

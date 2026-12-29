@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { at, newId } from "../../../lib/dispatch.js";
 import { type Priority, type IssueRow } from "../../../lib/index-api.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
+import { projectDrive } from "../../../lib/workspace.js";
 import { useOptionalWorkspace } from "../../../lib/workspace-context.js";
 import { useLinkInitiativeProject } from "../../initiatives/new-issue-pill.js";
 import type { NewIssuePrefill } from "../../issue/new-issue-dialog.js";
@@ -253,9 +254,15 @@ export function useCreateIssue() {
       const assignees = prefill.assignees.map((a) =>
         a.startsWith("gh:") ? { githubLogin: a.slice(3) } : { address: a },
       );
+      const target = workspace.projects.find((p) => p.header.id === project.id);
+      if (!target) throw new Error("The project is no longer available.");
       await writer.createIssue({
         id,
-        driveId: data.driveId,
+        driveId: projectDrive(
+          data.driveId,
+          workspace.workspace.state.global,
+          target,
+        ),
         folderId: workspace.folders.get(project.id)?.issues,
         name: input.title,
         workspace: workspace.workspace.state.global,

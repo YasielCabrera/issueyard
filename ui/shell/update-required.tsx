@@ -22,8 +22,10 @@ const RECHECK_MS = 10 * 60_000;
  */
 export function UpdateRequired() {
   const api = useIndexApi();
-  const [minimum, setMinimum] = useState<string>();
+  const [result, setResult] = useState<{ api: typeof api; minimum?: string }>();
+  const minimum = result?.api === api ? result?.minimum : undefined;
   useEffect(() => {
+    setMinimumClientVersion(undefined);
     if (!api) return;
     let current = true;
     let running = false;
@@ -39,7 +41,7 @@ export function UpdateRequired() {
         if (!current) return;
         failures = 0;
         setMinimumClientVersion(info.minimumClientVersion);
-        setMinimum(updateRequiredFor());
+        setResult({ api, minimum: updateRequiredFor() });
       } catch {
         delay = Math.min(RETRY_FIRST_MS * 2 ** failures++, RETRY_MAX_MS);
       } finally {

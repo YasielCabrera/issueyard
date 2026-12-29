@@ -1,4 +1,5 @@
 import catalog from "../../packages/agent-client/src/errors.json" with { type: "json" };
+import { isDriveText } from "../strings/drive.js";
 import { formatDateTime, t } from "../strings/index.js";
 import { IndexApiError } from "./index-api.js";
 
@@ -22,7 +23,7 @@ export function errorCodeOf(error: {
   if (error.kind === "denied") return "DENIED";
   if (error.code && sentences.has(error.code)) return error.code;
   const message = error.message ?? "";
-  if (sentences.has(message)) return message;
+  if (sentences.has(message) || isDriveText(message)) return message;
   for (const word of message.split(/[^A-Za-z_]+/)) {
     const code = screamingSnake(word);
     if (sentences.has(code)) return code;
@@ -32,6 +33,8 @@ export function errorCodeOf(error: {
 
 /** The sentence of a code the app knows, or undefined for any other. */
 export function knownSentence(code: string): string | undefined {
+  // A browser's own refusal, such as an expired sign-in, is already a sentence.
+  if (isDriveText(code)) return code;
   if (code === "DENIED") return t("error.denied");
   if (code === "NETWORK") return t("error.network");
   return sentences.get(code);

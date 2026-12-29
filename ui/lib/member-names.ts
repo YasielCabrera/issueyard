@@ -1,4 +1,5 @@
-import { ambientRenownTokenProvider } from "@powerhousedao/reactor-browser";
+import { storedAddress } from "./organization-owner.js";
+import { ownerToken } from "./owner-authorization.js";
 import { graphqlIndexApi, type IndexApi } from "./index-api.js";
 import type { StartTask } from "./start/context.js";
 
@@ -9,11 +10,10 @@ export const MEMBER_NAME_TIMEOUT_MS = 10_000;
 export type NamedMembership = { workspaceId: string; ownerUrl: string };
 
 /** The index client of the Switchboard that serves `url`, signed in as the account. */
-export const ownerApi = (url: string): IndexApi =>
-  graphqlIndexApi({
-    origin: new URL(url).origin,
-    token: ambientRenownTokenProvider,
-  });
+export const ownerApi = (url: string): IndexApi => {
+  const origin = storedAddress(url);
+  return graphqlIndexApi({ origin, token: ownerToken(origin) });
+};
 
 /**
  * Asks the owner of each membership, all at once, to put `displayName` on

@@ -1,5 +1,10 @@
 // The first run after sign-in: the account and the first workspace (04 "First run", 12 §5.10).
 export const onboardingStrings = {
+  "onboarding.home.syncing": "Syncing {name}…",
+  "onboarding.home.opening": "Opening {name}…",
+  "onboarding.home.open": "Open a workspace you belong to",
+  "onboarding.home.unavailable":
+    "Could not load the Issueyard home settings. Reconnect and try again.",
   "onboarding.account.loading": "Setting up your account…",
   "onboarding.account.failed.title": "Your account couldn't be set up",
   "onboarding.name.steps": "Setup steps",
@@ -60,5 +65,5 @@ export const onboardingStrings = {
   "error.denied": "This change was refused because your role doesn't allow it.",
   "error.unknown": "Something went wrong. Try again.",
   "error.network":
-    "The Switchboard can't be reached. Check that the app is running and try again.",
+    "The server can't be reached. Check your connection, or restart the app, then try again.",
 } as const;

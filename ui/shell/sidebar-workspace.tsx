@@ -1,3 +1,6 @@
+import { useDriveSession } from "../lib/drive-context.js";
+import { driveText } from "../strings/drive.js";
+import { userKey } from "../lib/browser-profile.js";
 // The sidebar of an open workspace (12 §4.1): the main items, favorite
 // workspace views, and the projects with their Board, favorite views,
 // Dashboards, Cycles and Initiatives. Projects the account hid are left out.
@@ -71,7 +74,9 @@ const EXPANDED = "issueyard:expanded-projects";
 function useExpanded() {
   const [expanded, setExpanded] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(EXPANDED) ?? "[]") as string[];
+      return JSON.parse(
+        localStorage.getItem(userKey(EXPANDED)) ?? "[]",
+      ) as string[];
     } catch {
       return [];
     }
@@ -82,7 +87,7 @@ function useExpanded() {
         ? current.filter((x) => x !== id)
         : [...current, id];
       try {
-        localStorage.setItem(EXPANDED, JSON.stringify(next));
+        localStorage.setItem(userKey(EXPANDED), JSON.stringify(next));
       } catch {
         // Per-device convenience only.
       }
@@ -124,6 +129,8 @@ export function WorkspaceNav() {
   const { state, isMobile } = useSidebar();
   const rail = state === "collapsed" && !isMobile;
   const canCreate = atLeast(data.role, "admin");
+  const drive = useDriveSession();
+  const offline = !!drive && !drive.api;
   const noProject = !data.projects.some((project) => !project.archived);
   const draggable = !rail && !isMobile;
   const sensors = useSensors(
@@ -222,18 +229,22 @@ export function WorkspaceNav() {
                 type="button"
                 className="top-2 size-8"
                 aria-label={t("project.create.open")}
-                onClick={() =>
-                  createProject({
-                    workspaceId: data.workspaceId,
-                    slug: data.slug,
-                  })
-                }
+                aria-disabled={offline || undefined}
+                onClick={() => {
+                  if (!offline)
+                    createProject({
+                      workspaceId: data.workspaceId,
+                      slug: data.slug,
+                    });
+                }}
               >
                 <Plus />
               </SidebarGroupAction>
             </TooltipTrigger>
             <TooltipContent side="right">
-              {t("project.create.open")}
+              {offline
+                ? driveText("drive.project.offline")
+                : t("project.create.open")}
             </TooltipContent>
           </Tooltip>
         )}

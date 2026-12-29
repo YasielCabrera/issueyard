@@ -1,3 +1,4 @@
+import { useDriveSession } from "../../lib/drive-context.js"
 import * as React from "react"
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
@@ -77,7 +78,7 @@ function ContextMenuContent({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal container={useDriveSession()?.portal}>
       <ContextMenuPrimitive.Content
         data-slot="context-menu-content"
         className={cn(

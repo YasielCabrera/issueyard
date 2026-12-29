@@ -1,3 +1,4 @@
+import { useDocumentCache } from "@powerhousedao/reactor-browser";
 import { Issue } from "document-models/issue";
 import {
   useCallback,
@@ -23,7 +24,7 @@ import {
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { journal } from "./journal.js";
+import { useJournal } from "./journal.js";
 import { canUndo, inversesOf, undoStack, type Gesture } from "./undo.js";
 import type { IssueWriter } from "./writer.js";
 
@@ -127,6 +128,7 @@ const refusal = (code: string, role: Role | null) =>
  * toast with its sentence.
  */
 export function useIssueEdit(scope: IssueScope) {
+  const journal = useJournal();
   const { issue, dispatch } = scope;
   const id = issue.header.id;
   const revision = issue.header.revision.global ?? 0;
@@ -137,6 +139,17 @@ export function useIssueEdit(scope: IssueScope) {
   // The same for render: a callback can land after the last render, and
   // canUndo must see it without waiting for the document.
   const [seenRevision, setSeenRevision] = useState(revision);
+  // The write receipt can arrive before the final subscription event. If
+  // the event was missed, reread the acknowledged document once. Never
+  // dispatch it again or substitute an optimistic state for the receipt.
+  const cache = useDocumentCache();
+  useEffect(() => {
+    if (!cache || revision >= seenRevision) return;
+    const timer = setTimeout(() => {
+      void cache.get(id, true).catch(() => undefined);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [cache, id, revision, seenRevision]);
   const see = useCallback((value: number) => {
     seen.current = Math.max(seen.current, value);
     setSeenRevision(seen.current);
@@ -185,7 +198,7 @@ export function useIssueEdit(scope: IssueScope) {
       undoStack.undone(gesture, after);
       return true;
     },
-    [dispatch, id],
+    [dispatch, id, see, journal],
   );
 
   const edit = useCallback(
@@ -256,7 +269,7 @@ export function useIssueEdit(scope: IssueScope) {
         });
       }
     },
-    [dispatch, id, issue, undo],
+    [dispatch, id, issue, undo, see, scope.role, journal],
   );
 
   return {

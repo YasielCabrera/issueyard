@@ -17,6 +17,7 @@ import {
   type DateWindow,
 } from "./model/dated.js";
 import { matchesFilters } from "./model/filters.js";
+import { NeedsServer } from "../../embedded/needs-server.js";
 import { buildQuery, viewerClock } from "./model/query.js";
 import { useView, type ViewApi } from "./view-context.js";
 
@@ -139,26 +140,29 @@ export function TimelineScreen(props: {
           return sum;
         }, undatedCount);
   return (
-    <TimelineLayout
-      rows={rows}
-      undated={{
-        rows: undatedRows,
-        count,
-        hasMore: undated.hasMore,
-        onUnfold: setUnfolded,
-        onMore: () => void undated.loadMore(),
-      }}
-      data={view.data}
-      from={from}
-      days={days}
-      scale={scale}
-      today={today}
-      canEdit={view.canEdit}
-      onDates={(row, dates: Dates) =>
-        void view.bulk([row], { kind: "dates", ...dates })
-      }
-      onOpen={(row) => view.openIssue(row)}
-    />
+    <>
+      <NeedsServer />
+      <TimelineLayout
+        rows={rows}
+        undated={{
+          rows: undatedRows,
+          count,
+          hasMore: undated.hasMore,
+          onUnfold: setUnfolded,
+          onMore: () => void undated.loadMore(),
+        }}
+        data={view.data}
+        from={from}
+        days={days}
+        scale={scale}
+        today={today}
+        canEdit={view.canEdit}
+        onDates={(row, dates: Dates) =>
+          void view.bulk([row], { kind: "dates", ...dates })
+        }
+        onOpen={(row) => view.openIssue(row)}
+      />
+    </>
   );
 }
 
@@ -224,25 +228,28 @@ export function CalendarScreen(props: {
       calendar: { ...display, ...patch },
     });
   return (
-    <CalendarLayout
-      rows={scheduledRows}
-      unscheduled={unscheduledRows}
-      moreUnscheduled={unscheduled.hasMore}
-      truncated={scheduled.hasMore}
-      data={view.data}
-      display={display}
-      weekStart={view.display.weekStart}
-      anchor={anchor}
-      today={today}
-      canEdit={view.canEdit}
-      onDates={(row, dates: Dates) =>
-        void view.bulk([row], { kind: "dates", ...dates })
-      }
-      onOpen={(row) => view.openIssue(row)}
-      onNewIssue={(day) => view.newIssueIn(`${field}:${day}`)}
-      onAnchor={setAnchor}
-      onShowUnscheduled={(on) => setCalendar({ showUnscheduled: on })}
-      onMoreUnscheduled={() => void unscheduled.loadMore()}
-    />
+    <>
+      <NeedsServer />
+      <CalendarLayout
+        rows={scheduledRows}
+        unscheduled={unscheduledRows}
+        moreUnscheduled={unscheduled.hasMore}
+        truncated={scheduled.hasMore}
+        data={view.data}
+        display={display}
+        weekStart={view.display.weekStart}
+        anchor={anchor}
+        today={today}
+        canEdit={view.canEdit}
+        onDates={(row, dates: Dates) =>
+          void view.bulk([row], { kind: "dates", ...dates })
+        }
+        onOpen={(row) => view.openIssue(row)}
+        onNewIssue={(day) => view.newIssueIn(`${field}:${day}`)}
+        onAnchor={setAnchor}
+        onShowUnscheduled={(on) => setCalendar({ showUnscheduled: on })}
+        onMoreUnscheduled={() => void unscheduled.loadMore()}
+      />
+    </>
   );
 }

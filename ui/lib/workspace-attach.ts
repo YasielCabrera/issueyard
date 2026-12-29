@@ -4,11 +4,11 @@
 // document is queryable. A `ready` entry stays until the drive is listed,
 // so a second loader call in the same turn still resolves to that drive.
 import {
-  findDriveBySlugOrId,
   resolveDriveRoute,
   type DriveArrivals,
   type PHStore,
 } from "@powerhousedao/reactor-browser";
+import { driveCandidates, drivePath } from "./organization-route.js";
 import { notFound } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 
@@ -42,8 +42,9 @@ export function subscribeWorkspaceAttaches(listener: () => void) {
 export function workspaceAttachForSlug(
   slug: string,
 ): WorkspaceAttach | undefined {
-  for (const entry of byDrive.values()) if (entry.slug === slug) return entry;
-  return undefined;
+  if (slug.startsWith("~")) return byDrive.get(slug.slice(1));
+  const choices = [...byDrive.values()].filter((e) => e.slug === slug);
+  return choices.length === 1 ? choices[0] : undefined;
 }
 
 /** Starts `run` and records it until the drive is listed or the attach fails. */
@@ -95,6 +96,7 @@ export function useWorkspaceAttach(slug: string) {
 
 export type WorkspaceRouteData =
   | { driveId: string }
+  | { ambiguous: true }
   | { attaching: true }
   | { failed: true; name: string };
 
@@ -110,26 +112,45 @@ export async function loadWorkspaceRoute(options: {
   arrivals?: DriveArrivals;
   signal: AbortSignal;
 }): Promise<WorkspaceRouteData> {
+  const candidates = () =>
+    driveCandidates(options.slug, options.store.drives ?? []);
+  const initial = candidates();
   const attach = workspaceAttachForSlug(options.slug);
+  if (
+    initial.length > 1 ||
+    (attach && initial.length && initial[0] !== attach.driveId)
+  )
+    return { ambiguous: true };
   if (attach?.status === "pending") return { attaching: true };
   if (attach?.status === "error") return { failed: true, name: attach.name };
   if (attach?.status === "ready") {
-    const listed =
-      findDriveBySlugOrId(options.store, attach.slug) ??
-      findDriveBySlugOrId(options.store, attach.driveId);
-    if (listed) {
+    if (
+      driveCandidates(drivePath(attach.driveId), options.store.drives ?? [])
+        .length
+    ) {
       byDrive.delete(attach.driveId);
       emit();
     }
-    return { driveId: listed?.header.id ?? attach.driveId };
+    return { driveId: attach.driveId };
   }
+  if (initial.length === 1) return { driveId: initial[0] };
   const result = await resolveDriveRoute({
     store: options.store,
     arrivals: options.arrivals,
-    driveSlug: options.slug,
+    driveSlug: options.slug.startsWith("~")
+      ? options.slug.slice(1)
+      : options.slug,
     signal: options.signal,
   });
-  if (result.kind === "drive") return { driveId: result.driveId };
+  const arrived = candidates();
+  if (arrived.length > 1) return { ambiguous: true };
+  if (arrived.length === 1) return { driveId: arrived[0] };
+  if (
+    result.kind === "drive" &&
+    (!options.slug.startsWith("~") ||
+      drivePath(result.driveId) === options.slug)
+  )
+    return { driveId: result.driveId };
   const late = workspaceAttachForSlug(options.slug);
   if (late?.status === "pending") return { attaching: true };
   if (late?.status === "error") return { failed: true, name: late.name };

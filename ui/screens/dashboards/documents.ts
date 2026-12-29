@@ -1,3 +1,4 @@
+import { useDriveWrites } from "../../lib/drive-context.js";
 // The dashboard documents of a scope (11 "Dashboards page"): listed from the
 // workspace drive as saved views are, created born with the dashboard policy,
 // and the favorites and last tab kept in the account.
@@ -14,7 +15,11 @@ import {
 } from "react";
 import { DashboardV1 } from "../../../document-models/index.js";
 import { dashboardPolicy } from "../../../document-models/dashboard/policy.js";
-import { throttled, useAccount, useSetPreference } from "../../lib/account.js";
+import {
+  usePreferenceQueue,
+  usePreferenceState,
+  useSetPreference,
+} from "../../lib/account.js";
 import {
   filesOfType,
   notifyDriveChanged,
@@ -196,11 +201,12 @@ export function DashboardWriterProvider(props: {
 export function useDashboardWriter(): DashboardWriter | undefined {
   const provided = useContext(WriterContext);
   const ready = useReactorClient() !== undefined;
+  const drive = useDriveWrites();
   return useMemo(() => {
     if (provided) return provided;
-    const client = ready ? getFullReactorClient() : undefined;
+    const client = ready ? getFullReactorClient(drive) : undefined;
     return client ? dashboardWriter(client) : undefined;
-  }, [provided, ready]);
+  }, [provided, ready, drive]);
 }
 
 export type DashboardFavorite = {
@@ -211,7 +217,7 @@ export type DashboardFavorite = {
 
 /** The favorite dashboards of a workspace and a setter (06 "Favorites", 09). */
 export function useDashboardFavorites(workspaceId: string | undefined) {
-  const account = useAccount();
+  const account = usePreferenceState();
   const write = useSetPreference();
   const preferences = account.status === "ready" ? account.preferences : null;
   const stored = useMemo(
@@ -244,7 +250,7 @@ export function useDashboardFavorites(workspaceId: string | undefined) {
 
 /** The dashboard last viewed in a scope, and a setter that writes at most once a minute. */
 export function useLastDashboard(scopeId: string | undefined) {
-  const account = useAccount();
+  const account = usePreferenceState();
   const write = useSetPreference();
   const last =
     account.status === "ready" && scopeId
@@ -254,14 +260,15 @@ export function useLastDashboard(scopeId: string | undefined) {
             | undefined
         )?.[scopeId]
       : undefined;
+  const queue = usePreferenceQueue();
   const remember = useCallback(
     (id: string) => {
       if (!scopeId) return;
-      throttled(`dashboards.lastTab:${scopeId}`, () =>
+      queue(`dashboards.lastTab:${scopeId}`, () =>
         write({ key: "dashboards.lastTab", scope: scopeId, value: id }),
       );
     },
-    [scopeId, write],
+    [scopeId, write, queue],
   );
   return { last, remember };
 }

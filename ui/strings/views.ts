@@ -359,8 +359,13 @@ export const views = {
   "views.state.my.assigned": "Nothing assigned to you",
   "views.state.my.created": "You haven't created issues",
   "views.state.my.agent": "No agent is working for you right now",
-  "views.state.offline": "Lists need a connection to {host}.",
-  "views.state.offlineBody": "Open issues still work offline.",
+  "views.state.offline": "Can’t reach {host}.",
+  "views.state.offlineBody":
+    "Browse and edit issues saved on this device. Changes sync when you reconnect.",
+  "views.local.title": "Issues on this device",
+  "views.local.search": "Search local issues",
+  "views.local.status": "All statuses",
+  "views.local.more": "Show more issues",
   "views.state.error": "The list couldn't load.",
   "views.state.retry": "Retry",
   "views.state.tooManyGroups":

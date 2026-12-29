@@ -15,7 +15,7 @@ import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { journal } from "../issue/journal.js";
+import { useJournal } from "../issue/journal.js";
 import { attachmentCandidates } from "../issue/mention-picker.js";
 import type { MarkdownContext } from "../issue/markdown.js";
 
@@ -52,6 +52,7 @@ export function PlanBodyEditor(props: {
   /** Turns files into Markdown to insert, after adding them to the issue. */
   onFiles?: (files: File[]) => Promise<string[]>;
 }) {
+  const journal = useJournal();
   const clock = props.clock ?? systemClock;
   const remote = props.plan.state.global;
   const planId = props.plan.header.id;
@@ -118,7 +119,7 @@ export function PlanBodyEditor(props: {
       await run;
       saving.current = null;
     },
-    [clock, dispatch, mark, planId],
+    [clock, dispatch, mark, planId, journal],
   );
 
   useImperativeHandle(props.handle, () => ({

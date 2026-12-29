@@ -1,8 +1,4 @@
-import {
-  ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
-  useUser,
-} from "@powerhousedao/reactor-browser";
+import { useDefaultDrivesUrl, useUser } from "@powerhousedao/reactor-browser";
 import { LoaderCircle, Laptop } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
@@ -28,6 +24,7 @@ import { formatDate, t } from "../../strings/index.js";
 import { HomeGroup, PointHereGroup } from "./account-home.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 
+import { ownerToken } from "../../lib/owner-authorization.js";
 export function AccountDevicesRoute() {
   const account = useAccount();
   const api = useIndexApi();
@@ -45,10 +42,10 @@ export function AccountDevicesRoute() {
     };
   }, [api]);
   const apiFor = useCallback(
-    (url: string) =>
+    (url: string, confirmed = false) =>
       graphqlIndexApi({
         origin: new URL(url).origin,
-        token: ambientRenownTokenProvider,
+        token: ownerToken(url, { confirmed }),
       }),
     [],
   );

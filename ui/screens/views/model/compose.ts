@@ -106,6 +106,7 @@ export function rowComparator(ordering: Ordering, data: ViewsWorkspace) {
 
 export function composeGroups(options: {
   groups: readonly LoadedGroup[];
+  local?: ReadonlyMap<string, IssueRow>;
   overlays: ReadonlyMap<string, OverlayRow>;
   group: GroupBy;
   subGroup: GroupBy;
@@ -144,14 +145,17 @@ export function composeGroups(options: {
     );
   }
 
-  if (overlays.size) {
+  if (options.local || overlays.size) {
     for (const cell of byCell.values()) {
       const before = cell.rows.length;
       cell.rows = cell.rows.filter((row) => !overlays.has(row.id));
       cell.count -= before - cell.rows.length;
     }
-    for (const { row } of overlays.values()) {
-      if (row.archivedAt) continue;
+    const incoming =
+      options.local?.values() ??
+      Array.from(overlays.values(), (entry) => entry.row);
+    for (const row of incoming) {
+      if (!options.local && row.archivedAt) continue;
       if (scope.kind === "project" && row.projectId !== scope.projectId)
         continue;
       if (!matchesFilters(row, options.filterSets, options.match)) continue;
@@ -176,6 +180,13 @@ export function composeGroups(options: {
             };
             byCell.set(id, cell);
           }
+          if (options.local) {
+            cell.rows.push(row);
+            cell.count++;
+            if (row.estimate != null)
+              cell.estimateSum = (cell.estimateSum ?? 0) + row.estimate;
+            continue;
+          }
           const at = cell.rows.findIndex(
             (other) => compareRows(row, other) < 0,
           );
@@ -188,6 +199,11 @@ export function composeGroups(options: {
         }
     }
   }
+
+  // Bulk local reads sort once per cell. Inserting thousands of rows into
+  // sorted arrays individually would make opening a large drive quadratic.
+  if (options.local)
+    for (const cell of byCell.values()) cell.rows.sort(compareRows);
 
   if (options.showEmptyGroups && options.subGroup === "none")
     for (const key of emptyGroupKeys(options.group, data, scope))

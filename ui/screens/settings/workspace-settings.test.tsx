@@ -26,6 +26,7 @@ import {
 } from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
+import { driveText } from "../../strings/drive.js";
 import { WorkspaceGeneral } from "./workspace-general.js";
 import { WorkspaceMembers } from "./workspace-members.js";
 import { WorkspaceProjects } from "./workspace-projects.js";
@@ -104,6 +105,35 @@ describe("Workspace → General", () => {
     expect(
       screen.queryByLabelText(t("settings.notifications.workspaceDefault")),
     ).toBeNull();
+  });
+
+  it.each([
+    ["https://issues.example.org", "https://issues.example.org/d/drive-1"],
+    // A replica on this computer: its address means nothing elsewhere.
+    ["http://127.0.0.1:4001", undefined],
+  ])("offers the drive address of %s only when it is hosted", (origin, url) => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace(),
+    );
+    render(
+      <WorkspaceProvider data={workspaceData(store.document, "member")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          driveId="drive-1"
+          projects={[]}
+          role="member"
+          dispatch={store.dispatch}
+          owner={{ api: undefined, host: new URL(origin).host, origin }}
+        />
+      </WorkspaceProvider>,
+    );
+    expect(screen.queryByText(/\/d\/drive-1$/)?.textContent).toBe(url);
+    expect(
+      screen.queryAllByRole("button", {
+        name: driveText("drive.setup.copy"),
+      }),
+    ).toHaveLength(url ? 1 : 0);
   });
 
   it("says its settings reach everyone in the workspace", () => {

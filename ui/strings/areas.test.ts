@@ -1,6 +1,7 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
-import { AREAS } from "./index.js";
+import { driveText } from "./drive.js";
+import { AREAS, t } from "./index.js";
 
 describe("string areas", () => {
   it("define each key in one file only", () => {
@@ -13,6 +14,16 @@ describe("string areas", () => {
       }
     }
     expect(twice).toEqual([]);
+  });
+
+  it("uses the shared messages in the installed editor for one or several changes", () => {
+    for (const [count, expected] of [
+      [1, "1 change not synced yet"],
+      [2, "2 changes not synced yet"],
+    ] as const) {
+      expect(driveText("drive.pending.count", { count })).toBe(expected);
+      expect(t("drive.pending.count", { count })).toBe(expected);
+    }
   });
 
   it("parse as ICU messages", () => {

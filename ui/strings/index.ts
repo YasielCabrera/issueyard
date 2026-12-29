@@ -1,4 +1,5 @@
-import { IntlMessageFormat } from "intl-messageformat";
+import { createTranslator } from "./format.js";
+import { driveStrings } from "./drive.js";
 import { agentSessionStrings } from "./agent-sessions.js";
 import { agentStrings } from "./agents.js";
 import { breadcrumbStrings } from "./breadcrumb.js";
@@ -41,6 +42,7 @@ export {
  */
 export const messages = {
   ...en,
+  ...driveStrings,
   ...onboardingStrings,
   ...settingsStrings,
   ...issueStrings,
@@ -70,6 +72,7 @@ export const messages = {
 
 export const AREAS = {
   en,
+  drive: driveStrings,
   onboarding: onboardingStrings,
   settings: settingsStrings,
   issue: issueStrings,
@@ -99,19 +102,7 @@ export const AREAS = {
 
 export type MessageKey = keyof typeof messages;
 
-type Values = Record<string, string | number | Date>;
-
-const formats = new Map<MessageKey, IntlMessageFormat>();
-
-/** The English text of `key`, with `values` filled in (ICU message syntax). */
-export function t(key: MessageKey, values?: Values): string {
-  let format = formats.get(key);
-  if (!format) {
-    format = new IntlMessageFormat(messages[key], "en");
-    formats.set(key, format);
-  }
-  return String(format.format(values));
-}
+export const t = createTranslator(messages);
 
 /** The text before and after `{name}` in `key`, to put a component there. */
 export function around(key: MessageKey, name: string): [string, string] {

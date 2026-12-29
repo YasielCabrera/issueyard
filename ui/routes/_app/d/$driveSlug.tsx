@@ -1,5 +1,8 @@
 import { options } from "@powerhousedao/connect/routes/_app/d/$driveSlug";
+import { useDrives } from "@powerhousedao/reactor-browser";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useAccount } from "../../../lib/account.js";
+import { loadedDrivePath } from "../../../lib/organization-route.js";
 import {
   filesOfType,
   useDriveFiles,
@@ -17,15 +20,15 @@ export const Route = createFileRoute("/_app/d/$driveSlug")({
 
 function DriveRoute() {
   const { driveId } = Route.useLoaderData() as { driveId: string };
-  const { driveSlug } = Route.useParams();
+  const drives = useDrives();
+  const account = useAccount();
   const files = useDriveFiles(driveId);
-  if (!files) return null;
-  if (filesOfType(files, WORKSPACE_TYPE).length === 0) return <NotFound />;
-  return (
-    <Navigate
-      to="/$workspace"
-      params={{ workspace: driveSlug } as never}
-      replace
-    />
+  if (!files || !drives) return null;
+  if (filesOfType(files, WORKSPACE_TYPE).length !== 1) return <NotFound />;
+  const workspace = loadedDrivePath(
+    driveId,
+    account.status === "ready" ? account.memberships : [],
+    drives,
   );
+  return <Navigate to="/$workspace" params={{ workspace } as never} replace />;
 }

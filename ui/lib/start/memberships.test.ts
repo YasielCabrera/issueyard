@@ -112,6 +112,35 @@ describe("syncMemberships", () => {
     expect(await pendingOwners()).toEqual([]);
   });
 
+  it("retries a pending owner when the first listing arrives before its drive links", async () => {
+    await rememberPendingOwner(OTHER);
+    const rows: OwnerMembership[] = [];
+    const w = world({ [OTHER]: rows });
+    await syncMemberships(w.context());
+    expect(w.registry).toEqual([]);
+    expect(await pendingOwners()).toEqual([OTHER]);
+
+    rows.push(listed("w9", "joined"));
+    await syncMemberships(w.context());
+    await syncMemberships(w.context());
+    expect(w.added).toEqual(["w9"]);
+    expect(w.registry.map((m) => m.driveId)).toEqual(["drive-w9"]);
+    expect(await pendingOwners()).toEqual([]);
+  });
+
+  it("leaves a pending owner alone if the session ends during registration", async () => {
+    await rememberPendingOwner(OTHER);
+    const w = world({ [OTHER]: [listed("w9", "joined")] });
+    const context = { ...w.context(), current: () => !w.added.length };
+    await syncMemberships(context);
+    expect(w.added).toEqual(["w9"]);
+    expect(await pendingOwners()).toEqual([OTHER]);
+
+    await syncMemberships(w.context());
+    expect(w.added).toEqual(["w9"]);
+    expect(await pendingOwners()).toEqual([]);
+  });
+
   // AC 04-11
   it("asks each owner of the registry once, and skips one it can't reach until the next start", async () => {
     await rememberPendingOwner(OTHER);
